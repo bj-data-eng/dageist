@@ -16,7 +16,7 @@ source_references = [
     "api/catalogue/contexts.txt",
     "api/catalogue/options.txt",
 ]
-format = { identity = "dageist-polars-fuzz::allowed-case", revision = 4 }
+format = { identity = "dageist-polars-fuzz::allowed-case", revision = 5 }
 generator_identity = { identity = "dageist-polars-fuzz::allowed-entropy", revision = 1 }
 encoding = "structured"
 limits = { bytes = 65536, nodes = 0, depth = 0, text_units = 0, operations = 0 }

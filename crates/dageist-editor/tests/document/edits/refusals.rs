@@ -318,7 +318,7 @@ fn what_an_expression_is_made_of_one_word_reads_back_as_itself() {
         assert_eq!(again, edited);
         assert_eq!(
             again.steps()[0].call().argument("exprs"),
-            Some(&Value::Many(vec![Value::Expression(word)]))
+            Some(&Value::List(vec![Value::Expression(word)]))
         );
     }
 }
@@ -390,7 +390,7 @@ fn a_method_is_not_moved_beyond_the_last_and_an_entry_is_not_put_out_of_bounds()
         step(
             "calc",
             "LazyFrame.select",
-            json!({ "exprs": many(vec![crate::support::field_then(
+            json!({ "exprs": many(vec![crate::support::col_then(
                 "a",
                 vec![
                     crate::support::call("Expr.abs", json!({})),
@@ -412,7 +412,7 @@ fn a_method_is_not_moved_beyond_the_last_and_an_entry_is_not_put_out_of_bounds()
     );
     let mapping = inside(1, "renamed", vec![parameter("mapping")]);
     assert_refused(
-        document.insert_entry(
+        document.insert_pair(
             &mapping,
             2,
             Value::Columns(vec!["b".to_owned()]),

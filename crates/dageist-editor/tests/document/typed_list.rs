@@ -21,7 +21,7 @@ fn schema() -> Schema {
 
 fn items(kinds: &[&str]) -> Value {
     json!({
-        "many": kinds
+        "list": kinds
             .iter()
             .map(|kind| match *kind {
                 "whole" => json!({ "integer": 1 }),
@@ -157,7 +157,7 @@ fn a_list_literal_of_what_is_no_value_is_no_document() {
     let item = expression_from(
         call(
             "polars.lit",
-            json!({ "value": { "many": [crate::support::field("n")] } }),
+            json!({ "value": { "list": [crate::support::field("n")] } }),
         ),
         vec![],
     );

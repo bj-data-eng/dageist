@@ -8,7 +8,7 @@ use serde_json::json;
 
 use crate::documents::{documents, inputs, storyboard_text};
 use crate::support::{
-    RequestContext, call, document, engine_context, expression_from, field, field_then,
+    RequestContext, call, col_then, document, engine_context, expression_from, field,
     integer_literal, many, named, step, working_rows,
 };
 
@@ -57,11 +57,11 @@ fn gaps() -> String {
             json!({ "named_exprs": named(vec![
                 (
                     "gap",
-                    field_then(
+                    col_then(
                         "timestamp",
                         vec![call(
                             "Expr.sub",
-                            json!({ "other": field_then(
+                            json!({ "other": col_then(
                                 "timestamp",
                                 vec![call("Expr.shift", json!({ "n": integer_literal(1) }))],
                             ) }),
@@ -70,7 +70,7 @@ fn gaps() -> String {
                 ),
                 (
                     "slow",
-                    field_then("row_days", vec![call("Expr.gt", json!({ "other": integer_literal(1) }))]),
+                    col_then("row_days", vec![call("Expr.gt", json!({ "other": integer_literal(1) }))]),
                 ),
             ]) }),
         ),

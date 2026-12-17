@@ -36,7 +36,7 @@ fn expression_text(levels: &[Level]) -> String {
             r#"{{"expression":{{"root":{{"input":"x"}},"methods":[{{"entry":"Expr.dt.offset_by","arguments":{{"by":{inner}}}}}]}}}}"#
         ),
         Level::Condition => format!(
-            r#"{{"expression":{{"root":{{"entry":"polars.when","arguments":{{"predicates":{{"many":[{inner}]}}}}}},"methods":[{{"entry":"When.then","arguments":{{"statement":{}}}}},{{"entry":"Then.otherwise","arguments":{{"statement":{}}}}}]}}}}"#,
+            r#"{{"expression":{{"root":{{"entry":"polars.when","arguments":{{"predicates":{{"list":[{inner}]}}}}}},"methods":[{{"entry":"When.then","arguments":{{"statement":{}}}}},{{"entry":"Then.otherwise","arguments":{{"statement":{}}}}}]}}}}"#,
             literal("y"),
             literal("n")
         ),
@@ -46,7 +46,7 @@ fn expression_text(levels: &[Level]) -> String {
 /// The JSON of a document of one step that selects that expression.
 fn document_text(levels: &[Level]) -> String {
     format!(
-        r#"{{"version":1,"steps":[{{"id":"a","call":{{"entry":"LazyFrame.select","arguments":{{"exprs":{{"many":[{}]}}}}}}}}]}}"#,
+        r#"{{"version":1,"steps":[{{"id":"a","call":{{"entry":"LazyFrame.select","arguments":{{"exprs":{{"list":[{}]}}}}}}}}]}}"#,
         expression_text(levels)
     )
 }
@@ -77,7 +77,7 @@ fn expression(levels: &[Level]) -> Expression {
         Level::Condition => checked_expression(
             Root::Call(call(
                 "polars.when",
-                vec![("predicates", Value::Many(vec![inner]))],
+                vec![("predicates", Value::List(vec![inner]))],
             )),
             vec![
                 call("When.then", vec![("statement", string_expression("y"))]),
@@ -96,7 +96,7 @@ fn document(levels: &[Level]) -> Result<Document, dageist_editor::document::Docu
         "LazyFrame.select",
         vec![(
             "exprs",
-            Value::Many(vec![Value::Expression(expression(levels))]),
+            Value::List(vec![Value::Expression(expression(levels))]),
         )],
     );
     Document::new(vec![
@@ -247,7 +247,7 @@ fn a_step_built_far_deeper_than_the_limit_is_refused_without_exhausting_the_stac
 /// aggregate of its `agg`, which the step holds as a method after its own call.
 fn grouped_text(levels: &[Level]) -> String {
     format!(
-        r#"{{"version":1,"steps":[{{"id":"a","call":{{"entry":"LazyFrame.group_by","arguments":{{}}}},"methods":[{{"entry":"LazyGroupBy.agg","arguments":{{"aggs":{{"many":[{}]}}}}}}]}}]}}"#,
+        r#"{{"version":1,"steps":[{{"id":"a","call":{{"entry":"LazyFrame.group_by","arguments":{{}}}},"methods":[{{"entry":"LazyGroupBy.agg","arguments":{{"aggs":{{"list":[{}]}}}}}}]}}]}}"#,
         expression_text(levels)
     )
 }
@@ -258,7 +258,7 @@ fn grouped(levels: &[Level]) -> Result<Document, dageist_editor::document::Docum
         "LazyGroupBy.agg",
         vec![(
             "aggs",
-            Value::Many(vec![Value::Expression(expression(levels))]),
+            Value::List(vec![Value::Expression(expression(levels))]),
         )],
     );
     Document::new(vec![

@@ -12,8 +12,8 @@ use serde_json::{Value, json};
 
 use crate::documents::{documents, inputs};
 use crate::support::{
-    RequestContext, call, document, engine_context, field_then, named, pattern, step,
-    string_literal, working_rows,
+    RequestContext, call, col_then, document, engine_context, named, pattern, step, string_literal,
+    working_rows,
 };
 
 /// The one-step document that selects `expression` as the column `out`.
@@ -40,7 +40,7 @@ fn report_of(text: &str) -> Report {
 
 /// The owners with one method of a pattern after them.
 fn owner_then(id: &str, arguments: Value) -> Value {
-    field_then("owner", vec![call(id, arguments)])
+    col_then("owner", vec![call(id, arguments)])
 }
 
 fn cells(written: &str) -> Vec<Option<String>> {

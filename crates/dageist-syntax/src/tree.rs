@@ -5,7 +5,7 @@ use crate::span::Span;
 
 /// Source text parsed whole: its one expression, and the comments that stand before no attribute.
 #[derive(Debug, Clone, PartialEq)]
-pub struct Source {
+pub struct SyntaxTree {
     /// The expression the source text holds.
     pub expression: Expr,
     /// The comments that stand before something other than an attribute's dot, in the order

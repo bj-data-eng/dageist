@@ -12,7 +12,7 @@ import type { DocumentStepView, FrameRequest } from '@dageist/host';
 import type { Fresh } from '@dageist/design';
 import { FreshContext, Ground, Slot } from '@dageist/design';
 
-import { useStepStarts } from './ask';
+import { useStepEntries } from './ask';
 import {
   ExpressionBlocks,
   DragSettingsContext,
@@ -83,7 +83,7 @@ export function StepList({
   // The entries of the steps that can be added at the end of the list, asked of the engine while
   // its list is open.
   const endList = useListState();
-  const endStarts = useStepStarts(endList.open, results.at(-1)?.after ?? source, node);
+  const endEntries = useStepEntries(endList.open, results.at(-1)?.after ?? source, node);
   const addStep = (at: number, entry: string, frame: FrameRequest): void => {
     void listEdits.addStep(at, entry, frame).then((sent) => {
       if (sent.status !== 'edited') return;
@@ -162,7 +162,7 @@ export function StepList({
                     { word: 'newStep' },
                     {
                       steps: () =>
-                        stepOffers(catalogue, typed, endStarts, (entry) => {
+                        stepOffers(catalogue, typed, endEntries, (entry) => {
                           addStep(
                             steps.length,
                             entry,

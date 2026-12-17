@@ -63,7 +63,7 @@ pub(super) fn sample_for(parameter: &Parameter, outer: Outer) -> Value {
         && parameter.shape() == Shape::Many
         && matches!(parameter.name(), "names" | "fields")
     {
-        return Value::Many(vec![
+        return Value::List(vec![
             Value::String("a".to_owned()),
             Value::String("b".to_owned()),
         ]);
@@ -71,7 +71,7 @@ pub(super) fn sample_for(parameter: &Parameter, outer: Outer) -> Value {
     let one = sample(parameter.kind(), outer);
     match parameter.shape() {
         Shape::One => one,
-        Shape::Many | Shape::PerItem(_) => Value::Many(vec![one]),
+        Shape::Many | Shape::PerItem(_) => Value::List(vec![one]),
     }
 }
 
@@ -81,7 +81,7 @@ fn is_unpicked(value: &Value) -> bool {
         Value::Expression(expression) => {
             matches!(expression.root(), Root::Hole) && expression.methods().is_empty()
         }
-        Value::Many(items) => !items.is_empty() && items.iter().all(is_unpicked),
+        Value::List(items) => !items.is_empty() && items.iter().all(is_unpicked),
         _ => false,
     }
 }
@@ -106,7 +106,7 @@ pub(super) fn with_required(document: &Document, location: &Location, outer: Out
             if parameter.shape() == Shape::One {
                 one
             } else {
-                Value::Many(vec![one])
+                Value::List(vec![one])
             }
         } else if call.entry_id() == "Expr.str.strptime" && parameter.name() == "dtype" {
             // `strptime` makes a `Date`, a `Datetime` or a `Time`, and refuses any other dtype.
@@ -125,7 +125,7 @@ pub(super) fn with_required(document: &Document, location: &Location, outer: Out
             &document,
             location,
             "partition_by",
-            Value::Many(vec![hole()]),
+            Value::List(vec![hole()]),
         );
     }
     document
@@ -250,7 +250,7 @@ fn value_of(
     if parameter.shape() == Shape::One {
         one
     } else {
-        Value::Many(vec![one])
+        Value::List(vec![one])
     }
 }
 

@@ -573,7 +573,7 @@ pub fn is_bare_key(expression: &Expression) -> bool {
 /// The expressions a join key parameter holds, as a list of items.
 fn key_expressions<'a>(document: &'a Document, parameter: &str) -> Vec<&'a Expression> {
     match document.steps()[0].call().argument(parameter) {
-        Some(Value::Many(items)) => items
+        Some(Value::List(items)) => items
             .iter()
             .filter_map(|item| match item {
                 Value::Expression(expression) => Some(expression),
@@ -857,7 +857,7 @@ mod tests {
     /// replacement and is given the number `size` as `parameter`.
     fn sample_document(entry: &str, parameter: &str, size: &str) -> Document {
         let text = format!(
-            r#"{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.select","arguments":{{"exprs":{{"many":[{{"expression":{{"root":{{"entry":"polars.col","arguments":{{"name":{{"columns":["a"]}}}}}},"methods":[{{"entry":"{entry}","arguments":{{"{parameter}":{{"expression":{{"root":{{"entry":"polars.lit","arguments":{{"value":{size}}}}},"methods":[]}}}},"with_replacement":{{"boolean":true}}}}}}]}}}}]}}}}}}}}]}}"#
+            r#"{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.select","arguments":{{"exprs":{{"list":[{{"expression":{{"root":{{"entry":"polars.col","arguments":{{"name":{{"columns":["a"]}}}}}},"methods":[{{"entry":"{entry}","arguments":{{"{parameter}":{{"expression":{{"root":{{"entry":"polars.lit","arguments":{{"value":{size}}}}},"methods":[]}}}},"with_replacement":{{"boolean":true}}}}}}]}}}}]}}}}}}}}]}}"#
         );
         Document::read(&text, TimeZonePolicy::Validate).expect("a document")
     }
@@ -906,8 +906,8 @@ mod tests {
         // is refused: Polars names either, with the values of either row it meets first, so the
         // engine and the asker are each run again and say the smallest of what they name.
         let case = Case::decode(
-            br#"{"a":"Float64","b":"Float32","revision":4}
-{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.group_by","arguments":{"by":{"many":[{"expression":{"root":{"entry":"polars.datetime","arguments":{"year":{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"float":16777216.0}}},"methods":[]}},"month":{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"methods":[]}},"day":{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"boolean":true}}},"methods":[]}},"time_zone":{"time_zone":"EST"}}},"methods":[{"entry":"Expr.dt.strftime","arguments":{"format":{"string":"%Q"}}}]}}]}}},"methods":[{"entry":"LazyGroupBy.agg","arguments":{}}]}]}"#,
+            br#"{"a":"Float64","b":"Float32","revision":5}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.group_by","arguments":{"by":{"list":[{"expression":{"root":{"entry":"polars.datetime","arguments":{"year":{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"float":16777216.0}}},"methods":[]}},"month":{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"methods":[]}},"day":{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"boolean":true}}},"methods":[]}},"time_zone":{"time_zone":"EST"}}},"methods":[{"entry":"Expr.dt.strftime","arguments":{"format":{"string":"%Q"}}}]}}]}}},"methods":[{"entry":"LazyGroupBy.agg","arguments":{}}]}]}"#,
         )
         .expect("a case");
         for _ in 0..6 {
@@ -1132,7 +1132,7 @@ mod tests {
     fn selecting(receiver: &str, method: &str) -> Case {
         let receiver = Representative::from_name(receiver).expect("a class");
         let text = format!(
-            r#"{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.select","arguments":{{"exprs":{{"many":[{{"expression":{{"root":{{"entry":"polars.col","arguments":{{"name":{{"columns":["a"]}}}}}},"methods":[{method}]}}}}]}}}}}}}}]}}"#
+            r#"{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.select","arguments":{{"exprs":{{"list":[{{"expression":{{"root":{{"entry":"polars.col","arguments":{{"name":{{"columns":["a"]}}}}}},"methods":[{method}]}}}}]}}}}}}}}]}}"#
         );
         Case {
             receiver,

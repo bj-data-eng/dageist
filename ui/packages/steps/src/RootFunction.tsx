@@ -21,7 +21,7 @@ import type { Path } from './model/doc';
 import {
   ROOT_SEGMENT,
   expressionOf,
-  givenOf,
+  namedArgumentOf,
   itemSegment,
   parameterSegment,
   pathKey,
@@ -122,16 +122,16 @@ function ValueLines({ list, call, callPath, frame }: ValueLinesProps): React.JSX
   const outer = usePositions();
   const { rest } = list;
   const restPath = under(callPath, parameterSegment(rest.name));
-  const held = givenOf(call, rest.name);
-  const count = held?.kind === 'many' ? held.items.length : 0;
+  const held = namedArgumentOf(call, rest.name);
+  const count = held?.kind === 'list' ? held.items.length : 0;
   return (
     <>
       {valuesOf(list, call).map(({ parameter, item }) => {
         const parameterPath = under(callPath, parameterSegment(parameter.name));
         const path = item === null ? parameterPath : under(parameterPath, itemSegment(item));
-        const given = givenOf(call, parameter.name);
+        const given = namedArgumentOf(call, parameter.name);
         const value =
-          item === null ? given : given?.kind === 'many' ? given.items[item] : undefined;
+          item === null ? given : given?.kind === 'list' ? given.items[item] : undefined;
         // The values stand where the expression stands, unless the catalogue names a position for
         // them.
         const positionsOfParameter = within(outer, parameter.position);

@@ -1,2 +1,2 @@
-{"a":"Int64","b":"Int64","revision":4}
-{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.join","arguments":{"other":{"table":"other"},"on":{"many":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["u"]}}},"methods":[]}},{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["u"]}}},"methods":[{"entry":"Expr.first","arguments":{}}]}}]}}}}]}
+{"a":"Int64","b":"Int64","revision":5}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.join","arguments":{"other":{"table":"other"},"on":{"list":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["u"]}}},"methods":[]}},{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["u"]}}},"methods":[{"entry":"Expr.first","arguments":{}}]}}]}}}}]}

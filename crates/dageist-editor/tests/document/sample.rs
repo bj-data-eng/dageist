@@ -29,7 +29,7 @@ fn walked(exprs: Vec<Value>) -> Walk {
     let written = document(vec![step(
         "s",
         "LazyFrame.select",
-        json!({ "exprs": { "many": exprs } }),
+        json!({ "exprs": { "list": exprs } }),
     )]);
     let request = RequestContext::within(std::time::Duration::from_secs(3600));
     let context = engine_context(&request);
@@ -310,7 +310,7 @@ fn walked_step(written: Value) -> Walk {
 fn windowed(host: &str, argument: &str, key: Value) -> Value {
     expression_from(
         column(host),
-        vec![call("Expr.over", json!({ argument: { "many": [key] } }))],
+        vec![call("Expr.over", json!({ argument: { "list": [key] } }))],
     )
 }
 
@@ -343,7 +343,7 @@ fn refusal_of_a_window_key(
         json!({ "n": integer_literal(1), "fraction": share(0.5) }),
     ));
     let key = expression_from(column(receiver), then);
-    let by_k = || json!({ "many": [expression_from(column("k"), Vec::new())] });
+    let by_k = || json!({ "list": [expression_from(column("k"), Vec::new())] });
     let walk = match location {
         "aggregate > over.partition_by" => walked_step(json!({
             "id": "g",

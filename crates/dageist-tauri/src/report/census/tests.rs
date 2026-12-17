@@ -339,7 +339,7 @@ fn every_first_call_is_a_column_an_input_a_literal_a_function_or_a_hole() {
         ])
     );
     // The functions are the entries of the catalogue that begin an expression, `when` among them,
-    // and not `col` and `lit`, which the census holds as `field` and `typed`.
+    // and not `col` and `lit`, which the census holds as `column` and `literal`.
     let catalogue = committed("catalogue.json");
     let known: BTreeSet<&str> = catalogue["entries"]
         .as_array()

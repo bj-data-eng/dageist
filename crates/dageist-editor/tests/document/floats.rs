@@ -14,7 +14,7 @@ fn with_literal(value: Value) -> Document {
     let expression = checked_expression(Root::Call(literal), vec![]).expect("an expression");
     let select = checked_call(
         entry("LazyFrame.select").expect("an entry"),
-        [("exprs", Value::Many(vec![Value::Expression(expression)]))],
+        [("exprs", Value::List(vec![Value::Expression(expression)]))],
     )
     .expect("a call");
     let step = Step::new(StepId::new("only").expect("an id"), select).expect("a step");
@@ -23,7 +23,7 @@ fn with_literal(value: Value) -> Document {
 
 /// The literal of the only step of a document made by `with_literal`.
 fn literal(document: &Document) -> &Value {
-    let Some(Value::Many(items)) = document.steps()[0].call().argument("exprs") else {
+    let Some(Value::List(items)) = document.steps()[0].call().argument("exprs") else {
         panic!("the step's exprs are a list");
     };
     let [Value::Expression(expression)] = items.as_slice() else {
@@ -45,7 +45,7 @@ fn float_of(document: &Document) -> f64 {
 /// A document of one step, `LazyFrame.select(polars.lit(<argument>))`, where the
 /// argument is `{"<kind>": <number>}` as written.
 fn text_with(kind: &str, number: &str) -> String {
-    r#"{"version":1,"steps":[{"id":"a","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"many":[{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"KIND":NUMBER}}},"methods":[]}}]}}}}]}"#
+    r#"{"version":1,"steps":[{"id":"a","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"list":[{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"KIND":NUMBER}}},"methods":[]}}]}}}}]}"#
         .replace("KIND", kind)
         .replace("NUMBER", number)
 }

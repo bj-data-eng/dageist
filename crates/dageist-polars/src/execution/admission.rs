@@ -3,7 +3,8 @@
 use std::fmt;
 
 use dageist_catalog::call::{
-    CallPosition, ConditionNeed, ConditionStage, GroupStage, first_non_finite, validate_givens,
+    CallPosition, ConditionNeed, ConditionStage, GroupStage, first_non_finite,
+    validate_named_arguments,
 };
 use dageist_catalog::{ArgumentPart, Entry};
 use dageist_engine_contract::{
@@ -132,7 +133,7 @@ fn group(call: &Call, methods: &[Call]) -> Result<(), AdmissionError> {
 fn checked(call: &Call, position: CallPosition) -> Result<&'static Entry, AdmissionError> {
     let entry = dageist_catalog::entry(call.entry_id())
         .ok_or_else(|| AdmissionError::new(Fault::UnknownEntry(call.entry_id().to_owned())))?;
-    validate_givens(entry, call.arguments()).map_err(|error| {
+    validate_named_arguments(entry, call.arguments()).map_err(|error| {
         let mut path = vec![Segment::Parameter(error.parameter().to_owned())];
         path.extend(error.parts().map(|part| match *part {
             ArgumentPart::Item(index) => Segment::Item(index),
@@ -164,7 +165,7 @@ fn checked(call: &Call, position: CallPosition) -> Result<&'static Entry, Admiss
 fn checked_value(value: &Value) -> Result<(), AdmissionError> {
     match value {
         Value::Expression(expression) => checked_expression(expression)?,
-        Value::Many(items) => {
+        Value::List(items) => {
             for (index, value) in items.iter().enumerate() {
                 checked_value(value).map_err(|error| error.under(Segment::Item(index)))?;
             }

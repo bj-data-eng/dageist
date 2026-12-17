@@ -1,2 +1,2 @@
-{"a":"Int8","b":"Date","revision":4}
+{"a":"Int8","b":"Date","revision":5}
 {"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.pivot","arguments":{"on":{"columns":["h"]},"on_columns":{"table":"on_h"},"values":{"columns":["a"]},"aggregate_function":{"expression":{"root":{"entry":"polars.element","arguments":{}},"methods":[{"entry":"Expr.fill_nan","arguments":{"value":{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"boolean":null},"dtype":{"dtype":"String"}}},"methods":[]}}}},{"entry":"Expr.skew","arguments":{}}]}}}}}]}

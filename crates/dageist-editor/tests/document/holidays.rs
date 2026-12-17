@@ -9,7 +9,7 @@ use dageist_engine_contract::{Dtype, Inputs, RefusalSource, TimeUnit, TimeZonePo
 use serde_json::{Value, json};
 
 use crate::support::{
-    FixtureEngine, RequestContext, call, document, expression_from, field, field_then, schema, step,
+    FixtureEngine, RequestContext, call, col_then, document, expression_from, field, schema, step,
 };
 
 const RULE: &str = "holidays-are-a-list-of-dates";
@@ -23,7 +23,7 @@ fn walked(select: Value) -> Walk {
         &document(vec![step(
             "s",
             "LazyFrame.select",
-            json!({ "exprs": { "many": [select] } }),
+            json!({ "exprs": { "list": [select] } }),
         )]),
         TimeZonePolicy::Validate,
     )
@@ -66,7 +66,7 @@ fn lit(value: Value, dtype: Option<&str>) -> Value {
 
 /// `d.dt.is_business_day(holidays=holidays)`.
 fn is_business_day(holidays: Value) -> Walk {
-    walked(field_then(
+    walked(col_then(
         "d",
         vec![call(
             "Expr.dt.is_business_day",
@@ -77,7 +77,7 @@ fn is_business_day(holidays: Value) -> Walk {
 
 /// `d.dt.add_business_days(1, holidays=holidays)`.
 fn add_business_days(holidays: Value) -> Walk {
-    walked(field_then(
+    walked(col_then(
         "d",
         vec![call(
             "Expr.dt.add_business_days",
@@ -136,11 +136,11 @@ fn holidays_that_are_not_a_list_of_dates_are_refused_by_their_rule_beside_any_re
         ("an array of dates", field("la")),
         (
             "a list typed in of whole numbers",
-            lit(json!({ "many": [{ "integer": 1 }] }), None),
+            lit(json!({ "list": [{ "integer": 1 }] }), None),
         ),
         (
             "a list typed in of nothing",
-            lit(json!({ "many": [] }), None),
+            lit(json!({ "list": [] }), None),
         ),
         (
             "a null of a list of whole numbers",
@@ -178,7 +178,7 @@ fn holidays_that_are_a_list_of_dates_are_taken() {
         (
             "a list typed in, given the dtype of a list of dates",
             lit(
-                json!({ "many": [{ "string": "2020-01-06" }] }),
+                json!({ "list": [{ "string": "2020-01-06" }] }),
                 Some("List(Date)"),
             ),
         ),
@@ -208,8 +208,8 @@ fn holidays_the_walk_does_not_know_the_dtype_of_are_not_refused() {
 fn a_week_mask_python_refuses_is_refused_before_the_holidays_are_read() {
     // Python reads the week mask before it asks Polars, which reads the holidays when it works out
     // the schema, so a call given both refused is refused for the week mask.
-    let mask = json!({ "many": [{ "boolean": true }] });
-    let walk = walked(field_then(
+    let mask = json!({ "list": [{ "boolean": true }] });
+    let walk = walked(col_then(
         "d",
         vec![call(
             "Expr.dt.is_business_day",

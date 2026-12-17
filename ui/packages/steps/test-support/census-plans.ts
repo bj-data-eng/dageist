@@ -244,7 +244,7 @@ function heldArgument(literal: string): ArgumentView | null {
     case 'boolean':
       return { kind: 'boolean', value: true };
     case 'list':
-      return { kind: 'many', items: [{ kind: 'integer', shown: '1' }] };
+      return { kind: 'list', items: [{ kind: 'integer', shown: '1' }] };
     default:
       return null;
   }

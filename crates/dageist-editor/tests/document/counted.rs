@@ -8,7 +8,7 @@
 //! from a run.
 
 use crate::support::{
-    RequestContext, call, document, engine_context, expression_from, field, field_then,
+    RequestContext, call, col_then, document, engine_context, expression_from, field,
     fixture_engine, integer_literal, many, schema, step,
 };
 use dageist_catalog::allowed::{Count, Inner, Representative, Shape};
@@ -127,7 +127,7 @@ fn head(n: i64) -> Value {
 }
 
 fn on(name: &str, calls: Vec<Value>) -> Value {
-    field_then(name, calls)
+    col_then(name, calls)
 }
 
 fn refusal_source(walk: &Walk) -> RefusalSource {

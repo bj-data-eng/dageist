@@ -39,7 +39,7 @@ import {
   Lines,
   Method,
   OfferList,
-  Piece,
+  SyntaxUnit,
   Popover,
   Seam,
   Slot,
@@ -69,7 +69,7 @@ import { matches, offer, titled } from './offers';
 import { useFieldHint } from './origins';
 import type { Catalogue, ConditionWord } from './model/catalogue';
 import {
-  CONDITION_TESTS,
+  CONDITION_PREDICATES,
   argumentRule,
   conditionEntry,
   conditionId,
@@ -78,14 +78,14 @@ import {
   methodNameOf,
   positionOfParameter,
 } from './model/catalogue';
-import { addedCase, casesOf, testsPathOf } from './model/cases';
+import { addedCase, casesOf, predicatesPathOf } from './model/cases';
 import { methodOptionParameters } from './model/controls';
 import type { ExpressionView } from './model/doc';
 import {
   ROOT_SEGMENT,
   expressionOf,
   fieldNameOf,
-  givenOf,
+  namedArgumentOf,
   itemSegment,
   methodSegment,
   parameterSegment,
@@ -261,10 +261,10 @@ function ArgumentSlot({
   const step = useStepAt();
   const { parameter } = rule;
   const parameterPath = under(callPath, parameterSegment(parameter.name));
-  const given = givenOf(call, parameter.name);
+  const given = namedArgumentOf(call, parameter.name);
   const many = parameter.shape.shape === 'many';
   // The expression the argument is: a list of them holds the one the editor draws first.
-  const held = many ? (given?.kind === 'many' ? given.items[0] : undefined) : given;
+  const held = many ? (given?.kind === 'list' ? given.items[0] : undefined) : given;
   const expression = expressionOf(held);
   const argumentPath = many ? under(parameterPath, itemSegment(0)) : parameterPath;
   const shown = shownArgument(expression, given !== undefined, parameter.shown);
@@ -300,7 +300,7 @@ function ArgumentSlot({
   const set = (request: ValueRequest): void => {
     if (given === undefined) {
       void edits.setArgument(parameterPath, many ? listArgument([request]) : request);
-    } else if (many && given.kind === 'many' && given.items.length === 0) {
+    } else if (many && given.kind === 'list' && given.items.length === 0) {
       void edits.insertItem(parameterPath, 0, request);
     } else {
       void edits.setArgument(argumentPath, request);
@@ -364,7 +364,7 @@ interface MethodBlockProps {
   readonly dtypes: ExpressionDtypes | undefined;
   readonly frame: Frame;
   /** Opens the list of methods to put one after this one. */
-  readonly onAddAfter: (piece: HTMLElement) => void;
+  readonly onAddAfter: (syntaxUnit: HTMLElement) => void;
   /** The group the method may be dragged within. */
   readonly group: string;
   /**
@@ -445,7 +445,7 @@ function MethodBlock({
   return (
     <Method ref={ref}>
       <Seam />
-      <Piece
+      <SyntaxUnit
         dragged={isDragSource}
         moves={moveActions}
         remove={
@@ -531,7 +531,7 @@ function MethodBlock({
         {entry === null && (
           <span className="font-sans text-xs text-wrong">{`not in the catalogue as ${methodId(shown)}`}</span>
         )}
-      </Piece>
+      </SyntaxUnit>
     </Method>
   );
 }
@@ -800,7 +800,9 @@ export function ExpressionBlocks({
     const valuePath = under(path, methodSegment(method), parameterSegment('statement'));
     return (
       <ValueSlot
-        expression={expressionOf(call === undefined ? undefined : givenOf(call, 'statement'))}
+        expression={expressionOf(
+          call === undefined ? undefined : namedArgumentOf(call, 'statement'),
+        )}
         path={valuePath}
         frame={frame}
         label={label}
@@ -837,7 +839,7 @@ export function ExpressionBlocks({
     lines: string[],
     describedAs: string,
   ): React.JSX.Element => (
-    <Piece
+    <SyntaxUnit
       remove={removeExpression}
       add={addAfter(
         unset ? 'Add a method after the column' : `Add a method after ${label}`,
@@ -860,7 +862,7 @@ export function ExpressionBlocks({
           onType={rootList.onType}
         />
       </Hint>
-    </Piece>
+    </SyntaxUnit>
   );
 
   let body: React.JSX.Element;
@@ -878,13 +880,13 @@ export function ExpressionBlocks({
           const hint = entry?.hint ?? whenWord.hint;
           const first = held.further === null;
           const caseAt = held.further;
-          const testsPath = testsPathOf(path, held);
+          const predicatesPath = predicatesPathOf(path, held);
           // Each when/then is named by its index, counted from 1.
           const pair = `${whenWord.text}/${thenWord.text} ${String(caseIndex + 1)}`;
           return (
             <Fragment key={held.thenIndex}>
               <Line>
-                <Piece
+                <SyntaxUnit
                   remove={
                     first
                       ? removeExpression
@@ -922,18 +924,18 @@ export function ExpressionBlocks({
                       ]}
                     />
                   </Hint>
-                </Piece>
+                </SyntaxUnit>
                 <ConditionBlocks
-                  path={testsPath}
+                  path={predicatesPath}
                   argument={
                     first
                       ? when.predicates
                       : whenCall === undefined
                         ? undefined
-                        : givenOf(whenCall, CONDITION_TESTS)
+                        : namedArgumentOf(whenCall, CONDITION_PREDICATES)
                   }
                   frame={frame}
-                  positions={within(positions, positionOfParameter(entry, CONDITION_TESTS))}
+                  positions={within(positions, positionOfParameter(entry, CONDITION_PREDICATES))}
                   tone="function"
                 />
               </Line>
@@ -957,7 +959,7 @@ export function ExpressionBlocks({
                   under(
                     path,
                     methodSegment(added.whenIndex),
-                    parameterSegment(CONDITION_TESTS),
+                    parameterSegment(CONDITION_PREDICATES),
                     itemSegment(0),
                   ),
                 )}`,
@@ -981,7 +983,10 @@ export function ExpressionBlocks({
   } else if (expressionBody.body === 'element') {
     body = (
       <>
-        <Piece remove={removeExpression} add={addAfter(`Add a method after ${elementWord}`, 0)}>
+        <SyntaxUnit
+          remove={removeExpression}
+          add={addAfter(`Add a method after ${elementWord}`, 0)}
+        >
           <Hint lines={[`${elementWord} · ${elementHint}`]} code={false}>
             <Slot
               label={elementWord}
@@ -1002,7 +1007,7 @@ export function ExpressionBlocks({
               ]}
             />
           </Hint>
-        </Piece>
+        </SyntaxUnit>
         {methodsDrawn}
       </>
     );
@@ -1067,6 +1072,6 @@ export function ExpressionBlocks({
 
 /** Returns the argument of a call as an expression, which the `when` layout draws, or `null`. */
 export function argumentExpression(call: CallView, parameter: string): ExpressionView | null {
-  const held: ArgumentView | undefined = givenOf(call, parameter);
+  const held: ArgumentView | undefined = namedArgumentOf(call, parameter);
   return expressionOf(held);
 }

@@ -83,7 +83,7 @@ export function formName(form: Form): string {
 function firstDtype(argument: ArgumentView | undefined): string | null {
   if (argument?.kind === 'dtype') return argument.name;
   if (argument?.kind !== 'pairs') return null;
-  for (const entry of argument.entries) {
+  for (const entry of argument.pairs) {
     if (entry.value.kind === 'dtype') return entry.value.name;
   }
   return null;
@@ -110,7 +110,7 @@ export function formChoices(
   const now = formOf(argument);
   const start = firstDtype(argument) ?? fallbackDtype(listedDtypes);
   const dtype: ValueRequest | null = start === null ? null : wordArgument({ kind: 'dtype' }, start);
-  const pairs: ValueRequest = { kind: 'pairs', entries: [] };
+  const pairs: ValueRequest = { kind: 'pairs', pairs: [] };
   return [
     {
       form: 'one',

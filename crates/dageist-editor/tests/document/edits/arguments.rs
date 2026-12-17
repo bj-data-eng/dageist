@@ -7,9 +7,7 @@ use dageist_engine_contract::{BuildError, Expression, Segment, TimeZonePolicy, V
 use serde_json::{Value as Json, json};
 
 use super::{assert_steps, hole, inside, parameter, read, refused, step_at};
-use crate::support::{
-    call, expression_from, field, field_then, integer_literal, many, named, step,
-};
+use crate::support::{call, col_then, expression_from, field, integer_literal, many, named, step};
 
 fn boolean(value: bool) -> Json {
     json!({ "boolean": value })
@@ -92,7 +90,7 @@ fn an_argument_that_was_not_given_is_added_where_the_entry_puts_its_parameter() 
     let edited = document
         .set_argument(
             &inside(0, "joined", vec![parameter("left_on")]),
-            Value::Many(vec![Value::Expression(field_expression("a").expect("a"))]),
+            Value::List(vec![Value::Expression(field_expression("a").expect("a"))]),
         )
         .expect("set");
     // `left_on` comes after `how` in Python's signature, so it is written after it.
@@ -367,7 +365,7 @@ fn keys_taken_away_by_clearing_by_take_their_values_of_each_per_key_option() {
 fn keys_set_as_a_whole_list_leave_each_per_key_option_a_value_for_each() {
     let by = inside(0, "order", vec![parameter("by")]);
     let keys = |names: &[&str]| {
-        Value::Many(
+        Value::List(
             names
                 .iter()
                 .map(|name| Value::Expression(field_expression(*name).expect("a field")))
@@ -416,7 +414,7 @@ fn descending_after(
 }
 
 fn keys_of(names: &[&str]) -> Value {
-    Value::Many(
+    Value::List(
         names
             .iter()
             .map(|name| Value::Expression(field_expression(*name).expect("a field")))
@@ -547,7 +545,7 @@ fn sorted_by(by: &[&str], descending: &[bool]) -> Json {
     step(
         "calc",
         "LazyFrame.select",
-        json!({ "exprs": many(vec![field_then("a", vec![call(
+        json!({ "exprs": many(vec![col_then("a", vec![call(
             "Expr.sort_by",
             json!({
                 "by": fields,
@@ -662,7 +660,7 @@ fn keys_set_as_a_whole_list_leave_one_value_for_every_key_as_it_is() {
     let edited = document
         .set_argument(
             &inside(0, "order", vec![parameter("by")]),
-            Value::Many(vec![Value::Expression(field_expression("a").expect("a"))]),
+            Value::List(vec![Value::Expression(field_expression("a").expect("a"))]),
         )
         .expect("set");
     let written = super::json_of(&edited);
@@ -795,7 +793,7 @@ fn an_option_that_takes_an_expression_is_added_as_one_still_to_be_picked() {
     let edited = read(vec![step(
         "shifting",
         "LazyFrame.select",
-        json!({ "exprs": many(vec![field_then("a", vec![call("Expr.shift", json!({}))])]) }),
+        json!({ "exprs": many(vec![col_then("a", vec![call("Expr.shift", json!({}))])]) }),
     )])
     .add_option(
         &inside(
@@ -808,7 +806,7 @@ fn an_option_that_takes_an_expression_is_added_as_one_still_to_be_picked() {
     .expect("added");
     let written = super::json_of(&edited);
     assert_eq!(
-        written["steps"][0]["call"]["arguments"]["exprs"]["many"][0]["expression"]["methods"][0]["arguments"]
+        written["steps"][0]["call"]["arguments"]["exprs"]["list"][0]["expression"]["methods"][0]["arguments"]
             ["fill_value"],
         hole()
     );
@@ -877,7 +875,7 @@ fn a_test_added_to_a_filter_is_an_equality_with_no_part_picked() {
     );
     let document = read(vec![filter(vec![existing.clone()])]);
     let edited = document
-        .insert_test(&inside(0, "kept", vec![parameter("predicates")]), 0)
+        .insert_predicate(&inside(0, "kept", vec![parameter("predicates")]), 0)
         .expect("added");
     let started = expression_from(
         json!({ "hole": null }),
@@ -901,7 +899,7 @@ fn an_entry_is_added_to_pairs_and_taken_away_by_its_key_or_its_value() {
     let mapping = inside(0, "renamed", vec![parameter("mapping")]);
     let document = read(vec![rename(vec![("a", "x")])]);
     let added = document
-        .insert_entry(
+        .insert_pair(
             &mapping,
             1,
             Value::Columns(vec!["b".to_owned()]),
@@ -910,7 +908,7 @@ fn an_entry_is_added_to_pairs_and_taken_away_by_its_key_or_its_value() {
         .expect("added");
     assert_steps(&added, vec![rename(vec![("a", "x"), ("b", "y")])]);
     let removed = added
-        .remove_entry(&inside(
+        .remove_pair(&inside(
             0,
             "renamed",
             vec![parameter("mapping"), Segment::Value(0)],
@@ -918,7 +916,7 @@ fn an_entry_is_added_to_pairs_and_taken_away_by_its_key_or_its_value() {
         .expect("removed");
     assert_steps(&removed, vec![rename(vec![("b", "y")])]);
     let by_key = added
-        .remove_entry(&inside(
+        .remove_pair(&inside(
             0,
             "renamed",
             vec![parameter("mapping"), Segment::Key(1)],
@@ -1044,25 +1042,25 @@ fn an_entry_is_moved_among_the_entries_of_pairs_by_its_key_or_its_value() {
     let part = |segment| inside(0, "renamed", vec![parameter("mapping"), segment]);
     let document = read(vec![rename(vec![("a", "x"), ("b", "y"), ("c", "z")])]);
     let by_key = document
-        .move_entry(&part(Segment::Key(0)), 2)
+        .move_pair(&part(Segment::Key(0)), 2)
         .expect("moved");
     assert_steps(
         &by_key,
         vec![rename(vec![("b", "y"), ("c", "z"), ("a", "x")])],
     );
     let by_value = document
-        .move_entry(&part(Segment::Value(2)), 0)
+        .move_pair(&part(Segment::Value(2)), 0)
         .expect("moved");
     assert_steps(
         &by_value,
         vec![rename(vec![("c", "z"), ("a", "x"), ("b", "y")])],
     );
-    let beyond = refused(document.move_entry(&part(Segment::Key(0)), 3));
+    let beyond = refused(document.move_pair(&part(Segment::Key(0)), 3));
     assert!(matches!(
         beyond.problem(),
         EditProblem::OutOfRange { index: 3, len: 3 }
     ));
-    let none = refused(document.move_entry(&part(Segment::Key(4)), 0));
+    let none = refused(document.move_pair(&part(Segment::Key(4)), 0));
     assert!(matches!(none.problem(), EditProblem::Nothing));
 }
 
@@ -1070,7 +1068,7 @@ fn shifted(n: Json) -> Json {
     step(
         "shifting",
         "LazyFrame.select",
-        json!({ "exprs": many(vec![field_then("a", vec![call("Expr.shift", json!({ "n": n }))])]) }),
+        json!({ "exprs": many(vec![col_then("a", vec![call("Expr.shift", json!({ "n": n }))])]) }),
     )
 }
 
@@ -1110,7 +1108,7 @@ fn the_argument_of_a_method_inside_an_expression_is_set_through_the_expression()
         vec![step(
             "shifting",
             "LazyFrame.select",
-            json!({ "exprs": many(vec![field_then("a", vec![call("Expr.shift", json!({}))])]) }),
+            json!({ "exprs": many(vec![col_then("a", vec![call("Expr.shift", json!({}))])]) }),
         )],
     );
 }
@@ -1165,7 +1163,7 @@ fn a_number_that_is_not_finite_is_refused_where_it_was_put() {
     let document = read(vec![step(
         "close",
         "LazyFrame.select",
-        json!({ "exprs": many(vec![field_then("a", vec![call("Expr.is_close", json!({ "other": field("b") }))])]) }),
+        json!({ "exprs": many(vec![col_then("a", vec![call("Expr.is_close", json!({ "other": field("b") }))])]) }),
     )]);
     let error = refused(document.set_argument(
         &inside(

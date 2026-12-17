@@ -15,8 +15,8 @@ import {
   lit,
 } from '../../test-support/expressions';
 import { indexCatalogue } from './catalogue';
-import type { ExpressionView, TestView } from './doc';
-import type { Group, ListedWord, PieceKind } from './words';
+import type { ExpressionView, ComparisonLine } from './doc';
+import type { Group, ListedWord, ActionTarget } from './words';
 import {
   GROUPS_OF_WORD,
   actionsOf,
@@ -34,7 +34,7 @@ import {
  * `true` for a kind of part the model says nothing can be added after, so that `noAddition` takes
  * its actions.
  */
-type TakesNoAddition<Kind extends PieceKind> =
+type TakesNoAddition<Kind extends ActionTarget> =
   ReturnType<typeof actionsOf<Kind>> extends Parameters<typeof noAddition>[0] ? true : false;
 
 // What the editor does with each part, written from what the editor draws: no earlier version of
@@ -355,13 +355,13 @@ describe('how a line of a condition is drawn', () => {
     const line = expressionFrom(calls(col('document_id')), [bare('Expr.eq')]);
     expect(lineDrawing(line, catalogue.comparisons)).toMatchObject({
       drawn: 'condition',
-      test: { column: 'document_id' },
+      comparisonLine: { column: 'document_id' },
     });
   });
 
   it('is as a group for a call of any_horizontal or all_horizontal alone, with the lines it holds', () => {
     const lines: ArgumentView = {
-      kind: 'many',
+      kind: 'list',
       items: [expressionFrom(calls(col('document_id')), [bare('Expr.eq')])],
     };
     const call = (entry: string): CallView => ({
@@ -406,15 +406,17 @@ describe('adding a method after the column of a comparison line', () => {
   const comparisons = catalogue.comparisons;
 
   /** The comparison `line` is drawn as, which the line must be. */
-  const testOf = (line: ExpressionView): TestView => {
+  const comparisonLineOf = (line: ExpressionView): ComparisonLine => {
     const drawing = lineDrawing(line, comparisons);
     if (drawing.drawn !== 'condition') throw new Error('the line is not drawn as a comparison');
-    return drawing.test;
+    return drawing.comparisonLine;
   };
 
   it('is offered after the column, before the comparison, worded as the first part of an expression words it', () => {
     expect(
-      fieldInsertion(testOf(expressionFrom(calls(col('document_id')), [bare('Expr.eq')]))),
+      fieldInsertion(
+        comparisonLineOf(expressionFrom(calls(col('document_id')), [bare('Expr.eq')])),
+      ),
     ).toEqual({
       label: 'Add a method after document_id',
       at: 0,
@@ -422,7 +424,7 @@ describe('adding a method after the column of a comparison line', () => {
   });
 
   it('is offered where the column is not set, saying so', () => {
-    expect(fieldInsertion(testOf(expressionFrom(HOLE_ROOT, [bare('Expr.eq')])))).toEqual({
+    expect(fieldInsertion(comparisonLineOf(expressionFrom(HOLE_ROOT, [bare('Expr.eq')])))).toEqual({
       label: 'Add a method after the column',
       at: 0,
     });
@@ -434,7 +436,7 @@ describe('adding a method after the column of a comparison line', () => {
     const removed = expressionFrom(calls(col('document_id')), [bare('Expr.eq')]);
     expect(lineDrawing(removed, comparisons)).toMatchObject({
       drawn: 'condition',
-      test: { column: 'document_id' },
+      comparisonLine: { column: 'document_id' },
     });
   });
 });

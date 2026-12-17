@@ -403,7 +403,7 @@ impl Point {
 /// both allow the step.
 pub(super) fn dtype_polars_gives(case: &Case) -> Option<String> {
     let step = &case.document.steps()[0];
-    let dageist_engine_contract::Value::Many(items) = step.call().argument("exprs")? else {
+    let dageist_engine_contract::Value::List(items) = step.call().argument("exprs")? else {
         return None;
     };
     let dageist_engine_contract::Value::Expression(expression) = items.first()? else {

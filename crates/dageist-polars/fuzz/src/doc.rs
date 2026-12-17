@@ -124,7 +124,7 @@ pub fn columns(names: &[&str]) -> Value {
 /// A list argument.
 #[must_use]
 pub fn many(items: Vec<Value>) -> Value {
-    json!({ "many": items })
+    json!({ "list": items })
 }
 
 /// The `**named_exprs` argument of a step: each name with its expression.

@@ -37,8 +37,8 @@ fn column(name: &str) -> Value {
 fn small_text() -> String {
     json!({ "version": 1, "steps": [
         { "id": "sort", "call": { "entry": "LazyFrame.sort", "arguments": {
-            "by": { "many": [column("document_id")] },
-            "descending": { "many": [{ "boolean": false }] }
+            "by": { "list": [column("document_id")] },
+            "descending": { "list": [{ "boolean": false }] }
         } } },
         { "id": "earlier", "call": { "entry": "LazyFrame.with_columns", "arguments": {
             "named_exprs": { "pairs": [[
@@ -149,7 +149,7 @@ fn the_document_is_sent_as_the_calls_it_holds_with_numbers_as_the_engine_words_t
         json!({
             "entry": "LazyFrame.sort",
             "arguments": [
-                { "parameter": "by", "value": { "kind": "many", "items": [{
+                { "parameter": "by", "value": { "kind": "list", "items": [{
                     "kind": "expression",
                     "root": { "kind": "call", "call": {
                         "entry": "polars.col",
@@ -159,14 +159,14 @@ fn the_document_is_sent_as_the_calls_it_holds_with_numbers_as_the_engine_words_t
                     } },
                     "methods": []
                 }] } },
-                { "parameter": "descending", "value": { "kind": "many", "items": [
+                { "parameter": "descending", "value": { "kind": "list", "items": [
                     { "kind": "boolean", "value": false }
                 ] } }
             ]
         })
     );
     // The shift's argument is a literal one, with the words the engine shows it as.
-    let method = &steps[1]["call"]["arguments"][0]["value"]["entries"][0]["value"]["methods"][0];
+    let method = &steps[1]["call"]["arguments"][0]["value"]["pairs"][0]["value"]["methods"][0];
     assert_eq!(method["entry"], "Expr.shift");
     assert_eq!(
         method["arguments"][0]["value"]["root"]["call"]["arguments"][0]["value"],
@@ -201,7 +201,7 @@ fn a_step_added_is_started_by_the_engine_and_the_revision_moves_on() {
     // A new filter starts as an equality of a column and a value still to be picked.
     assert_eq!(
         steps[1]["call"]["arguments"][0],
-        json!({ "parameter": "predicates", "value": { "kind": "many", "items": [{
+        json!({ "parameter": "predicates", "value": { "kind": "list", "items": [{
             "kind": "expression",
             "root": { "kind": "hole" },
             "methods": [{ "entry": "Expr.eq", "arguments": [{
@@ -243,7 +243,7 @@ fn an_argument_is_set_from_what_the_view_sends_and_the_next_edit_follows_the_new
     )
     .expect("an answer");
     assert_eq!(sent["revision"], 2);
-    let method = &sent["document"]["steps"][1]["call"]["arguments"][0]["value"]["entries"][0]["value"]
+    let method = &sent["document"]["steps"][1]["call"]["arguments"][0]["value"]["pairs"][0]["value"]
         ["methods"][0];
     assert_eq!(
         method["arguments"][0]["value"]["root"]["call"]["arguments"][0]["value"],
@@ -267,7 +267,7 @@ fn a_boolean_and_a_list_the_view_sends_as_a_literal_are_held_as_the_value_of_lit
             }] }),
         )
         .expect("an answer");
-        sent["document"]["steps"][1]["call"]["arguments"][0]["value"]["entries"][0]["value"]
+        sent["document"]["steps"][1]["call"]["arguments"][0]["value"]["pairs"][0]["value"]
             ["methods"][0]["arguments"][0]["value"]["root"]["call"]["arguments"][0]["value"]
             .clone()
     };
@@ -281,7 +281,7 @@ fn a_boolean_and_a_list_the_view_sends_as_a_literal_are_held_as_the_value_of_lit
             { "kind": "string", "value": "a" },
             { "kind": "boolean", "value": false }
         ] })),
-        json!({ "kind": "many", "items": [
+        json!({ "kind": "list", "items": [
             { "kind": "integer", "shown": "1" },
             { "kind": "string", "value": "a" },
             { "kind": "boolean", "value": false }
@@ -311,7 +311,7 @@ fn a_method_inserted_at_the_insertion_point_the_report_gives_gets_the_default_th
         }] }),
     )
     .expect("an answer");
-    let methods = &sent["document"]["steps"][1]["call"]["arguments"][0]["value"]["entries"][0]["value"]
+    let methods = &sent["document"]["steps"][1]["call"]["arguments"][0]["value"]["pairs"][0]["value"]
         ["methods"];
     assert_eq!(methods[1]["entry"], "Expr.dt.date");
     assert_eq!(methods[1]["arguments"], json!([]));
@@ -329,7 +329,7 @@ fn shifted_by() -> Value {
 
 /// The expression the shift of `small_text` is given, in a state the host sent.
 fn shift_count(sent: &Value) -> &Value {
-    &sent["document"]["steps"][1]["call"]["arguments"][0]["value"]["entries"][0]["value"]["methods"]
+    &sent["document"]["steps"][1]["call"]["arguments"][0]["value"]["pairs"][0]["value"]["methods"]
         [0]["arguments"][0]["value"]
 }
 
@@ -447,8 +447,7 @@ fn an_expression_wrapped_in_a_function_is_its_first_argument_and_the_methods_aft
     );
     let sent = state(&wrapped);
     assert_eq!(sent["revision"], 3);
-    let held =
-        &sent["document"]["steps"][1]["call"]["arguments"][0]["value"]["entries"][0]["value"];
+    let held = &sent["document"]["steps"][1]["call"]["arguments"][0]["value"]["pairs"][0]["value"];
     assert_eq!(held["root"]["call"]["entry"], "polars.coalesce");
     let first = &held["root"]["call"]["arguments"][0];
     assert_eq!(first["parameter"], "exprs");
@@ -473,11 +472,11 @@ fn filtered_text() -> String {
     };
     json!({ "version": 1, "steps": [
         { "id": "kept", "call": { "entry": "LazyFrame.filter", "arguments": {
-            "predicates": { "many": [
+            "predicates": { "list": [
                 test("timestamp", 1),
                 { "expression": { "root": {
                     "entry": "polars.any_horizontal",
-                    "arguments": { "exprs": { "many": [test("document_id", 2), test("timestamp", 3)] } }
+                    "arguments": { "exprs": { "list": [test("document_id", 2), test("timestamp", 3)] } }
                 }, "methods": [] } }
             ] }
         } } }
@@ -914,8 +913,8 @@ fn a_dtype_in_a_zone_outside_the_database_is_read_under_the_policy_the_engine_wa
 fn ordered_text() -> String {
     json!({ "version": 1, "steps": [
         { "id": "sort", "call": { "entry": "LazyFrame.sort", "arguments": {
-            "by": { "many": [column("document_id"), column("timestamp")] },
-            "descending": { "many": [{ "boolean": true }, { "boolean": false }] }
+            "by": { "list": [column("document_id"), column("timestamp")] },
+            "descending": { "list": [{ "boolean": true }, { "boolean": false }] }
         } } },
         { "id": "renamed", "call": { "entry": "LazyFrame.rename", "arguments": {
             "mapping": { "pairs": [
@@ -971,15 +970,15 @@ fn an_item_and_an_entry_moved_are_edited_by_their_locations_and_the_order_follow
     let answer = edit(
         documents_clone(&documents),
         1,
-        json!({ "kind": "moveEntry",
-            "entry": location(1, "renamed", json!([
+        json!({ "kind": "movePair",
+            "pair": location(1, "renamed", json!([
                 { "kind": "parameter", "name": "mapping" }, { "kind": "value", "index": 1 }
             ])),
             "to": 0 }),
     )
     .expect("an answer");
     assert_eq!(answer["status"], "edited");
-    let entries = &answer["document"]["steps"][1]["call"]["arguments"][0]["value"]["entries"];
+    let entries = &answer["document"]["steps"][1]["call"]["arguments"][0]["value"]["pairs"];
     let names: Vec<&str> = entries
         .as_array()
         .expect("entries")
@@ -991,8 +990,8 @@ fn an_item_and_an_entry_moved_are_edited_by_their_locations_and_the_order_follow
     let answer = edit(
         documents_clone(&documents),
         1,
-        json!({ "kind": "moveEntry",
-            "entry": location(1, "renamed", json!([
+        json!({ "kind": "movePair",
+            "pair": location(1, "renamed", json!([
                 { "kind": "parameter", "name": "mapping" }, { "kind": "key", "index": 0 }
             ])),
             "to": 2 }),
@@ -1010,24 +1009,24 @@ fn every_edit_the_engine_makes_is_a_request_the_host_reads() {
         json!({ "kind": "swapStep", "step": step_location(0, "sort"), "entry": "LazyFrame.head", "frame": { "columns": [], "tables": [] } }),
         json!({ "kind": "removeStep", "step": step_location(0, "sort") }),
         json!({ "kind": "moveStep", "step": step_location(0, "sort"), "to": 1 }),
-        json!({ "kind": "setArgument", "location": step_location(0, "sort"), "value": { "kind": "many", "items": [] } }),
+        json!({ "kind": "setArgument", "location": step_location(0, "sort"), "value": { "kind": "list", "items": [] } }),
         json!({ "kind": "clearArgument", "location": step_location(0, "sort") }),
         json!({ "kind": "addOption", "call": step_location(0, "sort"), "parameter": "descending" }),
         json!({ "kind": "setForItem", "call": step_location(0, "sort"), "parameter": "descending", "item": 0, "value": { "kind": "boolean", "value": true } }),
         json!({ "kind": "insertItem", "list": step_location(0, "sort"), "at": 0, "item": { "kind": "columns", "names": ["a"] } }),
         json!({ "kind": "removeItem", "item": step_location(0, "sort") }),
         json!({ "kind": "moveItem", "item": step_location(0, "sort"), "to": 0 }),
-        json!({ "kind": "insertTest", "list": step_location(0, "sort"), "at": 0 }),
+        json!({ "kind": "insertPredicate", "list": step_location(0, "sort"), "at": 0 }),
         json!({ "kind": "insertGroup", "list": step_location(0, "sort"), "at": 0, "entry": "polars.any_horizontal" }),
         json!({ "kind": "groupItems", "list": step_location(0, "sort"), "entry": "polars.all_horizontal" }),
         json!({ "kind": "ungroupItem", "item": step_location(0, "sort") }),
         json!({ "kind": "swapGroup", "group": step_location(0, "sort"), "entry": "polars.all_horizontal" }),
         json!({ "kind": "insertCase", "condition": step_location(0, "sort"), "at": 0 }),
         json!({ "kind": "removeCase", "condition": step_location(0, "sort"), "at": 0 }),
-        json!({ "kind": "insertEntry", "pairs": step_location(0, "sort"), "at": 0,
+        json!({ "kind": "insertPair", "pairs": step_location(0, "sort"), "at": 0,
             "key": { "kind": "columns", "names": ["a"] }, "value": { "kind": "string", "value": "b" } }),
-        json!({ "kind": "removeEntry", "entry": step_location(0, "sort") }),
-        json!({ "kind": "moveEntry", "entry": step_location(0, "sort"), "to": 0 }),
+        json!({ "kind": "removePair", "pair": step_location(0, "sort") }),
+        json!({ "kind": "movePair", "pair": step_location(0, "sort"), "to": 0 }),
         json!({ "kind": "setRoot", "expression": step_location(0, "sort"), "root": { "kind": "column", "name": "a" } }),
         json!({ "kind": "setRootFunction", "expression": step_location(0, "sort"), "entry": "polars.when" }),
         json!({ "kind": "wrapExpression", "location": step_location(0, "sort"), "entry": "polars.coalesce" }),
@@ -1049,7 +1048,7 @@ fn every_edit_the_engine_makes_is_a_request_the_host_reads() {
 fn grouped_text() -> String {
     json!({ "version": 1, "steps": [
         { "id": "group_by", "call": { "entry": "LazyFrame.group_by", "arguments": {
-            "by": { "many": [column("document_id")] }
+            "by": { "list": [column("document_id")] }
         } }, "methods": [
             { "entry": "LazyGroupBy.len", "arguments": { "name": { "string": "rows" } } }
         ] }

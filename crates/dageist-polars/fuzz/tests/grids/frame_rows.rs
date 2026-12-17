@@ -628,7 +628,7 @@ fn remove_pair_verdicts() -> Verdicts<Outcome> {
             if let Some(items) = point
                 .arguments
                 .get_mut("predicates")
-                .and_then(|predicates| predicates.get_mut("many"))
+                .and_then(|predicates| predicates.get_mut("list"))
                 .and_then(Value::as_array_mut)
             {
                 if *before {

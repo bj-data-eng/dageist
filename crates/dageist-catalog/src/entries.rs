@@ -866,7 +866,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("Expr.arr.join"),
-        family: Family::Pieces,
+        family: Family::Substrings,
         accepts: ARRAY,
         parameters: &[
             required("separator", Kind::Expression(STRING), Shape::One).not_broadcasting(),
@@ -2058,7 +2058,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("Expr.list.concat"),
-        family: Family::Pieces,
+        family: Family::Substrings,
         accepts: ANY,
         parameters: &[required("other", EXPRESSION, Shape::Many).with_role(Role::Peer)],
         laziness: Laziness::Lazy,
@@ -2168,7 +2168,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("Expr.list.join"),
-        family: Family::Pieces,
+        family: Family::Substrings,
         accepts: LIST,
         parameters: &[
             required("separator", Kind::Expression(STRING), Shape::One),
@@ -3412,7 +3412,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("Expr.str.head"),
-        family: Family::Pieces,
+        family: Family::Substrings,
         accepts: STRING,
         parameters: &[characters_counted("n")],
         laziness: Laziness::Lazy,
@@ -3420,7 +3420,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("Expr.str.join"),
-        family: Family::Pieces,
+        family: Family::Substrings,
         accepts: JOINABLE,
         parameters: &[
             optional(
@@ -3436,7 +3436,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("Expr.str.json_path_match"),
-        family: Family::Pieces,
+        family: Family::Substrings,
         accepts: STRING,
         parameters: &[
             required("json_path", Kind::Value(ValueType::String), Shape::One).holding_a_json_path(),
@@ -3446,7 +3446,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("Expr.str.len_bytes"),
-        family: Family::Pieces,
+        family: Family::Substrings,
         accepts: STRING,
         parameters: &[],
         laziness: Laziness::Lazy,
@@ -3454,7 +3454,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("Expr.str.len_chars"),
-        family: Family::Pieces,
+        family: Family::Substrings,
         accepts: STRING,
         parameters: &[],
         laziness: Laziness::Lazy,
@@ -3533,7 +3533,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("Expr.str.slice"),
-        family: Family::Pieces,
+        family: Family::Substrings,
         accepts: STRING,
         parameters: &[
             characters_counted("offset"),
@@ -3544,7 +3544,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("Expr.str.split"),
-        family: Family::Pieces,
+        family: Family::Substrings,
         accepts: STRING,
         parameters: &[
             // A column of separators is Polars' to check, row by row; a string literal is a pattern
@@ -3559,7 +3559,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("Expr.str.split_exact"),
-        family: Family::Pieces,
+        family: Family::Substrings,
         accepts: STRING,
         parameters: &[
             // Polars refuses a string of one value beside a column of separators where the table
@@ -3573,7 +3573,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("Expr.str.splitn"),
-        family: Family::Pieces,
+        family: Family::Substrings,
         accepts: STRING,
         parameters: &[
             required("by", EXPRESSION, Shape::One).not_broadcasting(),
@@ -3647,7 +3647,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("Expr.str.tail"),
-        family: Family::Pieces,
+        family: Family::Substrings,
         accepts: STRING,
         parameters: &[characters_counted("n")],
         laziness: Laziness::Lazy,

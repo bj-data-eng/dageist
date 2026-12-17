@@ -182,7 +182,7 @@ fn arguments(call: &Call, location: &Location) -> Result<Vec<Argument>, WriteErr
                 written.extend(keyword_pairs(entry, pairs, &at)?);
                 by_position = false;
             }
-            (Some(Variadic::Args), Value::Many(items)) if is_next => {
+            (Some(Variadic::Args), Value::List(items)) if is_next => {
                 let values = items
                     .iter()
                     .enumerate()
@@ -306,7 +306,7 @@ fn is_name(name: &str) -> bool {
 fn value_of(parameter: &Parameter, given: &Value, location: &Location) -> Result<Expr, WriteError> {
     if parameter.shape() == Shape::Many
         && parameter.variadic().is_none()
-        && let Value::Many(items) = given
+        && let Value::List(items) = given
         && let [item] = items.as_slice()
         && !is_list(item)
     {
@@ -318,7 +318,7 @@ fn value_of(parameter: &Parameter, given: &Value, location: &Location) -> Result
 /// Whether `value` is written as a list.
 fn is_list(value: &Value) -> bool {
     match value {
-        Value::Many(_) => true,
+        Value::List(_) => true,
         Value::Columns(names) => names.len() != 1,
         _ => false,
     }
@@ -327,7 +327,7 @@ fn is_list(value: &Value) -> bool {
 fn value(value: &Value, location: &Location) -> Result<Expr, WriteError> {
     Ok(match value {
         Value::Expression(inner) => expression(inner, location)?,
-        Value::Many(items) => Expr::new(ExprKind::List(
+        Value::List(items) => Expr::new(ExprKind::List(
             items
                 .iter()
                 .enumerate()

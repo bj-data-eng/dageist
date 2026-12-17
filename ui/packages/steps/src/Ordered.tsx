@@ -201,8 +201,8 @@ export async function sendReordering(edits: StepEdits, reordering: Reordering): 
   switch (reordering.kind) {
     case 'moveItem':
       return (await edits.moveItem(reordering.item, reordering.to)).status === 'edited';
-    case 'moveEntry':
-      return (await edits.moveEntry(reordering.entry, reordering.to)).status === 'edited';
+    case 'movePair':
+      return (await edits.movePair(reordering.entry, reordering.to)).status === 'edited';
     default:
       return reordering satisfies never;
   }

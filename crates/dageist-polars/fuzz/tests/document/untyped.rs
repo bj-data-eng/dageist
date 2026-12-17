@@ -12,7 +12,7 @@ use polars::prelude::*;
 use serde_json::{Value, json};
 
 use crate::support::{
-    RequestContext, call, document, engine_context, expression_from, field, field_then,
+    RequestContext, call, col_then, document, engine_context, expression_from, field,
     integer_literal, many, step,
 };
 
@@ -296,7 +296,7 @@ fn an_integer_raised_to_a_float_adapts_to_what_it_meets_and_is_not_said_to_be_a_
     // The unresolved float that `i8 ** 1.5` is adapts to the operand it meets as the number does:
     // `f32 / (i8 ** 1.5)` is a `Float32`, so the dtype of the power is not a `Float64` the walk
     // may say, and it says none.
-    let power = field_then(
+    let power = col_then(
         "i8",
         vec![call("Expr.pow", json!({ "exponent": float_literal(1.5) }))],
     );

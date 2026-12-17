@@ -184,7 +184,7 @@ fn sort_keys(arguments: &Value) -> Option<Vec<String>> {
         let Some(held) = arguments.get(parameter) else {
             continue;
         };
-        let items = held["many"].as_array()?;
+        let items = held["list"].as_array()?;
         for item in items {
             let expression = &item["expression"];
             let plain = expression["methods"].as_array().is_some_and(Vec::is_empty)
@@ -251,7 +251,7 @@ fn named_columns(arguments: &Value) -> Columns {
                     columns.add(names_of(&pair[0]["columns"], column_of(&pair[1])));
                 }
             }
-        } else if let Some(items) = value["many"].as_array() {
+        } else if let Some(items) = value["list"].as_array() {
             for item in items.iter().filter(|item| holds_free_call(item)) {
                 columns.add(column_of(item));
             }

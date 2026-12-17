@@ -13,7 +13,7 @@
 import type { CallView, EntryView, ParameterView } from '@dageist/host';
 
 import type { Catalogue } from './catalogue';
-import { CONDITION_TESTS, VERBS, verbId, verbOf } from './catalogue';
+import { CONDITION_PREDICATES, VERBS, verbId, verbOf } from './catalogue';
 
 /** The family the catalogue keeps the steps of a table in. */
 const STEP_FAMILY = 'steps';
@@ -63,10 +63,10 @@ function isRequired(parameter: ParameterView): boolean {
 function isStructure(parameter: ParameterView, call: CallView): boolean {
   if (!parameter.offered) return false;
   // The tests of a condition are drawn as a condition is, whether or not one is there yet.
-  if (isRequired(parameter) || parameter.name === CONDITION_TESTS) return true;
+  if (isRequired(parameter) || parameter.name === CONDITION_PREDICATES) return true;
   return (
     parameter.defaultSetting === null &&
-    call.arguments.some((given) => given.parameter === parameter.name)
+    call.arguments.some((named) => named.parameter === parameter.name)
   );
 }
 

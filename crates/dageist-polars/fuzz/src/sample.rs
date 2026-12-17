@@ -587,7 +587,7 @@ mod tests {
                 json!({ "value": doc::string("3") }),
                 json!({ "value": {"integer": 3}, "allow_object": doc::boolean(true) }),
                 json!({ "dtype": doc::dtype("Int64") }),
-                json!({ "value": {"many": [{"integer": 3}]} }),
+                json!({ "value": {"list": [{"integer": 3}]} }),
             ] {
                 let size = expression_from(call("polars.lit", arguments), Vec::new());
                 assert!(held(size), "{entry}");

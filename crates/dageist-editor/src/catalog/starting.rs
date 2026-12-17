@@ -204,7 +204,7 @@ impl Setting {
     /// A test as a new filter is added with, and a new line of a condition: an equality of a
     /// column and a value, each still to be given.
     #[must_use]
-    pub(crate) fn started_test() -> Self {
+    pub(crate) fn started_predicate() -> Self {
         Self::Comparison {
             entry: FILTER_COMPARISON.entry(),
             field: Box::new(Self::ToGive),
@@ -250,7 +250,10 @@ pub fn step_entry(entry: &Entry, frame: &StepFrame<'_>) -> Option<StepEntry> {
             )]),
         )],
         "LazyFrame.filter" | "LazyFrame.remove" => {
-            vec![("predicates", Setting::List(vec![Setting::started_test()]))]
+            vec![(
+                "predicates",
+                Setting::List(vec![Setting::started_predicate()]),
+            )]
         }
         "LazyFrame.sort" => vec![setting_of("by")?],
         "LazyFrame.top_k" | "LazyFrame.bottom_k" => vec![setting_of("k")?, setting_of("by")?],
@@ -342,7 +345,10 @@ pub fn start_method(entry: &Entry) -> Option<MethodStart> {
         return None;
     }
     let arguments = match entry.id().as_str() {
-        "LazyGroupBy.having" => vec![("predicates", Setting::List(vec![Setting::started_test()]))],
+        "LazyGroupBy.having" => vec![(
+            "predicates",
+            Setting::List(vec![Setting::started_predicate()]),
+        )],
         "LazyGroupBy.agg" => vec![(
             "named_aggs",
             Setting::Pairs(vec![(

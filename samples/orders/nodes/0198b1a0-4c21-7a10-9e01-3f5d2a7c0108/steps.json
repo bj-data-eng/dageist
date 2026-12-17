@@ -7,7 +7,7 @@
         "entry": "LazyFrame.select",
         "arguments": {
           "exprs": {
-            "many": [
+            "list": [
               {
                 "expression": {
                   "root": {

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { CallView } from '@dageist/host';
 
 import { bare, calls, expressionFrom } from '../../test-support/expressions';
-import { addedCase, casesOf, testsPathOf } from './cases';
+import { addedCase, casesOf, predicatesPathOf } from './cases';
 import { methodSegment, parameterSegment, whenOf } from './doc';
 
 /** A `when` whose methods are `entries`, and the layout the model reads from it. */
@@ -44,12 +44,12 @@ describe('where the tests of a case are held', () => {
 
   it('is the predicates of the when for the first case, and those of its method for any other', () => {
     if (first === undefined || second === undefined) throw new Error('no cases');
-    expect(testsPathOf(path, first)).toEqual([
+    expect(predicatesPathOf(path, first)).toEqual([
       ...path,
       { kind: 'root' },
       parameterSegment('predicates'),
     ]);
-    expect(testsPathOf(path, second)).toEqual([
+    expect(predicatesPathOf(path, second)).toEqual([
       ...path,
       methodSegment(1),
       parameterSegment('predicates'),

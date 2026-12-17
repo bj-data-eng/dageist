@@ -7,8 +7,8 @@ use dageist_editor::allowed::{After, InsertionPoint, Literal};
 use dageist_editor::document::{Document, Step};
 use dageist_editor::document::{checked_expression, column_root, literal_expression};
 use dageist_engine_contract::{
-    Call, DocumentDtype, Given, Location, RefusalSource, Root, Segment, StepId, TimeZonePolicy,
-    Value,
+    Call, DocumentDtype, Location, NamedArgument, RefusalSource, Root, Segment, StepId,
+    TimeZonePolicy, Value,
 };
 
 use super::Case;
@@ -29,8 +29,8 @@ pub(super) fn cause_cases() -> Vec<Case> {
         "LazyFrame.join",
         vec![
             ("other", Value::Table("missing".to_owned())),
-            ("left_on", Value::Many(vec![field(&integer)])),
-            ("right_on", Value::Many(vec![field(&integer)])),
+            ("left_on", Value::List(vec![field(&integer)])),
+            ("right_on", Value::List(vec![field(&integer)])),
         ],
     );
     // The connected table is no value or list, so an expression cannot begin with it.
@@ -38,7 +38,7 @@ pub(super) fn cause_cases() -> Vec<Case> {
         "LazyFrame.select",
         vec![(
             "exprs",
-            Value::Many(vec![Value::Expression(
+            Value::List(vec![Value::Expression(
                 checked_expression(Root::Input(OTHER.to_owned()), vec![]).expect("a chain"),
             )]),
         )],
@@ -65,14 +65,14 @@ pub(super) fn cause_cases() -> Vec<Case> {
     .expect("a chain");
     let failed_on_the_rows = one_step(
         "LazyFrame.select",
-        vec![("exprs", Value::Many(vec![Value::Expression(raised)]))],
+        vec![("exprs", Value::List(vec![Value::Expression(raised)]))],
     );
     let mut after_failure = failed_on_the_rows.steps().to_vec();
     after_failure.extend(one_step("LazyFrame.head", vec![]).steps().to_vec());
     let after_failure = Document::new(after_failure).expect("two steps");
     let still_to_pick = one_step(
         "LazyFrame.select",
-        vec![("exprs", Value::Many(vec![hole()]))],
+        vec![("exprs", Value::List(vec![hole()]))],
     );
     // A step is not run after one that was refused.
     let mut steps = unknown_table.steps().to_vec();
@@ -118,7 +118,7 @@ fn selected(root: Call, methods: Vec<Call>) -> Document {
     let expression = checked_expression(Root::Call(root), methods).expect("a chain");
     one_step(
         "LazyFrame.select",
-        vec![("exprs", Value::Many(vec![Value::Expression(expression)]))],
+        vec![("exprs", Value::List(vec![Value::Expression(expression)]))],
     )
 }
 
@@ -128,10 +128,10 @@ fn selected(root: Call, methods: Vec<Call>) -> Document {
 /// call is refused where it stands for the list, so the refusal is made by hand.
 fn typed_list_cases() -> Vec<Case> {
     let lit = |items: Vec<Value>, dtype: Option<&str>| {
-        let mut given = vec![Given::new("value", Value::Many(items))];
+        let mut given = vec![NamedArgument::new("value", Value::List(items))];
         if let Some(word) = dtype {
             let dtype = DocumentDtype::parse(word, TimeZonePolicy::Validate).expect("a dtype");
-            given.push(Given::new("dtype", Value::Dtype(dtype)));
+            given.push(NamedArgument::new("dtype", Value::Dtype(dtype)));
         }
         selected(Call::from_parts("polars.lit", given), vec![])
     };
@@ -166,9 +166,9 @@ fn week_mask_cases() -> Vec<Case> {
     let root = call("polars.col", vec![("name", Value::Columns(vec![date]))]);
     let all_off = Call::from_parts(
         "Expr.dt.is_business_day",
-        vec![Given::new(
+        vec![NamedArgument::new(
             "week_mask",
-            Value::Many(vec![Value::Boolean(Some(false)); 7]),
+            Value::List(vec![Value::Boolean(Some(false)); 7]),
         )],
     );
     vec![Case {
@@ -195,28 +195,28 @@ fn key_cases() -> Vec<Case> {
         )
     };
     let booleans = |items: &[bool]| {
-        Value::Many(
+        Value::List(
             items
                 .iter()
                 .map(|boolean| Value::Boolean(Some(*boolean)))
                 .collect(),
         )
     };
-    let ranked = |given: Vec<Given>| {
+    let ranked = |named_arguments: Vec<NamedArgument>| {
         selected(
             call(
                 "polars.col",
                 vec![("name", Value::Columns(vec![integer.clone()]))],
             ),
-            vec![Call::from_parts("Expr.top_k_by", given)],
+            vec![Call::from_parts("Expr.top_k_by", named_arguments)],
         )
     };
     vec![
         Case {
             name: "a ranking given two flags for one key".to_owned(),
             document: ranked(vec![
-                Given::new("by", Value::Many(vec![key()])),
-                Given::new("reverse", booleans(&[true, false])),
+                NamedArgument::new("by", Value::List(vec![key()])),
+                NamedArgument::new("reverse", booleans(&[true, false])),
             ]),
         },
         Case {
@@ -226,7 +226,7 @@ fn key_cases() -> Vec<Case> {
                 "LazyFrame.top_k",
                 vec![
                     ("k", Value::Integer(1)),
-                    ("by", Value::Many(vec![key()])),
+                    ("by", Value::List(vec![key()])),
                     ("reverse", booleans(&[true, false])),
                 ],
             ),
@@ -251,17 +251,20 @@ fn unique_cases() -> Vec<Case> {
         )
     };
     let struct_column = column_of(Representative::Struct);
-    let shifted = Call::from_parts("Expr.shift", vec![Given::new("fill_value", number())]);
+    let shifted = Call::from_parts(
+        "Expr.shift",
+        vec![NamedArgument::new("fill_value", number())],
+    );
     vec![
         Case {
             name: "a step that keeps each different row once given a list of no key".to_owned(),
-            document: one_step("LazyFrame.unique", vec![("subset", Value::Many(vec![]))]),
+            document: one_step("LazyFrame.unique", vec![("subset", Value::List(vec![]))]),
         },
         Case {
             name: "a step that keeps each different row once given a number as its key".to_owned(),
             document: one_step(
                 "LazyFrame.unique",
-                vec![("subset", Value::Many(vec![number()]))],
+                vec![("subset", Value::List(vec![number()]))],
             ),
         },
         Case {
@@ -302,8 +305,8 @@ fn unique_cases() -> Vec<Case> {
                 vec![Call::from_parts(
                     "Expr.sample",
                     vec![
-                        Given::new("n", number()),
-                        Given::new(
+                        NamedArgument::new("n", number()),
+                        NamedArgument::new(
                             "fraction",
                             Value::Expression(
                                 checked_expression(
@@ -433,7 +436,7 @@ fn holidays_cases() -> Vec<Case> {
     .expect("a chain");
     let given = Call::from_parts(
         "Expr.dt.is_business_day",
-        vec![Given::new("holidays", Value::Expression(holidays))],
+        vec![NamedArgument::new("holidays", Value::Expression(holidays))],
     );
     vec![Case {
         name: "holidays that are a date and not a list of dates".to_owned(),
@@ -707,7 +710,7 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
                 "Expr.over",
                 vec![(
                     "partition_by",
-                    Value::Many(vec![field(&column_of(Representative::Int64))]),
+                    Value::List(vec![field(&column_of(Representative::Int64))]),
                 )],
             ),
         },
@@ -841,7 +844,7 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
     };
     let key = |name: &str| {
         format!(
-            r#"{{"entry":"LazyFrame.group_by","arguments":{{"by":{{"many":[{{"expression":{{"root":{{"entry":"polars.col","arguments":{{"name":{{"columns":["{name}"]}}}}}},"methods":[]}}}}]}}}}}}"#
+            r#"{{"entry":"LazyFrame.group_by","arguments":{{"by":{{"list":[{{"expression":{{"root":{{"entry":"polars.col","arguments":{{"name":{{"columns":["{name}"]}}}}}},"methods":[]}}}}]}}}}}}"#
         )
     };
     let step = |call: &str, then: &str| {
@@ -849,7 +852,7 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
     };
     let having = |predicate: &str| {
         format!(
-            r#"{{"entry":"LazyGroupBy.having","arguments":{{"predicates":{{"many":[{predicate}]}}}}}}"#
+            r#"{{"entry":"LazyGroupBy.having","arguments":{{"predicates":{{"list":[{predicate}]}}}}}}"#
         )
     };
     let column = |name: &str, then: &str| {
@@ -890,7 +893,7 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
     // rows.
     let head = r#"{"entry":"Expr.head","arguments":{"n":{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"integer":2}}},"methods":[]}}}}"#;
     let ordered = format!(
-        r#"{{"entry":"LazyFrame.group_by","arguments":{{"by":{{"many":[{}]}},"maintain_order":{{"boolean":true}}}}}}"#,
+        r#"{{"entry":"LazyFrame.group_by","arguments":{{"by":{{"list":[{}]}},"maintain_order":{{"boolean":true}}}}}}"#,
         column(&integer, head)
     );
     cases.push(Case {
@@ -908,9 +911,9 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
                 ("other", Value::Table(OTHER.to_owned())),
                 (
                     "left_on",
-                    Value::Many(vec![field(&integer), field(&integer)]),
+                    Value::List(vec![field(&integer), field(&integer)]),
                 ),
-                ("right_on", Value::Many(vec![field(&right), field(&right)])),
+                ("right_on", Value::List(vec![field(&right), field(&right)])),
             ],
         ),
     });

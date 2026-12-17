@@ -938,7 +938,7 @@ fn operands(call: &Call) -> Vec<(&str, &Expression)> {
     ) {
         match value {
             Value::Expression(expression) => found.push((parameter, expression)),
-            Value::Many(items) => items
+            Value::List(items) => items
                 .iter()
                 .for_each(|item| collect(parameter, item, found)),
             Value::Pairs(pairs) => pairs.iter().for_each(|(key, entry)| {
@@ -1696,7 +1696,7 @@ fn locate<'a>(case: &'a Case, location: &Location) -> Locus<'a> {
         here = here.then(segment.clone());
         let value = match (&node, segment) {
             (Node::Call(call), Segment::Parameter(name)) => call.argument(name),
-            (Node::Value(Value::Many(items)), Segment::Item(at)) => items.get(*at),
+            (Node::Value(Value::List(items)), Segment::Item(at)) => items.get(*at),
             // A call that follows the step's own, as the calls after `group_by` do.
             (Node::Call(_), Segment::Method(at))
                 if locus.locations.is_empty() && locus.top.is_none() =>
@@ -2624,8 +2624,8 @@ fn value_without(value: &Value, undo: Undo<'_>) -> Value {
         Value::Expression(expression) => Value::Expression(
             expression_without(expression, undo).unwrap_or_else(|| expression.clone()),
         ),
-        Value::Many(items) => {
-            Value::Many(items.iter().map(|item| value_without(item, undo)).collect())
+        Value::List(items) => {
+            Value::List(items.iter().map(|item| value_without(item, undo)).collect())
         }
         Value::Pairs(pairs) => Value::Pairs(
             pairs
@@ -2763,7 +2763,7 @@ fn value_changed(value: &Value, change: &dyn Fn(&Call) -> Option<Call>) -> Value
         Value::Expression(expression) => Value::Expression(
             expression_changed(expression, change).unwrap_or_else(|| expression.clone()),
         ),
-        Value::Many(items) => Value::Many(
+        Value::List(items) => Value::List(
             items
                 .iter()
                 .map(|item| value_changed(item, change))
@@ -3467,7 +3467,7 @@ fn call_with_columns_cut_for(
             Value::Expression(expression) => {
                 Value::Expression(expression_of_columns(expression, replacing)?)
             }
-            Value::Many(items) => Value::Many(
+            Value::List(items) => Value::List(
                 items
                     .iter()
                     .map(|item| value(item, replacing))
@@ -4121,7 +4121,7 @@ fn call_without_folds(call: &Call) -> Option<Call> {
     fn value(held: &Value) -> Option<Value> {
         Some(match held {
             Value::Expression(inner) => Value::Expression(expression(inner)?),
-            Value::Many(items) => Value::Many(items.iter().map(value).collect::<Option<Vec<_>>>()?),
+            Value::List(items) => Value::List(items.iter().map(value).collect::<Option<Vec<_>>>()?),
             Value::Pairs(pairs) => Value::Pairs(
                 pairs
                     .iter()
@@ -4368,7 +4368,7 @@ fn control_with_columns(
                 dageist_catalog::entry("LazyFrame.select")?,
                 vec![(
                     "exprs",
-                    Value::Many(vec![Value::Expression(expression_with_columns(
+                    Value::List(vec![Value::Expression(expression_with_columns(
                         key, standing, 0,
                     )?)]),
                 )],
@@ -4450,7 +4450,7 @@ fn call_on_stand_ins(call: &Call) -> Option<Call> {
                 .ok()?;
                 Value::Expression(checked_expression(Root::Call(name), Vec::new()).ok()?)
             }
-            Value::Many(items) => Value::Many(
+            Value::List(items) => Value::List(
                 items
                     .iter()
                     .map(|item| columns_in(item, next))
@@ -4498,7 +4498,7 @@ fn refused_on_columns_as_a_select(case: &Case, refused: &Refused) -> bool {
     let step = &case.document.steps()[0];
     let Ok(select) = checked_call(
         entry,
-        vec![("exprs", Value::Many(vec![Value::Expression(expression)]))],
+        vec![("exprs", Value::List(vec![Value::Expression(expression)]))],
     ) else {
         return false;
     };
@@ -5504,7 +5504,7 @@ fn case_with_true_predicates(case: &Case) -> Option<Case> {
                 if given.parameter() == "predicates" {
                     (
                         given.parameter(),
-                        Value::Many(vec![Value::Expression(truth.clone())]),
+                        Value::List(vec![Value::Expression(truth.clone())]),
                     )
                 } else {
                     (given.parameter(), given.value().clone())
@@ -5895,7 +5895,7 @@ pub fn a_key_drops_values(case: &Case) -> bool {
         .iter()
         .filter(|given| matches!(given.parameter(), "by" | "named_by"))
         .flat_map(|given| match given.value() {
-            Value::Many(items) => items.iter().collect::<Vec<_>>(),
+            Value::List(items) => items.iter().collect::<Vec<_>>(),
             Value::Pairs(pairs) => pairs.iter().map(|(_, entry)| entry).collect(),
             other => vec![other],
         })
@@ -5925,7 +5925,7 @@ fn is_null_in_every_group(case: &Case, location: &Location) -> bool {
         .and_then(|tested| {
             let agg = checked_call(
                 dageist_catalog::entry("LazyGroupBy.agg")?,
-                vec![("aggs", Value::Many(vec![Value::Expression(tested)]))],
+                vec![("aggs", Value::List(vec![Value::Expression(tested)]))],
             )
             .ok()?;
             let step =
@@ -5972,7 +5972,7 @@ pub fn keys_as_a_select(case: &Case) -> Option<Case> {
         .iter()
         .filter(|given| matches!(given.parameter(), "by" | "named_by"))
         .flat_map(|given| match given.value() {
-            Value::Many(items) => items.clone(),
+            Value::List(items) => items.clone(),
             Value::Pairs(pairs) => pairs.iter().map(|(_, entry)| entry.clone()).collect(),
             other => vec![other.clone()],
         })
@@ -5983,7 +5983,7 @@ pub fn keys_as_a_select(case: &Case) -> Option<Case> {
     }
     let select = checked_call(
         dageist_catalog::entry("LazyFrame.select")?,
-        vec![("exprs", Value::Many(keys))],
+        vec![("exprs", Value::List(keys))],
     )
     .ok()?;
     Some(Case {
@@ -6009,7 +6009,7 @@ pub fn as_a_select(case: &Case, location: Option<&Location>) -> Option<Case> {
         dageist_catalog::entry("LazyFrame.select")?,
         vec![(
             "exprs",
-            Value::Many(expressions.into_iter().map(Value::Expression).collect()),
+            Value::List(expressions.into_iter().map(Value::Expression).collect()),
         )],
     )
     .ok()?;
@@ -6039,7 +6039,7 @@ fn aggregates_as_a_select(case: &Case) -> Option<Case> {
     for method in step.methods() {
         for given in method.arguments() {
             match (given.parameter(), given.value()) {
-                ("aggs" | "predicates", Value::Many(values)) => items.extend(
+                ("aggs" | "predicates", Value::List(values)) => items.extend(
                     values
                         .iter()
                         .filter(|value| matches!(value, Value::Expression(_)))
@@ -6052,7 +6052,7 @@ fn aggregates_as_a_select(case: &Case) -> Option<Case> {
     }
     let mut arguments = Vec::new();
     if !items.is_empty() {
-        arguments.push(("exprs", Value::Many(items)));
+        arguments.push(("exprs", Value::List(items)));
     }
     if !named.is_empty() {
         arguments.push(("named_exprs", Value::Pairs(named)));
@@ -6120,7 +6120,7 @@ fn expression_at(step: &Step, location: &Location) -> Option<Expression> {
         return None;
     };
     match (call.argument(parameter)?, path.next()) {
-        (Value::Many(items), Some(Segment::Item(at))) => match items.get(*at)? {
+        (Value::List(items), Some(Segment::Item(at))) => match items.get(*at)? {
             Value::Expression(expression) => Some(expression.clone()),
             _ => None,
         },
@@ -6135,7 +6135,7 @@ fn expressions_of(step: &Step) -> Vec<Expression> {
         .chain(step.methods())
         .flat_map(Call::arguments)
         .flat_map(|argument| match argument.value() {
-            Value::Many(items) => items.iter().collect::<Vec<_>>(),
+            Value::List(items) => items.iter().collect::<Vec<_>>(),
             value => vec![value],
         })
         .filter_map(|value| match value {
@@ -6234,7 +6234,7 @@ mod tests {
     }
 
     fn many(items: Vec<Expression>) -> Value {
-        Value::Many(items.into_iter().map(Value::Expression).collect())
+        Value::List(items.into_iter().map(Value::Expression).collect())
     }
 
     fn compared_with(id: &str, other: Expression) -> Call {
@@ -6581,8 +6581,8 @@ mod tests {
         }
         // The first value of a date is no null, so a having is not given a date as a null.
         let dates = Case::decode(
-            br#"{"a":"Date","b":"Date","revision":4}
-{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.group_by","arguments":{}},"methods":[{"entry":"LazyGroupBy.having","arguments":{"predicates":{"many":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["h"]}}},"methods":[{"entry":"Expr.first","arguments":{}}]}}]}}},{"entry":"LazyGroupBy.agg","arguments":{}}]}]}"#,
+            br#"{"a":"Date","b":"Date","revision":5}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.group_by","arguments":{}},"methods":[{"entry":"LazyGroupBy.having","arguments":{"predicates":{"list":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["h"]}}},"methods":[{"entry":"Expr.first","arguments":{}}]}}]}}},{"entry":"LazyGroupBy.agg","arguments":{}}]}]}"#,
         )
         .expect("a case");
         assert!(!excused_by(&dates).contains(&Limit::AHavingPredicateOfNulls));
@@ -6601,8 +6601,8 @@ mod tests {
         // A key that drops the nulls it reads, where the order of the groups is kept, is refused
         // by Polars for lengths that differ, which the same key alone in a select is not.
         let case = Case::decode(
-            br#"{"a":"Date","b":"Date","revision":4}
-{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.group_by","arguments":{"by":{"many":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"methods":[{"entry":"Expr.drop_nulls","arguments":{}}]}}]},"maintain_order":{"boolean":true}}},"methods":[{"entry":"LazyGroupBy.agg","arguments":{}}]}]}"#,
+            br#"{"a":"Date","b":"Date","revision":5}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.group_by","arguments":{"by":{"list":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"methods":[{"entry":"Expr.drop_nulls","arguments":{}}]}}]},"maintain_order":{"boolean":true}}},"methods":[{"entry":"LazyGroupBy.agg","arguments":{}}]}]}"#,
         )
         .expect("a case");
         assert_eq!(excused_by(&case), Vec::<Limit>::new());
@@ -7113,7 +7113,7 @@ mod tests {
                 "Expr.or_",
                 vec![(
                     "others",
-                    Value::Many(vec![Value::Expression(expression_from(null(), &[]))]),
+                    Value::List(vec![Value::Expression(expression_from(null(), &[]))]),
                 )],
             )
         };
@@ -7125,7 +7125,7 @@ mod tests {
             "Expr.or_",
             vec![(
                 "others",
-                Value::Many(vec![Value::Expression(expression_from(
+                Value::List(vec![Value::Expression(expression_from(
                     column("a"),
                     &["Expr.n_unique"],
                 ))]),
@@ -8140,8 +8140,8 @@ mod tests {
     }
     /// A join key that is a null literal of `Null` with a running count: Polars allows the key because it is
     /// wholly one value, and a column of `Null` as the key is not elementwise.
-    const A_KEY_OF_ONE_LITERAL: &str = r#"{"a":"Int16","b":"Datetime(us)","revision":4}
-{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.join","arguments":{"other":{"table":"other"},"on":{"many":[{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"boolean":null},"dtype":{"dtype":"Null"}}},"methods":[{"entry":"Expr.cum_count","arguments":{"reverse":{"boolean":true}}}]}}]},"nulls_equal":{"boolean":false},"build_side":{"choice":"prefer_left"}}}}]}"#;
+    const A_KEY_OF_ONE_LITERAL: &str = r#"{"a":"Int16","b":"Datetime(us)","revision":5}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.join","arguments":{"other":{"table":"other"},"on":{"list":[{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"boolean":null},"dtype":{"dtype":"Null"}}},"methods":[{"entry":"Expr.cum_count","arguments":{"reverse":{"boolean":true}}}]}}]},"nulls_equal":{"boolean":false},"build_side":{"choice":"prefer_left"}}}}]}"#;
 
     #[test]
     fn a_case_that_two_limits_explain_is_excused_by_both() {
@@ -8156,8 +8156,8 @@ mod tests {
     }
 
     /// The window that explodes, alone: its groups are fewer than the rows.
-    const AN_EXPLODE_ALONE: &str = r#"{"a":"Date","b":"Date","revision":4}
-{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.filter","arguments":{"predicates":{"many":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["f"]}}},"methods":[{"entry":"Expr.first","arguments":{}},{"entry":"Expr.over","arguments":{"partition_by":{"many":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"methods":[]}}]},"mapping_strategy":{"choice":"explode"}}}]}}]}}}}]}"#;
+    const AN_EXPLODE_ALONE: &str = r#"{"a":"Date","b":"Date","revision":5}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.filter","arguments":{"predicates":{"list":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["f"]}}},"methods":[{"entry":"Expr.first","arguments":{}},{"entry":"Expr.over","arguments":{"partition_by":{"list":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"methods":[]}}]},"mapping_strategy":{"choice":"explode"}}}]}}]}}}}]}"#;
 
     #[test]
     fn a_lengths_refusal_that_remains_without_the_explode_is_the_rows_and_not_the_explode() {
@@ -14079,8 +14079,8 @@ mod tests {
             .map(|entry| format!(r#"{{"entry":"{entry}","arguments":{{}}}}"#))
             .collect();
         let text = format!(
-            r#"{{"a":"Date","b":"Date","revision":4}}
-{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.select","arguments":{{"exprs":{{"many":[{{"expression":{{"root":{{"entry":"polars.lit","arguments":{{"value":{{"boolean":null}}}}}},"methods":[{}]}}}}]}}}}}}}}]}}"#,
+            r#"{{"a":"Date","b":"Date","revision":5}}
+{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.select","arguments":{{"exprs":{{"list":[{{"expression":{{"root":{{"entry":"polars.lit","arguments":{{"value":{{"boolean":null}}}}}},"methods":[{}]}}}}]}}}}}}}}]}}"#,
             then.join(",")
         );
         Case::decode(text.as_bytes()).expect("a case")

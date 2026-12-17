@@ -4,7 +4,7 @@ import { decodeCatalogue } from '@dageist/host';
 
 import catalogueFixture from '../../../host/fixtures/catalogue.json';
 import {
-  CONDITION_TESTS,
+  CONDITION_PREDICATES,
   HEAD,
   VERBS,
   comparisonOption,
@@ -125,10 +125,10 @@ describe('the names a step’s head gives its parameters', () => {
   });
 
   it('are those of a condition’s tests too: a filter and a `when` hold them under one name', () => {
-    expect(CONDITION_TESTS).toBe(HEAD.filter.predicates);
+    expect(CONDITION_PREDICATES).toBe(HEAD.filter.predicates);
     for (const id of ['LazyFrame.filter', 'polars.when', 'Then.when', 'ChainedThen.when']) {
       const parameters = catalogue.entries.get(id)?.parameters.map((parameter) => parameter.name);
-      expect(parameters, id).toContain(CONDITION_TESTS);
+      expect(parameters, id).toContain(CONDITION_PREDICATES);
     }
   });
 });

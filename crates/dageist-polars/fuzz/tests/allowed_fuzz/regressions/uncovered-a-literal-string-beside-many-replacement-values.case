@@ -1,2 +1,2 @@
-{"a":"String","b":"String","revision":4}
-{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"many":[{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"string":"1d"}}},"methods":[{"entry":"Expr.str.replace","arguments":{"pattern":{"pattern":"a|d"},"value":{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["g"]}}},"methods":[]}}}}]}}]}}}}]}
+{"a":"String","b":"String","revision":5}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"list":[{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"string":"1d"}}},"methods":[{"entry":"Expr.str.replace","arguments":{"pattern":{"pattern":"a|d"},"value":{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["g"]}}},"methods":[]}}}}]}}]}}}}]}

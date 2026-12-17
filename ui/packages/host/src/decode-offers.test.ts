@@ -6,7 +6,7 @@ import {
   decodeOffers,
   decodeOptions,
   decodeReadings,
-  decodeStepStarts,
+  decodeStepEntries,
   decodeWraps,
 } from './decode-offers';
 import fitsArgumentFixture from '../fixtures/fits-argument.json';
@@ -35,7 +35,7 @@ const offersCondition: unknown = offersConditionFixture;
 const fitsRoot: unknown = fitsRootFixture;
 const fitsArgument: unknown = fitsArgumentFixture;
 const options: unknown = optionsFixture;
-const stepStarts: unknown = stepEntriesFixture;
+const stepEntries: unknown = stepEntriesFixture;
 const typedExpression: unknown = typedExpressionFixture;
 const typedInteger: unknown = typedIntegerFixture;
 const typedDate: unknown = typedDateFixture;
@@ -447,7 +447,7 @@ describe('the options of an entry', () => {
 });
 
 describe('which steps can be added', () => {
-  const entries = decodeStepStarts(stepStarts).entries;
+  const entries = decodeStepEntries(stepEntries).entries;
 
   it('has one for each step of the list that can be, ordered by identifier', () => {
     expect(entries.map((entry) => entry.entry)).toEqual([
@@ -500,17 +500,17 @@ describe('which steps can be added', () => {
   });
 
   it('is refused with the path of what is wrong', () => {
-    expect(refusal(decodeStepStarts, replaced(stepStarts, ['entries'], {})).message).toBe(
+    expect(refusal(decodeStepEntries, replaced(stepEntries, ['entries'], {})).message).toBe(
       '$.entries: must be an array, not an object',
     );
     expect(
-      refusal(decodeStepStarts, replaced(stepStarts, ['entries', 0, 'entry'], 1)).message,
+      refusal(decodeStepEntries, replaced(stepEntries, ['entries', 0, 'entry'], 1)).message,
     ).toBe('$.entries[0].entry: must be a string, not a number');
     expect(
-      refusal(decodeStepStarts, withField(stepStarts, ['entries', 0], 'extra', 1)).message,
+      refusal(decodeStepEntries, withField(stepEntries, ['entries', 0], 'extra', 1)).message,
     ).toBe('$.entries[0]: has the key "extra", which the contract lacks');
     expect(
-      refusal(decodeStepStarts, withField(stepStarts, ['entries', 0], 'arguments', [])).message,
+      refusal(decodeStepEntries, withField(stepEntries, ['entries', 0], 'arguments', [])).message,
     ).toBe('$.entries[0]: has the key "arguments", which the contract lacks');
   });
 });

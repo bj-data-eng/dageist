@@ -351,7 +351,7 @@ const fn typed_word(value: &Held) -> Option<&'static str> {
         Held::Float(_) => Some("float"),
         Held::String(_) => Some("string"),
         Held::Boolean(_) => Some("boolean"),
-        Held::Many(_) => Some("list"),
+        Held::List(_) => Some("list"),
         Held::Expression(_)
         | Held::Columns(_)
         | Held::Field(_)
@@ -386,7 +386,7 @@ fn held_values() -> Vec<Held> {
         Table => [Held::Table(String::new())],
         Path => [Held::Path(String::new())],
         Pairs => [Held::Pairs(Vec::new())],
-        Many => [Held::Many(vec![Held::Integer(0)])],
+        List => [Held::List(vec![Held::Integer(0)])],
     )
 }
 
@@ -425,7 +425,7 @@ fn typed_class(
         // A list literal is one value of the dtype of a list that Python's constructor of a
         // series gives its elements, which the walk reads as they are typed: an integer in a
         // list is of 64 bits, where one typed alone is settled by Polars as one of 32.
-        Held::Many(items) => {
+        Held::List(items) => {
             let elements: Option<Vec<ListElement>> = items
                 .iter()
                 .map(|item| match item {
@@ -824,7 +824,7 @@ fn things() -> Vec<ThingView> {
         Parameter => [ThingView::Parameter],
         Item => [ThingView::Item],
         Key => [ThingView::Key],
-        EntryValue => [ThingView::EntryValue],
+        PairValue => [ThingView::PairValue],
         Root => [ThingView::Root],
         Method => [ThingView::Method],
         ExpressionWithoutCall => [ThingView::ExpressionWithoutCall],
@@ -846,7 +846,7 @@ fn wanted() -> Vec<WantedView> {
         Argument => [WantedView::Argument],
         Parameter => [WantedView::Parameter],
         Item => [WantedView::Item],
-        EntryPart => [WantedView::EntryPart],
+        PairPart => [WantedView::PairPart],
         Method => [WantedView::Method],
         GroupCall => [WantedView::GroupCall],
         Expression => [WantedView::Expression],

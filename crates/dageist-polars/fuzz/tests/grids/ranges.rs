@@ -13,7 +13,7 @@ use dageist_fuzz::grid::{
 use dageist_polars::polars_types::from_polars_scalar;
 use dageist_polars_fuzz::ask::{self, Connected};
 use dageist_polars_fuzz::doc::{
-    call, column as field, column_then as field_then, document, expression_from, integer_literal,
+    call, column as field, column_then as col_then, document, expression_from, integer_literal,
     many, step,
 };
 use dageist_polars_fuzz::parity;
@@ -1564,7 +1564,7 @@ fn ranges() -> Vec<Range> {
 }
 
 fn on_column(column: &str, methods: Vec<Value>) -> Value {
-    field_then(column, methods)
+    col_then(column, methods)
 }
 
 fn head(count: i64) -> Value {
@@ -1678,7 +1678,7 @@ fn contexts() -> Choices<RangeContext> {
         }),
         ("a sum of the rows beside the values", |start| {
             select_of(vec![
-                field_then("k", vec![call("Expr.sum", json!({}))]),
+                col_then("k", vec![call("Expr.sum", json!({}))]),
                 start.clone(),
             ])
         }),

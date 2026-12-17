@@ -217,7 +217,7 @@ describe('a side picked on an entry that waits, as its control draws it', () => 
   });
 
   it('is not picked where the side holds several of its own, as pairs or a list', () => {
-    expect(waitingArgument({ kind: 'pairs', entries: [] })).toBeUndefined();
-    expect(waitingArgument({ kind: 'many', items: [] })).toBeUndefined();
+    expect(waitingArgument({ kind: 'pairs', pairs: [] })).toBeUndefined();
+    expect(waitingArgument({ kind: 'list', items: [] })).toBeUndefined();
   });
 });

@@ -10,8 +10,8 @@ use polars::prelude::{DataFrame, DataType, IntoLazy, NamedFrom, Series};
 use serde_json::{Value, json};
 
 use crate::support::{
-    RequestContext, call, document, engine_context, expression_from, field_then, many,
-    native_dtype, step, working_rows,
+    RequestContext, call, col_then, document, engine_context, expression_from, many, native_dtype,
+    step, working_rows,
 };
 
 fn table() -> DataFrame {
@@ -571,7 +571,7 @@ fn a_step_after_an_aggregate_is_judged_on_the_dtypes_the_aggregate_resolves() {
             step(
                 "s",
                 "LazyFrame.select",
-                json!({ "exprs": many(vec![field_then("s", vec![call("Expr.abs", json!({}))])]) }),
+                json!({ "exprs": many(vec![col_then("s", vec![call("Expr.abs", json!({}))])]) }),
             ),
         ])
     };

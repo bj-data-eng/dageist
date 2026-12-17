@@ -167,18 +167,18 @@ fn value_alternatives(value: &Value) -> Vec<Value> {
             .into_iter()
             .map(Value::Expression)
             .collect(),
-        Value::Many(items) => {
+        Value::List(items) => {
             let mut found = Vec::new();
             for at in 0..items.len() {
                 if items.len() > 1 {
                     let mut without = items.clone();
                     without.remove(at);
-                    found.push(Value::Many(without));
+                    found.push(Value::List(without));
                 }
                 for item in value_alternatives(&items[at]) {
                     let mut changed = items.clone();
                     changed[at] = item;
-                    found.push(Value::Many(changed));
+                    found.push(Value::List(changed));
                 }
             }
             found

@@ -103,7 +103,7 @@ pub(super) fn typed_list_of(
     if call.entry_id() != "polars.lit" {
         return None;
     }
-    let Some(Value::Many(items)) = call.argument("value") else {
+    let Some(Value::List(items)) = call.argument("value") else {
         return None;
     };
     let elements: Vec<ListElement> = items

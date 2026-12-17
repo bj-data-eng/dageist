@@ -1,2 +1,2 @@
-{"a":"Null","b":"Struct(x: Int64, y: String)","b_struct":[["words","List(String)"]],"revision":4}
-{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"many":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["b"]}}},"methods":[{"entry":"Expr.add","arguments":{"other":{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"methods":[]}}}}]}}]}}}}]}
+{"a":"Null","b":"Struct(x: Int64, y: String)","b_struct":[["words","List(String)"]],"revision":5}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"list":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["b"]}}},"methods":[{"entry":"Expr.add","arguments":{"other":{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"methods":[]}}}}]}}]}}}}]}

@@ -10,7 +10,16 @@
 import { useCallback, useContext, useState } from 'react';
 
 import type { Look, Offer, OfferGroup, SideAction, Tone } from '@dageist/design';
-import { FreshContext, Hint, Line, Lines, OfferList, Piece, Popover, Slot } from '@dageist/design';
+import {
+  FreshContext,
+  Hint,
+  Line,
+  Lines,
+  OfferList,
+  SyntaxUnit,
+  Popover,
+  Slot,
+} from '@dageist/design';
 import type {
   ArgumentRequest,
   ArgumentView,
@@ -52,7 +61,7 @@ import {
   linesPath,
   removalOf,
 } from './model/conditions';
-import type { ExpressionView, Path, TestView, Typed } from './model/doc';
+import type { ExpressionView, Path, ComparisonLine, Typed } from './model/doc';
 import {
   expressionOf,
   isWithin,
@@ -298,7 +307,7 @@ export function ValueSlot({
   }
   return (
     <>
-      <Piece
+      <SyntaxUnit
         remove={
           actions.remove && onRemove !== undefined
             ? {
@@ -328,7 +337,7 @@ export function ValueSlot({
             onType={list.onType}
           />
         </Hint>
-      </Piece>
+      </SyntaxUnit>
       {inserting !== null && path !== null && (
         <MethodInsertion
           path={path}
@@ -344,9 +353,9 @@ export function ValueSlot({
 }
 
 /** What a comparison shows and reports. */
-interface TestBlocksProps {
-  readonly test: TestView;
-  /** The way to the expression that is the test. */
+interface ComparisonLineBlocksProps {
+  readonly comparisonLine: ComparisonLine;
+  /** The way to the expression that is the comparison line. */
   readonly path: Path;
   readonly frame: Frame;
   /** Takes the line away, which each of the three words offers. */
@@ -359,7 +368,13 @@ interface TestBlocksProps {
  * Draws a comparison as three blocks: a column, a comparison and a value. The column also adds a
  * method after it, which makes the line an expression of its own.
  */
-function TestBlocks({ test, path, frame, remove, add }: TestBlocksProps): React.JSX.Element {
+function ComparisonLineBlocks({
+  comparisonLine,
+  path,
+  frame,
+  remove,
+  add,
+}: ComparisonLineBlocksProps): React.JSX.Element {
   const fresh = useContext(FreshContext);
   const catalogue = useCatalogue();
   const prepared = usePreparedStep();
@@ -368,7 +383,7 @@ function TestBlocks({ test, path, frame, remove, add }: TestBlocksProps): React.
   const fieldHint = useFieldHint();
   const positions = usePositions();
   const wrongAt = useIsWrongAt();
-  const column = test.column === null ? null : findColumn(frame, test.column);
+  const column = comparisonLine.column === null ? null : findColumn(frame, comparisonLine.column);
   const methodPath = under(path, methodSegment(0));
   const valuePath = under(methodPath, parameterSegment('other'));
   // The value is the argument of the method the comparison is written as, which follows the
@@ -377,7 +392,7 @@ function TestBlocks({ test, path, frame, remove, add }: TestBlocksProps): React.
     column === null || positions.length === 0
       ? null
       : {
-          entry: test.comparison.entry,
+          entry: comparisonLine.comparison.entry,
           parameter: 'other',
           insertionPoint: {
             positions,
@@ -386,23 +401,25 @@ function TestBlocks({ test, path, frame, remove, add }: TestBlocksProps): React.
         };
   const insertionPoint = prepared?.expressionDtypes.get(pathKey(path))?.insertionPoints[0] ?? null;
   const [inserting, setInserting] = useState<HTMLElement | null>(null);
-  const insertion = fieldInsertion(test);
+  const insertion = fieldInsertion(comparisonLine);
 
   // What each comparison is written as and means is the engine's, as the catalogue lists it.
-  const held = comparisonOption(catalogue, test.comparison.entry);
+  const held = comparisonOption(catalogue, comparisonLine.comparison.entry);
   return (
     <>
-      <Piece
+      <SyntaxUnit
         remove={remove}
         add={insertion === null ? null : { label: insertion.label, onPress: setInserting }}
       >
         <Hint lines={fieldHint(column)} code={false}>
           <Slot
-            label={test.column ?? 'column'}
-            tone={test.column === null ? 'value' : 'column'}
-            look={test.column === null ? 'none' : 'plain'}
+            label={comparisonLine.column ?? 'column'}
+            tone={comparisonLine.column === null ? 'value' : 'column'}
+            look={comparisonLine.column === null ? 'none' : 'plain'}
             wrong={
-              test.column === null || column === null || wrongAt(under(path, { kind: 'root' }))
+              comparisonLine.column === null ||
+              column === null ||
+              wrongAt(under(path, { kind: 'root' }))
             }
             openNow={fresh.id === `${step.id}:${pathKey(path)}`}
             names
@@ -422,7 +439,7 @@ function TestBlocks({ test, path, frame, remove, add }: TestBlocksProps): React.
             ]}
           />
         </Hint>
-      </Piece>
+      </SyntaxUnit>
       {inserting !== null && insertion !== null && (
         <MethodInsertion
           path={path}
@@ -433,7 +450,7 @@ function TestBlocks({ test, path, frame, remove, add }: TestBlocksProps): React.
           }}
         />
       )}
-      <Piece remove={remove} add={add}>
+      <SyntaxUnit remove={remove} add={add}>
         <Slot
           label={held.sign}
           tone="compare"
@@ -466,13 +483,13 @@ function TestBlocks({ test, path, frame, remove, add }: TestBlocksProps): React.
           ]}
         />
         <ValueSlot
-          expression={expressionOf(test.other)}
+          expression={expressionOf(comparisonLine.other)}
           path={valuePath}
           frame={frame}
           label={
-            test.column === null
+            comparisonLine.column === null
               ? 'The value the column is compared with'
-              : `Value compared with ${test.column}`
+              : `Value compared with ${comparisonLine.column}`
           }
           positions={positions.length === 0 ? null : positions}
           argument={argument}
@@ -480,7 +497,7 @@ function TestBlocks({ test, path, frame, remove, add }: TestBlocksProps): React.
             void edits.setArgument(valuePath, request);
           }}
         />
-      </Piece>
+      </SyntaxUnit>
     </>
   );
 }
@@ -569,7 +586,7 @@ function useLineAdding(listPath: Path, lines: ArgumentView | undefined): LineAdd
       const entry = group === null ? null : groupId(group);
       void edits.together((make) => lineIntoNewListAction(make, listPath, at, entry));
     } else if (group === null) {
-      void edits.insertTest(listPath, at);
+      void edits.insertPredicate(listPath, at);
     } else {
       void edits.insertGroup(listPath, at, groupId(group));
     }
@@ -729,8 +746,8 @@ function LineItems({
           case 'condition':
             return (
               <Line key={at}>
-                <TestBlocks
-                  test={drawing.test}
+                <ComparisonLineBlocks
+                  comparisonLine={drawing.comparisonLine}
                   path={itemPath}
                   frame={frame}
                   remove={remove}
@@ -785,7 +802,7 @@ function GroupLine({
   };
   return (
     <>
-      <Piece
+      <SyntaxUnit
         remove={
           headActions.remove
             ? { label: `Remove the ${wording.text} group`, onPress: onRemove }
@@ -824,7 +841,7 @@ function GroupLine({
             ]}
           />
         </span>
-      </Piece>
+      </SyntaxUnit>
       <LineItems
         listPath={listPath}
         items={itemsOf(group.lines)}
@@ -906,7 +923,7 @@ export function ConditionBlocks({
                 'function',
                 shown.hint,
                 () => {
-                  adding.add(word === 'all' ? 'test' : word, 0);
+                  adding.add(word === 'all' ? 'comparison' : word, 0);
                 },
                 { id: `group:${word}`, act: true },
               ),
@@ -931,7 +948,7 @@ export function ConditionBlocks({
     />
   ) : (
     <>
-      <Piece
+      <SyntaxUnit
         remove={headActions.remove ? { label: 'Remove the condition', onPress: clear } : null}
         add={
           headActions.add
@@ -945,7 +962,7 @@ export function ConditionBlocks({
         }
       >
         <GroupWordSlot word={layout.word} tone={tone} onPick={pick} more={[]} />
-      </Piece>
+      </SyntaxUnit>
       <LineItems
         listPath={listPath}
         items={items}

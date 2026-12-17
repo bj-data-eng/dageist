@@ -511,7 +511,7 @@ fn a_boolean_and_a_list_make_the_literal_a_document_holds_and_a_list_of_lists_is
             Literal::Integer(1),
             Literal::String("a".to_owned())
         ])),
-        Some(Value::Many(vec![
+        Some(Value::List(vec![
             Value::Integer(1),
             Value::String("a".to_owned())
         ]))

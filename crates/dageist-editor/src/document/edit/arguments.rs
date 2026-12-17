@@ -13,8 +13,8 @@ use super::super::defaults::{key_count, key_offset};
 use super::super::error::{Cause, Location, Segment};
 use super::super::model::{Document, admitted_entry};
 use super::error::{EditError, EditProblem, Thing, Wanted};
-use super::path::{Fault, Leaf, with_given, with_given_alone};
-use super::starting::{default_value, option_start, started_test};
+use super::path::{Fault, Leaf, with_named_argument, with_named_argument_alone};
+use super::starting::{default_value, option_start, started_predicate};
 use dageist_engine_contract::{Call, Value};
 
 /// What a list, or pairs, is changed by.
@@ -55,19 +55,19 @@ impl Document {
             Segment::Parameter(name) => self.edited_at(
                 location,
                 walk,
-                &Leaf::Call(&|call| with_given(call, name, Some(value.clone()))),
+                &Leaf::Call(&|call| with_named_argument(call, name, Some(value.clone()))),
             ),
             Segment::Item(at) => self.edited_at(
                 location,
                 walk,
                 &Leaf::Value(&|list| match list {
-                    Value::Many(items) => {
+                    Value::List(items) => {
                         let mut items = items.clone();
                         let slot = items
                             .get_mut(*at)
                             .ok_or_else(|| Fault::beyond(1, EditProblem::Nothing))?;
                         *slot = value.clone();
-                        Ok(Value::Many(items))
+                        Ok(Value::List(items))
                     }
                     other => Err(does_not_fit(other)),
                 }),
@@ -121,7 +121,7 @@ impl Document {
                 if call.argument(&name).is_none() {
                     return Err(Fault::beyond(1, EditProblem::Nothing));
                 }
-                with_given(call, &name, None)
+                with_named_argument(call, &name, None)
             }),
         )
     }
@@ -156,7 +156,7 @@ impl Document {
                 else {
                     return Err(unknown_parameter(parameter));
                 };
-                with_given(held, parameter, Some(option_start(held, found)?))
+                with_named_argument(held, parameter, Some(option_start(held, found)?))
             }),
         )
     }
@@ -249,8 +249,8 @@ impl Document {
     /// # Errors
     ///
     /// As [`insert_item`](Self::insert_item).
-    pub fn insert_test(&self, list: &Location, at: usize) -> Result<Self, EditError> {
-        let test = started_test().map_err(|fault| fault.at(list))?;
+    pub fn insert_predicate(&self, list: &Location, at: usize) -> Result<Self, EditError> {
+        let test = started_predicate().map_err(|fault| fault.at(list))?;
         self.insert_item(list, at, test)
     }
 
@@ -261,7 +261,7 @@ impl Document {
     ///
     /// When the `Location` names no pairs, `at` is out of bounds, or the model
     /// refuses the entry: a side has the wrong type.
-    pub fn insert_entry(
+    pub fn insert_pair(
         &self,
         pairs: &Location,
         at: usize,
@@ -294,12 +294,12 @@ impl Document {
     /// # Errors
     ///
     /// When the `Location` names no entry.
-    pub fn remove_entry(&self, entry: &Location) -> Result<Self, EditError> {
+    pub fn remove_pair(&self, entry: &Location) -> Result<Self, EditError> {
         let (pairs, last) = split(entry)?;
         let (Segment::Key(at) | Segment::Value(at)) = last else {
             return Err(wrong_location(
                 entry,
-                Wanted::EntryPart,
+                Wanted::PairPart,
                 Thing::of_segment(&last),
             ));
         };
@@ -327,12 +327,12 @@ impl Document {
     /// # Errors
     ///
     /// When the `Location` names no entry, or `to` is not the position of an entry.
-    pub fn move_entry(&self, entry: &Location, to: usize) -> Result<Self, EditError> {
+    pub fn move_pair(&self, entry: &Location, to: usize) -> Result<Self, EditError> {
         let (pairs, last) = split(entry)?;
         let (Segment::Key(at) | Segment::Value(at)) = last else {
             return Err(wrong_location(
                 entry,
-                Wanted::EntryPart,
+                Wanted::PairPart,
                 Thing::of_segment(&last),
             ));
         };
@@ -387,7 +387,7 @@ impl Document {
                     .argument(&name)
                     .ok_or_else(|| Fault::beyond(1, EditProblem::Nothing))?;
                 let items = changed(held, change).map_err(|fault| fault.shifted(1))?;
-                let mut made = with_given_alone(call, &name, Some(items))?;
+                let mut made = with_named_argument_alone(call, &name, Some(items))?;
                 let entry = admitted_entry(call);
                 for follower in entry.parameters() {
                     // The values go with the keys: those of the list, and, for the list that
@@ -398,7 +398,7 @@ impl Document {
                     let Some(offset) = key_offset(call, entry, of, &name) else {
                         continue;
                     };
-                    let Some(Value::Many(values)) = made.argument(follower.name()) else {
+                    let Some(Value::List(values)) = made.argument(follower.name()) else {
                         continue;
                     };
                     let mut values = values.clone();
@@ -422,7 +422,11 @@ impl Document {
                             }
                         }
                     }
-                    made = with_given_alone(&made, follower.name(), Some(Value::Many(values)))?;
+                    made = with_named_argument_alone(
+                        &made,
+                        follower.name(),
+                        Some(Value::List(values)),
+                    )?;
                 }
                 Ok(made)
             }),
@@ -432,7 +436,7 @@ impl Document {
 
 /// The list `held` with `change` made to it.
 fn changed(held: &Value, change: &Change) -> Result<Value, Fault> {
-    let Value::Many(items) = held else {
+    let Value::List(items) = held else {
         return Err(wrong_found(Wanted::List, held));
     };
     let mut items = items.clone();
@@ -466,7 +470,7 @@ fn changed(held: &Value, change: &Change) -> Result<Value, Fault> {
             items.insert(*to, moved);
         }
     }
-    Ok(Value::Many(items))
+    Ok(Value::List(items))
 }
 
 /// `call` with the value of `parameter` for its `item`th item set.
@@ -497,7 +501,7 @@ fn set_for_item(call: &Call, parameter: &str, item: usize, value: &Value) -> Res
     let default = default_value(found);
     let no_default = || at_parameter(parameter, EditProblem::NoDefault);
     let mut values = match call.argument(parameter) {
-        Some(Value::Many(held)) => held.clone(),
+        Some(Value::List(held)) => held.clone(),
         Some(one) => vec![one.clone(); items],
         None => vec![default.clone().ok_or_else(no_default)?; items],
     };
@@ -508,7 +512,7 @@ fn set_for_item(call: &Call, parameter: &str, item: usize, value: &Value) -> Res
     if let Some(slot) = values.get_mut(item) {
         *slot = value.clone();
     }
-    with_given(call, parameter, Some(Value::Many(values)))
+    with_named_argument(call, parameter, Some(Value::List(values)))
 }
 
 /// The `Location` without its last segment, and the last segment.

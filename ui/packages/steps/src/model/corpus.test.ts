@@ -171,12 +171,12 @@ function replacedIn(
               : argument.root,
           methods: argument.methods.map((method) => replacedIn(method, entry, parameter, value)),
         };
-      case 'many':
+      case 'list':
         return { ...argument, items: argument.items.map(change) };
       case 'pairs':
         return {
           ...argument,
-          entries: argument.entries.map((pair) => ({
+          pairs: argument.pairs.map((pair) => ({
             key: change(pair.key),
             value: change(pair.value),
           })),

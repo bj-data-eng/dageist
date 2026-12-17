@@ -111,7 +111,7 @@ fn value_depth(value: &Value, limit: usize) -> Option<usize> {
                 })
             })
         }),
-        Value::Many(items) => nested(left, |left| deepest(items, left, value_depth)),
+        Value::List(items) => nested(left, |left| deepest(items, left, value_depth)),
         _ => Some(0),
     })
 }
@@ -201,7 +201,7 @@ fn value(value: &Value) -> Json {
                     .collect(),
             ),
         ),
-        Value::Many(items) => ("many", Json::Array(items.iter().map(self::value).collect())),
+        Value::List(items) => ("list", Json::Array(items.iter().map(self::value).collect())),
     };
     Json::Object(vec![entry(kind, inner)])
 }

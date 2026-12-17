@@ -1,2 +1,2 @@
-{"a":"List(Int64)","b":"Date","revision":4}
-{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.with_columns","arguments":{"exprs":{"many":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"methods":[{"entry":"Expr.list.to_struct","arguments":{"fields":{"many":[{"string":"y"},{"string":"y"}]}}}]}}]}}}}]}
+{"a":"List(Int64)","b":"Date","revision":5}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.with_columns","arguments":{"exprs":{"list":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"methods":[{"entry":"Expr.list.to_struct","arguments":{"fields":{"list":[{"string":"y"},{"string":"y"}]}}}]}}]}}}}]}

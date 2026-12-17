@@ -105,7 +105,7 @@ impl Listed {
     /// The list as a document writes an argument.
     #[must_use]
     pub fn json(&self) -> Value {
-        json!({ "many": self.items.iter().map(Written::json).collect::<Vec<_>>() })
+        json!({ "list": self.items.iter().map(Written::json).collect::<Vec<_>>() })
     }
 
     /// The list for a label, with the value type of each element kept apart by its writing.

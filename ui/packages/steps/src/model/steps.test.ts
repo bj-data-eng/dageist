@@ -24,7 +24,7 @@ function callOf(entry: string, ...given: readonly string[]): CallView {
     entry,
     arguments: given.map((parameter) => ({
       parameter,
-      value: { kind: 'many', items: [] },
+      value: { kind: 'list', items: [] },
     })),
   };
 }

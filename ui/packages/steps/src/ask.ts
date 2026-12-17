@@ -17,7 +17,7 @@ import type {
   NodeView,
   OffersView,
   InsertionPointRequest,
-  StepStartsRequest,
+  StepEntriesRequest,
   TypedKind,
   TypedRequest,
   WrapsView,
@@ -153,12 +153,12 @@ export function useOptions(ask: OptionsAsk | null): Asked<ReadonlyMap<string, Pr
  * Asks which steps the engine can add on the table `frame` with the connected tables of
  * `node`, while `open`: the engine decides the form each is added in, and the host makes the edit.
  */
-export function useStepStarts(
+export function useStepEntries(
   open: boolean,
   frame: Frame,
   node: NodeView,
 ): Asked<ReadonlySet<string>> {
-  const request: StepStartsRequest | null = open
+  const request: StepEntriesRequest | null = open
     ? {
         columns: frame.map((column) => column.name),
         tables: tablesOf(node).map((table) => table.name),
@@ -167,7 +167,7 @@ export function useStepStarts(
   return useAsk(
     request,
     async (host, asked) =>
-      new Set((await host.stepStarts(asked)).entries.map((entry) => entry.entry)),
+      new Set((await host.stepEntries(asked)).entries.map((entry) => entry.entry)),
   );
 }
 

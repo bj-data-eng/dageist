@@ -98,7 +98,7 @@ fn classes_named(document: &Document) -> (BTreeSet<Representative>, BTreeSet<Rep
     fn in_value(value: &Value, names: &mut BTreeSet<String>) {
         match value {
             Value::Columns(columns) => names.extend(columns.iter().cloned()),
-            Value::Many(items) => items.iter().for_each(|item| in_value(item, names)),
+            Value::List(items) => items.iter().for_each(|item| in_value(item, names)),
             Value::Pairs(pairs) => {
                 for (key, entry) in pairs {
                     in_value(key, names);

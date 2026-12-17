@@ -310,7 +310,7 @@ fn a_fill_null_is_given_a_value_or_a_strategy_and_a_limit_only_beside_a_directio
     let selected = |method: Value| {
         rule_of(&walked(&one(
             "LazyFrame.select",
-            json!({ "exprs": { "many": [expression_from(call("polars.col", json!({ "name": columns(&["a"]) })), vec![method])] } }),
+            json!({ "exprs": { "list": [expression_from(call("polars.col", json!({ "name": columns(&["a"]) })), vec![method])] } }),
         )))
         .map(|found| found.0)
     };
@@ -426,7 +426,7 @@ fn a_unique_is_refused_a_list_of_no_key_and_nothing_else() {
     let keyed = |keys: Value| {
         walked(&one(
             "LazyFrame.unique",
-            json!({ "subset": { "many": keys } }),
+            json!({ "subset": { "list": keys } }),
         ))
     };
     let walk = keyed(json!([]));
@@ -453,7 +453,7 @@ fn a_unique_is_refused_a_key_that_is_a_number_or_a_boolean_written_alone() {
     let keyed = |key: Value| {
         walked(&one(
             "LazyFrame.unique",
-            json!({ "subset": { "many": [key] } }),
+            json!({ "subset": { "list": [key] } }),
         ))
     };
     for (value, kind) in [
@@ -699,7 +699,7 @@ fn an_explode_is_refused_a_column_that_is_no_list_or_array() {
     // The columns that follow are held to it as the first is, at their own parameter.
     assert_eq!(
         explode(
-            json!({ "columns": { "columns": ["l"] }, "more_columns": { "many": [{ "columns": ["t"] }] } })
+            json!({ "columns": { "columns": ["l"] }, "more_columns": { "list": [{ "columns": ["t"] }] } })
         ),
         Some((
             "explode-takes-lists-and-arrays".to_owned(),
@@ -741,7 +741,7 @@ fn an_unnest_is_refused_a_column_that_is_no_struct_and_a_name_it_makes_twice() {
         Some("unnest-fields-meet-no-column".to_owned())
     );
     assert_eq!(
-        unnest(json!({ "columns": { "columns": ["t"] }, "more_columns": { "many": [{ "columns": ["s"] }] } }))
+        unnest(json!({ "columns": { "columns": ["t"] }, "more_columns": { "list": [{ "columns": ["s"] }] } }))
             .map(|found| found.0),
         Some("unnest-fields-meet-no-column".to_owned())
     );
@@ -904,14 +904,14 @@ fn an_explode_is_refused_no_column_and_reads_a_name_written_twice_as_one() {
     );
     assert_eq!(
         explode(
-            json!({ "columns": columns(&[]), "more_columns": { "many": [{ "columns": [] }] } })
+            json!({ "columns": columns(&[]), "more_columns": { "list": [{ "columns": [] }] } })
         )
         .map(|found| found.0),
         Some("explode-takes-a-column".to_owned())
     );
     assert_eq!(
         explode(
-            json!({ "columns": columns(&[]), "more_columns": { "many": [{ "columns": ["l"] }] } })
+            json!({ "columns": columns(&[]), "more_columns": { "list": [{ "columns": ["l"] }] } })
         ),
         None
     );
@@ -950,7 +950,7 @@ fn an_unnest_reads_a_name_written_twice_as_one_and_a_list_of_none_as_none() {
     assert_eq!(unnest(json!({ "columns": columns(&["s", "s"]) })), None);
     assert_eq!(
         unnest(
-            json!({ "columns": columns(&["s"]), "more_columns": { "many": [{ "columns": ["s"] }] } })
+            json!({ "columns": columns(&["s"]), "more_columns": { "list": [{ "columns": ["s"] }] } })
         ),
         None
     );
@@ -962,13 +962,13 @@ fn an_unnest_reads_a_name_written_twice_as_one_and_a_list_of_none_as_none() {
     );
     // Two structs whose fields meet are refused wherever each is written.
     assert_eq!(
-        unnest(json!({ "columns": columns(&["s"]), "more_columns": { "many": [{ "columns": ["t"] }] } }))
+        unnest(json!({ "columns": columns(&["s"]), "more_columns": { "list": [{ "columns": ["t"] }] } }))
             .map(|found| found.0),
         Some("unnest-fields-meet-no-column".to_owned())
     );
     assert_eq!(
         unnest(
-            json!({ "columns": columns(&[]), "more_columns": { "many": [{ "columns": ["t"] }] } })
+            json!({ "columns": columns(&[]), "more_columns": { "list": [{ "columns": ["t"] }] } })
         ),
         None
     );
@@ -1260,7 +1260,7 @@ fn a_gather_is_refused_indices_that_are_no_integer() {
     }
     assert_eq!(gather(crate::support::integer_literal(1)), None);
     assert_eq!(
-        gather(json!({ "many": [{ "integer": 0 }, { "integer": 2 }] })),
+        gather(json!({ "list": [{ "integer": 0 }, { "integer": 2 }] })),
         None
     );
     for other in ["fl", "t", "b", "d", "l"] {

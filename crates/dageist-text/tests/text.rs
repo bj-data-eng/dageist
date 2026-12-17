@@ -106,7 +106,7 @@ fn an_input_named_by_no_free_python_identifier_is_not_written() {
     let document = read("lf.filter(limit)", TimeZonePolicy::Validate).expect("read");
     assert!(matches!(
         document.steps()[0].call().argument("predicates"),
-        Some(Value::Many(items)) if matches!(&items[..], [Value::Expression(expression)] if expression.root() == &Root::Input("limit".to_owned()))
+        Some(Value::List(items)) if matches!(&items[..], [Value::Expression(expression)] if expression.root() == &Root::Input("limit".to_owned()))
     ));
     for name in ["pl", "lf", "dg", "None", "class", "two words"] {
         let document = Document::new(vec![
@@ -475,7 +475,7 @@ fn pairs_before_expressions(key: &str) -> Document {
         )
     };
     let json = format!(
-        r#"{{"version":1,"steps":[{{"id":"with_columns","call":{{"entry":"LazyFrame.with_columns","arguments":{{"named_exprs":{{"pairs":[[{{"columns":["{key}"]}},{a}]]}},"exprs":{{"many":[{b}]}}}}}}}}]}}"#,
+        r#"{{"version":1,"steps":[{{"id":"with_columns","call":{{"entry":"LazyFrame.with_columns","arguments":{{"named_exprs":{{"pairs":[[{{"columns":["{key}"]}},{a}]]}},"exprs":{{"list":[{b}]}}}}}}}}]}}"#,
         a = column("a"),
         b = column("b"),
     );

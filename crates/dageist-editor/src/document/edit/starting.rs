@@ -20,7 +20,7 @@ use super::super::model::{
     literal_expression, value_from_literal,
 };
 use super::error::EditProblem;
-use super::path::{Fault, with_given};
+use super::path::{Fault, with_named_argument};
 use dageist_engine_contract::{Call, Expression, Root, Value};
 
 /// What `kind` takes of an expression, for a setting that stands for one.
@@ -84,7 +84,7 @@ fn value_of(
             methods.push(method);
             Value::Expression(checked_expression(field.root().clone(), methods)?)
         }
-        Setting::List(items) => Value::Many(
+        Setting::List(items) => Value::List(
             items
                 .iter()
                 .map(|item| value_of(item, parameter, kind))
@@ -129,10 +129,10 @@ fn parameter_value(
     let value = value_of(setting, parameter.name(), parameter.kind())?;
     Ok(match (parameter.shape(), setting, value) {
         // A parameter that holds a list is added with a list of one still to be given.
-        (Shape::Many, Setting::ToGive, Some(value)) => Some(Value::Many(vec![value])),
+        (Shape::Many, Setting::ToGive, Some(value)) => Some(Value::List(vec![value])),
         // Anything else that is not a list is the one item of one.
         (Shape::Many, Setting::List(_), value) => value,
-        (Shape::Many, _, Some(value)) => Some(Value::Many(vec![value])),
+        (Shape::Many, _, Some(value)) => Some(Value::List(vec![value])),
         (_, _, value) => value,
     })
 }
@@ -186,7 +186,7 @@ pub(super) fn group_call(entry: &'static Entry, from: Option<&Call>) -> Result<C
                 .iter()
                 .any(|parameter| parameter.name() == held.parameter() && same(parameter))
             {
-                call = with_given(&call, held.parameter(), Some(held.value().clone()))?;
+                call = with_named_argument(&call, held.parameter(), Some(held.value().clone()))?;
             }
         }
     }
@@ -221,8 +221,8 @@ fn call_of(entry: &'static Entry, settings: &[(&'static str, Setting)]) -> Resul
 
 /// A new test of a condition: a comparison of a column and a value, each still
 /// to be given.
-pub(super) fn started_test() -> Result<Value, Fault> {
-    value_of(&Setting::started_test(), "predicates", ANY_EXPRESSION)
+pub(super) fn started_predicate() -> Result<Value, Fault> {
+    value_of(&Setting::started_predicate(), "predicates", ANY_EXPRESSION)
         .map_err(Fault::refused)?
         .ok_or_else(|| Fault::refused(wrong_kind("predicates", KindName::Expression.name())))
 }
@@ -232,7 +232,7 @@ pub(super) fn started_test() -> Result<Value, Fault> {
 fn unfilled(parameter: &Parameter) -> Value {
     let hole = Value::Expression(Expression::hole());
     if parameter.shape() == Shape::Many {
-        Value::Many(vec![hole])
+        Value::List(vec![hole])
     } else {
         hole
     }
@@ -244,7 +244,7 @@ fn is_unpicked(value: &Value) -> bool {
         Value::Expression(expression) => {
             matches!(expression.root(), Root::Hole) && expression.methods().is_empty()
         }
-        Value::Many(items) => items.iter().all(is_unpicked),
+        Value::List(items) => items.iter().all(is_unpicked),
         _ => false,
     }
 }
@@ -253,9 +253,9 @@ fn is_unpicked(value: &Value) -> bool {
 /// holds one, and the first of a list for a parameter that holds one.
 fn in_shape(value: Value, shape: Shape) -> Value {
     match (shape, value) {
-        (Shape::Many, list @ Value::Many(_)) => list,
-        (Shape::Many, one) => Value::Many(vec![one]),
-        (_, Value::Many(items)) => items
+        (Shape::Many, list @ Value::List(_)) => list,
+        (Shape::Many, one) => Value::List(vec![one]),
+        (_, Value::List(items)) => items
             .into_iter()
             .next()
             .unwrap_or_else(|| Value::Expression(Expression::hole())),
@@ -383,7 +383,7 @@ pub(super) fn root_calls(entry: &'static Entry) -> Result<(Call, Vec<Call>), Fau
     let mut methods = Vec::new();
     if entry.id().as_str() == "polars.when" {
         given.retain(|(name, _)| *name != "predicates");
-        given.push(("predicates", Value::Many(vec![started_test()?])));
+        given.push(("predicates", Value::List(vec![started_predicate()?])));
         for id in ["When.then", "Then.otherwise"] {
             let statement = Value::Expression(Expression::hole());
             methods.push(
@@ -414,7 +414,7 @@ pub(super) fn wrapping_calls(
     let (root, methods) = root_calls(entry)?;
     let held = in_shape(Value::Expression(expression), first.shape());
     Ok(Some((
-        with_given(&root, first.name(), Some(held))?,
+        with_named_argument(&root, first.name(), Some(held))?,
         methods,
     )))
 }

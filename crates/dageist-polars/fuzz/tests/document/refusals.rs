@@ -2,7 +2,7 @@
 //! own reason, and the steps after it are not run.
 
 use crate::support::{
-    RequestContext, call, document, engine_context, expression_from, field, field_then,
+    RequestContext, call, col_then, document, engine_context, expression_from, field,
     fixture_engine, integer_literal, many, named, native_rows, step, working_rows,
 };
 use dageist_editor::document::{Document, Outcome, Report, RowsError};
@@ -96,7 +96,7 @@ fn a_sum_of_strings_is_refused_at_its_method_with_polars_reason() {
             "LazyFrame.with_columns",
             json!({ "named_exprs": named(vec![(
                 "total",
-                field_then("document_id", vec![call("Expr.sum", json!({}))]),
+                col_then("document_id", vec![call("Expr.sum", json!({}))]),
             )]) }),
         ),
         step("after", "LazyFrame.select", json!({})),
@@ -133,7 +133,7 @@ fn taking_a_string_from_a_timestamp_is_refused_at_its_method_with_polars_reason(
         "LazyFrame.with_columns",
         json!({ "named_exprs": named(vec![(
             "gap",
-            field_then("timestamp", vec![call("Expr.sub", json!({ "other": field("document_id") }))]),
+            col_then("timestamp", vec![call("Expr.sub", json!({ "other": field("document_id") }))]),
         )]) }),
     )]);
     let refusal = refusal_of(&report, "bad");
@@ -163,7 +163,7 @@ fn a_step_the_walk_refuses_has_no_schema_so_it_reports_no_dtype_but_says_where_i
         "LazyFrame.with_columns",
         json!({ "named_exprs": named(vec![(
             "total",
-            field_then("document_id", vec![call("Expr.first", json!({})), call("Expr.sum", json!({}))]),
+            col_then("document_id", vec![call("Expr.first", json!({})), call("Expr.sum", json!({}))]),
         )]) }),
     )]);
     // The dtype of each part of an expression is resolved with the schema of the step, which a step
@@ -280,7 +280,7 @@ fn a_missing_column_inside_a_nested_expression_is_found_through_its_methods() {
         "LazyFrame.with_columns",
         json!({ "named_exprs": named(vec![(
             "x",
-            field_then(
+            col_then(
                 "document_id",
                 vec![call("Expr.over", json!({ "partition_by": many(vec![field("nope")]) }))],
             ),
@@ -388,7 +388,7 @@ fn a_number_out_of_the_range_a_parameter_takes_is_refused_at_the_method_and_its_
             "LazyFrame.with_columns",
             json!({ "named_exprs": named(vec![(
                 "x",
-                field_then("row_days", vec![call(entry, json!({ name: { "integer": number } }))]),
+                col_then("row_days", vec![call(entry, json!({ name: { "integer": number } }))]),
             )]) }),
         )]);
         let refusal = refusal_of(&report, "bad");
@@ -420,7 +420,7 @@ fn a_missing_argument_of_a_method_is_refused_at_the_method_and_its_parameter() {
         "LazyFrame.with_columns",
         json!({ "named_exprs": named(vec![(
             "x",
-            field_then("timestamp", vec![call("Expr.is_null", json!({})), call("Expr.sub", json!({}))]),
+            col_then("timestamp", vec![call("Expr.is_null", json!({})), call("Expr.sub", json!({}))]),
         )]) }),
     )]);
     let refusal = refusal_of(&report, "bad");
@@ -519,7 +519,7 @@ fn a_date_part_of_a_string_passes_schema_resolution_and_fails_when_rows_are_coll
         "LazyFrame.with_columns",
         json!({ "named_exprs": named(vec![(
             "day",
-            field_then("document_id", vec![call("Expr.dt.date", json!({}))]),
+            col_then("document_id", vec![call("Expr.dt.date", json!({}))]),
         )]) }),
     )];
     let document = Document::read(&document(steps), TimeZonePolicy::Validate).expect("a document");
@@ -734,7 +734,7 @@ fn a_join_key_that_is_a_condition_of_typed_literals_is_valid_as_polars_accepts_i
         )
     };
     let key = when_then_otherwise(
-        field_then(
+        col_then(
             "row_days",
             vec![call("Expr.gt", json!({ "other": integer_literal(1) }))],
         ),
@@ -796,7 +796,7 @@ fn a_column_in_a_pivot_aggregate_is_refused_with_polars_reason_for_the_step_as_t
             "on_columns": { "table": "step_names" },
             "index": { "columns": ["document_id"] },
             "values": { "columns": ["row_days"] },
-            "aggregate_function": field_then("row_days", vec![call("Expr.sum", json!({}))]),
+            "aggregate_function": col_then("row_days", vec![call("Expr.sum", json!({}))]),
         }),
     )]);
     let refusal = refusal_of(&report, "pivot");

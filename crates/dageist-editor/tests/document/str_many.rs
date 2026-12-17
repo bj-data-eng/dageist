@@ -58,7 +58,7 @@ fn strings(items: &[Option<&str>]) -> Value {
         })
         .collect();
     expression_from(
-        call("polars.lit", json!({ "value": { "many": items } })),
+        call("polars.lit", json!({ "value": { "list": items } })),
         vec![],
     )
 }
@@ -344,7 +344,7 @@ fn a_sliced_list_literal_is_no_list_literal_whose_length_is_read() {
     let cut = expression_from(
         call(
             "polars.lit",
-            json!({ "value": { "many": [{ "string": "a" }, { "string": "b" }, { "string": "c" }] } }),
+            json!({ "value": { "list": [{ "string": "a" }, { "string": "b" }, { "string": "c" }] } }),
         ),
         vec![call("Expr.list.head", json!({ "n": integer_literal(2) }))],
     );
@@ -359,7 +359,7 @@ fn a_list_literal_of_numbers_is_refused_for_that_and_not_for_its_length() {
     let numbers = expression_from(
         call(
             "polars.lit",
-            json!({ "value": { "many": [{ "integer": 1 }, { "integer": 2 }, { "integer": 3 }] } }),
+            json!({ "value": { "list": [{ "integer": 1 }, { "integer": 2 }, { "integer": 3 }] } }),
         ),
         vec![],
     );

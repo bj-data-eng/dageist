@@ -10,7 +10,7 @@
             "table": "customers"
           },
           "left_on": {
-            "many": [
+            "list": [
               {
                 "expression": {
                   "root": {
@@ -29,7 +29,7 @@
             ]
           },
           "right_on": {
-            "many": [
+            "list": [
               {
                 "expression": {
                   "root": {
@@ -62,7 +62,7 @@
         "entry": "LazyFrame.sort",
         "arguments": {
           "by": {
-            "many": [
+            "list": [
               {
                 "expression": {
                   "root": {

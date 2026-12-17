@@ -138,7 +138,7 @@ function argumentOf(literal: LiteralView): ArgumentView {
     case 'boolean':
       return { kind: 'boolean', value: literal.value };
     case 'list':
-      return { kind: 'many', items: literal.items.map(argumentOf) };
+      return { kind: 'list', items: literal.items.map(argumentOf) };
     default:
       return literal satisfies never;
   }

@@ -12,7 +12,7 @@ use dageist_catalog::Comparison;
 
 use super::model::Step;
 use super::wording::{field_alone, value_python};
-use dageist_engine_contract::{Expression, Given, Root, Value};
+use dageist_engine_contract::{Expression, NamedArgument, Root, Value};
 
 /// How many names a list names before it says how many there are instead.
 const NAMED: usize = 3;
@@ -116,7 +116,7 @@ impl Step {
             _ => call
                 .arguments()
                 .iter()
-                .map(Given::value)
+                .map(NamedArgument::value)
                 .find(|value| !matches!(value, Value::Boolean(_)))
                 .map_or_else(String::new, |value| say.given(value)),
         }
@@ -126,7 +126,7 @@ impl Step {
 /// The items of a list argument, or the argument itself when it is not one.
 fn items(argument: &Value) -> Vec<&Value> {
     match argument {
-        Value::Many(items) => items.iter().collect(),
+        Value::List(items) => items.iter().collect(),
         other => vec![other],
     }
 }
@@ -161,7 +161,7 @@ impl Say<'_> {
     fn given(&self, value: &Value) -> String {
         let names: Vec<String> = match value {
             Value::Columns(names) => names.clone(),
-            Value::Many(items) => items.iter().map(|item| self.key(item)).collect(),
+            Value::List(items) => items.iter().map(|item| self.key(item)).collect(),
             Value::Pairs(pairs) => pairs.iter().map(|(name, _)| self.key(name)).collect(),
             // A choice is said by its catalogue word, without the quotes of a string.
             Value::Choice(word) => return word.clone(),

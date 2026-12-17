@@ -12,7 +12,7 @@ import {
   decodeOffers,
   decodeOptions,
   decodeReadings,
-  decodeStepStarts,
+  decodeStepEntries,
   decodeWraps,
 } from './decode-offers';
 import { decodeDocumentState, decodeEditAnswer } from './decode-document';
@@ -140,8 +140,8 @@ export function tauriHost(): Host | null {
       }),
     optionOffers: async (entry, chosen) =>
       invokeDecoded('option_offers', decodeOptions, { entry, chosen }),
-    stepStarts: async (request) =>
-      invokeDecoded('step_entries', decodeStepStarts, {
+    stepEntries: async (request) =>
+      invokeDecoded('step_entries', decodeStepEntries, {
         columns: request.columns,
         tables: request.tables,
       }),

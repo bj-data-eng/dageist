@@ -26,7 +26,7 @@ impl Document {
     /// `{ "entry": "<catalogue identifier>", "arguments": { "<parameter>": <argument> } }`.
     /// An argument is an object of one key, which says what it is: `expression`,
     /// `columns`, `integer`, `float`, `string`, `boolean`, `choice`, `dtype`,
-    /// `duration`, `table`, `path`, `pairs` or `many`. An expression is
+    /// `duration`, `table`, `path`, `pairs` or `list`. An expression is
     /// `{ "root": <call or { "input": "<name>" }>, "methods": [<call>, …] }`.
     ///
     /// # Errors
@@ -231,8 +231,8 @@ fn read_value(json: &Json, policy: TimeZonePolicy) -> Result<Value, DocumentRefu
                 .map(|(at, pair)| read_pair(at, pair, policy))
                 .collect::<Result<_, _>>()?,
         ),
-        "many" => Value::Many(
-            array("many", inner)?
+        "list" => Value::List(
+            array("list", inner)?
                 .iter()
                 .enumerate()
                 .map(|(at, item)| {

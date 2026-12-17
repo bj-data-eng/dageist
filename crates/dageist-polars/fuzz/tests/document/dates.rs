@@ -3,7 +3,7 @@
 //! 2026: the expected cells are worked out by hand from them, and the reasons are Polars' own.
 
 use crate::support::{
-    RequestContext, call, document, engine_context, expression_from, field_then, named, step,
+    RequestContext, call, col_then, document, engine_context, expression_from, named, step,
     string_literal, working_rows,
 };
 use dageist_catalog::allowed::Representative;
@@ -37,7 +37,7 @@ fn report_of(text: &str) -> Report {
 
 /// The `Datetime` values with one method of the `dt` namespace after them.
 fn datetimes_then(id: &str, arguments: Value) -> Value {
-    field_then("timestamp", vec![call(id, arguments)])
+    col_then("timestamp", vec![call(id, arguments)])
 }
 
 fn cells(written: &str) -> Vec<Option<String>> {
@@ -262,7 +262,7 @@ fn the_wall_time_of_a_datetime_is_kept_by_a_replaced_time_zone_its_instant_by_a_
 }
 
 fn datetimes_then_all(then: Vec<Value>) -> Value {
-    field_then("timestamp", then)
+    col_then("timestamp", then)
 }
 
 #[test]

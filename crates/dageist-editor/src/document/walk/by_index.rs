@@ -40,7 +40,7 @@ fn names_given(root: &Call) -> Vec<String> {
             }
         }
     };
-    if let Some(Value::Many(items)) = root.argument("columns") {
+    if let Some(Value::List(items)) = root.argument("columns") {
         items.iter().for_each(&mut take);
     }
     names
@@ -65,7 +65,7 @@ pub(super) fn picked(root: &Call, schema: Option<&Schema>, in_a_pivot: bool) -> 
         let element = match root.entry_id() {
             "polars.first" => names_given(root).is_empty(),
             "polars.nth" => {
-                matches!(root.argument("indices"), Some(Value::Many(items))
+                matches!(root.argument("indices"), Some(Value::List(items))
                     if matches!(items.as_slice(), [Value::Integer(0)]))
             }
             _ => false,
@@ -101,7 +101,7 @@ pub(super) fn picked(root: &Call, schema: Option<&Schema>, in_a_pivot: bool) -> 
         }
         // The indices are integers, as admission holds them to be.
         "polars.nth" => match root.argument("indices") {
-            Some(Value::Many(items)) => items
+            Some(Value::List(items)) => items
                 .iter()
                 .filter_map(|item| match item {
                     Value::Integer(index) => Some(*index),
@@ -141,7 +141,7 @@ pub(super) fn is_a_value_of_named_columns(root: &Call) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use dageist_engine_contract::{Dtype, Field, Given};
+    use dageist_engine_contract::{Dtype, Field, NamedArgument};
 
     fn table() -> Schema {
         Schema::try_from_fields(
@@ -155,13 +155,13 @@ mod tests {
     fn call(entry: &str, arguments: Vec<(&str, Value)>) -> Call {
         let given = arguments
             .into_iter()
-            .map(|(name, value)| Given::new(name, value))
+            .map(|(name, value)| NamedArgument::new(name, value))
             .collect();
         Call::from_parts(entry.to_owned(), given)
     }
 
     fn indices(indices: &[i64]) -> Value {
-        Value::Many(indices.iter().copied().map(Value::Integer).collect())
+        Value::List(indices.iter().copied().map(Value::Integer).collect())
     }
 
     fn nth(indices_given: &[i64], strict: Option<bool>) -> Call {
@@ -262,7 +262,7 @@ mod tests {
                 entry,
                 vec![(
                     "columns",
-                    Value::Many(
+                    Value::List(
                         names
                             .iter()
                             .map(|name| Value::Columns(vec![(*name).to_owned()]))

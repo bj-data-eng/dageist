@@ -9,7 +9,7 @@ use dageist_engine_contract::{Dtype, Inputs, RefusalSource, TimeZonePolicy};
 use serde_json::{Value, json};
 
 use crate::support::{
-    FixtureEngine, RequestContext, call, document, expression_from, field, field_then, schema, step,
+    FixtureEngine, RequestContext, call, col_then, document, expression_from, field, schema, step,
 };
 
 fn walked_document(written: &str) -> Walk {
@@ -37,7 +37,7 @@ fn the_rule_of(walk: &Walk) -> String {
 }
 
 fn booleans(mask: &[Option<bool>]) -> Value {
-    json!({ "many": mask.iter().map(|boolean| json!({ "boolean": boolean })).collect::<Vec<_>>() })
+    json!({ "list": mask.iter().map(|boolean| json!({ "boolean": boolean })).collect::<Vec<_>>() })
 }
 
 /// The walk of `select(d.dt.is_business_day(week_mask=mask))`.
@@ -45,7 +45,7 @@ fn counted_by(mask: &[Option<bool>]) -> Walk {
     walked_document(&document(vec![step(
         "s",
         "LazyFrame.select",
-        json!({ "exprs": { "many": [field_then(
+        json!({ "exprs": { "list": [col_then(
             "d",
             vec![call("Expr.dt.is_business_day", json!({ "week_mask": booleans(mask) }))],
         )] } }),
@@ -57,7 +57,7 @@ fn counted_between(mask: &[Option<bool>]) -> Walk {
     walked_document(&document(vec![step(
         "s",
         "LazyFrame.select",
-        json!({ "exprs": { "many": [expression_from(
+        json!({ "exprs": { "list": [expression_from(
             call("polars.business_day_count", json!({
                 "start": field("d"),
                 "end": field("d"),

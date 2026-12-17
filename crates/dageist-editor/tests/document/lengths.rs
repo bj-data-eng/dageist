@@ -126,7 +126,7 @@ fn function_root(entry: &str, named: &[(&str, &str)], more: Value) -> Value {
 
 /// The column `name` followed by the one method `entry` given `arguments`.
 fn method(name: &str, entry: &str, arguments: Value) -> Value {
-    crate::support::field_then(name, vec![call(entry, arguments)])
+    crate::support::col_then(name, vec![call(entry, arguments)])
 }
 
 fn number(value: f64) -> Value {

@@ -18,11 +18,11 @@ fn walked_having(predicate: Value) -> Walk {
     let context = engine.context(&request);
     let text = document(vec![grouping(
         "g",
-        json!({ "by": { "many": [field("k")] } }),
+        json!({ "by": { "list": [field("k")] } }),
         vec![
             call(
                 "LazyGroupBy.having",
-                json!({ "predicates": { "many": [predicate] } }),
+                json!({ "predicates": { "list": [predicate] } }),
             ),
             call("LazyGroupBy.len", json!({})),
         ],
@@ -55,7 +55,7 @@ fn over(key: Value) -> Value {
         call("polars.lit", json!({ "value": { "boolean": true } })),
         vec![call(
             "Expr.over",
-            json!({ "partition_by": { "many": [key] } }),
+            json!({ "partition_by": { "list": [key] } }),
         )],
     )
 }

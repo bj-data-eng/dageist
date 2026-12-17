@@ -1,7 +1,7 @@
 //! Independent native Polars controls and observations joined with the editor walk.
 
 use crate::support::{
-    RequestContext, call, document, engine_context, expression_from, field, field_then,
+    RequestContext, call, col_then, document, engine_context, expression_from, field,
     fixture_engine, integer_literal, many, named, parameter_scalar, step,
 };
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
@@ -212,7 +212,7 @@ fn the_report_gives_each_expression_its_context_and_what_each_method_follows() {
     let context = engine_context(&request);
     let document = document_of(
         "LazyFrame.select",
-        json!({ "exprs": many(vec![field_then(
+        json!({ "exprs": many(vec![col_then(
             "a",
             vec![call("Expr.cum_sum", json!({}))],
         )]) }),
@@ -266,8 +266,8 @@ fn an_expression_after_a_refused_one_is_walked_all_the_same() {
     let document = document_of(
         "LazyFrame.select",
         json!({ "exprs": many(vec![
-            field_then("a", vec![call("Expr.dt.date", json!({}))]),
-            field_then("b", vec![call("Expr.is_null", json!({}))]),
+            col_then("a", vec![call("Expr.dt.date", json!({}))]),
+            col_then("b", vec![call("Expr.is_null", json!({}))]),
         ]) }),
     );
     let report = document

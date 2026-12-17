@@ -16,7 +16,7 @@ use dageist_engine_contract::{
 };
 
 use dageist_engine_contract::{
-    AllowedStep, Call, DocumentExecution, DocumentGate, DocumentMode, Given, Location,
+    AllowedStep, Call, DocumentExecution, DocumentGate, DocumentMode, Location, NamedArgument,
     NativeOutcome, StepDecision, StepId, StepRows, Value, WalkTurn,
 };
 
@@ -501,7 +501,10 @@ fn a_multipart_named_lookup_returns_to_the_original_plan_gate() {
     let mut inputs = Inputs::new();
     inputs.add_frame("lookup", "Lookup", &lookup).unwrap();
     let steps = [StepId::new("head").unwrap()];
-    let call = Call::from_parts("LazyFrame.head", vec![Given::new("n", Value::Integer(2))]);
+    let call = Call::from_parts(
+        "LazyFrame.head",
+        vec![NamedArgument::new("n", Value::Integer(2))],
+    );
     let request = context(MARKER_BUDGET * 2);
     let visited = Rc::new(Cell::new(false));
 
@@ -657,7 +660,10 @@ fn check_multipart_typed_child(case: MultipartTypedChildFixture) {
     let mut inputs = Inputs::new();
     inputs.add_frame("lookup", "Lookup", &lookup).unwrap();
     let steps = [StepId::new("literal-head").unwrap()];
-    let call = Call::from_parts("LazyFrame.head", vec![Given::new("n", Value::Integer(2))]);
+    let call = Call::from_parts(
+        "LazyFrame.head",
+        vec![NamedArgument::new("n", Value::Integer(2))],
+    );
     let request = context(MARKER_BUDGET * 2);
     let literal = oversized_typed_literal();
     let queried = Rc::new(Cell::new(false));

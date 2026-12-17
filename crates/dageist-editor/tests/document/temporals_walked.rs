@@ -3,7 +3,7 @@
 //! gives. The expected dtypes are what Python Polars documents, and the reasons are Polars'.
 
 use crate::support::{
-    RequestContext, call, document, engine_context, expression_from, field, field_then,
+    RequestContext, call, col_then, document, engine_context, expression_from, field,
     fixture_engine, integer_literal, many, schema, step,
 };
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
@@ -226,14 +226,14 @@ fn a_key_of_a_function_given_an_aggregate_alone_is_elementwise_and_beside_a_colu
     // Polars joins on a `Duration` of a sum: the sum is one value and no column is beside it.
     let alone = join_walk(made_by(
         "polars.duration",
-        json!({ "days": field_then("a", vec![call("Expr.sum", json!({}))]) }),
+        json!({ "days": col_then("a", vec![call("Expr.sum", json!({}))]) }),
     ));
     assert_eq!(alone.refusal(), None);
     // And refuses one that has a column beside the sum: the key is not elementwise.
     let beside = join_walk(made_by(
         "polars.duration",
         json!({
-            "days": field_then("a", vec![call("Expr.sum", json!({}))]),
+            "days": col_then("a", vec![call("Expr.sum", json!({}))]),
             "hours": field("k"),
         }),
     ));

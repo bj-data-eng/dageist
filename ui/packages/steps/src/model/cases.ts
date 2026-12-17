@@ -7,7 +7,7 @@
 
 import type { Path, WhenCase, WhenLayout } from './doc';
 import { ROOT_SEGMENT, methodSegment, parameterSegment, under } from './doc';
-import { CONDITION_TESTS } from './catalogue';
+import { CONDITION_PREDICATES } from './catalogue';
 
 /** One case as it is drawn. */
 export interface CaseDrawing {
@@ -25,7 +25,7 @@ export interface CaseDrawing {
 /** Returns the cases of `layout` as they are drawn, in order. */
 export function casesOf(layout: WhenLayout): readonly CaseDrawing[] {
   return layout.cases.map((held: WhenCase, index) => ({
-    whenIndex: held.test,
+    whenIndex: held.whenIndex,
     thenIndex: held.value,
     further: index === 0 ? null : index - 1,
   }));
@@ -36,12 +36,12 @@ export function casesOf(layout: WhenLayout): readonly CaseDrawing[] {
  * `predicates` of the `when` the expression begins with for the first case, and those of the
  * method that begins a further one.
  */
-export function testsPathOf(path: Path, held: CaseDrawing): Path {
+export function predicatesPathOf(path: Path, held: CaseDrawing): Path {
   const owner =
     held.whenIndex === null
       ? under(path, ROOT_SEGMENT)
       : under(path, methodSegment(held.whenIndex));
-  return under(owner, parameterSegment(CONDITION_TESTS));
+  return under(owner, parameterSegment(CONDITION_PREDICATES));
 }
 
 /** Where a case that is added lands. */

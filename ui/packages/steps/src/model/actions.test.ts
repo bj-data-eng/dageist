@@ -15,8 +15,8 @@ const make: InsertsLine = {
     location: { stepIndex: 0, stepId: 'step', path },
     value,
   }),
-  insertTest: (path: Path, at: number): EditRequest => ({
-    kind: 'insertTest',
+  insertPredicate: (path: Path, at: number): EditRequest => ({
+    kind: 'insertPredicate',
     list: { stepIndex: 0, stepId: 'step', path },
     at,
   }),
@@ -55,7 +55,7 @@ describe('adding a line to a list of conditions the document does not hold yet',
     const action = lineIntoNewListAction(make, list, 0, null);
     expect(action).toHaveLength(2);
     expect(action[0]).toMatchObject({ kind: 'setArgument', location: { path: list } });
-    expect(action[1]).toEqual(make.insertTest(list, 0));
+    expect(action[1]).toEqual(make.insertPredicate(list, 0));
   });
 
   it('puts a group into it where the line is a group', () => {

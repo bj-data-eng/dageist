@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 
 use crate::documents::{documents, inputs};
 use crate::support::{
-    RequestContext, call, document, engine_context, expression_from, field, field_then,
+    RequestContext, call, col_then, document, engine_context, expression_from, field,
     integer_literal, named, native_dtype, step, working_rows,
 };
 
@@ -80,7 +80,7 @@ fn made(function: &str, arguments: Value) -> Value {
 
 /// The days of the sample, one more than each number: `1, 3, 3, 1, 3, 3, 2`.
 fn days_from_one() -> Value {
-    field_then(
+    col_then(
         "row_days",
         vec![call("Expr.add", json!({ "other": integer_literal(1) }))],
     )

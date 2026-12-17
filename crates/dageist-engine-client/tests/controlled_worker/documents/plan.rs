@@ -14,7 +14,7 @@ use dageist_engine_contract::{
 };
 
 use dageist_engine_contract::{
-    AllowedStep, Call, DocumentExecution, DocumentGate, DocumentMode, Given, InputLiteral,
+    AllowedStep, Call, DocumentExecution, DocumentGate, DocumentMode, InputLiteral, NamedArgument,
     NativeOutcome, RunCause, StepDecision, StepId, StepRows, Value, WalkTurn,
 };
 
@@ -121,7 +121,10 @@ fn verify_document_plan_under(scenario: PlanFixture, policy: TimeZonePolicy) {
         StepId::new("reverse").unwrap(),
     ];
     let calls = [
-        Call::from_parts("LazyFrame.head", vec![Given::new("n", Value::Integer(2))]),
+        Call::from_parts(
+            "LazyFrame.head",
+            vec![NamedArgument::new("n", Value::Integer(2))],
+        ),
         Call::from_parts("LazyFrame.reverse", vec![]),
     ];
     let mut inputs = Inputs::new();
@@ -307,7 +310,10 @@ fn a_live_document_borrows_one_child_credit_for_editor_questions() {
     let source = scan_fixture(&client);
     let lookup = scan_fixture(&client);
     let steps = [StepId::new("head").unwrap()];
-    let call = Call::from_parts("LazyFrame.head", vec![Given::new("n", Value::Integer(2))]);
+    let call = Call::from_parts(
+        "LazyFrame.head",
+        vec![NamedArgument::new("n", Value::Integer(2))],
+    );
     let source_schema = Schema::try_from_fields(vec![Field::new("amount", Dtype::Int64)]).unwrap();
     let lookup_schema = Schema::try_from_fields(vec![Field::new("code", Dtype::String)]).unwrap();
     let mut inputs = Inputs::new();
@@ -431,7 +437,10 @@ fn cancelling_a_held_document_gate_reaps_the_original_worker() {
     let original = ready(&client).epoch;
     let source = scan_fixture(&client);
     let steps = [StepId::new("head").unwrap()];
-    let call = Call::from_parts("LazyFrame.head", vec![Given::new("n", Value::Integer(2))]);
+    let call = Call::from_parts(
+        "LazyFrame.head",
+        vec![NamedArgument::new("n", Value::Integer(2))],
+    );
     let request = context(MARKER_BUDGET * 2);
     let launch = fixture.launches().into_iter().next().unwrap();
     assert_eq!(launch.epoch, original);
@@ -575,7 +584,10 @@ fn cooperative_plan_settles(scenario: CooperativePlanFixture) {
     assert!(hello.welcome.capabilities.contains(&Capability::Documents));
     let source = scan_fixture(&client);
     let steps = [StepId::new("head").unwrap()];
-    let call = Call::from_parts("LazyFrame.head", vec![Given::new("n", Value::Integer(2))]);
+    let call = Call::from_parts(
+        "LazyFrame.head",
+        vec![NamedArgument::new("n", Value::Integer(2))],
+    );
     let held_child = scenario.holds_a_child();
     let lookup = (scenario == CooperativePlanFixture::HeldLookup).then(|| scan_fixture(&client));
     let mut inputs = Inputs::new();

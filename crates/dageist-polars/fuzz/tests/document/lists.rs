@@ -5,7 +5,7 @@
 //! Polars panic. The exhaustive agreement grids live in the engine's fuzz package.
 
 use crate::support::{
-    RequestContext, call, col_call, document, engine_context, expression_from, field, field_then,
+    RequestContext, call, col_call, col_then, document, engine_context, expression_from, field,
     fixture_engine, integer_literal, many, native_dtype, step, working_rows,
 };
 use std::collections::{BTreeMap, BTreeSet};
@@ -1001,7 +1001,7 @@ fn no_argument_of_two_levels_is_run_into_a_panic_of_polars() {
             arguments.push((column.clone(), field(&column), true));
             arguments.push((
                 format!("{column} {namespace}.first"),
-                field_then(
+                col_then(
                     &column,
                     vec![call(&format!("Expr.{namespace}.first"), json!({}))],
                 ),

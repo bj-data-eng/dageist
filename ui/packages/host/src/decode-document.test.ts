@@ -72,7 +72,7 @@ describe('the document the host holds for the document-timing node', () => {
         {
           parameter: 'by',
           value: {
-            kind: 'many',
+            kind: 'list',
             items: [field('document_id'), field('timestamp')],
           },
         },
@@ -84,7 +84,7 @@ describe('the document the host holds for the document-timing node', () => {
     const join = callOf(held, 'join');
     expect(argumentOf(join, 'other')).toEqual({ kind: 'table', name: 'step_sla' });
     expect(argumentOf(join, 'how')).toEqual({ kind: 'choice', word: 'left' });
-    expect(argumentOf(join, 'left_on')).toEqual({ kind: 'many', items: [field('step_to')] });
+    expect(argumentOf(join, 'left_on')).toEqual({ kind: 'list', items: [field('step_to')] });
   });
 
   it('holds a numeric literal as the words the engine shows it as, and an expression as what it begins with and its methods', () => {
@@ -92,8 +92,8 @@ describe('the document the host holds for the document-timing node', () => {
     const named = argumentOf(shift, 'named_exprs');
     expect(named.kind).toBe('pairs');
     if (named.kind !== 'pairs') return;
-    expect(named.entries[0]?.key).toEqual({ kind: 'columns', names: ['resolved_at'] });
-    const value = named.entries[0]?.value;
+    expect(named.pairs[0]?.key).toEqual({ kind: 'columns', names: ['resolved_at'] });
+    const value = named.pairs[0]?.value;
     expect(value?.kind).toBe('expression');
     if (value?.kind !== 'expression') return;
     expect(value.methods.map((method) => method.entry)).toEqual(['Expr.shift', 'Expr.over']);
@@ -112,7 +112,7 @@ describe('the document the host holds for the document-timing node', () => {
 
   it('holds a condition as the call it begins with and the methods that finish it', () => {
     const named = argumentOf(callOf(held, 'sla_status'), 'named_exprs');
-    const value = named.kind === 'pairs' ? named.entries[0]?.value : undefined;
+    const value = named.kind === 'pairs' ? named.pairs[0]?.value : undefined;
     expect(value?.kind === 'expression' && value.root).toMatchObject({
       kind: 'call',
       call: { entry: 'polars.when' },

@@ -85,7 +85,7 @@ impl Walker<'_> {
             Value::Expression(expression) => {
                 matches!(expression.root(), Root::Input(name) if self.is_input_list(name))
             }
-            Value::Many(items) => items.iter().any(|item| self.root_is_a_list(item)),
+            Value::List(items) => items.iter().any(|item| self.root_is_a_list(item)),
             _ => false,
         }
     }
@@ -220,7 +220,7 @@ impl Walker<'_> {
                 let operand = self.expression(expression, held)?;
                 found.push((parameter.to_owned(), operand));
             }
-            Value::Many(items) => {
+            Value::List(items) => {
                 for (at, item) in items.iter().enumerate() {
                     self.path.push(Segment::Item(at));
                     self.value(item, parameter, held, found)?;

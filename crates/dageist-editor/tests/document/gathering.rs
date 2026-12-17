@@ -5,7 +5,7 @@
 //! engine-fuzz grids hold the same calls to Polars cell by cell.
 
 use crate::support::{
-    RequestContext, call, document, engine_context, expression_from, field, field_then,
+    RequestContext, call, col_then, document, engine_context, expression_from, field,
     integer_literal, many, schema, step,
 };
 use dageist_catalog::allowed::{Count, Representative, Shape};
@@ -179,14 +179,14 @@ fn the_indices_where_a_condition_holds_are_a_count_of_the_index_dtype() {
 
     let two = selecting(
         "polars.arg_where",
-        json!({ "condition": field_then("f", vec![call("Expr.head", json!({ "n": integer_literal(2) }))]) }),
+        json!({ "condition": col_then("f", vec![call("Expr.head", json!({ "n": integer_literal(2) }))]) }),
     );
     assert_eq!(two.refusal(), None);
     assert_eq!(item(&two, 0).count(), Some(Count::AtMost(2)));
 
     let one = selecting(
         "polars.arg_where",
-        json!({ "condition": field_then("f", vec![call("Expr.any", json!({}))]) }),
+        json!({ "condition": col_then("f", vec![call("Expr.any", json!({}))]) }),
     );
     assert_eq!(one.refusal(), None);
     assert_eq!(item(&one, 0).count(), Some(Count::AtMost(1)));
@@ -201,7 +201,7 @@ fn an_index_of_the_rows_is_a_value_for_each_row_whatever_the_keys_are() {
     // A key of a count of the values is not as many as the rows, and the select refuses it.
     let counted = selecting(
         "polars.arg_sort_by",
-        first_and_more(vec![field_then(
+        first_and_more(vec![col_then(
             "a",
             vec![call("Expr.head", json!({ "n": integer_literal(2) }))],
         )]),
@@ -533,12 +533,12 @@ fn a_window_refuses_the_ranking_of_its_rows_by_one_value_a_method_took_of_one_va
     // call and wherever it is the key; the key `a.sum()` is one value of each group, which it takes.
     let sum = || call("Expr.sum", json!({}));
     let taken = || {
-        field_then(
+        col_then(
             "a",
             vec![sum(), call("Expr.head", json!({ "n": integer_literal(1) }))],
         )
     };
-    let whole_group = || field_then("a", vec![sum()]);
+    let whole_group = || col_then("a", vec![sum()]);
     let windowed = |key: Value, strategy: Option<&str>, then: Vec<Value>| {
         let mut over = json!({ "partition_by": many(vec![field("b")]) });
         if let Some(word) = strategy {
@@ -582,7 +582,7 @@ fn a_window_refuses_the_sort_of_its_rows_by_one_value_a_method_took_of_one_value
     // among the keys that follow; the key `a.first()` is one value and `a.sum()` one value of each
     // group, which the window takes.
     let taken = || {
-        field_then(
+        col_then(
             "a",
             vec![
                 call("Expr.first", json!({})),
@@ -595,12 +595,12 @@ fn a_window_refuses_the_sort_of_its_rows_by_one_value_a_method_took_of_one_value
         if let Some(word) = strategy {
             over["mapping_strategy"] = json!({ "choice": word });
         }
-        select_of(vec![field_then(
+        select_of(vec![col_then(
             "x",
             vec![call("Expr.sort_by", keys), call("Expr.over", over)],
         )])
     };
-    let whole_group = || field_then("a", vec![call("Expr.sum", json!({}))]);
+    let whole_group = || col_then("a", vec![call("Expr.sum", json!({}))]);
     for strategy in [None, Some("join"), Some("explode")] {
         for keys in [
             json!({ "by": many(vec![taken()]) }),

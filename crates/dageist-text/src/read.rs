@@ -446,7 +446,7 @@ fn bind(
     if let (Some(parameter), Some(gathered), Some(at)) = (star, items, star_at) {
         bound[at] = Some(Bound {
             name: parameter.name(),
-            value: Value::Many(gathered.values),
+            value: Value::List(gathered.values),
             spans: ValueSpans {
                 span: gathered.span,
                 parts: Parts::Items(gathered.spans),
@@ -511,7 +511,7 @@ fn read_bound(
         (Shape::Many, _) => {
             let (value, spans) = read_kind(parameter.kind(), written, policy)?;
             (
-                Value::Many(vec![value]),
+                Value::List(vec![value]),
                 ValueSpans {
                     span: written.span,
                     parts: Parts::Items(vec![spans]),
@@ -635,7 +635,7 @@ fn read_list(
         spans.push(item_spans);
     }
     Ok((
-        Value::Many(values),
+        Value::List(values),
         ValueSpans {
             span,
             parts: Parts::Items(spans),

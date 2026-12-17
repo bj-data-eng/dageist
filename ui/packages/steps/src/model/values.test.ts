@@ -70,13 +70,13 @@ const integer = (shown: string): ArgumentView => ({ kind: 'integer', shown });
 
 describe('how a list literal is shown', () => {
   it('is its values apart by commas in square brackets, as the engine wrote each', () => {
-    expect(shownOf({ kind: 'many', items: [integer('1'), integer('2'), integer('3')] })).toEqual({
+    expect(shownOf({ kind: 'list', items: [integer('1'), integer('2'), integer('3')] })).toEqual({
       isString: false,
       shown: '[1, 2, 3]',
     });
     expect(
       shownOf({
-        kind: 'many',
+        kind: 'list',
         items: [
           { kind: 'float', shown: '2.0' },
           { kind: 'string', value: 'a b' },
@@ -88,35 +88,35 @@ describe('how a list literal is shown', () => {
   });
 
   it('is two brackets for an empty list', () => {
-    expect(shownOf({ kind: 'many', items: [] })).toEqual({ isString: false, shown: '[]' });
+    expect(shownOf({ kind: 'list', items: [] })).toEqual({ isString: false, shown: '[]' });
   });
 
   it('keeps the first values of a long list and counts those that follow', () => {
     const items = ['1', '2', '3', '4', '5', '6', '7'].map(integer);
-    expect(shownOf({ kind: 'many', items })).toEqual({
+    expect(shownOf({ kind: 'list', items })).toEqual({
       isString: false,
       shown: '[1, 2, 3, 4, 5, … 2 more]',
     });
-    expect(shownOf({ kind: 'many', items: items.slice(0, LIST_ITEMS_SHOWN) })).toEqual({
+    expect(shownOf({ kind: 'list', items: items.slice(0, LIST_ITEMS_SHOWN) })).toEqual({
       isString: false,
       shown: '[1, 2, 3, 4, 5]',
     });
-    expect(shownOf({ kind: 'many', items: [...items, integer('8')] })?.shown).toBe(
+    expect(shownOf({ kind: 'list', items: [...items, integer('8')] })?.shown).toBe(
       '[1, 2, 3, 4, 5, … 3 more]',
     );
   });
 
   it('truncates a string of a list that is longer than a word, between its quotation marks', () => {
     const long = 'a'.repeat(40);
-    expect(shownOf({ kind: 'many', items: [{ kind: 'string', value: long }] })?.shown).toBe(
+    expect(shownOf({ kind: 'list', items: [{ kind: 'string', value: long }] })?.shown).toBe(
       `["${'a'.repeat(24)}…"]`,
     );
   });
 
   it('is null where an item is more than a numeric, string or Boolean literal, or a list in a list', () => {
     expect(
-      shownOf({ kind: 'many', items: [integer('1'), { kind: 'columns', names: ['a'] }] }),
+      shownOf({ kind: 'list', items: [integer('1'), { kind: 'columns', names: ['a'] }] }),
     ).toBeNull();
-    expect(shownOf({ kind: 'many', items: [{ kind: 'many', items: [] }] })).toBeNull();
+    expect(shownOf({ kind: 'list', items: [{ kind: 'list', items: [] }] })).toBeNull();
   });
 });

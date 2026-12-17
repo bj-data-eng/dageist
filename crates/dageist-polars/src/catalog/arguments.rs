@@ -170,7 +170,7 @@ impl Arguments {
                 Value::Expression(expression) => {
                     vec![dageist_catalog::fill::bare_scalar(expression)]
                 }
-                Value::Many(items) => items
+                Value::List(items) => items
                     .iter()
                     .map(|item| match item {
                         Value::Expression(expression) => {

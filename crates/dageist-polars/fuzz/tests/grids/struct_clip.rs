@@ -154,7 +154,7 @@ fn case(point: &Point) -> Result<Case, String> {
             Connections::new(),
         ),
         Context::Aggregate => Case::of_grouping(
-            json!({ "by": json!({ "many": [column("n")] }) }),
+            json!({ "by": json!({ "list": [column("n")] }) }),
             vec![call(
                 "LazyGroupBy.agg",
                 json!({ "named_aggs": named(vec![("out", item)]) }),

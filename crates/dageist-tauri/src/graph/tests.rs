@@ -817,7 +817,7 @@ fn workspace_with_a_zone_outside_the_database(folder: &std::path::Path) -> NodeI
     let zone = "Datetime(time_unit='us', time_zone='Not/AZone')";
     let text = json!({ "version": 1, "steps": [{
         "id": "literal",
-        "call": { "entry": "LazyFrame.select", "arguments": { "exprs": { "many": [
+        "call": { "entry": "LazyFrame.select", "arguments": { "exprs": { "list": [
             { "expression": { "root": {
                 "entry": "polars.lit",
                 "arguments": { "value": { "integer": 1 }, "dtype": { "dtype": zone } }

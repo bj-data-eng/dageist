@@ -37,7 +37,7 @@ fn number(value: i64) -> String {
 }
 
 fn many(items: &[String]) -> String {
-    format!(r#"{{"many":[{}]}}"#, items.join(","))
+    format!(r#"{{"list":[{}]}}"#, items.join(","))
 }
 
 fn pairs(entries: &[(&str, String)]) -> String {

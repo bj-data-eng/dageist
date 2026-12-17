@@ -8,7 +8,9 @@
 //! known with tables, such as whether a column exists, is left to the schema
 //! resolution of the document.
 
-use dageist_catalog::call::{ConditionStage, GroupStage, first_non_finite, validate_givens};
+use dageist_catalog::call::{
+    ConditionStage, GroupStage, first_non_finite, validate_named_arguments,
+};
 use dageist_catalog::{ArgumentError, ArgumentPart, Entry, Kind, ValueType};
 
 use crate::allowed::Literal;
@@ -16,7 +18,7 @@ use crate::allowed::Literal;
 use super::error::{CallPosition, Cause, DocumentRefusal, Location, Segment};
 use super::{MAX_NESTING, write};
 
-use dageist_engine_contract::{Call, Expression, Given, Root, StepId, Value};
+use dageist_engine_contract::{Call, Expression, NamedArgument, Root, StepId, Value};
 
 /// A use of `entry` with arguments given by parameter name.
 ///
@@ -33,7 +35,7 @@ pub fn checked_call<'a>(
         entry.id().as_str(),
         arguments
             .into_iter()
-            .map(|(name, value)| Given::new(name, value))
+            .map(|(name, value)| NamedArgument::new(name, value))
             .collect(),
     );
     check_call(&call, entry)?;
@@ -47,7 +49,7 @@ fn checked_entry(call: &Call) -> Result<&'static Entry, DocumentRefusal> {
 }
 
 fn check_call(call: &Call, entry: &Entry) -> Result<(), DocumentRefusal> {
-    validate_givens(entry, call.arguments()).map_err(refused_argument)?;
+    validate_named_arguments(entry, call.arguments()).map_err(refused_argument)?;
     if let Some(path) = first_non_finite(call.arguments()) {
         return Err(DocumentRefusal::new(Cause::NotFinite).under_all(path));
     }
@@ -76,7 +78,7 @@ fn refused_argument(error: ArgumentError) -> DocumentRefusal {
 fn check_nested_expressions(value: &Value) -> Result<(), DocumentRefusal> {
     match value {
         Value::Expression(expression) => check_expression(expression.root(), expression.methods())?,
-        Value::Many(items) => {
+        Value::List(items) => {
             for (at, item) in items.iter().enumerate() {
                 check_nested_expressions(item).map_err(|error| error.under(Segment::Item(at)))?;
             }
@@ -144,7 +146,7 @@ fn hole_in_call(call: &Call, path: &mut Vec<Segment>) -> bool {
 fn hole_in_value(value: &Value, path: &mut Vec<Segment>) -> bool {
     match value {
         Value::Expression(expression) => hole_in_expression(expression, path),
-        Value::Many(items) => items.iter().enumerate().any(|(at, item)| {
+        Value::List(items) => items.iter().enumerate().any(|(at, item)| {
             path.push(Segment::Item(at));
             hole_in_value(item, path) || {
                 path.pop();
@@ -432,7 +434,7 @@ pub fn value_from_literal(literal: &Literal, kind: Kind) -> Value {
         (Literal::String(string), _) => Value::String(string.clone()),
         (Literal::Boolean(boolean), _) => Value::Boolean(Some(*boolean)),
         // A list holds numbers, strings and Booleans, each as a value of any type holds it.
-        (Literal::List(items), _) => Value::Many(
+        (Literal::List(items), _) => Value::List(
             items
                 .iter()
                 .map(|item| value_from_literal(item, Kind::Value(ValueType::Any)))
@@ -465,9 +467,9 @@ mod tests {
         let expression = Expression::from_parts(Root::Call(unknown()), Vec::new());
         let select = Call::from_parts(
             "LazyFrame.select",
-            vec![Given::new(
+            vec![NamedArgument::new(
                 "exprs",
-                Value::Many(vec![Value::Expression(expression)]),
+                Value::List(vec![Value::Expression(expression)]),
             )],
         );
         let nested = Step::new(step(), select).expect_err("unknown nested call is refused");

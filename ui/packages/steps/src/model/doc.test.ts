@@ -17,7 +17,7 @@ import {
   pathKey,
   shapeOf,
   rootCall,
-  testOf,
+  comparisonLineOf,
   valueSegment,
   whenOf,
 } from './doc';
@@ -34,7 +34,7 @@ function callOf(id: string): CallView {
 /** The expression the first column of a `with_columns` step is made from. */
 function columnOf(id: string): ExpressionView {
   const pairs = callOf(id).arguments.find((given) => given.parameter === 'named_exprs')?.value;
-  const value = pairs?.kind === 'pairs' ? pairs.entries[0]?.value : undefined;
+  const value = pairs?.kind === 'pairs' ? pairs.pairs[0]?.value : undefined;
   const expression = expressionOf(value);
   if (expression === null) throw new Error(`step ${id} makes no expression`);
   return expression;
@@ -123,7 +123,7 @@ describe('what an expression is, as the editor draws it', () => {
         expressionFrom({
           kind: 'call',
           call: lit({
-            kind: 'many',
+            kind: 'list',
             items: [
               { kind: 'integer', shown: '1' },
               { kind: 'integer', shown: '2' },
@@ -144,7 +144,7 @@ describe('what an expression is, as the editor draws it', () => {
       shapeOf(
         expressionFrom({
           kind: 'call',
-          call: lit({ kind: 'many', items: [{ kind: 'columns', names: ['a'] }] }),
+          call: lit({ kind: 'list', items: [{ kind: 'columns', names: ['a'] }] }),
         }),
       ),
     ).toEqual({ kind: 'expression' });
@@ -188,9 +188,9 @@ describe('a condition drawn as when, then and otherwise', () => {
 
     expect(layout?.call.entry).toBe('polars.when');
     expect(layout?.before).toBe(2);
-    expect(layout?.cases).toEqual([{ test: null, value: 0 }]);
+    expect(layout?.cases).toEqual([{ whenIndex: null, value: 0 }]);
     expect(layout?.otherwise).toBe(1);
-    expect(layout?.predicates?.kind).toBe('many');
+    expect(layout?.predicates?.kind).toBe('list');
   });
 
   it('is `null` for an expression that does not begin with when, or lacks the otherwise', () => {
@@ -217,9 +217,9 @@ describe('a condition drawn as when, then and otherwise', () => {
     });
 
     expect(layout?.cases).toEqual([
-      { test: null, value: 0 },
-      { test: 1, value: 2 },
-      { test: 3, value: 4 },
+      { whenIndex: null, value: 0 },
+      { whenIndex: 1, value: 2 },
+      { whenIndex: 3, value: 4 },
     ]);
     expect(layout?.otherwise).toBe(5);
     expect(layout?.before).toBe(6);
@@ -246,7 +246,10 @@ describe('a test of a condition', () => {
     };
 
     expect(
-      testOf(expressionFrom({ kind: 'call', call: col('owner') }, [comparison]), comparisons),
+      comparisonLineOf(
+        expressionFrom({ kind: 'call', call: col('owner') }, [comparison]),
+        comparisons,
+      ),
     ).toEqual({
       column: 'owner',
       comparison,
@@ -257,7 +260,7 @@ describe('a test of a condition', () => {
   it('is still a test where the column is yet to be picked', () => {
     const comparison: CallView = { entry: 'Expr.le', arguments: [] };
 
-    expect(testOf(expressionFrom({ kind: 'hole' }, [comparison]), comparisons)).toEqual({
+    expect(comparisonLineOf(expressionFrom({ kind: 'hole' }, [comparison]), comparisons)).toEqual({
       column: null,
       comparison,
       other: undefined,
@@ -268,10 +271,13 @@ describe('a test of a condition', () => {
     const eq: CallView = { entry: 'Expr.eq', arguments: [] };
     const root: RootView = { kind: 'call', call: col('owner') };
 
-    expect(testOf(expressionFrom(root, [eq, eq]), comparisons)).toBeNull();
-    expect(testOf(expressionFrom(root, []), comparisons)).toBeNull();
+    expect(comparisonLineOf(expressionFrom(root, [eq, eq]), comparisons)).toBeNull();
+    expect(comparisonLineOf(expressionFrom(root, []), comparisons)).toBeNull();
     expect(
-      testOf(expressionFrom(root, [{ entry: 'Expr.cum_sum', arguments: [] }]), comparisons),
+      comparisonLineOf(
+        expressionFrom(root, [{ entry: 'Expr.cum_sum', arguments: [] }]),
+        comparisons,
+      ),
     ).toBeNull();
   });
 
@@ -282,13 +288,17 @@ describe('a test of a condition', () => {
     };
     const eq: CallView = { entry: 'Expr.eq', arguments: [] };
 
-    expect(testOf(expressionFrom({ kind: 'call', call: col('a') }, [odd]), comparisons)).toBeNull();
-    expect(testOf(expressionFrom({ kind: 'input', name: 'x' }, [eq]), comparisons)).toBeNull();
     expect(
-      testOf(expressionFrom({ kind: 'call', call: col('a', 'b') }, [eq]), comparisons),
+      comparisonLineOf(expressionFrom({ kind: 'call', call: col('a') }, [odd]), comparisons),
     ).toBeNull();
     expect(
-      testOf(
+      comparisonLineOf(expressionFrom({ kind: 'input', name: 'x' }, [eq]), comparisons),
+    ).toBeNull();
+    expect(
+      comparisonLineOf(expressionFrom({ kind: 'call', call: col('a', 'b') }, [eq]), comparisons),
+    ).toBeNull();
+    expect(
+      comparisonLineOf(
         expressionFrom({ kind: 'call', call: lit({ kind: 'integer', shown: '1' }) }, [eq]),
         comparisons,
       ),
@@ -364,7 +374,7 @@ describe('a list a parameter that takes an expression holds itself', () => {
   it('is the one word of its values, as the indices of a gather are held', () => {
     expect(
       listedOf({
-        kind: 'many',
+        kind: 'list',
         items: [
           { kind: 'integer', shown: '0' },
           { kind: 'integer', shown: '2' },
@@ -376,6 +386,6 @@ describe('a list a parameter that takes an expression holds itself', () => {
   it('is `null` for an expression, a missing argument or a list of more than values', () => {
     expect(listedOf(undefined)).toBeNull();
     expect(listedOf({ kind: 'integer', shown: '1' })).toBeNull();
-    expect(listedOf({ kind: 'many', items: [{ kind: 'columns', names: ['a'] }] })).toBeNull();
+    expect(listedOf({ kind: 'list', items: [{ kind: 'columns', names: ['a'] }] })).toBeNull();
   });
 });

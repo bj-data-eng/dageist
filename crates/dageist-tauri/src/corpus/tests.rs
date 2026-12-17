@@ -58,7 +58,7 @@ fn numbers_written(value: &Value) -> Vec<f64> {
                 .flat_map(|given| numbers_written(given.value()))
                 .collect()
         }
-        Value::Many(items) => items.iter().flat_map(numbers_written).collect(),
+        Value::List(items) => items.iter().flat_map(numbers_written).collect(),
         Value::Pairs(pairs) => pairs
             .iter()
             .flat_map(|(key, entry)| {
@@ -159,7 +159,7 @@ fn calls_of(document: &Document) -> Vec<&Call> {
                     in_call(method, found);
                 }
             }
-            Value::Many(items) => items.iter().for_each(|item| in_value(item, found)),
+            Value::List(items) => items.iter().for_each(|item| in_value(item, found)),
             Value::Pairs(pairs) => {
                 for (key, entry) in pairs {
                     in_value(key, found);
@@ -410,7 +410,7 @@ fn roots_of(document: &Document, found: &mut HashSet<String>) {
                             Some(Value::Float(_)) => "typed float".to_owned(),
                             Some(Value::String(_)) => "typed string".to_owned(),
                             Some(Value::Boolean(_)) => "typed boolean".to_owned(),
-                            Some(Value::Many(_)) => "typed list".to_owned(),
+                            Some(Value::List(_)) => "typed list".to_owned(),
                             _ => "typed other".to_owned(),
                         },
                         other => format!("function {other}"),
@@ -427,7 +427,7 @@ fn roots_of(document: &Document, found: &mut HashSet<String>) {
                     }
                 }
             }
-            Value::Many(items) => items.iter().for_each(|item| in_value(item, found)),
+            Value::List(items) => items.iter().for_each(|item| in_value(item, found)),
             Value::Pairs(pairs) => {
                 for (key, entry) in pairs {
                     in_value(key, found);

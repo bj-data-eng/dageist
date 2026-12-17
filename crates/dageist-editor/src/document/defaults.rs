@@ -45,11 +45,11 @@ fn is_default_for(call: &Call, entry: &Entry, parameter: &str) -> bool {
     };
     let default = found.default().value();
     match (value, found.shape()) {
-        (Value::Many(items), Shape::PerItem(of)) => {
+        (Value::List(items), Shape::PerItem(of)) => {
             items.len() == key_count(call, entry, of)
                 && items.iter().all(|item| equals(item, &default, Role::Plain))
         }
-        (Value::Many(items), _) => items.is_empty() && default == DefaultValue::Empty,
+        (Value::List(items), _) => items.is_empty() && default == DefaultValue::Empty,
         (Value::Pairs(pairs), _) => pairs.is_empty() && default == DefaultValue::Empty,
         (value, _) => equals(value, &default, found.role()),
     }
@@ -155,7 +155,7 @@ fn in_value(value: &Value, at: &Location, found: &mut Vec<Location>) {
                 in_call(method, &at.clone().then(Segment::Method(index)), found);
             }
         }
-        Value::Many(items) => {
+        Value::List(items) => {
             for (index, item) in items.iter().enumerate() {
                 in_value(item, &at.clone().then(Segment::Item(index)), found);
             }

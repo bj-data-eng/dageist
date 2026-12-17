@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use crate::documents::{documents, inputs};
 use crate::order::{after, boolean, cells, dtype_of, method, selecting, strings, with_gaps, word};
 use crate::support::{
-    RequestContext, call, engine_context, expression_from, field, field_then, integer_literal,
+    RequestContext, call, col_then, engine_context, expression_from, field, integer_literal,
     working_rows,
 };
 
@@ -40,7 +40,7 @@ fn days_plus_one() -> Value {
 
 /// `row_days` equal to 2: `false, true, true, false, true, true, false`.
 fn is_two() -> Value {
-    field_then(
+    col_then(
         "row_days",
         vec![call("Expr.eq", json!({ "other": integer_literal(2) }))],
     )

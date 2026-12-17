@@ -44,7 +44,7 @@ title = "struct · field, rename_fields, unnest"
 [families.strings]
 title = "str · to_lowercase, strip_chars, pad_start, replace"
 
-[families.pieces]
+[families.substrings]
 title = "str · slice, split, join, len_chars"
 
 [families.search]

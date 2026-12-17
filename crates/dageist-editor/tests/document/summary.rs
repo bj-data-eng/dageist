@@ -9,7 +9,7 @@ use dageist_test_support::corpus::timing_steps;
 use serde_json::{Value, json};
 
 use crate::support::{
-    call, document, expression_from, field, field_then, integer_literal, many, named, step,
+    call, col_then, document, expression_from, field, integer_literal, many, named, step,
     string_literal,
 };
 
@@ -20,7 +20,7 @@ fn summary(step_json: Value) -> String {
 }
 
 fn compare(entry: &str, column: &str, other: Value) -> Value {
-    field_then(column, vec![call(entry, json!({ "other": other }))])
+    col_then(column, vec![call(entry, json!({ "other": other }))])
 }
 
 fn filter(predicates: Vec<Value>) -> String {
@@ -125,12 +125,12 @@ fn a_filter_by_more_says_how_many_must_hold_and_by_no_condition_says_one_is_to_b
 #[test]
 fn what_is_worked_out_or_not_yet_picked_is_said_so() {
     // A comparison of a worked-out column, an expression, and a hole.
-    let worked = field_then("a", vec![call("Expr.is_null", json!({}))]);
+    let worked = col_then("a", vec![call("Expr.is_null", json!({}))]);
     assert_eq!(filter(vec![worked]), "…");
     let shifted = compare(
         "Expr.gt",
         "a",
-        field_then("b", vec![call("Expr.is_null", json!({}))]),
+        col_then("b", vec![call("Expr.is_null", json!({}))]),
     );
     assert_eq!(filter(vec![shifted]), "a > …");
     let hole = json!({ "expression": { "root": { "hole": null }, "methods": [
@@ -156,7 +156,7 @@ fn a_list_of_column_names_is_named_up_to_three_and_otherwise_counted() {
     let worked = step(
         "s",
         "LazyFrame.select",
-        json!({ "exprs": many(vec![field("a"), field_then("b", vec![call("Expr.sum", json!({}))])]) }),
+        json!({ "exprs": many(vec![field("a"), col_then("b", vec![call("Expr.sum", json!({}))])]) }),
     );
     assert_eq!(summary(worked), "a, …");
     let sort = |names: &[&str]| {

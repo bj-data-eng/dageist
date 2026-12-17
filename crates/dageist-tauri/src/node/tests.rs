@@ -126,7 +126,7 @@ fn refused_text() -> String {
     };
     json!({ "version": 1, "steps": [
         { "id": "sort", "call": { "entry": "LazyFrame.sort", "arguments": {
-            "by": { "many": [column("document_id")] }
+            "by": { "list": [column("document_id")] }
         } } },
         { "id": "total", "call": { "entry": "LazyFrame.with_columns", "arguments": {
             "named_exprs": { "pairs": [[
@@ -157,7 +157,7 @@ fn incomplete_text() -> String {
     };
     json!({ "version": 1, "steps": [
         { "id": "sort", "call": { "entry": "LazyFrame.sort", "arguments": {
-            "by": { "many": [column("document_id")] }
+            "by": { "list": [column("document_id")] }
         } } },
         { "id": "later", "call": { "entry": "LazyFrame.with_columns", "arguments": {
             "named_exprs": { "pairs": [[
@@ -263,7 +263,7 @@ fn filter_text() -> String {
     } } } }] } });
     json!({ "version": 1, "steps": [
         { "id": "slow_only", "call": { "entry": "LazyFrame.filter", "arguments": {
-            "predicates": { "many": [slow.clone()] }
+            "predicates": { "list": [slow.clone()] }
         } } },
         { "id": "write", "call": { "entry": "LazyFrame.with_columns", "arguments": {
             "named_exprs": { "pairs": [
@@ -615,7 +615,7 @@ fn a_step_with_something_still_to_be_picked_is_incomplete_at_it_and_the_next_is_
 fn the_walk_reports_the_fields_of_the_struct_each_position_follows() {
     let text = json!({ "version": 1, "steps": [
         { "id": "counts", "call": { "entry": "LazyFrame.select", "arguments": {
-            "exprs": { "many": [{ "expression": { "root": {
+            "exprs": { "list": [{ "expression": { "root": {
                 "entry": "polars.col",
                 "arguments": { "name": { "columns": ["document_id"] } }
             }, "methods": [{ "entry": "Expr.value_counts", "arguments": {} }] } }] }
@@ -711,8 +711,8 @@ fn a_step_is_refused_for_what_is_not_connected_or_not_allowed_at_its_location() 
     };
     let join = json!({ "id": "join", "call": { "entry": "LazyFrame.join", "arguments": {
         "other": { "table": "nope" },
-        "left_on": { "many": [column("document_id")] },
-        "right_on": { "many": [column("document_id")] },
+        "left_on": { "list": [column("document_id")] },
+        "right_on": { "list": [column("document_id")] },
     } } });
     assert_eq!(
         cause_of(join),

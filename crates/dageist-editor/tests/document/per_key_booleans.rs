@@ -10,7 +10,7 @@ use dageist_engine_contract::{Dtype, RefusalSource, Schema, TimeUnit, TimeZonePo
 use serde_json::{Value, json};
 
 use crate::support::{
-    RequestContext, call, document, engine_context, expression_from, field, field_then,
+    RequestContext, call, col_then, document, engine_context, expression_from, field,
     integer_literal, many, schema, step,
 };
 
@@ -72,14 +72,14 @@ fn walk_of(id: &str, parameter: &str, given: Value) -> Walk {
             ),
             vec![],
         )),
-        "Expr.sort_by" => selected(field_then(
+        "Expr.sort_by" => selected(col_then(
             "a",
             vec![call(
                 id,
                 json!({ "by": many(vec![field("a")]), "more_by": many(vec![field("b")]), parameter: given }),
             )],
         )),
-        _ => selected(field_then(
+        _ => selected(col_then(
             "a",
             vec![call(
                 id,
@@ -159,7 +159,7 @@ fn a_ranking_given_no_key_is_taken_as_a_step_given_none_is() {
     // the empty list of `sort_by` and of the steps, and its typing takes the list: the call it is
     // meant to accept stays allowed, and the grid `keys-none` names the panic as a Polars bug.
     for id in ["Expr.top_k_by", "Expr.bottom_k_by"] {
-        let walk = selected(field_then(
+        let walk = selected(col_then(
             "a",
             vec![call(
                 id,
@@ -168,7 +168,7 @@ fn a_ranking_given_no_key_is_taken_as_a_step_given_none_is() {
         ));
         assert!(walk.refusal().is_none(), "{id}");
     }
-    let walk = selected(field_then(
+    let walk = selected(col_then(
         "a",
         vec![call("Expr.sort_by", json!({ "by": many(vec![]) }))],
     ));
@@ -234,7 +234,7 @@ fn a_ranking_claims_the_datetime_of_its_column_with_the_unit_and_the_zone_the_co
                 &document(vec![step(
                     "s",
                     "LazyFrame.select",
-                    json!({ "exprs": many(vec![field_then(column, methods)]) }),
+                    json!({ "exprs": many(vec![col_then(column, methods)]) }),
                 )]),
             );
             assert_eq!(walk.refusal(), None, "{id} {column}");

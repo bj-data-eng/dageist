@@ -349,7 +349,7 @@ impl Walker<'_> {
                     && let Some(Value::String(template)) = root.argument("f_string")
                 {
                     let given = match root.argument("args") {
-                        Some(Value::Many(items)) => items.len(),
+                        Some(Value::List(items)) => items.len(),
                         _ => 0,
                     };
                     if let Some(said) = format_refusal(template, given) {
@@ -2706,13 +2706,13 @@ fn joins_its_predicates(call: &Call) -> bool {
 /// How many predicates and constraints the call is given.
 fn members_joined(call: &Call) -> usize {
     let predicates = match call.argument("predicates") {
-        Some(Value::Many(items)) => items.len(),
+        Some(Value::List(items)) => items.len(),
         Some(_) => 1,
         None => 0,
     };
     let constraints = match call.argument("constraints") {
         Some(Value::Pairs(pairs)) => pairs.len(),
-        Some(Value::Many(items)) => items.len(),
+        Some(Value::List(items)) => items.len(),
         Some(_) => 1,
         None => 0,
     };

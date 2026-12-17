@@ -121,7 +121,7 @@ fn taken(expression: &Expression) -> Expression {
 fn over(strategy: Option<&str>) -> Call {
     let mut arguments = vec![(
         "partition_by",
-        Value::Many(vec![Value::Expression(expression_from(
+        Value::List(vec![Value::Expression(expression_from(
             column("k"),
             Vec::new(),
         ))]),
@@ -181,7 +181,7 @@ fn arguments(
             plain(parameter, receiver_dtype)?
         };
         let value = if parameter.shape() == dageist_catalog::Shape::Many {
-            Value::Many(vec![value])
+            Value::List(vec![value])
         } else {
             value
         };
@@ -194,7 +194,7 @@ fn arguments(
 fn document_of(expression: Expression) -> Document {
     let select = call(
         "LazyFrame.select",
-        vec![("exprs", Value::Many(vec![Value::Expression(expression)]))],
+        vec![("exprs", Value::List(vec![Value::Expression(expression)]))],
     );
     let step = Step::new(StepId::new("s").expect("an id"), select).expect("a step");
     Document::new(vec![step]).expect("a document")
@@ -1112,7 +1112,7 @@ fn scalar_verdict(point: &ScalarPoint, frame: &DataFrame) -> Verdict {
     if matches!(param.method(), "Expr.top_k_by" | "Expr.bottom_k_by") && param.name() == "k" {
         arguments.push((
             "by",
-            Value::Many(vec![Value::Expression(expression_from(
+            Value::List(vec![Value::Expression(expression_from(
                 column("a"),
                 Vec::new(),
             ))]),

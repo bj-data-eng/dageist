@@ -1,2 +1,2 @@
-{"a":"Date","b":"Date","revision":4}
-{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.with_columns","arguments":{"exprs":{"many":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["g"]}}},"methods":[{"entry":"Expr.max","arguments":{}},{"entry":"Expr.str.replace","arguments":{"value":{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["f"]}}},"methods":[]}},"pattern":{"pattern":"(?<g>a)"}}}]}}]}}}}]}
+{"a":"Date","b":"Date","revision":5}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.with_columns","arguments":{"exprs":{"list":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["g"]}}},"methods":[{"entry":"Expr.max","arguments":{}},{"entry":"Expr.str.replace","arguments":{"value":{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["f"]}}},"methods":[]}},"pattern":{"pattern":"(?<g>a)"}}}]}}]}}}}]}

@@ -204,7 +204,7 @@ pub fn expression_at<'a>(step: &'a Step, location: &Location) -> Option<&'a Expr
             (Node::Call(_), Segment::Method(method)) if at == 0 => {
                 Node::Call(step.methods().get(*method)?)
             }
-            (Node::Value(Value::Many(items)), Segment::Item(item)) => enter(items.get(*item)?),
+            (Node::Value(Value::List(items)), Segment::Item(item)) => enter(items.get(*item)?),
             (Node::Value(Value::Pairs(pairs)), Segment::Key(item)) => enter(&pairs.get(*item)?.0),
             (Node::Value(Value::Pairs(pairs)), Segment::Value(item)) => enter(&pairs.get(*item)?.1),
             (Node::Expression(expression), Segment::Root) => match expression.root() {
@@ -716,7 +716,7 @@ impl<'a> Asking<'a> {
                 }
                 Argument::Pairs(built)
             }
-            Value::Many(items) => {
+            Value::List(items) => {
                 let mut built = Vec::with_capacity(items.len());
                 for (at, item) in items.iter().enumerate() {
                     self.path.push(Segment::Item(at));

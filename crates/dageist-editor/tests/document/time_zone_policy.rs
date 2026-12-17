@@ -7,7 +7,7 @@ use dageist_engine_contract::{Dtype, DtypeError, Inputs, RefusalSource, TimeUnit
 use serde_json::{Value, json};
 
 use crate::support::{
-    FixtureEngine, RequestContext, call, document, expression_from, field, field_then,
+    FixtureEngine, RequestContext, call, col_then, document, expression_from, field,
     integer_literal, named, schema, step,
 };
 
@@ -62,7 +62,7 @@ fn refused_by(walk: &Walk) -> Option<&'static str> {
 
 #[test]
 fn a_zone_outside_the_database_is_refused_under_validation_and_kept_under_the_bypass() {
-    let replaced = selecting(field_then(
+    let replaced = selecting(col_then(
         "timestamp",
         vec![call(
             "Expr.dt.replace_time_zone",

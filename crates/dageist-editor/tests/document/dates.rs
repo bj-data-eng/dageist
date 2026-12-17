@@ -9,7 +9,7 @@ use dageist_engine_contract::{
 use serde_json::{Value, json};
 
 use crate::support::{
-    FixtureEngine, RequestContext, call, document, expression_from, field_then, named, schema, step,
+    FixtureEngine, RequestContext, call, col_then, document, expression_from, named, schema, step,
 };
 
 fn typed_literal(value: &LiteralValue, dtype: &DocumentDtype) -> Result<Scalar, LiteralError> {
@@ -65,7 +65,7 @@ fn in_zone(id: &str, zone: Option<&str>) -> Value {
 
 /// A call whose arguments are `time_zone` and the words `ambiguous` and `non_existent`.
 fn datetimes_then_all(then: Vec<Value>) -> Value {
-    field_then("timestamp", then)
+    col_then("timestamp", then)
 }
 
 /// The date 1970-01-02, a value of one row, with `then` after it.
@@ -249,7 +249,7 @@ fn the_values_of_a_condition_and_a_fill_value_are_datetimes_in_one_zone() {
         selecting(expression_from(
             call(
                 "polars.when",
-                json!({ "predicates": crate::support::many(vec![field_then(
+                json!({ "predicates": crate::support::many(vec![col_then(
                     "owner",
                     vec![call("Expr.is_null", json!({}))],
                 )]) }),
@@ -286,7 +286,7 @@ fn the_values_of_a_chained_condition_are_datetimes_in_one_zone_with_or_without_a
     };
     let utc = || datetimes_then_all(in_utc());
     let predicate = || {
-        crate::support::many(vec![field_then(
+        crate::support::many(vec![col_then(
             "owner",
             vec![call("Expr.is_null", json!({}))],
         )])

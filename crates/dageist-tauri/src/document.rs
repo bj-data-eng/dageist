@@ -46,12 +46,12 @@ use crate::report::{EditLocation, LocationView, RunView, location_view};
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct CallView {
     entry: String,
-    arguments: Vec<GivenView>,
+    arguments: Vec<NamedArgumentView>,
 }
 
 /// The argument given for one parameter of a call.
 #[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct GivenView {
+pub struct NamedArgumentView {
     parameter: String,
     value: ArgumentView,
 }
@@ -70,7 +70,7 @@ pub enum RootView {
 
 /// One entry of pairs.
 #[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct EntryView {
+pub struct PairView {
     key: ArgumentView,
     value: ArgumentView,
 }
@@ -112,9 +112,9 @@ pub enum ArgumentView {
     /// A file, folder or cloud location.
     Path { text: String },
     /// Key and value entries.
-    Pairs { entries: Vec<EntryView> },
+    Pairs { pairs: Vec<PairView> },
     /// An ordered list.
-    Many { items: Vec<ArgumentView> },
+    List { items: Vec<ArgumentView> },
 }
 
 /// One step of the document: its call, and, for a step that groups, the calls on the group by that
@@ -139,9 +139,9 @@ fn call_view(call: &Call) -> CallView {
         arguments: call
             .arguments()
             .iter()
-            .map(|given| GivenView {
-                parameter: given.parameter().to_owned(),
-                value: argument_view(given.value()),
+            .map(|named_argument| NamedArgumentView {
+                parameter: named_argument.parameter().to_owned(),
+                value: argument_view(named_argument.value()),
             })
             .collect(),
     }
@@ -187,15 +187,15 @@ fn argument_view(value: &Value) -> ArgumentView {
         Value::Table(name) => ArgumentView::Table { name: name.clone() },
         Value::Path(text) => ArgumentView::Path { text: text.clone() },
         Value::Pairs(pairs) => ArgumentView::Pairs {
-            entries: pairs
+            pairs: pairs
                 .iter()
-                .map(|(key, value)| EntryView {
+                .map(|(key, value)| PairView {
                     key: argument_view(key),
                     value: argument_view(value),
                 })
                 .collect(),
         },
-        Value::Many(items) => ArgumentView::Many {
+        Value::List(items) => ArgumentView::List {
             items: items.iter().map(argument_view).collect(),
         },
     }
@@ -315,7 +315,7 @@ impl RootRequest {
 /// One entry of pairs in a request.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct EntryRequest {
+pub(crate) struct PairRequest {
     key: ValueRequest,
     value: ValueRequest,
 }
@@ -339,8 +339,8 @@ pub(crate) enum ValueRequest {
     TimeZone { zone: Option<String> },
     Table { name: String },
     Path { text: String },
-    Pairs { entries: Vec<EntryRequest> },
-    Many { items: Vec<ValueRequest> },
+    Pairs { pairs: Vec<PairRequest> },
+    List { items: Vec<ValueRequest> },
 }
 
 impl ValueRequest {
@@ -367,13 +367,13 @@ impl ValueRequest {
             Self::TimeZone { zone } => Value::TimeZone(zone.clone()),
             Self::Table { name } => Value::Table(name.clone()),
             Self::Path { text } => Value::Path(text.clone()),
-            Self::Pairs { entries } => Value::Pairs(
-                entries
+            Self::Pairs { pairs } => Value::Pairs(
+                pairs
                     .iter()
-                    .map(|entry| Ok((entry.key.value(policy)?, entry.value.value(policy)?)))
+                    .map(|pair| Ok((pair.key.value(policy)?, pair.value.value(policy)?)))
                     .collect::<Result<_, ErrorView>>()?,
             ),
-            Self::Many { items } => Value::Many(
+            Self::List { items } => Value::List(
                 items
                     .iter()
                     .map(|item| item.value(policy))
@@ -442,7 +442,7 @@ pub(crate) enum EditRequest {
     /// An item of a list moved to the position `to`.
     MoveItem { item: EditLocation, to: usize },
     /// A new test put into a list of conditions.
-    InsertTest { list: EditLocation, at: usize },
+    InsertPredicate { list: EditLocation, at: usize },
     /// A new group of a function that groups tests put into a list of conditions.
     InsertGroup {
         list: EditLocation,
@@ -460,16 +460,16 @@ pub(crate) enum EditRequest {
     /// A further case taken away from a condition that begins with `when`.
     RemoveCase { condition: EditLocation, at: usize },
     /// An entry put into pairs.
-    InsertEntry {
+    InsertPair {
         pairs: EditLocation,
         at: usize,
         key: ValueRequest,
         value: ValueRequest,
     },
     /// An entry taken out of pairs.
-    RemoveEntry { entry: EditLocation },
+    RemovePair { pair: EditLocation },
     /// An entry of pairs moved to the position `to`.
-    MoveEntry { entry: EditLocation, to: usize },
+    MovePair { pair: EditLocation, to: usize },
     /// What an expression begins with, changed.
     SetRoot {
         expression: EditLocation,
@@ -578,7 +578,7 @@ impl EditRequest {
             }
             Self::RemoveItem { item } => document.remove_item(&location(item)?),
             Self::MoveItem { item, to } => document.move_item(&location(item)?, *to),
-            Self::InsertTest { list, at } => document.insert_test(&location(list)?, *at),
+            Self::InsertPredicate { list, at } => document.insert_predicate(&location(list)?, *at),
             Self::InsertGroup { list, at, entry } => {
                 document.insert_group(&location(list)?, *at, entry)
             }
@@ -587,19 +587,19 @@ impl EditRequest {
             Self::SwapGroup { group, entry } => document.swap_group(&location(group)?, entry),
             Self::InsertCase { condition, at } => document.insert_case(&location(condition)?, *at),
             Self::RemoveCase { condition, at } => document.remove_case(&location(condition)?, *at),
-            Self::InsertEntry {
+            Self::InsertPair {
                 pairs,
                 at,
                 key,
                 value,
-            } => document.insert_entry(
+            } => document.insert_pair(
                 &location(pairs)?,
                 *at,
                 key.value(policy)?,
                 value.value(policy)?,
             ),
-            Self::RemoveEntry { entry } => document.remove_entry(&location(entry)?),
-            Self::MoveEntry { entry, to } => document.move_entry(&location(entry)?, *to),
+            Self::RemovePair { pair } => document.remove_pair(&location(pair)?),
+            Self::MovePair { pair, to } => document.move_pair(&location(pair)?, *to),
             Self::SetRoot { expression, root } => {
                 document.set_root(&location(expression)?, root.root()?)
             }
@@ -722,7 +722,7 @@ pub(crate) enum ThingView {
     Parameter,
     Item,
     Key,
-    EntryValue,
+    PairValue,
     Root,
     Method,
     ExpressionWithoutCall,
@@ -740,7 +740,7 @@ const fn thing_view(thing: Thing) -> ThingView {
         Thing::Parameter => ThingView::Parameter,
         Thing::Item => ThingView::Item,
         Thing::Key => ThingView::Key,
-        Thing::EntryValue => ThingView::EntryValue,
+        Thing::PairValue => ThingView::PairValue,
         Thing::Root => ThingView::Root,
         Thing::Method => ThingView::Method,
         Thing::ExpressionWithoutCall => ThingView::ExpressionWithoutCall,
@@ -759,7 +759,7 @@ impl ThingView {
         "parameter",
         "item",
         "key",
-        "entryValue",
+        "pairValue",
         "root",
         "method",
         "expressionWithoutCall",
@@ -775,7 +775,7 @@ pub(crate) enum WantedView {
     Argument,
     Parameter,
     Item,
-    EntryPart,
+    PairPart,
     Method,
     GroupCall,
     Expression,
@@ -790,7 +790,7 @@ const fn wanted_view(wanted: Wanted) -> WantedView {
         Wanted::Argument => WantedView::Argument,
         Wanted::Parameter => WantedView::Parameter,
         Wanted::Item => WantedView::Item,
-        Wanted::EntryPart => WantedView::EntryPart,
+        Wanted::PairPart => WantedView::PairPart,
         Wanted::Method => WantedView::Method,
         Wanted::GroupCall => WantedView::GroupCall,
         Wanted::Expression => WantedView::Expression,
@@ -808,7 +808,7 @@ impl WantedView {
         Self::Argument,
         Self::Parameter,
         Self::Item,
-        Self::EntryPart,
+        Self::PairPart,
         Self::Method,
         Self::GroupCall,
         Self::Expression,

@@ -19,7 +19,7 @@ mod tests {
         let text = json!({"version": 1, "steps": [
             {"id": "index", "call": {"entry": "LazyFrame.with_row_index", "arguments": {}}},
             {"id": "project", "call": {"entry": "LazyFrame.select", "arguments": {
-                "exprs": {"many": [
+                "exprs": {"list": [
                     {"expression": {
                         "root": {"entry": "polars.col", "arguments": {"name": {"columns": ["index"]}}},
                         "methods": []
@@ -31,7 +31,7 @@ mod tests {
                 ]}
             }}},
             {"id": "select", "call": {"entry": "LazyFrame.select", "arguments": {
-                "exprs": {"many": [
+                "exprs": {"list": [
                     {"expression": {
                         "root": {"entry": "polars.col", "arguments": {"name": {"columns": ["a"]}}},
                         "methods": [{"entry": "Expr.str.split", "arguments": {

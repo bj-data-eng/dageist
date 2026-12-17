@@ -4,7 +4,7 @@
 //! `Expr.shift(n=1)`, `Expr.over(descending=False, mapping_strategy="group_to_rows")`.
 
 use crate::support::{
-    call, document, expression_from, field, field_then, integer_literal, many, named, step,
+    call, col_then, document, expression_from, field, integer_literal, many, named, step,
 };
 use dageist_editor::document::Document;
 use dageist_engine_contract::{Location, Segment, TimeZonePolicy};
@@ -174,7 +174,7 @@ fn the_calls_inside_an_expression_name_theirs_at_the_position_of_their_method() 
         "LazyFrame.with_columns",
         json!({ "named_exprs": named(vec![(
             "x",
-            field_then(
+            col_then(
                 "a",
                 vec![
                     call("Expr.shift", json!({ "n": integer_literal(1) })),
@@ -249,7 +249,7 @@ fn a_number_is_the_default_of_an_expression_only_as_the_count_it_is_the_default_
             "LazyFrame.with_columns",
             json!({ "named_exprs": named(vec![(
                 "x",
-                field_then("a", vec![call("Expr.shift", json!({ "n": n }))]),
+                col_then("a", vec![call("Expr.shift", json!({ "n": n }))]),
             )]) }),
         )])
     };

@@ -48,7 +48,7 @@ fn a_join_with_no_table_to_bring_in_starts_without_one_and_is_refused_when_run()
     // Its keys are still to be picked, which is what the report says first; with the keys
     // picked, it is the table that is missing.
     let key = |name: &str| {
-        Argument::Many(vec![Argument::Expression(
+        Argument::List(vec![Argument::Expression(
             field_expression(name).expect("a"),
         )])
     };

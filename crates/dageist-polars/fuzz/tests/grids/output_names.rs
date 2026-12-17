@@ -1559,7 +1559,7 @@ fn field_followers() -> Choices<Vec<Value>> {
                 "the fields renamed",
                 vec![call(
                     "Expr.struct.rename_fields",
-                    json!({ "names": { "many": [string("a")] } }),
+                    json!({ "names": { "list": [string("a")] } }),
                 )],
             ),
         ],

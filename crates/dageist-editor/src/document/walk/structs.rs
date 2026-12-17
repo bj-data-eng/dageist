@@ -22,7 +22,7 @@ pub(super) fn struct_inputs(root: &Call) -> Vec<(Option<String>, &Expression)> {
     fn expressions_of<'a>(value: &'a Value, found: &mut Vec<&'a Expression>) {
         match value {
             Value::Expression(expression) => found.push(expression),
-            Value::Many(items) => items.iter().for_each(|item| expressions_of(item, found)),
+            Value::List(items) => items.iter().for_each(|item| expressions_of(item, found)),
             _ => {}
         }
     }
@@ -126,7 +126,7 @@ impl Walker<'_> {
             )
         {
             return match method.argument("predicates") {
-                Some(Value::Many(items)) => items.len().saturating_sub(1),
+                Some(Value::List(items)) => items.len().saturating_sub(1),
                 _ => 0,
             };
         }
@@ -143,7 +143,7 @@ impl Walker<'_> {
             return 0;
         }
         let items = |name: &str| match self.step.argument(name) {
-            Some(Value::Many(items)) => items.len(),
+            Some(Value::List(items)) => items.len(),
             Some(Value::Pairs(pairs)) => pairs.len(),
             _ => 0,
         };

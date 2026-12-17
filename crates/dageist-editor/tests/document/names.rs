@@ -10,8 +10,8 @@ use dageist_engine_contract::{
 use serde_json::{Value, json};
 
 use crate::support::{
-    FixtureEngine, RequestContext, call, document, engine_context, expression_from, field,
-    field_then, fixture_engine, integer_literal, many, schema, step,
+    FixtureEngine, RequestContext, call, col_then, document, engine_context, expression_from,
+    field, fixture_engine, integer_literal, many, schema, step,
 };
 
 fn columns() -> Schema {
@@ -82,7 +82,7 @@ fn replace(pattern: &str, value: &str, literal: Option<bool>) -> Value {
 
 /// The names the first item of a select is written under at its first call and after each call.
 fn names_of(methods: Vec<Value>) -> Vec<Option<String>> {
-    let walk = selecting(vec![field_then("Ab", methods)]);
+    let walk = selecting(vec![col_then("Ab", methods)]);
     assert_eq!(rule_of(&walk), None);
     first_item(&walk)
         .names()
@@ -333,7 +333,7 @@ fn keep_reads_element_in_a_pivots_aggregate_as_the_values_it_aggregates() {
 
 #[test]
 fn the_names_a_select_writes_are_the_names_the_last_call_gives_them() {
-    let walk = selecting(vec![field_then("Ab", vec![prefix("p_")]), field("k")]);
+    let walk = selecting(vec![col_then("Ab", vec![prefix("p_")]), field("k")]);
     assert_eq!(
         walk.expressions()[0].written_names(),
         Some(&["p_Ab".to_owned()][..])
@@ -577,7 +577,7 @@ fn the_fields_of_a_struct_unnested_are_the_names_of_the_columns_they_give() {
 fn when_k_is_positive() -> Value {
     call(
         "polars.when",
-        json!({ "predicates": many(vec![field_then(
+        json!({ "predicates": many(vec![col_then(
             "k",
             vec![call("Expr.gt", json!({ "other": integer_literal(0) }))],
         )]) }),
@@ -642,7 +642,7 @@ fn keep_takes_the_values_of_a_condition_before_its_predicate_as_polars_finds_the
                 then(a_number()),
                 call(
                     "Then.when",
-                    json!({ "predicates": many(vec![field_then(
+                    json!({ "predicates": many(vec![col_then(
                         "Ab",
                         vec![call("Expr.gt", json!({ "other": integer_literal(0) }))],
                     )]) })
@@ -707,7 +707,7 @@ fn the_fields_of_a_struct_are_named_by_the_prefix_and_the_suffix_and_a_field_is_
  {
     let field_of = |name: &str| call("Expr.struct.field", json!({ "name": { "field": name } }));
     let prefixed = |read: &str| {
-        selecting(vec![field_then(
+        selecting(vec![col_then(
             "s",
             vec![
                 call("Expr.name.prefix_fields", json!({ "prefix": string("p_") })),
@@ -720,7 +720,7 @@ fn the_fields_of_a_struct_are_named_by_the_prefix_and_the_suffix_and_a_field_is_
         rule_of(&prefixed("x")),
         Some(Rule::FieldIsOfTheStruct.name())
     );
-    let twice = selecting(vec![field_then(
+    let twice = selecting(vec![col_then(
         "s",
         vec![
             call("Expr.name.prefix_fields", json!({ "prefix": string("p_") })),
@@ -733,7 +733,7 @@ fn the_fields_of_a_struct_are_named_by_the_prefix_and_the_suffix_and_a_field_is_
 
 #[test]
 fn the_fields_of_a_column_that_is_no_struct_are_refused_by_polars_tables() {
-    let walk = selecting(vec![field_then(
+    let walk = selecting(vec![col_then(
         "Ab",
         vec![call(
             "Expr.name.prefix_fields",
@@ -779,25 +779,25 @@ fn joined_on(key: Value) -> Walk {
 
 #[test]
 fn alias_is_refused_anywhere_in_a_join_key_and_the_name_methods_are_not() {
-    let aliased = joined_on(field_then("Ab", vec![alias("w")]));
+    let aliased = joined_on(col_then("Ab", vec![alias("w")]));
     assert_eq!(rule_of(&aliased), Some(Rule::AliasIsNoJoinKey.name()));
-    let nested = joined_on(field_then(
+    let nested = joined_on(col_then(
         "Ab",
         vec![call(
             "Expr.add",
-            json!({ "other": field_then("k", vec![alias("w")]) }),
+            json!({ "other": col_then("k", vec![alias("w")]) }),
         )],
     ));
     assert_eq!(rule_of(&nested), Some(Rule::AliasIsNoJoinKey.name()));
-    let prefixed = joined_on(field_then("Ab", vec![prefix("p_")]));
+    let prefixed = joined_on(col_then("Ab", vec![prefix("p_")]));
     assert_eq!(rule_of(&prefixed), None);
-    let upper = joined_on(field_then("Ab", vec![nothing("Expr.name.to_uppercase")]));
+    let upper = joined_on(col_then("Ab", vec![nothing("Expr.name.to_uppercase")]));
     assert_eq!(rule_of(&upper), None);
 }
 
 #[test]
 fn a_segment_names_the_location_of_the_refusal() {
-    let walk = joined_on(field_then("Ab", vec![alias("w")]));
+    let walk = joined_on(col_then("Ab", vec![alias("w")]));
     let refusal = walk.refusal().expect("a refusal");
     assert!(matches!(
         refusal.location().path().first(),

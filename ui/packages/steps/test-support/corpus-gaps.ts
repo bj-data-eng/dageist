@@ -23,7 +23,7 @@ import type {
 } from '@dageist/host';
 
 import type { CorpusDocument } from '../../host/test-support/corpus';
-import { CONDITION_TESTS, HEAD, stepOptionParameters, verbOf } from '../src/model/catalogue';
+import { CONDITION_PREDICATES, HEAD, stepOptionParameters, verbOf } from '../src/model/catalogue';
 import type { Catalogue } from '../src/model/catalogue';
 import type { OneControl, ParameterControl } from '../src/model/controls';
 import { controlOf, settingOf } from '../src/model/controls';
@@ -132,11 +132,11 @@ export function argumentFits(control: ParameterControl, value: ArgumentView): st
       return oneFits(control.one, value);
     case 'columns':
       if (value.kind === 'columns') return null;
-      return value.kind === 'many' && value.items.every((item) => item.kind === 'columns')
+      return value.kind === 'list' && value.items.every((item) => item.kind === 'columns')
         ? null
         : `a ${value.kind}, where fields are drawn`;
     case 'many':
-      if (value.kind !== 'many') return `a ${value.kind}, where a list is drawn`;
+      if (value.kind !== 'list') return `a ${value.kind}, where a list is drawn`;
       for (const item of value.items) {
         const problem = oneFits(control.each, item);
         if (problem !== null) return `an item that is ${problem}`;
@@ -146,7 +146,7 @@ export function argumentFits(control: ParameterControl, value: ArgumentView): st
       // One argument for every entry, where the parameter takes one.
       if (control.orOne !== null && value.kind !== 'pairs') return oneFits(control.orOne, value);
       if (value.kind !== 'pairs') return `a ${value.kind}, where entries are drawn`;
-      for (const entry of value.entries) {
+      for (const entry of value.pairs) {
         const problem = oneFits(control.key, entry.key) ?? oneFits(control.value, entry.value);
         if (problem !== null) return `an entry that is ${problem}`;
       }
@@ -154,7 +154,7 @@ export function argumentFits(control: ParameterControl, value: ArgumentView): st
     }
     case 'perItem':
       // One for each item of another parameter, or one for all of them.
-      if (value.kind === 'many') {
+      if (value.kind === 'list') {
         return value.items.every((item) => item.kind === 'boolean' || item.kind === 'choice')
           ? null
           : 'an item that is no flag or choice';
@@ -192,7 +192,7 @@ function rootKindOf(root: RootView, inputs: readonly InputView[]): RootKind | nu
             return 'typedString';
           case 'boolean':
             return 'typedBoolean';
-          case 'many':
+          case 'list':
             return 'typedList';
           default:
             return 'function';
@@ -302,7 +302,7 @@ class Rebuild {
         this.gap({ kind: 'stepParameter', entry: call.entry, parameter: given.parameter }, at);
         continue;
       }
-      const line = given.parameter === CONDITION_TESTS && head.has(given.parameter);
+      const line = given.parameter === CONDITION_PREDICATES && head.has(given.parameter);
       this.argument(
         at,
         parameter,
@@ -349,13 +349,13 @@ class Rebuild {
       case 'expression':
         this.expression(piece, value, path, report, line);
         return;
-      case 'many':
+      case 'list':
         for (const [at, item] of value.items.entries()) {
           this.inside(`${piece}[${String(at)}]`, item, under(path, itemSegment(at)), report, line);
         }
         return;
       case 'pairs':
-        for (const [at, entry] of value.entries.entries()) {
+        for (const [at, entry] of value.pairs.entries()) {
           const where = `${piece}[${String(at)}]`;
           this.inside(`${where} key`, entry.key, under(path, keySegment(at)), report);
           this.inside(`${where} value`, entry.value, under(path, valueSegment(at)), report);
@@ -611,7 +611,7 @@ class Rebuild {
         case 'entry':
           // The entry's own word sets it, as a column's name, a literal or a condition's tests.
           this.pieces += 1;
-          this.inside(at, given.value, inside, report, given.parameter === CONDITION_TESTS);
+          this.inside(at, given.value, inside, report, given.parameter === CONDITION_PREDICATES);
           break;
         case 'unset':
           this.gap({ kind: 'parameter', entry: call.entry, parameter: given.parameter }, at);
@@ -683,7 +683,7 @@ function rootWord(root: RootView, inputs: readonly InputView[]): string {
         if (kind === 'float') return 'typed float';
         if (kind === 'string') return 'typed string';
         if (kind === 'boolean') return 'typed boolean';
-        if (kind === 'many') return 'typed list';
+        if (kind === 'list') return 'typed list';
       }
       return `function ${root.call.entry}`;
     }
@@ -739,11 +739,11 @@ export function heldBy(documents: readonly CorpusDocument[], inputs: readonly In
         value.methods.forEach(inCall);
         return;
       }
-      case 'many':
+      case 'list':
         value.items.forEach(inValue);
         return;
       case 'pairs':
-        for (const entry of value.entries) {
+        for (const entry of value.pairs) {
           inValue(entry.key);
           inValue(entry.value);
         }

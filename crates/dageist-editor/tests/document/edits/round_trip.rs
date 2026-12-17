@@ -67,7 +67,7 @@ fn a_call_of_every_method_of_the_catalogue_can_be_added_and_reads_back_as_itself
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(fixture_engine(), &request);
     let base = Document::read(
-        r#"{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"many":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"methods":[]}}]}}}}]}"#, TimeZonePolicy::Validate,
+        r#"{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"list":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"methods":[]}}]}}}}]}"#, TimeZonePolicy::Validate,
 )
     .expect("a document");
     let expression = Location::of_step(0, None)
@@ -157,7 +157,7 @@ fn value_locations(value: &Value, location: &Location, locations: &mut Locations
                 );
             }
         }
-        Value::Many(items) => {
+        Value::List(items) => {
             locations.lists.push(location.clone());
             for (at, item) in items.iter().enumerate() {
                 value_locations(item, &location.clone().then(Segment::Item(at)), locations);
@@ -187,7 +187,7 @@ fn node_at<'a>(document: &'a Document, location: &Location) -> Option<Node<'a>> 
     for segment in location.path() {
         node = match (node, segment) {
             (Node::Call(call), Segment::Parameter(name)) => Node::Value(call.argument(name)?),
-            (Node::Value(Value::Many(items)), Segment::Item(at)) => Node::Value(items.get(*at)?),
+            (Node::Value(Value::List(items)), Segment::Item(at)) => Node::Value(items.get(*at)?),
             (Node::Value(Value::Pairs(pairs)), Segment::Key(at)) => Node::Value(&pairs.get(*at)?.0),
             (Node::Value(Value::Pairs(pairs)), Segment::Value(at)) => {
                 Node::Value(&pairs.get(*at)?.1)
@@ -237,7 +237,7 @@ fn methods_of<'a>(document: &'a Document, location: &Location) -> Vec<&'a str> {
 /// The items of the list at `location`.
 fn items_of(document: &Document, location: &Location) -> Vec<Value> {
     match value_at(document, location) {
-        Some(Value::Many(items)) => items.clone(),
+        Some(Value::List(items)) => items.clone(),
         _ => Vec::new(),
     }
 }
@@ -258,7 +258,7 @@ fn json_node<'a>(json: &'a mut Json, location: &Location) -> Option<&'a mut Json
                 in_call = false;
                 node.get_mut("arguments")?.get_mut(name.as_str())?
             }
-            (false, Segment::Item(at)) => node.get_mut("many")?.get_mut(*at)?,
+            (false, Segment::Item(at)) => node.get_mut("list")?.get_mut(*at)?,
             (false, Segment::Key(at)) => node.get_mut("pairs")?.get_mut(*at)?.get_mut(0)?,
             (false, Segment::Value(at)) => node.get_mut("pairs")?.get_mut(*at)?.get_mut(1)?,
             (false, Segment::Root) => {
@@ -299,7 +299,7 @@ fn parent_of(location: &Location) -> Location {
 /// the parameter `of` and of the starred parameter after it, counted from the arguments given.
 fn key_count(call: &Call, of: &str) -> usize {
     let items = |name: &str| match call.argument(name) {
-        Some(Value::Many(items)) => items.len(),
+        Some(Value::List(items)) => items.len(),
         Some(_) => 1,
         None => 0,
     };
@@ -478,7 +478,7 @@ fn value_for(parameter: &dageist_catalog::Parameter) -> Option<Value> {
         Kind::Pairs(..) | Kind::ColumnDtypes => return Some(Value::Pairs(Vec::new())),
     };
     Some(match parameter.shape() {
-        Shape::Many => Value::Many(vec![one]),
+        Shape::Many => Value::List(vec![one]),
         _ => one,
     })
 }
@@ -681,7 +681,7 @@ fn edit_of_kind(dice: &mut Dice, document: &Document, kind: usize) -> Option<Att
             let test = dice.below(2) == 0;
             let item = Value::Expression(Expression::hole());
             let result = if test {
-                document.insert_test(&list, at)
+                document.insert_predicate(&list, at)
             } else {
                 document.insert_item(&list, at, item.clone())
             };
@@ -695,7 +695,7 @@ fn edit_of_kind(dice: &mut Dice, document: &Document, kind: usize) -> Option<Att
                     expected.insert(at, item.clone());
                 }
                 assert_eq!(made, expected);
-                assert_only_array_changed(&before, after, &list, &["many"], &|array, theirs| {
+                assert_only_array_changed(&before, after, &list, &["list"], &|array, theirs| {
                     array.insert(at, theirs[at].clone());
                 });
             }))
@@ -710,7 +710,7 @@ fn edit_of_kind(dice: &mut Dice, document: &Document, kind: usize) -> Option<Att
                     expected.remove(at);
                     // A per-item parameter that moves with the keys is not among the items.
                     assert_eq!(items_of(after, &list), expected);
-                    assert_only_array_changed(&before, after, &list, &["many"], &|array, _| {
+                    assert_only_array_changed(&before, after, &list, &["list"], &|array, _| {
                         array.remove(at);
                     });
                 },
@@ -783,7 +783,7 @@ fn edit_of_kind(dice: &mut Dice, document: &Document, kind: usize) -> Option<Att
             let value = Value::Expression(Expression::hole());
             let entry = (key.clone(), value.clone());
             Some(attempt(
-                document.insert_entry(&pairs, at, key, value),
+                document.insert_pair(&pairs, at, key, value),
                 move |after| {
                     let Some(Value::Pairs(held)) = value_at(after, &pairs) else {
                         panic!("pairs");
@@ -811,7 +811,7 @@ fn edit_of_kind(dice: &mut Dice, document: &Document, kind: usize) -> Option<Att
                 Segment::Value(at)
             };
             Some(attempt(
-                document.remove_entry(&pairs.clone().then(part)),
+                document.remove_pair(&pairs.clone().then(part)),
                 move |after| {
                     let (Some(Value::Pairs(old)), Some(Value::Pairs(held))) =
                         (value_at(&before, &pairs), value_at(after, &pairs))
@@ -849,7 +849,7 @@ fn edit_of_kind(dice: &mut Dice, document: &Document, kind: usize) -> Option<Att
             Some(attempt(
                 document.set_for_item(&call, name, item, Value::Boolean(Some(boolean))),
                 move |after| {
-                    let Some(Value::Many(values)) =
+                    let Some(Value::List(values)) =
                         value_at(after, &call.clone().then(parameter_segment(name)))
                     else {
                         panic!("a value for each item");

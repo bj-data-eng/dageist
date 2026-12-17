@@ -13,7 +13,7 @@ use dageist_engine_contract::{
 use serde_json::{Value, json};
 
 use crate::support::{
-    FixtureEngine, RequestContext, call, document, expression_from, field, field_then,
+    FixtureEngine, RequestContext, call, col_then, document, expression_from, field,
     fixture_engine, integer_literal, many, schema, step, string_literal,
 };
 
@@ -134,7 +134,7 @@ fn clause_of(rule: Rule, item: Value) -> Option<String> {
 }
 
 fn method(column: &str, entry: &str, arguments: Value) -> Value {
-    field_then(column, vec![call(entry, arguments)])
+    col_then(column, vec![call(entry, arguments)])
 }
 
 #[test]
@@ -715,7 +715,7 @@ fn the_bounds_of_a_linear_space_of_no_dtype_in_common_name_the_dtypes_given() {
         let refusal = refusal_in(Rule::RangeIsValid, &walk);
         reason_parts(&refusal).detail().map(str::to_owned)
     };
-    let first = |column: &str| field_then(column, vec![call("Expr.first", json!({}))]);
+    let first = |column: &str| col_then(column, vec![call("Expr.first", json!({}))]);
     assert_eq!(
         space(first("t_us"), first("u_ns")).as_deref(),
         Some("'start' and 'end' have incompatible dtypes, got Datetime(us) and Duration(ns)")
@@ -838,7 +838,7 @@ fn the_values_of_a_condition_where_a_width_is_not_known_say_which() {
     let inputs = inputs_of_arrays();
     let input = |name: &str| expression_from(json!({ "input": name }), vec![]);
     let head = |column: &str| {
-        field_then(
+        col_then(
             column,
             vec![call("Expr.head", json!({ "n": integer_literal(2) }))],
         )

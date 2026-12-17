@@ -236,7 +236,7 @@ export interface StepRequests {
   /** Moves the item at `path` to the index `to` among the items of its list. */
   readonly moveItem: (path: Path, to: number) => EditRequest;
   /** Puts a new test, which the engine makes, into the list at `path`. */
-  readonly insertTest: (path: Path, at: number) => EditRequest;
+  readonly insertPredicate: (path: Path, at: number) => EditRequest;
   /** Puts a new group of the function `entry`, holding one test, into the list of conditions at `path`. */
   readonly insertGroup: (path: Path, at: number, entry: string) => EditRequest;
   /** Makes every test of the list of conditions at `path` the tests of one group of `entry`. */
@@ -249,15 +249,15 @@ export interface StepRequests {
   readonly insertCase: (path: Path, at: number) => EditRequest;
   /** Takes the `at`th further case of the condition at `path` away. */
   readonly removeCase: (path: Path, at: number) => EditRequest;
-  readonly insertEntry: (
+  readonly insertPair: (
     path: Path,
     at: number,
     key: ValueRequest,
     value: ValueRequest,
   ) => EditRequest;
-  readonly removeEntry: (path: Path) => EditRequest;
+  readonly removePair: (path: Path) => EditRequest;
   /** Moves the entry whose key or value is at `path` to the index `to` among the entries. */
-  readonly moveEntry: (path: Path, to: number) => EditRequest;
+  readonly movePair: (path: Path, to: number) => EditRequest;
   readonly setRoot: (path: Path, root: RootRequest) => EditRequest;
   readonly setRootFunction: (path: Path, entry: string) => EditRequest;
   /**
@@ -308,7 +308,11 @@ function requestsOf(at: StepAt): StepRequests {
     }),
     removeItem: (path) => ({ kind: 'removeItem', item: locationOf(at, path) }),
     moveItem: (path, to) => ({ kind: 'moveItem', item: locationOf(at, path), to }),
-    insertTest: (path, index) => ({ kind: 'insertTest', list: locationOf(at, path), at: index }),
+    insertPredicate: (path, index) => ({
+      kind: 'insertPredicate',
+      list: locationOf(at, path),
+      at: index,
+    }),
     insertGroup: (path, index, entry) => ({
       kind: 'insertGroup',
       list: locationOf(at, path),
@@ -328,15 +332,15 @@ function requestsOf(at: StepAt): StepRequests {
       condition: locationOf(at, path),
       at: index,
     }),
-    insertEntry: (path, index, key, value) => ({
-      kind: 'insertEntry',
+    insertPair: (path, index, key, value) => ({
+      kind: 'insertPair',
       pairs: locationOf(at, path),
       at: index,
       key,
       value,
     }),
-    removeEntry: (path) => ({ kind: 'removeEntry', entry: locationOf(at, path) }),
-    moveEntry: (path, to) => ({ kind: 'moveEntry', entry: locationOf(at, path), to }),
+    removePair: (path) => ({ kind: 'removePair', pair: locationOf(at, path) }),
+    movePair: (path, to) => ({ kind: 'movePair', pair: locationOf(at, path), to }),
     setRoot: (path, root) => ({ kind: 'setRoot', expression: locationOf(at, path), root }),
     setRootFunction: (path, entry) => ({
       kind: 'setRootFunction',
@@ -407,17 +411,17 @@ export function useStepEdits(): StepEdits {
       insertItem: async (path, index, item) => act(drawn, [make.insertItem(path, index, item)]),
       removeItem: async (path) => act(drawn, [make.removeItem(path)]),
       moveItem: async (path, to) => act(drawn, [make.moveItem(path, to)]),
-      insertTest: async (path, index) => act(drawn, [make.insertTest(path, index)]),
+      insertPredicate: async (path, index) => act(drawn, [make.insertPredicate(path, index)]),
       insertGroup: async (path, index, entry) => act(drawn, [make.insertGroup(path, index, entry)]),
       groupItems: async (path, entry) => act(drawn, [make.groupItems(path, entry)]),
       ungroupItem: async (path) => act(drawn, [make.ungroupItem(path)]),
       swapGroup: async (path, entry) => act(drawn, [make.swapGroup(path, entry)]),
       insertCase: async (path, index) => act(drawn, [make.insertCase(path, index)]),
       removeCase: async (path, index) => act(drawn, [make.removeCase(path, index)]),
-      insertEntry: async (path, index, key, value) =>
-        act(drawn, [make.insertEntry(path, index, key, value)]),
-      removeEntry: async (path) => act(drawn, [make.removeEntry(path)]),
-      moveEntry: async (path, to) => act(drawn, [make.moveEntry(path, to)]),
+      insertPair: async (path, index, key, value) =>
+        act(drawn, [make.insertPair(path, index, key, value)]),
+      removePair: async (path) => act(drawn, [make.removePair(path)]),
+      movePair: async (path, to) => act(drawn, [make.movePair(path, to)]),
       setRoot: async (path, root) => act(drawn, [make.setRoot(path, root)]),
       setRootFunction: async (path, entry) => act(drawn, [make.setRootFunction(path, entry)]),
       wrapExpression: async (path, entry) => act(drawn, [make.wrapExpression(path, entry)]),

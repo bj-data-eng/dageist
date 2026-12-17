@@ -172,7 +172,7 @@ describe('a typed literal as the argument of a parameter', () => {
         list([integer(1), float(2.5), stringLiteral('a'), booleanLiteral(true)]),
       ),
     ).toEqual({
-      kind: 'many',
+      kind: 'list',
       items: [
         { kind: 'integer', value: 1 },
         { kind: 'float', value: 2.5 },
@@ -180,7 +180,7 @@ describe('a typed literal as the argument of a parameter', () => {
         { kind: 'boolean', value: true },
       ],
     });
-    expect(literalArgument(valueOf('anyorlist'), list([]))).toEqual({ kind: 'many', items: [] });
+    expect(literalArgument(valueOf('anyorlist'), list([]))).toEqual({ kind: 'list', items: [] });
     // A NaN is no value the engine could parse, in a list as alone.
     expect(literalArgument(valueOf('anyorlist'), list([integer(1), float(Number.NaN)]))).toBeNull();
     expect(literalArgument(valueOf('any'), list([integer(1)]))).toBeNull();
@@ -268,11 +268,11 @@ describe('the other arguments the editor builds', () => {
     });
     expect(booleanArgument(false)).toEqual({ kind: 'boolean', value: false });
     expect(listArgument([HOLE, fieldArgument('a')])).toEqual({
-      kind: 'many',
+      kind: 'list',
       items: [HOLE, fieldArgument('a')],
     });
     expect(listOfOne(booleanArgument(true))).toEqual({
-      kind: 'many',
+      kind: 'list',
       items: [booleanArgument(true)],
     });
   });

@@ -7,7 +7,7 @@
 //! field, so a struct is written with the fields it holds.
 
 use crate::support::{
-    RequestContext, call, col_call, document, engine_context, expression_from, field, field_then,
+    RequestContext, call, col_call, col_then, document, engine_context, expression_from, field,
     fixture_engine, integer_literal, many, step, string_lit_call, string_literal, working_rows,
 };
 use dageist_catalog::allowed::{Representative, dtype_name, rule_statement};
@@ -1599,7 +1599,7 @@ fn a_filter_of_several_predicates_takes_an_unnest_beside_the_others_as_polars_do
                     "polars.struct",
                     json!({ "exprs": many(vec![
                         field("f"),
-                        field_then("n", vec![call("Expr.gt", json!({ "other": integer_literal(1) }))]),
+                        col_then("n", vec![call("Expr.gt", json!({ "other": integer_literal(1) }))]),
                     ]) }),
                 ),
                 vec![unnest()],

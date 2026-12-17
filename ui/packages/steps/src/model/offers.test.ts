@@ -66,7 +66,7 @@ describe('the methods the engine offers after a timestamp', () => {
   it('are grouped by family, the shortest group first, and those of a length in the catalogue order', () => {
     // The methods of each family, by its key: `window` one, `cumulative` and `rounding` five,
     // `structs` seven, `maths`, `search`, `nulls` and `names` nine, `logic` ten, `order`,
-    // `arithmetic` and `checks` twelve, `pieces` thirteen, `trigonometry` fifteen, `strings`
+    // `arithmetic` and `checks` twelve, `substrings` thirteen, `trigonometry` fifteen, `strings`
     // seventeen, `conversion` eighteen, `compare` twenty-three, `rolling` twenty-six, `temporal`
     // forty-five, `rows` fifty-one, and `aggregate` sixty.
     expect(families.map((family) => [family.key, family.offers.length])).toEqual([
@@ -82,7 +82,7 @@ describe('the methods the engine offers after a timestamp', () => {
       ['order', 12],
       ['arithmetic', 12],
       ['checks', 12],
-      ['pieces', 13],
+      ['substrings', 13],
       ['trigonometry', 15],
       ['strings', 17],
       ['conversion', 18],
@@ -184,7 +184,10 @@ describe('the methods the engine offers after a timestamp', () => {
       family: 'strings',
       stoppedBy: 'engine',
     });
-    expect(offerNamed('str.len_chars')).toMatchObject({ family: 'pieces', stoppedBy: 'engine' });
+    expect(offerNamed('str.len_chars')).toMatchObject({
+      family: 'substrings',
+      stoppedBy: 'engine',
+    });
     expect(offerNamed('str.starts_with')).toMatchObject({ family: 'compare', stoppedBy: 'engine' });
     expect(offerNamed('str.len_chars')?.hint).toBe('length of each string in characters');
     expect(offerNamed('str.zfill')?.hint).toBe(
@@ -192,7 +195,7 @@ describe('the methods the engine offers after a timestamp', () => {
     );
     expect(offerNamed('str.to_uppercase')?.reason).toContain('expected `String`');
     // Only `str.join` casts a timestamp, which is allowed.
-    expect(offerNamed('str.join')).toMatchObject({ family: 'pieces', reason: null });
+    expect(offerNamed('str.join')).toMatchObject({ family: 'substrings', reason: null });
     expect(offerNamed('to_uppercase')).toBeUndefined();
   });
 
@@ -473,7 +476,7 @@ describe('the options of an entry', () => {
         { parameter: 'coalesce', value: { kind: 'boolean', value: true } },
         { parameter: 'how', value: { kind: 'choice', word: 'cross' } },
         { parameter: 'suffix', value: { kind: 'string', value: '_r' } },
-        { parameter: 'left_on', value: { kind: 'many', items: [] } },
+        { parameter: 'left_on', value: { kind: 'list', items: [] } },
       ]),
     ).toEqual([
       { parameter: 'how', word: 'cross' },

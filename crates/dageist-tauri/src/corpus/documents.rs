@@ -76,7 +76,7 @@ pub(super) fn field_name(outer: Outer, class: Representative) -> String {
 pub(super) fn host(outer: Outer, values: Representative) -> Hosted {
     let string = column_of(Representative::String);
     let integer = column_of(Representative::Int64);
-    let one = |name: &str| Value::Many(vec![field(name)]);
+    let one = |name: &str| Value::List(vec![field(name)]);
     match outer {
         Outer::Select => hosted_in_list("LazyFrame.select", "exprs", vec![]),
         Outer::Filter => hosted_in_list("LazyFrame.filter", "predicates", vec![]),
@@ -122,7 +122,7 @@ pub(super) fn host(outer: Outer, values: Representative) -> Hosted {
                 .then(Segment::Method(0))
                 .then(Segment::Parameter("predicates".to_owned()));
             let document = document
-                .set_argument(&predicates, Value::Many(vec![hole()]))
+                .set_argument(&predicates, Value::List(vec![hole()]))
                 .unwrap_or_else(|error| panic!("the predicate is not given: {error}"));
             Hosted {
                 document,
@@ -155,7 +155,7 @@ fn added_group() -> Document {
 /// `others` as well.
 fn hosted_in_list(id: &str, parameter: &str, others: Vec<(&str, Value)>) -> Hosted {
     let mut given = others;
-    given.push((parameter, Value::Many(vec![hole()])));
+    given.push((parameter, Value::List(vec![hole()])));
     let document = one_step(id, given);
     let at = the_step(id)
         .then(Segment::Parameter(parameter.to_owned()))
@@ -195,7 +195,7 @@ pub(super) fn host_in(context: Context, values: Representative) -> Hosted {
             let (document, inside) = if shape == ParameterShape::Many {
                 (
                     document
-                        .set_argument(&parameter_location, Value::Many(vec![hole()]))
+                        .set_argument(&parameter_location, Value::List(vec![hole()]))
                         .unwrap_or_else(|error| panic!("{context}: {error}")),
                     parameter_location.then(Segment::Item(0)),
                 )
@@ -313,7 +313,7 @@ pub(super) enum Held<'a> {
 fn descend<'a>(held: Held<'a>, segment: &Segment) -> Option<Held<'a>> {
     Some(match (held, segment) {
         (Held::Call(call), Segment::Parameter(name)) => Held::Value(call.argument(name)?),
-        (Held::Value(Value::Many(items)), Segment::Item(at)) => Held::Value(items.get(*at)?),
+        (Held::Value(Value::List(items)), Segment::Item(at)) => Held::Value(items.get(*at)?),
         (Held::Value(Value::Pairs(entries)), Segment::Key(at)) => Held::Value(&entries.get(*at)?.0),
         (Held::Value(Value::Pairs(entries)), Segment::Value(at)) => {
             Held::Value(&entries.get(*at)?.1)

@@ -19,7 +19,7 @@ use dageist_engine_contract::{
 /// Whether the parameter `parameter` of `step` holds a list of keys, whose items
 /// each hold a key.
 fn left_is_many(step: &Call, parameter: &str) -> bool {
-    matches!(step.argument(parameter), Some(Value::Many(_)))
+    matches!(step.argument(parameter), Some(Value::List(_)))
 }
 
 /// What the names of an expression are read against: the questions the engine answers, and the
@@ -151,7 +151,7 @@ pub(super) fn named_by_col(root: &Call) -> Option<Vec<String>> {
     };
     let mut names = first.clone();
     match root.argument("more_names") {
-        Some(Value::Many(items)) => {
+        Some(Value::List(items)) => {
             for item in items {
                 let Value::Columns(more) = item else {
                     return None;
@@ -303,7 +303,7 @@ fn root_in_value(value: &Value, parameter: &str, reading: Reading<'_>) -> RootNa
             Some(_) => RootName::Unknown,
             None => RootName::Absent,
         },
-        Value::Many(items) => items.iter().fold(RootName::Absent, |root, item| {
+        Value::List(items) => items.iter().fold(RootName::Absent, |root, item| {
             root.or(|| root_in_value(item, parameter, reading))
         }),
         // A pair's key is the name given to its value, no column, except for `constraints`, whose
@@ -423,7 +423,7 @@ pub(super) fn names_after(
             };
             let mut names = vec![first.clone()];
             match method.argument("more_names") {
-                Some(Value::Many(more)) => {
+                Some(Value::List(more)) => {
                     for item in more {
                         let Value::Field(field) = item else {
                             return None;
@@ -453,7 +453,7 @@ fn given_expressions(root: &Call) -> Vec<&Expression> {
     fn collect<'a>(value: &'a Value, found: &mut Vec<&'a Expression>) {
         match value {
             Value::Expression(expression) => found.push(expression),
-            Value::Many(items) => items.iter().for_each(|item| collect(item, found)),
+            Value::List(items) => items.iter().for_each(|item| collect(item, found)),
             _ => {}
         }
     }
@@ -595,7 +595,7 @@ pub(super) fn root_output_name(
         "polars.format" => match root.argument("args") {
             // The list holds expressions only, as the check of the call's arguments says, so what
             // is not the first of them is no item at all.
-            Some(Value::Many(items)) => match items.iter().find(
+            Some(Value::List(items)) => match items.iter().find(
                 |item| !matches!(item, Value::Expression(first) if gives_no_expression(first, reading)),
             ) {
                 Some(Value::Expression(first)) => key_name(first, reading)?,
@@ -675,7 +675,7 @@ impl Walker<'_> {
         path: &[Segment],
         parameter: &str,
     ) -> Vec<(Location, Option<String>)> {
-        let Some(Value::Many(items)) = call.argument(parameter) else {
+        let Some(Value::List(items)) = call.argument(parameter) else {
             return Vec::new();
         };
         items
@@ -735,7 +735,7 @@ impl Walker<'_> {
     /// not for the groups of a key, as the grid of the kernels of a group shows.
     pub(super) fn has_no_key(&self) -> bool {
         !self.methods.is_empty()
-            && !matches!(self.step.argument("by"), Some(Value::Many(items)) if !items.is_empty())
+            && !matches!(self.step.argument("by"), Some(Value::List(items)) if !items.is_empty())
             && !matches!(self.step.argument("named_by"), Some(Value::Pairs(pairs)) if !pairs.is_empty())
     }
 
@@ -744,13 +744,13 @@ impl Walker<'_> {
     /// before it pairs them, so a key that may expand, or is not picked yet, shifts every pair after it.
     fn known_key_names(&self, parameter: &str, value: &Value, side: Outer) -> Vec<String> {
         let items = match value {
-            Value::Many(items) => items.len(),
+            Value::List(items) => items.len(),
             _ => 1,
         };
         (0..items)
             .map_while(|at| {
                 let mut path = vec![Segment::Parameter(parameter.to_owned())];
-                if matches!(value, Value::Many(_)) {
+                if matches!(value, Value::List(_)) {
                     path.push(Segment::Item(at));
                 }
                 let location = path.into_iter().fold(self.base.clone(), Location::then);
@@ -850,7 +850,7 @@ impl Walker<'_> {
             "Expr.struct.unnest" => true,
             "Expr.struct.field" => matches!(
                 method.argument("more_names"),
-                Some(Value::Many(more)) if !more.is_empty()
+                Some(Value::List(more)) if !more.is_empty()
             ),
             _ => false,
         };
@@ -908,7 +908,7 @@ impl Walker<'_> {
             distinct.extend(names.iter());
         }
         match call.argument("more_names") {
-            Some(Value::Many(items)) => {
+            Some(Value::List(items)) => {
                 for item in items {
                     match item {
                         Value::Columns(names) => distinct.extend(names.iter()),

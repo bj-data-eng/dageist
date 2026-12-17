@@ -5,7 +5,7 @@
 //! Python Polars documents for each method.
 
 use crate::support::{
-    RequestContext, call, document, engine_context, expression_from, field, field_then,
+    RequestContext, call, col_then, document, engine_context, expression_from, field,
     integer_literal, many, named, native_dtype, step, working_rows,
 };
 use dageist_editor::document::{Document, Outcome, Report};
@@ -75,7 +75,7 @@ pub(crate) fn strings(cells: &[&str]) -> Vec<Option<String>> {
 
 /// The column `name` followed by the one method `entry` given `arguments`.
 pub(crate) fn method(name: &str, entry: &str, arguments: Value) -> Value {
-    field_then(name, vec![call(entry, arguments)])
+    col_then(name, vec![call(entry, arguments)])
 }
 
 pub(crate) fn boolean(on: bool) -> Value {
@@ -98,7 +98,7 @@ pub(crate) fn with_gaps() -> Value {
     expression_from(
         call(
             "polars.when",
-            json!({ "predicates": many(vec![field_then(
+            json!({ "predicates": many(vec![col_then(
                 "row_days",
                 vec![call("Expr.eq", json!({ "other": integer_literal(2) }))],
             )]) }),

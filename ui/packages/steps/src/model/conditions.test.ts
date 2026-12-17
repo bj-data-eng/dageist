@@ -30,7 +30,7 @@ function test(name: string): ExpressionView {
 function group(entry: string, lines: readonly ExpressionView[]): ExpressionView {
   const call: CallView = {
     entry,
-    arguments: [{ parameter: 'exprs', value: { kind: 'many', items: lines } }],
+    arguments: [{ parameter: 'exprs', value: { kind: 'list', items: lines } }],
   };
   return expressionFrom(calls(call));
 }
@@ -40,7 +40,7 @@ const ALL = 'polars.all_horizontal';
 
 /** A list of conditions holding `items`. */
 function list(...items: readonly ExpressionView[]): ArgumentView {
-  return { kind: 'many', items };
+  return { kind: 'list', items };
 }
 
 describe('the groups of a condition', () => {
@@ -154,7 +154,7 @@ describe('what picking a word for a condition asks of the engine', () => {
 describe('what the list that adds a line offers', () => {
   it('is a comparison, a group of each kind and an expression, in that order', () => {
     expect(lineChoices().map((choice) => choice.kind)).toEqual([
-      'test',
+      'comparison',
       'all',
       'any',
       'expression',
@@ -171,7 +171,7 @@ describe('what the list that adds a line offers', () => {
   it('makes a group of a line of kind all or any, and no group of a comparison or an expression', () => {
     expect(groupOfKind('all')).toBe('all');
     expect(groupOfKind('any')).toBe('any');
-    expect(groupOfKind('test')).toBeNull();
+    expect(groupOfKind('comparison')).toBeNull();
     expect(groupOfKind('expression')).toBeNull();
   });
 });

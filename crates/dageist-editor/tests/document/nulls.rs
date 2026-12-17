@@ -1,7 +1,7 @@
 //! What the walk says of nulls, replacements, comparisons and casts.
 
 use crate::support::{
-    RequestContext, call, col_call, document, engine_context, expression_from, field, field_then,
+    RequestContext, call, col_call, col_then, document, engine_context, expression_from, field,
     fixture_engine, integer_literal, many, schema, step,
 };
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
@@ -77,7 +77,7 @@ fn a_replacement_given_many_new_values_beside_one_old_value_is_reported_at_the_r
     // The sum of a column is one value, and the column `a` is three.
     let one_old = call(
         "Expr.replace",
-        json!({ "old": field_then("k", vec![call("Expr.sum", json!({}))]), "new": field("a") }),
+        json!({ "old": col_then("k", vec![call("Expr.sum", json!({}))]), "new": field("a") }),
     );
     let walked = walk_of(
         "LazyFrame.select",
@@ -132,7 +132,7 @@ fn a_new_value_and_a_default_of_other_dtypes_are_not_known_to_have_a_supertype()
     );
     let walked = walk_of(
         "LazyFrame.select",
-        select(vec![field_then("a", vec![replace])]),
+        select(vec![col_then("a", vec![replace])]),
     );
     assert_eq!(walked.refusal(), None);
     assert!(walked.not_known().is_some());
@@ -150,7 +150,7 @@ fn the_bounds_of_an_interval_of_other_dtypes_are_not_known_to_have_a_supertype()
     );
     let walked = walk_of(
         "LazyFrame.select",
-        select(vec![field_then("f", vec![interval])]),
+        select(vec![col_then("f", vec![interval])]),
     );
     assert_eq!(walked.refusal(), None);
     assert!(walked.not_known().is_some());
@@ -159,10 +159,7 @@ fn the_bounds_of_an_interval_of_other_dtypes_are_not_known_to_have_a_supertype()
         "Expr.is_between",
         json!({ "lower_bound": field("a"), "upper_bound": field("k") }),
     );
-    let known = walk_of(
-        "LazyFrame.select",
-        select(vec![field_then("a", vec![same])]),
-    );
+    let known = walk_of("LazyFrame.select", select(vec![col_then("a", vec![same])]));
     assert_eq!(known.refusal(), None);
     assert!(known.not_known().is_none());
 }
@@ -176,7 +173,7 @@ fn is_close_of_a_date_and_a_numeric_literal_without_an_explicit_dtype_gives_an_u
     let as_a_date = call("Expr.cast", json!({ "dtype": dtype("Date") }));
     let after_a_date = walk_of(
         "LazyFrame.select",
-        select(vec![field_then(
+        select(vec![col_then(
             "a",
             vec![as_a_date, close.clone(), call("Expr.is_null", json!({}))],
         )]),
@@ -185,7 +182,7 @@ fn is_close_of_a_date_and_a_numeric_literal_without_an_explicit_dtype_gives_an_u
     assert_eq!(outer.insertion_points()[2], None);
     let after_a_number = walk_of(
         "LazyFrame.select",
-        select(vec![field_then(
+        select(vec![col_then(
             "a",
             vec![close, call("Expr.is_null", json!({}))],
         )]),
@@ -214,7 +211,7 @@ fn a_cast_gives_the_dtype_it_is_told_and_the_walk_follows_it() {
     );
     let walked = walk_of(
         "LazyFrame.select",
-        select(vec![field_then(
+        select(vec![col_then(
             "a",
             vec![cast, call("Expr.is_null", json!({}))],
         )]),
@@ -243,7 +240,7 @@ fn a_cast_to_a_dtype_the_tables_do_not_cover_leaves_what_follows_not_known() {
     );
     let walked = walk_of(
         "LazyFrame.select",
-        select(vec![field_then(
+        select(vec![col_then(
             "a",
             vec![cast, call("Expr.is_null", json!({}))],
         )]),
@@ -263,7 +260,7 @@ fn arrays_given_a_cast_number(entry: &str, name: &str, target: &str, options: Va
     arguments[name] = number;
     walk_on(
         "LazyFrame.select",
-        select(vec![field_then("x", vec![call(entry, arguments)])]),
+        select(vec![col_then("x", vec![call(entry, arguments)])]),
         &schema([("x", Dtype::Array(Box::new(Dtype::Int64), 3))]),
     )
 }
@@ -319,7 +316,7 @@ fn a_missing_comparison_of_a_column_whose_dtype_is_not_known_is_not_judged_in_a_
             call("polars.lit", json!({ "value": { "integer": 300 } })),
             vec![call(
                 method,
-                json!({ "other": field_then("x", vec![cast()]) }),
+                json!({ "other": col_then("x", vec![cast()]) }),
             )],
         );
         for (form, key) in [("beside", beside), ("swapped", swapped)] {
@@ -344,7 +341,7 @@ fn a_null_literal_of_another_dtype_given_to_a_fill_leaves_what_it_gives_not_know
     let fill = call("Expr.fill_null", json!({ "value": filler }));
     let walked = walk_of(
         "LazyFrame.select",
-        select(vec![field_then(
+        select(vec![col_then(
             "a",
             vec![fill, call("Expr.is_null", json!({}))],
         )]),

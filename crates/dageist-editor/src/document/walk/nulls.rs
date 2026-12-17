@@ -38,7 +38,7 @@ fn is_the_expression_it_follows(method: &Call) -> bool {
     matches!(method.entry_id(), "Expr.and_" | "Expr.or_")
         && match method.argument("others") {
             None => true,
-            Some(Value::Many(items)) => items.is_empty(),
+            Some(Value::List(items)) => items.is_empty(),
             Some(_) => false,
         }
 }
@@ -404,7 +404,7 @@ pub(super) fn with_null_columns_as_literals(
     fn value_of(value: &Value, schema: &Schema, changed: &mut bool) -> Option<Value> {
         Some(match value {
             Value::Expression(inside) => Value::Expression(expression_of(inside, schema, changed)?),
-            Value::Many(items) => Value::Many(
+            Value::List(items) => Value::List(
                 items
                     .iter()
                     .map(|item| value_of(item, schema, changed))

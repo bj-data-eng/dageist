@@ -63,7 +63,7 @@ pub fn previous_order(questions: QuestionContext<'_>) -> Document {
             &expression
                 .then(Segment::Method(1))
                 .then(Segment::Parameter("partition_by".to_owned())),
-            Value::Many(vec![Value::Expression(
+            Value::List(vec![Value::Expression(
                 field_expression("customer_id").expect("a column"),
             )]),
         )

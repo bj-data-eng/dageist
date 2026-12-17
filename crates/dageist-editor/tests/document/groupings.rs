@@ -6,7 +6,7 @@ use dageist_engine_contract::{Dtype, Location, Segment, StepId, TimeZonePolicy};
 use serde_json::{Value, json};
 
 use crate::support::{
-    RequestContext, call, document, engine_context, field, field_then, grouping, many, schema,
+    RequestContext, call, col_then, document, engine_context, field, grouping, many, schema,
 };
 
 fn parameter(name: &str) -> Segment {
@@ -15,7 +15,7 @@ fn parameter(name: &str) -> Segment {
 
 /// The key `k` of a group by.
 fn by_k() -> Value {
-    json!({ "many": [field("k")] })
+    json!({ "list": [field("k")] })
 }
 
 fn finish(entry: &str, arguments: Value) -> Value {
@@ -30,7 +30,7 @@ fn len() -> Value {
 fn having() -> Value {
     finish(
         "LazyGroupBy.having",
-        json!({ "predicates": many(vec![field_then("b", vec![call("Expr.all", json!({}))])]) }),
+        json!({ "predicates": many(vec![col_then("b", vec![call("Expr.all", json!({}))])]) }),
     )
 }
 
@@ -51,9 +51,9 @@ fn location_of(id: &str, way: Vec<Segment>) -> Location {
 #[test]
 fn a_step_that_groups_is_written_back_exactly() {
     let text = concat!(
-        r#"{"version":1,"steps":[{"id":"g","call":{"entry":"LazyFrame.group_by","arguments":{"by":{"many":["#,
+        r#"{"version":1,"steps":[{"id":"g","call":{"entry":"LazyFrame.group_by","arguments":{"by":{"list":["#,
         r#"{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"methods":[]}}]},"maintain_order":{"boolean":true}}},"#,
-        r#""methods":[{"entry":"LazyGroupBy.having","arguments":{"predicates":{"many":["#,
+        r#""methods":[{"entry":"LazyGroupBy.having","arguments":{"predicates":{"list":["#,
         r#"{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["b"]}}},"methods":[]}}]}}},"#,
         r#"{"entry":"LazyGroupBy.len","arguments":{"name":{"string":"rows"}}}]},"#,
         r#"{"id":"s","call":{"entry":"LazyFrame.head","arguments":{}}}]}"#,
@@ -118,7 +118,7 @@ fn only_a_step_that_groups_holds_calls_after_its_own() {
     // The calls of a group by follow `group_by` and no other call.
     let sorted = json!({
         "id": "s",
-        "call": call("LazyFrame.sort", json!({ "by": json!({ "many": [field("k")] }) })),
+        "call": call("LazyFrame.sort", json!({ "by": json!({ "list": [field("k")] }) })),
         "methods": [len()],
     });
     let refusal = refused(vec![sorted]);

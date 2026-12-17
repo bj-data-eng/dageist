@@ -1,6 +1,6 @@
 use dageist_engine_contract::{
-    Call, DocumentDtype, Dtype, Expression, Field, Given, Root, Rule, TimeUnit, TimeZonePolicy,
-    Value,
+    Call, DocumentDtype, Dtype, Expression, Field, NamedArgument, Root, Rule, TimeUnit,
+    TimeZonePolicy, Value,
 };
 
 use crate::allowed::{
@@ -12,10 +12,10 @@ use crate::entry;
 use crate::fill::{Scalar, bare_scalar, filled_classes, fills, scalar_of};
 
 fn literal(value: Value, dtype: Option<Dtype>) -> Expression {
-    let mut arguments = vec![Given::new("value", value)];
+    let mut arguments = vec![NamedArgument::new("value", value)];
     if let Some(dtype) = dtype {
         let dtype = DocumentDtype::new(dtype, TimeZonePolicy::Validate).expect("a dtype");
-        arguments.push(Given::new("dtype", Value::Dtype(dtype)));
+        arguments.push(NamedArgument::new("dtype", Value::Dtype(dtype)));
     }
     Expression::from_parts(
         Root::Call(Call::from_parts("polars.lit", arguments)),
@@ -53,7 +53,7 @@ fn only_a_numeric_or_boolean_literal_without_an_explicit_dtype_is_a_bare_value()
     );
     let called = Call::from_parts(
         "LazyFrame.fill_null",
-        vec![Given::new(
+        vec![NamedArgument::new(
             "value",
             Value::Expression(literal(Value::Integer(1), None)),
         )],
@@ -61,7 +61,10 @@ fn only_a_numeric_or_boolean_literal_without_an_explicit_dtype_is_a_bare_value()
     assert_eq!(scalar_of(&called), Some(Scalar::Integer));
     let strategy = Call::from_parts(
         "LazyFrame.fill_null",
-        vec![Given::new("strategy", Value::Choice("zero".to_owned()))],
+        vec![NamedArgument::new(
+            "strategy",
+            Value::Choice("zero".to_owned()),
+        )],
     );
     assert_eq!(scalar_of(&strategy), None);
 }
@@ -152,13 +155,13 @@ fn a_value_and_a_strategy_and_a_limit_are_refused_in_pythons_order() {
 
 #[test]
 fn a_fill_null_given_neither_or_both_is_refused_at_the_call_and_a_limit_at_the_limit() {
-    let refused = |id: &'static str, arguments: Vec<Given>| {
+    let refused = |id: &'static str, arguments: Vec<NamedArgument>| {
         let call = Call::from_parts(id, arguments);
         fill_given_refused(&call, entry(id).expect("an entry")).map(|found| (found.0, found.1))
     };
-    let value = || Given::new("value", Value::Expression(literal(Value::Integer(1), None)));
-    let strategy = |word: &str| Given::new("strategy", Value::Choice(word.to_owned()));
-    let limit = || Given::new("limit", Value::Integer(1));
+    let value = || NamedArgument::new("value", Value::Expression(literal(Value::Integer(1), None)));
+    let strategy = |word: &str| NamedArgument::new("strategy", Value::Choice(word.to_owned()));
+    let limit = || NamedArgument::new("limit", Value::Integer(1));
     for id in ["Expr.fill_null", "LazyFrame.fill_null"] {
         assert_eq!(
             refused(id, vec![]),
@@ -182,9 +185,9 @@ fn a_bare_numeric_or_boolean_literal_is_refused_as_a_key_of_a_unique_and_one_wit
     let keyed = |expression: Expression| {
         let call = Call::from_parts(
             "LazyFrame.unique",
-            vec![Given::new(
+            vec![NamedArgument::new(
                 "subset",
-                Value::Many(vec![Value::Expression(expression)]),
+                Value::List(vec![Value::Expression(expression)]),
             )],
         );
         unique_keys_refused(&call, entry("LazyFrame.unique").expect("an entry"))

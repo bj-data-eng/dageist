@@ -1,7 +1,7 @@
 //! Native reports for identical condition branches and the actual cast schema.
 
 use crate::support::{
-    RequestContext, call, document, engine_context, field, field_then, fixture_engine,
+    RequestContext, call, col_then, document, engine_context, field, fixture_engine,
     integer_literal, many, native_dtype, step, working_rows,
 };
 use dageist_editor::document::{Document, Outcome, Report, Walk};
@@ -114,7 +114,7 @@ fn a_method_that_follows_a_condition_of_identical_values_beside_many_predicates_
 fn a_cast_to_int32_reports_its_actual_schema() {
     let only = report_of(
         "LazyFrame.select",
-        select(vec![field_then(
+        select(vec![col_then(
             "a",
             vec![call("Expr.cast", json!({ "dtype": dtype("Int32") }))],
         )]),

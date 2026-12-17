@@ -191,7 +191,7 @@ describe('the host that calls the bridge', () => {
     bridgeAnswers(() => jsonResponse(stepEntriesFixture));
     const request = { columns: ['document_id', 'owner'], tables: ['step_names'] };
 
-    const found = await bridgeHost().stepStarts(request);
+    const found = await bridgeHost().stepEntries(request);
 
     expect(found.entries.map((entry) => entry.entry)).toContain('LazyFrame.join');
     expect(sent[0]).toMatchObject({ path: '/bridge/step_entries', body: request });

@@ -570,7 +570,7 @@ pub(super) fn condition_cases(planner: &Planner<'_>) -> Vec<Case> {
     let hosted = host_in(select, Representative::Int64);
     let boolean = column_of(Representative::Boolean);
     let integer = column_of(Representative::Int64);
-    let tests = || Value::Many(vec![field(&boolean)]);
+    let tests = || Value::List(vec![field(&boolean)]);
     let when = |id: &str| call(id, vec![("predicates", tests())]);
     let value = |id: &str| call(id, vec![("statement", field(&integer))]);
     let long = checked_expression(

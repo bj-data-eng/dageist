@@ -144,7 +144,7 @@ export function waitingArgument(request: ValueRequest | null): ArgumentView | un
     case 'integer':
     case 'float':
     case 'pairs':
-    case 'many':
+    case 'list':
       return undefined;
     default:
       return request satisfies never;

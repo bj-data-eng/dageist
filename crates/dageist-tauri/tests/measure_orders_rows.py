@@ -54,8 +54,8 @@ def orders(fixture, spec):
         spec["step"], "LazyFrame.join", "maintain_order")
     assert set(join_args) == {"other", "left_on", "right_on", "how", "maintain_order"}
     assert join_args["how"] == {"choice": "left"}
-    left, = join_args["left_on"]["many"]
-    right, = join_args["right_on"]["many"]
+    left, = join_args["left_on"]["list"]
+    right, = join_args["right_on"]["list"]
 
     def scan(reference):
         assert reference["kind"] == "table"
@@ -80,7 +80,7 @@ def orders(fixture, spec):
     multiplied = joined.with_columns((column(expression) * operand(operation["arguments"]["other"])).alias(name))
 
     assert filter_["call"]["entry"] == "LazyFrame.filter"
-    predicate, = filter_["call"]["arguments"]["predicates"]["many"]
+    predicate, = filter_["call"]["arguments"]["predicates"]["list"]
     expression = predicate["expression"]
     operation, = expression["methods"]
     assert operation["entry"] == "Expr.ge"

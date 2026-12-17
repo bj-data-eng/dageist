@@ -300,7 +300,7 @@ impl ValueKind {
             Value::Table(_) => Self::Table,
             Value::Path(_) => Self::Path,
             Value::Pairs(_) => Self::Pairs,
-            Value::Many(_) => Self::List,
+            Value::List(_) => Self::List,
         }
     }
 
@@ -341,7 +341,7 @@ pub enum Thing {
     /// The key of an entry of pairs.
     Key,
     /// The value of an entry of pairs.
-    EntryValue,
+    PairValue,
     /// The first call of an expression.
     Root,
     /// A method of an expression, or a call after `group_by` in a step that groups.
@@ -360,7 +360,7 @@ impl Thing {
             Segment::Parameter(_) => Self::Parameter,
             Segment::Item(_) => Self::Item,
             Segment::Key(_) => Self::Key,
-            Segment::Value(_) => Self::EntryValue,
+            Segment::Value(_) => Self::PairValue,
             Segment::Root => Self::Root,
             Segment::Method(_) => Self::Method,
         }
@@ -380,7 +380,7 @@ impl fmt::Display for Thing {
             Self::Parameter => "a parameter",
             Self::Item => "an item of a list",
             Self::Key => "a key of a dict",
-            Self::EntryValue => "a value of a dict",
+            Self::PairValue => "a value of a dict",
             Self::Root => "the function an expression starts with",
             Self::Method => "a method of an expression",
             Self::ExpressionWithoutCall => "an expression that starts with no function",
@@ -402,7 +402,7 @@ pub enum Wanted {
     /// An item of a list.
     Item,
     /// The key or the value of an entry of pairs.
-    EntryPart,
+    PairPart,
     /// A method of an expression.
     Method,
     /// A call after `group_by` in a step that groups.
@@ -424,7 +424,7 @@ impl fmt::Display for Wanted {
             Self::Argument => "an argument, or an item, key or value of one",
             Self::Parameter => "a parameter",
             Self::Item => "an item of a list",
-            Self::EntryPart => "a key or value of a dict",
+            Self::PairPart => "a key or value of a dict",
             Self::Method => "a method of an expression",
             Self::GroupCall => "a method after `group_by`",
             Self::Expression => KindName::Expression.name(),

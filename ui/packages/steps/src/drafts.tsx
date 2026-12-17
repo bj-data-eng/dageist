@@ -9,7 +9,7 @@ import { createContext, useCallback, useContext, useMemo, useState } from 'react
 import type { DocumentView } from '@dageist/host';
 
 import type { Path } from './model/doc';
-import { callInStep, givenOf, stepNamed } from './model/doc';
+import { callInStep, namedArgumentOf, stepNamed } from './model/doc';
 import type { WaitingEntry } from './model/waiting';
 
 /** The parameter a draft would give a value to: in the step called `step`, at the way `path`. */
@@ -112,5 +112,5 @@ export function stillWanted(document: DocumentView, draft: Draft): boolean {
   if (last?.kind !== 'parameter') return false;
   const call = callInStep(found.step, path.slice(0, -1));
   if (call === null) return false;
-  return draft.kind !== 'option' || givenOf(call, last.name) === undefined;
+  return draft.kind !== 'option' || namedArgumentOf(call, last.name) === undefined;
 }

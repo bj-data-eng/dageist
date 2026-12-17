@@ -13,7 +13,7 @@ import type {
   EndingView,
   EntryView,
   FitsView,
-  GivenView,
+  NamedArgumentView,
   LiteralView,
   OffersView,
   OptionsView,
@@ -321,13 +321,16 @@ export function prepareOptions(view: OptionsView): ReadonlyMap<string, PreparedO
 }
 
 /**
- * Returns the options of `entry` that `given` sets to a word the engine's option table knows: a
+ * Returns the options of `entry` that `namedArguments` sets to a word the engine's option table knows: a
  * Boolean, or a choice. The others are not words of that table, and the table is asked only of
  * these.
  */
-export function chosenOptions(entry: EntryView, given: readonly GivenView[]): ChosenOption[] {
+export function chosenOptions(
+  entry: EntryView,
+  namedArguments: readonly NamedArgumentView[],
+): ChosenOption[] {
   return entry.parameters.flatMap((parameter) => {
-    const held = given.find((candidate) => candidate.parameter === parameter.name)?.value;
+    const held = namedArguments.find((candidate) => candidate.parameter === parameter.name)?.value;
     if (held === undefined) return [];
     if (parameter.kind.kind === 'boolean' && held.kind === 'boolean' && held.value !== null) {
       return [{ parameter: parameter.name, word: String(held.value) }];

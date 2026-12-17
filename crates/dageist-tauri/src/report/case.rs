@@ -90,7 +90,7 @@ fn follow<'a>(
                 parameter = Some(name.as_str());
                 Held::Value(given(call, name)?)
             }
-            (Held::Value(Value::Many(items)), Segment::Item(item)) => {
+            (Held::Value(Value::List(items)), Segment::Item(item)) => {
                 Held::Value(items.get(*item)?)
             }
             (Held::Value(Value::Columns(names)), Segment::Item(item)) => {
@@ -438,7 +438,7 @@ mod tests {
         // A filter's predicate is Boolean; an integer column may not end it.
         let refused = document(&json!({ "id": "adds", "call": {
             "entry": "LazyFrame.filter",
-            "arguments": { "predicates": { "many": [column("amount", &[method("Expr.abs")])] } }
+            "arguments": { "predicates": { "list": [column("amount", &[method("Expr.abs")])] } }
         } }));
         let expected = json!({ "text": "pl.col(\"amount\").abs()", "dtype": "Int64" });
         assert_eq!(cases(&refused), (expected.clone(), expected));

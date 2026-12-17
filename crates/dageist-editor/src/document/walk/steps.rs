@@ -17,8 +17,8 @@ use dageist_catalog::allowed::{
 };
 use dageist_catalog::fill;
 use dageist_engine_contract::{
-    Call, Dtype, EngineError, Expression, Field, Given, Location, Root, Rule, Schema, Segment,
-    StepId, Value,
+    Call, Dtype, EngineError, Expression, Field, Location, NamedArgument, Root, Rule, Schema,
+    Segment, StepId, Value,
 };
 
 /// The column names a step's parameters pick together: each name once, with the parameter it is first
@@ -316,11 +316,11 @@ impl Walker<'_> {
         if names.is_empty() {
             return Ok(());
         }
-        let given: Vec<Given> = self
+        let named_arguments: Vec<NamedArgument> = self
             .step
             .arguments()
             .iter()
-            .filter(|given| parameters.contains(&given.parameter()))
+            .filter(|named_argument| parameters.contains(&named_argument.parameter()))
             .cloned()
             .collect();
         let items = names
@@ -328,17 +328,17 @@ impl Walker<'_> {
             .map(|name| {
                 let column = Call::from_parts(
                     "polars.col",
-                    vec![Given::new("name", Value::Columns(vec![name]))],
+                    vec![NamedArgument::new("name", Value::Columns(vec![name]))],
                 );
                 Value::Expression(Expression::from_parts(
                     Root::Call(column),
-                    vec![Call::from_parts(method, given.clone())],
+                    vec![Call::from_parts(method, named_arguments.clone())],
                 ))
             })
             .collect();
         let select = Call::from_parts(
             "LazyFrame.select",
-            vec![Given::new("exprs", Value::Many(items))],
+            vec![NamedArgument::new("exprs", Value::List(items))],
         );
         let id = self
             .base
@@ -389,7 +389,10 @@ impl Walker<'_> {
         Expression::from_parts(
             Root::Call(Call::from_parts(
                 "polars.col",
-                vec![Given::new("name", Value::Columns(vec![name.to_owned()]))],
+                vec![NamedArgument::new(
+                    "name",
+                    Value::Columns(vec![name.to_owned()]),
+                )],
             )),
             Vec::new(),
         )
@@ -400,7 +403,7 @@ impl Walker<'_> {
     fn walk_select(&self, source: &Schema, items: Vec<Value>) -> Result<Walk, EngineError> {
         let select = Call::from_parts(
             "LazyFrame.select",
-            vec![Given::new("exprs", Value::Many(items))],
+            vec![NamedArgument::new("exprs", Value::List(items))],
         );
         let id = self
             .base
@@ -464,7 +467,7 @@ impl Walker<'_> {
             let mut held: Vec<String> = Vec::new();
             match self.step.argument(parameter) {
                 Some(Value::Columns(listed)) => held.extend(listed.iter().cloned()),
-                Some(Value::Many(items)) => {
+                Some(Value::List(items)) => {
                     for item in items {
                         if let Value::Columns(listed) = item {
                             held.extend(listed.iter().cloned());
@@ -583,14 +586,17 @@ impl Walker<'_> {
             if self.source.get(&name).is_none() {
                 continue;
             }
-            let mut given = vec![Given::new("dtype", dtype)];
+            let mut given = vec![NamedArgument::new("dtype", dtype)];
             if let Some(strict) = &strict {
-                given.push(Given::new("strict", strict.clone()));
+                given.push(NamedArgument::new("strict", strict.clone()));
             }
             let cast = Value::Expression(Expression::from_parts(
                 Root::Call(Call::from_parts(
                     "polars.col",
-                    vec![Given::new("name", Value::Columns(vec![name.clone()]))],
+                    vec![NamedArgument::new(
+                        "name",
+                        Value::Columns(vec![name.clone()]),
+                    )],
                 )),
                 vec![Call::from_parts("Expr.cast", given)],
             ));
@@ -778,10 +784,10 @@ impl Walker<'_> {
         ])
         .expect("two names that differ");
         let given = vec![
-            Given::new("exprs", Value::Expression(Self::column_expression("held"))),
-            Given::new(
+            NamedArgument::new("exprs", Value::Expression(Self::column_expression("held"))),
+            NamedArgument::new(
                 "more_exprs",
-                Value::Many(vec![Value::Expression(Self::column_expression("next"))]),
+                Value::List(vec![Value::Expression(Self::column_expression("next"))]),
             ),
         ];
         let coalesce = Value::Expression(Expression::from_parts(

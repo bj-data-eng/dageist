@@ -97,7 +97,7 @@
 //! | --- | --- |
 //! | The steps | [`add_step`](Document::add_step), [`swap_step`](Document::swap_step), [`remove_step`](Document::remove_step), [`move_step`](Document::move_step) |
 //! | An argument | [`set_argument`](Document::set_argument), [`clear_argument`](Document::clear_argument), [`add_option`](Document::add_option), [`set_for_item`](Document::set_for_item) |
-//! | Lists and pairs | [`insert_item`](Document::insert_item), [`remove_item`](Document::remove_item), [`move_item`](Document::move_item), [`insert_test`](Document::insert_test), [`insert_entry`](Document::insert_entry), [`remove_entry`](Document::remove_entry), [`move_entry`](Document::move_entry) |
+//! | Lists and pairs | [`insert_item`](Document::insert_item), [`remove_item`](Document::remove_item), [`move_item`](Document::move_item), [`insert_predicate`](Document::insert_predicate), [`insert_pair`](Document::insert_pair), [`remove_pair`](Document::remove_pair), [`move_pair`](Document::move_pair) |
 //! | An expression | [`set_root`](Document::set_root), [`set_root_function`](Document::set_root_function), [`insert_method`](Document::insert_method), [`swap_method`](Document::swap_method), [`remove_method`](Document::remove_method), [`move_method`](Document::move_method) |
 //! | A step that groups | [`insert_group_call`](Document::insert_group_call), [`swap_group_call`](Document::swap_group_call), [`remove_group_call`](Document::remove_group_call) |
 //!

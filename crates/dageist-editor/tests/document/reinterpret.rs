@@ -37,7 +37,7 @@ fn reinterpreted(root: Value, methods: Vec<Value>, arguments: Value) -> Walk {
         &document(vec![step(
             "s",
             "LazyFrame.select",
-            json!({ "exprs": { "many": [expression_from(root, then)] } }),
+            json!({ "exprs": { "list": [expression_from(root, then)] } }),
         )]),
         schema([("n", Dtype::Int64), ("f", Dtype::Float64)]),
     )
@@ -211,7 +211,7 @@ fn a_column_that_is_no_number_is_refused_by_the_tables_and_no_rule() {
         &document(vec![step(
             "s",
             "LazyFrame.select",
-            json!({ "exprs": { "many": [expression_from(
+            json!({ "exprs": { "list": [expression_from(
                 column("s"),
                 vec![call("Expr.reinterpret", signed(true))],
             )] } }),

@@ -65,7 +65,7 @@ pub fn located_operands<'a>(
     ) {
         match value {
             Value::Expression(expression) => found.push((parameter, location, expression)),
-            Value::Many(items) => items.iter().enumerate().for_each(|(item, inside)| {
+            Value::List(items) => items.iter().enumerate().for_each(|(item, inside)| {
                 collect(
                     parameter,
                     inside,
@@ -210,7 +210,7 @@ fn value_with_columns(value: &Value, standing: &[&Expression], first: usize) -> 
         Value::Expression(expression) => {
             Value::Expression(expression_with_columns(expression, standing, first)?)
         }
-        Value::Many(items) => Value::Many(
+        Value::List(items) => Value::List(
             items
                 .iter()
                 .map(|item| value_with_columns(item, standing, first))
@@ -301,7 +301,7 @@ mod tests {
         // `when(f).then(null).when(f).then(null).when(f).then(null)`: the methods of the condition,
         // chained ones included, all go, and the column has no methods.
         let predicates = |name: &str| {
-            Value::Many(vec![Value::Expression(expression_from(
+            Value::List(vec![Value::Expression(expression_from(
                 column(name),
                 Vec::new(),
             ))])

@@ -8,7 +8,7 @@ use dageist_engine_contract::{Dtype, Inputs, RefusalSource, TimeZonePolicy};
 use serde_json::{Value, json};
 
 use crate::support::{
-    FixtureEngine, RequestContext, call, document, field, field_then, integer_literal, schema, step,
+    FixtureEngine, RequestContext, call, col_then, document, field, integer_literal, schema, step,
 };
 
 const RULE: &str = "zfill-width-fits";
@@ -45,7 +45,7 @@ fn zero_padded(length: Value) -> Walk {
     walked_document(&document(vec![step(
         "s",
         "LazyFrame.select",
-        json!({ "exprs": { "many": [field_then(
+        json!({ "exprs": { "list": [col_then(
             "s",
             vec![call("Expr.str.zfill", json!({ "length": length }))],
         )] } }),
@@ -93,7 +93,7 @@ fn a_width_the_rows_decide_is_left_to_the_run_where_the_call_is_built() {
 
 #[test]
 fn a_width_past_what_polars_writes_is_refused_in_every_context() {
-    let padded = field_then(
+    let padded = col_then(
         "s",
         vec![call(
             "Expr.str.zfill",
@@ -104,17 +104,17 @@ fn a_width_past_what_polars_writes_is_refused_in_every_context() {
         (
             "a select",
             "LazyFrame.select",
-            json!({ "exprs": { "many": [padded.clone()] } }),
+            json!({ "exprs": { "list": [padded.clone()] } }),
         ),
         (
             "with_columns",
             "LazyFrame.with_columns",
-            json!({ "exprs": { "many": [padded.clone()] } }),
+            json!({ "exprs": { "list": [padded.clone()] } }),
         ),
         (
             "a sort key",
             "LazyFrame.sort",
-            json!({ "by": { "many": [padded.clone()] } }),
+            json!({ "by": { "list": [padded.clone()] } }),
         ),
     ];
     for (context, entry, arguments) in expressions {

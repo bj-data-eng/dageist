@@ -1,6 +1,6 @@
 /**
- * @file The `Piece`: the words that make up one part of the code, such as a
- * method and what it works with, or a step and what it takes. A `Piece` draws
+ * @file The `SyntaxUnit`: the words that make up one part of the code, such as a
+ * method and what it works with, or a step and what it takes. A `SyntaxUnit` draws
  * nothing of its own. It says what can be done to the part as a whole, taking
  * it away and adding something after it, and the word that names the part
  * offers both at the foot of its list.
@@ -19,7 +19,7 @@ export interface SideAction {
 }
 
 /** What can be done to the part a word stands in. */
-export interface PieceActions {
+export interface SyntaxUnitActions {
   /** Takes the part away, or `null` when it cannot be taken away. */
   readonly remove: SideAction | null;
   /** Adds something after the part, or `null` when nothing can follow it. */
@@ -29,10 +29,14 @@ export interface PieceActions {
 }
 
 /** What can be done to the nearest part, for the word that names it. */
-export const PieceContext = createContext<PieceActions>({ remove: null, add: null, moves: [] });
+export const SyntaxUnitContext = createContext<SyntaxUnitActions>({
+  remove: null,
+  add: null,
+  moves: [],
+});
 
 /** What a part holds and what can be done to it. */
-export interface PieceProps extends Omit<PieceActions, 'moves'> {
+export interface SyntaxUnitProps extends Omit<SyntaxUnitActions, 'moves'> {
   /** What moves the part, when it can be moved. */
   readonly moves?: readonly SideAction[];
   /** Whether the part is being dragged to another index. */
@@ -43,17 +47,17 @@ export interface PieceProps extends Omit<PieceActions, 'moves'> {
 const NO_MOVES: readonly SideAction[] = [];
 
 /** Holds `children` as one part. */
-export function Piece({
+export function SyntaxUnit({
   remove,
   add,
   moves = NO_MOVES,
   dragged = false,
   children,
-}: PieceProps): React.JSX.Element {
+}: SyntaxUnitProps): React.JSX.Element {
   const actions = useMemo(() => ({ remove, add, moves }), [remove, add, moves]);
   return (
-    <PieceContext.Provider value={actions}>
+    <SyntaxUnitContext.Provider value={actions}>
       <span className={cx(dragged && 'dg-dragged')}>{children}</span>
-    </PieceContext.Provider>
+    </SyntaxUnitContext.Provider>
   );
 }

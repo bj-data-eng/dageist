@@ -196,7 +196,7 @@ fn document(steps: serde_json::Value) -> Document {
 }
 
 fn sorted_by_a() -> Document {
-    let by = json!({ "many": [{ "expression": { "root": {
+    let by = json!({ "list": [{ "expression": { "root": {
         "entry": "polars.col",
         "arguments": { "name": { "columns": ["a"] } },
     }, "methods": [] } }] });
@@ -262,7 +262,7 @@ fn walking_a_step_that_names_another_table_starts_polars() {
         plan_variables,
         || {
             let key = |name: &str| {
-                json!({ "many": [{ "expression": { "root": {
+                json!({ "list": [{ "expression": { "root": {
                     "entry": "polars.col",
                     "arguments": { "name": { "columns": [name] } },
                 }, "methods": [] } }] })

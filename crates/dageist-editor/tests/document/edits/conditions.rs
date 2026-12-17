@@ -1,7 +1,7 @@
 //! Making groups of a condition's tests, taking them apart and changing what a group is, and
 //! adding the further cases of a `when` and taking them away.
 
-use crate::support::{call, col_call, expression_from, field_then, integer_literal, many, step};
+use crate::support::{call, col_call, col_then, expression_from, integer_literal, many, step};
 use dageist_editor::document::EditProblem;
 use dageist_engine_contract::Segment;
 use serde_json::{Value as Json, json};
@@ -26,13 +26,15 @@ fn predicates() -> dageist_engine_contract::Location {
 }
 
 /// The `Location` of the `at`th test of the filter.
-fn test_at(at: usize) -> dageist_engine_contract::Location {
+fn predicate_at(at: usize) -> dageist_engine_contract::Location {
     inside(0, "kept", vec![parameter("predicates"), Segment::Item(at)])
 }
 
 /// The `Location` of the conditions of the group that is the `at`th test of the filter.
 fn conditions_at(at: usize) -> dageist_engine_contract::Location {
-    test_at(at).then(Segment::Root).then(parameter("exprs"))
+    predicate_at(at)
+        .then(Segment::Root)
+        .then(parameter("exprs"))
 }
 
 /// A test of the field `name` that compares it with `number`.
@@ -93,7 +95,7 @@ fn a_group_is_put_into_a_group_to_make_a_nested_one_and_a_test_into_the_nested_g
         )])],
     );
     let deeper = nested
-        .insert_test(
+        .insert_predicate(
             &conditions_at(0)
                 .then(Segment::Item(1))
                 .then(Segment::Root)
@@ -111,7 +113,7 @@ fn a_group_is_put_into_a_group_to_make_a_nested_one_and_a_test_into_the_nested_g
 }
 
 #[test]
-fn a_group_is_put_into_the_tests_of_a_when() {
+fn a_group_is_put_into_the_predicates_of_a_when() {
     let when = expression_from(
         call(
             "polars.when",
@@ -160,7 +162,7 @@ fn the_tests_of_a_list_are_made_the_tests_of_one_group_and_taken_out_of_it_again
     let document = read(vec![filter(tests.clone())]);
     let grouped = document.group_items(&predicates(), ANY).expect("grouped");
     assert_steps(&grouped, vec![filter(vec![group(ANY, tests.clone())])]);
-    let apart = grouped.ungroup_item(&test_at(0)).expect("apart");
+    let apart = grouped.ungroup_item(&predicate_at(0)).expect("apart");
     assert_steps(&apart, vec![filter(tests)]);
 }
 
@@ -171,7 +173,7 @@ fn a_group_taken_apart_leaves_the_tests_around_it_where_they_are() {
         group(ALL, vec![greater("b", 2), greater("c", 3)]),
         greater("d", 4),
     ])]);
-    let apart = document.ungroup_item(&test_at(1)).expect("apart");
+    let apart = document.ungroup_item(&predicate_at(1)).expect("apart");
     assert_steps(
         &apart,
         vec![filter(vec![
@@ -187,9 +189,9 @@ fn a_group_taken_apart_leaves_the_tests_around_it_where_they_are() {
 fn a_group_is_made_a_group_of_the_other_function_with_the_tests_it_held() {
     let tests = vec![greater("a", 1), greater("b", 2)];
     let document = read(vec![filter(vec![group(ANY, tests.clone())])]);
-    let all = document.swap_group(&test_at(0), ALL).expect("swapped");
+    let all = document.swap_group(&predicate_at(0), ALL).expect("swapped");
     assert_steps(&all, vec![filter(vec![group(ALL, tests.clone())])]);
-    let back = all.swap_group(&test_at(0), ANY).expect("swapped");
+    let back = all.swap_group(&predicate_at(0), ANY).expect("swapped");
     assert_steps(&back, vec![filter(vec![group(ANY, tests)])]);
 }
 
@@ -213,7 +215,7 @@ fn a_function_that_makes_no_group_is_refused_for_every_edit_that_makes_one() {
         document.group_items(&predicates(), "polars.max_horizontal"),
     ));
     wrong(refused(
-        document.swap_group(&test_at(0), "polars.max_horizontal"),
+        document.swap_group(&predicate_at(0), "polars.max_horizontal"),
     ));
     let unknown = refused(document.insert_group(&predicates(), 0, "polars.nothing"));
     assert!(matches!(unknown.problem(), EditProblem::UnknownEntry(_)));
@@ -229,25 +231,25 @@ fn what_is_no_group_cannot_be_taken_apart_or_made_another_group() {
             vec![call("Expr.not_", json!({}))],
         ),
     ])]);
-    let comparison = refused(document.ungroup_item(&test_at(0)));
+    let comparison = refused(document.ungroup_item(&predicate_at(0)));
     assert!(matches!(
         comparison.problem(),
         EditProblem::NotAGroup {
             entry: Some("polars.col")
         }
     ));
-    assert_eq!(comparison.location(), &test_at(0));
-    let hole = refused(document.ungroup_item(&test_at(1)));
+    assert_eq!(comparison.location(), &predicate_at(0));
+    let hole = refused(document.ungroup_item(&predicate_at(1)));
     assert!(matches!(
         hole.problem(),
         EditProblem::NotAGroup { entry: None }
     ));
-    let negated = refused(document.swap_group(&test_at(2), ALL));
+    let negated = refused(document.swap_group(&predicate_at(2), ALL));
     assert!(matches!(
         negated.problem(),
         EditProblem::NotAGroup { entry: Some(ANY) }
     ));
-    let past = refused(document.ungroup_item(&test_at(5)));
+    let past = refused(document.ungroup_item(&predicate_at(5)));
     assert!(matches!(past.problem(), EditProblem::Nothing));
 }
 
@@ -257,7 +259,7 @@ fn only_a_list_with_a_test_is_grouped_and_only_an_item_is_taken_apart() {
     let nothing = refused(empty.group_items(&predicates(), ANY));
     assert!(matches!(nothing.problem(), EditProblem::Nothing));
     let document = read(vec![filter(vec![greater("a", 1)])]);
-    let item = refused(document.group_items(&test_at(0), ANY));
+    let item = refused(document.group_items(&predicate_at(0), ANY));
     assert!(matches!(item.problem(), EditProblem::WrongLocation { .. }));
     let list = refused(document.ungroup_item(&predicates()));
     assert!(matches!(list.problem(), EditProblem::WrongLocation { .. }));
@@ -405,7 +407,7 @@ fn a_case_that_is_not_there_and_an_expression_that_is_no_condition_are_refused()
         past.problem(),
         EditProblem::OutOfRange { index: 1, len: 0 }
     ));
-    let plain = read(vec![select(field_then("a", vec![]))]);
+    let plain = read(vec![select(col_then("a", vec![]))]);
     let error = refused(plain.insert_case(&expression(), 0));
     assert!(matches!(
         error.problem(),

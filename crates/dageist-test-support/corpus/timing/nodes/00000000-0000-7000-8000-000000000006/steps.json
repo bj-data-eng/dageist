@@ -7,7 +7,7 @@
         "entry": "LazyFrame.sort",
         "arguments": {
           "by": {
-            "many": [
+            "list": [
               {
                 "expression": {
                   "root": {
@@ -77,7 +77,7 @@
                         "entry": "Expr.over",
                         "arguments": {
                           "partition_by": {
-                            "many": [
+                            "list": [
                               {
                                 "expression": {
                                   "root": {
@@ -154,7 +154,7 @@
                         "entry": "Expr.over",
                         "arguments": {
                           "partition_by": {
-                            "many": [
+                            "list": [
                               {
                                 "expression": {
                                   "root": {
@@ -334,7 +334,7 @@
                       "entry": "polars.when",
                       "arguments": {
                         "predicates": {
-                          "many": [
+                          "list": [
                             {
                               "expression": {
                                 "root": {
@@ -420,7 +420,7 @@
                         "entry": "Expr.over",
                         "arguments": {
                           "partition_by": {
-                            "many": [
+                            "list": [
                               {
                                 "expression": {
                                   "root": {
@@ -458,7 +458,7 @@
             "table": "step_sla"
           },
           "left_on": {
-            "many": [
+            "list": [
               {
                 "expression": {
                   "root": {
@@ -477,7 +477,7 @@
             ]
           },
           "right_on": {
-            "many": [
+            "list": [
               {
                 "expression": {
                   "root": {
@@ -523,7 +523,7 @@
                       "entry": "polars.when",
                       "arguments": {
                         "predicates": {
-                          "many": [
+                          "list": [
                             {
                               "expression": {
                                 "root": {
@@ -629,7 +629,7 @@
                       "entry": "polars.when",
                       "arguments": {
                         "predicates": {
-                          "many": [
+                          "list": [
                             {
                               "expression": {
                                 "root": {
@@ -695,7 +695,7 @@
                                 "entry": "polars.when",
                                 "arguments": {
                                   "predicates": {
-                                    "many": [
+                                    "list": [
                                       {
                                         "expression": {
                                           "root": {

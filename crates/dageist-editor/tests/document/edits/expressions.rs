@@ -2,8 +2,8 @@
 //! them away, moving them and swapping them.
 
 use crate::support::{
-    call, col_call, expression_from, field, field_then, fixture_engine, integer_literal, many,
-    step, string_literal,
+    call, col_call, col_then, expression_from, field, fixture_engine, integer_literal, many, step,
+    string_literal,
 };
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
 use dageist_editor::allowed::{After, InsertionPoint};
@@ -44,7 +44,7 @@ fn after_integers() -> InsertionPoint {
     )
 }
 
-fn started_test() -> Json {
+fn started_predicate() -> Json {
     expression_from(
         json!({ "hole": null }),
         vec![call("Expr.eq", json!({ "other": hole() }))],
@@ -56,7 +56,7 @@ fn started_condition() -> (Json, Vec<Json>) {
     (
         call(
             "polars.when",
-            json!({ "predicates": many(vec![started_test()]) }),
+            json!({ "predicates": many(vec![started_predicate()]) }),
         ),
         vec![
             call("When.then", json!({ "statement": hole() })),
@@ -67,7 +67,7 @@ fn started_condition() -> (Json, Vec<Json>) {
 
 #[test]
 fn the_first_call_of_an_expression_is_changed_and_its_methods_stay() {
-    let document = read(vec![select(field_then(
+    let document = read(vec![select(col_then(
         "a",
         vec![call("Expr.abs", json!({}))],
     ))]);
@@ -76,7 +76,7 @@ fn the_first_call_of_an_expression_is_changed_and_its_methods_stay() {
         .expect("set");
     assert_steps(
         &edited,
-        vec![select(field_then("b", vec![call("Expr.abs", json!({}))]))],
+        vec![select(col_then("b", vec![call("Expr.abs", json!({}))]))],
     );
     let input = document
         .set_root(&item(), Root::Input("holidays".to_owned()))
@@ -164,7 +164,7 @@ fn a_method_added_where_the_tables_allow_polars_default_is_given_it() {
     // Polars shifts by one row unless it is asked otherwise.
     assert_steps(
         &edited,
-        vec![select(field_then(
+        vec![select(col_then(
             "a",
             vec![call("Expr.shift", json!({ "n": integer_literal(1) }))],
         ))],
@@ -180,7 +180,7 @@ fn a_method_added_where_no_context_is_known_has_a_hole_for_its_argument() {
         .expect("added");
     assert_steps(
         &edited,
-        vec![select(field_then(
+        vec![select(col_then(
             "a",
             vec![call("Expr.shift", json!({ "n": hole() }))],
         ))],
@@ -196,7 +196,7 @@ fn a_method_that_takes_no_argument_is_added_with_none() {
         .expect("added");
     assert_steps(
         &edited,
-        vec![select(field_then("a", vec![call("Expr.abs", json!({}))]))],
+        vec![select(col_then("a", vec![call("Expr.abs", json!({}))]))],
     );
 }
 
@@ -210,7 +210,7 @@ fn a_method_whose_argument_may_be_left_to_polars_is_added_without_it() {
     // Left out, it trims whitespace.
     assert_steps(
         &edited,
-        vec![select(field_then(
+        vec![select(col_then(
             "a",
             vec![call("Expr.str.strip_chars", json!({}))],
         ))],
@@ -228,7 +228,7 @@ fn what_a_method_must_be_given_besides_its_argument_is_added_as_a_hole_or_is_lef
     // expression.
     assert_steps(
         &edited,
-        vec![select(field_then(
+        vec![select(col_then(
             "a",
             vec![call("Expr.str.replace", json!({ "value": hole() }))],
         ))],
@@ -239,7 +239,7 @@ fn what_a_method_must_be_given_besides_its_argument_is_added_as_a_hole_or_is_lef
 fn a_method_is_put_in_the_middle_of_an_expression() {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(fixture_engine(), &request);
-    let document = read(vec![select(field_then(
+    let document = read(vec![select(col_then(
         "a",
         vec![call("Expr.abs", json!({})), call("Expr.is_null", json!({}))],
     ))]);
@@ -248,7 +248,7 @@ fn a_method_is_put_in_the_middle_of_an_expression() {
         .expect("added");
     assert_steps(
         &edited,
-        vec![select(field_then(
+        vec![select(col_then(
             "a",
             vec![
                 call("Expr.abs", json!({})),
@@ -267,7 +267,7 @@ fn swapping_a_comparison_keeps_what_it_compares_with() {
         step(
             "calc",
             "LazyFrame.filter",
-            json!({ "predicates": many(vec![field_then("a", vec![call(entry, json!({ "other": other }))])]) }),
+            json!({ "predicates": many(vec![col_then("a", vec![call(entry, json!({ "other": other }))])]) }),
         )
     };
     let location = inside(
@@ -304,7 +304,7 @@ fn swapping_a_method_keeps_the_options_the_new_method_has_too() {
         for (name, value) in extra.as_object().expect("an object") {
             arguments[name] = value.clone();
         }
-        select(field_then("a", vec![call(entry, arguments)]))
+        select(col_then("a", vec![call(entry, arguments)]))
     };
     let document = read(vec![replacing(
         "Expr.str.replace",
@@ -319,7 +319,7 @@ fn swapping_a_method_keeps_the_options_the_new_method_has_too() {
 
 #[test]
 fn a_method_is_taken_away_and_moved() {
-    let document = read(vec![select(field_then(
+    let document = read(vec![select(col_then(
         "a",
         vec![
             call("Expr.abs", json!({})),
@@ -330,7 +330,7 @@ fn a_method_is_taken_away_and_moved() {
     let removed = document.remove_method(&method(1)).expect("removed");
     assert_steps(
         &removed,
-        vec![select(field_then(
+        vec![select(col_then(
             "a",
             vec![
                 call("Expr.abs", json!({})),
@@ -341,7 +341,7 @@ fn a_method_is_taken_away_and_moved() {
     let moved = document.move_method(&method(2), 0).expect("moved");
     assert_steps(
         &moved,
-        vec![select(field_then(
+        vec![select(col_then(
             "a",
             vec![
                 call("Expr.shift", json!({ "n": integer_literal(2) })),
@@ -404,7 +404,7 @@ fn the_column_a_test_reads_is_the_first_call_of_its_expression() {
     let document = read(vec![step(
         "calc",
         "LazyFrame.filter",
-        json!({ "predicates": many(vec![started_test()]) }),
+        json!({ "predicates": many(vec![started_predicate()]) }),
     )]);
     let edited = document
         .set_root(
@@ -429,7 +429,7 @@ fn the_column_a_test_reads_is_the_first_call_of_its_expression() {
 fn swapping_a_method_carries_the_argument_into_the_shape_the_new_method_holds() {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(fixture_engine(), &request);
-    let shifted = read(vec![select(field_then(
+    let shifted = read(vec![select(col_then(
         "a",
         vec![call("Expr.shift", json!({ "n": integer_literal(2) }))],
     ))]);
@@ -439,7 +439,7 @@ fn swapping_a_method_carries_the_argument_into_the_shape_the_new_method_holds() 
         .expect("swapped");
     assert_steps(
         &over,
-        vec![select(field_then(
+        vec![select(col_then(
             "a",
             vec![call(
                 "Expr.over",
@@ -453,7 +453,7 @@ fn swapping_a_method_carries_the_argument_into_the_shape_the_new_method_holds() 
         .expect("swapped");
     assert_steps(
         &back,
-        vec![select(field_then(
+        vec![select(col_then(
             "a",
             vec![call("Expr.shift", json!({ "n": integer_literal(2) }))],
         ))],
@@ -476,7 +476,7 @@ fn the_first_call_that_reads_a_column_is_the_first_call_of_the_expression_that_r
 fn swapping_a_method_in_the_context_the_tables_say_gives_the_new_method_polars_default() {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(fixture_engine(), &request);
-    let document = read(vec![select(field_then(
+    let document = read(vec![select(col_then(
         "a",
         vec![call("Expr.abs", json!({}))],
     ))]);
@@ -487,7 +487,7 @@ fn swapping_a_method_in_the_context_the_tables_say_gives_the_new_method_polars_d
         .expect("swapped");
     assert_steps(
         &edited,
-        vec![select(field_then(
+        vec![select(col_then(
             "a",
             vec![call("Expr.shift", json!({ "n": integer_literal(1) }))],
         ))],
@@ -498,7 +498,7 @@ fn swapping_a_method_in_the_context_the_tables_say_gives_the_new_method_polars_d
         .expect("swapped");
     assert_steps(
         &unknown,
-        vec![select(field_then(
+        vec![select(col_then(
             "a",
             vec![call("Expr.shift", json!({ "n": hole() }))],
         ))],
@@ -512,7 +512,7 @@ fn root() -> dageist_engine_contract::Location {
 
 #[test]
 fn wrapping_an_expression_makes_it_the_first_value_and_the_methods_after_it_follow() {
-    let document = read(vec![select(field_then(
+    let document = read(vec![select(col_then(
         "a",
         vec![
             call("Expr.abs", json!({})),
@@ -530,7 +530,7 @@ fn wrapping_an_expression_makes_it_the_first_value_and_the_methods_after_it_foll
         vec![select(expression_from(
             call(
                 "polars.coalesce",
-                json!({ "exprs": field_then(
+                json!({ "exprs": col_then(
                     "a",
                     vec![call("Expr.abs", json!({})), call("Expr.is_null", json!({}))],
                 ) }),
@@ -542,7 +542,7 @@ fn wrapping_an_expression_makes_it_the_first_value_and_the_methods_after_it_foll
 
 #[test]
 fn wrapping_the_first_call_makes_the_first_call_alone_the_first_value() {
-    let document = read(vec![select(field_then(
+    let document = read(vec![select(col_then(
         "a",
         vec![call("Expr.abs", json!({}))],
     ))]);
@@ -560,7 +560,7 @@ fn wrapping_the_first_call_makes_the_first_call_alone_the_first_value() {
 
 #[test]
 fn wrapping_an_expression_in_a_function_that_takes_only_a_list_makes_it_the_one_item_of_the_list() {
-    let document = read(vec![select(field_then(
+    let document = read(vec![select(col_then(
         "a",
         vec![call("Expr.is_null", json!({}))],
     ))]);
@@ -572,7 +572,7 @@ fn wrapping_an_expression_in_a_function_that_takes_only_a_list_makes_it_the_one_
         vec![select(expression_from(
             call(
                 "polars.all_horizontal",
-                json!({ "exprs": many(vec![field_then(
+                json!({ "exprs": many(vec![col_then(
                     "a",
                     vec![call("Expr.is_null", json!({}))],
                 )]) }),
@@ -584,7 +584,7 @@ fn wrapping_an_expression_in_a_function_that_takes_only_a_list_makes_it_the_one_
 
 #[test]
 fn wrapping_an_expression_in_a_function_of_named_parts_puts_it_in_the_first_and_leaves_holes() {
-    let document = read(vec![select(field_then(
+    let document = read(vec![select(col_then(
         "a",
         vec![call("Expr.abs", json!({}))],
     ))]);
@@ -597,7 +597,7 @@ fn wrapping_an_expression_in_a_function_of_named_parts_puts_it_in_the_first_and_
             call(
                 "polars.date",
                 json!({
-                    "year": field_then("a", vec![call("Expr.abs", json!({}))]),
+                    "year": col_then("a", vec![call("Expr.abs", json!({}))]),
                     "month": hole(),
                     "day": hole(),
                 }),
@@ -615,7 +615,7 @@ fn wrapping_an_expression_in_a_function_of_named_parts_puts_it_in_the_first_and_
         vec![select(expression_from(
             call(
                 "polars.from_epoch",
-                json!({ "column": field_then("a", vec![call("Expr.abs", json!({}))]) }),
+                json!({ "column": col_then("a", vec![call("Expr.abs", json!({}))]) }),
             ),
             vec![],
         ))],
@@ -624,7 +624,7 @@ fn wrapping_an_expression_in_a_function_of_named_parts_puts_it_in_the_first_and_
 
 #[test]
 fn wrapping_an_expression_in_when_makes_it_the_test_and_leaves_then_and_otherwise_to_pick() {
-    let document = read(vec![select(field_then(
+    let document = read(vec![select(col_then(
         "a",
         vec![
             call("Expr.is_null", json!({})),
@@ -639,7 +639,7 @@ fn wrapping_an_expression_in_when_makes_it_the_test_and_leaves_then_and_otherwis
         vec![select(expression_from(
             call(
                 "polars.when",
-                json!({ "predicates": many(vec![field_then(
+                json!({ "predicates": many(vec![col_then(
                     "a",
                     vec![call("Expr.is_null", json!({}))],
                 )]) }),
@@ -655,7 +655,7 @@ fn wrapping_an_expression_in_when_makes_it_the_test_and_leaves_then_and_otherwis
 
 #[test]
 fn an_expression_inside_a_part_is_wrapped_and_the_wrapped_expression_wraps_again() {
-    let inner = field_then("a", vec![call("Expr.abs", json!({}))]);
+    let inner = col_then("a", vec![call("Expr.abs", json!({}))]);
     let document = read(vec![select(expression_from(
         call("polars.coalesce", json!({ "exprs": inner })),
         vec![],
@@ -668,7 +668,7 @@ fn an_expression_inside_a_part_is_wrapped_and_the_wrapped_expression_wraps_again
     let epoch = expression_from(
         call(
             "polars.from_epoch",
-            json!({ "column": field_then("a", vec![call("Expr.abs", json!({}))]) }),
+            json!({ "column": col_then("a", vec![call("Expr.abs", json!({}))]) }),
         ),
         vec![],
     );
@@ -700,7 +700,7 @@ fn an_expression_inside_a_part_is_wrapped_and_the_wrapped_expression_wraps_again
 
 #[test]
 fn a_function_that_takes_no_expression_cannot_wrap_an_expression() {
-    let document = read(vec![select(field_then(
+    let document = read(vec![select(col_then(
         "a",
         vec![call("Expr.abs", json!({}))],
     ))]);
@@ -732,7 +732,7 @@ fn a_method_is_no_function_to_wrap_an_expression_in() {
 
 #[test]
 fn only_a_method_or_a_first_call_is_wrapped_and_a_method_that_is_not_there_is_no_part() {
-    let document = read(vec![select(field_then(
+    let document = read(vec![select(col_then(
         "a",
         vec![call("Expr.abs", json!({}))],
     ))]);

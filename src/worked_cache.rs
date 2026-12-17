@@ -609,7 +609,7 @@ fn cacheable_value(value: &Value, depth: usize) -> bool {
         Value::Pairs(pairs) => pairs
             .iter()
             .all(|(key, value)| cacheable_value(key, depth) && cacheable_value(value, depth)),
-        Value::Many(values) => values.iter().all(|value| cacheable_value(value, depth)),
+        Value::List(values) => values.iter().all(|value| cacheable_value(value, depth)),
         Value::Float(_) | Value::Path(_) => false,
         _ => true,
     }

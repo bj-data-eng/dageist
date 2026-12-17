@@ -26,7 +26,7 @@ fn expressions_in<'a>(
                 expressions_of_call(method, &under(Segment::Method(index)), found);
             }
         }
-        Value::Many(items) => {
+        Value::List(items) => {
             for (index, item) in items.iter().enumerate() {
                 expressions_in(item, &under(Segment::Item(index)), found);
             }
@@ -102,7 +102,7 @@ fn each_expression_of_the_timing_corpus_is_written_as_its_document_writes_it() {
 fn a_column_is_written_as_pl_col_of_its_name() {
     let document = Document::read(timing_steps(), TimeZonePolicy::Validate).expect("the steps");
     let sort = &document.steps()[0];
-    let Some(Value::Many(by)) = sort.call().arguments().first().map(|given| given.value()) else {
+    let Some(Value::List(by)) = sort.call().arguments().first().map(|given| given.value()) else {
         panic!("the corpus sorts by a list");
     };
     let Value::Expression(first) = &by[0] else {

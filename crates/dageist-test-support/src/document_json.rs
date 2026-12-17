@@ -23,7 +23,7 @@ pub fn field(name: &str) -> Value {
 }
 
 /// The expression argument `polars.col(name)` followed by `methods`.
-pub fn field_then(name: &str, then: Vec<Value>) -> Value {
+pub fn col_then(name: &str, then: Vec<Value>) -> Value {
     expression_from(col_call(name), then)
 }
 
@@ -47,7 +47,7 @@ pub fn integer_literal(number: i64) -> Value {
 
 /// A list argument.
 pub fn many(items: Vec<Value>) -> Value {
-    json!({ "many": items })
+    json!({ "list": items })
 }
 
 /// The `**named_exprs` argument of a step: each name with its expression.

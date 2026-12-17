@@ -11,8 +11,8 @@ import type {
   DocumentStepView,
   DocumentView,
   EditAnswerView,
-  GivenView,
-  PairsEntryView,
+  NamedArgumentView,
+  ArgumentPairView,
   ProblemView,
   RootView,
   ThingView,
@@ -44,10 +44,10 @@ function readArgument(value: unknown, path: string): ArgumentView {
 
 const readCall: Decode<CallView> = readRecord(['entry', 'arguments'], (fields, path) => ({
   entry: readField(fields, path, 'entry', readString),
-  arguments: readField(fields, path, 'arguments', readList(readGiven)),
+  arguments: readField(fields, path, 'arguments', readList(readNamedArgument)),
 }));
 
-function readGiven(value: unknown, path: string): GivenView {
+function readNamedArgument(value: unknown, path: string): NamedArgumentView {
   return readRecord(['parameter', 'value'], (fields, at) => ({
     parameter: readField(fields, at, 'parameter', readString),
     value: readField(fields, at, 'value', readArgument),
@@ -66,7 +66,7 @@ const readRoot: Decode<RootView> = readTagged<RootView>('kind', {
   hole: { fields: [], read: () => ({ kind: 'hole' }) },
 });
 
-const readPairsEntry: Decode<PairsEntryView> = readRecord(['key', 'value'], (fields, path) => ({
+const readPairsEntry: Decode<ArgumentPairView> = readRecord(['key', 'value'], (fields, path) => ({
   key: readField(fields, path, 'key', readArgument),
   value: readField(fields, path, 'value', readArgument),
 }));
@@ -171,16 +171,16 @@ function readArgumentTagged(): Decode<ArgumentView> {
       read: (fields, path) => ({ kind: 'path', text: readField(fields, path, 'text', readString) }),
     },
     pairs: {
-      fields: ['entries'],
+      fields: ['pairs'],
       read: (fields, path) => ({
         kind: 'pairs',
-        entries: readField(fields, path, 'entries', readList(readPairsEntry)),
+        pairs: readField(fields, path, 'pairs', readList(readPairsEntry)),
       }),
     },
-    many: {
+    list: {
       fields: ['items'],
       read: (fields, path) => ({
-        kind: 'many',
+        kind: 'list',
         items: readField(fields, path, 'items', readList(readArgument)),
       }),
     },

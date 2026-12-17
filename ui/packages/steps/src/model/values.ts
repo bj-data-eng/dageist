@@ -103,7 +103,7 @@ export function shownOf(argument: ArgumentView | undefined): Shown | null {
       return argument.value === null
         ? null
         : { isString: false, shown: argument.value ? BOOLEAN_WORDS.true : BOOLEAN_WORDS.false };
-    case 'many': {
+    case 'list': {
       const line = listLine(argument.items);
       return line === null ? null : { isString: false, shown: line };
     }

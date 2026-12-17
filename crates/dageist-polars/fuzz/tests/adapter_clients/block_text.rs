@@ -25,7 +25,7 @@ fn preview_of(frame: &DataFrame) -> Vec<(String, Vec<Option<String>>)> {
         })
         .collect();
     let text = format!(
-        r#"{{"version":1,"steps":[{{"id":"all","call":{{"entry":"LazyFrame.select","arguments":{{"exprs":{{"many":[{}]}}}}}}}}]}}"#,
+        r#"{{"version":1,"steps":[{{"id":"all","call":{{"entry":"LazyFrame.select","arguments":{{"exprs":{{"list":[{}]}}}}}}}}]}}"#,
         fields.join(",")
     );
     let preview = Document::read(&text, TimeZonePolicy::Validate)

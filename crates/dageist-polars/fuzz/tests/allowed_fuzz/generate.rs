@@ -843,7 +843,7 @@ impl Focus {
                         .iter()
                         .any(|method| self.is_in_call(method))
             }
-            Value::Many(items) => items.iter().any(|item| self.is_in_value(item)),
+            Value::List(items) => items.iter().any(|item| self.is_in_value(item)),
             Value::Pairs(pairs) => pairs
                 .iter()
                 .any(|(key, value)| self.is_in_value(key) || self.is_in_value(value)),
@@ -1000,9 +1000,9 @@ impl Gen<'_> {
             Goal::Anything
         };
         let first = self.expression_from(&mut slots, 0, goal);
-        let as_list = |expression: Expression| Value::Many(vec![Value::Expression(expression)]);
+        let as_list = |expression: Expression| Value::List(vec![Value::Expression(expression)]);
         let many = |expressions: Vec<Expression>| {
-            Value::Many(expressions.into_iter().map(Value::Expression).collect())
+            Value::List(expressions.into_iter().map(Value::Expression).collect())
         };
         let (held, others) = match host {
             Host::JoinLeft | Host::JoinRight | Host::JoinOn => {
@@ -1080,7 +1080,7 @@ impl Gen<'_> {
     /// `agg` that holds no expression where the expressions are not the aggregates.
     fn grouped_document(&mut self, host: Host, held: Vec<Expression>) -> Document {
         let many = |expressions: Vec<Expression>| {
-            Value::Many(expressions.into_iter().map(Value::Expression).collect())
+            Value::List(expressions.into_iter().map(Value::Expression).collect())
         };
         let key = |name: &str| {
             checked_expression(Root::Call(column(name)), Vec::new()).expect("a column")
@@ -1127,7 +1127,7 @@ impl Gen<'_> {
             let second = self.draw.pick(&columns);
             keys.push(key(second));
         }
-        let mut given: Vec<(&str, Value)> = vec![("by", Value::Many(keys))];
+        let mut given: Vec<(&str, Value)> = vec![("by", Value::List(keys))];
         given.extend(self.options(entry(Host::GroupKey.step())));
         let shortcuts = [
             "LazyGroupBy.len",
@@ -1280,7 +1280,7 @@ impl Gen<'_> {
                 if self.draw.chance(60) {
                     let names = self.names(false);
                     let keys = names.iter().map(|name| column_of(name)).collect();
-                    given.push(("subset", Value::Many(keys)));
+                    given.push(("subset", Value::List(keys)));
                 }
             }
             Plain::Cast => {
@@ -1339,7 +1339,7 @@ impl Gen<'_> {
                 let indices = (0..count)
                     .map(|_| Value::Integer(self.draw.pick(&[0_i64, 1, 2, -1, -2, 7])))
                     .collect();
-                given.push(("indices", Value::Many(indices)));
+                given.push(("indices", Value::List(indices)));
                 given.push(("null_on_oob", Value::Boolean(Some(true))));
             }
             Plain::GatherEvery => {
@@ -1372,7 +1372,7 @@ impl Gen<'_> {
                     let names = self.names(!strict);
                     columns.push(Value::Columns(names));
                 }
-                given.push(("columns", Value::Many(columns)));
+                given.push(("columns", Value::List(columns)));
             }
             Plain::DropNulls | Plain::DropNans => {
                 if self.draw.chance(65) {
@@ -2547,7 +2547,7 @@ impl Gen<'_> {
             ));
             let built = this.expression_from(slots, depth + 1, Goal::Boolean);
             slots.pop();
-            Value::Many(vec![Value::Expression(built.expression)])
+            Value::List(vec![Value::Expression(built.expression)])
         };
         // The tables measured a condition whose values are the same
         // expression, so the values here are of one class: a copy of the first,
@@ -3004,7 +3004,7 @@ impl Gen<'_> {
                 dtypes.push((name.to_owned(), item.class));
             }
             let value = if many {
-                Value::Many(
+                Value::List(
                     built
                         .into_iter()
                         .map(|item| Value::Expression(item.expression))
@@ -3092,7 +3092,7 @@ impl Gen<'_> {
                 };
                 given.push((
                     "order_by",
-                    Value::Many(vec![Value::Expression(
+                    Value::List(vec![Value::Expression(
                         checked_expression(Root::Call(key), Vec::new()).expect("a start"),
                     )]),
                 ));
@@ -3589,7 +3589,7 @@ impl Gen<'_> {
                 }
                 vec![(
                     "names",
-                    Value::Many(names.into_iter().map(Value::Field).collect()),
+                    Value::List(names.into_iter().map(Value::Field).collect()),
                 )]
             }
             "Expr.struct.rename_fields" => {
@@ -3609,7 +3609,7 @@ impl Gen<'_> {
                 let names = self.field_names(count, fields, 14);
                 vec![(
                     "names",
-                    Value::Many(names.into_iter().map(Value::String).collect()),
+                    Value::List(names.into_iter().map(Value::String).collect()),
                 )]
             }
             "Expr.value_counts" if self.draw.chance(45) => {
@@ -3628,7 +3628,7 @@ impl Gen<'_> {
                 let names = self.field_names(count, None, 0);
                 vec![(
                     "fields",
-                    Value::Many(names.into_iter().map(Value::String).collect()),
+                    Value::List(names.into_iter().map(Value::String).collect()),
                 )]
             }
             "Expr.arr.to_struct" if self.draw.chance(55) => {
@@ -3639,7 +3639,7 @@ impl Gen<'_> {
                 let names = self.field_names(count, None, 0);
                 vec![(
                     "fields",
-                    Value::Many(names.into_iter().map(Value::String).collect()),
+                    Value::List(names.into_iter().map(Value::String).collect()),
                 )]
             }
             _ => Vec::new(),
@@ -3765,7 +3765,7 @@ fn names_of(call: &Call) -> Vec<(&'static str, &str)> {
             continue;
         };
         let items: Vec<&Value> = match value {
-            Value::Many(items) => items.iter().collect(),
+            Value::List(items) => items.iter().collect(),
             one => vec![one],
         };
         for item in items {
@@ -5103,7 +5103,7 @@ mod tests {
 
     /// The strings of the list a call is given for `parameter`, whatever the value type of each.
     fn listed(arguments: &serde_json::Value, parameter: &str) -> Option<Vec<String>> {
-        let items = arguments.get(parameter)?["many"].as_array()?;
+        let items = arguments.get(parameter)?["list"].as_array()?;
         Some(
             items
                 .iter()
@@ -5380,7 +5380,7 @@ mod tests {
                 made += 1;
                 let written = arguments.to_string();
                 several += usize::from(
-                    arguments["exprs"]["many"]
+                    arguments["exprs"]["list"]
                         .as_array()
                         .is_some_and(|items| items.len() >= 2),
                 );
@@ -5435,8 +5435,8 @@ mod tests {
                 continue;
             }
             match step.argument("predicates") {
-                Some(Value::Many(items)) if items.len() >= 2 => several += 1,
-                Some(Value::Many(_)) => alone += 1,
+                Some(Value::List(items)) if items.len() >= 2 => several += 1,
+                Some(Value::List(_)) => alone += 1,
                 _ => {}
             }
         }

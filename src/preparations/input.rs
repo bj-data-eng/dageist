@@ -217,7 +217,7 @@ fn supports(document: &Document) -> bool {
             }
             "LazyFrame.sort" => {
                 call.arguments().len() == 1
-                    && matches!(call.argument("by"), Some(Value::Many(keys))
+                    && matches!(call.argument("by"), Some(Value::List(keys))
                         if !keys.is_empty() && keys.iter().all(simple_column))
             }
             _ => false,

@@ -21,7 +21,7 @@ const dtype = (name: string): ArgumentView => ({ kind: 'dtype', name });
 const column = (name: string): ArgumentView => ({ kind: 'columns', names: [name] });
 const pairs = (...entries: Array<[string, string]>): ArgumentView => ({
   kind: 'pairs',
-  entries: entries.map(([name, held]) => ({ key: column(name), value: dtype(held) })),
+  pairs: entries.map(([name, held]) => ({ key: column(name), value: dtype(held) })),
 });
 
 describe('which parameters take both forms', () => {
@@ -37,7 +37,7 @@ describe('which form a document holds', () => {
   it('is one dtype where the argument is a dtype, and pairs for pairs or for no argument', () => {
     expect(formOf(dtype('Float64'))).toBe('one');
     expect(formOf(pairs(['amount', 'Float64']))).toBe('pairs');
-    expect(formOf({ kind: 'pairs', entries: [] })).toBe('pairs');
+    expect(formOf({ kind: 'pairs', pairs: [] })).toBe('pairs');
     expect(formOf(undefined)).toBe('pairs');
   });
 
@@ -68,7 +68,7 @@ describe('what turns one form into the other', () => {
 
   it('makes one dtype for every column of String when no entry holds one, wherever the engine lists it', () => {
     const first = ['Boolean', 'Int64', 'String'];
-    expect(formChoices({ kind: 'pairs', entries: [] }, first)[0]?.request).toEqual({
+    expect(formChoices({ kind: 'pairs', pairs: [] }, first)[0]?.request).toEqual({
       kind: 'dtype',
       name: 'String',
     });
@@ -92,6 +92,6 @@ describe('what turns one form into the other', () => {
   it('makes pairs from one dtype with no entries, and holds the dtype as the form now', () => {
     const [toOne, toPairs] = formChoices(dtype('Float64'), listed);
     expect(toOne).toMatchObject({ held: true, request: { kind: 'dtype', name: 'Float64' } });
-    expect(toPairs).toMatchObject({ held: false, request: { kind: 'pairs', entries: [] } });
+    expect(toPairs).toMatchObject({ held: false, request: { kind: 'pairs', pairs: [] } });
   });
 });

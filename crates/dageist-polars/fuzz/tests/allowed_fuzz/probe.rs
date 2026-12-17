@@ -213,7 +213,7 @@ fn find<'a>(case: &'a Case, location: &'a Location) -> Option<Found<'a>> {
     for (at, segment) in path.iter().enumerate() {
         node = match (node, segment) {
             (Node::Call(call), Segment::Parameter(name)) => enter(call.argument(name)?),
-            (Node::Value(Value::Many(items)), Segment::Item(item)) => enter(items.get(*item)?),
+            (Node::Value(Value::List(items)), Segment::Item(item)) => enter(items.get(*item)?),
             (Node::Value(Value::Pairs(pairs)), Segment::Key(item)) => enter(&pairs.get(*item)?.0),
             (Node::Value(Value::Pairs(pairs)), Segment::Value(item)) => enter(&pairs.get(*item)?.1),
             (Node::Expression(expression), Segment::Root) => match expression.root() {
@@ -283,7 +283,7 @@ fn condition_of(predicate: Expression) -> Option<Expression> {
         "polars.when",
         vec![(
             "predicates",
-            Value::Many(vec![Value::Expression(predicate)]),
+            Value::List(vec![Value::Expression(predicate)]),
         )],
     )?;
     let then = call(
@@ -319,12 +319,12 @@ fn document_of(case: &Case, found: &Found, part: Expression, filter: bool) -> Op
     } else if filter {
         call(
             "LazyFrame.filter",
-            vec![("predicates", Value::Many(vec![Value::Expression(part)]))],
+            vec![("predicates", Value::List(vec![Value::Expression(part)]))],
         )?
     } else {
         call(
             "LazyFrame.select",
-            vec![("exprs", Value::Many(vec![Value::Expression(part)]))],
+            vec![("exprs", Value::List(vec![Value::Expression(part)]))],
         )?
     };
     Document::new(vec![Step::new(StepId::new(STEP).ok()?, step).ok()?]).ok()
@@ -715,7 +715,7 @@ fn name_written(expression: &Expression) -> Option<String> {
             _ => None,
         },
         "polars.struct" => match root.argument("exprs") {
-            Some(Value::Many(items)) => match items.first() {
+            Some(Value::List(items)) => match items.first() {
                 Some(Value::Expression(first)) => name_written(first),
                 _ => None,
             },
@@ -742,7 +742,7 @@ fn writers_of_a_name_probe(found: &Found, refused: &Refused) -> Option<Probe> {
     // Each writer stands as its first call, which gives the name it writes, without the calls that
     // go on from it and that Polars may refuse before it meets the names.
     let kept: Vec<Value> = match root.argument("exprs")? {
-        Value::Many(items) => items
+        Value::List(items) => items
             .iter()
             .filter_map(|item| match item {
                 Value::Expression(expression)
@@ -768,7 +768,7 @@ fn writers_of_a_name_probe(found: &Found, refused: &Refused) -> Option<Probe> {
     if kept.len() + named.len() < 2 {
         return None;
     }
-    let mut given = vec![("exprs", Value::Many(kept))];
+    let mut given = vec![("exprs", Value::List(kept))];
     if !named.is_empty() {
         given.push(("named_exprs", Value::Pairs(named)));
     }
@@ -1487,7 +1487,7 @@ fn call_on_columns(
                 )?;
                 Value::Expression(checked_expression(Root::Call(name), Vec::new()).ok()?)
             }
-            Value::Many(items) => Value::Many(
+            Value::List(items) => Value::List(
                 items
                     .iter()
                     .map(|item| columns_in(item, next))
@@ -1566,18 +1566,18 @@ fn join_on(case: &Case, parameter: &str, part: &Expression) -> Option<Document> 
         let value = if !KEYS.contains(&name) {
             argument.value().clone()
         } else {
-            let Value::Many(items) = argument.value() else {
+            let Value::List(items) = argument.value() else {
                 return None;
             };
             match items.as_slice() {
-                _ if name == parameter => Value::Many(vec![Value::Expression(part.clone())]),
+                _ if name == parameter => Value::List(vec![Value::Expression(part.clone())]),
                 [Value::Expression(key)] if is_bare_key(key) => argument.value().clone(),
                 [_, _, ..] => {
                     let bare = call(
                         "polars.col",
                         vec![("name", Value::Columns(vec![key_column(0)]))],
                     )?;
-                    Value::Many(vec![Value::Expression(
+                    Value::List(vec![Value::Expression(
                         checked_expression(Root::Call(bare), Vec::new()).ok()?,
                     )])
                 }
@@ -1596,10 +1596,10 @@ fn join_on(case: &Case, parameter: &str, part: &Expression) -> Option<Document> 
 fn replaced_in_value(value: &Value, path: &[Segment], with: &Expression) -> Option<Value> {
     match (value, path) {
         (Value::Expression(_), []) => Some(Value::Expression(with.clone())),
-        (Value::Many(items), [Segment::Item(at), rest @ ..]) => {
+        (Value::List(items), [Segment::Item(at), rest @ ..]) => {
             let mut items = items.clone();
             *items.get_mut(*at)? = replaced_in_value(items.get(*at)?, rest, with)?;
-            Some(Value::Many(items))
+            Some(Value::List(items))
         }
         (Value::Pairs(pairs), [Segment::Key(at), rest @ ..]) => {
             let mut pairs = pairs.clone();
@@ -1804,8 +1804,8 @@ fn step_with(case: &Case, parameter: &str, part: &Expression) -> Option<Document
     for argument in original.arguments() {
         let value = if argument.parameter() == parameter {
             match argument.value() {
-                Value::Many(items) if items.len() == 1 => {
-                    Value::Many(vec![Value::Expression(part.clone())])
+                Value::List(items) if items.len() == 1 => {
+                    Value::List(vec![Value::Expression(part.clone())])
                 }
                 _ => return None,
             }
@@ -2067,10 +2067,10 @@ fn replaced_deep_in_value(value: &Value, path: &[Segment], with: &Expression) ->
         (Value::Expression(expression), _) => {
             Some(Value::Expression(replaced_deep(expression, path, with)?))
         }
-        (Value::Many(items), [Segment::Item(at), rest @ ..]) => {
+        (Value::List(items), [Segment::Item(at), rest @ ..]) => {
             let mut items = items.clone();
             *items.get_mut(*at)? = replaced_deep_in_value(items.get(*at)?, rest, with)?;
-            Some(Value::Many(items))
+            Some(Value::List(items))
         }
         (Value::Pairs(pairs), [Segment::Key(at), rest @ ..]) => {
             let mut pairs = pairs.clone();
@@ -2781,7 +2781,7 @@ mod tests {
             .map(|id| format!("{{\"entry\":\"{id}\",\"arguments\":{{}}}}"))
             .collect();
         let text = format!(
-            "{{\"a\":\"{receiver}\",\"b\":\"Int64\",\"revision\":4}}\n{{\"version\":1,\"steps\":[{{\"id\":\"s\",\"call\":{{\"entry\":\"LazyFrame.select\",\"arguments\":{{\"exprs\":{{\"many\":[{{\"expression\":{{\"root\":{{\"entry\":\"polars.col\",\"arguments\":{{\"name\":{{\"columns\":[\"{root}\"]}}}}}},\"methods\":[{}]}}}}]}}}}}}}}]}}",
+            "{{\"a\":\"{receiver}\",\"b\":\"Int64\",\"revision\":5}}\n{{\"version\":1,\"steps\":[{{\"id\":\"s\",\"call\":{{\"entry\":\"LazyFrame.select\",\"arguments\":{{\"exprs\":{{\"list\":[{{\"expression\":{{\"root\":{{\"entry\":\"polars.col\",\"arguments\":{{\"name\":{{\"columns\":[\"{root}\"]}}}}}},\"methods\":[{}]}}}}]}}}}}}}}]}}",
             methods.join(",")
         );
         Case::decode(text.as_bytes()).expect("a case")
@@ -3145,8 +3145,8 @@ mod tests {
     }
 
     /// `k.eq(1)` of `Int64`, which Polars allows and the tables are said to refuse.
-    const A_COMPARISON_GIVEN_A_LITERAL_OF_ITS_DTYPE: &str = r#"{"a":"Date","b":"Date","revision":4}
-{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"many":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"methods":[{"entry":"Expr.eq","arguments":{"other":{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"integer":1},"dtype":{"dtype":"Int64"}}},"methods":[]}}}}]}}]}}}}]}"#;
+    const A_COMPARISON_GIVEN_A_LITERAL_OF_ITS_DTYPE: &str = r#"{"a":"Date","b":"Date","revision":5}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"list":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"methods":[{"entry":"Expr.eq","arguments":{"other":{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"integer":1},"dtype":{"dtype":"Int64"}}},"methods":[]}}}}]}}]}}}}]}"#;
 
     #[test]
     fn a_call_that_polars_allows_given_a_column_of_the_literals_dtype_settles_nothing() {
@@ -3185,7 +3185,7 @@ mod tests {
     fn join_with_right_key(methods: &[&str]) -> Case {
         let method = methods.join("\",\"arguments\":{}},{\"entry\":\"");
         let text = format!(
-            "{{\"a\":\"Int64\",\"b\":\"Int64\",\"revision\":4}}\n{{\"version\":1,\"steps\":[{{\"id\":\"s\",\"call\":{{\"entry\":\"LazyFrame.join\",\"arguments\":{{\"other\":{{\"table\":\"other\"}},\"left_on\":{{\"many\":[{{\"expression\":{{\"root\":{{\"entry\":\"polars.col\",\"arguments\":{{\"name\":{{\"columns\":[\"key\"]}}}}}},\"methods\":[]}}}}]}},\"right_on\":{{\"many\":[{{\"expression\":{{\"root\":{{\"entry\":\"polars.col\",\"arguments\":{{\"name\":{{\"columns\":[\"rk\"]}}}}}},\"methods\":[{{\"entry\":\"{method}\",\"arguments\":{{}}}}]}}}}]}}}}}}}}]}}"
+            "{{\"a\":\"Int64\",\"b\":\"Int64\",\"revision\":5}}\n{{\"version\":1,\"steps\":[{{\"id\":\"s\",\"call\":{{\"entry\":\"LazyFrame.join\",\"arguments\":{{\"other\":{{\"table\":\"other\"}},\"left_on\":{{\"list\":[{{\"expression\":{{\"root\":{{\"entry\":\"polars.col\",\"arguments\":{{\"name\":{{\"columns\":[\"key\"]}}}}}},\"methods\":[]}}}}]}},\"right_on\":{{\"list\":[{{\"expression\":{{\"root\":{{\"entry\":\"polars.col\",\"arguments\":{{\"name\":{{\"columns\":[\"rk\"]}}}}}},\"methods\":[{{\"entry\":\"{method}\",\"arguments\":{{}}}}]}}}}]}}}}}}}}]}}"
         );
         Case::decode(text.as_bytes()).expect("a case")
     }
@@ -3298,7 +3298,7 @@ mod tests {
             methods.join(",")
         );
         let text = format!(
-            "{{\"a\":\"Int64\",\"b\":\"Int64\",\"revision\":4}}\n{{\"version\":1,\"steps\":[{{\"id\":\"s\",\"call\":{{\"entry\":\"LazyFrame.join\",\"arguments\":{{\"other\":{{\"table\":\"other\"}},\"left_on\":{{\"many\":[{{\"expression\":{{\"root\":{{\"entry\":\"polars.col\",\"arguments\":{{\"name\":{{\"columns\":[\"key\"]}}}}}},\"methods\":[]}}}}]}},\"right_on\":{{\"many\":[{key}]}}}}}}}}]}}"
+            "{{\"a\":\"Int64\",\"b\":\"Int64\",\"revision\":5}}\n{{\"version\":1,\"steps\":[{{\"id\":\"s\",\"call\":{{\"entry\":\"LazyFrame.join\",\"arguments\":{{\"other\":{{\"table\":\"other\"}},\"left_on\":{{\"list\":[{{\"expression\":{{\"root\":{{\"entry\":\"polars.col\",\"arguments\":{{\"name\":{{\"columns\":[\"key\"]}}}}}},\"methods\":[]}}}}]}},\"right_on\":{{\"list\":[{key}]}}}}}}}}]}}"
         );
         Case::decode(text.as_bytes()).expect("a case")
     }
@@ -3397,8 +3397,8 @@ mod tests {
         // The tables refused a count of an integer that Polars allows for an integer column as
         // well, so the literal is no reason, and the part is evaluated and accepted.
         let case = Case::decode(
-            br#"{"a":"Int64","b":"Int64","revision":4}
-{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"many":[{"expression":{"root":{"entry":"polars.from_epoch","arguments":{"column":{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"integer":1}}},"methods":[]}}}},"methods":[]}}]}}}}]}"#,
+            br#"{"a":"Int64","b":"Int64","revision":5}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"list":[{"expression":{"root":{"entry":"polars.from_epoch","arguments":{"column":{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"integer":1}}},"methods":[]}}}},"methods":[]}}]}}}}]}"#,
         )
         .expect("a case");
         let location = Location::of_step(0, StepId::new("s").ok())
@@ -3580,7 +3580,7 @@ mod tests {
     fn a_call_that_polars_allows_as_a_sort_key_on_a_column_settles_nothing() {
         // The running sum of integers is allowed as a sort key, so a mismatch that the tables are
         // said to find in it is not shown there.
-        let text = "{\"a\":\"Int64\",\"b\":\"Int64\",\"revision\":4}\n{\"version\":1,\"steps\":[{\"id\":\"s\",\"call\":{\"entry\":\"LazyFrame.sort\",\"arguments\":{\"by\":{\"many\":[{\"expression\":{\"root\":{\"entry\":\"polars.col\",\"arguments\":{\"name\":{\"columns\":[\"a\"]}}},\"methods\":[{\"entry\":\"Expr.cum_sum\",\"arguments\":{}}]}}]}}}}]}";
+        let text = "{\"a\":\"Int64\",\"b\":\"Int64\",\"revision\":5}\n{\"version\":1,\"steps\":[{\"id\":\"s\",\"call\":{\"entry\":\"LazyFrame.sort\",\"arguments\":{\"by\":{\"list\":[{\"expression\":{\"root\":{\"entry\":\"polars.col\",\"arguments\":{\"name\":{\"columns\":[\"a\"]}}},\"methods\":[{\"entry\":\"Expr.cum_sum\",\"arguments\":{}}]}}]}}}}]}";
         let case = Case::decode(text.as_bytes()).expect("a case");
         let location = Location::of_step(0, Some(StepId::new("s").expect("an identifier")))
             .then(Segment::Parameter("by".to_owned()))
@@ -3664,7 +3664,7 @@ mod tests {
             .map(|id| format!("{{\"entry\":\"{id}\",\"arguments\":{{}}}}"))
             .collect();
         let text = format!(
-            "{{\"a\":\"{receiver}\",\"b\":\"Int64\",\"revision\":4}}\n{{\"version\":1,\"steps\":[{{\"id\":\"s\",\"call\":{{\"entry\":\"{entry}\",\"arguments\":{{\"{parameter}\":{{\"many\":[{{\"expression\":{{\"root\":{{\"entry\":\"polars.col\",\"arguments\":{{\"name\":{{\"columns\":[\"a\"]}}}}}},\"methods\":[{}]}}}}]}}}}}}}}]}}",
+            "{{\"a\":\"{receiver}\",\"b\":\"Int64\",\"revision\":5}}\n{{\"version\":1,\"steps\":[{{\"id\":\"s\",\"call\":{{\"entry\":\"{entry}\",\"arguments\":{{\"{parameter}\":{{\"list\":[{{\"expression\":{{\"root\":{{\"entry\":\"polars.col\",\"arguments\":{{\"name\":{{\"columns\":[\"a\"]}}}}}},\"methods\":[{}]}}}}]}}}}}}}}]}}",
             methods.join(",")
         );
         Case::decode(text.as_bytes()).expect("a case")
@@ -3724,7 +3724,7 @@ mod tests {
             .map(|(id, arguments)| format!(r#"{{"entry":"{id}","arguments":{arguments}}}"#))
             .collect();
         let text = format!(
-            r#"{{"a":"{receiver}","b":"Date","revision":4}}
+            r#"{{"a":"{receiver}","b":"Date","revision":5}}
 {{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.pivot","arguments":{{"on":{{"columns":["h"]}},"on_columns":{{"table":"on_h"}},"values":{{"columns":["a"]}},"aggregate_function":{{"expression":{{"root":{{"entry":"polars.element","arguments":{{}}}},"methods":[{}]}}}}}}}}}}]}}"#,
             calls.join(",")
         );
@@ -3864,8 +3864,8 @@ mod tests {
             )
         };
         let text = format!(
-            r#"{{"a":"Date","b":"Date","revision":4}}
-{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.select","arguments":{{"exprs":{{"many":[{{"expression":{{"root":{{"entry":"polars.when","arguments":{{"predicates":{{"many":[{}]}}}}}},"methods":[{},{{"entry":"Then.when","arguments":{{"predicates":{{"many":[{}]}}}}}},{},{}]}}}}]}}}}}}}}]}}"#,
+            r#"{{"a":"Date","b":"Date","revision":5}}
+{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.select","arguments":{{"exprs":{{"list":[{{"expression":{{"root":{{"entry":"polars.when","arguments":{{"predicates":{{"list":[{}]}}}}}},"methods":[{},{{"entry":"Then.when","arguments":{{"predicates":{{"list":[{}]}}}}}},{},{}]}}}}]}}}}}}}}]}}"#,
             predicate("a", one),
             value("When.then"),
             predicate("a", col("g")),
@@ -3908,8 +3908,8 @@ mod tests {
             )
         };
         let text = format!(
-            r#"{{"a":"Date","b":"Date","revision":4}}
-{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.filter","arguments":{{"predicates":{{"many":[{{"expression":{{"root":{{"entry":"polars.col","arguments":{{"name":{{"columns":["a"]}}}}}},"methods":[{{"entry":"Expr.dt.replace","arguments":{{"day":{}}}}},{{"entry":"Expr.is_null","arguments":{{}}}}]}}}},{{"expression":{{"root":{{"entry":"polars.when","arguments":{{"predicates":{{"many":[{}]}}}}}},"methods":[{{"entry":"When.then","arguments":{{"statement":{}}}}},{{"entry":"Then.otherwise","arguments":{{"statement":{}}}}}]}}}}]}}}}}}}}]}}"#,
+            r#"{{"a":"Date","b":"Date","revision":5}}
+{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.filter","arguments":{{"predicates":{{"list":[{{"expression":{{"root":{{"entry":"polars.col","arguments":{{"name":{{"columns":["a"]}}}}}},"methods":[{{"entry":"Expr.dt.replace","arguments":{{"day":{}}}}},{{"entry":"Expr.is_null","arguments":{{}}}}]}}}},{{"expression":{{"root":{{"entry":"polars.when","arguments":{{"predicates":{{"list":[{}]}}}}}},"methods":[{{"entry":"When.then","arguments":{{"statement":{}}}}},{{"entry":"Then.otherwise","arguments":{{"statement":{}}}}}]}}}}]}}}}}}}}]}}"#,
             col("g"),
             col("f"),
             col("f"),
@@ -3996,8 +3996,8 @@ mod tests {
                 .map(|id| format!(r#"{{"entry":"{id}","arguments":{{}}}}"#)),
         );
         let text = format!(
-            r#"{{"a":"String","b":"List(Int64)","revision":4}}
-{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.sort","arguments":{{"by":{{"many":[{{"expression":{{"root":{{"entry":"polars.when","arguments":{{"predicates":{{"many":[{predicate}]}}}}}},"methods":[{}]}}}}]}}}}}}}}]}}"#,
+            r#"{{"a":"String","b":"List(Int64)","revision":5}}
+{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.sort","arguments":{{"by":{{"list":[{{"expression":{{"root":{{"entry":"polars.when","arguments":{{"predicates":{{"list":[{predicate}]}}}}}},"methods":[{}]}}}}]}}}}}}}}]}}"#,
             calls.join(",")
         );
         Case::decode(text.as_bytes()).expect("a case")
@@ -4073,8 +4073,8 @@ mod tests {
             )
         };
         let text = format!(
-            r#"{{"a":"Date","b":"Date","revision":4}}
-{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.select","arguments":{{"exprs":{{"many":[{{"expression":{{"root":{{"entry":"polars.when","arguments":{{"predicates":{{"many":[{}]}}}}}},"methods":[{},{{"entry":"Then.when","arguments":{{"predicates":{{"many":[{}]}}}}}},{},{}]}}}}]}}}}}}}}]}}"#,
+            r#"{{"a":"Date","b":"Date","revision":5}}
+{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.select","arguments":{{"exprs":{{"list":[{{"expression":{{"root":{{"entry":"polars.when","arguments":{{"predicates":{{"list":[{}]}}}}}},"methods":[{},{{"entry":"Then.when","arguments":{{"predicates":{{"list":[{}]}}}}}},{},{}]}}}}]}}}}}}}}]}}"#,
             predicate(one.to_owned()),
             value("When.then"),
             predicate(col_json("g")),
@@ -4228,8 +4228,8 @@ mod tests {
     fn a_condition_with_no_value_cannot_stand_alone() {
         // `when(p)` of a sort key alone is no expression Polars can run.
         let text = format!(
-            r#"{{"a":"String","b":"List(Int64)","revision":4}}
-{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.sort","arguments":{{"by":{{"many":[{{"expression":{{"root":{{"entry":"polars.when","arguments":{{"predicates":{{"many":[{}]}}}}}},"methods":[]}}}}]}}}}}}}}]}}"#,
+            r#"{{"a":"String","b":"List(Int64)","revision":5}}
+{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.sort","arguments":{{"by":{{"list":[{{"expression":{{"root":{{"entry":"polars.when","arguments":{{"predicates":{{"list":[{}]}}}}}},"methods":[]}}}}]}}}}}}}}]}}"#,
             a_comparison_of_a_string_with_a_number()
         );
         if let Ok(case) = Case::decode(text.as_bytes()) {
@@ -4246,8 +4246,8 @@ mod tests {
     /// `filter(b.drop_nulls().diff(null_behavior="drop") < 1)`: the count is one value on the
     /// sample's three rows, which a filter's predicate takes, and Polars refuses nothing of it
     /// alone.
-    const A_COUNT_OF_ONE_BY_CHANCE: &str = r#"{"a":"Date","b":"Int8","revision":4}
-{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.filter","arguments":{"predicates":{"many":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["b"]}}},"methods":[{"entry":"Expr.drop_nulls","arguments":{}},{"entry":"Expr.diff","arguments":{"null_behavior":{"choice":"drop"}}},{"entry":"Expr.lt","arguments":{"other":{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"integer":1}}},"methods":[]}}}}]}}]}}}}]}"#;
+    const A_COUNT_OF_ONE_BY_CHANCE: &str = r#"{"a":"Date","b":"Int8","revision":5}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.filter","arguments":{"predicates":{"list":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["b"]}}},"methods":[{"entry":"Expr.drop_nulls","arguments":{}},{"entry":"Expr.diff","arguments":{"null_behavior":{"choice":"drop"}}},{"entry":"Expr.lt","arguments":{"other":{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"integer":1}}},"methods":[]}}}}]}}]}}}}]}"#;
 
     #[test]
     fn a_count_the_rule_refuses_is_settled_by_polars_refusing_the_part_for_its_lengths() {

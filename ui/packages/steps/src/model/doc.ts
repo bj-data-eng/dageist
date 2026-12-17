@@ -14,7 +14,7 @@ import type {
   RootView,
 } from '@dageist/host';
 
-import { CONDITION_TESTS } from './catalogue';
+import { CONDITION_PREDICATES } from './catalogue';
 import { shownOf } from './values';
 
 /** The way from a step to a thing inside it, outermost first. */
@@ -98,8 +98,8 @@ export function locationOf(step: StepAt, path: Path): EditLocation {
 }
 
 /** Returns the argument given for `parameter` of `call`, or `undefined` when it is not given. */
-export function givenOf(call: CallView, parameter: string): ArgumentView | undefined {
-  return call.arguments.find((given) => given.parameter === parameter)?.value;
+export function namedArgumentOf(call: CallView, parameter: string): ArgumentView | undefined {
+  return call.arguments.find((named) => named.parameter === parameter)?.value;
 }
 
 /** Returns the step of `steps` called `id`, with its index in the list. */
@@ -121,18 +121,18 @@ type Reached =
 function reach(from: Reached, segment: SegmentView): Reached | null {
   if (from.kind === 'call') {
     if (segment.kind !== 'parameter') return null;
-    const argument = givenOf(from.call, segment.name);
+    const argument = namedArgumentOf(from.call, segment.name);
     return argument === undefined ? null : { kind: 'argument', argument };
   }
   const { argument } = from;
   switch (segment.kind) {
     case 'item': {
-      const item = argument.kind === 'many' ? argument.items[segment.index] : undefined;
+      const item = argument.kind === 'list' ? argument.items[segment.index] : undefined;
       return item === undefined ? null : { kind: 'argument', argument: item };
     }
     case 'key':
     case 'value': {
-      const entry = argument.kind === 'pairs' ? argument.entries[segment.index] : undefined;
+      const entry = argument.kind === 'pairs' ? argument.pairs[segment.index] : undefined;
       if (entry === undefined) return null;
       return { kind: 'argument', argument: segment.kind === 'key' ? entry.key : entry.value };
     }
@@ -236,7 +236,7 @@ export function typedOf(call: CallView): Typed | null {
     case 'float':
     case 'string':
     case 'boolean':
-    case 'many':
+    case 'list':
       return { kind: 'literal', ...shown };
     default:
       return null;
@@ -249,7 +249,7 @@ export function typedOf(call: CallView): Typed | null {
  * argument is no list the editor shows a word for.
  */
 export function listedOf(argument: ArgumentView | undefined): Typed | null {
-  if (argument?.kind !== 'many') return null;
+  if (argument?.kind !== 'list') return null;
   const shown = shownOf(argument);
   return shown === null ? null : { kind: 'literal', ...shown };
 }
@@ -296,7 +296,7 @@ export interface WhenCase {
    * The index among the methods of the one that holds the test, or `null` for the first case, whose
    * test the `when` call holds.
    */
-  readonly test: number | null;
+  readonly whenIndex: number | null;
   /** The index among the methods of the one that holds the value. */
   readonly value: number;
 }
@@ -325,17 +325,17 @@ export function whenOf(expression: ExpressionView): WhenLayout | null {
   if (call?.entry !== 'polars.when') return null;
   const { methods } = expression;
   if (methods[0]?.entry !== THEN) return null;
-  const cases: WhenCase[] = [{ test: null, value: 0 }];
+  const cases: WhenCase[] = [{ whenIndex: null, value: 0 }];
   let at = 1;
   while (FURTHER_WHENS.has(methods[at]?.entry ?? '')) {
     if (methods[at + 1]?.entry !== FURTHER_THEN) return null;
-    cases.push({ test: at, value: at + 1 });
+    cases.push({ whenIndex: at, value: at + 1 });
     at += 2;
   }
   if (!OTHERWISES.has(methods[at]?.entry ?? '')) return null;
   return {
     call,
-    predicates: givenOf(call, CONDITION_TESTS),
+    predicates: namedArgumentOf(call, CONDITION_PREDICATES),
     cases,
     otherwise: at,
     before: at + 1,
@@ -348,7 +348,7 @@ export function isElement(call: CallView): boolean {
 }
 
 /** What a comparison of a test is made of. */
-export interface TestView {
+export interface ComparisonLine {
   /** The column it reads, or `null` where it is still to be picked. */
   readonly column: string | null;
   /** The call that compares: its entry is one of the comparisons the catalogue lists. */
@@ -361,18 +361,18 @@ export interface TestView {
  * Returns the test an expression is, when it is a column and one comparison of the entries
  * `comparisons`, as a filter's lines are; `null` for any other expression.
  */
-export function testOf(
+export function comparisonLineOf(
   expression: ExpressionView,
   comparisons: ReadonlySet<string>,
-): TestView | null {
+): ComparisonLine | null {
   const [comparison, ...rest] = expression.methods;
   if (comparison === undefined || rest.length > 0 || !comparisons.has(comparison.entry)) {
     return null;
   }
-  if (comparison.arguments.some((given) => given.parameter !== 'other')) return null;
+  if (comparison.arguments.some((named) => named.parameter !== 'other')) return null;
   const { root } = expression;
   if (root.kind === 'input') return null;
   const column = root.kind === 'hole' ? null : fieldNameOf(root.call);
   if (root.kind === 'call' && column === null) return null;
-  return { column, comparison, other: givenOf(comparison, 'other') };
+  return { column, comparison, other: namedArgumentOf(comparison, 'other') };
 }

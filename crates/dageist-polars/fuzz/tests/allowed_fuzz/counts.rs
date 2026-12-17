@@ -227,7 +227,7 @@ fn is_a_rolling_window_of_a_key(call: &Call) -> bool {
 pub fn expressions_of(value: &Value) -> Vec<&Expression> {
     match value {
         Value::Expression(expression) => vec![expression],
-        Value::Many(items) => items.iter().flat_map(expressions_of).collect(),
+        Value::List(items) => items.iter().flat_map(expressions_of).collect(),
         Value::Pairs(pairs) => pairs
             .iter()
             .flat_map(|(key, entry)| expressions_of(key).into_iter().chain(expressions_of(entry)))
@@ -274,13 +274,13 @@ pub fn only_the_item(case: &Case, refused: &Refused) -> Option<Case> {
     let [Segment::Parameter(name), Segment::Item(at), ..] = refused.location.path() else {
         return Some(case.clone());
     };
-    let Some(Value::Many(items)) = call.argument(name) else {
+    let Some(Value::List(items)) = call.argument(name) else {
         return Some(case.clone());
     };
     if items.len() < 2 || call.entry_id() == "LazyFrame.join" {
         return Some(case.clone());
     }
-    let kept = Value::Many(vec![items.get(*at)?.clone()]);
+    let kept = Value::List(vec![items.get(*at)?.clone()]);
     let given: Vec<(&str, Value)> = call
         .arguments()
         .iter()
@@ -517,8 +517,8 @@ mod tests {
     /// The case `select(a.sample(<arguments>))`, written as the campaign keeps a case.
     fn a_sample_given(arguments: &str) -> Case {
         let text = format!(
-            r#"{{"a":"Int64","b":"Int64","revision":4}}
-{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.select","arguments":{{"exprs":{{"many":[{{"expression":{{"root":{{"entry":"polars.col","arguments":{{"name":{{"columns":["a"]}}}}}},"methods":[{{"entry":"Expr.sample","arguments":{{{arguments}}}}}]}}}}]}}}}}}}}]}}"#
+            r#"{{"a":"Int64","b":"Int64","revision":5}}
+{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.select","arguments":{{"exprs":{{"list":[{{"expression":{{"root":{{"entry":"polars.col","arguments":{{"name":{{"columns":["a"]}}}}}},"methods":[{{"entry":"Expr.sample","arguments":{{{arguments}}}}}]}}}}]}}}}}}}}]}}"#
         );
         Case::decode(text.as_bytes()).expect("a case")
     }
@@ -545,8 +545,8 @@ mod tests {
 
     /// `with_columns(a.arg_sort().mode())`: the indices that sort a column are all different, so
     /// the values that occur most are as many as the rows whatever the rows are.
-    const THE_MODE_OF_INDICES: &str = r#"{"a":"Date","b":"Date","revision":4}
-{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.with_columns","arguments":{"exprs":{"many":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"methods":[{"entry":"Expr.arg_sort","arguments":{}},{"entry":"Expr.mode","arguments":{}}]}}]}}}}]}"#;
+    const THE_MODE_OF_INDICES: &str = r#"{"a":"Date","b":"Date","revision":5}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.with_columns","arguments":{"exprs":{"list":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"methods":[{"entry":"Expr.arg_sort","arguments":{}},{"entry":"Expr.mode","arguments":{}}]}}]}}}}]}"#;
 
     #[test]
     fn a_count_that_is_the_rows_whatever_they_are_is_not_settled() {
@@ -617,20 +617,20 @@ mod tests {
 
     /// `with_columns(a.arg_sort().mode(), b.head(n=3))`: the first item is a count that is the rows
     /// whatever they are, which stays a finding; the second is a count by chance on its own.
-    const A_STRUCTURAL_COUNT_BESIDE_A_COUNT_BY_CHANCE: &str = r#"{"a":"Date","b":"Date","revision":4}
-{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.with_columns","arguments":{"exprs":{"many":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"methods":[{"entry":"Expr.arg_sort","arguments":{}},{"entry":"Expr.mode","arguments":{}}]}},{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["b"]}}},"methods":[{"entry":"Expr.head","arguments":{"n":{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"integer":3}}},"methods":[]}}}}]}}]}}}}]}"#;
+    const A_STRUCTURAL_COUNT_BESIDE_A_COUNT_BY_CHANCE: &str = r#"{"a":"Date","b":"Date","revision":5}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.with_columns","arguments":{"exprs":{"list":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"methods":[{"entry":"Expr.arg_sort","arguments":{}},{"entry":"Expr.mode","arguments":{}}]}},{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["b"]}}},"methods":[{"entry":"Expr.head","arguments":{"n":{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"integer":3}}},"methods":[]}}}}]}}]}}}}]}"#;
 
     /// `with_columns(k.mode() + k.head(n=3))`: both counts are in one expression.
-    const TWO_COUNTS_IN_ONE_EXPRESSION: &str = r#"{"a":"Date","b":"Date","revision":4}
-{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.with_columns","arguments":{"exprs":{"many":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"methods":[{"entry":"Expr.mode","arguments":{}},{"entry":"Expr.add","arguments":{"other":{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"methods":[{"entry":"Expr.head","arguments":{"n":{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"integer":3}}},"methods":[]}}}}]}}}}]}}]}}}}]}"#;
+    const TWO_COUNTS_IN_ONE_EXPRESSION: &str = r#"{"a":"Date","b":"Date","revision":5}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.with_columns","arguments":{"exprs":{"list":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"methods":[{"entry":"Expr.mode","arguments":{}},{"entry":"Expr.add","arguments":{"other":{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"methods":[{"entry":"Expr.head","arguments":{"n":{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"integer":3}}},"methods":[]}}}}]}}}}]}}]}}}}]}"#;
 
     /// `with_columns(k.mode(), u.cum_sum())`: a count by chance beside an item that holds none.
-    const A_COUNT_BESIDE_AN_ITEM_WITH_NONE: &str = r#"{"a":"Date","b":"Date","revision":4}
-{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.with_columns","arguments":{"exprs":{"many":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"methods":[{"entry":"Expr.mode","arguments":{}}]}},{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["u"]}}},"methods":[{"entry":"Expr.cum_sum","arguments":{}}]}}]}}}}]}"#;
+    const A_COUNT_BESIDE_AN_ITEM_WITH_NONE: &str = r#"{"a":"Date","b":"Date","revision":5}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.with_columns","arguments":{"exprs":{"list":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"methods":[{"entry":"Expr.mode","arguments":{}}]}},{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["u"]}}},"methods":[{"entry":"Expr.cum_sum","arguments":{}}]}}]}}}}]}"#;
 
     /// `with_columns(k.cum_sum())`: no call counts.
-    const NO_COUNT: &str = r#"{"a":"Date","b":"Date","revision":4}
-{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.with_columns","arguments":{"exprs":{"many":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"methods":[{"entry":"Expr.cum_sum","arguments":{}}]}}]}}}}]}"#;
+    const NO_COUNT: &str = r#"{"a":"Date","b":"Date","revision":5}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.with_columns","arguments":{"exprs":{"list":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"methods":[{"entry":"Expr.cum_sum","arguments":{}}]}}]}}}}]}"#;
 
     fn decoded(text: &str) -> Case {
         Case::decode(text.as_bytes()).expect("a case")

@@ -1076,7 +1076,7 @@ mod tests {
                 "temporal",
                 "structs",
                 "strings",
-                "pieces",
+                "substrings",
                 "search",
                 "window",
                 "grouped",

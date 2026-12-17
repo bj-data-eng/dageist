@@ -7,7 +7,7 @@
 //! Python Polars 2.2.0 gives for the same call.
 
 use crate::support::{
-    RequestContext, call, document, engine_context, expression_from, field, field_then,
+    RequestContext, call, col_then, document, engine_context, expression_from, field,
     fixture_engine, integer_literal, many, native_dtype, step, working_rows,
 };
 use dageist_editor::document::{Document, Outcome, Walk};
@@ -130,7 +130,7 @@ fn is_in(other: Value) -> Value {
 
 #[test]
 fn implode_gives_the_values_gathered_into_one_list() {
-    let gathered = field_then("b", vec![implode()]);
+    let gathered = col_then("b", vec![implode()]);
     assert_eq!(
         dtype_of(gathered.clone()),
         DataType::List(Box::new(DataType::Int64))
@@ -141,7 +141,7 @@ fn implode_gives_the_values_gathered_into_one_list() {
 
 #[test]
 fn implode_given_maintain_order_false_gives_a_list_of_the_dtype_of_the_values() {
-    let unordered = field_then(
+    let unordered = col_then(
         "t",
         vec![call(
             "Expr.implode",
@@ -157,7 +157,7 @@ fn implode_given_maintain_order_false_gives_a_list_of_the_dtype_of_the_values() 
 #[test]
 fn is_in_given_a_collection_imploded_tells_for_each_value_whether_it_is_among_them() {
     // 1, 2 and 3 among 2, 3 and 4.
-    let among = field_then("a", vec![is_in(field_then("b", vec![implode()]))]);
+    let among = col_then("a", vec![is_in(col_then("b", vec![implode()]))]);
     assert_eq!(walk_of(among.clone()).refusal(), None);
     assert_eq!(dtype_of(among.clone()), DataType::Boolean);
     assert_eq!(cells(among), cell_strings(&["false", "true", "true"]));
@@ -166,7 +166,7 @@ fn is_in_given_a_collection_imploded_tells_for_each_value_whether_it_is_among_th
 #[test]
 fn is_in_given_a_list_column_tests_each_value_against_the_list_of_its_row() {
     // 1 in [1, 2], 2 in [3], 3 in [4, 5].
-    let among = field_then("a", vec![is_in(field("l"))]);
+    let among = col_then("a", vec![is_in(field("l"))]);
     assert_eq!(walk_of(among.clone()).refusal(), None);
     assert_eq!(cells(among), cell_strings(&["true", "false", "false"]));
 }
@@ -175,7 +175,7 @@ fn is_in_given_a_list_column_tests_each_value_against_the_list_of_its_row() {
 fn is_in_tests_a_literal_against_a_collection_imploded() {
     let among = expression_from(
         call("polars.lit", json!({ "value": { "integer": 3 } })),
-        vec![is_in(field_then("b", vec![implode()]))],
+        vec![is_in(col_then("b", vec![implode()]))],
     );
     assert_eq!(walk_of(among.clone()).refusal(), None);
     assert_eq!(cells(among), cell_strings(&["true"]));
@@ -207,7 +207,7 @@ fn is_in_given_what_is_nested_as_the_value_it_follows_is_refused_by_a_rule_that_
         ("whole numbers and text", "a", "s"),
         ("lists", "l", "l"),
     ] {
-        let given = field_then(receiver, vec![is_in(field(other))]);
+        let given = col_then(receiver, vec![is_in(field(other))]);
         let (rule, said) = refused_by_a_rule(given.clone());
         assert_eq!(rule, RULE, "{name}");
         assert!(
@@ -235,7 +235,7 @@ fn is_in_given_what_is_nested_as_the_value_it_follows_is_refused_by_a_rule_that_
 fn is_in_given_a_numeric_literal_is_refused_by_the_same_rule() {
     // An integer literal is a scalar of the dtype it adapts to, which is nested as a column that is
     // no list is, whatever the dtype is.
-    let given = field_then("a", vec![is_in(integer_literal(2))]);
+    let given = col_then("a", vec![is_in(integer_literal(2))]);
     let (rule, said) = refused_by_a_rule(given);
     assert_eq!(rule, RULE);
     assert!(
@@ -277,7 +277,7 @@ fn a_literal_looked_up_in_a_literal_is_refused_and_not_run_into_a_panic() {
 
 #[test]
 fn a_connected_list_given_to_is_in_is_its_values_looked_up_and_is_allowed() {
-    let among = field_then("a", vec![is_in(from_input("wanted", vec![]))]);
+    let among = col_then("a", vec![is_in(from_input("wanted", vec![]))]);
     assert_eq!(walk_of(among.clone()).refusal(), None);
     assert_eq!(dtype_of(among.clone()), DataType::Boolean);
     assert_eq!(cells(among), cell_strings(&["false", "true", "true"]));
@@ -286,7 +286,7 @@ fn a_connected_list_given_to_is_in_is_its_values_looked_up_and_is_allowed() {
 #[test]
 fn an_expression_of_a_connected_list_given_to_is_in_is_refused_until_it_is_imploded() {
     let with_methods =
-        |methods: Vec<Value>| field_then("a", vec![is_in(from_input("wanted", methods))]);
+        |methods: Vec<Value>| col_then("a", vec![is_in(from_input("wanted", methods))]);
     let unique = || call("Expr.unique", json!({}));
     assert_eq!(refused_by_a_rule(with_methods(vec![unique()])).0, RULE);
     let imploded = with_methods(vec![unique(), implode()]);
@@ -306,7 +306,7 @@ fn a_connected_list_given_to_is_in_makes_no_warning_of_polars() {
     // nested as the value it follows is, which a list of the values' own dtype is, so the list is
     // built imploded. The document is run in a process of its own to read what it prints.
     if std::env::var(CHILD).is_ok() {
-        let among = field_then("a", vec![is_in(from_input("wanted", vec![]))]);
+        let among = col_then("a", vec![is_in(from_input("wanted", vec![]))]);
         assert_eq!(cells(among), cell_strings(&["false", "true", "true"]));
         return;
     }
@@ -341,19 +341,19 @@ fn a_connected_list_given_to_is_in_makes_no_warning_of_polars() {
 fn a_list_column_looked_up_in_a_collection_of_lists_is_left_to_polars_and_not_refused() {
     // Python Polars 2.2.0 takes `l.is_in(l.implode())`: a list is looked up in a list of lists. No class of the tables is a list of lists, so the walk cannot tell, and leaves the call
     // to the step's run: it is not refused, and the method is offered after the list.
-    let looked_up = field_then("l", vec![is_in(field_then("l", vec![implode()]))]);
+    let looked_up = col_then("l", vec![is_in(col_then("l", vec![implode()]))]);
     assert_eq!(walk_of(looked_up.clone()).refusal(), None);
     assert_eq!(cells(looked_up), cell_strings(&["true", "true", "true"]));
 }
 
 #[test]
 fn a_list_column_looked_up_in_lists_of_lists_is_not_refused_for_an_option_either() {
-    let looked_up = field_then(
+    let looked_up = col_then(
         "l",
         vec![call(
             "Expr.is_in",
             json!({
-                "other": field_then("l", vec![implode()]),
+                "other": col_then("l", vec![implode()]),
                 "nulls_equal": { "boolean": false },
             }),
         )],
@@ -395,7 +395,7 @@ fn is_in_in_the_deprecated_form_of_a_dtype_no_class_holds_is_refused_by_the_rule
         ("bin", "i"),
         ("s", "en"),
     ] {
-        let given = field_then(receiver, vec![is_in(field(other))]);
+        let given = col_then(receiver, vec![is_in(field(other))]);
         let report = Document::read(&selecting(given), TimeZonePolicy::Validate)
             .expect("a document")
             .run_on(

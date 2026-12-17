@@ -16,7 +16,7 @@ use dageist_engine_contract::polars::{LocalPolarsQuestions as _, QueryError, wor
 use dageist_engine_contract::wire::CompatibilityDigest;
 use dageist_engine_contract::{
     AllowedStep, Call, DocumentExecution, DocumentGate, DocumentMode, EngineContext, EngineError,
-    EngineSettings, Expression, FileFormat, Given, Inputs, NativeOutcome, RefusalSource,
+    EngineSettings, Expression, FileFormat, Inputs, NamedArgument, NativeOutcome, RefusalSource,
     RequestContext, Root, RunCause, Segment, StepDecision, StepId, StepRefusal, StepRows,
     TimeZonePolicy, Value, WalkTurn, WorkingRows,
 };
@@ -67,7 +67,7 @@ fn integer_literal(number: i64) -> Value {
     Value::Expression(Expression::from_parts(
         Root::Call(Call::from_parts(
             "polars.lit",
-            vec![Given::new("value", Value::Integer(number))],
+            vec![NamedArgument::new("value", Value::Integer(number))],
         )),
         vec![],
     ))
@@ -77,7 +77,10 @@ fn column(name: &str, methods: Vec<Call>) -> Value {
     Value::Expression(Expression::from_parts(
         Root::Call(Call::from_parts(
             "polars.col",
-            vec![Given::new("name", Value::Columns(vec![name.to_owned()]))],
+            vec![NamedArgument::new(
+                "name",
+                Value::Columns(vec![name.to_owned()]),
+            )],
         )),
         methods,
     ))
@@ -87,7 +90,7 @@ fn column(name: &str, methods: Vec<Call>) -> Value {
 fn select(expression: Value) -> Call {
     Call::from_parts(
         "LazyFrame.select",
-        vec![Given::new("exprs", Value::Many(vec![expression]))],
+        vec![NamedArgument::new("exprs", Value::List(vec![expression]))],
     )
 }
 
@@ -239,7 +242,7 @@ fn native_worker_refuses_a_string_padded_with_zeros_past_what_polars_writes_and_
             "s",
             vec![Call::from_parts(
                 "Expr.str.zfill",
-                vec![Given::new("length", length)],
+                vec![NamedArgument::new("length", length)],
             )],
         ))
     };
@@ -306,7 +309,7 @@ fn run_document(running: &Running, text: &str) -> dageist_editor::document::Repo
 fn native_worker_run_refuses_a_group_by_of_the_literal_keys_that_counts_its_groups_and_keeps_answering()
  {
     use dageist_test_support::document_json::{
-        call, document, expression_from, field_then, grouping, integer_literal, many,
+        call, col_then, document, expression_from, grouping, integer_literal, many,
     };
     use serde_json::json;
 
@@ -356,7 +359,7 @@ fn native_worker_run_refuses_a_group_by_of_the_literal_keys_that_counts_its_grou
     let name = "an aggregate of a column of the groups of keys typed in";
     let aggregate = call(
         "LazyGroupBy.agg",
-        json!({ "aggs": many(vec![field_then("n", vec![call("Expr.sum", json!({}))])]) }),
+        json!({ "aggs": many(vec![col_then("n", vec![call("Expr.sum", json!({}))])]) }),
     );
     let report = run_document(&running, &group_by(vec![aggregate]));
     assert!(
@@ -390,8 +393,8 @@ fn native_worker_refuses_a_repeat_by_a_count_the_rows_decide_that_polars_panics_
             Root::Call(Call::from_parts(
                 "polars.repeat",
                 vec![
-                    Given::new("value", integer_literal(1)),
-                    Given::new(
+                    NamedArgument::new("value", integer_literal(1)),
+                    NamedArgument::new(
                         "n",
                         column(count, vec![Call::from_parts("Expr.first", vec![])]),
                     ),
@@ -461,7 +464,7 @@ fn native_worker_refuses_a_group_by_of_keys_that_are_not_one_value_where_it_coun
     let literal = |number: i64| {
         Call::from_parts(
             "polars.lit",
-            vec![Given::new("value", Value::Integer(number))],
+            vec![NamedArgument::new("value", Value::Integer(number))],
         )
     };
     let expression = |root: Call, methods: Vec<Call>| {
@@ -471,8 +474,8 @@ fn native_worker_refuses_a_group_by_of_keys_that_are_not_one_value_where_it_coun
         Call::from_parts(
             "polars.int_range",
             vec![
-                Given::new("start", integer_literal(0)),
-                Given::new("end", integer_literal(3)),
+                NamedArgument::new("start", integer_literal(0)),
+                NamedArgument::new("end", integer_literal(3)),
             ],
         )
     };
@@ -481,14 +484,14 @@ fn native_worker_refuses_a_group_by_of_keys_that_are_not_one_value_where_it_coun
             entry,
             arguments
                 .into_iter()
-                .map(|(name, value)| Given::new(name, value))
+                .map(|(name, value)| NamedArgument::new(name, value))
                 .collect(),
         )
     };
     let group_by = |key: Value| {
         Call::from_parts(
             "LazyFrame.group_by",
-            vec![Given::new("by", Value::Many(vec![key]))],
+            vec![NamedArgument::new("by", Value::List(vec![key]))],
         )
     };
     let count = [Call::from_parts("LazyGroupBy.len", vec![])];
@@ -564,7 +567,7 @@ fn native_worker_refuses_a_group_by_of_keys_that_are_not_one_value_where_it_coun
                 literal(1),
                 vec![method(
                     "Expr.over",
-                    vec![("partition_by", Value::Many(vec![integer_literal(2)]))],
+                    vec![("partition_by", Value::List(vec![integer_literal(2)]))],
                 )],
             ),
             &count[..],
@@ -576,7 +579,7 @@ fn native_worker_refuses_a_group_by_of_keys_that_are_not_one_value_where_it_coun
                 "LazyGroupBy.agg",
                 vec![(
                     "aggs",
-                    Value::Many(vec![column("n", vec![method("Expr.sum", vec![])])]),
+                    Value::List(vec![column("n", vec![method("Expr.sum", vec![])])]),
                 )],
             )][..],
         ),
@@ -772,7 +775,7 @@ fn native_worker_refuses_a_literal_looked_up_in_a_list_of_dynamic_literals_and_k
 #[test]
 fn native_worker_refuses_a_window_in_a_group_by_that_reads_no_column_and_keeps_answering() {
     use dageist_test_support::document_json::{
-        call, document, expression_from, field_then, grouping, integer_literal, many, named,
+        call, col_then, document, expression_from, grouping, integer_literal, many, named,
     };
     use serde_json::json;
 
@@ -876,7 +879,7 @@ fn native_worker_refuses_a_window_in_a_group_by_that_reads_no_column_and_keeps_a
         json!({ "by": many(vec![key]) }),
         vec![call(
             "LazyGroupBy.agg",
-            json!({ "aggs": many(vec![field_then("n", vec![call("Expr.sum", json!({}))])]) }),
+            json!({ "aggs": many(vec![col_then("n", vec![call("Expr.sum", json!({}))])]) }),
         )],
     )]);
     assert_eq!(kept(name, &text), 1, "{name}");
@@ -1470,11 +1473,11 @@ fn floor_division_by_a_boolean() -> Call {
     select(Value::Expression(Expression::from_parts(
         Root::Call(Call::from_parts(
             "polars.lit",
-            vec![Given::new("value", Value::Float(1.5))],
+            vec![NamedArgument::new("value", Value::Float(1.5))],
         )),
         vec![Call::from_parts(
             "Expr.floordiv",
-            vec![Given::new("other", column("b", vec![]))],
+            vec![NamedArgument::new("other", column("b", vec![]))],
         )],
     )))
 }

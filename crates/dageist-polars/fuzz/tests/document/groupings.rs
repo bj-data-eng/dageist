@@ -6,7 +6,7 @@ use polars::prelude::*;
 use serde_json::{Value, json};
 
 use crate::support::{
-    RequestContext, call, document, engine_context, field, field_then, grouping, many, named, step,
+    RequestContext, call, col_then, document, engine_context, field, grouping, many, named, step,
     working_rows,
 };
 
@@ -16,7 +16,7 @@ fn parameter(name: &str) -> Segment {
 
 /// The key `k` of a group by.
 fn by_k() -> Value {
-    json!({ "many": [field("k")] })
+    json!({ "list": [field("k")] })
 }
 
 fn finish(entry: &str, arguments: Value) -> Value {
@@ -31,7 +31,7 @@ fn len() -> Value {
 fn having() -> Value {
     finish(
         "LazyGroupBy.having",
-        json!({ "predicates": many(vec![field_then("b", vec![call("Expr.all", json!({}))])]) }),
+        json!({ "predicates": many(vec![col_then("b", vec![call("Expr.all", json!({}))])]) }),
     )
 }
 
@@ -96,8 +96,8 @@ fn a_group_by_that_ends_in_one_finishing_call_is_a_step_that_gives_a_table() {
 
 #[test]
 fn an_aggregate_that_does_not_aggregate_is_reported_as_a_list_for_each_group() {
-    let sum = crate::support::field_then("x", vec![call("Expr.sum", json!({}))]);
-    let plus_one = crate::support::field_then(
+    let sum = crate::support::col_then("x", vec![call("Expr.sum", json!({}))]);
+    let plus_one = crate::support::col_then(
         "x",
         vec![call(
             "Expr.add",
@@ -160,7 +160,7 @@ fn an_aggregate_that_does_not_aggregate_is_reported_as_a_list_for_each_group() {
 fn a_key_read_in_an_aggregate_is_no_second_column_of_its_name_in_what_the_report_says() {
     // The window of `x` is ordered by the key, which the expression of the key says alone as the
     // column `k`, which an aggregate of that name beside the key is not.
-    let ordered = field_then(
+    let ordered = col_then(
         "x",
         vec![call(
             "Expr.over",
@@ -232,7 +232,7 @@ fn a_step_that_groups_runs_before_the_steps_after_it_and_gives_them_its_table() 
         step(
             "sorted",
             "LazyFrame.sort",
-            json!({ "by": json!({ "many": [field("len")] }) }),
+            json!({ "by": json!({ "list": [field("len")] }) }),
         ),
     ]);
     assert_eq!(report.steps().len(), 2);

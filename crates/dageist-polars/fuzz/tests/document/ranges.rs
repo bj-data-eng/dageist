@@ -2,7 +2,7 @@
 //! engine fuzz test package. Keep this frame's distinct four-, two-, and one-row groups.
 
 use crate::support::{
-    RequestContext, call, document, engine_context, expression_from, field, field_then,
+    RequestContext, call, col_then, document, engine_context, expression_from, field,
     fixture_engine, integer_literal, many, step, working_rows,
 };
 use dageist_catalog::Applies;
@@ -286,7 +286,7 @@ fn repeat(arguments: Vec<(&str, Value)>) -> Value {
 }
 
 fn on_column(column: &str, methods: Vec<Value>) -> Value {
-    field_then(column, methods)
+    col_then(column, methods)
 }
 
 fn head(count: i64) -> Value {
@@ -363,7 +363,7 @@ fn a_count_of_exactly_one_beside_the_rows_is_refused_though_the_engine_that_runs
 #[test]
 fn a_range_whose_arguments_are_not_literals_has_a_count_that_is_not_known() {
     // A column's first value is one value, whose number is the data's: `n` holds the number 3.
-    let first = |name: &str| field_then(name, vec![call("Expr.first", json!({}))]);
+    let first = |name: &str| col_then(name, vec![call("Expr.first", json!({}))]);
     let cases: Vec<(&str, Value)> = vec![
         (
             "int_range of a column's end",
@@ -376,10 +376,7 @@ fn a_range_whose_arguments_are_not_literals_has_a_count_that_is_not_known() {
         (
             "date_range of a column's start",
             date_range(vec![
-                (
-                    "start",
-                    field_then("d", vec![call("Expr.first", json!({}))]),
-                ),
+                ("start", col_then("d", vec![call("Expr.first", json!({}))])),
                 ("end", date("2024-01-10")),
             ]),
         ),
@@ -387,14 +384,14 @@ fn a_range_whose_arguments_are_not_literals_has_a_count_that_is_not_known() {
             "datetime_range of a column's end",
             datetime_range(vec![
                 ("start", datetime("2024-01-01 00:00:00")),
-                ("end", field_then("dt", vec![call("Expr.max", json!({}))])),
+                ("end", col_then("dt", vec![call("Expr.max", json!({}))])),
             ]),
         ),
         (
             "time_range of a column's start",
             time_range(vec![(
                 "start",
-                field_then("tm", vec![call("Expr.min", json!({}))]),
+                col_then("tm", vec![call("Expr.min", json!({}))]),
             )]),
         ),
         (
@@ -565,7 +562,7 @@ fn a_join_pairs_the_output_names_of_two_ranges_as_polars_names_them() {
     // join refuses a pair of names made twice: "joining with repeated key names". A key of a count
     // is not elementwise, so each key goes on to an aggregate of the values, which is one value.
     let minimum = |start: &Value| on_root(start, vec![call("Expr.arg_min", json!({}))]);
-    let first = |name: &str| field_then(name, vec![call("Expr.first", json!({}))]);
+    let first = |name: &str| col_then(name, vec![call("Expr.first", json!({}))]);
     let cases = [
         ("int_range of nothing", int_range(vec![])),
         (

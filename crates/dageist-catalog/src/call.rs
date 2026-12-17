@@ -3,7 +3,7 @@
 use dageist_engine_contract::limits::{Limit, LimitExceeded};
 use dageist_engine_contract::polars::DurationUse;
 use dageist_engine_contract::{
-    Call, Dtype, Expression, Given, Root, Rule, Segment, TimeUnit, Value,
+    Call, Dtype, Expression, NamedArgument, Root, Rule, Segment, TimeUnit, Value,
 };
 
 use crate::allowed::StringListLiteral;
@@ -219,20 +219,29 @@ impl GroupStage {
 /// # Errors
 ///
 /// Returns the first structural fault and its argument path.
-pub fn validate_givens(entry: &Entry, given: &[Given]) -> Result<(), ArgumentError> {
+pub fn validate_named_arguments(
+    entry: &Entry,
+    named_arguments: &[NamedArgument],
+) -> Result<(), ArgumentError> {
     validate_argument_sequence(
         entry,
-        given.iter().map(|given| (given.parameter(), given.value())),
+        named_arguments
+            .iter()
+            .map(|named_argument| (named_argument.parameter(), named_argument.value())),
     )
 }
 
 /// Returns the path to the first nonfinite number in the arguments of this
 /// call. Nested expressions are checked as calls in their own turn.
 #[must_use]
-pub fn first_non_finite(given: &[Given]) -> Option<Vec<Segment>> {
-    given.iter().find_map(|given| {
-        non_finite(given.value())
-            .map(|path| prefixed(Segment::Parameter(given.parameter().to_owned()), path))
+pub fn first_non_finite(named_arguments: &[NamedArgument]) -> Option<Vec<Segment>> {
+    named_arguments.iter().find_map(|named_argument| {
+        non_finite(named_argument.value()).map(|path| {
+            prefixed(
+                Segment::Parameter(named_argument.parameter().to_owned()),
+                path,
+            )
+        })
     })
 }
 
@@ -240,7 +249,7 @@ pub fn first_non_finite(given: &[Given]) -> Option<Vec<Segment>> {
 fn non_finite(value: &Value) -> Option<Vec<Segment>> {
     match value {
         Value::Float(number) if !number.is_finite() => Some(Vec::new()),
-        Value::Many(items) => items.iter().enumerate().find_map(|(at, item)| {
+        Value::List(items) => items.iter().enumerate().find_map(|(at, item)| {
             non_finite(item).map(|inside| prefixed(Segment::Item(at), inside))
         }),
         Value::Pairs(pairs) => pairs.iter().enumerate().find_map(|(at, (key, entry))| {
@@ -275,7 +284,7 @@ impl ArgumentValue for Value {
             Self::Table(_) => ArgumentView::Table,
             Self::Path(_) => ArgumentView::Path,
             Self::Pairs(pairs) => ArgumentView::Pairs(pairs),
-            Self::Many(items) => ArgumentView::Many(items),
+            Self::List(items) => ArgumentView::Many(items),
         }
     }
 }
@@ -401,7 +410,7 @@ pub fn week_mask_refused(call: &Call, entry: &Entry) -> Option<(Rule, String)> {
         .parameters()
         .iter()
         .find(|parameter| parameter.kind() == Kind::Boolean && parameter.shape() == Shape::Many)?;
-    let Value::Many(items) = call.argument(parameter.name())? else {
+    let Value::List(items) = call.argument(parameter.name())? else {
         return None;
     };
     let mask: Vec<Option<bool>> = items
@@ -423,7 +432,7 @@ pub fn unique_keys_refused(call: &Call, entry: &Entry) -> Option<(&'static str, 
         return None;
     }
     match call.argument("subset")? {
-        Value::Many(items) => {
+        Value::List(items) => {
             if let Some((rule, said)) = crate::allowed::forbids_unique_keys(items.len()) {
                 return Some(("subset", rule, said));
             }
@@ -533,7 +542,7 @@ pub fn key_count(call: &Call, entry: &Entry, of: &str) -> usize {
 #[must_use]
 pub fn items_of(call: &Call, name: &str) -> usize {
     match call.argument(name) {
-        Some(Value::Many(items)) => items.len(),
+        Some(Value::List(items)) => items.len(),
         Some(_) => 1,
         None => 0,
     }
@@ -563,7 +572,7 @@ pub fn per_key_booleans_refused(
         let Shape::PerItem(of) = parameter.shape() else {
             return None;
         };
-        let Value::Many(items) = call.argument(parameter.name())? else {
+        let Value::List(items) = call.argument(parameter.name())? else {
             return None;
         };
         let booleans: Vec<Option<bool>> = items
@@ -606,7 +615,7 @@ pub fn replacement_lists_refused(call: &Call, entry: &Entry) -> Option<(Rule, St
         };
         let items = match lit.argument("value")? {
             Value::Boolean(None) => return Some(StringListLiteral::NullList),
-            Value::Many(items) => items,
+            Value::List(items) => items,
             _ => return None,
         };
         let mut null = false;
@@ -897,7 +906,7 @@ pub fn names<'a>(call: &'a Call, entry: &Entry) -> Vec<(&'static str, &'a str)> 
             continue;
         };
         let held = match (parameter.kind(), value) {
-            (Kind::Field | Kind::Value(ValueType::String), Value::Many(items)) => {
+            (Kind::Field | Kind::Value(ValueType::String), Value::List(items)) => {
                 items.iter().collect::<Vec<_>>()
             }
             (Kind::Field | Kind::Value(ValueType::String), one) => vec![one],

@@ -137,7 +137,7 @@ fn case(point: &Point) -> Result<Case, String> {
     } else {
         vec![filled]
     };
-    let mut arguments = json!({ "by": { "many": keys } });
+    let mut arguments = json!({ "by": { "list": keys } });
     if let Some(keep) = point.order.ok_or("no order")? {
         arguments["maintain_order"] = json!({ "boolean": keep });
     }

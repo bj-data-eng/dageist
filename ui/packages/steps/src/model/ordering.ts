@@ -14,7 +14,7 @@ export type Orderable = 'items' | 'entries';
 /** The edit that puts one thing at another position, which the editor sends to the engine. */
 export type Reordering =
   | { readonly kind: 'moveItem'; readonly item: Path; readonly to: number }
-  | { readonly kind: 'moveEntry'; readonly entry: Path; readonly to: number };
+  | { readonly kind: 'movePair'; readonly entry: Path; readonly to: number };
 
 /**
  * Returns where a thing picked up at `from` lands when it is put down at `to`, among the `shown`
@@ -35,7 +35,7 @@ export function landing(from: number, to: number, shown: number): number | null 
 export function reorderingOf(kind: Orderable, list: Path, from: number, to: number): Reordering {
   return kind === 'items'
     ? { kind: 'moveItem', item: under(list, itemSegment(from)), to }
-    : { kind: 'moveEntry', entry: under(list, keySegment(from)), to };
+    : { kind: 'movePair', entry: under(list, keySegment(from)), to };
 }
 
 /**

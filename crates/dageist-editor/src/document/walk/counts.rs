@@ -771,7 +771,7 @@ pub(super) fn broadcast(
         // With no column to partition by the table is one group, so the window gives one value;
         // with a partition it gives one for each group, as many as the rows decide.
         let partitions = ["partition_by", "more_exprs"].iter().any(|name| {
-            matches!(method.argument(name), Some(Value::Many(items)) if !items.is_empty())
+            matches!(method.argument(name), Some(Value::List(items)) if !items.is_empty())
                 || matches!(method.argument(name), Some(Value::Expression(_)))
         });
         // Where a group evaluates it, what is ordered is the rows of the group, which it explodes
@@ -935,7 +935,7 @@ pub(super) fn operands(call: &Call) -> Vec<&Expression> {
     fn collect<'a>(value: &'a Value, found: &mut Vec<&'a Expression>) {
         match value {
             Value::Expression(expression) => found.push(expression),
-            Value::Many(items) => items.iter().for_each(|item| collect(item, found)),
+            Value::List(items) => items.iter().for_each(|item| collect(item, found)),
             Value::Pairs(pairs) => pairs.iter().for_each(|(key, entry)| {
                 collect(key, found);
                 collect(entry, found);

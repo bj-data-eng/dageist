@@ -16,8 +16,8 @@
 import type { Tone } from '@dageist/design';
 import type { CallView, EntryView, ParameterView } from '@dageist/host';
 
-import { CONDITION_TESTS, conditionId } from './catalogue';
-import { expressionOf, givenOf, shapeOf } from './doc';
+import { CONDITION_PREDICATES, conditionId } from './catalogue';
+import { expressionOf, namedArgumentOf, shapeOf } from './doc';
 
 /**
  * The colour the name of a function an expression begins with is written in, a call's own: the
@@ -129,7 +129,7 @@ export function hasLines(layout: RootFunctionLayout, call: CallView): boolean {
   return (
     layout.required.length > 0 ||
     layout.lists.length > 0 ||
-    lineOptions(layout).some((parameter) => givenOf(call, parameter.name) !== undefined)
+    lineOptions(layout).some((parameter) => namedArgumentOf(call, parameter.name) !== undefined)
   );
 }
 
@@ -146,9 +146,9 @@ export interface ListedValue {
  */
 export function valuesOf(list: ValueList, call: CallView): readonly ListedValue[] {
   const first: ListedValue[] = list.head === null ? [] : [{ parameter: list.head, item: null }];
-  const held = givenOf(call, list.rest.name);
+  const held = namedArgumentOf(call, list.rest.name);
   const others =
-    held?.kind === 'many' ? held.items.map((_, item) => ({ parameter: list.rest, item })) : [];
+    held?.kind === 'list' ? held.items.map((_, item) => ({ parameter: list.rest, item })) : [];
   return [...first, ...others];
 }
 
@@ -167,9 +167,9 @@ export function valueLabels(
   );
   if (list === undefined) return [];
   return valuesOf(list, call).flatMap(({ parameter, item }, index) => {
-    const argument = givenOf(call, parameter.name);
+    const argument = namedArgumentOf(call, parameter.name);
     const held =
-      item === null ? argument : argument?.kind === 'many' ? argument.items[item] : undefined;
+      item === null ? argument : argument?.kind === 'list' ? argument.items[item] : undefined;
     const expression = expressionOf(held);
     const shape = expression === null ? null : shapeOf(expression);
     if (shape === null || shape.kind === 'unset') return [];
@@ -190,7 +190,7 @@ export type Opening =
 export function openingOf(entry: EntryView | null): Opening {
   // A condition begins with its first test, which is the one item of its predicates.
   if (entry?.id === conditionId('when')) {
-    return { kind: 'part', parameter: CONDITION_TESTS, item: 0 };
+    return { kind: 'part', parameter: CONDITION_PREDICATES, item: 0 };
   }
   const layout = rootFunctionLayoutOf(entry);
   // The first of the parameters, in the catalogue's order, that the function must be given.

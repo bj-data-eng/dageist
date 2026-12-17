@@ -10,9 +10,17 @@
 
 import type { ConditionGroup } from './conditions';
 import { groupOf } from './conditions';
-import type { ExpressionView, Shape, TestView, WhenLayout } from './doc';
+import type { ExpressionView, Shape, ComparisonLine, WhenLayout } from './doc';
 import type { Typed } from './doc';
-import { fieldNameOf, isElement, shapeOf, rootCall, testOf, typedOf, whenOf } from './doc';
+import {
+  fieldNameOf,
+  isElement,
+  shapeOf,
+  rootCall,
+  comparisonLineOf,
+  typedOf,
+  whenOf,
+} from './doc';
 
 /** A group of offers, as a list holds it. */
 export type Group =
@@ -209,7 +217,7 @@ export function rootWordOf(
 /** How a line of a condition is drawn. */
 export type LineDrawing =
   /** A column, a comparison and a value, as three words. */
-  | { readonly drawn: 'condition'; readonly test: TestView }
+  | { readonly drawn: 'condition'; readonly comparisonLine: ComparisonLine }
   /** A group of lines of its own, any of them or all of them. */
   | { readonly drawn: 'group'; readonly group: ConditionGroup }
   /** An expression of its own, which ends in a comparison. */
@@ -222,8 +230,8 @@ export function lineDrawing(
 ): LineDrawing {
   const group = groupOf(expression);
   if (group !== null) return { drawn: 'group', group };
-  const test = testOf(expression, comparisons);
-  return test === null ? { drawn: 'expression' } : { drawn: 'condition', test };
+  const comparisonLine = comparisonLineOf(expression, comparisons);
+  return comparisonLine === null ? { drawn: 'expression' } : { drawn: 'condition', comparisonLine };
 }
 
 /** Where a method is added after the column of a comparison line, and what the list says of it. */
@@ -240,17 +248,19 @@ export interface FieldInsertion {
  * follow it. The method is added at index 0 among the methods, so that the comparison stays last,
  * and the line is then drawn as the expression it is.
  */
-export function fieldInsertion(test: TestView): FieldInsertion | null {
+export function fieldInsertion(comparisonLine: ComparisonLine): FieldInsertion | null {
   if (!actionsOf('root').add) return null;
   return {
     label:
-      test.column === null ? 'Add a method after the column' : `Add a method after ${test.column}`,
+      comparisonLine.column === null
+        ? 'Add a method after the column'
+        : `Add a method after ${comparisonLine.column}`,
     at: 0,
   };
 }
 
 /** A part the editor draws with actions of its own. */
-export type PieceKind =
+export type ActionTarget =
   /** The word an expression begins with, which takes the whole expression away. */
   | 'root'
   /** The name of a method of an expression. */
@@ -295,13 +305,13 @@ const ADDS = {
   rootWord: true,
   word: false,
   entry: false,
-} as const satisfies Readonly<Record<PieceKind, boolean>>;
+} as const satisfies Readonly<Record<ActionTarget, boolean>>;
 
 /**
  * Returns what can be done to a part of `kind`. A word that is one of several, with or without
  * a method to follow it, can be taken away where `removable`, and otherwise only be unset.
  */
-export function actionsOf<Kind extends PieceKind>(
+export function actionsOf<Kind extends ActionTarget>(
   kind: Kind,
   removable = true,
 ): Actions<(typeof ADDS)[Kind]> {

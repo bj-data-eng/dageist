@@ -135,7 +135,7 @@ pub enum Family {
     Strings,
     /// Splitting strings, and measuring them: `str.slice`, `str.head`, `str.split`, `str.join` and
     /// the lengths, which give a substring, a list of substrings, one string or a count.
-    Pieces,
+    Substrings,
     /// Searching a string with a pattern: where it matches, how often, and what it matches:
     /// `str.find`, `str.count_matches`, `str.extract` and the like, which each take the pattern.
     Search,
@@ -182,7 +182,7 @@ impl Family {
         Self::Temporal,
         Self::Structs,
         Self::Strings,
-        Self::Pieces,
+        Self::Substrings,
         Self::Search,
         Self::Window,
         Self::Grouped,
@@ -213,7 +213,7 @@ impl Family {
             Self::Temporal => "temporal",
             Self::Structs => "structs",
             Self::Strings => "strings",
-            Self::Pieces => "pieces",
+            Self::Substrings => "substrings",
             Self::Search => "search",
             Self::Window => "window",
             Self::Grouped => "grouped",

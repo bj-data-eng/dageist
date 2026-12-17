@@ -2,7 +2,7 @@
 //! The independent Polars plan for these cases is in the engine-fuzz join-key grid.
 
 use crate::support::{
-    RequestContext, call, document, engine_context, expression_from, field, field_then,
+    RequestContext, call, col_then, document, engine_context, expression_from, field,
     fixture_engine, integer_literal, many, schema, step,
 };
 use dageist_catalog::allowed::{Context, Outer};
@@ -66,7 +66,7 @@ fn keys(left_on: Vec<Value>, right_on: Vec<Value>) -> Value {
 }
 
 fn first(name: &str) -> Value {
-    field_then(name, vec![call("Expr.first", json!({}))])
+    col_then(name, vec![call("Expr.first", json!({}))])
 }
 
 fn item(parameter: &str, at: usize) -> Vec<Segment> {
@@ -133,9 +133,9 @@ fn a_key_is_named_by_the_column_its_expression_begins_with_whatever_follows_it()
     // Each expression below is named `k` on the left and `rk` on the right, as Polars
     // names it, so pairing it with the plain column makes the same pair twice.
     let expressions = [
-        field_then("k", vec![call("Expr.is_null", json!({}))]),
-        field_then("k", vec![call("Expr.sum", json!({}))]),
-        field_then("k", vec![call("Expr.sub", json!({ "other": field("a") }))]),
+        col_then("k", vec![call("Expr.is_null", json!({}))]),
+        col_then("k", vec![call("Expr.sum", json!({}))]),
+        col_then("k", vec![call("Expr.sub", json!({ "other": field("a") }))]),
     ];
     for (at, expression) in expressions.into_iter().enumerate() {
         let right_expression = renamed(&expression);
@@ -247,7 +247,7 @@ fn on_is_judged_against_the_other_table_too() {
     let walked = join_of(
         left,
         other,
-        json!({ "on": many(vec![field_then("x", vec![call("Expr.sum", json!({}))])]) }),
+        json!({ "on": many(vec![col_then("x", vec![call("Expr.sum", json!({}))])]) }),
     );
     let (location, source) =
         refused(&walked).expect("the tables refuse it against the other table");
@@ -404,7 +404,7 @@ fn a_key_refused_for_another_reason_keeps_its_refusal_when_it_repeats_a_pair() {
     // `k.sum() > a` holds an aggregate beside a column, which a join's key may not,
     // and is named `k` as the first key is: it makes the same pair again. The key
     // keeps the refusal that it is not elementwise, which came first.
-    let mixed = field_then(
+    let mixed = col_then(
         "k",
         vec![
             call("Expr.sum", json!({})),
@@ -418,7 +418,7 @@ fn a_key_refused_for_another_reason_keeps_its_refusal_when_it_repeats_a_pair() {
             vec![field("k"), mixed.clone()],
             vec![
                 field("rk"),
-                field_then(
+                col_then(
                     "rk",
                     vec![
                         call("Expr.sum", json!({})),
@@ -452,7 +452,7 @@ fn with_lists() -> Schema {
 }
 
 fn is_in(receiver: &str, other: Value) -> Value {
-    field_then(
+    col_then(
         receiver,
         vec![call("Expr.is_in", json!({ "other": other }))],
     )
@@ -469,7 +469,7 @@ fn a_key_that_tests_membership_in_a_list_is_elementwise_as_polars_takes_it() {
         ("an array column", keyed(is_in("a", field("arr"))), true),
         (
             "a list column and a test of the result",
-            keyed(field_then(
+            keyed(col_then(
                 "a",
                 vec![
                     call("Expr.is_in", json!({ "other": field("l") })),
@@ -514,14 +514,14 @@ fn a_key_that_tests_membership_in_a_list_is_elementwise_as_polars_takes_it() {
             "a column imploded",
             keyed(is_in(
                 "a",
-                field_then("a", vec![call("Expr.implode", json!({}))]),
+                col_then("a", vec![call("Expr.implode", json!({}))]),
             )),
             false,
         ),
         ("the first list", keyed(is_in("a", first("l"))), false),
         (
             "a list column of an aggregate",
-            keyed(field_then(
+            keyed(col_then(
                 "a",
                 vec![
                     call("Expr.sum", json!({})),
@@ -565,7 +565,7 @@ fn a_literal_imploded_twice_beside_a_column_is_no_aggregate_of_a_key_as_polars_t
     let key = expression_from(
         call(
             "polars.when",
-            json!({ "predicates": many(vec![field_then(
+            json!({ "predicates": many(vec![col_then(
                 "a",
                 vec![call("Expr.gt", json!({ "other": field("a") }))],
             )]) }),
@@ -586,7 +586,7 @@ fn key_that_gives(value: Value) -> Value {
     expression_from(
         call(
             "polars.when",
-            json!({ "predicates": many(vec![field_then(
+            json!({ "predicates": many(vec![col_then(
                 "a",
                 vec![call("Expr.gt", json!({ "other": field("a") }))],
             )]) }),
@@ -602,8 +602,8 @@ fn the_bound_of_a_dtype_beside_a_column_is_no_aggregate_of_a_key_at_schema_resol
     // where an aggregate that another call gives, as `min_by`, is not elementwise.
     for bound in ["Expr.lower_bound", "Expr.upper_bound"] {
         for follows in [
-            field_then("a", vec![call(bound, json!({}))]),
-            field_then(
+            col_then("a", vec![call(bound, json!({}))]),
+            col_then(
                 "a",
                 vec![call("Expr.first", json!({})), call(bound, json!({}))],
             ),
@@ -631,7 +631,7 @@ fn min_by_of_a_column_beside_a_column_is_an_aggregate_of_a_key_as_polars_takes_i
         left(),
         right(),
         keys(
-            vec![key_that_gives(field_then(
+            vec![key_that_gives(col_then(
                 "a",
                 vec![call("Expr.min_by", json!({ "by": by }))],
             ))],

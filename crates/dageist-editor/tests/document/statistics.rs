@@ -5,7 +5,7 @@ use dageist_engine_contract::{RefusalSource, Rule};
 use serde_json::{Value, json};
 
 use crate::order::{gives, join_walk, method, select_after, select_walk};
-use crate::support::{call, expression_from, field, field_then};
+use crate::support::{call, col_then, expression_from, field};
 
 /// The expression argument `polars.lit(number)` of a float.
 fn float(number: f64) -> Value {
@@ -92,7 +92,7 @@ fn an_aggregate_beside_a_column_is_refused_in_a_join_key_as_any_aggregate_is() {
     // Each aggregate is one value, which a join's key may not hold beside the column `k`; it is cast
     // to an integer first, so that the refusal is for the key and not for the comparison.
     for (entry, arguments, _) in aggregates() {
-        let key = field_then(
+        let key = col_then(
             "a",
             vec![
                 call(entry, arguments),
@@ -115,7 +115,7 @@ fn an_aggregate_beside_a_column_is_refused_in_a_join_key_as_any_aggregate_is() {
 #[test]
 fn an_aggregate_alone_is_a_join_key_polars_takes_as_one_value() {
     for (entry, arguments, _) in aggregates() {
-        let key = field_then(
+        let key = col_then(
             "a",
             vec![
                 call(entry, arguments),
@@ -133,7 +133,7 @@ fn an_aggregate_alone_is_a_join_key_polars_takes_as_one_value() {
 
 #[test]
 fn a_bit_count_is_elementwise_so_a_join_may_key_on_it() {
-    let key = field_then(
+    let key = col_then(
         "a",
         vec![
             call("Expr.bitwise_count_ones", json!({})),

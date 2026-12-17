@@ -18,8 +18,8 @@ use super::super::model::{
 };
 use super::arguments::{split, wrong_location};
 use super::error::{EditError, EditProblem, Wanted};
-use super::path::{Fault, Leaf, with_given};
-use super::starting::started_test;
+use super::path::{Fault, Leaf, with_named_argument};
+use super::starting::started_predicate;
 use super::steps::entry_named;
 use crate::document::error::CallPosition;
 use dageist_catalog::Entry;
@@ -45,7 +45,7 @@ const OTHERWISES: [&str; 2] = ["Then.otherwise", "ChainedThen.otherwise"];
 impl Document {
     /// The document with a new group of the function `entry` put into the list of conditions at
     /// `list`, as the `at`th item. The group holds one test, as
-    /// [`insert_test`](Self::insert_test) makes one.
+    /// [`insert_predicate`](Self::insert_predicate) makes one.
     ///
     /// # Errors
     ///
@@ -54,7 +54,7 @@ impl Document {
     /// ([`EditProblem::Refused`]), or as [`insert_item`](Self::insert_item).
     pub fn insert_group(&self, list: &Location, at: usize, entry: &str) -> Result<Self, EditError> {
         let entry = group_entry(entry, list)?;
-        let test = started_test().map_err(|fault| fault.at(list))?;
+        let test = started_predicate().map_err(|fault| fault.at(list))?;
         let group = grouped(entry, vec![test]).map_err(|fault| fault.at(list))?;
         self.insert_item(list, at, group)
     }
@@ -73,7 +73,7 @@ impl Document {
     pub fn group_items(&self, list: &Location, entry: &str) -> Result<Self, EditError> {
         let entry = group_entry(entry, list)?;
         self.changing_list(list, list, &|held| {
-            let Value::Many(items) = held else {
+            let Value::List(items) = held else {
                 return Err(Fault::here(EditProblem::WrongLocation {
                     needs: Wanted::List,
                     found: super::error::Thing::of_value(held),
@@ -82,7 +82,7 @@ impl Document {
             if items.is_empty() {
                 return Err(Fault::here(EditProblem::Nothing));
             }
-            Ok(Value::Many(vec![grouped(entry, items.clone())?]))
+            Ok(Value::List(vec![grouped(entry, items.clone())?]))
         })
     }
 
@@ -103,7 +103,7 @@ impl Document {
             ));
         };
         self.changing_list(item, &list, &|held| {
-            let Value::Many(items) = held else {
+            let Value::List(items) = held else {
                 return Err(Fault::here(EditProblem::WrongLocation {
                     needs: Wanted::List,
                     found: super::error::Thing::of_value(held),
@@ -119,7 +119,7 @@ impl Document {
             let mut made = items[..at].to_vec();
             made.extend(inside.iter().cloned());
             made.extend_from_slice(&items[at + 1..]);
-            Ok(Value::Many(made))
+            Ok(Value::List(made))
         })
     }
 
@@ -142,7 +142,7 @@ impl Document {
     /// The document with a further case put into the condition at `condition`, an expression
     /// that begins with `polars.when`, as the `at`th of its further cases, counted from the case
     /// after the first. `at` is the number of further cases to add it at the end, before the
-    /// `otherwise`. The case is a test, as [`insert_test`](Self::insert_test) makes one, and a
+    /// `otherwise`. The case is a test, as [`insert_predicate`](Self::insert_predicate) makes one, and a
     /// value still to be given. The methods of the condition are named again for where they now
     /// stand: a first further case follows `then` with `Then.when`, any other with
     /// `ChainedThen.when`, and the `otherwise` is that of the last case.
@@ -152,7 +152,7 @@ impl Document {
     /// When the `Location` names no expression, the expression is no condition
     /// ([`EditProblem::NotACondition`]), `at` is out of bounds, or the model refuses the result.
     pub fn insert_case(&self, condition: &Location, at: usize) -> Result<Self, EditError> {
-        let test = started_test().map_err(|fault| fault.at(condition))?;
+        let test = started_predicate().map_err(|fault| fault.at(condition))?;
         self.with_expression(condition, condition.path().len(), &|held| {
             let thens = thens_of(held)?;
             let further = thens.len().saturating_sub(1);
@@ -165,7 +165,7 @@ impl Document {
             let after = thens.get(at).map_or(0, |then| then + 1);
             let when = checked_call(
                 function(FURTHER_WHENS[0]).map_err(Fault::refused)?,
-                [("predicates", Value::Many(vec![test.clone()]))],
+                [("predicates", Value::List(vec![test.clone()]))],
             )
             .map_err(Fault::refused)?;
             let then = checked_call(
@@ -231,7 +231,7 @@ impl Document {
                     .argument(&name)
                     .ok_or_else(|| Fault::beyond(1, EditProblem::Nothing))?;
                 let made = change(held).map_err(|fault| fault.shifted(1))?;
-                with_given(call, &name, Some(made))
+                with_named_argument(call, &name, Some(made))
             }),
         )
     }
@@ -256,7 +256,7 @@ fn group_entry(id: &str, location: &Location) -> Result<&'static Entry, EditErro
 /// The expression that is a group of `entry` holding `conditions`.
 fn grouped_expression(entry: &'static Entry, conditions: Vec<Value>) -> Result<Expression, Fault> {
     let call =
-        checked_call(entry, [(CONDITIONS, Value::Many(conditions))]).map_err(Fault::refused)?;
+        checked_call(entry, [(CONDITIONS, Value::List(conditions))]).map_err(Fault::refused)?;
     checked_expression(Root::Call(call), Vec::new()).map_err(Fault::refused)
 }
 
@@ -277,7 +277,7 @@ fn conditions_of(expression: &Expression) -> Result<&[Value], Fault> {
         return Err(not_a_group());
     }
     match call.argument(CONDITIONS) {
-        Some(Value::Many(items)) => Ok(items),
+        Some(Value::List(items)) => Ok(items),
         _ => Err(not_a_group()),
     }
 }

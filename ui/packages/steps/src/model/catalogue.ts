@@ -221,7 +221,7 @@ export type HeadName = {
  * blocks of conditions and name the parameter alike, so `when` reads the name from the one `HEAD`
  * gives the filter, and the two cannot come apart.
  */
-export const CONDITION_TESTS: HeadName = HEAD.filter.predicates;
+export const CONDITION_PREDICATES: HeadName = HEAD.filter.predicates;
 
 /**
  * The parameters a step's head does not draw and that are not offered as options either: the

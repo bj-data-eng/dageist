@@ -44,7 +44,7 @@ pub fn value_python(value: &Value) -> Option<String> {
         // A dtype of a document is one `dtype_python` writes.
         Value::Dtype(dtype) => dtype_python(dtype.as_dtype()).unwrap_or_default(),
         Value::Table(name) => name.clone(),
-        Value::Expression(_) | Value::Pairs(_) | Value::Many(_) => return None,
+        Value::Expression(_) | Value::Pairs(_) | Value::List(_) => return None,
     })
 }
 
@@ -62,7 +62,7 @@ pub(super) fn field_alone(expression: &Expression) -> Option<&str> {
     // `more_names` makes it several columns.
     match (names.as_slice(), root.argument("more_names")) {
         ([only], None) => Some(only),
-        ([only], Some(Value::Many(more))) if more.is_empty() => Some(only),
+        ([only], Some(Value::List(more))) if more.is_empty() => Some(only),
         _ => None,
     }
 }

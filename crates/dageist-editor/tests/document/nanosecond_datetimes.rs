@@ -24,7 +24,7 @@ fn walked(expression: Value, reply: fn(&RangeRequest) -> Result<RangeCount, Rang
     let written = document(vec![step(
         "s",
         "LazyFrame.select",
-        json!({ "exprs": { "many": [expression] } }),
+        json!({ "exprs": { "list": [expression] } }),
     )]);
     Document::read(&written, TimeZonePolicy::Validate)
         .expect("a document")

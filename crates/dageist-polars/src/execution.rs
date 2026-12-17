@@ -938,7 +938,7 @@ impl Builder<'_> {
                 }
                 Argument::Pairs(built)
             }
-            Value::Many(items) => {
+            Value::List(items) => {
                 let mut built = Vec::with_capacity(items.len());
                 for (at, item) in items.iter().enumerate() {
                     self.path.push(Segment::Item(at));
@@ -1382,7 +1382,7 @@ fn counted(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use dageist_engine_contract::Given;
+    use dageist_engine_contract::NamedArgument;
 
     struct Admit<'doc> {
         id: &'doc StepId,
@@ -1438,9 +1438,9 @@ mod tests {
         let selected = |root, methods| {
             Call::from_parts(
                 "LazyFrame.select",
-                vec![Given::new(
+                vec![NamedArgument::new(
                     "exprs",
-                    Value::Many(vec![Value::Expression(Expression::from_parts(
+                    Value::List(vec![Value::Expression(Expression::from_parts(
                         root, methods,
                     ))]),
                 )],
@@ -1456,7 +1456,10 @@ mod tests {
         );
         let wrong_position = Call::from_parts(
             "Expr.is_close",
-            vec![Given::new("not_a_parameter", Value::Float(f64::NAN))],
+            vec![NamedArgument::new(
+                "not_a_parameter",
+                Value::Float(f64::NAN),
+            )],
         );
         let malformed_nested = Value::Expression(Expression::from_parts(
             Root::Call(Call::from_parts("polars.unknown_test_call", Vec::new())),
@@ -1467,8 +1470,8 @@ mod tests {
             vec![Call::from_parts(
                 "Expr.is_close",
                 vec![
-                    Given::new("other", malformed_nested),
-                    Given::new("abs_tol", Value::Float(f64::NAN)),
+                    NamedArgument::new("other", malformed_nested),
+                    NamedArgument::new("abs_tol", Value::Float(f64::NAN)),
                 ],
             )],
         );
@@ -1600,7 +1603,10 @@ mod tests {
             expression(
                 Root::Call(Call::from_parts(
                     "polars.lit",
-                    vec![Given::new("value", Value::String(string.to_owned()))],
+                    vec![NamedArgument::new(
+                        "value",
+                        Value::String(string.to_owned()),
+                    )],
                 )),
                 Vec::new(),
             )
@@ -1609,11 +1615,14 @@ mod tests {
             Call::from_parts(
                 "Expr.str.split",
                 vec![
-                    Given::new("by", literal("(")),
-                    Given::new("literal", Value::Boolean(Some(false))),
+                    NamedArgument::new("by", literal("(")),
+                    NamedArgument::new("literal", Value::Boolean(Some(false))),
                 ],
             ),
-            Call::from_parts("Expr.dt.offset_by", vec![Given::new("by", literal("bad"))]),
+            Call::from_parts(
+                "Expr.dt.offset_by",
+                vec![NamedArgument::new("by", literal("bad"))],
+            ),
         ];
         let engine = InProcessEngine::new();
         crate::startup::ensure();
@@ -1621,12 +1630,15 @@ mod tests {
             let id = StepId::new("select").unwrap();
             let call = Call::from_parts(
                 "LazyFrame.select",
-                vec![Given::new(
+                vec![NamedArgument::new(
                     "exprs",
-                    Value::Many(vec![expression(
+                    Value::List(vec![expression(
                         Root::Call(Call::from_parts(
                             "polars.col",
-                            vec![Given::new("name", Value::Columns(vec!["a".to_owned()]))],
+                            vec![NamedArgument::new(
+                                "name",
+                                Value::Columns(vec!["a".to_owned()]),
+                            )],
                         )),
                         vec![method],
                     )]),

@@ -258,7 +258,7 @@ describe('the values of a list', () => {
     ).toEqual([['exprs', null]]);
     const given = call('polars.coalesce', [
       { parameter: 'exprs', value: field('a') },
-      { parameter: 'more_exprs', value: { kind: 'many', items: [field('b'), field('c')] } },
+      { parameter: 'more_exprs', value: { kind: 'list', items: [field('b'), field('c')] } },
     ]);
     expect(valuesOf(coalesce, given).map(({ parameter, item }) => [parameter.name, item])).toEqual([
       ['exprs', null],
@@ -272,7 +272,7 @@ describe('the values of a list', () => {
     if (horizontal === undefined) throw new Error('no list');
     expect(valuesOf(horizontal, call('polars.sum_horizontal'))).toEqual([]);
     const given = call('polars.sum_horizontal', [
-      { parameter: 'exprs', value: { kind: 'many', items: [field('a')] } },
+      { parameter: 'exprs', value: { kind: 'list', items: [field('a')] } },
     ]);
     expect(valuesOf(horizontal, given).map(({ item }) => item)).toEqual([0]);
   });
@@ -286,7 +286,7 @@ describe('the values of a list', () => {
     } as const;
     const given = call('polars.arg_sort_by', [
       { parameter: 'exprs', value: field('a') },
-      { parameter: 'more_exprs', value: { kind: 'many', items: [chained] } },
+      { parameter: 'more_exprs', value: { kind: 'list', items: [chained] } },
     ]);
     expect(valueLabels(entry, given, 'exprs')).toEqual(['a', 'value 2']);
     // A value with no pick is not a key yet.

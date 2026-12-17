@@ -181,7 +181,7 @@ export function booleanArgument(value: boolean): ValueRequest {
 
 /** Returns the list of `items` as an argument. */
 export function listArgument(items: readonly ValueRequest[]): ValueRequest {
-  return { kind: 'many', items };
+  return { kind: 'list', items };
 }
 
 /** Returns `request` as the one item of a list, for a parameter that holds a list. */

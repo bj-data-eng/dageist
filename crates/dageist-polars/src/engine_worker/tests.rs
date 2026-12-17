@@ -939,8 +939,8 @@ mod streams {
             WireDocumentMode, WireDocumentRequest, WireNativeOutcome, WireStepId, WireWalkTurn,
         };
         use dageist_engine_contract::{
-            Call, DocumentExecution, DocumentGate, DocumentMode, EngineError, FileFormat, Given,
-            Inputs, RequestContext, Schema, StepDecision, StepId, Value, WalkTurn,
+            Call, DocumentExecution, DocumentGate, DocumentMode, EngineError, FileFormat, Inputs,
+            NamedArgument, RequestContext, Schema, StepDecision, StepId, Value, WalkTurn,
         };
 
         const TEST: &str = "engine_worker::tests::streams::native_plan_sends_the_ordered_large_schema_as_a_walk_packet";
@@ -1071,8 +1071,10 @@ mod streams {
                 }
             }
         };
-        let first_call =
-            Call::from_parts("LazyFrame.head", vec![Given::new("n", Value::Integer(1))]);
+        let first_call = Call::from_parts(
+            "LazyFrame.head",
+            vec![NamedArgument::new("n", Value::Integer(1))],
+        );
         let mut streams = Vec::new();
         for (ordinal, step) in [(0, &step), (1, &next)] {
             let (stream, walk) = receive_packet(&peer, TransferRole::Walk { ordinal });
@@ -1258,7 +1260,7 @@ mod streams {
         };
         use dageist_engine_contract::{
             AllowedStep, Call, DocumentExecution, DocumentGate, DocumentMode, EngineError,
-            Expression, Field, FileFormat, Given, Inputs, RequestContext, Root, Schema,
+            Expression, Field, FileFormat, Inputs, NamedArgument, RequestContext, Root, Schema,
             StepDecision, StepId, Value, WalkTurn,
         };
 
@@ -1316,20 +1318,26 @@ mod streams {
         let rhs = Value::Expression(Expression::from_parts(
             Root::Call(Call::from_parts(
                 "polars.lit",
-                vec![Given::new("value", Value::String(literal))],
+                vec![NamedArgument::new("value", Value::String(literal))],
             )),
             Vec::new(),
         ));
         let comparison = Value::Expression(Expression::from_parts(
             Root::Call(Call::from_parts(
                 "polars.col",
-                vec![Given::new("name", Value::Columns(vec!["text".to_owned()]))],
+                vec![NamedArgument::new(
+                    "name",
+                    Value::Columns(vec!["text".to_owned()]),
+                )],
             )),
-            vec![Call::from_parts("Expr.eq", vec![Given::new("other", rhs)])],
+            vec![Call::from_parts(
+                "Expr.eq",
+                vec![NamedArgument::new("other", rhs)],
+            )],
         ));
         let call = Call::from_parts(
             "LazyFrame.select",
-            vec![Given::new("exprs", Value::Many(vec![comparison]))],
+            vec![NamedArgument::new("exprs", Value::List(vec![comparison]))],
         );
         let step = StepId::new("literal-equality").unwrap();
         let schema = Schema::try_from_fields(vec![Field::new("text", Dtype::String)]).unwrap();
@@ -1629,7 +1637,7 @@ mod streams {
             WireCall, WireContinuation, WireDecision, WireDocumentExecution, WireDocumentMode,
             WireDocumentRequest, WireDocumentTurn, WireNativeOutcome, WireStepId,
         };
-        use dageist_engine_contract::{Call, Given, StepId, Value};
+        use dageist_engine_contract::{Call, NamedArgument, StepId, Value};
 
         const TEST: &str = "engine_worker::tests::streams::native_plan_runs_two_exact_walks_and_publishes_nonempty_rows";
         let live = epoch(58);
@@ -1668,7 +1676,10 @@ mod streams {
         ));
 
         let calls = [
-            Call::from_parts("LazyFrame.head", vec![Given::new("n", Value::Integer(2))]),
+            Call::from_parts(
+                "LazyFrame.head",
+                vec![NamedArgument::new("n", Value::Integer(2))],
+            ),
             Call::from_parts("LazyFrame.reverse", Vec::new()),
         ];
         for (index, (step, call)) in steps.iter().zip(calls).enumerate() {
@@ -1774,7 +1785,7 @@ mod streams {
         };
         use dageist_engine_contract::{
             Call, Change, ColumnChange, ColumnValues, Counted, Expression, Field, FirstValues,
-            Given, NativeOutcome, Preview, Root, Schema, StepId, StepRows, Value,
+            NamedArgument, NativeOutcome, Preview, Root, Schema, StepId, StepRows, Value,
         };
 
         fn collect(
@@ -1918,11 +1929,11 @@ mod streams {
             .unwrap();
             let column = Call::from_parts(
                 "polars.col",
-                vec![Given::new("name", Value::Columns(vec!["a".into()]))],
+                vec![NamedArgument::new("name", Value::Columns(vec!["a".into()]))],
             );
             let add = Call::from_parts(
                 "LazyFrame.with_columns",
-                vec![Given::new(
+                vec![NamedArgument::new(
                     "named_exprs",
                     Value::Pairs(vec![(
                         Value::Columns(vec!["b".into()]),
@@ -1961,7 +1972,10 @@ mod streams {
 
             let (copy, add, before, after) = copy_column();
             let tail = StepId::new("keep-tail").unwrap();
-            let last = Call::from_parts("LazyFrame.tail", vec![Given::new("n", Value::Integer(2))]);
+            let last = Call::from_parts(
+                "LazyFrame.tail",
+                vec![NamedArgument::new("n", Value::Integer(2))],
+            );
             let steps = [(&copy, &add, &before), (&tail, &last, &after)];
             for (first, source, count) in [(6, full, 3), (9, empty, 0)] {
                 let WireDocumentExecution::Report {
@@ -2185,7 +2199,7 @@ mod streams {
         };
         use dageist_engine_contract::{
             AllowedStep, Call, DocumentExecution, DocumentGate, DocumentMode, EngineError, Field,
-            FileFormat, Given, Inputs, RequestContext, Schema, StepDecision, StepId, Value,
+            FileFormat, Inputs, NamedArgument, RequestContext, Schema, StepDecision, StepId, Value,
             WalkTurn,
         };
 
@@ -2255,7 +2269,10 @@ mod streams {
         let (lookup_source, expected_named) = wide_plan_source();
         let expected_source = Schema::try_from_fields(vec![Field::new("a", Dtype::Int64)]).unwrap();
         let step = StepId::new("lookup-head").unwrap();
-        let call = Call::from_parts("LazyFrame.head", vec![Given::new("n", Value::Integer(2))]);
+        let call = Call::from_parts(
+            "LazyFrame.head",
+            vec![NamedArgument::new("n", Value::Integer(2))],
+        );
         let expected_rows = [vec![Some("1".to_owned())], vec![Some("2".to_owned())]];
 
         // Establish the local result through the same name and ordinary Plan gate.
@@ -2468,8 +2485,8 @@ mod streams {
         };
         use dageist_engine_contract::{
             AllowedStep, Call, DocumentDtype, DocumentExecution, DocumentGate, DocumentMode,
-            EngineError, Field, FileFormat, Given, Inputs, RequestContext, Schema, StepDecision,
-            StepId, Value, WalkTurn,
+            EngineError, Field, FileFormat, Inputs, NamedArgument, RequestContext, Schema,
+            StepDecision, StepId, Value, WalkTurn,
         };
 
         const TEST: &str = "engine_worker::tests::streams::native_plan_streams_a_large_typed_literal_lookup_in_both_directions";
@@ -2545,7 +2562,10 @@ mod streams {
         let source = three_plan_rows();
         let schema = Schema::try_from_fields(vec![Field::new("a", Dtype::Int64)]).unwrap();
         let step = StepId::new("literal-head").unwrap();
-        let call = Call::from_parts("LazyFrame.head", vec![Given::new("n", Value::Integer(2))]);
+        let call = Call::from_parts(
+            "LazyFrame.head",
+            vec![NamedArgument::new("n", Value::Integer(2))],
+        );
         let expected_rows = [vec![Some("1".to_owned())], vec![Some("2".to_owned())]];
         let dtype = DocumentDtype::new(Dtype::String, TimeZonePolicy::Validate).unwrap();
 

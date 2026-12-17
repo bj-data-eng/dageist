@@ -1,4 +1,4 @@
-use dageist_engine_contract::{Call, DocumentDtype, Given, Rule, TimeZonePolicy, Value};
+use dageist_engine_contract::{Call, DocumentDtype, NamedArgument, Rule, TimeZonePolicy, Value};
 
 use crate::allowed::{ReinterpretGiven, forbids_reinterpret_given};
 use crate::call::reinterpret_given_refused;
@@ -35,13 +35,13 @@ fn dtype(word: &str) -> Value {
 /// class of it or not.
 #[test]
 fn reinterpret_is_refused_at_the_call_for_neither_and_at_the_dtype_for_both() {
-    let refused = |arguments: Vec<Given>| {
+    let refused = |arguments: Vec<NamedArgument>| {
         let call = Call::from_parts("Expr.reinterpret", arguments);
         reinterpret_given_refused(&call, entry("Expr.reinterpret").expect("an entry"))
             .map(|found| (found.0, found.1))
     };
-    let signed = |value: Value| Given::new("signed", value);
-    let dtype = |word: &str| Given::new("dtype", dtype(word));
+    let signed = |value: Value| NamedArgument::new("signed", value);
+    let dtype = |word: &str| NamedArgument::new("dtype", dtype(word));
     let at_the_call = Some((None, Rule::ReinterpretTakesSignedOrADtype));
     let at_the_dtype = Some((Some("dtype"), Rule::ReinterpretTakesSignedOrADtype));
     assert_eq!(refused(vec![]), at_the_call);

@@ -40,7 +40,7 @@ impl Document {
     ///
     /// The function is added as the catalogue says: each argument it must be
     /// given that is an expression is a hole, and `polars.when` is also added
-    /// with a test, as [`insert_test`](Self::insert_test) makes one, and is
+    /// with a test, as [`insert_predicate`](Self::insert_predicate) makes one, and is
     /// followed by a `then` and an `otherwise` that are still to be picked.
     /// The methods of a `pl.when` expression the expression had are not kept,
     /// for they follow only the `when` they were made for.
@@ -334,7 +334,7 @@ mod tests {
             entry("LazyFrame.select").expect("select"),
             [(
                 "exprs",
-                Value::Many(vec![Value::Expression(
+                Value::List(vec![Value::Expression(
                     field_expression("a").expect("a column expression"),
                 )]),
             )],

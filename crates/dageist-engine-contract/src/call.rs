@@ -8,7 +8,7 @@ use crate::{DocumentDtype, LiteralValue};
 #[derive(Debug, Clone, PartialEq)]
 pub struct Call {
     entry_id: Cow<'static, str>,
-    arguments: Vec<Given>,
+    arguments: Vec<NamedArgument>,
 }
 
 impl Call {
@@ -17,7 +17,10 @@ impl Call {
     /// Omitted arguments stay omitted. Catalogue admission checks the entry, arguments
     /// and position before the call is executed.
     #[must_use]
-    pub fn from_parts(entry_id: impl Into<Cow<'static, str>>, arguments: Vec<Given>) -> Self {
+    pub fn from_parts(
+        entry_id: impl Into<Cow<'static, str>>,
+        arguments: Vec<NamedArgument>,
+    ) -> Self {
         Self {
             entry_id: entry_id.into(),
             arguments,
@@ -32,7 +35,7 @@ impl Call {
 
     /// The arguments in their supplied order.
     #[must_use]
-    pub fn arguments(&self) -> &[Given] {
+    pub fn arguments(&self) -> &[NamedArgument] {
         &self.arguments
     }
 
@@ -41,19 +44,19 @@ impl Call {
     pub fn argument(&self, parameter: &str) -> Option<&Value> {
         self.arguments
             .iter()
-            .find(|given| given.parameter == parameter)
-            .map(Given::value)
+            .find(|named_argument| named_argument.parameter == parameter)
+            .map(NamedArgument::value)
     }
 }
 
 /// A supplied argument of a call.
 #[derive(Debug, Clone, PartialEq)]
-pub struct Given {
+pub struct NamedArgument {
     parameter: String,
     value: Value,
 }
 
-impl Given {
+impl NamedArgument {
     /// Holds an argument with its exact parameter name.
     #[must_use]
     pub fn new(parameter: impl Into<String>, value: Value) -> Self {
@@ -110,7 +113,7 @@ pub enum Value {
     /// Ordered key and value entries.
     Pairs(Vec<(Value, Value)>),
     /// An ordered list.
-    Many(Vec<Value>),
+    List(Vec<Value>),
 }
 
 impl Value {
@@ -185,8 +188,8 @@ mod tests {
     #[test]
     fn a_call_keeps_givens_in_order_and_distinguishes_omission_from_null() {
         let arguments = vec![
-            Given::new("allow_object", Value::Boolean(Some(false))),
-            Given::new("value", Value::Boolean(None)),
+            NamedArgument::new("allow_object", Value::Boolean(Some(false))),
+            NamedArgument::new("value", Value::Boolean(None)),
         ];
         let call = Call::from_parts("polars.lit", arguments.clone());
         assert_eq!(call.entry_id(), "polars.lit");
@@ -216,13 +219,16 @@ mod tests {
             (Value::Field("a".to_owned()), Value::Expression(expression)),
             (
                 Value::Field("b".to_owned()),
-                Value::Many(vec![
+                Value::List(vec![
                     Value::Expression(Expression::hole()),
                     Value::Expression(Expression::input("other")),
                 ]),
             ),
         ]);
-        let call = Call::from_parts("polars.struct", vec![Given::new("named_exprs", values)]);
+        let call = Call::from_parts(
+            "polars.struct",
+            vec![NamedArgument::new("named_exprs", values)],
+        );
         let Some(Value::Pairs(pairs)) = call.argument("named_exprs") else {
             panic!("a list of pairs");
         };
@@ -231,7 +237,7 @@ mod tests {
         };
         assert_eq!(expression.methods(), methods);
         assert!(matches!(expression.root(), Root::Call(call) if call.entry_id() == "polars.when"));
-        let Value::Many(items) = &pairs[1].1 else {
+        let Value::List(items) = &pairs[1].1 else {
             panic!("a list of expressions");
         };
         assert!(matches!(&items[0], Value::Expression(hole) if matches!(hole.root(), Root::Hole)));
