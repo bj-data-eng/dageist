@@ -190,9 +190,9 @@ pub(super) const SCALAR_ONLY: [(&str, &str); 42] = [
     ("Expr.str.replace_many", "replace_with"),
 ];
 
-/// The parts of a date that the functions which make one take, whose calendar has no month and no
+/// The components of a date that the functions which make one take, whose calendar has no month and no
 /// day of 0, which a Boolean column holds as false.
-const PARTS_OF_A_DATE: [(&str, &str); 4] = [
+const DATE_COMPONENTS: [(&str, &str); 4] = [
     ("polars.date", "month"),
     ("polars.date", "day"),
     ("polars.datetime", "month"),
@@ -252,7 +252,7 @@ fn argument_expression(
         } else {
             null_of(&polars_example_dtype(dtype))
         }
-    } else if PARTS_OF_A_DATE.contains(&(entry, parameter)) && dtype == Representative::Boolean {
+    } else if DATE_COMPONENTS.contains(&(entry, parameter)) && dtype == Representative::Boolean {
         // A column of true: the month 1 and the day 1, which Polars makes a date of. The sample's
         // column holds a false, which is no month and no day, and whether a row holds one is for
         // the rows to say.
@@ -781,9 +781,9 @@ fn refused_by_a_rule(
     }))
 }
 
-/// A function that meets its expressions, given a column of the dtype of the receiver and one of
+/// A function that takes the supertype of its expressions, given a column of the dtype of the receiver and one of
 /// the dtype of the argument, and what else it needs to run.
-fn meeting(
+fn supertype_function(
     entry: &'static Entry,
     receiver: Representative,
     argument: Representative,
@@ -840,7 +840,7 @@ pub(super) fn dtype_line(job: &DtypeJob) -> DtypeLine {
             given.push((parameter, argument_for(job.entry, parameter, value)));
         }
         let call = if let (true, Some(_)) = (coerces(job.entry.id().as_str()), job.receiver) {
-            meeting(job.entry, receiver, argument)?
+            supertype_function(job.entry, receiver, argument)?
         } else if job.entry.applies() == Applies::Function {
             function(job.entry.id().as_str(), given)?
         } else {
@@ -1275,7 +1275,7 @@ fn conditional(predicate: Expr, then: Expr, otherwise: Expr) -> Result<Expr, Bui
 }
 
 /// The step of `outer` holding `held`, built on the sample tables.
-fn host(outer: Outer, held: Expr, frames: &Frames, empty: bool) -> Result<LazyFrame, BuildError> {
+fn step_in_context(outer: Outer, held: Expr, frames: &Frames, empty: bool) -> Result<LazyFrame, BuildError> {
     let left = frames.left(empty);
     let other = || Argument::Table(frames.other(empty));
     match outer {
@@ -1374,7 +1374,7 @@ fn context_plan(
     if expression_end == ExpressionEnd::Continues {
         held = continued_held(context.outer(), held)?;
     }
-    host(context.outer(), held, frames, empty)
+    step_in_context(context.outer(), held, frames, empty)
 }
 
 /// Whether a key of the dtype cannot be cast to the dtype of the other table's key, as a list, an

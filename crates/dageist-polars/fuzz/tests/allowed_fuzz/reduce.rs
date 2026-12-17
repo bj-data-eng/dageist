@@ -10,7 +10,7 @@ use dageist_engine_contract::{Call, Expression, Value};
 use dageist_polars_fuzz::entry_of;
 
 use super::case::Case;
-use super::structs::{Field, Fieldset, Kind, Structs};
+use super::structs::{Field, Fieldset, FieldDtype, Structs};
 
 /// Whether `smaller` encodes shorter than `larger`, or the same length and
 /// lexically below it, as the framework's search measures.
@@ -122,9 +122,9 @@ fn simpler_fields(fields: Option<&Fieldset>) -> Vec<Option<Fieldset>> {
         let mut without = all.clone();
         without.remove(at);
         found.extend(Fieldset::new(without).ok().map(Some));
-        if all[at].kind() != &Kind::Scalar(Inner::Int8) {
+        if all[at].dtype() != &FieldDtype::Scalar(Inner::Int8) {
             let mut simple = all.clone();
-            simple[at] = Field::new(all[at].name(), Kind::Scalar(Inner::Int8));
+            simple[at] = Field::new(all[at].name(), FieldDtype::Scalar(Inner::Int8));
             found.extend(Fieldset::new(simple).ok().map(Some));
         }
     }

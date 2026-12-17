@@ -503,7 +503,7 @@ fn datetime(text: &str) -> Value {
 }
 
 /// A `Time` literal.
-fn time_of_day(text: &str) -> Value {
+fn time(text: &str) -> Value {
     made_of(
         "polars.time",
         text,
@@ -588,7 +588,7 @@ fn literal_counts() -> Vec<LiteralCount> {
     };
     let at = |first: &str, last: &str| vec![("start", datetime(first)), ("end", datetime(last))];
     let clock =
-        |first: &str, last: &str| vec![("start", time_of_day(first)), ("end", time_of_day(last))];
+        |first: &str, last: &str| vec![("start", time(first)), ("end", time(last))];
     let mut all = vec![
         // int_range
         ran(
@@ -997,11 +997,11 @@ fn literal_counts() -> Vec<LiteralCount> {
         ran("time_range of the whole day", time_range(vec![])),
         ran(
             "time_range given only the start",
-            time_range(vec![("start", time_of_day("23:00:00"))]),
+            time_range(vec![("start", time("23:00:00"))]),
         ),
         ran(
             "time_range given only the end",
-            time_range(vec![("end", time_of_day("02:00:00"))]),
+            time_range(vec![("end", time("02:00:00"))]),
         ),
         ran(
             "time_range by nanoseconds",
@@ -1421,8 +1421,8 @@ fn never_a_range() -> Vec<(&'static str, Value)> {
             "a time interval below nothing that goes forward",
             time_range(with(
                 vec![
-                    ("start", time_of_day("00:00:00")),
-                    ("end", time_of_day("05:00:00")),
+                    ("start", time("00:00:00")),
+                    ("end", time("05:00:00")),
                 ],
                 vec![("interval", interval("-1h"))],
             )),
@@ -1542,8 +1542,8 @@ fn ranges() -> Vec<Range> {
             id: "polars.time_range",
             parameters: vec![("start", "tm"), ("end", "tm")],
             literals: vec![
-                ("start", time_of_day("01:00:00")),
-                ("end", time_of_day("04:00:00")),
+                ("start", time("01:00:00")),
+                ("end", time("04:00:00")),
             ],
         },
         Range {

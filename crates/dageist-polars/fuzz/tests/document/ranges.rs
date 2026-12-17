@@ -241,7 +241,7 @@ fn datetime(text: &str) -> Value {
     )
 }
 
-fn time_of_day(text: &str) -> Value {
+fn time(text: &str) -> Value {
     made_of(
         "polars.time",
         text,
@@ -739,8 +739,8 @@ fn a_zero_interval_is_refused_where_polars_gives_no_values_for_the_end_before_th
             "time_range below nothing",
             time_range(with(
                 vec![
-                    ("start", time_of_day("05:00:00")),
-                    ("end", time_of_day("00:00:00")),
+                    ("start", time("05:00:00")),
+                    ("end", time("00:00:00")),
                 ],
                 "-1h",
             )),

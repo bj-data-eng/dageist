@@ -3,7 +3,7 @@
 //!
 //! An expression stands at a position of a step, and may stand inside another expression there:
 //! what a window groups or orders by, a condition's predicate or value. A nested context is built
-//! around the expression by a host of the world's columns that fits the position: a Boolean column
+//! around the expression by an enclosing expression of the world's columns that fits the position: a Boolean column
 //! where the position takes a predicate (a filter, a group's `having`), an integer column
 //! elsewhere. The branches of a condition always differ, for Polars drops the predicate of one
 //! whose branches are the same without reading it.
@@ -55,7 +55,7 @@ pub fn step_contexts(name: &'static str) -> Choices<Context> {
     })
 }
 
-/// The column of the world a host built around a nested context reads: a Boolean column where the
+/// The column of the world an enclosing expression built around a nested context reads: a Boolean column where the
 /// position of the step takes a predicate, and an integer column elsewhere.
 const fn enclosing_column(outer: Outer) -> &'static str {
     match outer {
@@ -64,7 +64,7 @@ const fn enclosing_column(outer: Outer) -> &'static str {
     }
 }
 
-/// The other branch of a condition whose predicate is judged: another column of the host's dtype,
+/// The other branch of a condition whose predicate is judged: another column of the enclosing column's dtype,
 /// so that the branches differ.
 fn other_branch(outer: Outer) -> Value {
     match outer {
@@ -74,18 +74,18 @@ fn other_branch(outer: Outer) -> Value {
 }
 
 /// The expression that holds `expression` at the nested context `nested`.
-fn host(nested: Nested, outer: Outer, expression: Value) -> Value {
-    let hosted = enclosing_column(outer);
+fn enclosing_expression(nested: Nested, outer: Outer, expression: Value) -> Value {
+    let enclosing = enclosing_column(outer);
     match nested {
         Nested::PartitionBy => column_then(
-            hosted,
+            enclosing,
             vec![call(
                 "Expr.over",
                 json!({ "partition_by": many(vec![expression]) }),
             )],
         ),
         Nested::OrderBy => column_then(
-            hosted,
+            enclosing,
             vec![call(
                 "Expr.over",
                 json!({ "order_by": many(vec![expression]) }),
@@ -99,7 +99,7 @@ fn host(nested: Nested, outer: Outer, expression: Value) -> Value {
                 json!({ "predicates": many(vec![expression]) }),
             ),
             vec![
-                call("When.then", json!({ "statement": column(hosted) })),
+                call("When.then", json!({ "statement": column(enclosing) })),
                 call(
                     "Then.otherwise",
                     json!({ "statement": other_branch(outer) }),
@@ -181,7 +181,7 @@ pub fn at_with(
 ) -> Result<Case, String> {
     let outer = context.outer();
     let expression = match context.nested() {
-        Some(nested) => host(nested, outer, expression),
+        Some(nested) => enclosing_expression(nested, outer, expression),
         None => expression,
     };
     let (entry, arguments) = match outer {

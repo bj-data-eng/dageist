@@ -17,7 +17,7 @@ use polars::prelude::{DataType, Field as PolarsField};
 
 /// The dtype of one field.
 #[derive(Debug, Clone, PartialEq)]
-pub enum Kind {
+pub enum FieldDtype {
     /// A scalar dtype.
     Scalar(Inner),
     /// A list of a scalar dtype.
@@ -26,7 +26,7 @@ pub enum Kind {
     Struct(Fieldset),
 }
 
-impl Kind {
+impl FieldDtype {
     /// The dtype Polars gives a column of this field dtype.
     pub fn dtype(&self) -> DataType {
         match self {
@@ -74,14 +74,14 @@ const MOST_DEPTH: usize = 3;
 #[derive(Debug, Clone, PartialEq)]
 pub struct Field {
     name: String,
-    kind: Kind,
+    dtype: FieldDtype,
 }
 
 impl Field {
-    pub fn new(name: impl Into<String>, kind: Kind) -> Self {
+    pub fn new(name: impl Into<String>, dtype: FieldDtype) -> Self {
         Self {
             name: name.into(),
-            kind,
+            dtype,
         }
     }
 
@@ -89,8 +89,8 @@ impl Field {
         &self.name
     }
 
-    pub const fn kind(&self) -> &Kind {
-        &self.kind
+    pub const fn dtype(&self) -> &FieldDtype {
+        &self.dtype
     }
 }
 
@@ -126,7 +126,7 @@ impl Fieldset {
         DataType::Struct(
             self.0
                 .iter()
-                .map(|field| PolarsField::new(field.name.as_str().into(), field.kind.dtype()))
+                .map(|field| PolarsField::new(field.name.as_str().into(), field.dtype.dtype()))
                 .collect(),
         )
     }
@@ -141,7 +141,7 @@ impl Fieldset {
         let mut names = Vec::new();
         for field in &self.0 {
             names.push(field.name());
-            if let Kind::Struct(inner) = field.kind() {
+            if let FieldDtype::Struct(inner) = field.dtype() {
                 names.extend(inner.names());
             }
         }
@@ -153,7 +153,7 @@ impl Fieldset {
         self.0
             .iter()
             .map(|field| {
-                serde_json::Value::Array(vec![field.name.clone().into(), field.kind.to_json()])
+                serde_json::Value::Array(vec![field.name.clone().into(), field.dtype.to_json()])
             })
             .collect::<Vec<_>>()
             .into()
@@ -176,8 +176,8 @@ impl Fieldset {
         let fields = items
             .iter()
             .map(|item| match item.as_array().map(Vec::as_slice) {
-                Some([serde_json::Value::String(name), kind]) => {
-                    Ok(Field::new(name.clone(), Kind::from_json(kind, depth)?))
+                Some([serde_json::Value::String(name), dtype]) => {
+                    Ok(Field::new(name.clone(), FieldDtype::from_json(dtype, depth)?))
                 }
                 _ => Err(format!("{item} is no field, which is a name and a dtype")),
             })
@@ -202,14 +202,14 @@ mod tests {
     #[test]
     fn fields_read_back_as_they_were_written_at_every_depth() {
         let inner = Fieldset::new(vec![
-            Field::new("p", Kind::Scalar(Inner::Boolean)),
-            Field::new("q", Kind::List(Inner::Int8)),
+            Field::new("p", FieldDtype::Scalar(Inner::Boolean)),
+            Field::new("q", FieldDtype::List(Inner::Int8)),
         ])
         .expect("fields");
         let set = Fieldset::new(vec![
-            Field::new("k", Kind::Scalar(Inner::DatetimeZoned)),
-            Field::new("n", Kind::Struct(inner)),
-            Field::new("z", Kind::Scalar(Inner::Decimal)),
+            Field::new("k", FieldDtype::Scalar(Inner::DatetimeZoned)),
+            Field::new("n", FieldDtype::Struct(inner)),
+            Field::new("z", FieldDtype::Scalar(Inner::Decimal)),
         ])
         .expect("fields");
         assert_eq!(Fieldset::from_json(&set.to_json()), Ok(set.clone()));
@@ -225,8 +225,8 @@ mod tests {
     #[test]
     fn the_walk_reads_the_dtype_of_each_field_as_polars_names_it() {
         let set = Fieldset::new(vec![
-            Field::new("k", Kind::Scalar(Inner::Int64)),
-            Field::new("l", Kind::List(Inner::String)),
+            Field::new("k", FieldDtype::Scalar(Inner::Int64)),
+            Field::new("l", FieldDtype::List(Inner::String)),
         ])
         .expect("fields");
         let walked = set.as_walked().expect("the walk reads the fields");
@@ -244,10 +244,10 @@ mod tests {
 
     #[test]
     fn a_dtype_no_field_may_be_or_a_name_twice_is_refused() {
-        for kind in ["Array(Int64, 2)", "Struct(x: Int64, y: String)", "Nothing"] {
-            let written: serde_json::Value = serde_json::json!([["k", kind]]);
+        for dtype in ["Array(Int64, 2)", "Struct(x: Int64, y: String)", "Nothing"] {
+            let written: serde_json::Value = serde_json::json!([["k", dtype]]);
             let refusal = Fieldset::from_json(&written).unwrap_err();
-            assert!(refusal.contains(kind), "{refusal}");
+            assert!(refusal.contains(dtype), "{refusal}");
         }
         let twice = serde_json::json!([["k", "Int8"], ["k", "Int16"]]);
         assert!(Fieldset::from_json(&twice).unwrap_err().contains("\"k\""));

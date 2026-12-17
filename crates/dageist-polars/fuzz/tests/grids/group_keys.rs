@@ -142,7 +142,7 @@ fn datetime(microseconds: i64) -> Value {
 }
 
 /// A time, a number of microseconds after midnight.
-fn time_of_day(microseconds: i64) -> Value {
+fn time(microseconds: i64) -> Value {
     expression_from(
         call(
             "polars.time",
@@ -190,8 +190,8 @@ pub(super) fn made(entry: &Entry) -> Result<Value, String> {
         "polars.time_range" => calls(
             "polars.time_range",
             json!({
-                "start": time_of_day(0),
-                "end": time_of_day(2),
+                "start": time(0),
+                "end": time(2),
                 "interval": interval("1us"),
             }),
         ),

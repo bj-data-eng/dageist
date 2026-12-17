@@ -2442,7 +2442,7 @@ fn rows_made(frames: &Frames, expression: &Expression) -> Option<Vec<Cell>> {
         return None;
     }
     let mut rows = vec![Cell::Value; SAMPLE_ROWS];
-    for part in PARTS_OF_A_DATE {
+    for part in DATETIME_COMPONENTS {
         let Some(given) = root.argument(part) else {
             continue;
         };
@@ -3047,9 +3047,9 @@ fn refused_for_nanoseconds_with_milliseconds(case: &Case) -> Option<bool> {
     })
 }
 
-/// The parts `dt.replace` and the functions that make a `Date`, a `Datetime` or a `Time` are given,
+/// The components `dt.replace` and the functions that make a `Date`, a `Datetime` or a `Time` are given,
 /// which they cast to the integers of the calendar.
-const PARTS_OF_A_DATE: [&str; 7] = [
+const DATETIME_COMPONENTS: [&str; 7] = [
     "year",
     "month",
     "day",
@@ -3076,7 +3076,7 @@ fn components_of(call: &Call) -> &'static [&'static str] {
     if is(call, "polars.duration") {
         &DURATION_COMPONENTS
     } else {
-        &PARTS_OF_A_DATE
+        &DATETIME_COMPONENTS
     }
 }
 
@@ -3186,7 +3186,7 @@ fn is_given_only_literals_one_a_string(call: &Call) -> bool {
     };
     let mut string_given = false;
     is_given_a_date_component(call)
-        && PARTS_OF_A_DATE
+        && DATETIME_COMPONENTS
             .iter()
             .all(|part| match call.argument(part) {
                 Some(Value::Expression(expression)) => {
@@ -12812,7 +12812,7 @@ mod tests {
     }
 
     /// The integer 1 as a literal of `Time`.
-    fn time_of_day() -> Call {
+    fn time_literal() -> Call {
         let dtype = DocumentDtype::new(
             Representative::Time.example_dtype(),
             TimeZonePolicy::Validate,
@@ -12839,7 +12839,7 @@ mod tests {
                 for stage in [Stage::Rows, Stage::Empty] {
                     assert_eq!(
                         refused_for_a_bound(
-                            &written_with(id, time_of_day(), format),
+                            &written_with(id, time_literal(), format),
                             None,
                             stage,
                             said
@@ -12856,13 +12856,13 @@ mod tests {
     fn a_format_is_not_excused_where_iso_is_refused_too_nor_at_a_location_nor_for_another_reason() {
         // `iso` is the control, and Polars formats a `Time` by it: the case itself shows nothing,
         // so the limit does not apply.
-        let case = written_with("Expr.dt.to_string", time_of_day(), "iso");
+        let case = written_with("Expr.dt.to_string", time_literal(), "iso");
         assert_eq!(
             refused_for_a_bound(&case, None, Stage::Rows, A_YEAR_OF_A_TIME),
             vec![]
         );
         // A refusal at a location, in the schema, or for another reason is not this one.
-        let case = written_with("Expr.dt.to_string", time_of_day(), "%Y");
+        let case = written_with("Expr.dt.to_string", time_literal(), "%Y");
         assert_eq!(
             refused_for_a_bound(
                 &case,
@@ -12904,7 +12904,7 @@ mod tests {
 
     /// The parts of a date by name, as the call is given them.
     fn component_name(part: &str) -> &'static str {
-        PARTS_OF_A_DATE
+        DATETIME_COMPONENTS
             .into_iter()
             .find(|known| *known == part)
             .expect("a part of a date")
