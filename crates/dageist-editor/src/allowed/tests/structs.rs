@@ -3,7 +3,7 @@
 
 use super::local::offer;
 
-use crate::allowed::{After, Chosen, Ending, Fields, Input, InsertionPoint, Verdict};
+use crate::allowed::{After, Chosen, Ending, Fields, InsertionPoint, StructArgument, Verdict};
 use dageist_catalog::allowed::{Context, Nested, Outer, Representative, Shape};
 use dageist_engine_contract::{Dtype, Field, RefusalSource, Rule};
 
@@ -108,13 +108,19 @@ fn a_struct_that_keeps_its_unknown_fields_is_not_made_undecided_by_a_call_that_n
 fn a_struct_made_of_the_other_tables_columns_may_be_the_key_of_that_table() {
     // `polars.struct(ra)` is a struct of a field named `ra`, and the key it is matched with is the
     // dtype it has, as the key `a` is where the struct reads the left table's `a`.
-    let inputs = [Input::new(Some("ra"), Some(Representative::Int64), None)];
+    let inputs = [StructArgument::new(
+        Some("ra"),
+        Some(Representative::Int64),
+        None,
+    )];
     for outer in [Outer::JoinLeft, Outer::JoinRight] {
         let insertion_point = InsertionPoint::new(Context::step(outer), After::Root);
         let verdict = offer(
             entry("polars.struct"),
             &insertion_point,
-            &Chosen::default().with_inputs(&inputs).giving_many(),
+            &Chosen::default()
+                .with_struct_arguments(&inputs)
+                .giving_many(),
         );
         let allowance = verdict
             .allowance()
@@ -343,14 +349,14 @@ fn each_struct_call_the_walk_cannot_tell_says_why_in_words_of_its_own() {
     );
     // A struct of a numeric literal without an explicit dtype as a join's key.
     let open = [
-        Input::new(Some("literal"), Some(Representative::Float64), None)
+        StructArgument::new(Some("literal"), Some(Representative::Float64), None)
             .literal_without_dtype_if(true),
     ];
     assert_eq!(
         cannot_tell(&offer(
             entry("polars.struct"),
             &InsertionPoint::new(Context::step(Outer::JoinLeft), After::Root),
-            &Chosen::default().with_inputs(&open).giving_many(),
+            &Chosen::default().with_struct_arguments(&open).giving_many(),
         )),
         "an integer or float literal without an explicit dtype keeps a dynamic dtype, such as `dyn float`, in a join key, which does not match the dtype of the other table's key; give the literal an explicit dtype"
     );

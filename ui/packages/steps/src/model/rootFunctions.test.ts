@@ -48,7 +48,7 @@ function call(entry: string, given: CallView['arguments'] = []): CallView {
 }
 
 /** An expression that reads the column `name`, as an argument. */
-function field(name: string) {
+function columnArgument(name: string) {
   return { kind: 'expression', root: { kind: 'call', call: col(name) }, methods: [] } as const;
 }
 
@@ -202,7 +202,10 @@ describe('a function that is given nothing on lines of its own', () => {
     const duration = rootFunctionLayoutOf(entryOf('polars.duration'));
     expect(hasLines(duration, call('polars.duration'))).toBe(false);
     expect(
-      hasLines(duration, call('polars.duration', [{ parameter: 'hours', value: field('h') }])),
+      hasLines(
+        duration,
+        call('polars.duration', [{ parameter: 'hours', value: columnArgument('h') }]),
+      ),
     ).toBe(true);
     // An option that follows the name is not a line of its own.
     expect(
@@ -257,8 +260,11 @@ describe('the values of a list', () => {
       ]),
     ).toEqual([['exprs', null]]);
     const given = call('polars.coalesce', [
-      { parameter: 'exprs', value: field('a') },
-      { parameter: 'more_exprs', value: { kind: 'list', items: [field('b'), field('c')] } },
+      { parameter: 'exprs', value: columnArgument('a') },
+      {
+        parameter: 'more_exprs',
+        value: { kind: 'list', items: [columnArgument('b'), columnArgument('c')] },
+      },
     ]);
     expect(valuesOf(coalesce, given).map(({ parameter, item }) => [parameter.name, item])).toEqual([
       ['exprs', null],
@@ -272,7 +278,7 @@ describe('the values of a list', () => {
     if (horizontal === undefined) throw new Error('no list');
     expect(valuesOf(horizontal, call('polars.sum_horizontal'))).toEqual([]);
     const given = call('polars.sum_horizontal', [
-      { parameter: 'exprs', value: { kind: 'list', items: [field('a')] } },
+      { parameter: 'exprs', value: { kind: 'list', items: [columnArgument('a')] } },
     ]);
     expect(valuesOf(horizontal, given).map(({ item }) => item)).toEqual([0]);
   });
@@ -285,7 +291,7 @@ describe('the values of a list', () => {
       methods: [{ entry: 'Expr.abs', arguments: [] }],
     } as const;
     const given = call('polars.arg_sort_by', [
-      { parameter: 'exprs', value: field('a') },
+      { parameter: 'exprs', value: columnArgument('a') },
       { parameter: 'more_exprs', value: { kind: 'list', items: [chained] } },
     ]);
     expect(valueLabels(entry, given, 'exprs')).toEqual(['a', 'value 2']);

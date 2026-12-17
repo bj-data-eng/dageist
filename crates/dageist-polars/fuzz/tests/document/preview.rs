@@ -8,7 +8,7 @@ use serde_json::json;
 
 use crate::documents::{documents, inputs, storyboard_text};
 use crate::support::{
-    RequestContext, call, col_then, document, engine_context, expression_from, field,
+    RequestContext, call, col_then, column_argument, document, engine_context, expression_from,
     integer_literal, many, named, step, working_rows,
 };
 
@@ -49,7 +49,7 @@ fn gaps() -> String {
         step(
             "sort",
             "LazyFrame.sort",
-            json!({ "by": many(vec![field("document_id"), field("timestamp")]) }),
+            json!({ "by": many(vec![column_argument("document_id"), column_argument("timestamp")]) }),
         ),
         step(
             "gaps",

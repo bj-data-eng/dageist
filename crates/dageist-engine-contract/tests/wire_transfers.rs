@@ -411,7 +411,7 @@ fn reject_completed(bytes: &[u8], role: TransferRole, remaining_ms: Option<u64>)
 fn document_walk_and_children_use_exact_scoped_control_transfers() {
     let parent = turn(6, 2);
     let string = "a".repeat(CONTROL_LIMIT);
-    let schema = Schema::try_from_fields(vec![Field::new(string.clone(), Dtype::String)]).unwrap();
+    let schema = Schema::try_from_columns(vec![Field::new(string.clone(), Dtype::String)]).unwrap();
     let walk = walk_control(&schema, parent.ordinal);
     let walk = receive(
         ControlPacket::encode(&walk, STREAM).unwrap(),
@@ -545,7 +545,7 @@ fn transfer_checks_inner_parent_turn_role_and_budget_and_rejects_another_stream(
         transfer_fault(request("value", 3, Some(turn(6, 2))), expected, Some(4)),
         TransferError::BudgetMismatch
     ));
-    let schema = Schema::try_from_fields(vec![Field::new("a", Dtype::String)]).unwrap();
+    let schema = Schema::try_from_columns(vec![Field::new("a", Dtype::String)]).unwrap();
     assert!(matches!(
         transfer_fault(
             walk_control(&schema, 1),

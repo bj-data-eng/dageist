@@ -1,7 +1,7 @@
 //! Independent native Polars controls and observations joined with the editor walk.
 
 use crate::support::{
-    RequestContext, call, col_then, document, engine_context, expression_from, field,
+    RequestContext, call, col_then, column_argument, document, engine_context, expression_from,
     fixture_engine, integer_literal, many, named, parameter_scalar, step,
 };
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
@@ -154,10 +154,10 @@ fn a_literal_without_dtype_that_ends_a_condition_takes_the_dtype_of_the_values_b
     let condition = expression_from(
         call(
             "polars.when",
-            json!({ "predicates": many(vec![field("f")]) }),
+            json!({ "predicates": many(vec![column_argument("f")]) }),
         ),
         vec![
-            call("When.then", json!({ "statement": field("a") })),
+            call("When.then", json!({ "statement": column_argument("a") })),
             call("Then.otherwise", json!({ "statement": integer_literal(0) })),
             call("Expr.is_null", json!({})),
         ],

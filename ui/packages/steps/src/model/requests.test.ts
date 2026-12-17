@@ -5,7 +5,7 @@ import type { KindView, LiteralView } from '@dageist/host';
 import {
   HOLE,
   canBeLeftUnpicked,
-  fieldArgument,
+  columnArgument,
   booleanArgument,
   inputArgument,
   listArgument,
@@ -258,7 +258,7 @@ describe('a picked word as the argument of a parameter', () => {
 describe('the other arguments the editor builds', () => {
   it('are a hole, a column, an input, a Boolean and lists', () => {
     expect(HOLE).toEqual({ kind: 'expression', expression: { kind: 'hole' } });
-    expect(fieldArgument('document_id')).toEqual({
+    expect(columnArgument('document_id')).toEqual({
       kind: 'expression',
       expression: { kind: 'column', name: 'document_id' },
     });
@@ -267,9 +267,9 @@ describe('the other arguments the editor builds', () => {
       expression: { kind: 'input', name: 'holidays' },
     });
     expect(booleanArgument(false)).toEqual({ kind: 'boolean', value: false });
-    expect(listArgument([HOLE, fieldArgument('a')])).toEqual({
+    expect(listArgument([HOLE, columnArgument('a')])).toEqual({
       kind: 'list',
-      items: [HOLE, fieldArgument('a')],
+      items: [HOLE, columnArgument('a')],
     });
     expect(listOfOne(booleanArgument(true))).toEqual({
       kind: 'list',

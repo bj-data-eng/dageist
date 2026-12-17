@@ -27,7 +27,7 @@ use crate::document::{
 use crate::failure::{ErrorKind, ErrorView};
 use crate::graph::known_id;
 use crate::graph::workspace::{WorkedSnapshot, Workspace};
-use crate::report::{FieldView, RunView, ValuesView};
+use crate::report::{NamedDtypeView, RunView, ValuesView};
 
 /// The most rows a preview may hold. A preview is what a step list shows
 /// beside its steps, so it stays a window.
@@ -61,7 +61,7 @@ fn origin_view(origin: &Origin) -> OriginView {
 pub struct SourceView {
     name: String,
     from: OriginView,
-    columns: Vec<FieldView>,
+    columns: Vec<NamedDtypeView>,
 }
 
 /// One input of the node: a table, a single value or a list.
@@ -72,7 +72,7 @@ pub enum InputView {
     Table {
         name: String,
         from: OriginView,
-        columns: Vec<FieldView>,
+        columns: Vec<NamedDtypeView>,
     },
     /// A connected single value, as Polars writes it, or `null` where it is
     /// null.
@@ -103,7 +103,7 @@ pub struct NodeView {
 /// The rows after a step, every cell as a string and a null as `null`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct RowsView {
-    columns: Vec<FieldView>,
+    columns: Vec<NamedDtypeView>,
     rows: Vec<Vec<Option<String>>>,
 }
 
@@ -192,7 +192,7 @@ pub fn node_view(workspace: &Workspace, node: &str) -> Result<NodeView, ErrorVie
             // The table the steps start from is called as an input would be.
             name: dageist_graph::InputName::made_from(&bindings.table_name).to_string(),
             from: origin_view(&Origin::Node(bindings.table_name.clone())),
-            columns: FieldView::of_columns(&columns),
+            columns: NamedDtypeView::of_columns(&columns),
         },
         inputs: inputs_view(&bindings.inputs, engine)?,
     };
@@ -220,7 +220,7 @@ pub(crate) fn inputs_view(
                 InputKind::Table(columns) => InputView::Table {
                     name,
                     from,
-                    columns: FieldView::of_columns(columns),
+                    columns: NamedDtypeView::of_columns(columns),
                 },
                 InputKind::Value { dtype, value } => InputView::Value {
                     name,
@@ -374,7 +374,7 @@ fn preview_view(
         ErrorView::of(kind, format!("previewing the rows: {error}"))
     })?;
     Ok(RowsView {
-        columns: FieldView::of_columns(preview.columns()),
+        columns: NamedDtypeView::of_columns(preview.columns()),
         rows: preview.rows().to_vec(),
     })
 }

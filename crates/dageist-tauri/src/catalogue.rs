@@ -161,7 +161,7 @@ pub(crate) enum SettingView {
         value: String,
     },
     /// An expression that reads this column.
-    Field {
+    Column {
         column: String,
     },
     /// An expression whose first call is `polars.element`, followed by this method.
@@ -171,7 +171,7 @@ pub(crate) enum SettingView {
     /// A comparison of a column with something else, by the entry that compares.
     Comparison {
         entry: &'static str,
-        field: Box<SettingView>,
+        column: Box<SettingView>,
         other: Box<SettingView>,
     },
     List {
@@ -209,17 +209,17 @@ pub(crate) fn setting_view(setting: &Setting) -> SettingView {
         Setting::Word(value) => SettingView::Word {
             value: value.clone(),
         },
-        Setting::Field(column) => SettingView::Field {
+        Setting::Column(column) => SettingView::Column {
             column: column.clone(),
         },
         Setting::Element(method) => SettingView::Element { method },
         Setting::Comparison {
             entry,
-            field,
+            column,
             other,
         } => SettingView::Comparison {
             entry,
-            field: Box::new(setting_view(field)),
+            column: Box::new(setting_view(column)),
             other: Box::new(setting_view(other)),
         },
         Setting::List(items) => SettingView::List {

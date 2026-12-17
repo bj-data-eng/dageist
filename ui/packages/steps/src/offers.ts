@@ -6,7 +6,7 @@ import type { Offer, OfferGroup, Tone } from '@dageist/design';
 
 import type { Dtype, Frame } from './model/frame';
 import { findColumn } from './model/frame';
-import { fieldsInOrder } from './model/ordering';
+import { columnsInOrder } from './model/ordering';
 
 /** Reports whether what was typed is found in any of `texts`. Nothing typed finds everything. */
 export function matches(typed: string, ...texts: readonly string[]): boolean {
@@ -48,7 +48,7 @@ export function titled(title: string | null, offers: readonly Offer[]): OfferGro
 }
 
 /** How the columns of a frame are offered. */
-export interface FieldOffering {
+export interface ColumnOffering {
   /** Returns why a column of `dtype` cannot be picked, or `null` when it can. */
   readonly reasonFor: (dtype: Dtype) => string | null;
   /** The columns that are ticked, in a list that takes several. `null` in one that takes one. */
@@ -68,7 +68,7 @@ export interface FieldOffering {
  * takes several, the ticked columns come first, in the order the document holds them, and the rest
  * follow in the order of the rows.
  */
-export function fieldOffers(frame: Frame, typed: string, offering: FieldOffering): Offer[] {
+export function columnOffers(frame: Frame, typed: string, offering: ColumnOffering): Offer[] {
   const { reasonFor, chosen, renderExtra, onPick } = offering;
   const pick = (name: string): (() => void) => {
     return () => {
@@ -98,7 +98,7 @@ export function fieldOffers(frame: Frame, typed: string, offering: FieldOffering
   if (offering.rows !== undefined) {
     return offering.rows.map((name) => rowOf(name, held.has(name)));
   }
-  const { ticked, others } = fieldsInOrder(
+  const { ticked, others } = columnsInOrder(
     frame.map((column) => column.name),
     chosen,
     wanted,
@@ -107,6 +107,6 @@ export function fieldOffers(frame: Frame, typed: string, offering: FieldOffering
 }
 
 /** Offers every column, one to pick, with nothing ruled out. */
-export function anyField(onPick: (name: string) => void): FieldOffering {
+export function anyColumn(onPick: (name: string) => void): ColumnOffering {
   return { reasonFor: () => null, chosen: null, renderExtra: () => null, onPick };
 }

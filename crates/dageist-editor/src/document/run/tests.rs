@@ -98,7 +98,7 @@ fn duration_document() -> Document {
 }
 
 fn duration_schema() -> Schema {
-    Schema::try_from_fields(vec![Field::new(
+    Schema::try_from_columns(vec![Field::new(
         "moment",
         Dtype::Datetime(TimeUnit::Microseconds, Some("UTC".to_owned())),
     )])

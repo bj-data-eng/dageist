@@ -2,7 +2,7 @@
 //! engine fuzz test package. Keep this frame's distinct four-, two-, and one-row groups.
 
 use crate::support::{
-    RequestContext, call, col_then, document, engine_context, expression_from, field,
+    RequestContext, call, col_then, column_argument, document, engine_context, expression_from,
     fixture_engine, integer_literal, many, step, working_rows,
 };
 use dageist_catalog::Applies;
@@ -347,7 +347,7 @@ fn a_count_of_exactly_one_beside_the_rows_is_refused_though_the_engine_that_runs
     ];
     let mut found = Vec::new();
     for ((name, start), expression) in ones.into_iter().zip(native) {
-        let report = select_of(vec![field("k"), start]);
+        let report = select_of(vec![column_argument("k"), start]);
         if !polars_says(polars_rows([col("k"), expression])).accepts() {
             found.push(format!(
                 "{name}: the engine of steps refuses it too, which would end this exception"
@@ -606,7 +606,7 @@ fn a_join_pairs_the_output_names_of_two_ranges_as_polars_names_them() {
             json!({
                 "other": { "table": "other" },
                 "left_on": many(vec![key.clone(), key]),
-                "right_on": many(vec![field("rk"), field("rk")]),
+                "right_on": many(vec![column_argument("rk"), column_argument("rk")]),
             }),
         );
         let key = expression.arg_min();
@@ -874,7 +874,7 @@ fn a_condition_of_identical_branches_drops_its_predicate_only_where_they_are_one
     };
     let sum = || on_column("a", vec![call("Expr.sum", json!({}))]);
     let cases = [
-        ("a count in both", when(field("f"), four()), false),
+        ("a count in both", when(column_argument("f"), four()), false),
         (
             "a count as the predicate",
             when(
@@ -882,27 +882,31 @@ fn a_condition_of_identical_branches_drops_its_predicate_only_where_they_are_one
                     &four(),
                     vec![call("Expr.gt", json!({ "other": integer_literal(1) }))],
                 ),
-                field("a"),
+                column_argument("a"),
             ),
             false,
         ),
         (
             "the first four values in both",
-            when(field("f"), on_column("a", vec![head(4)])),
+            when(column_argument("f"), on_column("a", vec![head(4)])),
             false,
         ),
         (
             "the first two flags as the predicate",
-            when(on_column("f", vec![head(2)]), field("a")),
+            when(on_column("f", vec![head(2)]), column_argument("a")),
             false,
         ),
-        ("the rows in both", when(field("f"), field("a")), true),
         (
-            "a number in both",
-            when(field("f"), integer_literal(1)),
+            "the rows in both",
+            when(column_argument("f"), column_argument("a")),
             true,
         ),
-        ("a sum in both", when(field("f"), sum()), true),
+        (
+            "a number in both",
+            when(column_argument("f"), integer_literal(1)),
+            true,
+        ),
+        ("a sum in both", when(column_argument("f"), sum()), true),
     ];
     let choose = |predicate: Expr, branch: Expr| {
         native::when(predicate)

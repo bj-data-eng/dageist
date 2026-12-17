@@ -30,7 +30,7 @@ use super::{
 };
 use crate::allowed;
 use crate::allowed::{
-    After, Chosen, ConditionState, Ending, Fields, Input, InsertionPoint, Unknown, Verdict,
+    After, Chosen, ConditionState, Ending, Fields, InsertionPoint, StructArgument, Unknown, Verdict,
 };
 use crate::document::model::admitted_entry;
 use crate::document::ranges::{Made, made_by};
@@ -250,12 +250,16 @@ impl Walker<'_> {
                     .and_then(|dtype| Fields::of_dtype(&dtype));
                 let inputs_made: Vec<StructInput> =
                     self.struct_inputs_made(root, &all_start_arguments);
-                let input_names: Vec<Input<'_>> = inputs_made
+                let input_names: Vec<StructArgument<'_>> = inputs_made
                     .iter()
                     .map(|input| {
-                        Input::new(input.name.as_deref(), input.class, input.fields.as_ref())
-                            .literal_without_dtype_if(input.from_literal_without_dtype)
-                            .with_width(input.width)
+                        StructArgument::new(
+                            input.name.as_deref(),
+                            input.class,
+                            input.fields.as_ref(),
+                        )
+                        .literal_without_dtype_if(input.from_literal_without_dtype)
+                        .with_width(input.width)
                     })
                     .collect();
                 root_given = inputs_made.first().and_then(|input| input.name.clone());
@@ -274,7 +278,7 @@ impl Walker<'_> {
                     )
                     .with_names(&names)
                     .with_numbers(&numbers)
-                    .with_inputs(&input_names);
+                    .with_struct_arguments(&input_names);
                 let chosen = match class {
                     Some(dtype) => chosen.giving(dtype),
                     None => chosen,

@@ -33,7 +33,7 @@ use dageist_engine_contract::Refusal;
 pub enum Candidate {
     /// A column of the table the expression is read against, by the class of
     /// its dtype.
-    Field(Representative),
+    Column(Representative),
     /// A connected value or list, by the class of its dtype.
     Input {
         /// The class of the dtype of the value, or of each value of the list.
@@ -57,7 +57,7 @@ impl Candidate {
         questions: QuestionContext<'_>,
     ) -> Result<Option<Representative>, EngineError> {
         match self {
-            Self::Field(dtype) | Self::Input { dtype, .. } => Ok(Some(*dtype)),
+            Self::Column(dtype) | Self::Input { dtype, .. } => Ok(Some(*dtype)),
             Self::Literal(literal) => literal.class(questions),
         }
     }
@@ -229,7 +229,7 @@ pub fn fit(
     if let Some(context) = slot.context {
         let insertion_point = InsertionPoint::new(context, After::Root);
         let found = match candidate {
-            Candidate::Field(_) => match dageist_catalog::entry("polars.col") {
+            Candidate::Column(_) => match dageist_catalog::entry("polars.col") {
                 Some(column) => offer(
                     column,
                     &insertion_point,

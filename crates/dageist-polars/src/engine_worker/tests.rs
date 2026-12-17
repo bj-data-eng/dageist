@@ -868,7 +868,8 @@ mod streams {
         }
 
         let source = three_plan_rows();
-        let expected_schema = Schema::try_from_fields(vec![Field::new("a", Dtype::Int64)]).unwrap();
+        let expected_schema =
+            Schema::try_from_columns(vec![Field::new("a", Dtype::Int64)]).unwrap();
 
         let mut peer = Peer::spawn(TEST);
         let frame = scan_checkpoint_source(&mut peer, live, &source);
@@ -1151,7 +1152,7 @@ mod streams {
         let names: Vec<_> = (0..32)
             .map(|index| format!("f{index:02}-{padding}"))
             .collect();
-        let expected = Schema::try_from_fields(
+        let expected = Schema::try_from_columns(
             std::iter::once(Field::new("n", Dtype::Int64))
                 .chain(
                     names
@@ -1340,7 +1341,7 @@ mod streams {
             vec![NamedArgument::new("exprs", Value::List(vec![comparison]))],
         );
         let step = StepId::new("literal-equality").unwrap();
-        let schema = Schema::try_from_fields(vec![Field::new("text", Dtype::String)]).unwrap();
+        let schema = Schema::try_from_columns(vec![Field::new("text", Dtype::String)]).unwrap();
         {
             let engine = InProcessEngine::new();
             let request = RequestContext::within(std::time::Duration::from_secs(60));
@@ -1921,8 +1922,8 @@ mod streams {
         }
 
         fn copy_column() -> (StepId, Call, Schema, Schema) {
-            let before = Schema::try_from_fields(vec![Field::new("a", Dtype::Int64)]).unwrap();
-            let after = Schema::try_from_fields(vec![
+            let before = Schema::try_from_columns(vec![Field::new("a", Dtype::Int64)]).unwrap();
+            let after = Schema::try_from_columns(vec![
                 Field::new("a", Dtype::Int64),
                 Field::new("b", Dtype::Int64),
             ])
@@ -2267,7 +2268,8 @@ mod streams {
 
         let main_source = three_plan_rows();
         let (lookup_source, expected_named) = wide_plan_source();
-        let expected_source = Schema::try_from_fields(vec![Field::new("a", Dtype::Int64)]).unwrap();
+        let expected_source =
+            Schema::try_from_columns(vec![Field::new("a", Dtype::Int64)]).unwrap();
         let step = StepId::new("lookup-head").unwrap();
         let call = Call::from_parts(
             "LazyFrame.head",
@@ -2560,7 +2562,7 @@ mod streams {
         }
 
         let source = three_plan_rows();
-        let schema = Schema::try_from_fields(vec![Field::new("a", Dtype::Int64)]).unwrap();
+        let schema = Schema::try_from_columns(vec![Field::new("a", Dtype::Int64)]).unwrap();
         let step = StepId::new("literal-head").unwrap();
         let call = Call::from_parts(
             "LazyFrame.head",
@@ -2838,7 +2840,7 @@ mod streams {
         polars::prelude::ParquetWriter::new(file)
             .finish(&mut rows)
             .unwrap();
-        let expected_lookup = Schema::try_from_fields(vec![
+        let expected_lookup = Schema::try_from_columns(vec![
             Field::new("lookup_id", Dtype::Int64),
             Field::new("label", Dtype::String),
         ])

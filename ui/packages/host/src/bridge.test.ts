@@ -15,7 +15,7 @@ import blockFixture from '../fixtures/table-block-window.json';
 import windowFixture from '../fixtures/table-window.json';
 import wrapsFixture from '../fixtures/wraps-value.json';
 import { readBlockFixture } from '../test-support/block-fixture';
-import { withField } from '../test-support/tamper';
+import { withProperty } from '../test-support/tamper';
 
 /** What the page sent to `fetch`: where, and with what. */
 interface Sent {
@@ -293,7 +293,7 @@ describe('the host that calls the bridge', () => {
   });
 
   it('refuses an answer of a shape the contract lacks, with its path', async () => {
-    bridgeAnswers(() => jsonResponse(withField(nodeFixture, [], 'unexpected', 1)));
+    bridgeAnswers(() => jsonResponse(withProperty(nodeFixture, [], 'unexpected', 1)));
 
     await expect(bridgeHost().nodeInputs('00000000-0000-7000-8000-000000000006')).rejects.toThrow(
       /node_inputs: \$/u,

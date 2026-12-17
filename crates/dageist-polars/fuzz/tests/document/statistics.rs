@@ -13,8 +13,8 @@ use serde_json::{Value, json};
 use crate::documents::{documents, inputs};
 use crate::order::{after, boolean, cells, dtype_of, method, selecting, strings, with_gaps, word};
 use crate::support::{
-    RequestContext, call, col_then, engine_context, expression_from, field, integer_literal,
-    working_rows,
+    RequestContext, call, col_then, column_argument, engine_context, expression_from,
+    integer_literal, working_rows,
 };
 
 /// The expression argument `polars.lit(number)` of a float.
@@ -33,7 +33,7 @@ fn dtype(name: &str) -> Value {
 /// the whole of it zero.
 fn days_plus_one() -> Value {
     after(
-        &field("row_days"),
+        &column_argument("row_days"),
         vec![call("Expr.add", json!({ "other": integer_literal(1) }))],
     )
 }
@@ -127,7 +127,7 @@ fn a_mean_and_a_median_are_a_float_and_a_boolean_has_a_mean_of_its_trues() {
     close(number(&of_trues), 4.0 / 7.0, "the mean of the trues");
     // A float of a narrow dtype stays that dtype.
     let narrow = selecting(after(
-        &field("row_days"),
+        &column_argument("row_days"),
         vec![
             call("Expr.cast", json!({ "dtype": dtype("Float32") })),
             call("Expr.mean", json!({})),
@@ -254,7 +254,7 @@ fn a_quantile_is_a_float_and_the_interpolation_says_where_between_two_values_it_
 #[test]
 fn a_quantile_of_datetimes_is_a_datetime_of_booleans_a_float_and_one_of_strings_is_refused() {
     let written = selecting(after(
-        &field("timestamp"),
+        &column_argument("timestamp"),
         vec![call("Expr.quantile", json!({ "quantile": float(0.5) }))],
     ));
     assert_eq!(
@@ -270,7 +270,7 @@ fn a_quantile_of_datetimes_is_a_datetime_of_booleans_a_float_and_one_of_strings_
         DataType::Float64
     );
     assert!(!is_valid(&selecting(after(
-        &field("step_to"),
+        &column_argument("step_to"),
         vec![call("Expr.quantile", json!({ "quantile": float(0.5) }))]
     ))));
     // A quantile given no value is no step Polars could run.
@@ -441,8 +441,11 @@ fn an_arg_max_and_an_arg_min_give_a_row_that_holds_the_largest_and_smallest() {
 fn a_nan_max_and_a_nan_min_give_a_nan_where_the_values_hold_one() {
     // The days over themselves are `NaN, 1, 1, NaN, 1, 1, 1`: a zero over a zero is NaN.
     let quotients = after(
-        &field("row_days"),
-        vec![call("Expr.truediv", json!({ "other": field("row_days") }))],
+        &column_argument("row_days"),
+        vec![call(
+            "Expr.truediv",
+            json!({ "other": column_argument("row_days") }),
+        )],
     );
     for entry in ["Expr.nan_max", "Expr.nan_min"] {
         let written = selecting(after(&quotients, vec![call(entry, json!({}))]));
@@ -470,11 +473,11 @@ fn an_any_and_an_all_say_whether_some_or_every_value_is_true() {
     assert_eq!(truth(&is_two(), "Expr.all", json!({})), strings(&["false"]));
     // An integer is true where it is not zero: some days are, and not all.
     assert_eq!(
-        truth(&field("row_days"), "Expr.any", json!({})),
+        truth(&column_argument("row_days"), "Expr.any", json!({})),
         strings(&["true"])
     );
     assert_eq!(
-        truth(&field("row_days"), "Expr.all", json!({})),
+        truth(&column_argument("row_days"), "Expr.all", json!({})),
         strings(&["false"])
     );
     // Over `0, null, null, 0, null, null, 1`: greater than minus one is `true, null, null, true,
@@ -645,7 +648,7 @@ fn the_bitwise_aggregates_fold_the_values_into_one() {
         json!({})
     ))));
     let of_floats = after(
-        &field("row_days"),
+        &column_argument("row_days"),
         vec![
             call("Expr.cast", json!({ "dtype": dtype("Float64") })),
             call("Expr.bitwise_or", json!({})),
@@ -689,7 +692,7 @@ fn the_bit_counts_give_a_count_of_bits_for_each_value() {
     );
     // Less one the days are `-1, 1, 1, -1, 1, 1, 0`, and -1 is every bit set.
     let less_one = after(
-        &field("row_days"),
+        &column_argument("row_days"),
         vec![call("Expr.sub", json!({ "other": integer_literal(1) }))],
     );
     let ones = selecting(after(

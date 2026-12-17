@@ -708,7 +708,7 @@ mod tests {
                 index: 0,
                 id: step,
                 ordinal: 0,
-                schema: WireSchema::from_model(&Schema::try_from_fields(Vec::new()).unwrap())
+                schema: WireSchema::from_model(&Schema::try_from_columns(Vec::new()).unwrap())
                     .unwrap(),
             })
             .unwrap();
@@ -795,7 +795,7 @@ mod tests {
                 index: 1,
                 id: WireStepId::from_model(&StepId::new("second").unwrap()),
                 ordinal: 1,
-                schema: WireSchema::from_model(&Schema::try_from_fields(Vec::new()).unwrap())
+                schema: WireSchema::from_model(&Schema::try_from_columns(Vec::new()).unwrap())
                     .unwrap(),
             })
             .unwrap();

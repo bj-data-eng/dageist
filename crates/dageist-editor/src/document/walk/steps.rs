@@ -778,7 +778,7 @@ impl Walker<'_> {
         next: &Dtype,
         location: &[Segment],
     ) -> Result<Option<Dtype>, EngineError> {
-        let two = Schema::try_from_fields(vec![
+        let two = Schema::try_from_columns(vec![
             Field::new("held", held.clone()),
             Field::new("next", next.clone()),
         ])

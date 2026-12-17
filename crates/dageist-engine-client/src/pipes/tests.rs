@@ -398,7 +398,7 @@ async fn interleaved_invalid_direct_role_is_scoped_to_the_other_claim() {
 
     let block = reply_scope(7, 2);
     let later = reply_scope(7, 9);
-    let empty_schema = Schema::try_from_fields(vec![]).unwrap();
+    let empty_schema = Schema::try_from_columns(vec![]).unwrap();
     for (operation, reply) in [
         (
             promised_date_question(),
@@ -805,7 +805,7 @@ async fn child_transfer_requires_the_claimed_lookup_and_its_exact_live_turn() {
                 index: 0,
                 ordinal: 0,
                 id,
-                schema: WireSchema::from_model(&Schema::try_from_fields(vec![]).unwrap()).unwrap(),
+                schema: WireSchema::from_model(&Schema::try_from_columns(vec![]).unwrap()).unwrap(),
             })
             .unwrap();
 
@@ -910,7 +910,7 @@ async fn document_terminal_transfer_uses_claimed_phase_and_distinct_inbound_stre
     let scope = reply_scope(7, 2);
     let source = WireHandle::new(scope.epoch, std::num::NonZeroU64::MIN, HandleKind::Frame);
     let id = WireStepId::from_model(&StepId::new("step").unwrap());
-    let schema = WireSchema::from_model(&Schema::try_from_fields(vec![]).unwrap()).unwrap();
+    let schema = WireSchema::from_model(&Schema::try_from_columns(vec![]).unwrap()).unwrap();
     let parent = Arc::new(
         PreparedRequest::new(
             scope,
@@ -1161,7 +1161,7 @@ fn document_advance_requires_the_current_decide_first_claim() {
         index,
         ordinal: index,
         id,
-        schema: WireSchema::from_model(&Schema::try_from_fields(vec![]).unwrap()).unwrap(),
+        schema: WireSchema::from_model(&Schema::try_from_columns(vec![]).unwrap()).unwrap(),
     };
     let first = walk(0, id[0].clone());
     let next = walk(1, id[1].clone());
@@ -1230,7 +1230,7 @@ fn counted_report_keeps_zero_counts_and_the_original_row_failure() {
 
     let planned =
         ["first", "second", "third"].map(|id| WireStepId::from_model(&StepId::new(id).unwrap()));
-    let schema = WireSchema::from_model(&Schema::try_from_fields(vec![]).unwrap()).unwrap();
+    let schema = WireSchema::from_model(&Schema::try_from_columns(vec![]).unwrap()).unwrap();
     let mut observed = planned
         .each_ref()
         .into_iter()
@@ -1299,7 +1299,7 @@ fn report_refusal_with_location(
 
     let planned =
         ["first", "second"].map(|name| WireStepId::from_model(&StepId::new(name).unwrap()));
-    let schema = WireSchema::from_model(&Schema::try_from_fields(vec![]).unwrap()).unwrap();
+    let schema = WireSchema::from_model(&Schema::try_from_columns(vec![]).unwrap()).unwrap();
     let refusal = WireStepRefusal::from_model(&StepRefusal::new(
         location,
         RunCause::UnknownTable("absent".to_owned()),
@@ -1456,7 +1456,7 @@ fn preview_terminal_is_authorized_only_by_its_selected_prefix() {
     )
     .unwrap();
     let report = WireDocumentExecution::Report {
-        source: WireSchema::from_model(&Schema::try_from_fields(vec![]).unwrap()).unwrap(),
+        source: WireSchema::from_model(&Schema::try_from_columns(vec![]).unwrap()).unwrap(),
         steps: vec![],
         output: Some(output),
     };

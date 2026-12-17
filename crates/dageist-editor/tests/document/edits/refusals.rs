@@ -5,7 +5,7 @@ use dageist_editor::allowed::Literal;
 use dageist_editor::catalog::StepFrame;
 use dageist_editor::document::{
     Cause, Document, EditProblem, Thing, ValueKind, Wanted, checked_call, checked_expression,
-    column_root, field_expression, literal_expression,
+    column_expression, column_root, literal_expression,
 };
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{Expression, RequestContext, Segment, TimeZonePolicy, Value};
@@ -272,7 +272,7 @@ fn an_argument_the_entry_does_not_take_is_refused_by_the_model_at_its_parameter(
 fn a_step_nested_deeper_than_a_document_may_be_written_is_refused_at_the_step() {
     let document = document();
     // Each shift holds the expression before it as its argument, which opens more arrays and objects.
-    let mut deep = field_expression("a").expect("a");
+    let mut deep = column_expression("a").expect("a");
     for _ in 0..70 {
         let shift = checked_call(
             dageist_catalog::entry("Expr.shift").expect("shift"),
@@ -302,7 +302,7 @@ fn what_an_expression_is_made_of_one_word_reads_back_as_itself() {
     let words: Vec<Expression> = vec![
         Expression::hole(),
         Expression::input("holidays"),
-        field_expression("a").expect("a"),
+        column_expression("a").expect("a"),
         literal_expression(&Literal::Integer(3)).expect("3"),
         literal_expression(&Literal::String("x".to_owned())).expect("x"),
         literal_expression(&Literal::Float(2.5)).expect("2.5"),
@@ -327,7 +327,7 @@ fn sort_by_two_keys() -> Document {
     read(vec![step(
         "order",
         "LazyFrame.sort",
-        json!({ "by": many(vec![crate::support::field("a"), crate::support::field("b")]) }),
+        json!({ "by": many(vec![crate::support::column_argument("a"), crate::support::column_argument("b")]) }),
     )])
 }
 
@@ -503,7 +503,7 @@ fn a_location_made_for_a_step_that_was_taken_away_names_a_new_step_that_has_its_
     let sorted = read(vec![step(
         "sort",
         "LazyFrame.sort",
-        json!({ "by": many(vec![crate::support::field("a")]), "descending": { "boolean": true } }),
+        json!({ "by": many(vec![crate::support::column_argument("a")]), "descending": { "boolean": true } }),
     )]);
     let old_location = inside(0, "sort", vec![parameter("descending")]);
     let again = sorted

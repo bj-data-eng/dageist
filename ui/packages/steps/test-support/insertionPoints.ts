@@ -21,7 +21,7 @@ import { isStep } from '../src/model/steps';
 import type { ParameterControl } from '../src/model/controls';
 import { settingOf } from '../src/model/controls';
 import {
-  FIELD_ID,
+  COLUMN_ID,
   FURTHER_THEN,
   FURTHER_WHENS,
   LITERAL_ID,
@@ -187,8 +187,8 @@ const MADE_WITH_WHEN: ReadonlySet<string> = new Set([
 
 /** Returns how the editor picks or makes `entry`. */
 export function routeOf(entry: EntryView): Route {
-  // A column is one `fields` picks and a literal one `values` does.
-  if (entry.id === FIELD_ID) return { route: 'group', group: 'fields' };
+  // A column is one `columns` picks and a literal one `values` does.
+  if (entry.id === COLUMN_ID) return { route: 'group', group: 'columns' };
   if (entry.id === LITERAL_ID) return { route: 'group', group: 'values' };
   // Every other function begins an expression from the list of functions, and `when` is one of
   // them.

@@ -36,7 +36,7 @@ import { useStepAt, useStepEdits } from './editor';
 import { useCatalogue, useNode } from './EngineProvider';
 import { usePreparedStep } from './engine';
 import {
-  fieldGroup,
+  columnGroup,
   inputGroup,
   listedGroups,
   refusalOf,
@@ -44,8 +44,8 @@ import {
   valueGroup,
 } from './engineLists';
 import { markOpening } from './RootFunction';
-import { anyField, counted, fieldOffers, matches, offer, titled } from './offers';
-import { useFieldHint } from './origins';
+import { anyColumn, counted, columnOffers, matches, offer, titled } from './offers';
+import { useColumnHint } from './origins';
 import { PositionsContext, useListState, usePositions } from './positions';
 import type { ConditionGroup, GroupWord, LineKind } from './model/conditions';
 import {
@@ -79,7 +79,7 @@ import { comparisonOption, comparisonOptions } from './model/catalogue';
 import { NO_POSITIONS, insertionPointRequest, rootRequest } from './model/insertionPoint';
 import {
   HOLE,
-  fieldArgument,
+  columnArgument,
   inputArgument,
   listArgument,
   literalExpression,
@@ -88,7 +88,7 @@ import type { ValueDrawing, WordShape } from './model/words';
 import {
   OFFERED_INPUTS,
   actionsOf,
-  fieldInsertion,
+  columnInsertion,
   lineDrawing,
   listsExpressionRow,
   noAddition,
@@ -174,7 +174,7 @@ export function ValueSlot({
   const catalogue = useCatalogue();
   const node = useNode();
   const fresh = useContext(FreshContext);
-  const fieldHint = useFieldHint();
+  const columnHint = useColumnHint();
   const edits = useStepEdits();
   const step = useStepAt();
   const list = useListState();
@@ -209,8 +209,8 @@ export function ValueSlot({
       onInput: (name: string) => {
         onSet(inputArgument(name));
       },
-      onField: (name: string) => {
-        onSet(fieldArgument(name));
+      onColumn: (name: string) => {
+        onSet(columnArgument(name));
       },
     };
     // An expression of its own begins with a column, which the engine says may stand here or not.
@@ -232,7 +232,7 @@ export function ValueSlot({
         expression: () => [titled(null, listsExpressionRow(typed) ? [expressionOffer] : [])],
         values: () => [valueGroup({ ...rows, readings })],
         inputs: () => [inputGroup(rows)],
-        fields: () => [fieldGroup(rows)],
+        columns: () => [columnGroup(rows)],
         // A function begins the expression that is in the document, so it has a location to begin
         // at.
         functions: () =>
@@ -292,7 +292,7 @@ export function ValueSlot({
       tone: 'column',
       look: 'plain',
       wrong: column === null,
-      lines: fieldHint(column),
+      lines: columnHint(column),
     };
   } else if (shape.kind === 'literal') {
     shown = {
@@ -380,7 +380,7 @@ function ComparisonLineBlocks({
   const prepared = usePreparedStep();
   const edits = useStepEdits();
   const step = useStepAt();
-  const fieldHint = useFieldHint();
+  const columnHint = useColumnHint();
   const positions = usePositions();
   const wrongAt = useIsWrongAt();
   const column = comparisonLine.column === null ? null : findColumn(frame, comparisonLine.column);
@@ -401,7 +401,7 @@ function ComparisonLineBlocks({
         };
   const insertionPoint = prepared?.expressionDtypes.get(pathKey(path))?.insertionPoints[0] ?? null;
   const [inserting, setInserting] = useState<HTMLElement | null>(null);
-  const insertion = fieldInsertion(comparisonLine);
+  const insertion = columnInsertion(comparisonLine);
 
   // What each comparison is written as and means is the engine's, as the catalogue lists it.
   const held = comparisonOption(catalogue, comparisonLine.comparison.entry);
@@ -411,7 +411,7 @@ function ComparisonLineBlocks({
         remove={remove}
         add={insertion === null ? null : { label: insertion.label, onPress: setInserting }}
       >
-        <Hint lines={fieldHint(column)} code={false}>
+        <Hint lines={columnHint(column)} code={false}>
           <Slot
             label={comparisonLine.column ?? 'column'}
             tone={comparisonLine.column === null ? 'value' : 'column'}
@@ -428,10 +428,10 @@ function ComparisonLineBlocks({
             offers={(typed) => [
               counted(
                 'Columns',
-                fieldOffers(
+                columnOffers(
                   frame,
                   typed,
-                  anyField((name) => {
+                  anyColumn((name) => {
                     void edits.setRoot(path, { kind: 'column', name });
                   }),
                 ),

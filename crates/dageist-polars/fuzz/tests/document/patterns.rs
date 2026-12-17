@@ -207,7 +207,7 @@ fn a_replacement_of_a_string_literal_by_many_values_runs_and_polars_refuses_it_f
         "root": crate::support::string_lit_call("a_b"),
         "methods": [call(
             "Expr.str.replace",
-            json!({ "pattern": pattern("_"), "value": crate::support::field("owner") }),
+            json!({ "pattern": pattern("_"), "value": crate::support::column_argument("owner") }),
         )],
     } }));
     let report = report_of(&written);
@@ -244,7 +244,7 @@ fn a_replacement_of_an_aggregate_by_many_values_is_met_by_each_as_polars_meets_i
             call("Expr.first", json!({})),
             call(
                 "Expr.str.replace",
-                json!({ "pattern": pattern("A"), "value": crate::support::field("owner") }),
+                json!({ "pattern": pattern("A"), "value": crate::support::column_argument("owner") }),
             ),
         ],
     } }));
@@ -321,7 +321,10 @@ fn a_separator_given_as_a_pattern_is_refused_at_its_method_where_literal_is_fals
         );
     }
     // A separator that is a column is no string literal: Polars checks each row at execution.
-    let report = report_of(&split(crate::support::field("owner"), Some(false)));
+    let report = report_of(&split(
+        crate::support::column_argument("owner"),
+        Some(false),
+    ));
     assert!(matches!(report.steps()[0].outcome(), Outcome::Valid { .. }));
     assert_eq!(report.steps()[0].walk().refusal(), None);
 }

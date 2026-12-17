@@ -84,12 +84,12 @@ impl WireDtype {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WireSchema {
-    fields: Vec<WireField>,
+    columns: Vec<WireColumn>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct WireField {
+struct WireColumn {
     name: String,
     dtype: WireDtype,
 }
@@ -100,17 +100,17 @@ impl WireSchema {
     /// # Errors
     /// Returns an error if a column's dtype exceeds its wire limits.
     pub fn from_model(schema: &Schema) -> Result<Self, ModelError> {
-        let fields = schema
-            .fields()
+        let columns = schema
+            .columns()
             .iter()
-            .map(|field| {
-                Ok(WireField {
-                    name: field.name().to_owned(),
-                    dtype: WireDtype::from_model(field.dtype())?,
+            .map(|column| {
+                Ok(WireColumn {
+                    name: column.name().to_owned(),
+                    dtype: WireDtype::from_model(column.dtype())?,
                 })
             })
             .collect::<Result<_, ModelError>>()?;
-        Ok(Self { fields })
+        Ok(Self { columns })
     }
 
     /// Reconstructs the ordered columns and checks that each name occurs once.
@@ -118,12 +118,12 @@ impl WireSchema {
     /// # Errors
     /// Returns an error if a dtype is invalid or a column name is repeated.
     pub fn into_model(self) -> Result<Schema, ModelError> {
-        let fields = self
-            .fields
+        let columns = self
+            .columns
             .into_iter()
-            .map(|field| Ok(Field::new(field.name, field.dtype.into_model()?)))
+            .map(|column| Ok(Field::new(column.name, column.dtype.into_model()?)))
             .collect::<Result<_, ModelError>>()?;
-        Schema::try_from_fields(fields).map_err(ModelError::Schema)
+        Schema::try_from_columns(columns).map_err(ModelError::Schema)
     }
 }
 

@@ -30,15 +30,15 @@ use serde::{Deserialize, Serialize};
 
 use self::case::{CaseView, case_of};
 
-/// A column and the short name of its dtype.
+/// A name and the short name of its dtype: a column of a table or a field of a `Struct`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct FieldView {
+pub struct NamedDtypeView {
     name: String,
     dtype: String,
 }
 
-impl FieldView {
-    /// The fields of a table, in its order.
+impl NamedDtypeView {
+    /// The columns of a table, in its order.
     pub fn of_columns(columns: &[ColumnDescription]) -> Vec<Self> {
         columns
             .iter()
@@ -526,7 +526,7 @@ struct WalkedExpressionView {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 struct StructView {
     dtype: String,
-    fields: Option<Vec<FieldView>>,
+    fields: Option<Vec<NamedDtypeView>>,
 }
 
 fn struct_view(held: Option<&Fields>) -> StructView {
@@ -538,7 +538,7 @@ fn struct_view(held: Option<&Fields>) -> StructView {
         fields: held.map(|fields| {
             fields
                 .iter()
-                .map(|field| FieldView {
+                .map(|field| NamedDtypeView {
                     name: field.name().to_owned(),
                     dtype: field.shown(),
                 })
@@ -687,7 +687,7 @@ enum OutcomeView {
     /// Polars accepts the step, and its table has these columns, of which the
     /// step added or replaced these.
     Valid {
-        columns: Vec<FieldView>,
+        columns: Vec<NamedDtypeView>,
         changes: Vec<ColumnChangeView>,
     },
     /// The step was refused, here, for this reason. The case is what the refused call was
@@ -713,7 +713,9 @@ fn outcome_view(
 ) -> OutcomeView {
     match step.outcome() {
         Outcome::Valid { schema, changes } => OutcomeView::Valid {
-            columns: FieldView::of_columns(&dageist_catalog::allowed::describe_columns(schema)),
+            columns: NamedDtypeView::of_columns(&dageist_catalog::allowed::describe_columns(
+                schema,
+            )),
             changes: changes.iter().map(column_change_view).collect(),
         },
         Outcome::Refused(refusal) => {
@@ -786,7 +788,7 @@ fn step_report_view(
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct RunView {
     /// The columns of the table the steps start from.
-    source: Vec<FieldView>,
+    source: Vec<NamedDtypeView>,
     /// One report for each step, in the document's order.
     steps: Vec<StepReportView>,
 }
@@ -806,7 +808,7 @@ impl RunView {
             }
         }
         Self {
-            source: FieldView::of_columns(&source),
+            source: NamedDtypeView::of_columns(&source),
             steps,
         }
     }

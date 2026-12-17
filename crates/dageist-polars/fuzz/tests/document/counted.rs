@@ -1,7 +1,7 @@
 //! The taken-array window control on the pinned native fixture.
 
 use crate::support::{
-    RequestContext, call, col_then, document, engine_context, field, fixture_engine,
+    RequestContext, call, col_then, column_argument, document, engine_context, fixture_engine,
     integer_literal, many, step,
 };
 use dageist_editor::document::{Document, Walk};
@@ -96,7 +96,7 @@ fn is_in_given_a_taken_array_is_refused_by_a_window_and_given_an_array_is_not() 
                 call("Expr.is_in", json!({ "other": other })),
                 call(
                     "Expr.over",
-                    json!({ "partition_by": many(vec![field("k")]) }),
+                    json!({ "partition_by": many(vec![column_argument("k")]) }),
                 ),
             ],
         )])

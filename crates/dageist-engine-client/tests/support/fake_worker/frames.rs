@@ -429,7 +429,7 @@ pub(crate) fn serve_frame_fixture(
                     }
                     WireOperation::Schema { frame } => {
                         active_resource_token(frame, epoch, HandleKind::Frame, &live);
-                        let schema = Schema::try_from_fields(vec![
+                        let schema = Schema::try_from_columns(vec![
                             Field::new("z", Dtype::UInt16),
                             Field::new("a", Dtype::List(Box::new(Dtype::Date))),
                         ])

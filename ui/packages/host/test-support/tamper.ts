@@ -46,7 +46,7 @@ export function without(value: unknown, path: readonly Step[], name: string): un
 }
 
 /** A copy of `value` with the field `name` set to `field` in the object `path` leads to. */
-export function withField(
+export function withProperty(
   value: unknown,
   path: readonly Step[],
   name: string,

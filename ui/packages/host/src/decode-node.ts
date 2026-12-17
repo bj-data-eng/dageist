@@ -4,7 +4,7 @@
  */
 
 import type {
-  FieldView,
+  NamedDtypeView,
   InputView,
   NodeView,
   OriginView,
@@ -16,7 +16,7 @@ import type { Decode } from './decode';
 import {
   DecodeError,
   ROOT,
-  readField,
+  readProperty,
   readList,
   readNullable,
   readRecord,
@@ -26,10 +26,13 @@ import {
 } from './decode';
 
 /** Reads a column and the short name of its dtype. */
-export const readFieldView: Decode<FieldView> = readRecord(['name', 'dtype'], (fields, path) => ({
-  name: readField(fields, path, 'name', readString),
-  dtype: readField(fields, path, 'dtype', readString),
-}));
+export const readNamedDtype: Decode<NamedDtypeView> = readRecord(
+  ['name', 'dtype'],
+  (fields, path) => ({
+    name: readProperty(fields, path, 'name', readString),
+    dtype: readProperty(fields, path, 'dtype', readString),
+  }),
+);
 
 /** Reads what supplies an input to the node. */
 export const readOrigin: Decode<OriginView> = readTagged<OriginView>('kind', {
@@ -37,15 +40,15 @@ export const readOrigin: Decode<OriginView> = readTagged<OriginView>('kind', {
     fields: ['name'],
     read: (fields, path) => ({
       kind: 'node',
-      name: readField(fields, path, 'name', readString),
+      name: readProperty(fields, path, 'name', readString),
     }),
   },
   column: {
     fields: ['node', 'column'],
     read: (fields, path) => ({
       kind: 'column',
-      node: readField(fields, path, 'node', readString),
-      column: readField(fields, path, 'column', readString),
+      node: readProperty(fields, path, 'node', readString),
+      column: readProperty(fields, path, 'column', readString),
     }),
   },
   parameter: { fields: [], read: () => ({ kind: 'parameter' }) },
@@ -53,14 +56,14 @@ export const readOrigin: Decode<OriginView> = readTagged<OriginView>('kind', {
 
 /** Reads the first values of a column or a list, and how many more follow them. */
 export const readValues: Decode<ValuesView> = readRecord(['shown', 'more'], (fields, path) => ({
-  shown: readField(fields, path, 'shown', readList(readNullable(readString))),
-  more: readField(fields, path, 'more', readCount),
+  shown: readProperty(fields, path, 'shown', readList(readNullable(readString))),
+  more: readProperty(fields, path, 'more', readCount),
 }));
 
 const readSource: Decode<SourceView> = readRecord(['name', 'from', 'columns'], (fields, path) => ({
-  name: readField(fields, path, 'name', readString),
-  from: readField(fields, path, 'from', readOrigin),
-  columns: readField(fields, path, 'columns', readList(readFieldView)),
+  name: readProperty(fields, path, 'name', readString),
+  from: readProperty(fields, path, 'from', readOrigin),
+  columns: readProperty(fields, path, 'columns', readList(readNamedDtype)),
 }));
 
 export const readInput: Decode<InputView> = readTagged<InputView>('kind', {
@@ -68,41 +71,41 @@ export const readInput: Decode<InputView> = readTagged<InputView>('kind', {
     fields: ['name', 'from', 'columns'],
     read: (fields, path) => ({
       kind: 'table',
-      name: readField(fields, path, 'name', readString),
-      from: readField(fields, path, 'from', readOrigin),
-      columns: readField(fields, path, 'columns', readList(readFieldView)),
+      name: readProperty(fields, path, 'name', readString),
+      from: readProperty(fields, path, 'from', readOrigin),
+      columns: readProperty(fields, path, 'columns', readList(readNamedDtype)),
     }),
   },
   value: {
     fields: ['name', 'from', 'dtype', 'value'],
     read: (fields, path) => ({
       kind: 'value',
-      name: readField(fields, path, 'name', readString),
-      from: readField(fields, path, 'from', readOrigin),
-      dtype: readField(fields, path, 'dtype', readString),
-      value: readField(fields, path, 'value', readNullable(readString)),
+      name: readProperty(fields, path, 'name', readString),
+      from: readProperty(fields, path, 'from', readOrigin),
+      dtype: readProperty(fields, path, 'dtype', readString),
+      value: readProperty(fields, path, 'value', readNullable(readString)),
     }),
   },
   list: {
     fields: ['name', 'from', 'dtype', 'values'],
     read: (fields, path) => ({
       kind: 'list',
-      name: readField(fields, path, 'name', readString),
-      from: readField(fields, path, 'from', readOrigin),
-      dtype: readField(fields, path, 'dtype', readString),
-      values: readField(fields, path, 'values', readValues),
+      name: readProperty(fields, path, 'name', readString),
+      from: readProperty(fields, path, 'from', readOrigin),
+      dtype: readProperty(fields, path, 'dtype', readString),
+      values: readProperty(fields, path, 'values', readValues),
     }),
   },
 });
 
 const readNode: Decode<NodeView> = readRecord(['source', 'inputs'], (fields, path) => ({
-  source: readField(fields, path, 'source', readSource),
-  inputs: readField(fields, path, 'inputs', readList(readInput)),
+  source: readProperty(fields, path, 'source', readSource),
+  inputs: readProperty(fields, path, 'inputs', readList(readInput)),
 }));
 
 const readRows: Decode<RowsView> = readRecord(['columns', 'rows'], (fields, path) => {
-  const columns = readField(fields, path, 'columns', readList(readFieldView));
-  const rows = readField(fields, path, 'rows', readList(readList(readNullable(readString))));
+  const columns = readProperty(fields, path, 'columns', readList(readNamedDtype));
+  const rows = readProperty(fields, path, 'rows', readList(readList(readNullable(readString))));
   rows.forEach((row, index) => {
     if (row.length !== columns.length) {
       throw new DecodeError(

@@ -18,7 +18,8 @@ use dageist_catalog::{
     Applies, Counting, Decay, Entry, Kind, ParameterDefault, Shape as ParamShape, ValueType,
 };
 use dageist_editor::allowed::{
-    self, After, Chosen, ConditionState, Fields, Input, InsertionPoint, Verdict as OfferVerdict,
+    self, After, Chosen, ConditionState, Fields, InsertionPoint, StructArgument,
+    Verdict as OfferVerdict,
 };
 use dageist_editor::document::{Document, Step};
 use dageist_editor::document::{checked_call, checked_expression};
@@ -2105,15 +2106,17 @@ impl Gen<'_> {
             _ => true,
         });
         let made = std::mem::take(&mut self.made_of);
-        let inputs: Vec<Input<'_>> = made
+        let inputs: Vec<StructArgument<'_>> = made
             .iter()
-            .map(|input| Input::new(input.name.as_deref(), input.class, input.fields.as_ref()))
+            .map(|input| {
+                StructArgument::new(input.name.as_deref(), input.class, input.fields.as_ref())
+            })
             .collect();
         let chosen = Chosen::default()
             .with_arguments(&given)
             .with_options(&words)
             .with_time_zones(&zones)
-            .with_inputs(&inputs);
+            .with_struct_arguments(&inputs);
         let chosen = if counted_by_arguments {
             chosen.giving_shape(Shape::Counted)
         } else if one {

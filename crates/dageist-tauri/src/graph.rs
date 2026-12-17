@@ -27,7 +27,7 @@ pub(crate) mod workspace;
 
 use crate::budget::Work;
 use crate::failure::{ErrorKind, ErrorView};
-use crate::report::FieldView;
+use crate::report::NamedDtypeView;
 use workspace::{WorkedSnapshot, WorkedView, Workspace};
 
 // -- Views ---------------------------------------------------------------------------------
@@ -334,7 +334,7 @@ pub struct NodeBoxView {
     /// For a transform, what may feed a new input; `None` for other kinds.
     new_input: Option<Vec<FitView>>,
     /// The columns of the table the node gives or would write, when they are known.
-    columns: Option<Vec<FieldView>>,
+    columns: Option<Vec<NamedDtypeView>>,
     /// A Parameters node's values; empty for other kinds.
     parameters: Vec<ParameterView>,
     file: Option<FileView>,
@@ -445,7 +445,7 @@ fn graph_view_of(session: &Session, workings: &Workings) -> GraphView {
                     .then(|| graph.fits(id, None).iter().map(FitView::of).collect()),
                 columns: worked
                     .and_then(|worked| worked.columns.as_deref())
-                    .map(FieldView::of_columns),
+                    .map(NamedDtypeView::of_columns),
                 parameters,
                 file,
                 problems: worked.map_or_else(Vec::new, |worked| {

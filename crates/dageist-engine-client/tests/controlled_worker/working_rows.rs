@@ -79,7 +79,7 @@ fn working_rows_stop_before_write() {
         client
             .schema(&context(CALL_BUDGET), &frame)
             .unwrap()
-            .fields()
+            .columns()
             .len(),
         2
     );
@@ -218,7 +218,7 @@ fn working_rows_stop_across_checkpoint() {
                 client
                     .schema(&context(CALL_BUDGET), &frame)
                     .unwrap()
-                    .fields()
+                    .columns()
                     .len(),
                 2
             );
@@ -257,7 +257,7 @@ fn ordinary_working_rows_settle_before_followup() {
         client
             .schema(&context(CALL_BUDGET), &frame)
             .unwrap()
-            .fields()
+            .columns()
             .len(),
         2
     );

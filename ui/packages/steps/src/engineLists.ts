@@ -9,7 +9,7 @@ import type { Offer, OfferGroup } from '@dageist/design';
 import type { CandidateRequest, LiteralView, NodeView, OffersView, WrapsView } from '@dageist/host';
 
 import type { Asked, CandidateFits, Fits } from './ask';
-import { anyField, counted, fieldOffers, matches, offer, titled } from './offers';
+import { anyColumn, counted, columnOffers, matches, offer, titled } from './offers';
 import type { Catalogue } from './model/catalogue';
 import { methodNameOf } from './model/catalogue';
 import type { Frame } from './model/frame';
@@ -131,7 +131,7 @@ export interface CandidateRows {
   /** Which connected inputs are offered: values, lists, or both. */
   readonly inputs: ReadonlyArray<'value' | 'list'>;
   readonly onInput: (name: string) => void;
-  readonly onField: (name: string) => void;
+  readonly onColumn: (name: string) => void;
 }
 
 /** What the rows that offer what was typed are made of, besides the rest. */
@@ -225,11 +225,11 @@ export function inputGroup(rows: CandidateRows): OfferGroup {
  * Returns the rows that offer the columns of the rows, each with its dtype and why the engine does
  * not take it, if it does not.
  */
-export function fieldGroup(rows: CandidateRows): OfferGroup {
+export function columnGroup(rows: CandidateRows): OfferGroup {
   return counted(
     'Columns',
-    fieldOffers(rows.frame, rows.typed, {
-      ...anyField(rows.onField),
+    columnOffers(rows.frame, rows.typed, {
+      ...anyColumn(rows.onColumn),
       reasonFor: (dtype) => verdictOn(rows.fits.listed, { kind: 'column', dtype }).reason,
     }),
   );

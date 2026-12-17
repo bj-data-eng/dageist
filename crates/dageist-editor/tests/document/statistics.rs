@@ -5,7 +5,7 @@ use dageist_engine_contract::{RefusalSource, Rule};
 use serde_json::{Value, json};
 
 use crate::order::{gives, join_walk, method, select_after, select_walk};
-use crate::support::{call, col_then, expression_from, field};
+use crate::support::{call, col_then, column_argument, expression_from};
 
 /// The expression argument `polars.lit(number)` of a float.
 fn float(number: f64) -> Value {
@@ -97,7 +97,7 @@ fn an_aggregate_beside_a_column_is_refused_in_a_join_key_as_any_aggregate_is() {
             vec![
                 call(entry, arguments),
                 call("Expr.cast", json!({ "dtype": dtype("Int64") })),
-                call("Expr.gt", json!({ "other": field("k") })),
+                call("Expr.gt", json!({ "other": column_argument("k") })),
             ],
         );
         let walk = join_walk(key);

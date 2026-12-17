@@ -16,7 +16,7 @@ use dageist_engine_contract::{Location, Segment, TimeZonePolicy};
 use serde_json::{Value, json};
 
 pub use crate::support::hole;
-use crate::support::{document, field, step};
+use crate::support::{column_argument, document, step};
 
 /// The document the JSON of `steps` reads as.
 pub fn read(steps: Vec<Value>) -> Document {
@@ -64,7 +64,7 @@ pub fn select(id: &str, names: &[&str]) -> Value {
     step(
         id,
         "LazyFrame.select",
-        json!({ "exprs": { "list": names.iter().map(|name| field(name)).collect::<Vec<_>>() } }),
+        json!({ "exprs": { "list": names.iter().map(|name| column_argument(name)).collect::<Vec<_>>() } }),
     )
 }
 

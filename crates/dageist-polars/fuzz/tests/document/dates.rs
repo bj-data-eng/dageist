@@ -157,7 +157,7 @@ fn a_duration_that_is_a_column_is_polars_to_refuse_at_execution() {
     // The owners are strings and no duration, which Polars parses at execution and refuses.
     let written = selecting(datetimes_then(
         "Expr.dt.truncate",
-        json!({ "every": crate::support::field("owner") }),
+        json!({ "every": crate::support::column_argument("owner") }),
     ));
     let report = report_of(&written);
     let step = &report.steps()[0];

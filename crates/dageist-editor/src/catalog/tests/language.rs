@@ -315,23 +315,23 @@ fn a_language_file_with_a_fault_is_refused_with_where_it_is() {
 /// One phrase for each word, with something in every placeholder.
 fn one_phrase_of_each() -> Vec<SummaryPhrase<'static>> {
     vec![
-        SummaryPhrase::NoFields,
-        SummaryPhrase::Fields { count: 4 },
-        SummaryPhrase::SortedBy { fields: "a" },
-        SummaryPhrase::GroupedBy { fields: "a" },
+        SummaryPhrase::NoColumns,
+        SummaryPhrase::Columns { count: 4 },
+        SummaryPhrase::SortedBy { columns: "a" },
+        SummaryPhrase::GroupedBy { columns: "a" },
         SummaryPhrase::JoinedOn {
             table: "t",
-            fields: "a",
+            columns: "a",
         },
-        SummaryPhrase::PivotedOn { field: "a" },
+        SummaryPhrase::PivotedOn { column: "a" },
         SummaryPhrase::Renamed { from: "a", to: "b" },
         SummaryPhrase::EveryColumn { dtype: "Int64" },
         SummaryPhrase::Compared {
-            field: "a",
+            column: "a",
             sign: "==",
             value: "1",
         },
-        SummaryPhrase::Field,
+        SummaryPhrase::Column,
         SummaryPhrase::Name,
         SummaryPhrase::Value,
         SummaryPhrase::Condition,
@@ -381,7 +381,7 @@ fn every_summary_word_has_a_phrase_that_fills_exactly_its_placeholders() {
     assert_eq!(
         words.say(SummaryPhrase::JoinedOn {
             table: "step_sla",
-            fields: "a, b"
+            columns: "a, b"
         }),
         "step_sla on a, b"
     );
@@ -401,7 +401,7 @@ fn each_placeholder_is_filled_once_whatever_it_is_filled_with() {
     let words = english();
     assert_eq!(
         words.say(SummaryPhrase::Compared {
-            field: "{value}",
+            column: "{value}",
             sign: "{field}",
             value: "{sign}",
         }),
@@ -417,13 +417,13 @@ fn a_language_file_with_a_summary_word_missing_or_in_the_wrong_placeholder_is_re
         .split_once("\n[summary]")
         .expect("the file has a summary");
     let words = Words::parse(without).expect("a language file");
-    assert_eq!(words.say(SummaryPhrase::NoFields), "");
+    assert_eq!(words.say(SummaryPhrase::NoColumns), "");
 
     let wrong_placeholder = english.replacen("{count} columns", "{number} columns", 1);
     assert_eq!(
         Words::parse(&wrong_placeholder).unwrap_err(),
         WordsError::Placeholders {
-            path: "summary.fields".to_owned(),
+            path: "summary.columns".to_owned(),
             expected: &["count"]
         }
     );
@@ -436,11 +436,11 @@ fn a_language_file_with_a_summary_word_missing_or_in_the_wrong_placeholder_is_re
         }
     );
 
-    let absent = english.replacen("no_fields = \"no columns\"\n", "", 1);
+    let absent = english.replacen("no_columns = \"no columns\"\n", "", 1);
     assert_eq!(
         Words::parse(&absent).unwrap_err(),
         WordsError::Missing {
-            path: "summary.no_fields".to_owned()
+            path: "summary.no_columns".to_owned()
         }
     );
 }
@@ -857,15 +857,15 @@ fn a_title_head_or_summary_word_that_holds_a_paraphrase_or_calls_columns_fields_
         .replacen("hint = \"UTF-8 strings\"", "hint = \"text\"", 1)
         .replacen("head = \"Fill nulls\"", "head = \"Fill empty values\"", 1)
         .replacen(
-            "fields = \"{count} columns\"",
-            "fields = \"{count} fields\"",
+            "columns = \"{count} columns\"",
+            "columns = \"{count} fields\"",
             1,
         );
     let words = Words::parse(&faulty).expect("a language file");
     assert_eq!(
         titles_heads_and_summary_out_of_standard_terms(&words),
         [
-            "summary.fields: \"4 fields\" calls a frame's columns fields",
+            "summary.columns: \"4 fields\" calls a frame's columns fields",
             "families.rows: \"Rows · some rows at other places\" holds \"place\"",
             "dtypes.String hint: \"text\" holds \"text\"",
             "LazyFrame.fill_null head: \"Fill empty values\" holds \"empty value\"",

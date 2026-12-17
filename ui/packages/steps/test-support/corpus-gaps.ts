@@ -31,7 +31,7 @@ import { linesPath } from '../src/model/conditions';
 import type { ExpressionView, Path } from '../src/model/doc';
 import {
   ROOT_SEGMENT,
-  fieldNameOf,
+  columnNameOf,
   itemSegment,
   keySegment,
   methodSegment,
@@ -181,7 +181,7 @@ function rootKindOf(root: RootView, inputs: readonly InputView[]): RootKind | nu
       return input?.kind === 'list' ? 'connectedList' : null;
     }
     case 'call': {
-      if (fieldNameOf(root.call) !== null) return 'column';
+      if (columnNameOf(root.call) !== null) return 'column';
       if (root.call.entry === 'polars.lit') {
         switch (root.call.arguments[0]?.value.kind) {
           case 'integer':
@@ -676,7 +676,7 @@ function rootWord(root: RootView, inputs: readonly InputView[]): string {
       return input?.kind === 'list' ? 'connectedList' : `input ${root.name}`;
     }
     case 'call': {
-      if (fieldNameOf(root.call) !== null) return 'column';
+      if (columnNameOf(root.call) !== null) return 'column';
       if (root.call.entry === 'polars.lit') {
         const kind = root.call.arguments[0]?.value.kind;
         if (kind === 'integer') return 'literal integer';

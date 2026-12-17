@@ -5,13 +5,13 @@
  * engine.
  */
 
-import type { FieldView } from '@dageist/host';
+import type { NamedDtypeView } from '@dageist/host';
 
 /** The engine's short name of a dtype, such as `Int64` or `Datetime(us)`. */
 export type Dtype = string;
 
 /** One column of a table: its name and its dtype. */
-export type Column = FieldView;
+export type Column = NamedDtypeView;
 
 /** The columns of a table, in order. */
 export type Frame = readonly Column[];

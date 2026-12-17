@@ -7,7 +7,7 @@
 
 import type { AfterView, ContextView } from '../src/contract';
 import type { Decode } from '../src/decode';
-import { ROOT, readCount, readField, readList, readRecord, readString } from '../src/decode';
+import { ROOT, readCount, readProperty, readList, readRecord, readString } from '../src/decode';
 import { readAfter, readContext } from '../src/decode-run';
 
 /** What the host wrote: each position, and which entries may stand there. */
@@ -26,10 +26,10 @@ export interface Grid {
 const readGrid: Decode<Grid> = readRecord(
   ['entries', 'contexts', 'afters', 'allowed'],
   (fields, path) => ({
-    entries: readField(fields, path, 'entries', readList(readString)),
-    contexts: readField(fields, path, 'contexts', readList(readContext)),
-    afters: readField(fields, path, 'afters', readList(readAfter)),
-    allowed: readField(fields, path, 'allowed', readList(readList(readList(readCount)))),
+    entries: readProperty(fields, path, 'entries', readList(readString)),
+    contexts: readProperty(fields, path, 'contexts', readList(readContext)),
+    afters: readProperty(fields, path, 'afters', readList(readAfter)),
+    allowed: readProperty(fields, path, 'allowed', readList(readList(readList(readCount)))),
   }),
 );
 

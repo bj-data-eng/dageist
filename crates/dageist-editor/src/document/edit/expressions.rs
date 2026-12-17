@@ -317,7 +317,7 @@ fn method_of(method: &Location) -> Result<(Location, usize), EditError> {
 
 #[cfg(test)]
 mod tests {
-    use super::super::super::model::{Step, checked_call, field_expression};
+    use super::super::super::model::{Step, checked_call, column_expression};
     use crate::allowed::After;
     use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
     use dageist_catalog::entry;
@@ -335,7 +335,7 @@ mod tests {
             [(
                 "exprs",
                 Value::List(vec![Value::Expression(
-                    field_expression("a").expect("a column expression"),
+                    column_expression("a").expect("a column expression"),
                 )]),
             )],
         )

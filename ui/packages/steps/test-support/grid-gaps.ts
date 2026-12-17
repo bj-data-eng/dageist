@@ -165,10 +165,10 @@ function literalRoot(kind: RootKind): Root {
  * The first column of the table the steps begin from, the connected single value and the connected
  * list.
  */
-const FIELD = node.source.columns[0];
+const COLUMN = node.source.columns[0];
 const VALUE = node.inputs.find((connected) => connected.kind === 'value');
 const LIST = node.inputs.find((connected) => connected.kind === 'list');
-if (FIELD === undefined || VALUE === undefined || LIST === undefined) {
+if (COLUMN === undefined || VALUE === undefined || LIST === undefined) {
   throw new Error('the node fixture holds no field, no connected value or no connected list');
 }
 
@@ -187,8 +187,8 @@ export const FUNCTIONS = [...catalogue.entries.values()].filter(
 export const ROOTS: readonly Root[] = [
   {
     kind: 'column',
-    name: FIELD.name,
-    expression: expressionFrom(calls(col(FIELD.name))),
+    name: COLUMN.name,
+    expression: expressionFrom(calls(col(COLUMN.name))),
     leads: valueAfter(null, 'many'),
   },
   {

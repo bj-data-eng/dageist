@@ -439,7 +439,10 @@ mod tests {
 
         let schema = engine.schema(&request, &frame).expect("the schema");
         assert_eq!(
-            schema.iter().map(|field| field.name()).collect::<Vec<_>>(),
+            schema
+                .iter()
+                .map(|column| column.name())
+                .collect::<Vec<_>>(),
             ["z", "a"],
         );
         assert_eq!(schema.get("a"), Some(&Dtype::String));

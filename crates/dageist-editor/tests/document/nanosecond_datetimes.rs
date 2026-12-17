@@ -9,8 +9,8 @@ use dageist_engine_contract::{Dtype, Inputs, RefusalSource, TimeZonePolicy};
 use serde_json::{Value, json};
 
 use crate::support::{
-    FixtureEngine, RequestContext, call, document, expression_from, field, integer_literal, schema,
-    step,
+    FixtureEngine, RequestContext, call, column_argument, document, expression_from,
+    integer_literal, schema, step,
 };
 
 const RULE: &str = "nanosecond-moment-is-held";
@@ -68,7 +68,10 @@ fn datetime_in_nanoseconds(year: Value) -> Value {
 #[test]
 fn a_datetime_in_nanoseconds_of_a_year_they_do_not_hold_or_a_column_is_refused_by_the_rule() {
     // 2300 is past 2262, the last year nanoseconds hold, and a column may hold any year.
-    for (probe, year) in [("2300", integer_literal(2300)), ("a column", field("a"))] {
+    for (probe, year) in [
+        ("2300", integer_literal(2300)),
+        ("a column", column_argument("a")),
+    ] {
         let walk = walked(datetime_in_nanoseconds(year), nothing_asked);
         assert_eq!(the_rule_of(&walk), RULE, "{probe}");
     }

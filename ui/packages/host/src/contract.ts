@@ -175,7 +175,7 @@ export const SETTING_KINDS = [
   'float',
   'string',
   'word',
-  'field',
+  'column',
   'element',
   'comparison',
   'list',
@@ -200,7 +200,7 @@ export type SettingView =
   /** A name picked from a list: a choice's word, a dtype, a column or a table. */
   | { readonly kind: 'word'; readonly value: string }
   /** An expression that reads this column. */
-  | { readonly kind: 'field'; readonly column: string }
+  | { readonly kind: 'column'; readonly column: string }
   /**
    * An expression that begins with `polars.element` and calls this method, named without its owner.
    */
@@ -211,7 +211,7 @@ export type SettingView =
   | {
       readonly kind: 'comparison';
       readonly entry: string;
-      readonly field: SettingView;
+      readonly column: SettingView;
       readonly other: SettingView;
     }
   | { readonly kind: 'list'; readonly items: readonly SettingView[] }
@@ -324,8 +324,8 @@ export interface CatalogueView {
   readonly entries: readonly EntryView[];
 }
 
-/** A column and the short name of its dtype, such as `Datetime(us)`. Mirrors `FieldView` in crates/dageist-tauri/src/report.rs. */
-export interface FieldView {
+/** A name and the short name of its dtype, such as `Datetime(us)`: a column of a table or a field of a `Struct`. Mirrors `NamedDtypeView` in crates/dageist-tauri/src/report.rs. */
+export interface NamedDtypeView {
   readonly name: string;
   readonly dtype: string;
 }
@@ -358,7 +358,7 @@ export interface ValuesView {
 export interface SourceView {
   readonly name: string;
   readonly from: OriginView;
-  readonly columns: readonly FieldView[];
+  readonly columns: readonly NamedDtypeView[];
 }
 
 /** One input of a node, by the name a step document uses for it. Mirrors `InputView` in crates/dageist-tauri/src/node.rs. */
@@ -367,7 +367,7 @@ export type InputView =
       readonly kind: 'table';
       readonly name: string;
       readonly from: OriginView;
-      readonly columns: readonly FieldView[];
+      readonly columns: readonly NamedDtypeView[];
     }
   /** A single value, as the engine writes it, or `null` where it is null. */
   | {
@@ -464,7 +464,7 @@ export interface NodeBoxView {
   /** For a transform, what may feed a new input; `null` for other kinds. */
   readonly newInput: readonly GraphFitView[] | null;
   /** The columns of the table the node gives or would write, or `null` while they are not known. */
-  readonly columns: readonly FieldView[] | null;
+  readonly columns: readonly NamedDtypeView[] | null;
   /** A Parameters node's values; empty for other kinds. */
   readonly parameters: readonly GraphParameterView[];
   readonly file: FileView | null;
@@ -547,7 +547,7 @@ export interface NodeView {
  * crates/dageist-tauri/src/node.rs.
  */
 export interface RowsView {
-  readonly columns: readonly FieldView[];
+  readonly columns: readonly NamedDtypeView[];
   readonly rows: ReadonlyArray<ReadonlyArray<string | null>>;
 }
 
@@ -866,7 +866,7 @@ export interface WalkedExpressionView {
  */
 export interface StructView {
   readonly dtype: string;
-  readonly fields: readonly FieldView[] | null;
+  readonly fields: readonly NamedDtypeView[] | null;
 }
 
 /** A refusal the tables found, and where. */
@@ -942,7 +942,7 @@ export type OutcomeView =
   /** Polars accepts the step, and its table has these columns, of which the step added or replaced `changes`. */
   | {
       readonly status: 'valid';
-      readonly columns: readonly FieldView[];
+      readonly columns: readonly NamedDtypeView[];
       readonly changes: readonly ColumnChangeView[];
     }
   /**
@@ -991,7 +991,7 @@ export interface StepReportView {
  */
 export interface RunView {
   /** The columns of the table the steps begin from. */
-  readonly source: readonly FieldView[];
+  readonly source: readonly NamedDtypeView[];
   /** One report for each step, in the document's order. */
   readonly steps: readonly StepReportView[];
 }

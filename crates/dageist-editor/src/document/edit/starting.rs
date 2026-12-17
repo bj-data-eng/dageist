@@ -16,7 +16,7 @@ use dageist_engine_contract::polars::QuestionContext;
 
 use super::super::error::{Cause, DocumentRefusal, Segment};
 use super::super::model::{
-    admitted_entry, checked_call, checked_expression, field_expression, function,
+    admitted_entry, checked_call, checked_expression, column_expression, function,
     literal_expression, value_from_literal,
 };
 use super::error::EditProblem;
@@ -63,7 +63,7 @@ fn value_of(
             Kind::TimeZone => Value::TimeZone(None),
             _ => Value::String(word.clone()),
         },
-        Setting::Field(name) => Value::Expression(field_expression(name)?),
+        Setting::Column(name) => Value::Expression(column_expression(name)?),
         Setting::Element(method) => {
             let element = checked_call(function("polars.element")?, [])?;
             let method = checked_call(function(&format!("Expr.{method}"))?, [])?;
@@ -71,10 +71,11 @@ fn value_of(
         }
         Setting::Comparison {
             entry,
-            field,
+            column,
             other,
         } => {
-            let Some(Value::Expression(field)) = value_of(field, parameter, ANY_EXPRESSION)? else {
+            let Some(Value::Expression(field)) = value_of(column, parameter, ANY_EXPRESSION)?
+            else {
                 return Err(wrong_kind(parameter, KindName::Expression.name()));
             };
             let other = value_of(other, parameter, ANY_EXPRESSION)?

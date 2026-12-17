@@ -104,7 +104,7 @@
 //! What the engine decides a new part is added with, a step, a method, an option
 //! or a test, comes from the catalogue's initial settings and the tables of allowed
 //! combinations, so no host or view repeats it. [`Expression::hole`](dageist_engine_contract::Expression::hole),
-//! [`field_expression`], [`literal_expression`] and [`Expression::input`](dageist_engine_contract::Expression::input)
+//! [`column_expression`], [`literal_expression`] and [`Expression::input`](dageist_engine_contract::Expression::input)
 //! make the expressions of one word that an edit puts where an expression goes.
 //! [`value_from_literal`] makes a literal the argument of a parameter.
 //!
@@ -136,7 +136,7 @@ pub use error::{Cause, DocumentRefusal, ReadError};
 pub(crate) use json::{NotWritten, WrittenNumber, read_number};
 pub use json::{SyntaxError, SyntaxProblem};
 pub use model::{
-    Document, Step, checked_call, checked_expression, column_root, field_expression,
+    Document, Step, checked_call, checked_expression, column_expression, column_root,
     literal_expression, value_from_literal,
 };
 pub use run::{Outcome, Report, RowsError, RunError, StepReport};

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { DecodeError } from './decode';
 import { decodeMemory } from './decode-memory';
 import fixture from '../fixtures/memory.json';
-import { replaced, withField, without } from '../test-support/tamper';
+import { replaced, withProperty, without } from '../test-support/tamper';
 
 // The fixture holds what the host's `engine_memory` command answers for a worker that holds a
 // table, one that has not answered, one with no limit, and no worker. The host's own test writes
@@ -60,7 +60,7 @@ describe('the memory the host reports', () => {
     expect(refusal(replaced(fixture.holding, ['engine', 'counted'], 12)).message).toBe(
       '$.engine.counted: must be a string, not a number',
     );
-    expect(refusal(withField(fixture.holding, ['engine'], 'peak', '2.0 GB')).message).toBe(
+    expect(refusal(withProperty(fixture.holding, ['engine'], 'peak', '2.0 GB')).message).toBe(
       '$.engine: has the key "peak", which the contract lacks',
     );
     expect(refusal(without(fixture.stopped, [], 'engine')).message).toBe(

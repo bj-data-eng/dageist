@@ -179,17 +179,17 @@ fn incomplete_text() -> String {
     .to_string()
 }
 
-fn the_field(name: &str, dtype: &str) -> Value {
+fn the_column(name: &str, dtype: &str) -> Value {
     json!({ "name": name, "dtype": dtype })
 }
 
 fn document_columns() -> Value {
     json!([
-        the_field("document_id", "String"),
-        the_field("timestamp", "Datetime(us)"),
-        the_field("step_to", "String"),
-        the_field("owner", "String"),
-        the_field("row_days", "Int64"),
+        the_column("document_id", "String"),
+        the_column("timestamp", "Datetime(us)"),
+        the_column("step_to", "String"),
+        the_column("owner", "String"),
+        the_column("row_days", "Int64"),
     ])
 }
 
@@ -222,9 +222,9 @@ fn the_inputs_command_reports_the_source_and_every_input_by_name_with_what_suppl
                 { "kind": "value", "name": "sla_cutoff", "from": parameter(),
                   "dtype": "Int64", "value": "1" },
                 { "kind": "table", "name": "step_names", "from": from_node("Step names"),
-                  "columns": [the_field("step_to", "String")] },
+                  "columns": [the_column("step_to", "String")] },
                 { "kind": "table", "name": "step_sla", "from": from_node("SLA by step"),
-                  "columns": [the_field("step", "String"), the_field("sla_days", "Int64")] },
+                  "columns": [the_column("step", "String"), the_column("sla_days", "Int64")] },
             ]
         })
     );
@@ -469,11 +469,11 @@ fn the_run_command_reports_each_step_with_its_columns_and_laziness() {
     assert_eq!(
         steps[11]["outcome"]["columns"],
         json!([
-            the_field("document_id", "String"),
-            the_field("Intake", "Int64"),
-            the_field("Review", "Int64"),
-            the_field("Pending", "Int64"),
-            the_field("Complete", "Int64"),
+            the_column("document_id", "String"),
+            the_column("Intake", "Int64"),
+            the_column("Review", "Int64"),
+            the_column("Pending", "Int64"),
+            the_column("Complete", "Int64"),
         ])
     );
 }

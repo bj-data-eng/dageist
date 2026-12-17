@@ -34,17 +34,17 @@ describe('the groups a list is made of', () => {
   it('are those the model lists for the word, in its order, each made by its own function', () => {
     const groups = listedGroups(
       { word: 'root' },
-      { fields: made('fields'), functions: made('functions'), inputs: made('inputs') },
+      { columns: made('columns'), functions: made('functions'), inputs: made('inputs') },
     );
 
-    expect(titles(groups)).toEqual(['functions', 'inputs', 'fields']);
+    expect(titles(groups)).toEqual(['functions', 'inputs', 'columns']);
   });
 
   it('hold the options of a function first where it has some, then the functions, inputs and columns', () => {
     const makers = {
       options: made('options'),
       values: made('values'),
-      fields: made('fields'),
+      columns: made('columns'),
       functions: made('functions'),
       inputs: made('inputs'),
     };
@@ -53,12 +53,12 @@ describe('the groups a list is made of', () => {
       'options',
       'functions',
       'inputs',
-      'fields',
+      'columns',
     ]);
     expect(titles(listedGroups({ word: 'rootFunction', options: false }, makers))).toEqual([
       'functions',
       'inputs',
-      'fields',
+      'columns',
     ]);
   });
 
@@ -89,21 +89,21 @@ describe('the groups a list is made of', () => {
         expression: made('expression'),
         values: made('values'),
         inputs: made('inputs'),
-        fields: made('fields'),
+        columns: made('columns'),
         functions: () => [],
       },
     );
 
-    expect(titles(groups)).toEqual(['expression', 'values', 'inputs', 'fields']);
+    expect(titles(groups)).toEqual(['expression', 'values', 'inputs', 'columns']);
   });
 
   it('are not made where the drawing gives no function for a group the word may list, which does not compile', () => {
     // A drawing that lacks the function for a group is refused by the type, so it cannot fail while it draws.
     const lacking: Accepts<'root', { readonly inputs: Maker }> = false;
-    const lackingSome: Accepts<'newStep', { readonly fields: Maker }> = false;
+    const lackingSome: Accepts<'newStep', { readonly columns: Maker }> = false;
     const complete: Accepts<
       'root',
-      { readonly functions: Maker; readonly inputs: Maker; readonly fields: Maker }
+      { readonly functions: Maker; readonly inputs: Maker; readonly columns: Maker }
     > = true;
     expect([lacking, lackingSome, complete]).toEqual([false, false, true]);
   });

@@ -4,7 +4,7 @@ import { DecodeError } from './decode';
 import { decodeIdentity, decodeTable } from './decode-sample';
 import resultFixture from '../fixtures/table-result.json';
 import windowFixture from '../fixtures/table-window.json';
-import { replaced, withField, without } from '../test-support/tamper';
+import { replaced, withProperty, without } from '../test-support/tamper';
 
 function refusal(decode: (value: unknown) => unknown, value: unknown): DecodeError {
   try {
@@ -99,7 +99,7 @@ describe('the shape of an opened table', () => {
       '$.figures.rows: must be a string, not a number',
     );
     expect(
-      refusal(decodeTable, withField(windowFixture, ['figures'], 'closed', '1 ms')).message,
+      refusal(decodeTable, withProperty(windowFixture, ['figures'], 'closed', '1 ms')).message,
     ).toBe('$.figures: has the key "closed", which the contract lacks');
   });
 });

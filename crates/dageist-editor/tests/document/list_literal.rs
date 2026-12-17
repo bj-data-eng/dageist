@@ -16,7 +16,7 @@ use crate::support::{
 };
 
 fn schema() -> Schema {
-    Schema::try_from_fields(vec![Field::new("n", Dtype::Int64)]).expect("distinct column names")
+    Schema::try_from_columns(vec![Field::new("n", Dtype::Int64)]).expect("distinct column names")
 }
 
 fn items(kinds: &[&str]) -> Value {
@@ -157,7 +157,7 @@ fn a_list_literal_of_what_is_no_value_is_no_document() {
     let item = expression_from(
         call(
             "polars.lit",
-            json!({ "value": { "list": [crate::support::field("n")] } }),
+            json!({ "value": { "list": [crate::support::column_argument("n")] } }),
         ),
         vec![],
     );

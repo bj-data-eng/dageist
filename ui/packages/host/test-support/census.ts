@@ -12,7 +12,7 @@ import type { Decode } from '../src/decode';
 import {
   ROOT,
   readBoolean,
-  readField,
+  readProperty,
   readList,
   readNullable,
   readRecord,
@@ -130,7 +130,7 @@ function readKind(value: unknown, path: string): CensusKind {
       read: (fields, at) => ({
         kind: 'value',
         ...none,
-        type: readField(fields, at, 'type', readString),
+        type: readProperty(fields, at, 'type', readString),
       }),
     },
     pairs: {
@@ -138,8 +138,8 @@ function readKind(value: unknown, path: string): CensusKind {
       read: (fields, at) => ({
         kind: 'pairs',
         ...none,
-        key: readField(fields, at, 'key', readKind),
-        value: readField(fields, at, 'value', readKind),
+        key: readProperty(fields, at, 'key', readKind),
+        value: readProperty(fields, at, 'value', readKind),
       }),
     },
     ...Object.fromEntries(
@@ -161,8 +161,8 @@ function readKind(value: unknown, path: string): CensusKind {
 }
 
 const readForm: Decode<CensusForm> = readRecord(['shape', 'kind'], (fields, path) => ({
-  shape: readField(fields, path, 'shape', readString),
-  kind: readField(fields, path, 'kind', readKind),
+  shape: readProperty(fields, path, 'shape', readString),
+  kind: readProperty(fields, path, 'kind', readKind),
 }));
 
 const readRoot: Decode<CensusRoot> = readTagged<CensusRoot>('kind', {
@@ -174,14 +174,14 @@ const readRoot: Decode<CensusRoot> = readTagged<CensusRoot>('kind', {
     fields: ['literal'],
     read: (fields, path) => ({
       kind: 'literal',
-      literal: readField(fields, path, 'literal', readString),
+      literal: readProperty(fields, path, 'literal', readString),
     }),
   },
   function: {
     fields: ['entry'],
     read: (fields, path) => ({
       kind: 'function',
-      entry: readField(fields, path, 'entry', readString),
+      entry: readProperty(fields, path, 'entry', readString),
     }),
   },
 });
@@ -189,9 +189,9 @@ const readRoot: Decode<CensusRoot> = readTagged<CensusRoot>('kind', {
 const readLiteralValue: Decode<CensusLiteralValue> = readRecord(
   ['literal', 'dtype', 'readable'],
   (fields, path) => ({
-    literal: readField(fields, path, 'literal', readString),
-    dtype: readField(fields, path, 'dtype', readNullable(readString)),
-    readable: readField(fields, path, 'readable', readBoolean),
+    literal: readProperty(fields, path, 'literal', readString),
+    dtype: readProperty(fields, path, 'dtype', readNullable(readString)),
+    readable: readProperty(fields, path, 'readable', readBoolean),
   }),
 );
 
@@ -200,7 +200,7 @@ const readSlot: Decode<LiteralTargetKind> = readTagged<LiteralTargetKind>('kind'
   value: {
     fields: ['type'],
     read: (fields, path) => {
-      const type = readField(fields, path, 'type', readString);
+      const type = readProperty(fields, path, 'type', readString);
       switch (type) {
         case 'integer':
         case 'float':
@@ -223,29 +223,29 @@ const readSlot: Decode<LiteralTargetKind> = readTagged<LiteralTargetKind>('kind'
 const readReading: Decode<CensusReading> = readRecord(
   ['slot', 'literal', 'dtype'],
   (fields, path) => ({
-    slot: readField(fields, path, 'slot', readSlot),
-    literal: readField(fields, path, 'literal', readNullable(readString)),
-    dtype: readField(fields, path, 'dtype', readNullable(readString)),
+    slot: readProperty(fields, path, 'slot', readSlot),
+    literal: readProperty(fields, path, 'literal', readNullable(readString)),
+    dtype: readProperty(fields, path, 'dtype', readNullable(readString)),
   }),
 );
 
 const readRule: Decode<CensusRule> = readRecord(['name', 'statement'], (fields, path) => ({
-  name: readField(fields, path, 'name', readString),
-  statement: readField(fields, path, 'statement', readString),
+  name: readProperty(fields, path, 'name', readString),
+  statement: readProperty(fields, path, 'statement', readString),
 }));
 
 const readNotKnown: Decode<CensusNotKnown> = readRecord(['name', 'because'], (fields, path) => ({
-  name: readField(fields, path, 'name', readString),
-  because: readField(fields, path, 'because', readString),
+  name: readProperty(fields, path, 'name', readString),
+  because: readProperty(fields, path, 'because', readString),
 }));
 
 const readState: Decode<CensusState> = readRecord(
   ['outcome', 'cause', 'rows', 'after'],
   (fields, path) => ({
-    outcome: readField(fields, path, 'outcome', readString),
-    cause: readField(fields, path, 'cause', readNullable(readString)),
-    rows: readField(fields, path, 'rows', readString),
-    after: readField(fields, path, 'after', readString),
+    outcome: readProperty(fields, path, 'outcome', readString),
+    cause: readProperty(fields, path, 'cause', readNullable(readString)),
+    rows: readProperty(fields, path, 'rows', readString),
+    after: readProperty(fields, path, 'after', readString),
   }),
 );
 
@@ -285,38 +285,38 @@ const readCensus: Decode<Census> = readRecord(
     'cells',
   ],
   (fields, path) => ({
-    roots: readField(fields, path, 'roots', readList(readRoot)),
-    literalValues: readField(fields, path, 'literalValues', readList(readLiteralValue)),
-    literalReadings: readField(fields, path, 'literalReadings', readList(readReading)),
-    parameterKinds: readField(fields, path, 'parameterKinds', readWords),
-    valueTypes: readField(fields, path, 'valueTypes', readWords),
-    parameterShapes: readField(fields, path, 'parameterShapes', readWords),
-    parameterForms: readField(fields, path, 'parameterForms', readList(readForm)),
-    optionKinds: readField(fields, path, 'optionKinds', readWords),
-    defaultKinds: readField(fields, path, 'defaultKinds', readWords),
-    settingKinds: readField(fields, path, 'settingKinds', readWords),
-    dtypeClasses: readField(fields, path, 'dtypeClasses', readWords),
-    valueShapes: readField(fields, path, 'valueShapes', readWords),
-    afterKinds: readField(fields, path, 'afterKinds', readWords),
-    conditionStates: readField(fields, path, 'conditionStates', readWords),
-    resolutions: readField(fields, path, 'resolutions', readWords),
-    causes: readField(fields, path, 'causes', readWords),
-    refusalSources: readField(fields, path, 'refusalSources', readWords),
-    stages: readField(fields, path, 'stages', readWords),
-    rules: readField(fields, path, 'rules', readList(readRule)),
-    notKnown: readField(fields, path, 'notKnown', readList(readNotKnown)),
-    outcomes: readField(fields, path, 'outcomes', readWords),
-    rowsStates: readField(fields, path, 'rowsStates', readWords),
-    changes: readField(fields, path, 'changes', readWords),
-    states: readField(fields, path, 'states', readList(readState)),
-    editAnswers: readField(fields, path, 'editAnswers', readWords),
-    problemKinds: readField(fields, path, 'problemKinds', readWords),
-    thingKinds: readField(fields, path, 'thingKinds', readWords),
-    valueKinds: readField(fields, path, 'valueKinds', readWords),
-    wanted: readField(fields, path, 'wanted', readWords),
-    inputKinds: readField(fields, path, 'inputKinds', readWords),
-    origins: readField(fields, path, 'origins', readWords),
-    cells: readField(fields, path, 'cells', readWords),
+    roots: readProperty(fields, path, 'roots', readList(readRoot)),
+    literalValues: readProperty(fields, path, 'literalValues', readList(readLiteralValue)),
+    literalReadings: readProperty(fields, path, 'literalReadings', readList(readReading)),
+    parameterKinds: readProperty(fields, path, 'parameterKinds', readWords),
+    valueTypes: readProperty(fields, path, 'valueTypes', readWords),
+    parameterShapes: readProperty(fields, path, 'parameterShapes', readWords),
+    parameterForms: readProperty(fields, path, 'parameterForms', readList(readForm)),
+    optionKinds: readProperty(fields, path, 'optionKinds', readWords),
+    defaultKinds: readProperty(fields, path, 'defaultKinds', readWords),
+    settingKinds: readProperty(fields, path, 'settingKinds', readWords),
+    dtypeClasses: readProperty(fields, path, 'dtypeClasses', readWords),
+    valueShapes: readProperty(fields, path, 'valueShapes', readWords),
+    afterKinds: readProperty(fields, path, 'afterKinds', readWords),
+    conditionStates: readProperty(fields, path, 'conditionStates', readWords),
+    resolutions: readProperty(fields, path, 'resolutions', readWords),
+    causes: readProperty(fields, path, 'causes', readWords),
+    refusalSources: readProperty(fields, path, 'refusalSources', readWords),
+    stages: readProperty(fields, path, 'stages', readWords),
+    rules: readProperty(fields, path, 'rules', readList(readRule)),
+    notKnown: readProperty(fields, path, 'notKnown', readList(readNotKnown)),
+    outcomes: readProperty(fields, path, 'outcomes', readWords),
+    rowsStates: readProperty(fields, path, 'rowsStates', readWords),
+    changes: readProperty(fields, path, 'changes', readWords),
+    states: readProperty(fields, path, 'states', readList(readState)),
+    editAnswers: readProperty(fields, path, 'editAnswers', readWords),
+    problemKinds: readProperty(fields, path, 'problemKinds', readWords),
+    thingKinds: readProperty(fields, path, 'thingKinds', readWords),
+    valueKinds: readProperty(fields, path, 'valueKinds', readWords),
+    wanted: readProperty(fields, path, 'wanted', readWords),
+    inputKinds: readProperty(fields, path, 'inputKinds', readWords),
+    origins: readProperty(fields, path, 'origins', readWords),
+    cells: readProperty(fields, path, 'cells', readWords),
   }),
 );
 

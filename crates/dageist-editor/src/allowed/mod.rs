@@ -44,7 +44,7 @@ pub use candidates::{
     ArgumentSlot, Candidate, DefaultArgument, Fit, OptionOffer, OptionWord, Slot, default_argument,
     fit, left_out_at_start, option_offers, slots_at_start,
 };
-pub use fields::{Field, Fields, Input, RepeatedName};
+pub use fields::{DuplicateFieldName, Field, Fields, StructArgument};
 pub use literal::Literal;
 pub use literal_reading::{LiteralTarget, MAX_SAFE_INTEGER, Read, Unread, read_literal};
 pub use offers::chosen::Chosen;

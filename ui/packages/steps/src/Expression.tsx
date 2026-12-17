@@ -52,7 +52,7 @@ import { useStepAt, useStepEdits } from './editor';
 import { useCatalogue, useNode } from './EngineProvider';
 import { usePreparedStep } from './engine';
 import {
-  fieldGroup,
+  columnGroup,
   inputGroup,
   listedGroups,
   methodGroups,
@@ -66,7 +66,7 @@ import { useListState, usePositions } from './positions';
 import type { ExpressionBlocksProps, MethodInsertionProps } from './expressionDrawing';
 import { ConditionBlocks, ValueSlot, useIsWrongAt } from './Values';
 import { matches, offer, titled } from './offers';
-import { useFieldHint } from './origins';
+import { useColumnHint } from './origins';
 import type { Catalogue, ConditionWord } from './model/catalogue';
 import {
   CONDITION_PREDICATES,
@@ -84,7 +84,7 @@ import type { ExpressionView } from './model/doc';
 import {
   ROOT_SEGMENT,
   expressionOf,
-  fieldNameOf,
+  columnNameOf,
   namedArgumentOf,
   itemSegment,
   methodSegment,
@@ -103,7 +103,7 @@ import { insertionPointRequest, rootRequest, within } from './model/insertionPoi
 import type { ExpressionDtypes } from './model/report';
 import { methodHint } from './model/report';
 import {
-  fieldArgument,
+  columnArgument,
   inputArgument,
   listArgument,
   literalExpression,
@@ -254,7 +254,7 @@ function ArgumentSlot({
 }: ArgumentSlotProps): React.JSX.Element {
   const node = useNode();
   const fresh = useContext(FreshContext);
-  const fieldHint = useFieldHint();
+  const columnHint = useColumnHint();
   const outer = usePositions();
   const list = useListState();
   const edits = useStepEdits();
@@ -320,8 +320,8 @@ function ArgumentSlot({
       onInput: (name: string) => {
         set(inputArgument(name));
       },
-      onField: (name: string) => {
-        set(fieldArgument(name));
+      onColumn: (name: string) => {
+        set(columnArgument(name));
       },
     };
     return listedGroups(
@@ -329,12 +329,12 @@ function ArgumentSlot({
       {
         values: () => [valueGroup(rows)],
         inputs: () => [inputGroup(rows)],
-        fields: () => [fieldGroup(rows)],
+        columns: () => [columnGroup(rows)],
       },
     );
   };
   return (
-    <Hint lines={fieldHint(column)} code={false}>
+    <Hint lines={columnHint(column)} code={false}>
       <Slot
         label={shown.label}
         tone={shown.tone}
@@ -636,7 +636,7 @@ export function ExpressionBlocks({
   const catalogue = useCatalogue();
   const node = useNode();
   const fresh = useContext(FreshContext);
-  const fieldHint = useFieldHint();
+  const columnHint = useColumnHint();
   const prepared = usePreparedStep();
   const edits = useStepEdits();
   const step = useStepAt();
@@ -662,7 +662,7 @@ export function ExpressionBlocks({
   const rootPath = under(path, ROOT_SEGMENT);
   const rootWrong = wrongAt(rootPath);
   const rootCall = root.kind === 'call' ? root.call : null;
-  const name = rootCall === null ? null : fieldNameOf(rootCall);
+  const name = rootCall === null ? null : columnNameOf(rootCall);
   const rootName = name ?? (root.kind === 'input' ? root.name : '');
   const unset = root.kind === 'hole';
   const rootInput = root.kind === 'input' ? findInput(node, root.name) : null;
@@ -733,7 +733,7 @@ export function ExpressionBlocks({
       onInput: (picked: string) => {
         void edits.setRoot(path, { kind: 'input', name: picked });
       },
-      onField: (picked: string) => {
+      onColumn: (picked: string) => {
         void edits.setRoot(path, { kind: 'column', name: picked });
       },
     };
@@ -757,7 +757,7 @@ export function ExpressionBlocks({
           void edits.setRootFunction(path, id);
         }),
       inputs: () => [inputGroup(rows)],
-      fields: () => [fieldGroup(rows)],
+      columns: () => [columnGroup(rows)],
     });
   };
 
@@ -1050,7 +1050,7 @@ export function ExpressionBlocks({
           unset ? 'column' : rootName,
           unset ? 'value' : root.kind === 'input' ? 'input' : 'column',
           unset ? 'none' : 'plain',
-          rootInput === null ? fieldHint(column) : inputLines(rootInput),
+          rootInput === null ? columnHint(column) : inputLines(rootInput),
           unset
             ? 'The column, input or function the expression begins with, not set'
             : `${root.kind === 'input' ? 'Input' : 'Column'} ${rootName}, which the expression begins with`,

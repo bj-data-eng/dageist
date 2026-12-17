@@ -192,9 +192,9 @@ impl Field {
 
 /// A column name repeated in a schema, exactly as supplied.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DuplicateField(String);
+pub struct DuplicateColumn(String);
 
-impl DuplicateField {
+impl DuplicateColumn {
     /// The repeated column name.
     #[must_use]
     pub fn name(&self) -> &str {
@@ -202,18 +202,18 @@ impl DuplicateField {
     }
 }
 
-impl fmt::Display for DuplicateField {
+impl fmt::Display for DuplicateColumn {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(formatter, "duplicate field name {:?}", self.name())
     }
 }
 
-impl Error for DuplicateField {}
+impl Error for DuplicateColumn {}
 
 /// An ordered set of columns with exact names.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Schema {
-    fields: Vec<Field>,
+    columns: Vec<Field>,
     // Column indices in name order, for exact binary search without copying names.
     by_name: Vec<usize>,
 }
@@ -224,55 +224,55 @@ impl Schema {
     /// # Errors
     ///
     /// Returns the repeated name if two columns have exactly the same name.
-    pub fn try_from_fields(fields: Vec<Field>) -> Result<Self, DuplicateField> {
-        let mut by_name: Vec<_> = (0..fields.len()).collect();
-        by_name.sort_unstable_by_key(|&index| fields[index].name());
+    pub fn try_from_columns(columns: Vec<Field>) -> Result<Self, DuplicateColumn> {
+        let mut by_name: Vec<_> = (0..columns.len()).collect();
+        by_name.sort_unstable_by_key(|&index| columns[index].name());
         for pair in by_name.windows(2) {
-            let name = fields[pair[0]].name();
-            if name == fields[pair[1]].name() {
-                return Err(DuplicateField(name.to_owned()));
+            let name = columns[pair[0]].name();
+            if name == columns[pair[1]].name() {
+                return Err(DuplicateColumn(name.to_owned()));
             }
         }
-        Ok(Self { fields, by_name })
+        Ok(Self { columns, by_name })
     }
 
     /// Finds the `Field` of the column with exactly this name.
     #[must_use]
-    pub fn field(&self, name: &str) -> Option<&Field> {
+    pub fn column(&self, name: &str) -> Option<&Field> {
         let position = self
             .by_name
-            .binary_search_by(|&index| self.fields[index].name().cmp(name))
+            .binary_search_by(|&index| self.columns[index].name().cmp(name))
             .ok()?;
-        Some(&self.fields[self.by_name[position]])
+        Some(&self.columns[self.by_name[position]])
     }
 
     /// Finds the dtype of the column with exactly this name.
     #[must_use]
     pub fn get(&self, name: &str) -> Option<&Dtype> {
-        self.field(name).map(Field::dtype)
+        self.column(name).map(Field::dtype)
     }
 
     /// The `Field` of each column, in their supplied order.
     #[must_use]
-    pub fn fields(&self) -> &[Field] {
-        &self.fields
+    pub fn columns(&self) -> &[Field] {
+        &self.columns
     }
 
     /// Iterates over the `Field` of each column, in their supplied order.
     pub fn iter(&self) -> slice::Iter<'_, Field> {
-        self.fields.iter()
+        self.columns.iter()
     }
 
     /// The number of columns.
     #[must_use]
     pub const fn len(&self) -> usize {
-        self.fields.len()
+        self.columns.len()
     }
 
     /// Whether the schema has no columns.
     #[must_use]
     pub const fn is_empty(&self) -> bool {
-        self.fields.is_empty()
+        self.columns.is_empty()
     }
 }
 
@@ -296,7 +296,7 @@ mod tests {
 
     #[test]
     fn schema_preserves_order_and_uses_exact_names() {
-        let schema = Schema::try_from_fields(vec![
+        let schema = Schema::try_from_columns(vec![
             Field::new("value", Dtype::Int64),
             Field::new("Value", Dtype::Float64),
             Field::new(" value ", Dtype::Boolean),
@@ -307,7 +307,7 @@ mod tests {
             schema.iter().map(Field::name).collect::<Vec<_>>(),
             ["value", "Value", " value "]
         );
-        assert_eq!(schema.field("Value"), Some(&schema.fields()[1]));
+        assert_eq!(schema.column("Value"), Some(&schema.columns()[1]));
         assert_eq!(schema.get("value"), Some(&Dtype::Int64));
         assert_eq!(schema.get(" value "), Some(&Dtype::Boolean));
         assert_eq!(schema.get("VALUE"), None);
@@ -317,7 +317,7 @@ mod tests {
 
     #[test]
     fn schema_refuses_a_repeated_name_with_a_different_dtype() {
-        let error = Schema::try_from_fields(vec![
+        let error = Schema::try_from_columns(vec![
             Field::new("value", Dtype::Int64),
             Field::new("other", Dtype::Boolean),
             Field::new("value", Dtype::String),
@@ -337,7 +337,7 @@ mod tests {
             name: "backend enum".to_owned(),
             display: "enum[ordered]".to_owned(),
         };
-        let schema = Schema::try_from_fields(vec![
+        let schema = Schema::try_from_columns(vec![
             Field::new("first", first.clone()),
             Field::new("second", second.clone()),
         ])

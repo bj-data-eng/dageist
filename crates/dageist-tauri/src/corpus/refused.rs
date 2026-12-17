@@ -13,7 +13,7 @@ use dageist_engine_contract::{
 
 use super::Case;
 use super::documents::{
-    RootPlan, call, field, filled, hole, host_in, one_step, with_method, with_root,
+    RootPlan, call, column, filled, hole, host_in, one_step, with_method, with_root,
 };
 use super::expressions::Planner;
 use super::grid::Cell;
@@ -29,8 +29,8 @@ pub(super) fn cause_cases() -> Vec<Case> {
         "LazyFrame.join",
         vec![
             ("other", Value::Table("missing".to_owned())),
-            ("left_on", Value::List(vec![field(&integer)])),
-            ("right_on", Value::List(vec![field(&integer)])),
+            ("left_on", Value::List(vec![column(&integer)])),
+            ("right_on", Value::List(vec![column(&integer)])),
         ],
     );
     // The connected table is no value or list, so an expression cannot begin with it.
@@ -355,7 +355,7 @@ fn reshape_cases() -> Vec<Case> {
                 "named_exprs",
                 Value::Pairs(vec![(
                     Value::Columns(vec!["x".to_owned()]),
-                    field(&integer),
+                    column(&integer),
                 )]),
             )],
         ),
@@ -387,7 +387,7 @@ fn reshape_cases() -> Vec<Case> {
                 .to_owned(),
             document: one_step(
                 "LazyFrame.gather",
-                vec![("indices", field(&column_of(Representative::String)))],
+                vec![("indices", column(&column_of(Representative::String)))],
             ),
         },
         Case {
@@ -710,7 +710,7 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
                 "Expr.over",
                 vec![(
                     "partition_by",
-                    Value::List(vec![field(&column_of(Representative::Int64))]),
+                    Value::List(vec![column(&column_of(Representative::Int64))]),
                 )],
             ),
         },
@@ -725,7 +725,7 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
             Representative::Int64,
             Shape::Many,
             "Expr.is_in",
-            vec![("other", field(&integer))],
+            vec![("other", column(&integer))],
         ),
     });
 
@@ -739,7 +739,7 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
             "Expr.replace",
             vec![
                 ("old", literal_value(&Literal::Integer(1))),
-                ("new", field(&integer)),
+                ("new", column(&integer)),
             ],
         ),
     });
@@ -773,7 +773,7 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
         .set_argument(
             &at.then(Segment::Method(methods))
                 .then(Segment::Parameter("other".to_owned())),
-            field(&column_of(Representative::DatetimeZoned)),
+            column(&column_of(Representative::DatetimeZoned)),
         )
         .expect("a column is compared with");
     cases.push(Case {
@@ -818,12 +818,12 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
     // A key that holds an aggregate beside a column is not elementwise.
     let hosted = host_in(Context::step(Outer::JoinLeft), Representative::Int64);
     let sum = checked_expression(
-        column_root(integer.clone()).expect("a field"),
+        column_root(integer.clone()).expect("a column"),
         vec![call("Expr.sum", vec![])],
     )
     .expect("a chain");
     let key = checked_expression(
-        column_root(integer.clone()).expect("a field"),
+        column_root(integer.clone()).expect("a column"),
         vec![call("Expr.add", vec![("other", Value::Expression(sum))])],
     )
     .expect("a chain");
@@ -855,7 +855,7 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
             r#"{{"entry":"LazyGroupBy.having","arguments":{{"predicates":{{"list":[{predicate}]}}}}}}"#
         )
     };
-    let column = |name: &str, then: &str| {
+    let column_json = |name: &str, then: &str| {
         format!(
             r#"{{"expression":{{"root":{{"entry":"polars.col","arguments":{{"name":{{"columns":["{name}"]}}}}}},"methods":[{then}]}}}}"#
         )
@@ -873,7 +873,7 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
         name: "a having that gives the values of each group".to_owned(),
         document: named(&step(
             &key(&integer),
-            &format!("{},{finishing}", having(&column(&boolean, ""))),
+            &format!("{},{finishing}", having(&column_json(&boolean, ""))),
         )),
     });
     // A string is no value Polars casts to a Boolean to keep a group.
@@ -884,7 +884,7 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
             &key(&integer),
             &format!(
                 "{},{finishing}",
-                having(&column(&column_of(Representative::String), first))
+                having(&column_json(&column_of(Representative::String), first))
             ),
         )),
     });
@@ -894,7 +894,7 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
     let head = r#"{"entry":"Expr.head","arguments":{"n":{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"integer":2}}},"methods":[]}}}}"#;
     let ordered = format!(
         r#"{{"entry":"LazyFrame.group_by","arguments":{{"by":{{"list":[{}]}},"maintain_order":{{"boolean":true}}}}}}"#,
-        column(&integer, head)
+        column_json(&integer, head)
     );
     cases.push(Case {
         name: "a group by that keeps its order and a key that takes the first values".to_owned(),
@@ -911,9 +911,12 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
                 ("other", Value::Table(OTHER.to_owned())),
                 (
                     "left_on",
-                    Value::List(vec![field(&integer), field(&integer)]),
+                    Value::List(vec![column(&integer), column(&integer)]),
                 ),
-                ("right_on", Value::List(vec![field(&right), field(&right)])),
+                (
+                    "right_on",
+                    Value::List(vec![column(&right), column(&right)]),
+                ),
             ],
         ),
     });

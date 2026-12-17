@@ -13,7 +13,7 @@ import { groupOf } from './conditions';
 import type { ExpressionView, Shape, ComparisonLine, WhenLayout } from './doc';
 import type { LiteralShape } from './doc';
 import {
-  fieldNameOf,
+  columnNameOf,
   isElement,
   shapeOf,
   rootCall,
@@ -31,7 +31,7 @@ export type Group =
   /** The connected values and lists. */
   | 'inputs'
   /** The columns of the rows. */
-  | 'fields'
+  | 'columns'
   /** The functions an expression may begin with. */
   | 'functions'
   /** The parameters a method or a step can be given. */
@@ -81,13 +81,13 @@ export type ListedWord =
 
 /** What each kind of word may list, in the order it shows it: the groups its components make. */
 export const GROUPS_OF_WORD = {
-  root: ['functions', 'inputs', 'fields'],
-  rootFunction: ['options', 'functions', 'inputs', 'fields'],
-  literalRoot: ['values', 'functions', 'inputs', 'fields'],
+  root: ['functions', 'inputs', 'columns'],
+  rootFunction: ['options', 'functions', 'inputs', 'columns'],
+  literalRoot: ['values', 'functions', 'inputs', 'columns'],
   method: ['options', 'methods'],
   insertion: ['methods', 'wraps'],
-  value: ['expression', 'values', 'inputs', 'fields', 'functions'],
-  argument: ['values', 'inputs', 'fields'],
+  value: ['expression', 'values', 'inputs', 'columns', 'functions'],
+  argument: ['values', 'inputs', 'columns'],
   step: ['options', 'steps'],
   newStep: ['steps'],
 } as const satisfies Readonly<Record<ListedWord['word'], readonly Group[]>>;
@@ -198,7 +198,7 @@ export function expressionBodyOf(expression: ExpressionView): ExpressionBody {
   if (literal !== null) {
     return { body: 'literal', shown: literal.shown, isString: literal.isString };
   }
-  if (call !== null && fieldNameOf(call) === null) return { body: 'function' };
+  if (call !== null && columnNameOf(call) === null) return { body: 'function' };
   return { body: 'root' };
 }
 
@@ -237,7 +237,7 @@ export function lineDrawing(
 }
 
 /** Where a method is added after the column of a comparison line, and what the list says of it. */
-export interface FieldInsertion {
+export interface ColumnInsertion {
   /** What the column word's list says it does. */
   readonly label: string;
   /** The index among the line's methods the method is added at: first, before the comparison. */
@@ -250,7 +250,7 @@ export interface FieldInsertion {
  * follow it. The method is added at index 0 among the methods, so that the comparison stays last,
  * and the line is then drawn as the expression it is.
  */
-export function fieldInsertion(comparisonLine: ComparisonLine): FieldInsertion | null {
+export function columnInsertion(comparisonLine: ComparisonLine): ColumnInsertion | null {
   if (!actionsOf('root').add) return null;
   return {
     label:

@@ -88,12 +88,12 @@ fn element_value(value: &Argument) -> Result<AnyValue<'static>, BuildError> {
 /// What the elements of a list literal are made of that the builders ask: whether one is a string
 /// and whether one is null. An integer, a float and a Boolean are neither.
 #[derive(Debug, Clone, Copy, Default)]
-struct Kinds {
+struct ElementDtypes {
     string: bool,
     null: bool,
 }
 
-impl Kinds {
+impl ElementDtypes {
     fn of(values: &[AnyValue<'static>]) -> Self {
         let mut kinds = Self::default();
         for value in values {
@@ -132,7 +132,7 @@ fn first_that_differs<'a>(
 /// refused here with the words and the variant of the error Polars raises of an unexpected value.
 fn dtype_inferred_from_elements(
     values: &[AnyValue<'static>],
-    kinds: Kinds,
+    kinds: ElementDtypes,
 ) -> Result<DataType, PolarsError> {
     let Some(first) = values.iter().find_map(|value| match value {
         AnyValue::Int64(_) => Some(DataType::Int64),
@@ -174,7 +174,7 @@ pub(crate) fn list_literal(
         .map(element_value)
         .collect::<Result<Vec<_>, _>>()?;
     let name = "literal".into();
-    let kinds = Kinds::of(&values);
+    let kinds = ElementDtypes::of(&values);
     let inner = match dtype {
         None => dtype_inferred_from_elements(&values, kinds)
             .and_then(|element| list_elements(name, &values, &element, kinds)),
@@ -516,7 +516,7 @@ fn list_elements(
     name: PlSmallStr,
     values: &[AnyValue<'static>],
     element: &DataType,
-    kinds: Kinds,
+    kinds: ElementDtypes,
 ) -> PolarsResult<Series> {
     match element {
         DataType::Float16 | DataType::Float32 | DataType::Float64 => {
@@ -563,7 +563,7 @@ fn temporal_elements(
     name: PlSmallStr,
     values: &[AnyValue<'static>],
     element: &DataType,
-    kinds: Kinds,
+    kinds: ElementDtypes,
 ) -> PolarsResult<Series> {
     if !kinds.string {
         let numbers: Vec<AnyValue<'static>> = values.iter().map(as_integer).collect();

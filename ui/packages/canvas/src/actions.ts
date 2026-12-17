@@ -5,7 +5,7 @@
 
 import { createContext, useContext } from 'react';
 
-import type { FieldView, FilePurpose, BoundsView, NodeKind, SlotView } from '@dageist/host';
+import type { NamedDtypeView, FilePurpose, BoundsView, NodeKind, SlotView } from '@dageist/host';
 
 /** What a box can ask for. */
 export interface GraphActions {
@@ -26,7 +26,7 @@ export interface GraphActions {
   /** The dtypes a parameter may have. */
   readonly parameterDtypes: readonly string[];
   /** The columns the node `node` gives, when they are known. */
-  readonly columnsOf: (node: string) => readonly FieldView[] | null;
+  readonly columnsOf: (node: string) => readonly NamedDtypeView[] | null;
   /** The name the node `node` shows. */
   readonly nameOf: (node: string) => string;
 }

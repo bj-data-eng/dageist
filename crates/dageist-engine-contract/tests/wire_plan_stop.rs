@@ -50,7 +50,7 @@ fn editor_stop_addresses_its_turn_and_keeps_the_ordinary_report_shape() {
             if continuation.ordinal == 2 && matches!(continuation.decision, WireDecision::Stop {})
     ));
 
-    let report = decode(br#"{"epoch":3,"id":7,"body":{"reply":{"document":{"value":{"kind":"report","source":{"fields":[]},"steps":[],"output":null}}}}}"#);
+    let report = decode(br#"{"epoch":3,"id":7,"body":{"reply":{"document":{"value":{"kind":"report","source":{"columns":[]},"steps":[],"output":null}}}}}"#);
     assert!(matches!(
         report.into_body(),
         ControlBody::Reply(WireReply::Document(WireResult::Value(Some(

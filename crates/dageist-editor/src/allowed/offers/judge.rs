@@ -4,7 +4,7 @@
 mod refusals;
 
 use super::super::fields;
-use super::super::fields::{Fields, Gives, Input};
+use super::super::fields::{Fields, Gives, StructArgument};
 use super::chosen::Chosen;
 use super::insertion_point::{After, ConditionState, InsertionPoint};
 use super::outcome::{Allowance, Ending, Unknown};
@@ -811,9 +811,9 @@ pub(super) fn judge(
     if in_a_key
         && ((id == "polars.struct"
             && chosen
-                .inputs
+                .struct_arguments
                 .iter()
-                .any(Input::holds_a_literal_without_dtype))
+                .any(StructArgument::holds_a_literal_without_dtype))
             || (chosen
                 .fields
                 .is_some_and(Fields::has_a_literal_without_dtype_field)

@@ -7,7 +7,7 @@
 //! rules, not read from a run.
 
 use crate::support::{
-    RequestContext, call, col_then, document, engine_context, expression_from, field,
+    RequestContext, call, col_then, column_argument, document, engine_context, expression_from,
     fixture_engine, integer_literal, many, named, schema, step,
 };
 use dageist_catalog::allowed::{Context, Count, Inner, Nested, Outer, Representative, Shape};
@@ -168,7 +168,7 @@ fn a_window_key_is_in_its_own_context_inside_the_item_that_holds_it() {
             "a",
             vec![call(
                 "Expr.over",
-                json!({ "partition_by": many(vec![field("k")]) }),
+                json!({ "partition_by": many(vec![column_argument("k")]) }),
             )],
         )]) }),
     );
@@ -202,7 +202,7 @@ fn a_window_that_joins_gives_a_list() {
             vec![call(
                 "Expr.over",
                 json!({
-                    "partition_by": many(vec![field("k")]),
+                    "partition_by": many(vec![column_argument("k")]),
                     "mapping_strategy": { "choice": "join" },
                 }),
             )],
@@ -235,7 +235,7 @@ fn a_window_ordered_without_a_partition_gives_the_walk_its_dtype() {
     // with one: `Int64`, one for each row, and for a window that joins a list
     // of them. The step editor offers the methods that follow it.
     let select = Context::step(Outer::Select);
-    let ordered = || many(vec![field("k")]);
+    let ordered = || many(vec![column_argument("k")]);
     let cases = [
         (json!({ "order_by": ordered() }), Representative::Int64),
         (
@@ -290,7 +290,7 @@ fn a_window_given_neither_partition_by_nor_order_by_gives_the_walk_no_dtype() {
         json!({ "nulls_last": { "boolean": true } }),
         json!({ "descending": { "boolean": true } }),
         json!({ "mapping_strategy": { "choice": "join" } }),
-        json!({ "more_exprs": many(vec![field("k")]) }),
+        json!({ "more_exprs": many(vec![column_argument("k")]) }),
     ] {
         assert_eq!(after_window(arguments.clone()), None, "{arguments}");
     }
@@ -301,11 +301,14 @@ fn a_condition_follows_where_it_has_come_to_and_gives_the_dtype_of_its_values() 
     let condition = expression_from(
         call(
             "polars.when",
-            json!({ "predicates": many(vec![field("f")]) }),
+            json!({ "predicates": many(vec![column_argument("f")]) }),
         ),
         vec![
-            call("When.then", json!({ "statement": field("a") })),
-            call("Then.otherwise", json!({ "statement": field("k") })),
+            call("When.then", json!({ "statement": column_argument("a") })),
+            call(
+                "Then.otherwise",
+                json!({ "statement": column_argument("k") }),
+            ),
         ],
     );
     let walk = walk_of(
@@ -331,8 +334,8 @@ fn a_column_of_the_other_table_is_read_against_that_table_in_a_right_key() {
         "LazyFrame.join",
         json!({
             "other": { "table": "other" },
-            "left_on": many(vec![field("b")]),
-            "right_on": many(vec![field("ra")]),
+            "left_on": many(vec![column_argument("b")]),
+            "right_on": many(vec![column_argument("ra")]),
         }),
     );
     let left = expression_at(&walk, &item("left_on", 0));
@@ -364,8 +367,8 @@ fn a_column_that_the_table_does_not_have_leaves_what_follows_it_not_known() {
         "LazyFrame.join",
         json!({
             "other": { "table": "other" },
-            "left_on": many(vec![field("b")]),
-            "right_on": many(vec![field("a")]),
+            "left_on": many(vec![column_argument("b")]),
+            "right_on": many(vec![column_argument("a")]),
         }),
     );
     let right = expression_at(&walk, &item("right_on", 0));
@@ -376,7 +379,7 @@ fn a_column_that_the_table_does_not_have_leaves_what_follows_it_not_known() {
 fn a_column_that_is_not_boolean_is_refused_as_a_filters_predicate_by_a_rule() {
     let walk = walk_of(
         "LazyFrame.filter",
-        json!({ "predicates": many(vec![field("a")]) }),
+        json!({ "predicates": many(vec![column_argument("a")]) }),
     );
     let refusal = walk.refusal().expect("a whole number is no predicate");
     assert_eq!(refusal.location().path(), item("predicates", 0).as_slice());
@@ -390,7 +393,7 @@ fn a_column_that_is_not_boolean_is_refused_as_a_filters_predicate_by_a_rule() {
 
     let boolean = walk_of(
         "LazyFrame.filter",
-        json!({ "predicates": many(vec![field("f")]) }),
+        json!({ "predicates": many(vec![column_argument("f")]) }),
     );
     assert_eq!(boolean.refusal(), None);
     assert_eq!(
@@ -445,7 +448,7 @@ fn a_function_that_names_several_columns_has_no_dtype_and_is_not_known_to_end() 
         json!({
             "other": { "table": "other" },
             "left_on": many(vec![several("k", vec!["a"])]),
-            "right_on": many(vec![field("rk")]),
+            "right_on": many(vec![column_argument("rk")]),
         }),
     );
     let key = expression_at(&walk, &item("left_on", 0));
@@ -572,10 +575,10 @@ fn a_literal_without_dtype_that_ends_a_condition_takes_the_dtype_of_the_values_b
     let condition = expression_from(
         call(
             "polars.when",
-            json!({ "predicates": many(vec![field("f")]) }),
+            json!({ "predicates": many(vec![column_argument("f")]) }),
         ),
         vec![
-            call("When.then", json!({ "statement": field("a") })),
+            call("When.then", json!({ "statement": column_argument("a") })),
             call("Then.otherwise", json!({ "statement": integer_literal(0) })),
             call("Expr.is_null", json!({})),
         ],
@@ -655,7 +658,7 @@ fn a_join_key_that_holds_a_null_beside_a_column_is_not_refused() {
         json!({
             "other": { "table": "other" },
             "left_on": many(vec![key]),
-            "right_on": many(vec![field("rk")]),
+            "right_on": many(vec![column_argument("rk")]),
         }),
     );
     assert_eq!(walk.refusal(), None);
@@ -688,7 +691,7 @@ fn a_join_key_whose_aggregate_is_compared_with_a_null_is_not_refused() {
         json!({
             "other": { "table": "other" },
             "left_on": many(vec![key]),
-            "right_on": many(vec![field("rk")]),
+            "right_on": many(vec![column_argument("rk")]),
         }),
     );
     assert_eq!(walk.refusal(), None);
@@ -713,7 +716,7 @@ fn joined_on(key: Value) -> Option<RefusalSource> {
         json!({
             "other": { "table": "other" },
             "left_on": many(vec![key]),
-            "right_on": many(vec![field("rk")]),
+            "right_on": many(vec![column_argument("rk")]),
         }),
     );
     walk.refusal().map(|refusal| refusal.refusal().source())
@@ -738,7 +741,7 @@ fn a_join_key_with_a_comparison_of_a_column_with_a_null_at_any_depth_is_refused(
             "a",
             vec![
                 compared("Expr.gt", null()),
-                compared("Expr.sub", field("k")),
+                compared("Expr.sub", column_argument("k")),
             ],
         ),
         expression_from(
@@ -747,7 +750,7 @@ fn a_join_key_with_a_comparison_of_a_column_with_a_null_at_any_depth_is_refused(
                 "Expr.le",
                 expression_from(
                     call("polars.lit", json!({ "value": { "boolean": null } })),
-                    vec![compared("Expr.eq", field("f"))],
+                    vec![compared("Expr.eq", column_argument("f"))],
                 ),
             )],
         ),
@@ -756,10 +759,13 @@ fn a_join_key_with_a_comparison_of_a_column_with_a_null_at_any_depth_is_refused(
                 "polars.when",
                 json!({ "predicates": many(vec![expression_from(
                     call("polars.lit", json!({ "value": { "boolean": null } })),
-                    vec![compared("Expr.lt", field("f"))],
+                    vec![compared("Expr.lt", column_argument("f"))],
                 )]) }),
             ),
-            vec![call("When.then", json!({ "statement": field("a") }))],
+            vec![call(
+                "When.then",
+                json!({ "statement": column_argument("a") }),
+            )],
         ),
     ];
     for (at, key) in keys.into_iter().enumerate() {
@@ -776,7 +782,10 @@ fn a_comparison_of_a_null_after_a_call_that_is_not_a_step_of_the_plan_is_still_w
     for identity in ["Expr.and_", "Expr.or_"] {
         let key = expression_from(
             null_root(),
-            vec![call(identity, json!({})), compared("Expr.gt", field("f"))],
+            vec![
+                call(identity, json!({})),
+                compared("Expr.gt", column_argument("f")),
+            ],
         );
         assert_eq!(joined_on(key), rule, "{identity}");
     }
@@ -795,15 +804,21 @@ fn a_comparison_of_a_null_after_a_call_that_is_not_a_step_of_the_plan_is_still_w
                 )],
             )]) }),
         ),
-        vec![call("When.then", json!({ "statement": field("k") }))],
+        vec![call(
+            "When.then",
+            json!({ "statement": column_argument("k") }),
+        )],
     );
     assert_eq!(joined_on(key), rule);
     // Given an operand they are a call of their own, which the rule does not see through.
     let key = expression_from(
         null_root(),
         vec![
-            call("Expr.and_", json!({ "others": many(vec![field("f")]) })),
-            compared("Expr.gt", field("f")),
+            call(
+                "Expr.and_",
+                json!({ "others": many(vec![column_argument("f")]) }),
+            ),
+            compared("Expr.gt", column_argument("f")),
         ],
     );
     assert_eq!(joined_on(key), None);
@@ -824,9 +839,20 @@ fn a_null_that_two_nots_undo_is_still_the_null_a_comparison_is_given() {
     let not = || call("Expr.not_", json!({}));
     let empty_and = || call("Expr.and_", json!({}));
     for methods in [
-        vec![not(), not(), compared("Expr.eq", field("f"))],
-        vec![not(), empty_and(), not(), compared("Expr.eq", field("f"))],
-        vec![not(), not(), not(), not(), compared("Expr.eq", field("f"))],
+        vec![not(), not(), compared("Expr.eq", column_argument("f"))],
+        vec![
+            not(),
+            empty_and(),
+            not(),
+            compared("Expr.eq", column_argument("f")),
+        ],
+        vec![
+            not(),
+            not(),
+            not(),
+            not(),
+            compared("Expr.eq", column_argument("f")),
+        ],
     ] {
         assert_eq!(
             joined_on(expression_from(null_root(), methods.clone())),
@@ -835,13 +861,18 @@ fn a_null_that_two_nots_undo_is_still_the_null_a_comparison_is_given() {
         );
     }
     for methods in [
-        vec![not(), compared("Expr.eq", field("f"))],
-        vec![not(), not(), not(), compared("Expr.eq", field("f"))],
+        vec![not(), compared("Expr.eq", column_argument("f"))],
+        vec![
+            not(),
+            not(),
+            not(),
+            compared("Expr.eq", column_argument("f")),
+        ],
         vec![
             not(),
             call("Expr.abs", json!({})),
             not(),
-            compared("Expr.eq", field("f")),
+            compared("Expr.eq", column_argument("f")),
         ],
     ] {
         assert_eq!(
@@ -873,7 +904,10 @@ fn a_comparison_with_a_null_drops_what_it_follows_where_that_is_one_value() {
                 "polars.when",
                 json!({ "predicates": many(vec![predicate]) }),
             ),
-            vec![call("When.then", json!({ "statement": field("a") }))],
+            vec![call(
+                "When.then",
+                json!({ "statement": column_argument("a") }),
+            )],
         )
     };
     let inside = |method: &str| {
@@ -935,7 +969,7 @@ fn a_join_key_that_compares_nothing_of_a_column_with_a_null_is_not_refused() {
             call("polars.lit", json!({ "value": { "boolean": null } })),
             vec![
                 compared("Expr.eq", null()),
-                compared("Expr.sub", field("k")),
+                compared("Expr.sub", column_argument("k")),
             ],
         ),
         // A test for null of a null.
@@ -947,7 +981,10 @@ fn a_join_key_that_compares_nothing_of_a_column_with_a_null_is_not_refused() {
                     vec![call("Expr.is_not_null", json!({}))],
                 )]) }),
             ),
-            vec![call("When.then", json!({ "statement": field("b") }))],
+            vec![call(
+                "When.then",
+                json!({ "statement": column_argument("b") }),
+            )],
         ),
     ];
     for (at, key) in keys.into_iter().enumerate() {
@@ -997,7 +1034,10 @@ fn a_comparison_with_what_an_earlier_one_folded_is_left_to_a_limit() {
     let keys = [
         expression_from(
             call("polars.lit", json!({ "value": { "boolean": true } })),
-            vec![compared("Expr.ne", null()), compared("Expr.eq", field("f"))],
+            vec![
+                compared("Expr.ne", null()),
+                compared("Expr.eq", column_argument("f")),
+            ],
         ),
         col_then("f", vec![compared("Expr.eq", folded())]),
         col_then(
@@ -1040,14 +1080,14 @@ fn an_aggregate_that_a_comparison_folded_by_a_null_reaches_is_not_a_cause() {
                         )],
                     ),
                 ),
-                compared("Expr.gt", field("b")),
+                compared("Expr.gt", column_argument("b")),
             ],
         ),
         // `when(k > k).then((1 == null) >= true.first()).otherwise(f)`
         expression_from(
             call(
                 "polars.when",
-                json!({ "predicates": many(vec![col_then("k", vec![compared("Expr.gt", field("k"))])]) }),
+                json!({ "predicates": many(vec![col_then("k", vec![compared("Expr.gt", column_argument("k"))])]) }),
             ),
             vec![
                 call(
@@ -1066,7 +1106,10 @@ fn an_aggregate_that_a_comparison_folded_by_a_null_reaches_is_not_a_cause() {
                         ],
                     ) }),
                 ),
-                call("Then.otherwise", json!({ "statement": field("f") })),
+                call(
+                    "Then.otherwise",
+                    json!({ "statement": column_argument("f") }),
+                ),
             ],
         ),
     ];
@@ -1111,7 +1154,7 @@ fn a_subtraction_with_a_null_leaves_an_aggregate_in_a_join_key() {
             vec![
                 call("Expr.len", json!({})),
                 compared("Expr.sub", null()),
-                compared("Expr.ne", field("k")),
+                compared("Expr.ne", column_argument("k")),
             ],
         ),
         col_then("k", vec![compared("Expr.sub", subtracted())]),
@@ -1190,8 +1233,8 @@ fn an_aggregate_that_the_first_fold_drops_stays_dropped_for_the_comparisons_afte
         vec![
             call("Expr.len", json!({})),
             compared("Expr.le", null()),
-            compared("Expr.eq", field("h")),
-            compared("Expr.le", field("h")),
+            compared("Expr.eq", column_argument("h")),
+            compared("Expr.le", column_argument("h")),
         ],
     );
     assert_eq!(joined_on(key), None);
@@ -1210,7 +1253,10 @@ fn condition_of_a_null_compared_with(compared_with: Value) -> Value {
         ),
         vec![
             call("When.then", json!({ "statement": nothing })),
-            call("Then.otherwise", json!({ "statement": field("a") })),
+            call(
+                "Then.otherwise",
+                json!({ "statement": column_argument("a") }),
+            ),
         ],
     )
 }
@@ -1254,7 +1300,7 @@ fn a_comparison_of_a_null_drops_nothing_that_is_more_than_one_value() {
     let nothing = null();
     let keys = [
         condition_of_a_null_compared_with(col_then("f", vec![compared("Expr.ne", null())])),
-        condition_of_a_null_compared_with(field("f")),
+        condition_of_a_null_compared_with(column_argument("f")),
         expression_from(
             call(
                 "polars.when",
@@ -1265,7 +1311,10 @@ fn a_comparison_of_a_null_drops_nothing_that_is_more_than_one_value() {
             ),
             vec![
                 call("When.then", json!({ "statement": nothing })),
-                call("Then.otherwise", json!({ "statement": field("a") })),
+                call(
+                    "Then.otherwise",
+                    json!({ "statement": column_argument("a") }),
+                ),
             ],
         ),
     ];
@@ -1276,7 +1325,7 @@ fn a_comparison_of_a_null_drops_nothing_that_is_more_than_one_value() {
 
 /// `null > h`, a comparison that leaves a null where a column was.
 fn a_null_compared_with_a_column_root() -> Vec<Value> {
-    vec![compared("Expr.gt", field("h"))]
+    vec![compared("Expr.gt", column_argument("h"))]
 }
 
 #[test]
@@ -1293,12 +1342,12 @@ fn a_comparison_with_a_null_that_follows_one_value_drops_a_null_compared_before_
         key(vec![
             call("Expr.last", json!({})),
             compared("Expr.ge", null()),
-            compared("Expr.sub", field("k")),
+            compared("Expr.sub", column_argument("k")),
         ]),
         key(vec![
             call("Expr.last", json!({})),
             compared("Expr.ge", null()),
-            compared("Expr.add", field("k")),
+            compared("Expr.add", column_argument("k")),
         ]),
     ];
     for (at, methods) in keys.into_iter().enumerate() {
@@ -1319,11 +1368,11 @@ fn a_comparison_with_a_null_drops_a_null_compared_before_it_only_where_it_follow
     let keys = [
         vec![
             compared("Expr.ge", null()),
-            compared("Expr.sub", field("k")),
+            compared("Expr.sub", column_argument("k")),
         ],
         vec![
             call("Expr.last", json!({})),
-            compared("Expr.sub", field("k")),
+            compared("Expr.sub", column_argument("k")),
         ],
     ];
     for (at, methods) in keys.into_iter().enumerate() {
@@ -1361,7 +1410,7 @@ fn a_comparison_given_a_null_drops_the_aggregate_it_follows_after_an_earlier_fol
             methods.push(compared("Expr.ne", null()));
         }
         methods.push(call(test, json!({})));
-        methods.push(compared("Expr.ne", field("f")));
+        methods.push(compared("Expr.ne", column_argument("f")));
         expression_from(
             call("polars.lit", json!({ "value": { "boolean": null } })),
             methods,
@@ -1394,7 +1443,7 @@ fn a_column_compared_with_the_null_that_a_dropping_comparison_gives_is_left_to_a
             ),
             call("Expr.last", json!({})),
             compared("Expr.ne", null()),
-            compared("Expr.ne", field("f")),
+            compared("Expr.ne", column_argument("f")),
         ],
     );
     assert_eq!(joined_on(key), None);
@@ -1419,7 +1468,7 @@ fn a_call_refused_without_the_dtype_of_an_argument_says_so() {
     let blind = select(number);
     let refusal = blind.refusal().expect("text minus a number is refused");
     assert!(refusal.argument_unknown());
-    let known = select(field("a"));
+    let known = select(column_argument("a"));
     let refusal = known.refusal().expect("text minus a column is refused");
     assert!(!refusal.argument_unknown());
 }
@@ -1437,7 +1486,7 @@ fn a_comparison_of_an_aggregate_with_a_null_is_no_comparison_of_a_column() {
                 vec![
                     call("Expr.first", json!({})),
                     compared("Expr.eq", null()),
-                    compared("Expr.gt", field("f")),
+                    compared("Expr.gt", column_argument("f")),
                 ],
             ),
         )],
@@ -1463,7 +1512,7 @@ fn a_condition_whose_values_are_one_expression_has_the_shape_of_that_expression(
         expression_from(
             call(
                 "polars.when",
-                json!({ "predicates": many(vec![field("f")]) }),
+                json!({ "predicates": many(vec![column_argument("f")]) }),
             ),
             vec![
                 call("When.then", json!({ "statement": literal() })),
@@ -1471,7 +1520,7 @@ fn a_condition_whose_values_are_one_expression_has_the_shape_of_that_expression(
                 call(
                     "Expr.over",
                     json!({
-                        "partition_by": many(vec![field("k")]),
+                        "partition_by": many(vec![column_argument("k")]),
                         "mapping_strategy": { "choice": "join" },
                     }),
                 ),
@@ -1524,7 +1573,7 @@ fn a_condition_with_a_refused_predicate_gives_a_location_that_is_not_known() {
             call(
                 "Expr.over",
                 json!({
-                    "partition_by": many(vec![field("k")]),
+                    "partition_by": many(vec![column_argument("k")]),
                     "mapping_strategy": { "choice": "join" },
                 }),
             ),
@@ -1542,14 +1591,17 @@ fn a_condition_with_a_refused_predicate_gives_a_location_that_is_not_known() {
 fn the_values_of_a_condition_need_be_boolean_in_a_filter_only_where_it_ends_the_predicate() {
     let condition = |methods: Vec<Value>| {
         let mut all = vec![
-            call("When.then", json!({ "statement": field("b") })),
-            call("Then.otherwise", json!({ "statement": field("b") })),
+            call("When.then", json!({ "statement": column_argument("b") })),
+            call(
+                "Then.otherwise",
+                json!({ "statement": column_argument("b") }),
+            ),
         ];
         all.extend(methods);
         expression_from(
             call(
                 "polars.when",
-                json!({ "predicates": many(vec![field("f")]) }),
+                json!({ "predicates": many(vec![column_argument("f")]) }),
             ),
             all,
         )
@@ -1586,7 +1638,7 @@ fn a_join_key_that_holds_a_single_value_beside_a_column_is_refused_by_a_rule() {
         json!({
             "other": { "table": "other" },
             "left_on": many(vec![key]),
-            "right_on": many(vec![field("rk")]),
+            "right_on": many(vec![column_argument("rk")]),
         }),
     );
     let refusal = walk.refusal().expect("a key that is not elementwise");
@@ -1603,7 +1655,7 @@ fn a_join_key_that_holds_a_single_value_beside_a_column_is_refused_by_a_rule() {
         json!({
             "other": { "table": "other" },
             "left_on": many(vec![whole]),
-            "right_on": many(vec![field("rk")]),
+            "right_on": many(vec![column_argument("rk")]),
         }),
     );
     assert_eq!(accepted.refusal(), None);
@@ -1757,7 +1809,7 @@ fn a_connected_list_that_meets_the_rows_is_refused_in_words_that_say_whose_value
             "a list and a column added",
             adding_day(from_input(
                 "holidays",
-                vec![call("Expr.add", json!({ "other": field("a") }))],
+                vec![call("Expr.add", json!({ "other": column_argument("a") }))],
             )),
         ),
         (
@@ -1765,7 +1817,7 @@ fn a_connected_list_that_meets_the_rows_is_refused_in_words_that_say_whose_value
             adding_day(expression_from(
                 call(
                     "polars.when",
-                    json!({ "predicates": many(vec![field("f")]) }),
+                    json!({ "predicates": many(vec![column_argument("f")]) }),
                 ),
                 vec![call("When.then", json!({ "statement": holidays() }))],
             )),
@@ -1779,11 +1831,11 @@ fn a_connected_list_that_meets_the_rows_is_refused_in_words_that_say_whose_value
         ),
         (
             "a list and a column selected",
-            select(vec![holidays(), field("a")]),
+            select(vec![holidays(), column_argument("a")]),
         ),
         (
             "a column and a list selected",
-            select(vec![field("a"), holidays()]),
+            select(vec![column_argument("a"), holidays()]),
         ),
     ];
     for (name, walk) in cases {

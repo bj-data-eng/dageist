@@ -282,9 +282,9 @@ impl DocumentRuns for TestEngine {
                 };
                 self.observe(Observed::DirectoryExchange(
                     source
-                        .fields()
+                        .columns()
                         .iter()
-                        .map(|field| field.name().to_owned())
+                        .map(|column| column.name().to_owned())
                         .collect(),
                 ));
                 return Ok(planned);
@@ -936,9 +936,9 @@ fn assert_transient_directory_exchange(boundary: ReadBoundary) {
         assert_eq!(
             report
                 .source()
-                .fields()
+                .columns()
                 .iter()
-                .map(|field| field.name())
+                .map(|column| column.name())
                 .collect::<Vec<_>>(),
             ["amount"]
         );

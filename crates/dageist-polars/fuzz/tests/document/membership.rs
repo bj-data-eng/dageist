@@ -7,7 +7,7 @@
 //! Python Polars 2.2.0 gives for the same call.
 
 use crate::support::{
-    RequestContext, call, col_then, document, engine_context, expression_from, field,
+    RequestContext, call, col_then, column_argument, document, engine_context, expression_from,
     fixture_engine, integer_literal, many, native_dtype, step, working_rows,
 };
 use dageist_editor::document::{Document, Outcome, Walk};
@@ -166,7 +166,7 @@ fn is_in_given_a_collection_imploded_tells_for_each_value_whether_it_is_among_th
 #[test]
 fn is_in_given_a_list_column_tests_each_value_against_the_list_of_its_row() {
     // 1 in [1, 2], 2 in [3], 3 in [4, 5].
-    let among = col_then("a", vec![is_in(field("l"))]);
+    let among = col_then("a", vec![is_in(column_argument("l"))]);
     assert_eq!(walk_of(among.clone()).refusal(), None);
     assert_eq!(cells(among), cell_strings(&["true", "false", "false"]));
 }
@@ -207,7 +207,7 @@ fn is_in_given_what_is_nested_as_the_value_it_follows_is_refused_by_a_rule_that_
         ("whole numbers and text", "a", "s"),
         ("lists", "l", "l"),
     ] {
-        let given = col_then(receiver, vec![is_in(field(other))]);
+        let given = col_then(receiver, vec![is_in(column_argument(other))]);
         let (rule, said) = refused_by_a_rule(given.clone());
         assert_eq!(rule, RULE, "{name}");
         assert!(
@@ -395,7 +395,7 @@ fn is_in_in_the_deprecated_form_of_a_dtype_no_class_holds_is_refused_by_the_rule
         ("bin", "i"),
         ("s", "en"),
     ] {
-        let given = col_then(receiver, vec![is_in(field(other))]);
+        let given = col_then(receiver, vec![is_in(column_argument(other))]);
         let report = Document::read(&selecting(given), TimeZonePolicy::Validate)
             .expect("a document")
             .run_on(

@@ -1,6 +1,8 @@
 //! The locations of default arguments carried by native step reports.
 
-use crate::support::{RequestContext, document, engine_context, field, fixture_engine, many, step};
+use crate::support::{
+    RequestContext, column_argument, document, engine_context, fixture_engine, many, step,
+};
 use dageist_editor::document::Document;
 use dageist_engine_contract::{Inputs, Location, Segment, TimeZonePolicy};
 use polars::prelude::*;
@@ -36,7 +38,7 @@ fn a_step_report_carries_the_default_locations_whether_or_not_the_step_ran() {
         step(
             id,
             "LazyFrame.sort",
-            json!({ "by": many(vec![field(by)]), "descending": boolean(false) }),
+            json!({ "by": many(vec![column_argument(by)]), "descending": boolean(false) }),
         )
     };
     let document = read(vec![sort("first", "a"), sort("second", "missing")]);

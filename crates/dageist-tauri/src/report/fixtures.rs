@@ -101,11 +101,11 @@ pub(crate) fn variants() -> RunView {
         lazy: false,
         outcome: OutcomeView::Valid {
             columns: vec![
-                FieldView {
+                NamedDtypeView {
                     name: "a".to_owned(),
                     dtype: "Int64".to_owned(),
                 },
-                FieldView {
+                NamedDtypeView {
                     name: "b".to_owned(),
                     dtype: "String".to_owned(),
                 },
@@ -170,7 +170,7 @@ pub(crate) fn variants() -> RunView {
                 fields: vec![
                     Some(StructView {
                         dtype: "Struct(x: Int64)".to_owned(),
-                        fields: Some(vec![FieldView {
+                        fields: Some(vec![NamedDtypeView {
                             name: "x".to_owned(),
                             dtype: "Int64".to_owned(),
                         }]),

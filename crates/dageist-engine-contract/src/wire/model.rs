@@ -2,7 +2,7 @@
 
 use std::{error::Error, fmt};
 
-use crate::{DtypeError, DuplicateField, ScalarError, TimeZoneError};
+use crate::{DtypeError, DuplicateColumn, ScalarError, TimeZoneError};
 
 /// A wire representation cannot be admitted to the engine's model.
 #[derive(Debug)]
@@ -38,7 +38,7 @@ pub enum ModelError {
     /// A timezone does not resolve under the agreed policy.
     TimeZone(TimeZoneError),
     /// Ordered schema fields contain a repeated name.
-    Schema(DuplicateField),
+    Schema(DuplicateColumn),
     /// A scalar's dtype and payload do not agree.
     Scalar(ScalarError),
 }

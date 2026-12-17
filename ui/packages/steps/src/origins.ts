@@ -34,7 +34,7 @@ export const OriginsContext = createContext<Origins>(new Map());
  * Returns what a column's hint says: its name, its dtype and where it comes
  * from. A column that is not there has nothing to say.
  */
-export function useFieldHint(): (column: Column | null) => string[] {
+export function useColumnHint(): (column: Column | null) => string[] {
   const origins = useContext(OriginsContext);
   const source = useNode().source.name;
   return (column) => {

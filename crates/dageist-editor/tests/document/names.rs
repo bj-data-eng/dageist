@@ -10,8 +10,8 @@ use dageist_engine_contract::{
 use serde_json::{Value, json};
 
 use crate::support::{
-    FixtureEngine, RequestContext, call, col_then, document, engine_context, expression_from,
-    field, fixture_engine, integer_literal, many, schema, step,
+    FixtureEngine, RequestContext, call, col_then, column_argument, document, engine_context,
+    expression_from, fixture_engine, integer_literal, many, schema, step,
 };
 
 fn columns() -> Schema {
@@ -195,7 +195,7 @@ fn keep_gives_the_name_of_the_first_column_the_expression_reads() {
     let lit_plus_column = expression_from(
         call("polars.lit", json!({ "value": { "integer": 1 } })),
         vec![
-            call("Expr.add", json!({ "other": field("k") })),
+            call("Expr.add", json!({ "other": column_argument("k") })),
             nothing("Expr.name.keep"),
         ],
     );
@@ -232,7 +232,7 @@ fn keep_is_refused_of_an_expression_that_reads_no_column() {
         call("polars.lit", json!({ "value": { "integer": 1 } })),
         vec![
             nothing("Expr.name.keep"),
-            call("Expr.add", json!({ "other": field("k") })),
+            call("Expr.add", json!({ "other": column_argument("k") })),
         ],
     );
     assert_eq!(
@@ -333,7 +333,10 @@ fn keep_reads_element_in_a_pivots_aggregate_as_the_values_it_aggregates() {
 
 #[test]
 fn the_names_a_select_writes_are_the_names_the_last_call_gives_them() {
-    let walk = selecting(vec![col_then("Ab", vec![prefix("p_")]), field("k")]);
+    let walk = selecting(vec![
+        col_then("Ab", vec![prefix("p_")]),
+        column_argument("k"),
+    ]);
     assert_eq!(
         walk.expressions()[0].written_names(),
         Some(&["p_Ab".to_owned()][..])
@@ -473,7 +476,7 @@ fn a_concatenation_of_lists_makes_one_column_of_the_several_it_follows() {
     let concat = || {
         call(
             "Expr.list.concat",
-            json!({ "other": many(vec![field("Ab")]) }),
+            json!({ "other": many(vec![column_argument("Ab")]) }),
         )
     };
     assert_eq!(
@@ -494,7 +497,7 @@ fn concat_of(other: Value) -> Value {
 fn keep_after_a_method_that_makes_one_function_of_its_columns_goes_back_to_the_first() {
     // Polars: `col("a", "k").list.concat(col("m")).name.keep()` writes `a`.
     assert_eq!(
-        kept(two_columns_call(), vec![concat_of(field("Ab"))]),
+        kept(two_columns_call(), vec![concat_of(column_argument("Ab"))]),
         Ok(listed(&["Ab"]))
     );
     // A receiver that reads no column, given several as its argument:
@@ -512,8 +515,8 @@ fn keep_after_a_method_that_makes_one_function_of_its_columns_goes_back_to_the_f
             when_k_is_positive(),
             vec![
                 then(two_columns()),
-                otherwise(field("Ab")),
-                concat_of(field("Ab"))
+                otherwise(column_argument("Ab")),
+                concat_of(column_argument("Ab"))
             ]
         ),
         Ok(listed(&["Ab"]))
@@ -609,7 +612,7 @@ fn kept(root: Value, mut methods: Vec<Value>) -> Result<Option<Vec<String>>, Opt
 #[test]
 fn keep_takes_the_values_of_a_condition_before_its_predicate_as_polars_finds_the_column() {
     // Polars goes through a condition as its `then`, its `otherwise`, then the predicate.
-    let column = |name: &str| field(name);
+    let column = |name: &str| column_argument(name);
     let ab = Ok(listed(&["Ab"]));
     let k = Ok(listed(&["k"]));
     assert_eq!(
@@ -681,8 +684,8 @@ fn keep_takes_the_arguments_of_a_call_in_the_order_of_its_parameters() {
     // holds the arguments of a call sorted by name, so the days come first there, and the column
     // `keep` goes back to is the weeks' where the declared order decides.
     for arguments in [
-        json!({ "weeks": field("Ab"), "days": field("k") }),
-        json!({ "days": field("k"), "weeks": field("Ab") }),
+        json!({ "weeks": column_argument("Ab"), "days": column_argument("k") }),
+        json!({ "days": column_argument("k"), "weeks": column_argument("Ab") }),
     ] {
         assert_eq!(
             kept(call("polars.duration", arguments), vec![]),
@@ -694,7 +697,7 @@ fn keep_takes_the_arguments_of_a_call_in_the_order_of_its_parameters() {
         kept(
             call(
                 "polars.duration",
-                json!({ "weeks": integer_literal(1), "days": field("k") })
+                json!({ "weeks": integer_literal(1), "days": column_argument("k") })
             ),
             vec![]
         ),
@@ -759,7 +762,7 @@ fn joined_on(key: Value) -> Walk {
             json!({
                 "other": { "table": "other" },
                 "left_on": many(vec![key]),
-                "right_on": many(vec![field("ra")]),
+                "right_on": many(vec![column_argument("ra")]),
             }),
         )]),
         TimeZonePolicy::Validate,

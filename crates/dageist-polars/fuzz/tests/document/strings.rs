@@ -13,8 +13,8 @@ use serde_json::{Value, json};
 
 use crate::documents::{documents, inputs};
 use crate::support::{
-    RequestContext, call, col_then, document, engine_context, field, integer_literal, named, step,
-    string_literal, working_rows,
+    RequestContext, call, col_then, column_argument, document, engine_context, integer_literal,
+    named, step, string_literal, working_rows,
 };
 
 /// The one-step document that selects `expression` as the column `out`.
@@ -213,7 +213,7 @@ fn strings_joined_into_one_value_are_an_aggregate_beside_a_column_in_a_select() 
             json!({ "delimiter": { "string": "-" } }),
         )],
     );
-    let kept = field("owner");
+    let kept = column_argument("owner");
     let written = document(vec![step(
         "s",
         "LazyFrame.select",
@@ -382,7 +382,7 @@ fn a_window_added_with_no_partition_is_refused_by_polars_until_it_is_given_one()
         "{refusal}"
     );
     let ordered = report_of(&selecting(window(json!({
-        "partition_by": crate::support::many(vec![field("owner")])
+        "partition_by": crate::support::many(vec![column_argument("owner")])
     }))));
     assert!(matches!(
         ordered.steps()[0].outcome(),

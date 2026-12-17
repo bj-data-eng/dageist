@@ -115,7 +115,7 @@ fn verify_document_plan_under(scenario: PlanFixture, policy: TimeZonePolicy) {
     let hello = ready(&client);
     assert!(hello.welcome.capabilities.contains(&Capability::Documents));
     let source = scan_fixture(&client);
-    let source_schema = Schema::try_from_fields(vec![Field::new("a", Dtype::Int64)]).unwrap();
+    let source_schema = Schema::try_from_columns(vec![Field::new("a", Dtype::Int64)]).unwrap();
     let steps = [
         StepId::new("head").unwrap(),
         StepId::new("reverse").unwrap(),
@@ -314,8 +314,8 @@ fn a_live_document_borrows_one_child_credit_for_editor_questions() {
         "LazyFrame.head",
         vec![NamedArgument::new("n", Value::Integer(2))],
     );
-    let source_schema = Schema::try_from_fields(vec![Field::new("amount", Dtype::Int64)]).unwrap();
-    let lookup_schema = Schema::try_from_fields(vec![Field::new("code", Dtype::String)]).unwrap();
+    let source_schema = Schema::try_from_columns(vec![Field::new("amount", Dtype::Int64)]).unwrap();
+    let lookup_schema = Schema::try_from_columns(vec![Field::new("code", Dtype::String)]).unwrap();
     let mut inputs = Inputs::new();
     inputs.add_frame("lookup", "Lookup", &lookup).unwrap();
 

@@ -26,7 +26,7 @@ import type { Decode } from './decode';
 import {
   ROOT,
   readBoolean,
-  readField,
+  readProperty,
   readInteger,
   readList,
   readNullable,
@@ -42,40 +42,40 @@ const readLiteral: Decode<LiteralView> = readTagged<LiteralView>('kind', {
     fields: ['value', 'shown'],
     read: (fields, path) => ({
       kind: 'integer',
-      value: readField(fields, path, 'value', readInteger),
-      shown: readField(fields, path, 'shown', readString),
+      value: readProperty(fields, path, 'value', readInteger),
+      shown: readProperty(fields, path, 'shown', readString),
     }),
   },
   float: {
     fields: ['value', 'shown'],
     read: (fields, path) => ({
       kind: 'float',
-      value: readField(fields, path, 'value', readNumber),
-      shown: readField(fields, path, 'shown', readString),
+      value: readProperty(fields, path, 'value', readNumber),
+      shown: readProperty(fields, path, 'shown', readString),
     }),
   },
   string: {
     fields: ['value', 'shown'],
     read: (fields, path) => ({
       kind: 'string',
-      value: readField(fields, path, 'value', readString),
-      shown: readField(fields, path, 'shown', readString),
+      value: readProperty(fields, path, 'value', readString),
+      shown: readProperty(fields, path, 'shown', readString),
     }),
   },
   boolean: {
     fields: ['value', 'shown'],
     read: (fields, path) => ({
       kind: 'boolean',
-      value: readField(fields, path, 'value', readBoolean),
-      shown: readField(fields, path, 'shown', readString),
+      value: readProperty(fields, path, 'value', readBoolean),
+      shown: readProperty(fields, path, 'shown', readString),
     }),
   },
   list: {
     fields: ['items', 'shown'],
     read: (fields, path) => ({
       kind: 'list',
-      items: readField(fields, path, 'items', readList(readLiteral)),
-      shown: readField(fields, path, 'shown', readString),
+      items: readProperty(fields, path, 'items', readList(readLiteral)),
+      shown: readProperty(fields, path, 'shown', readString),
     }),
   },
 });
@@ -83,38 +83,38 @@ const readLiteral: Decode<LiteralView> = readTagged<LiteralView>('kind', {
 const readDefaultArgument: Decode<DefaultArgumentView> = readRecord(
   ['parameter', 'literal'],
   (fields, path) => ({
-    parameter: readField(fields, path, 'parameter', readString),
-    literal: readField(fields, path, 'literal', readLiteral),
+    parameter: readProperty(fields, path, 'parameter', readString),
+    literal: readProperty(fields, path, 'literal', readLiteral),
   }),
 );
 
 const readEntryOffer: Decode<EntryOfferView> = readRecord(
   ['entry', 'verdict', 'argument', 'leftOut', 'slots'],
   (fields, path) => ({
-    entry: readField(fields, path, 'entry', readString),
-    verdict: readField(fields, path, 'verdict', readVerdict),
-    argument: readField(fields, path, 'argument', readNullable(readDefaultArgument)),
-    leftOut: readField(fields, path, 'leftOut', readNullable(readString)),
-    slots: readField(fields, path, 'slots', readList(readString)),
+    entry: readProperty(fields, path, 'entry', readString),
+    verdict: readProperty(fields, path, 'verdict', readVerdict),
+    argument: readProperty(fields, path, 'argument', readNullable(readDefaultArgument)),
+    leftOut: readProperty(fields, path, 'leftOut', readNullable(readString)),
+    slots: readProperty(fields, path, 'slots', readList(readString)),
   }),
 );
 
 const readOffers: Decode<OffersView> = readRecord(
   ['insertionPoint', 'entries'],
   (fields, path) => ({
-    insertionPoint: readField(fields, path, 'insertionPoint', readInsertionPoint),
-    entries: readField(fields, path, 'entries', readList(readEntryOffer)),
+    insertionPoint: readProperty(fields, path, 'insertionPoint', readInsertionPoint),
+    entries: readProperty(fields, path, 'entries', readList(readEntryOffer)),
   }),
 );
 
 const readWrapOffer: Decode<WrapOfferView> = readRecord(['entry', 'verdict'], (fields, path) => ({
-  entry: readField(fields, path, 'entry', readString),
-  verdict: readField(fields, path, 'verdict', readVerdict),
+  entry: readProperty(fields, path, 'entry', readString),
+  verdict: readProperty(fields, path, 'verdict', readVerdict),
 }));
 
 const readWraps: Decode<WrapsView> = readRecord(['insertionPoint', 'entries'], (fields, path) => ({
-  insertionPoint: readField(fields, path, 'insertionPoint', readInsertionPoint),
-  entries: readField(fields, path, 'entries', readList(readWrapOffer)),
+  insertionPoint: readProperty(fields, path, 'insertionPoint', readInsertionPoint),
+  entries: readProperty(fields, path, 'entries', readList(readWrapOffer)),
 }));
 
 const readFit: Decode<FitView> = readTagged<FitView>('kind', {
@@ -122,21 +122,21 @@ const readFit: Decode<FitView> = readTagged<FitView>('kind', {
     fields: ['dtype', 'verdict'],
     read: (fields, path) => ({
       kind: 'judged',
-      dtype: readField(fields, path, 'dtype', readString),
-      verdict: readField(fields, path, 'verdict', readVerdict),
+      dtype: readProperty(fields, path, 'dtype', readString),
+      verdict: readProperty(fields, path, 'verdict', readVerdict),
     }),
   },
   unjudged: {
     fields: ['reason'],
     read: (fields, path) => ({
       kind: 'unjudged',
-      reason: readField(fields, path, 'reason', readString),
+      reason: readProperty(fields, path, 'reason', readString),
     }),
   },
 });
 
 const readFits: Decode<FitsView> = readRecord(['fits'], (fields, path) => ({
-  fits: readField(fields, path, 'fits', readList(readFit)),
+  fits: readProperty(fields, path, 'fits', readList(readFit)),
 }));
 
 const readReading: Decode<ReadingView> = readTagged<ReadingView>('kind', {
@@ -144,50 +144,50 @@ const readReading: Decode<ReadingView> = readTagged<ReadingView>('kind', {
     fields: ['literal', 'dtype', 'fit'],
     read: (fields, path) => ({
       kind: 'read',
-      literal: readField(fields, path, 'literal', readLiteral),
-      dtype: readField(fields, path, 'dtype', readNullable(readString)),
-      fit: readField(fields, path, 'fit', readNullable(readFit)),
+      literal: readProperty(fields, path, 'literal', readLiteral),
+      dtype: readProperty(fields, path, 'dtype', readNullable(readString)),
+      fit: readProperty(fields, path, 'fit', readNullable(readFit)),
     }),
   },
   unread: {
     fields: ['reason'],
     read: (fields, path) => ({
       kind: 'unread',
-      reason: readField(fields, path, 'reason', readString),
+      reason: readProperty(fields, path, 'reason', readString),
     }),
   },
 });
 
 const readReadings: Decode<ReadingsView> = readRecord(['readings'], (fields, path) => ({
-  readings: readField(fields, path, 'readings', readList(readReading)),
+  readings: readProperty(fields, path, 'readings', readList(readReading)),
 }));
 
 const readOptionWord: Decode<OptionWordView> = readRecord(['word', 'refusal'], (fields, path) => ({
-  word: readField(fields, path, 'word', readString),
-  refusal: readField(fields, path, 'refusal', readNullable(readRefusal)),
+  word: readProperty(fields, path, 'word', readString),
+  refusal: readProperty(fields, path, 'refusal', readNullable(readRefusal)),
 }));
 
 const readOption: Decode<OptionView> = readRecord(
   ['parameter', 'default', 'starter', 'stuck', 'words'],
   (fields, path) => ({
-    parameter: readField(fields, path, 'parameter', readString),
-    default: readField(fields, path, 'default', readNullable(readString)),
-    starter: readField(fields, path, 'starter', readNullable(readString)),
-    stuck: readField(fields, path, 'stuck', readNullable(readRefusal)),
-    words: readField(fields, path, 'words', readList(readOptionWord)),
+    parameter: readProperty(fields, path, 'parameter', readString),
+    default: readProperty(fields, path, 'default', readNullable(readString)),
+    starter: readProperty(fields, path, 'starter', readNullable(readString)),
+    stuck: readProperty(fields, path, 'stuck', readNullable(readRefusal)),
+    words: readProperty(fields, path, 'words', readList(readOptionWord)),
   }),
 );
 
 const readOptions: Decode<OptionsView> = readRecord(['options'], (fields, path) => ({
-  options: readField(fields, path, 'options', readList(readOption)),
+  options: readProperty(fields, path, 'options', readList(readOption)),
 }));
 
 const readStepEntry: Decode<StepEntryView> = readRecord(['entry'], (fields, path) => ({
-  entry: readField(fields, path, 'entry', readString),
+  entry: readProperty(fields, path, 'entry', readString),
 }));
 
 const readStepEntries: Decode<StepEntriesView> = readRecord(['entries'], (fields, path) => ({
-  entries: readField(fields, path, 'entries', readList(readStepEntry)),
+  entries: readProperty(fields, path, 'entries', readList(readStepEntry)),
 }));
 
 /**

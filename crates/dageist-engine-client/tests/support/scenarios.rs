@@ -143,14 +143,14 @@ impl PlanFixture {
     }
 }
 
-pub(crate) const MULTIPART_WALK_FIELD_TAIL: &str = "last authenticated column bytes";
+pub(crate) const MULTIPART_WALK_COLUMN_TAIL: &str = "last authenticated column bytes";
 
-pub(crate) fn multipart_walk_field_prefix_len() -> usize {
+pub(crate) fn multipart_walk_column_prefix_len() -> usize {
     FrameKind::Control.payload_limit() + WireChunk::data_limit() / 2
 }
 
 pub(crate) fn amount_schema() -> Schema {
-    Schema::try_from_fields(vec![Field::new("amount", Dtype::Int64)]).unwrap()
+    Schema::try_from_columns(vec![Field::new("amount", Dtype::Int64)]).unwrap()
 }
 
 pub(crate) fn multipart_terminal_plan_calls() -> [Call; 2] {
@@ -232,7 +232,7 @@ pub(crate) fn oversized_cast_literal() -> LiteralValue {
 }
 
 pub(crate) fn cast_literal_lookup_schema() -> Schema {
-    Schema::try_from_fields(vec![Field::new("category", Dtype::String)]).unwrap()
+    Schema::try_from_columns(vec![Field::new("category", Dtype::String)]).unwrap()
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -301,11 +301,11 @@ pub(crate) fn cooperative_plan_gate_error() -> EngineError {
 }
 
 pub(crate) fn cooperative_plan_source_schema() -> Schema {
-    Schema::try_from_fields(vec![Field::new("amount", Dtype::Int64)]).unwrap()
+    Schema::try_from_columns(vec![Field::new("amount", Dtype::Int64)]).unwrap()
 }
 
 pub(crate) fn cooperative_plan_lookup_schema() -> Schema {
-    Schema::try_from_fields(vec![Field::new("code", Dtype::String)]).unwrap()
+    Schema::try_from_columns(vec![Field::new("code", Dtype::String)]).unwrap()
 }
 
 #[derive(Clone, Copy)]
@@ -343,7 +343,7 @@ impl WorkingDocumentFixture {
     pub(crate) fn source_schema(self) -> Schema {
         use dageist_engine_contract::TimeUnit;
         if matches!(self, Self::CountedFailure) {
-            Schema::try_from_fields(vec![
+            Schema::try_from_columns(vec![
                 Field::new("moment", Dtype::Datetime(TimeUnit::Microseconds, None)),
                 Field::new("bad", Dtype::String),
             ])

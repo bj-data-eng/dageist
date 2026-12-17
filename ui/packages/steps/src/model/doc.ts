@@ -204,14 +204,14 @@ export type Shape =
   | { readonly kind: 'expression' };
 
 /** The identifier of the function that reads a column. */
-export const FIELD_ID = 'polars.col';
+export const COLUMN_ID = 'polars.col';
 
 /** The identifier of the function that holds a literal. */
 export const LITERAL_ID = 'polars.lit';
 
 /** Returns the one name a call of `polars.col` reads, or `null` when it is not one. */
-export function fieldNameOf(call: CallView): string | null {
-  if (call.entry !== FIELD_ID) return null;
+export function columnNameOf(call: CallView): string | null {
+  if (call.entry !== COLUMN_ID) return null;
   const [only, ...rest] = call.arguments;
   if (rest.length > 0 || only?.parameter !== 'name' || only.value.kind !== 'columns') return null;
   const [name, ...more] = only.value.names;
@@ -264,7 +264,7 @@ export function shapeOf(expression: ExpressionView): Shape {
     case 'input':
       return { kind: 'input', name: root.name };
     case 'call': {
-      const name = fieldNameOf(root.call);
+      const name = columnNameOf(root.call);
       if (name !== null) return { kind: 'column', name };
       return literalShapeOf(root.call) ?? { kind: 'expression' };
     }
@@ -372,7 +372,7 @@ export function comparisonLineOf(
   if (comparison.arguments.some((named) => named.parameter !== 'other')) return null;
   const { root } = expression;
   if (root.kind === 'input') return null;
-  const column = root.kind === 'hole' ? null : fieldNameOf(root.call);
+  const column = root.kind === 'hole' ? null : columnNameOf(root.call);
   if (root.kind === 'call' && column === null) return null;
   return { column, comparison, other: namedArgumentOf(comparison, 'other') };
 }

@@ -360,7 +360,7 @@ fn frame_operations_and_last_clone_release() {
     drop(original);
     let schema = client.schema(&context(CALL_BUDGET), &retained).unwrap();
     let fields: Vec<_> = schema
-        .fields()
+        .columns()
         .iter()
         .map(|field| (field.name(), field.dtype()))
         .collect();

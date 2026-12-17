@@ -8,7 +8,7 @@ use dageist_engine_contract::{Dtype, Inputs, RefusalSource, Schema, TimeZonePoli
 use serde_json::{Value, json};
 
 use crate::support::{
-    RequestContext, call, col_then, document, engine_context, field, many, schema, step,
+    RequestContext, call, col_then, column_argument, document, engine_context, many, schema, step,
 };
 
 fn table() -> Schema {
@@ -25,7 +25,7 @@ fn step_holding(form: &OmittedForm) -> Value {
             "LazyFrame.select",
             json!({ "exprs": many(vec![col_then(
                 "a",
-                vec![call("Expr.is_in", json!({ "other": field("b") }))],
+                vec![call("Expr.is_in", json!({ "other": column_argument("b") }))],
             )]) }),
         ),
         (entry, parameter) => panic!(

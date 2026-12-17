@@ -7,7 +7,7 @@ use dageist_engine_contract::{Dtype, DtypeError, Inputs, RefusalSource, TimeUnit
 use serde_json::{Value, json};
 
 use crate::support::{
-    FixtureEngine, RequestContext, call, col_then, document, expression_from, field,
+    FixtureEngine, RequestContext, call, col_then, column_argument, document, expression_from,
     integer_literal, named, schema, step,
 };
 
@@ -116,7 +116,7 @@ fn a_zone_the_database_names_is_read_alike_under_both_policies() {
             "{policy:?}"
         );
     }
-    let untouched = selecting(field("a"));
+    let untouched = selecting(column_argument("a"));
     for policy in [TimeZonePolicy::Validate, TimeZonePolicy::Bypass] {
         assert_eq!(walked_under(policy, &untouched).refusal(), None);
     }

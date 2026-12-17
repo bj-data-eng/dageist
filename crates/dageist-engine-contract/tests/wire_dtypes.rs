@@ -74,13 +74,13 @@ fn remaining_dtype_leaves_round_trip() {
 
 #[test]
 fn schemas_keep_order_and_reject_duplicate_names() {
-    let schema = Schema::try_from_fields(vec![
+    let schema = Schema::try_from_columns(vec![
         Field::new("z", Dtype::Duration(TimeUnit::Milliseconds)),
         Field::new("a", Dtype::Date),
         Field::new("A", Dtype::Time),
     ])
     .unwrap();
-    let expected = json!({"fields": [
+    let expected = json!({"columns": [
         {"name": "z", "dtype": {"nodes": [{"kind": "duration", "unit": "ms"}]}},
         {"name": "a", "dtype": {"nodes": [{"kind": "date"}]}},
         {"name": "A", "dtype": {"nodes": [{"kind": "time"}]}}
@@ -91,12 +91,12 @@ fn schemas_keep_order_and_reject_duplicate_names() {
     );
     let incoming = serde_json::from_value::<WireSchema>(expected).unwrap();
     assert_eq!(incoming.into_model().unwrap(), schema);
-    let empty = serde_json::from_value::<WireSchema>(json!({"fields": []})).unwrap();
+    let empty = serde_json::from_value::<WireSchema>(json!({"columns": []})).unwrap();
     assert_eq!(
         empty.into_model().unwrap(),
-        Schema::try_from_fields(vec![]).unwrap()
+        Schema::try_from_columns(vec![]).unwrap()
     );
-    let duplicate = serde_json::from_value::<WireSchema>(json!({"fields": [
+    let duplicate = serde_json::from_value::<WireSchema>(json!({"columns": [
         {"name": "a", "dtype": {"nodes": [{"kind": "date"}]}},
         {"name": "a", "dtype": {"nodes": [{"kind": "time"}]}}
     ]}))
@@ -133,8 +133,8 @@ fn malformed_shapes_and_members_are_rejected() {
         assert!(serde_json::from_str::<WireDtype>(data).is_err(), "{data}");
     }
     for data in [
-        r#"{"fields": [{"name":"x", "dtype":{"nodes":[{"kind":"null"}]}, "index":0}]}"#,
-        r#"{"fields": [{"dtype":{"nodes":[{"kind":"null"}]}}]}"#,
+        r#"{"columns": [{"name":"x", "dtype":{"nodes":[{"kind":"null"}]}, "index":0}]}"#,
+        r#"{"columns": [{"dtype":{"nodes":[{"kind":"null"}]}}]}"#,
     ] {
         assert!(serde_json::from_str::<WireSchema>(data).is_err(), "{data}");
     }

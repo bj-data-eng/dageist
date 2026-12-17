@@ -9,7 +9,7 @@ import type { EditRequest, ValueRequest } from '@dageist/host';
 import type { Action } from '../editSession';
 import type { Path } from './doc';
 import { parameterSegment } from './doc';
-import { fieldArgument, listArgument } from './requests';
+import { columnArgument, listArgument } from './requests';
 
 /** The way to make an edit that sets the argument at a path of a step. */
 export interface SetsArgument {
@@ -43,7 +43,7 @@ export function joinTableAction(
         picking,
         make.setArgument(
           [parameterSegment(parameters.rightOn)],
-          listArgument([fieldArgument(firstField)]),
+          listArgument([columnArgument(firstField)]),
         ),
       ];
 }

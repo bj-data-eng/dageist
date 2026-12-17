@@ -41,11 +41,11 @@ export function TokenInput({
   accepts,
   onCommit,
 }: TokenInputProps): React.JSX.Element {
-  const field = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (!focusNow) return;
-    field.current?.focus();
-    field.current?.select();
+    inputRef.current?.focus();
+    inputRef.current?.select();
   }, [focusNow]);
 
   return (
@@ -53,7 +53,7 @@ export function TokenInput({
       <input
         // Remounting on a new value discards any unfinished edit.
         key={value}
-        ref={field}
+        ref={inputRef}
         type="text"
         inputMode={kind === 'number' ? 'numeric' : 'text'}
         aria-label={label}

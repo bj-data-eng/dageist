@@ -17,7 +17,7 @@ import { Popover, cn } from '@dageist/design';
 import type { NodeKind, SlotView, Takes } from '@dageist/host';
 
 import { useGraphActions } from './actions';
-import { FieldList } from './FieldList';
+import { ColumnList } from './ColumnList';
 import type { BoxOutput, BoxSlot, CanvasBox } from './graph';
 import { NEW_INPUT_PIN } from './graph';
 import {
@@ -78,7 +78,7 @@ function BoxButton({
 }
 
 /** A name and its dtype on one line, as code is written. */
-function Field({
+function NamedDtype({
   name,
   dtype,
   ink,
@@ -247,7 +247,7 @@ function ColumnPicker({
                   onDismiss();
                 }}
               >
-                <Field name={column.name} dtype={column.dtype} ink="text-column-ink" />
+                <NamedDtype name={column.name} dtype={column.dtype} ink="text-column-ink" />
               </button>
             ))}
           </div>
@@ -355,7 +355,7 @@ function OutputLine({ output }: { readonly output: BoxOutput }): React.JSX.Eleme
           output.columns === null ? (
             <span className="text-[12px] text-muted">Table · schema not resolved yet</span>
           ) : (
-            <FieldList fields={output.columns} />
+            <ColumnList columns={output.columns} />
           )
         }
       />
@@ -369,7 +369,7 @@ function OutputLine({ output }: { readonly output: BoxOutput }): React.JSX.Eleme
       title={`Value ${output.name}`}
       className="min-h-[22px] pl-3"
       labelClassName="flex-1 px-0 pr-3"
-      label={<Field name={output.name} dtype={output.dtype} ink="text-input-ink" />}
+      label={<NamedDtype name={output.name} dtype={output.dtype} ink="text-input-ink" />}
     />
   );
 }
@@ -545,7 +545,7 @@ export function GraphBox({ data, selected }: NodeProps<GraphBoxNode>): React.JSX
         )}
         {box.kind === 'output' && box.columns !== null && (
           <div className="nowheel nodrag min-h-0 flex-1 overflow-y-auto border-t px-3 py-2">
-            <FieldList fields={box.columns} />
+            <ColumnList columns={box.columns} />
           </div>
         )}
         <BaseNodeFooter className="flex-row flex-wrap gap-1.5 py-2">

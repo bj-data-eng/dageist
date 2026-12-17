@@ -5,7 +5,7 @@ import type { EditRequest, ValueRequest } from '@dageist/host';
 import type { Path } from './doc';
 import { parameterSegment } from './doc';
 import type { InsertsLine } from './actions';
-import { fieldArgument, listArgument } from './requests';
+import { columnArgument, listArgument } from './requests';
 import { joinTableAction, lineIntoNewListAction } from './actions';
 
 /** Requests that only say what they are, with the path they are made at as the location. */
@@ -36,7 +36,7 @@ describe('picking the table of a join', () => {
       make.setArgument([parameterSegment('other')], { kind: 'table', name: 'customers' }),
       make.setArgument(
         [parameterSegment('right_on')],
-        listArgument([fieldArgument('customer_id')]),
+        listArgument([columnArgument('customer_id')]),
       ),
     ]);
   });

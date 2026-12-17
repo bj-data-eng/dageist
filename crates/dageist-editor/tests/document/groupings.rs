@@ -6,7 +6,8 @@ use dageist_engine_contract::{Dtype, Location, Segment, StepId, TimeZonePolicy};
 use serde_json::{Value, json};
 
 use crate::support::{
-    RequestContext, call, col_then, document, engine_context, field, grouping, many, schema,
+    RequestContext, call, col_then, column_argument, document, engine_context, grouping, many,
+    schema,
 };
 
 fn parameter(name: &str) -> Segment {
@@ -15,7 +16,7 @@ fn parameter(name: &str) -> Segment {
 
 /// The key `k` of a group by.
 fn by_k() -> Value {
-    json!({ "list": [field("k")] })
+    json!({ "list": [column_argument("k")] })
 }
 
 fn finish(entry: &str, arguments: Value) -> Value {
@@ -118,7 +119,7 @@ fn only_a_step_that_groups_holds_calls_after_its_own() {
     // The calls of a group by follow `group_by` and no other call.
     let sorted = json!({
         "id": "s",
-        "call": call("LazyFrame.sort", json!({ "by": json!({ "list": [field("k")] }) })),
+        "call": call("LazyFrame.sort", json!({ "by": json!({ "list": [column_argument("k")] }) })),
         "methods": [len()],
     });
     let refusal = refused(vec![sorted]);

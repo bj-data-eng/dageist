@@ -16,11 +16,11 @@ fn every_setting() -> Vec<Setting> {
         Setting::Float(1.5),
         Setting::String("text".to_owned()),
         Setting::Word("word".to_owned()),
-        Setting::Field("column".to_owned()),
+        Setting::Column("column".to_owned()),
         Setting::Element("first"),
         Setting::Comparison {
             entry: "Expr.eq",
-            field: Box::new(Setting::ToGive),
+            column: Box::new(Setting::ToGive),
             other: Box::new(Setting::ToGive),
         },
         Setting::List(Vec::new()),
@@ -34,7 +34,7 @@ fn every_setting() -> Vec<Setting> {
             | Setting::Float(_)
             | Setting::String(_)
             | Setting::Word(_)
-            | Setting::Field(_)
+            | Setting::Column(_)
             | Setting::Element(_)
             | Setting::Comparison { .. }
             | Setting::List(_)

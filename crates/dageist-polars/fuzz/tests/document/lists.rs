@@ -5,8 +5,8 @@
 //! Polars panic. The exhaustive agreement grids live in the engine's fuzz package.
 
 use crate::support::{
-    RequestContext, call, col_call, col_then, document, engine_context, expression_from, field,
-    fixture_engine, integer_literal, many, native_dtype, step, working_rows,
+    RequestContext, call, col_call, col_then, column_argument, document, engine_context,
+    expression_from, fixture_engine, integer_literal, many, native_dtype, step, working_rows,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -390,15 +390,15 @@ fn followers() -> Vec<(String, Value)> {
             json!({ "offset": integer_literal(0), "length": integer_literal(2) }),
         ),
         given("Expr.top_k", json!({ "k": integer_literal(1) })),
-        given("Expr.filter", json!({ "predicate": field("f") })),
+        given("Expr.filter", json!({ "predicate": column_argument("f") })),
         given(
             "Expr.over",
-            json!({ "partition_by": many(vec![field("g")]) }),
+            json!({ "partition_by": many(vec![column_argument("g")]) }),
         ),
         given(
             "Expr.over join",
             json!({
-                "partition_by": many(vec![field("g")]),
+                "partition_by": many(vec![column_argument("g")]),
                 "mapping_strategy": { "choice": "join" },
             }),
         ),
@@ -564,8 +564,11 @@ fn arrays_of_other_widths_are_not_met_as_arrays_and_those_of_one_width_are() {
                 json!({ "predicates": many(vec![true_literal()]) }),
             ),
             vec![
-                call("When.then", json!({ "statement": field(then) })),
-                call("Then.otherwise", json!({ "statement": field(otherwise) })),
+                call("When.then", json!({ "statement": column_argument(then) })),
+                call(
+                    "Then.otherwise",
+                    json!({ "statement": column_argument(otherwise) }),
+                ),
             ],
         )
     };
@@ -574,21 +577,27 @@ fn arrays_of_other_widths_are_not_met_as_arrays_and_those_of_one_width_are() {
             "an array of two plus an array of three",
             on(
                 &two,
-                vec![call("Expr.add", json!({ "other": field(three) }))],
+                vec![call("Expr.add", json!({ "other": column_argument(three) }))],
             ),
         ),
         (
             "an array of two filled with an array of three",
             on(
                 &two,
-                vec![call("Expr.fill_null", json!({ "value": field(three) }))],
+                vec![call(
+                    "Expr.fill_null",
+                    json!({ "value": column_argument(three) }),
+                )],
             ),
         ),
         (
             "an array of three filled with an array of two",
             on(
                 three,
-                vec![call("Expr.fill_null", json!({ "value": field(&two) }))],
+                vec![call(
+                    "Expr.fill_null",
+                    json!({ "value": column_argument(&two) }),
+                )],
             ),
         ),
         (
@@ -615,7 +624,10 @@ fn arrays_of_other_widths_are_not_met_as_arrays_and_those_of_one_width_are() {
             "an array of two filled with an array of two",
             on(
                 &two,
-                vec![call("Expr.fill_null", json!({ "value": field(&two) }))],
+                vec![call(
+                    "Expr.fill_null",
+                    json!({ "value": column_argument(&two) }),
+                )],
             ),
         ),
         ("a condition of two arrays of two", condition(&two, &two)),
@@ -623,7 +635,7 @@ fn arrays_of_other_widths_are_not_met_as_arrays_and_those_of_one_width_are() {
             "an array of three plus an array of three",
             on(
                 three,
-                vec![call("Expr.add", json!({ "other": field(three) }))],
+                vec![call("Expr.add", json!({ "other": column_argument(three) }))],
             ),
         ),
     ] {
@@ -998,7 +1010,7 @@ fn no_argument_of_two_levels_is_run_into_a_panic_of_polars() {
                 continue;
             }
             let namespace = if outer_is_array { "arr" } else { "list" };
-            arguments.push((column.clone(), field(&column), true));
+            arguments.push((column.clone(), column_argument(&column), true));
             arguments.push((
                 format!("{column} {namespace}.first"),
                 col_then(
@@ -1104,7 +1116,7 @@ fn a_condition_that_holds_twice(inner: &Value, array: &str) -> Value {
             col_call("g"),
             vec![call(
                 "Expr.str.strip_suffix",
-                json!({ "suffix": field(array) }),
+                json!({ "suffix": column_argument(array) }),
             )],
         )
     };
@@ -1125,7 +1137,7 @@ fn a_condition_that_holds_twice(inner: &Value, array: &str) -> Value {
     expression_from(
         call(
             "polars.when",
-            json!({ "predicates": many(vec![field("f")]) }),
+            json!({ "predicates": many(vec![column_argument("f")]) }),
         ),
         vec![
             call("When.then", json!({ "statement": value() })),
@@ -1287,9 +1299,9 @@ fn a_refused_call_after_a_list_or_an_array_is_not_run_into_a_panic_of_polars() {
             let mut given = serde_json::Map::new();
             for parameter in &needed {
                 let value = if parameter.shape() == dageist_catalog::Shape::Many {
-                    many(vec![field(column)])
+                    many(vec![column_argument(column)])
                 } else {
-                    field(column)
+                    column_argument(column)
                 };
                 given.insert(parameter.name().to_owned(), value);
             }
@@ -1398,7 +1410,7 @@ fn a_set_of_a_list_of_integers_and_a_list_of_one_field_structs_is_refused_where_
             receiver,
             vec![call(
                 "Expr.list.set_union",
-                json!({ "other": field(other) }),
+                json!({ "other": column_argument(other) }),
             )],
         );
         let read =

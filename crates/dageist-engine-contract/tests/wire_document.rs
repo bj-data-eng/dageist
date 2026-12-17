@@ -42,22 +42,22 @@ fn document_starts_and_gate_messages_have_explicit_shapes() {
     }
 
     let turn: WireWalkTurn =
-        assert_shape(json!({"index": 5, "id": "first", "ordinal": 1, "schema": {"fields": []}}));
+        assert_shape(json!({"index": 5, "id": "first", "ordinal": 1, "schema": {"columns": []}}));
     turn.validate().expect("valid exact-schema turn");
     let _: WireDecision = assert_shape(json!({"kind": "stop"}));
 
     let bad_turn: WireWalkTurn =
-        assert_shape(json!({"index": 5, "id": "", "ordinal": 1, "schema": {"fields": []}}));
+        assert_shape(json!({"index": 5, "id": "", "ordinal": 1, "schema": {"columns": []}}));
     assert!(bad_turn.validate().is_err());
     assert!(
         serde_json::from_str::<WireWalkTurn>(
-            r#"{"index":5,"index":6,"id":"first","ordinal":1,"schema":{"fields":[]}}"#,
+            r#"{"index":5,"index":6,"id":"first","ordinal":1,"schema":{"columns":[]}}"#,
         )
         .is_err()
     );
     assert!(
         serde_json::from_value::<WireWalkTurn>(json!({
-            "index": 5, "id": "first", "ordinal": 1, "schema": {"fields": []}, "input_facts": {}
+            "index": 5, "id": "first", "ordinal": 1, "schema": {"columns": []}, "input_facts": {}
         }))
         .is_err()
     );
@@ -133,7 +133,7 @@ fn document_handles_require_their_operation_kind() {
 
     let wrong_report: WireDocumentExecution = assert_shape(json!({
         "kind": "report",
-        "source": {"fields": []},
+        "source": {"columns": []},
         "steps": [],
         "output": {"epoch": 2, "token": 3, "kind": "working_rows"}
     }));
@@ -164,7 +164,7 @@ fn native_observations_preserve_order_counts_nulls_and_refusal_causes() {
     let location = Location::of_step(3, None);
     let first = StepId::new("first").expect("step identifier");
     let next = StepId::new("next").expect("step identifier");
-    let schema = Schema::try_from_fields(vec![
+    let schema = Schema::try_from_columns(vec![
         Field::new("z", Dtype::UInt32),
         Field::new("a", Dtype::String),
     ])

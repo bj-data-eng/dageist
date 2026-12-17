@@ -13,7 +13,7 @@ use dageist_engine_contract::{
 use serde_json::{Value, json};
 
 use crate::support::{
-    FixtureEngine, RequestContext, call, col_then, document, expression_from, field,
+    FixtureEngine, RequestContext, call, col_then, column_argument, document, expression_from,
     fixture_engine, integer_literal, many, schema, step, string_literal,
 };
 
@@ -142,7 +142,11 @@ fn a_shift_fill_clause_names_the_dtype_given_with_every_part_of_it() {
     let shift = |fill: &str| {
         clause_of(
             Rule::ShiftFillMeetsTheShiftedDtype,
-            method("bin", "Expr.shift", json!({ "fill_value": field(fill) })),
+            method(
+                "bin",
+                "Expr.shift",
+                json!({ "fill_value": column_argument(fill) }),
+            ),
         )
     };
     for (column, clause) in [
@@ -182,11 +186,11 @@ fn a_shift_fill_clause_says_a_literal_without_an_explicit_dtype_and_the_dtypes_o
     // A `Binary` given for a column of integers, and a column of `Binary` shifted with one of
     // integers, are no dtypes of one class.
     assert_eq!(
-        clause("a", field("bin")).as_deref(),
+        clause("a", column_argument("bin")).as_deref(),
         Some("`fill_value` is `Binary`")
     );
     assert_eq!(
-        clause("bin", field("a")).as_deref(),
+        clause("bin", column_argument("a")).as_deref(),
         Some("`fill_value` is `Int64`")
     );
 }
@@ -212,7 +216,11 @@ fn a_clause_names_the_class_alone_where_the_dtype_given_is_not_known() {
 fn the_clause_of_an_index_given_a_struct_names_the_parameter_and_the_class() {
     let clause = clause_of(
         Rule::PlaceIsNotAStruct,
-        method("l_int", "Expr.list.get", json!({ "index": field("st") })),
+        method(
+            "l_int",
+            "Expr.list.get",
+            json!({ "index": column_argument("st") }),
+        ),
     );
     assert_eq!(clause.as_deref(), Some("`index` `Struct`"));
 }
@@ -221,7 +229,10 @@ fn the_clause_of_an_index_given_a_struct_names_the_parameter_and_the_class() {
 fn the_clause_of_an_angle_given_a_struct_names_the_parameter_and_the_class() {
     let item = |y: &str, x: &str| {
         expression_from(
-            call("polars.arctan2", json!({ "y": field(y), "x": field(x) })),
+            call(
+                "polars.arctan2",
+                json!({ "y": column_argument(y), "x": column_argument(x) }),
+            ),
             vec![],
         )
     };
@@ -240,7 +251,11 @@ fn the_clause_of_a_value_looked_up_in_a_collection_nested_as_it_is_names_the_cla
     let clause = |receiver: &str, other: &str| {
         clause_of(
             Rule::IsInTakesAList,
-            method(receiver, "Expr.is_in", json!({ "other": field(other) })),
+            method(
+                receiver,
+                "Expr.is_in",
+                json!({ "other": column_argument(other) }),
+            ),
         )
     };
     assert_eq!(
@@ -265,7 +280,7 @@ fn the_clause_of_a_set_method_names_the_list_given() {
         method(
             "l_null",
             "Expr.list.set_union",
-            json!({ "other": field("l_null") }),
+            json!({ "other": column_argument("l_null") }),
         ),
     );
     assert_eq!(clause.as_deref(), Some("`other` `List(Null)`"));
@@ -275,7 +290,11 @@ fn the_clause_of_a_set_method_names_the_list_given() {
 fn the_clause_of_an_argument_the_tables_do_not_judge_names_the_parameter_and_the_class() {
     let clause = clause_of(
         Rule::ElementDtypeIsMeasured,
-        method("a", "Expr.add", json!({ "other": field("l_dur") })),
+        method(
+            "a",
+            "Expr.add",
+            json!({ "other": column_argument("l_dur") }),
+        ),
     );
     assert_eq!(clause.as_deref(), Some("`other` `List(Duration)`"));
 }
@@ -287,7 +306,7 @@ fn the_clause_of_two_expressions_the_tables_do_not_judge_names_the_class_that_is
         expression_from(
             call(
                 "polars.coalesce",
-                json!({ "exprs": field("l_dur"), "more_exprs": many(vec![field("l_dur")]) }),
+                json!({ "exprs": column_argument("l_dur"), "more_exprs": many(vec![column_argument("l_dur")]) }),
             ),
             vec![],
         ),
@@ -303,7 +322,7 @@ fn the_clause_of_gather_indices_of_another_class_names_the_class() {
         let written = document(vec![step(
             "g",
             "LazyFrame.gather",
-            json!({ "indices": field("t_ns") }),
+            json!({ "indices": column_argument("t_ns") }),
         )]);
         Document::read(&written, TimeZonePolicy::Validate)
             .expect("a document")
@@ -335,7 +354,7 @@ fn an_append_without_an_upcast_names_the_part_of_the_dtype_that_differs() {
             method(
                 receiver,
                 "Expr.append",
-                json!({ "other": field(other), "upcast": { "boolean": false } }),
+                json!({ "other": column_argument(other), "upcast": { "boolean": false } }),
             ),
         )
     };
@@ -393,11 +412,11 @@ fn arrays_of_other_widths_give_the_width_of_the_operand_that_differs() {
         )
     };
     assert_eq!(
-        clause("r2", "Expr.arr.dot", field("r3")).as_deref(),
+        clause("r2", "Expr.arr.dot", column_argument("r3")).as_deref(),
         Some("`other` has width 3")
     );
     assert_eq!(
-        clause("r3", "Expr.list.concat", many(vec![field("r2")])).as_deref(),
+        clause("r3", "Expr.list.concat", many(vec![column_argument("r2")])).as_deref(),
         Some("`other` has width 2")
     );
 }
@@ -408,11 +427,14 @@ fn the_values_of_a_condition_that_are_arrays_of_other_widths_name_the_widths() {
         expression_from(
             call(
                 "polars.when",
-                json!({ "predicates": many(vec![field("f")]) }),
+                json!({ "predicates": many(vec![column_argument("f")]) }),
             ),
             vec![
-                call("When.then", json!({ "statement": field(then) })),
-                call("Then.otherwise", json!({ "statement": field(otherwise) })),
+                call("When.then", json!({ "statement": column_argument(then) })),
+                call(
+                    "Then.otherwise",
+                    json!({ "statement": column_argument(otherwise) }),
+                ),
             ],
         )
     };
@@ -431,7 +453,7 @@ fn a_window_given_another_mapping_strategy_names_it() {
             call(
                 "Expr.over",
                 json!({
-                    "partition_by": many(vec![field("k")]),
+                    "partition_by": many(vec![column_argument("k")]),
                     "mapping_strategy": { "choice": "group_to_rows" },
                 }),
             ),
@@ -472,7 +494,7 @@ fn a_literal_clipped_by_a_struct_names_the_bound() {
     let item = |bound: &str| {
         expression_from(
             call("polars.lit", json!({ "value": { "integer": 5 } })),
-            vec![call("Expr.clip", json!({ bound: field("st") }))],
+            vec![call("Expr.clip", json!({ bound: column_argument("st") }))],
         )
     };
     assert_eq!(
@@ -493,7 +515,7 @@ fn holidays_that_are_not_a_list_of_dates_name_the_dtype_given() {
             method(
                 "d",
                 "Expr.dt.add_business_days",
-                json!({ "n": integer_literal(1), "holidays": field(holidays) }),
+                json!({ "n": integer_literal(1), "holidays": column_argument(holidays) }),
             ),
         )
     };
@@ -536,7 +558,10 @@ fn a_statement_and_its_clause_read_as_one_reason_with_no_punctuation_doubled() {
         Rule::StructIsNoBoundOfALiteral,
         expression_from(
             call("polars.lit", json!({ "value": { "integer": 5 } })),
-            vec![call("Expr.clip", json!({ "lower_bound": field("st") }))],
+            vec![call(
+                "Expr.clip",
+                json!({ "lower_bound": column_argument("st") }),
+            )],
         ),
     );
     assert_eq!(
@@ -561,8 +586,8 @@ fn a_method_that_takes_no_struct_is_refused_by_its_rule_alone_where_the_struct_i
         ("Expr.abs", json!({})),
         ("Expr.neg", json!({})),
         ("Expr.sign", json!({})),
-        ("Expr.clip", json!({ "lower_bound": field("a") })),
-        ("Expr.pow", json!({ "exponent": field("a") })),
+        ("Expr.clip", json!({ "lower_bound": column_argument("a") })),
+        ("Expr.pow", json!({ "exponent": column_argument("a") })),
     ] {
         let refusal = refused_by(
             Rule::StructArithmeticNeedsNumbers,
@@ -577,7 +602,11 @@ fn a_method_that_takes_no_struct_is_refused_by_its_rule_alone_where_the_struct_i
 fn a_power_of_a_struct_names_the_exponent_that_is_one() {
     let refusal = refused_by(
         Rule::StructArithmeticNeedsNumbers,
-        method("a", "Expr.pow", json!({ "exponent": field("st") })),
+        method(
+            "a",
+            "Expr.pow",
+            json!({ "exponent": column_argument("st") }),
+        ),
     );
     assert_eq!(
         reason_parts(&refusal).detail(),
@@ -597,7 +626,7 @@ fn an_operator_of_a_struct_and_a_list_names_the_list_given_and_not_the_operator(
     ] {
         let refusal = refused_by(
             Rule::StructArithmeticNeedsNumbers,
-            method("st", entry, json!({ "other": field("l_int") })),
+            method("st", entry, json!({ "other": column_argument("l_int") })),
         );
         assert_eq!(
             reason_parts(&refusal).detail(),
@@ -749,7 +778,7 @@ fn an_append_of_arrays_of_two_widths_is_refused_by_the_rule_of_widths_and_names_
             method(
                 receiver,
                 "Expr.append",
-                json!({ "other": field(other), "upcast": { "boolean": false } }),
+                json!({ "other": column_argument(other), "upcast": { "boolean": false } }),
             ),
         );
         assert_eq!(
@@ -765,13 +794,22 @@ fn the_values_of_a_condition_with_two_branches_that_are_arrays_of_two_widths_nam
     let condition = expression_from(
         call(
             "polars.when",
-            json!({ "predicates": many(vec![field("f")]) }),
+            json!({ "predicates": many(vec![column_argument("f")]) }),
         ),
         vec![
-            call("When.then", json!({ "statement": field("r2") })),
-            call("Then.when", json!({ "predicates": many(vec![field("f")]) })),
-            call("ChainedWhen.then", json!({ "statement": field("r3") })),
-            call("ChainedThen.otherwise", json!({ "statement": field("r2") })),
+            call("When.then", json!({ "statement": column_argument("r2") })),
+            call(
+                "Then.when",
+                json!({ "predicates": many(vec![column_argument("f")]) }),
+            ),
+            call(
+                "ChainedWhen.then",
+                json!({ "statement": column_argument("r3") }),
+            ),
+            call(
+                "ChainedThen.otherwise",
+                json!({ "statement": column_argument("r2") }),
+            ),
         ],
     );
     assert_eq!(

@@ -8,7 +8,7 @@
 //! from the document where the test says Polars allows it.
 
 use crate::support::{
-    RequestContext, call, col_then, document, engine_context, expression_from, field,
+    RequestContext, call, col_then, column_argument, document, engine_context, expression_from,
     fixture_engine, many, step, working_rows,
 };
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -175,10 +175,10 @@ fn a_date_as_the_predicate_of_a_sort_key() -> Value {
     let key = expression_from(
         call(
             "polars.when",
-            json!({ "predicates": many(vec![field("b")]) }),
+            json!({ "predicates": many(vec![column_argument("b")]) }),
         ),
         vec![
-            call("When.then", json!({ "statement": field("g") })),
+            call("When.then", json!({ "statement": column_argument("g") })),
             call("Expr.min", json!({})),
         ],
     );
@@ -284,12 +284,12 @@ fn a_bitwise_and_of_integers_and_strings_in_a_join_key_is_not_run_into_a_panic()
         "rk",
         vec![call(
             "Expr.and_",
-            json!({ "others": many(vec![field("rh")]) }),
+            json!({ "others": many(vec![column_argument("rh")]) }),
         )],
     );
     let walked = assert_refused_and_not_collected(
         a_join(
-            vec![field("key")],
+            vec![column_argument("key")],
             vec![key],
             json!({ "how": { "choice": "right" }, "force_parallel": { "boolean": true } }),
         ),
@@ -309,7 +309,10 @@ fn a_bitwise_and_of_a_count_and_a_string_in_a_sort_key_is_not_run_into_a_panic()
         "f",
         vec![
             call("Expr.arg_max", json!({})),
-            call("Expr.and_", json!({ "others": many(vec![field("g")]) })),
+            call(
+                "Expr.and_",
+                json!({ "others": many(vec![column_argument("g")]) }),
+            ),
         ],
     );
     assert_refused_and_not_collected(
@@ -325,11 +328,11 @@ fn a_datetime_made_of_a_quotient_in_a_join_key_is_not_run_into_a_panic() {
         call(
             "polars.datetime",
             json!({
-                "year": field("u"),
-                "month": field("u"),
+                "year": column_argument("u"),
+                "month": column_argument("u"),
                 "day": col_then(
                     "u",
-                    vec![call("Expr.truediv", json!({ "other": field("u") }))],
+                    vec![call("Expr.truediv", json!({ "other": column_argument("u") }))],
                 ),
                 "time_unit": { "choice": "ns" },
                 "ambiguous": { "choice": "raise" },
@@ -365,7 +368,7 @@ fn a_comparison_with_the_sum_of_a_null_and_a_list_is_not_run_into_a_panic() {
                 "Expr.ne",
                 json!({ "other": expression_from(
                     call("polars.lit", json!({ "value": { "boolean": null } })),
-                    vec![call("Expr.add", json!({ "other": field("a") }))],
+                    vec![call("Expr.add", json!({ "other": column_argument("a") }))],
                 ) }),
             ),
         ],

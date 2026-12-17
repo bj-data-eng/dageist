@@ -2706,7 +2706,7 @@ fn native_worker_matches_document_modes_and_zero_row_observations() {
     }
 
     fn schema<const N: usize>(fields: [(&str, Dtype); N]) -> Schema {
-        Schema::try_from_fields(
+        Schema::try_from_columns(
             fields
                 .into_iter()
                 .map(|(name, dtype)| Field::new(name, dtype))
@@ -3084,7 +3084,7 @@ fn native_worker_reaps_a_cancelled_admitted_document_and_replaces_its_leases() {
     fs::write(&source, b"value\n1\n2\n3\n").unwrap();
     let worker = launch_worker(&spill, dageist_catalog::compatibility_digest());
     let original = worker.readiness(&with_deadline(5)).unwrap();
-    let schema = Schema::try_from_fields(vec![Field::new("value", Dtype::Int64)]).unwrap();
+    let schema = Schema::try_from_columns(vec![Field::new("value", Dtype::Int64)]).unwrap();
     let expected = Preview::new(
         vec![ColumnDescription::new(
             "value".to_owned(),
@@ -3333,7 +3333,7 @@ fn native_worker_exits_when_its_stdin_owner_is_terminated_during_a_plan() {
     assert_eq!((turn.index, turn.ordinal, turn.id), (0, 0, step));
     assert_eq!(
         turn.schema.into_model().unwrap(),
-        Schema::try_from_fields(vec![Field::new("value", Dtype::Int64)]).unwrap()
+        Schema::try_from_columns(vec![Field::new("value", Dtype::Int64)]).unwrap()
     );
     // Keep the worker's stdout open, so only EOF on its stdin explains exit.
     let _worker_output = reader.join().expect("the three worker replies were read");

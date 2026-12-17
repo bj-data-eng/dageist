@@ -174,7 +174,7 @@ export function DraggableThing({ index, children }: DraggableThingProps): React.
 }
 
 /** Wraps a column of a list of columns that stands on the line, so that it can be dragged. */
-export function DraggableField({ id, index, children }: EntryWrapProps): React.JSX.Element {
+export function DraggableColumn({ id, index, children }: EntryWrapProps): React.JSX.Element {
   const { ref, dragged } = useDraggable(id, index, 'line', BY_FIRST_WORD);
   return (
     <Dragged ref={ref} dragged={dragged}>

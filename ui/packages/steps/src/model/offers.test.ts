@@ -366,20 +366,20 @@ describe('the functions the engine says may hold an expression of integers', () 
   });
 });
 
-const field = (dtype: string): CandidateRequest => ({ kind: 'column', dtype });
+const columnCandidate = (dtype: string): CandidateRequest => ({ kind: 'column', dtype });
 const input = (dtype: string, list = false): CandidateRequest => ({ kind: 'input', dtype, list });
 
 describe('the candidates that fit a slot', () => {
   it('are each given the dtype the engine gave them, and whether an expression may end at them', () => {
     // The candidates are the ones the host's snapshot of the fits of a predicate was asked about.
-    const boolean = field('Boolean');
-    const number = field('Int64');
+    const boolean = columnCandidate('Boolean');
+    const number = columnCandidate('Int64');
     const candidates: CandidateRequest[] = [
       boolean,
       number,
       input('Boolean'),
       input('Date', true),
-      field('Categorical'),
+      columnCandidate('Categorical'),
     ];
     const fits = prepareFits(candidates, decodeFits(fitsRootFixture), true);
     const fit = (candidate: CandidateRequest) => fits.get(candidateKey(candidate));
@@ -389,12 +389,12 @@ describe('the candidates that fit a slot', () => {
     expect(fit(boolean)).toEqual({ dtype: 'Boolean', reason: null, ends: { kind: 'allowed' } });
     expect(fit(number)).toMatchObject({ dtype: 'Int64', reason: null, ends: { kind: 'refused' } });
     // What the tables cover no class of is not refused: it is left to the run.
-    expect(fit(field('Categorical'))).toEqual({ dtype: null, reason: null, ends: null });
+    expect(fit(columnCandidate('Categorical'))).toEqual({ dtype: null, reason: null, ends: null });
   });
 
   it('are refused with the engine’s reason as the argument of a method, with no end to speak of', () => {
-    const stringField = field('String');
-    const candidates: CandidateRequest[] = [stringField, field('Int64'), input('String')];
+    const stringField = columnCandidate('String');
+    const candidates: CandidateRequest[] = [stringField, columnCandidate('Int64'), input('String')];
     const fits = prepareFits(candidates, decodeFits(fitsArgumentFixture), false);
     const reasons = candidates.map((candidate) => fits.get(candidateKey(candidate))?.reason);
 
@@ -406,7 +406,7 @@ describe('the candidates that fit a slot', () => {
 
   it('are left out where the engine answered for fewer candidates than were asked', () => {
     const none: FitsView = { fits: [] };
-    expect(prepareFits([field('Int64')], none, true).size).toBe(0);
+    expect(prepareFits([columnCandidate('Int64')], none, true).size).toBe(0);
   });
 });
 

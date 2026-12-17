@@ -414,7 +414,7 @@ fn a_queued_walk_follows_the_final_arrow_acknowledgement() {
             index: 0,
             id: WireStepId::from_model(&StepId::new("first").unwrap()),
             ordinal: 0,
-            schema: WireSchema::from_model(&Schema::try_from_fields(Vec::new()).unwrap()).unwrap(),
+            schema: WireSchema::from_model(&Schema::try_from_columns(Vec::new()).unwrap()).unwrap(),
         })
         .unwrap();
     connection.open(

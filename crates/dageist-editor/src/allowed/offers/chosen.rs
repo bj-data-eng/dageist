@@ -1,7 +1,7 @@
 //! What is chosen for the call that is offered: the dtypes of its arguments, its options and
 //! what the expression knows of the value it follows.
 
-use super::super::fields::{Fields, Input};
+use super::super::fields::{Fields, StructArgument};
 use dageist_catalog::allowed::Representative;
 use dageist_catalog::allowed::table::Shape;
 use dageist_catalog::call::Constant;
@@ -81,7 +81,7 @@ pub struct Chosen<'a> {
     /// The name the value the call follows is written under, where the expression knows it.
     pub(in crate::allowed) output_name: Option<&'a str>,
     /// What a call that makes a struct of what it is given is given, one for each.
-    pub(in crate::allowed) inputs: &'a [Input<'a>],
+    pub(in crate::allowed) struct_arguments: &'a [StructArgument<'a>],
 }
 
 impl<'a> Chosen<'a> {
@@ -316,8 +316,11 @@ impl<'a> Chosen<'a> {
     /// What a function that makes a struct is given, one for each field it makes: the name that
     /// each is written under and the dtype it has, as far as they are known.
     #[must_use]
-    pub const fn with_inputs(mut self, inputs: &'a [Input<'a>]) -> Self {
-        self.inputs = inputs;
+    pub const fn with_struct_arguments(
+        mut self,
+        struct_arguments: &'a [StructArgument<'a>],
+    ) -> Self {
+        self.struct_arguments = struct_arguments;
         self
     }
 

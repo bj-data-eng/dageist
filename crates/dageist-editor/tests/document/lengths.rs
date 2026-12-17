@@ -13,8 +13,8 @@ use dageist_engine_contract::{
 use serde_json::{Value, json};
 
 use crate::support::{
-    FixtureEngine, RequestContext, call, document, expression_from, field, integer_literal, many,
-    schema, step, string_literal,
+    FixtureEngine, RequestContext, call, column_argument, document, expression_from,
+    integer_literal, many, schema, step, string_literal,
 };
 
 fn columns() -> Schema {
@@ -119,7 +119,7 @@ fn gives(dtype: Representative, shape: Shape) -> Option<InsertionPoint> {
 fn function_root(entry: &str, named: &[(&str, &str)], more: Value) -> Value {
     let mut arguments = more;
     for (parameter, column) in named {
-        arguments[*parameter] = field(column);
+        arguments[*parameter] = column_argument(column);
     }
     expression_from(call(entry, arguments), vec![])
 }
@@ -237,7 +237,7 @@ fn each_function_of_two_expressions_is_named_after_the_first_of_them() {
     let two = |entry: &str, first: &str, second: &str, more: Value| {
         let mut arguments = more;
         arguments[first] = the_field();
-        arguments[second] = field("a");
+        arguments[second] = column_argument("a");
         expression_from(call(entry, arguments), vec![])
     };
     let window = json!({ "window_size": { "integer": 2 } });
@@ -273,7 +273,11 @@ fn each_function_of_two_expressions_is_named_after_the_first_of_them() {
 
 #[test]
 fn append_gives_the_values_of_both_as_a_count_the_data_decide() {
-    let (gave, refused) = walked(method("a", "Expr.append", json!({ "other": field("k") })));
+    let (gave, refused) = walked(method(
+        "a",
+        "Expr.append",
+        json!({ "other": column_argument("k") }),
+    ));
     assert_eq!(refused, None);
     assert_eq!(gave, gives(Representative::Int64, Shape::Counted));
 }
@@ -281,7 +285,7 @@ fn append_gives_the_values_of_both_as_a_count_the_data_decide() {
 #[test]
 fn append_upcasts_unless_it_is_told_not_to() {
     let upcast = |other: &str, set: Option<bool>| {
-        let mut arguments = json!({ "other": field(other) });
+        let mut arguments = json!({ "other": column_argument(other) });
         if let Some(set) = set {
             arguments["upcast"] = json!({ "boolean": set });
         }
@@ -304,7 +308,7 @@ fn append_without_an_upcast_refuses_a_part_of_the_dtype_that_differs() {
         walked(method(
             receiver,
             "Expr.append",
-            json!({ "other": field(other), "upcast": { "boolean": false } }),
+            json!({ "other": column_argument(other), "upcast": { "boolean": false } }),
         ))
         .1
     };
@@ -451,18 +455,18 @@ fn two_counted_expressions_that_are_not_as_many_are_refused_where_one_is_one_val
         .1
     };
     let sum = || method("k", "Expr.sum", json!({}));
-    assert_eq!(beside(field("a"), field("k")), None);
-    assert_eq!(beside(field("a"), sum()), None);
-    assert_eq!(beside(sum(), field("a")), None);
+    assert_eq!(beside(column_argument("a"), column_argument("k")), None);
+    assert_eq!(beside(column_argument("a"), sum()), None);
+    assert_eq!(beside(sum(), column_argument("a")), None);
     assert_eq!(beside(sum(), sum()), None);
     // A count the data decide beside the rows of a column is neither one value nor as many.
     let head = method("k", "Expr.head", json!({ "n": integer_literal(2) }));
     assert_eq!(
-        beside(field("a"), head.clone()),
+        beside(column_argument("a"), head.clone()),
         Some(Rule::ValuesMeetInCount.name())
     );
     assert_eq!(
-        beside(head.clone(), field("a")),
+        beside(head.clone(), column_argument("a")),
         Some(Rule::ValuesMeetInCount.name())
     );
     assert_eq!(beside(head.clone(), head), None);

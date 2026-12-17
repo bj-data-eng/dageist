@@ -2,7 +2,7 @@
 
 use crate::support::{RequestContext, document, engine_context, fixture_engine};
 use dageist_editor::catalog::StepFrame;
-use dageist_editor::document::{Document, Outcome, field_expression};
+use dageist_editor::document::{Document, Outcome, column_expression};
 use dageist_engine_contract::{Inputs, Location, Segment, TimeZonePolicy, Value as Argument};
 use polars::prelude::*;
 
@@ -49,7 +49,7 @@ fn a_join_with_no_table_to_bring_in_starts_without_one_and_is_refused_when_run()
     // picked, it is the table that is missing.
     let key = |name: &str| {
         Argument::List(vec![Argument::Expression(
-            field_expression(name).expect("a"),
+            column_expression(name).expect("a"),
         )])
     };
     let keyed = document

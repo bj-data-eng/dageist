@@ -11,7 +11,7 @@ use dageist_editor::document::Document;
 use dageist_engine_contract::{Expression, Location, Root, Segment, Value};
 
 use super::Case;
-use super::documents::{RootPlan, call, field, filled, host_in, root_of, with_method, with_root};
+use super::documents::{RootPlan, call, column, filled, host_in, root_of, with_method, with_root};
 use super::grid::{Cell, Grid};
 use super::parameters::{given_parameters, with_all_parameters};
 use super::reach::{Plan, reach};
@@ -470,8 +470,8 @@ pub(super) fn root_cases(planner: &mut Planner<'_>) -> Vec<Case> {
 
     let roots: Vec<(&str, Root, After)> = vec![
         (
-            "a field",
-            column_root(super::source::column_of(Representative::Int64)).expect("a field"),
+            "a column",
+            column_root(super::source::column_of(Representative::Int64)).expect("a column"),
             After::Value {
                 dtype: Representative::Int64,
                 shape: Shape::Many,
@@ -570,9 +570,9 @@ pub(super) fn condition_cases(planner: &Planner<'_>) -> Vec<Case> {
     let hosted = host_in(select, Representative::Int64);
     let boolean = column_of(Representative::Boolean);
     let integer = column_of(Representative::Int64);
-    let tests = || Value::List(vec![field(&boolean)]);
+    let tests = || Value::List(vec![column(&boolean)]);
     let when = |id: &str| call(id, vec![("predicates", tests())]);
-    let value = |id: &str| call(id, vec![("statement", field(&integer))]);
+    let value = |id: &str| call(id, vec![("statement", column(&integer))]);
     let long = checked_expression(
         Root::Call(when("polars.when")),
         vec![
@@ -804,7 +804,9 @@ pub(super) fn parameter_cases(planner: &mut Planner<'_>, coverage: &mut Coverage
             Applies::Function | Applies::Condition => {
                 let hosted = host_in(Context::step(Outer::Select), Representative::Int64);
                 let root = match id {
-                    "polars.col" => column_root(column_of(Representative::Int64)).expect("a field"),
+                    "polars.col" => {
+                        column_root(column_of(Representative::Int64)).expect("a column")
+                    }
                     "polars.lit" => literal_root(Value::Integer(12)),
                     _ => {
                         let Some(context) = first_root_context(planner.grid, number) else {

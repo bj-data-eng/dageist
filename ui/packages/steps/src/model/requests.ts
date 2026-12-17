@@ -23,7 +23,7 @@ export function expressionArgument(expression: ExpressionRequest): ValueRequest 
 }
 
 /** Returns the expression that reads the column `name`, as an argument. */
-export function fieldArgument(name: string): ValueRequest {
+export function columnArgument(name: string): ValueRequest {
   return expressionArgument({ kind: 'column', name });
 }
 

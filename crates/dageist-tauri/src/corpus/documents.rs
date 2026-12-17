@@ -6,7 +6,7 @@ use dageist_catalog::Shape as ParameterShape;
 use dageist_catalog::allowed::{Context, Nested, Outer, Position, Representative};
 use dageist_editor::allowed::InsertionPoint;
 use dageist_editor::document::{Document, Step};
-use dageist_editor::document::{checked_call, column_root, field_expression};
+use dageist_editor::document::{checked_call, column_expression, column_root};
 use dageist_engine_contract::RequestContext;
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{Call, Expression, Location, Root, Segment, StepId, Value};
@@ -35,8 +35,8 @@ pub(super) fn call(id: &str, given: Vec<(&str, Value)>) -> Call {
 }
 
 /// The expression that reads the column `name`, as an argument.
-pub(super) fn field(name: &str) -> Value {
-    Value::Expression(field_expression(name).expect("a field"))
+pub(super) fn column(name: &str) -> Value {
+    Value::Expression(column_expression(name).expect("a column"))
 }
 
 /// An expression still to be picked, as an argument.
@@ -63,7 +63,7 @@ pub(super) fn the_step(id: &str) -> Location {
 
 /// What the corpus reads a column of `class` by in `outer`: a join's right keys read the other
 /// table.
-pub(super) fn field_name(outer: Outer, class: Representative) -> String {
+pub(super) fn column_name(outer: Outer, class: Representative) -> String {
     if outer == Outer::JoinRight {
         right_column_of(class)
     } else {
@@ -76,7 +76,7 @@ pub(super) fn field_name(outer: Outer, class: Representative) -> String {
 pub(super) fn host(outer: Outer, values: Representative) -> Hosted {
     let string = column_of(Representative::String);
     let integer = column_of(Representative::Int64);
-    let one = |name: &str| Value::List(vec![field(name)]);
+    let one = |name: &str| Value::List(vec![column(name)]);
     match outer {
         Outer::Select => hosted_in_list("LazyFrame.select", "exprs", vec![]),
         Outer::Filter => hosted_in_list("LazyFrame.filter", "predicates", vec![]),
@@ -247,7 +247,7 @@ pub(super) fn host_in(context: Context, values: Representative) -> Hosted {
 #[derive(Debug, Clone, PartialEq)]
 pub(super) enum RootPlan {
     /// A column of the table in `outer`.
-    Field(Outer, Representative),
+    Column(Outer, Representative),
     /// A function that begins an expression, by its entry.
     Function(&'static str),
 }
@@ -258,7 +258,7 @@ fn root_for(outer: Outer, class: Representative) -> RootPlan {
     if outer == Outer::PivotAggregate {
         RootPlan::Function("polars.element")
     } else {
-        RootPlan::Field(outer, class)
+        RootPlan::Column(outer, class)
     }
 }
 
@@ -271,10 +271,10 @@ pub(super) fn root_of(outer: Outer, class: Representative) -> RootPlan {
 /// must be given.
 pub(super) fn with_root(document: &Document, at: &Location, root: &RootPlan) -> Document {
     match root {
-        RootPlan::Field(outer, class) => document
+        RootPlan::Column(outer, class) => document
             .set_root(
                 at,
-                column_root(field_name(*outer, *class)).expect("a field"),
+                column_root(column_name(*outer, *class)).expect("a column"),
             )
             .unwrap_or_else(|error| panic!("a field does not start the expression: {error}")),
         RootPlan::Function(id) => {
@@ -417,9 +417,9 @@ pub(super) fn filled(document: &Document) -> Document {
                 } else {
                     Representative::Int64
                 };
-                RootPlan::Field(context.outer(), class)
+                RootPlan::Column(context.outer(), class)
             }
-            None => RootPlan::Field(Outer::Select, Representative::Int64),
+            None => RootPlan::Column(Outer::Select, Representative::Int64),
         };
         document = with_root(&document, &expression, &root);
     }

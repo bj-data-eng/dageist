@@ -7,7 +7,7 @@ use dageist_engine_contract::{
 use serde_json::{Value, json};
 
 use crate::support::{
-    RequestContext, call, document, engine_context, expression_from, field, schema, step,
+    RequestContext, call, column_argument, document, engine_context, expression_from, schema, step,
 };
 
 fn columns(names: &[&str]) -> Value {
@@ -119,13 +119,13 @@ fn the_walk_reads_the_share_of_a_frames_quantile_for_the_columns_polars_computes
             .is_some()
     );
     // The column itself is the rows, where one value is wanted.
-    assert!(walked(&quantile(field("a"))).refusal().is_some());
+    assert!(walked(&quantile(column_argument("a"))).refusal().is_some());
     // Where no column is one Polars computes a quantile of, the share is read for none.
     let strings = schema([("s", Dtype::String), ("b", Dtype::Boolean)]);
     for text in [
         quantile(share(json!({ "string": "x" }))),
         quantile(share(json!({ "float": 7.5 }))),
-        quantile(field("s")),
+        quantile(column_argument("s")),
     ] {
         assert!(walked_over(&text, &strings).refusal().is_none(), "{text}");
     }
@@ -154,12 +154,16 @@ fn the_walk_judges_the_count_and_the_fill_of_a_shift_for_each_column() {
             .is_none()
     );
     // The fill is one value, which a column is not.
-    let walk = shifted(json!({ "fill_value": field("a") }));
+    let walk = shifted(json!({ "fill_value": column_argument("a") }));
     let refusal = walk.refusal().expect("a column fill is refused");
     assert_eq!(refusal.location().to_string(), "step \"s\"");
     assert!(matches!(refusal.refusal().source(), RefusalSource::Rule(_)));
     // The count is one value too.
-    assert!(shifted(json!({ "n": field("a") })).refusal().is_some());
+    assert!(
+        shifted(json!({ "n": column_argument("a") }))
+            .refusal()
+            .is_some()
+    );
 }
 
 /// A literal of `value`, given the dtype `word` where it is one.
@@ -436,8 +440,12 @@ fn a_unique_is_refused_a_list_of_no_key_and_nothing_else() {
         refusal.refusal().source(),
         RefusalSource::Rule(rule) if rule.name() == "unique-keys-are-not-empty"
     ));
-    assert!(keyed(json!([field("a")])).refusal().is_none());
-    assert!(keyed(json!([field("a"), field("s")])).refusal().is_none());
+    assert!(keyed(json!([column_argument("a")])).refusal().is_none());
+    assert!(
+        keyed(json!([column_argument("a"), column_argument("s")]))
+            .refusal()
+            .is_none()
+    );
     // Every column, and every word of `keep` and the order, need no list.
     for given in [
         json!({}),
@@ -486,7 +494,7 @@ fn a_unique_is_refused_a_key_that_is_a_number_or_a_boolean_written_alone() {
             .refusal()
             .is_none()
     );
-    assert!(keyed(field("a")).refusal().is_none());
+    assert!(keyed(column_argument("a")).refusal().is_none());
 }
 
 #[test]
@@ -1256,7 +1264,7 @@ fn a_gather_is_refused_indices_that_are_no_integer() {
         )
     };
     for integer in ["i8", "i64", "u32"] {
-        assert_eq!(gather(field(integer)), None, "{integer}");
+        assert_eq!(gather(column_argument(integer)), None, "{integer}");
     }
     assert_eq!(gather(crate::support::integer_literal(1)), None);
     assert_eq!(
@@ -1265,7 +1273,7 @@ fn a_gather_is_refused_indices_that_are_no_integer() {
     );
     for other in ["fl", "t", "b", "d", "l"] {
         assert_eq!(
-            gather(field(other)),
+            gather(column_argument(other)),
             Some((
                 "gather-indices-are-whole-numbers".to_owned(),
                 "step \"s\", indices".to_owned()

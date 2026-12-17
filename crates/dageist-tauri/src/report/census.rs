@@ -23,7 +23,7 @@
 //! `kind_word`, `value_type_word`, `shape_word`, `held_literal_word`, `literal_word`, `before_word` and
 //! `slot_json`.
 
-use dageist_editor::document::{checked_call, field_expression};
+use dageist_editor::document::{checked_call, column_expression};
 use std::collections::BTreeSet;
 
 use dageist_catalog::allowed::{ListElement, Representative, Shape, list_literal_dtype};
@@ -367,9 +367,9 @@ const fn held_literal_word(value: &Held) -> Option<&'static str> {
 }
 
 fn held_values() -> Vec<Held> {
-    let field = field_expression("a").expect("a field");
+    let column = column_expression("a").expect("a column");
     every_variant!(Held;
-        Expression => [Held::Expression(field)],
+        Expression => [Held::Expression(column)],
         Columns => [Held::Columns(Vec::new())],
         Field => [Held::Field(String::new())],
         Integer => [Held::Integer(0)],
@@ -784,11 +784,11 @@ fn settings() -> Vec<Setting> {
         Float => [Setting::Float(1.5)],
         String => [Setting::String(String::new())],
         Word => [Setting::Word(String::new())],
-        Field => [Setting::Field(String::new())],
+        Column => [Setting::Column(String::new())],
         Element => [Setting::Element("first")],
         Comparison => [Setting::Comparison {
             entry: "Expr.eq",
-            field: Box::new(Setting::ToGive),
+            column: Box::new(Setting::ToGive),
             other: Box::new(Setting::ToGive),
         }],
         List => [Setting::List(Vec::new())],

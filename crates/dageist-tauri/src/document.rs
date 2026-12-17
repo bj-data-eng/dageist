@@ -24,7 +24,7 @@ use dageist_editor::allowed::{InsertionPoint, Literal};
 use dageist_editor::catalog::StepFrame;
 use dageist_editor::document::RunError;
 use dageist_editor::document::{
-    Document, EditError, EditProblem, Thing, ValueKind, Wanted, column_root, field_expression,
+    Document, EditError, EditProblem, Thing, ValueKind, Wanted, column_expression, column_root,
     literal_expression,
 };
 use dageist_engine_contract::polars::QuestionContext;
@@ -273,7 +273,7 @@ impl ExpressionRequest {
     fn expression(&self) -> Result<Expression, ErrorView> {
         match self {
             Self::Hole => Ok(Expression::hole()),
-            Self::Column { name } => field_expression(name.as_str()),
+            Self::Column { name } => column_expression(name.as_str()),
             Self::Input { name } => Ok(Expression::input(name.as_str())),
             Self::Literal { literal } => literal_expression(&literal.literal()),
         }

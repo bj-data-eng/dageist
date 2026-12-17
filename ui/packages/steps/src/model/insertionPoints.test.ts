@@ -145,7 +145,7 @@ describe('how an entry is picked', () => {
   });
 
   it('is from `fields` for `col` and from `values` for `lit`', () => {
-    expect(routeOf(entryOf('polars.col'))).toEqual({ route: 'group', group: 'fields' });
+    expect(routeOf(entryOf('polars.col'))).toEqual({ route: 'group', group: 'columns' });
     expect(routeOf(entryOf('polars.lit'))).toEqual({ route: 'group', group: 'values' });
   });
 

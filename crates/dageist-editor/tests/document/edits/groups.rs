@@ -6,7 +6,7 @@ use dageist_engine_contract::{Segment, TimeZonePolicy, Value as Argument};
 use serde_json::{Value, json};
 
 use super::{assert_steps, hole, inside, json_of, parameter, read, refused, select, step_at};
-use crate::support::{call, expression_from, field, grouping, many, named};
+use crate::support::{call, column_argument, expression_from, grouping, many, named};
 
 fn columns() -> Vec<String> {
     vec!["k".to_owned(), "x".to_owned()]
@@ -45,7 +45,7 @@ fn a_new_group_by_is_added_with_a_key_still_to_be_picked_and_the_call_that_finis
 fn an_option_of_a_call_after_group_by_is_set_at_the_position_of_that_call() {
     let document = read(vec![grouping(
         "g",
-        json!({ "by": many(vec![field("k")]) }),
+        json!({ "by": many(vec![column_argument("k")]) }),
         vec![call("LazyGroupBy.first", json!({}))],
     )]);
     let location = inside(0, "g", vec![Segment::Method(0), parameter("ignore_nulls")]);
@@ -56,7 +56,7 @@ fn an_option_of_a_call_after_group_by_is_set_at_the_position_of_that_call() {
         &edited,
         vec![grouping(
             "g",
-            json!({ "by": many(vec![field("k")]) }),
+            json!({ "by": many(vec![column_argument("k")]) }),
             vec![call(
                 "LazyGroupBy.first",
                 json!({ "ignore_nulls": { "boolean": true } }),
@@ -73,12 +73,12 @@ fn an_option_of_a_call_after_group_by_is_set_at_the_position_of_that_call() {
 fn having(name: &str) -> Value {
     call(
         "LazyGroupBy.having",
-        json!({ "predicates": many(vec![field(name)]) }),
+        json!({ "predicates": many(vec![column_argument(name)]) }),
     )
 }
 
 fn by_k() -> Value {
-    json!({ "by": many(vec![field("k")]) })
+    json!({ "by": many(vec![column_argument("k")]) })
 }
 
 #[test]

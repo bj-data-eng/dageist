@@ -548,7 +548,7 @@ fn candidate_of(request: &CandidateRequest) -> Result<Candidate, String> {
             .ok_or_else(|| format!("the tables cover no class of the dtype {name}"))
     };
     Ok(match request {
-        CandidateRequest::Column { dtype } => Candidate::Field(class(dtype)?),
+        CandidateRequest::Column { dtype } => Candidate::Column(class(dtype)?),
         CandidateRequest::Input { dtype, list } => Candidate::Input {
             dtype: class(dtype)?,
             shape: if *list { Shape::Counted } else { Shape::One },

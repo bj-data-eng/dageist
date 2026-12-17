@@ -5,7 +5,7 @@
 //! engine-fuzz grids hold the same calls to Polars cell by cell.
 
 use crate::support::{
-    RequestContext, call, col_then, document, engine_context, expression_from, field,
+    RequestContext, call, col_then, column_argument, document, engine_context, expression_from,
     integer_literal, many, schema, step,
 };
 use dageist_catalog::allowed::{Count, Representative, Shape};
@@ -101,7 +101,7 @@ fn first_and_more(expressions: Vec<Value>) -> Value {
 fn gathering(function: &str, columns: &[&str]) -> Walk {
     selecting(
         function,
-        first_and_more(columns.iter().map(|name| field(name)).collect()),
+        first_and_more(columns.iter().map(|name| column_argument(name)).collect()),
     )
 }
 
@@ -169,7 +169,10 @@ fn the_indices_where_a_condition_holds_are_a_count_of_the_index_dtype() {
     // Python Polars 2.2.0: `pl.arg_where(f)` is the indices of the true rows, `UInt32`, and as few
     // as the rows the condition is; the condition `f.head(2)` is two values, so they are two at
     // most, and a condition of one value (here `a.sum() > 1`) at most one.
-    let walk = selecting("polars.arg_where", json!({ "condition": field("f") }));
+    let walk = selecting(
+        "polars.arg_where",
+        json!({ "condition": column_argument("f") }),
+    );
     assert_eq!(walk.refusal(), None);
     assert_eq!(
         after_of(&walk),
@@ -406,7 +409,7 @@ fn a_template_is_read_where_the_call_is_built() {
             "polars.format",
             json!({
                 "f_string": { "string": template },
-                "args": many(columns.iter().map(|name| field(name)).collect()),
+                "args": many(columns.iter().map(|name| column_argument(name)).collect()),
             }),
         )
     };
@@ -458,7 +461,7 @@ fn the_functions_name_their_column_as_python_does() {
                 "polars.format",
                 json!({
                     "f_string": { "string": template },
-                    "args": many(columns.iter().map(|name| field(name)).collect()),
+                    "args": many(columns.iter().map(|name| column_argument(name)).collect()),
                 }),
             ),
             vec![],
@@ -480,7 +483,10 @@ fn the_functions_name_their_column_as_python_does() {
         ),
         (
             "the condition",
-            root("polars.arg_where", json!({ "condition": field("f") })),
+            root(
+                "polars.arg_where",
+                json!({ "condition": column_argument("f") }),
+            ),
             "f",
             sum(),
         ),
@@ -488,7 +494,7 @@ fn the_functions_name_their_column_as_python_does() {
             "the first of a list",
             root(
                 "polars.concat_list",
-                first_and_more(vec![field("a"), field("x")]),
+                first_and_more(vec![column_argument("a"), column_argument("x")]),
             ),
             "a",
             vec![],
@@ -497,7 +503,7 @@ fn the_functions_name_their_column_as_python_does() {
             "the first of an array",
             root(
                 "polars.concat_arr",
-                first_and_more(vec![field("a"), field("a")]),
+                first_and_more(vec![column_argument("a"), column_argument("a")]),
             ),
             "a",
             vec![],
@@ -506,7 +512,7 @@ fn the_functions_name_their_column_as_python_does() {
             "the first of the keys",
             root(
                 "polars.arg_sort_by",
-                first_and_more(vec![field("a"), field("x")]),
+                first_and_more(vec![column_argument("a"), column_argument("x")]),
             ),
             "a",
             vec![],
@@ -540,7 +546,7 @@ fn a_window_refuses_the_ranking_of_its_rows_by_one_value_a_method_took_of_one_va
     };
     let whole_group = || col_then("a", vec![sum()]);
     let windowed = |key: Value, strategy: Option<&str>, then: Vec<Value>| {
-        let mut over = json!({ "partition_by": many(vec![field("b")]) });
+        let mut over = json!({ "partition_by": many(vec![column_argument("b")]) });
         if let Some(word) = strategy {
             over["mapping_strategy"] = json!({ "choice": word });
         }
@@ -564,7 +570,7 @@ fn a_window_refuses_the_ranking_of_its_rows_by_one_value_a_method_took_of_one_va
     // Beside another key, and as the key of the order of another call.
     let beside = selecting(
         "polars.arg_sort_by",
-        first_and_more(vec![field("a"), taken()]),
+        first_and_more(vec![column_argument("a"), taken()]),
     );
     assert_eq!(beside.refusal(), None);
     assert_eq!(refused_by(&windowed(whole_group(), None, vec![])), None);
@@ -591,7 +597,7 @@ fn a_window_refuses_the_sort_of_its_rows_by_one_value_a_method_took_of_one_value
         )
     };
     let windowed = |keys: Value, strategy: Option<&str>| {
-        let mut over = json!({ "partition_by": many(vec![field("b")]) });
+        let mut over = json!({ "partition_by": many(vec![column_argument("b")]) });
         if let Some(word) = strategy {
             over["mapping_strategy"] = json!({ "choice": word });
         }
@@ -604,8 +610,8 @@ fn a_window_refuses_the_sort_of_its_rows_by_one_value_a_method_took_of_one_value
     for strategy in [None, Some("join"), Some("explode")] {
         for keys in [
             json!({ "by": many(vec![taken()]) }),
-            json!({ "by": many(vec![field("a")]), "more_by": many(vec![taken()]) }),
-            json!({ "by": many(vec![taken()]), "more_by": many(vec![field("a")]) }),
+            json!({ "by": many(vec![column_argument("a")]), "more_by": many(vec![taken()]) }),
+            json!({ "by": many(vec![taken()]), "more_by": many(vec![column_argument("a")]) }),
         ] {
             let walk = windowed(keys, strategy);
             assert_eq!(
@@ -624,7 +630,10 @@ fn a_window_refuses_the_sort_of_its_rows_by_one_value_a_method_took_of_one_value
         );
     }
     assert_eq!(
-        refused_by(&windowed(json!({ "by": many(vec![field("a")]) }), None)),
+        refused_by(&windowed(
+            json!({ "by": many(vec![column_argument("a")]) }),
+            None
+        )),
         None
     );
 }

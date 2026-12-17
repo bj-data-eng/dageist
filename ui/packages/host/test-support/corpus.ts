@@ -8,7 +8,7 @@
 
 import type { DocumentView, InputView, RunView } from '../src/contract';
 import type { Decode } from '../src/decode';
-import { ROOT, readField, readList, readRecord, readString } from '../src/decode';
+import { ROOT, readProperty, readList, readRecord, readString } from '../src/decode';
 import { readDocument } from '../src/decode-document';
 import { readInput } from '../src/decode-node';
 import { readRun } from '../src/decode-run';
@@ -33,15 +33,15 @@ export interface CorpusPart {
 const readCorpusDocument: Decode<CorpusDocument> = readRecord(
   ['name', 'document', 'run'],
   (fields, path) => ({
-    name: readField(fields, path, 'name', readString),
-    document: readField(fields, path, 'document', readDocument),
-    run: readField(fields, path, 'run', readRun),
+    name: readProperty(fields, path, 'name', readString),
+    document: readProperty(fields, path, 'document', readDocument),
+    run: readProperty(fields, path, 'run', readRun),
   }),
 );
 
 const readPart: Decode<CorpusPart> = readRecord(['inputs', 'documents'], (fields, path) => ({
-  inputs: readField(fields, path, 'inputs', readList(readInput)),
-  documents: readField(fields, path, 'documents', readList(readCorpusDocument)),
+  inputs: readProperty(fields, path, 'inputs', readList(readInput)),
+  documents: readProperty(fields, path, 'documents', readList(readCorpusDocument)),
 }));
 
 /**

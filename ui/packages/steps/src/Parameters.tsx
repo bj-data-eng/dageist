@@ -21,7 +21,7 @@ import type {
   CallView,
   ChoiceView,
   EntryView,
-  FieldView,
+  NamedDtypeView,
   KindView,
   LiteralView,
   NoneView,
@@ -53,7 +53,7 @@ import { useDrafts, draftKey } from './drafts';
 import { useStepAt, useStepEdits } from './editor';
 import type { Sent } from './editSession';
 import {
-  DraggableField,
+  DraggableColumn,
   DraggableRow,
   DraggableRowsContext,
   DraggableThing,
@@ -63,8 +63,8 @@ import {
 import { useCatalogue, useNode } from './EngineProvider';
 import { ValueSlot } from './Values';
 import { readingRows } from './engineLists';
-import { anyField, counted, fieldOffers, matches, offer, titled } from './offers';
-import { useFieldHint } from './origins';
+import { anyColumn, counted, columnOffers, matches, offer, titled } from './offers';
+import { useColumnHint } from './origins';
 import { useListState, usePositions } from './positions';
 import { usePreparedStep } from './engine';
 import type { LiteralType } from './model/controls';
@@ -146,7 +146,7 @@ export interface Surroundings {
         readonly entry: string;
         readonly insertionPoint: InsertionPointView | null;
         /** The fields of the struct the method follows, where the engine knows them. */
-        readonly fields: readonly FieldView[] | null;
+        readonly fields: readonly NamedDtypeView[] | null;
       }
     | undefined;
 }
@@ -240,7 +240,7 @@ export function FieldDrawing({
   value,
   onChange,
 }: DrawingProps<string | null> & {
-  readonly fields: readonly FieldView[] | null;
+  readonly fields: readonly NamedDtypeView[] | null;
 }): React.JSX.Element {
   const known = fields ?? [];
   return (
@@ -328,13 +328,13 @@ export function ColumnDrawing({
 }: DrawingProps<string | null> & {
   readonly frame: Frame;
 }): React.JSX.Element {
-  const fieldHint = useFieldHint();
+  const columnHint = useColumnHint();
   const column = value === null ? null : findColumn(frame, value);
   const fields = (typed: string): OfferGroup => {
-    return counted('Columns', fieldOffers(frame, typed, anyField(onChange)));
+    return counted('Columns', columnOffers(frame, typed, anyColumn(onChange)));
   };
   return (
-    <Hint lines={fieldHint(column)} code={false}>
+    <Hint lines={columnHint(column)} code={false}>
       <Slot
         label={value === null || value === '' ? 'column' : value}
         tone={value === null || value === '' ? 'value' : 'column'}
@@ -399,11 +399,11 @@ function ColumnsDrawing({
   // What is typed into the list narrows the rows it shows, which a drop among them is counted in.
   const [narrowed, setNarrowed] = useState('');
   // The rows stand as they did when the list opened, however they are ticked while it is open.
-  const fields = frame.map((column) => column.name);
+  const columnNames = frame.map((column) => column.name);
   const [kept, setKept] = useState<Layout | null>(null);
-  const layout = kept ?? openingLayout(fields, names);
+  const layout = kept ?? openingLayout(columnNames, names);
   const rowsFor = (typed: string): readonly string[] =>
-    shownRows(layout, fields, names, (name) => matches(typed, name));
+    shownRows(layout, columnNames, names, (name) => matches(typed, name));
   return (
     <Ordered
       list={list}
@@ -432,14 +432,14 @@ function ColumnsDrawing({
       <DraggableRowsContext.Provider value={draggableRows(layout, names)}>
         <ManySlot
           entries={entries}
-          entryWrap={DraggableField}
+          entryWrap={DraggableColumn}
           empty={empty}
           describedAs={describedAs}
           placeholder="Search the columns"
           wide={wide}
           openNow={useIsFresh(openId)}
           onOpenChange={(open) => {
-            setKept(open ? openingLayout(fields, names) : null);
+            setKept(open ? openingLayout(columnNames, names) : null);
             if (!open) setNarrowed('');
           }}
           onType={setNarrowed}
@@ -447,7 +447,7 @@ function ColumnsDrawing({
             {
               ...counted(
                 'Columns',
-                fieldOffers(frame, typed, {
+                columnOffers(frame, typed, {
                   reasonFor,
                   chosen: names,
                   rows: rowsFor(typed),

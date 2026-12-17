@@ -33,9 +33,9 @@ use dageist_engine_contract::DocumentDtype;
 use super::wire::*;
 use crate::scenarios::*;
 
-pub(crate) fn multipart_walk_field() -> Field {
-    let mut name = "x".repeat(multipart_walk_field_prefix_len());
-    name.push_str(MULTIPART_WALK_FIELD_TAIL);
+pub(crate) fn multipart_walk_column() -> Field {
+    let mut name = "x".repeat(multipart_walk_column_prefix_len());
+    name.push_str(MULTIPART_WALK_COLUMN_TAIL);
     Field::new(name, Dtype::Int64)
 }
 
@@ -302,7 +302,7 @@ pub(crate) fn serve_document_plan_fixture(
     assert_eq!(value.dtype(), &Dtype::Int64);
     assert!(matches!(value.value(), ScalarValue::Integer(2)));
 
-    let schema = Schema::try_from_fields(vec![Field::new("a", Dtype::Int64)]).unwrap();
+    let schema = Schema::try_from_columns(vec![Field::new("a", Dtype::Int64)]).unwrap();
     let wire_schema = WireSchema::from_model(&schema).unwrap();
     let mut observed = Vec::new();
     let grant = WireHandle::new(epoch, NonZeroU64::new(2).unwrap(), HandleKind::Frame);
@@ -537,7 +537,7 @@ pub(crate) fn serve_document_child_fixture(
     assert_eq!(document.steps.as_slice(), std::slice::from_ref(&step));
     assert!(matches!(document.inputs.0.as_slice(),
         [WireInput::Table { name, node, frame }] if name == "lookup" && node == "Lookup" && *frame == lookup));
-    let source_schema = Schema::try_from_fields(vec![Field::new("amount", Dtype::Int64)]).unwrap();
+    let source_schema = Schema::try_from_columns(vec![Field::new("amount", Dtype::Int64)]).unwrap();
     let source_schema = WireSchema::from_model(&source_schema).unwrap();
     send_control(
         output,
@@ -585,7 +585,7 @@ pub(crate) fn serve_document_child_fixture(
     assert_eq!(schema.parent_document, Some(parent));
     assert!(schema.remaining_ms <= plan.remaining_ms);
     assert!(matches!(schema.operation, WireOperation::Schema { frame } if frame == lookup));
-    let lookup_schema = Schema::try_from_fields(vec![Field::new("code", Dtype::String)]).unwrap();
+    let lookup_schema = Schema::try_from_columns(vec![Field::new("code", Dtype::String)]).unwrap();
     send_control(
         output,
         epoch,
@@ -730,7 +730,7 @@ pub(crate) fn serve_held_document_cancellation(
     let step = WireStepId::from_model(&StepId::new("head").unwrap());
     assert_eq!(plan.mode, WireDocumentMode::Plan { source });
     assert_eq!(plan.steps.as_slice(), std::slice::from_ref(&step));
-    let schema = Schema::try_from_fields(vec![Field::new("amount", Dtype::Int64)]).unwrap();
+    let schema = Schema::try_from_columns(vec![Field::new("amount", Dtype::Int64)]).unwrap();
     send_control(
         output,
         epoch,
@@ -778,7 +778,7 @@ pub(crate) fn serve_multipart_walk_fixture(
     assert!(plan.inputs.0.is_empty());
     let parent = RequestId::new(2).unwrap();
     let stream = StreamId::new(71).unwrap();
-    let schema = Schema::try_from_fields(vec![multipart_walk_field()]).unwrap();
+    let schema = Schema::try_from_columns(vec![multipart_walk_column()]).unwrap();
     let walk = WireControl::new(
         epoch,
         Some(parent),
@@ -791,7 +791,7 @@ pub(crate) fn serve_multipart_walk_fixture(
     )
     .unwrap();
     let pending = write_multipart_prefix(output, &walk, stream, TransferRole::Walk { ordinal: 0 });
-    let tail = MULTIPART_WALK_FIELD_TAIL.as_bytes();
+    let tail = MULTIPART_WALK_COLUMN_TAIL.as_bytes();
     assert!(
         WireChunk::decode(&pending)
             .unwrap()
@@ -938,8 +938,8 @@ pub(crate) fn serve_multipart_terminal_fixture(
     let terminal_stream = StreamId::new(parent.get()).unwrap();
     assert_ne!(walk_stream, terminal_stream);
     let narrow = amount_schema();
-    let wide =
-        Schema::try_from_fields(vec![multipart_walk_field(), narrow.fields()[0].clone()]).unwrap();
+    let wide = Schema::try_from_columns(vec![multipart_walk_column(), narrow.columns()[0].clone()])
+        .unwrap();
     let calls = multipart_terminal_plan_calls();
 
     for (index, step) in steps.iter().enumerate() {
@@ -1106,7 +1106,7 @@ pub(crate) fn serve_multipart_decide_fixture(
     let wire_step = WireStepId::from_model(&step);
     assert_eq!(plan.steps.as_slice(), std::slice::from_ref(&wire_step));
     let name = multipart_selected_column();
-    let wide = Schema::try_from_fields(vec![Field::new(name.clone(), Dtype::Int64)]).unwrap();
+    let wide = Schema::try_from_columns(vec![Field::new(name.clone(), Dtype::Int64)]).unwrap();
     let wide = WireSchema::from_model(&wide).unwrap();
     let walk = WireControl::new(
         epoch,
@@ -1214,7 +1214,7 @@ pub(crate) fn serve_multipart_decide_fixture(
         "the exact authored call and all UTF-8 selection bytes arrive"
     );
 
-    let narrow = Schema::try_from_fields(vec![Field::new("kept", Dtype::Int64)]).unwrap();
+    let narrow = Schema::try_from_columns(vec![Field::new("kept", Dtype::Int64)]).unwrap();
     let narrow = WireSchema::from_model(&narrow).unwrap();
     let output_handle = WireHandle::new(epoch, NonZeroU64::new(2).unwrap(), HandleKind::Frame);
     let report = WireDocumentExecution::Report {
@@ -1317,7 +1317,7 @@ pub(crate) fn serve_multipart_lookup_fixture(
     assert_eq!(request.parent_document, Some(turn));
     assert!(request.remaining_ms > 0 && request.remaining_ms <= open.remaining_ms);
     assert!(matches!(request.operation, WireOperation::Schema { frame } if frame == lookup));
-    let wide = Schema::try_from_fields(vec![multipart_walk_field()]).unwrap();
+    let wide = Schema::try_from_columns(vec![multipart_walk_column()]).unwrap();
     let reply = WireControl::new(
         epoch,
         Some(child),
@@ -1335,7 +1335,7 @@ pub(crate) fn serve_multipart_lookup_fixture(
         stream,
         TransferRole::ChildReply { parent: turn },
     );
-    let tail = MULTIPART_WALK_FIELD_TAIL.as_bytes();
+    let tail = MULTIPART_WALK_COLUMN_TAIL.as_bytes();
     assert!(
         WireChunk::decode(&final_frame)
             .unwrap()

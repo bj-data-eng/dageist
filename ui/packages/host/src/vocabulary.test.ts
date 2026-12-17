@@ -246,9 +246,9 @@ function settingOfKind(kind: string): unknown {
     float: { kind: 'float', value: 1.5, shown: '1.5' },
     string: { kind: 'string', value: 'text', shown: 'text' },
     word: { kind: 'word', value: 'word' },
-    field: { kind: 'field', column: 'column' },
+    column: { kind: 'column', column: 'column' },
     element: { kind: 'element', method: 'first' },
-    comparison: { kind: 'comparison', entry: 'Expr.eq', field: none, other: none },
+    comparison: { kind: 'comparison', entry: 'Expr.eq', column: none, other: none },
     list: { kind: 'list', items: [none] },
     pairs: { kind: 'pairs', entries: [{ key: none, value: none }] },
   };

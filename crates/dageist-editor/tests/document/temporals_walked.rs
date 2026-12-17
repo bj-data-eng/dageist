@@ -3,7 +3,7 @@
 //! gives. The expected dtypes are what Python Polars documents, and the reasons are Polars'.
 
 use crate::support::{
-    RequestContext, call, col_then, document, engine_context, expression_from, field,
+    RequestContext, call, col_then, column_argument, document, engine_context, expression_from,
     fixture_engine, integer_literal, many, schema, step,
 };
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
@@ -72,7 +72,7 @@ fn select_after(dtype: Representative, shape: Shape) -> Option<InsertionPoint> {
 #[test]
 fn what_a_function_is_given_as_a_string_is_refused_where_and_at_the_stage_polars_refuses_it() {
     // `duration` takes numbers: Polars refuses the string at schema resolution.
-    let walk = walk_of("polars.duration", json!({ "days": field("b") }));
+    let walk = walk_of("polars.duration", json!({ "days": column_argument("b") }));
     let refusal = walk.refusal().expect("text is no number of days");
     assert_eq!(
         refusal.refusal().source(),
@@ -86,13 +86,13 @@ fn what_a_function_is_given_as_a_string_is_refused_where_and_at_the_stage_polars
         "{}",
         refusal.refusal().reason()
     );
-    let number = walk_of("polars.duration", json!({ "days": field("a") }));
+    let number = walk_of("polars.duration", json!({ "days": column_argument("a") }));
     assert_eq!(number.refusal(), None);
     assert_eq!(selected(&number).ending(), Some(&Ending::Allowed));
     // `from_epoch` of a string multiplies it for seconds, which Polars refuses when it works out
     // the schema, and casts it to a date for days, which it refuses only at execution.
     for (unit, stage) in [(None, Stage::Schema), (Some("d"), Stage::Rows)] {
-        let mut arguments = json!({ "column": field("b") });
+        let mut arguments = json!({ "column": column_argument("b") });
         if let Some(unit) = unit {
             arguments["time_unit"] = json!({ "choice": unit });
         }
@@ -104,7 +104,10 @@ fn what_a_function_is_given_as_a_string_is_refused_where_and_at_the_stage_polars
             "{unit:?}"
         );
     }
-    let epoch = walk_of("polars.from_epoch", json!({ "column": field("a") }));
+    let epoch = walk_of(
+        "polars.from_epoch",
+        json!({ "column": column_argument("a") }),
+    );
     assert_eq!(epoch.refusal(), None);
 }
 
@@ -123,7 +126,10 @@ fn what_a_function_gives_is_one_value_of_one_value_parts_and_a_value_for_each_ro
         select_after(Representative::Date, Shape::One)
     );
     assert_eq!(
-        gives(&literal("polars.date", json!({ "day": field("a") }))),
+        gives(&literal(
+            "polars.date",
+            json!({ "day": column_argument("a") })
+        )),
         select_after(Representative::Date, Shape::Many)
     );
     assert_eq!(
@@ -131,7 +137,10 @@ fn what_a_function_gives_is_one_value_of_one_value_parts_and_a_value_for_each_ro
         select_after(Representative::Datetime, Shape::One)
     );
     assert_eq!(
-        gives(&walk_of("polars.time", json!({ "hour": field("a") }))),
+        gives(&walk_of(
+            "polars.time",
+            json!({ "hour": column_argument("a") })
+        )),
         select_after(Representative::Time, Shape::Many)
     );
     assert_eq!(
@@ -164,13 +173,16 @@ fn a_datetime_made_with_a_zone_is_in_it_and_a_count_of_days_is_a_date() {
     );
     let days = walk_of(
         "polars.from_epoch",
-        json!({ "column": field("a"), "time_unit": { "choice": "d" } }),
+        json!({ "column": column_argument("a"), "time_unit": { "choice": "d" } }),
     );
     assert_eq!(
         gives(&days),
         select_after(Representative::Date, Shape::Many)
     );
-    let seconds = walk_of("polars.from_epoch", json!({ "column": field("a") }));
+    let seconds = walk_of(
+        "polars.from_epoch",
+        json!({ "column": column_argument("a") }),
+    );
     assert_eq!(
         gives(&seconds),
         select_after(Representative::Datetime, Shape::Many)
@@ -185,7 +197,7 @@ fn made_by(function: &str, arguments: Value) -> Value {
 /// The walk of `LazyFrame.join(other, left_on=[key], right_on=[rk])`, which a table `other` of
 /// integers `rk` is joined to.
 fn join_walk(key: Value) -> Walk {
-    join_keys_walk(vec![key], vec![field("rk")])
+    join_keys_walk(vec![key], vec![column_argument("rk")])
 }
 
 /// The walk of `LazyFrame.join(other, left_on=left, right_on=right)`.
@@ -234,7 +246,7 @@ fn a_key_of_a_function_given_an_aggregate_alone_is_elementwise_and_beside_a_colu
         "polars.duration",
         json!({
             "days": col_then("a", vec![call("Expr.sum", json!({}))]),
-            "hours": field("k"),
+            "hours": column_argument("k"),
         }),
     ));
     let refusal = beside.refusal().expect("a sum beside a column");
@@ -250,7 +262,7 @@ fn a_boolean_is_a_part_of_a_date_because_true_is_one_and_what_the_rows_hold_is_t
     // row of false is no day is the rows' to say, so the walk does not refuse the dtype.
     for part in ["month", "day"] {
         let mut arguments = json!({ "year": integer_literal(2026), "month": integer_literal(1), "day": integer_literal(1) });
-        arguments[part] = field("f");
+        arguments[part] = column_argument("f");
         for function in ["polars.date", "polars.datetime"] {
             let walk = walk_of(function, arguments.clone());
             assert_eq!(walk.refusal(), None, "{function} {part}");
@@ -265,10 +277,13 @@ fn a_datetime_and_a_duration_are_named_as_their_first_part_for_the_keys_of_a_joi
     let datetime = || {
         made_by(
             "polars.datetime",
-            json!({ "year": field("rk"), "month": integer_literal(1), "day": integer_literal(1) }),
+            json!({ "year": column_argument("rk"), "month": integer_literal(1), "day": integer_literal(1) }),
         )
     };
-    let walk = join_keys_walk(vec![field("a"), field("a")], vec![datetime(), datetime()]);
+    let walk = join_keys_walk(
+        vec![column_argument("a"), column_argument("a")],
+        vec![datetime(), datetime()],
+    );
     let refusal = walk.refusal().expect("the pair of names comes twice");
     assert_eq!(
         refusal.refusal().source(),
@@ -276,8 +291,11 @@ fn a_datetime_and_a_duration_are_named_as_their_first_part_for_the_keys_of_a_joi
     );
     // A `Duration` is named by its weeks, which are the number 0 and so `literal` where none
     // are given, whatever else is.
-    let length = || made_by("polars.duration", json!({ "days": field("rk") }));
-    let walk = join_keys_walk(vec![field("a"), field("a")], vec![length(), length()]);
+    let length = || made_by("polars.duration", json!({ "days": column_argument("rk") }));
+    let walk = join_keys_walk(
+        vec![column_argument("a"), column_argument("a")],
+        vec![length(), length()],
+    );
     let refusal = walk.refusal().expect("the pair of names comes twice");
     assert_eq!(
         refusal.refusal().source(),
@@ -323,7 +341,7 @@ fn a_datetime_or_a_duration_of_numeric_literals_is_no_join_key_because_polars_al
     }
     // A column among the parts, or a zone, leaves the call a call, which has no alias.
     let kept = [
-        ("polars.duration", json!({ "days": field("a") })),
+        ("polars.duration", json!({ "days": column_argument("a") })),
         (
             "polars.datetime",
             json!({
@@ -335,7 +353,7 @@ fn a_datetime_or_a_duration_of_numeric_literals_is_no_join_key_because_polars_al
         ),
         (
             "polars.datetime",
-            json!({ "year": field("a"), "month": integer_literal(3), "day": integer_literal(5) }),
+            json!({ "year": column_argument("a"), "month": integer_literal(3), "day": integer_literal(5) }),
         ),
     ];
     for (function, arguments) in kept {
@@ -350,14 +368,14 @@ fn what_a_function_gives_is_not_said_where_the_dtype_of_an_argument_is_not_known
     // and Polars, which may refuse the argument for its dtype, is not said to give a date.
     let walk = walk_of(
         "polars.date",
-        json!({ "year": integer_literal(2026), "month": integer_literal(1), "day": field("missing") }),
+        json!({ "year": integer_literal(2026), "month": integer_literal(1), "day": column_argument("missing") }),
     );
     assert_eq!(gives(&walk), None);
     assert!(walk.not_known().is_some());
     // Where every argument is known, it is.
     let known = walk_of(
         "polars.date",
-        json!({ "year": integer_literal(2026), "month": integer_literal(1), "day": field("k") }),
+        json!({ "year": integer_literal(2026), "month": integer_literal(1), "day": column_argument("k") }),
     );
     assert_eq!(
         gives(&known),
@@ -431,7 +449,7 @@ fn a_folded_duration_is_no_part_of_a_join_key_either() {
     let key = expression_from(
         call(
             "polars.when",
-            json!({ "predicates": many(vec![field("f")]) }),
+            json!({ "predicates": many(vec![column_argument("f")]) }),
         ),
         vec![
             call("When.then", json!({ "statement": folded() })),
@@ -462,7 +480,10 @@ fn a_duration_of_a_null_is_named_by_its_first_part_as_polars_does_not_fold_it() 
             ) }),
         )
     };
-    let walk = join_keys_walk(vec![field("a"), field("a")], vec![length(), length()]);
+    let walk = join_keys_walk(
+        vec![column_argument("a"), column_argument("a")],
+        vec![length(), length()],
+    );
     let refusal = walk.refusal().expect("the pair of names comes twice");
     assert_eq!(
         refusal.refusal().source(),

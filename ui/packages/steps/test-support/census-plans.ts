@@ -735,12 +735,12 @@ function settingOf(word: string): unknown {
       return { kind: word, value: 'a', shown: 'a' };
     case 'word':
       return { kind: word, value: 'a' };
-    case 'field':
+    case 'column':
       return { kind: word, column: 'a' };
     case 'element':
       return { kind: word, method: 'first' };
     case 'comparison':
-      return { kind: word, entry: 'Expr.eq', field: unset, other: unset };
+      return { kind: word, entry: 'Expr.eq', column: unset, other: unset };
     case 'list':
       return { kind: word, items: [] };
     case 'pairs':

@@ -385,7 +385,7 @@ fn every_operation_pairs_with_its_typed_success_and_preserves_the_tags() {
     let stored = wire_handle("parquet_table");
     let path = json!({"unix":[47,97]});
     let column = json!({"name":"i","dtype":"Int64"});
-    let schema = json!({"fields":[]});
+    let schema = json!({"columns":[]});
     let working = json!({"handle":rows,"estimated_bytes":128});
     let column_meta = json!({"handle":wire_handle("connected_column"), "dtype":WireDtype::from_model(&Dtype::Int64).unwrap()});
     let scalar = Scalar::new(Dtype::Int64, ScalarValue::Integer(42)).unwrap();

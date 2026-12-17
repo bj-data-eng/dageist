@@ -49,7 +49,7 @@ pub fn value_python(value: &Value) -> Option<String> {
 }
 
 /// The name of the column `expression` is, when it is a column alone.
-pub(super) fn field_alone(expression: &Expression) -> Option<&str> {
+pub(super) fn column_alone(expression: &Expression) -> Option<&str> {
     let Root::Call(root) = expression.root() else {
         return None;
     };

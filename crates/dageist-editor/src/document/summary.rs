@@ -11,7 +11,7 @@ use crate::catalog::{SummaryPhrase, Words};
 use dageist_catalog::Comparison;
 
 use super::model::Step;
-use super::wording::{field_alone, value_python};
+use super::wording::{column_alone, value_python};
 use dageist_engine_contract::{Expression, NamedArgument, Root, Value};
 
 /// How many names a list names before it says how many there are instead.
@@ -51,13 +51,13 @@ impl Step {
                             _ => Vec::new(),
                         });
                 let listed = keys(&["exprs"]).into_iter().map(|key| say.key(key));
-                say.fields(&listed.chain(named).collect::<Vec<_>>())
+                say.columns(&listed.chain(named).collect::<Vec<_>>())
             }
             "LazyFrame.filter" | "LazyFrame.remove" => {
                 say.conditions(call.argument("predicates"), call.argument("constraints"))
             }
             "LazyFrame.sort" => say.phrase(SummaryPhrase::SortedBy {
-                fields: &say.fields(
+                columns: &say.columns(
                     &keys(&["by", "more_by"])
                         .into_iter()
                         .map(|key| say.key(key))
@@ -73,7 +73,7 @@ impl Step {
                 };
                 let listed = keys(&["by"]).into_iter().map(|key| say.key(key));
                 say.phrase(SummaryPhrase::GroupedBy {
-                    fields: &say.fields(&listed.chain(named).collect::<Vec<_>>()),
+                    columns: &say.columns(&listed.chain(named).collect::<Vec<_>>()),
                 })
             }
             "LazyFrame.rename" => say.renames(call.argument("mapping")),
@@ -99,18 +99,18 @@ impl Step {
                 if matched.is_empty() {
                     return table;
                 }
-                let fields: Vec<String> = matched.into_iter().map(|key| say.key(key)).collect();
+                let columns: Vec<String> = matched.into_iter().map(|key| say.key(key)).collect();
                 say.phrase(SummaryPhrase::JoinedOn {
                     table: &table,
-                    fields: &say.listed(&fields),
+                    columns: &say.listed(&columns),
                 })
             }
             "LazyFrame.pivot" => {
-                let field = match call.argument("on") {
+                let column = match call.argument("on") {
                     Some(Value::Columns(names)) => say.listed(names),
                     _ => String::new(),
                 };
-                say.phrase(SummaryPhrase::PivotedOn { field: &field })
+                say.phrase(SummaryPhrase::PivotedOn { column: &column })
             }
             // Any other step is said by the first thing it is given that is not a Boolean.
             _ => call
@@ -147,11 +147,11 @@ impl Say<'_> {
 
     /// `names` as a short list, or how many there are when they are too many
     /// to list.
-    fn fields(&self, names: &[String]) -> String {
+    fn columns(&self, names: &[String]) -> String {
         match names.len() {
-            0 => self.phrase(SummaryPhrase::NoFields),
+            0 => self.phrase(SummaryPhrase::NoColumns),
             count if count <= NAMED => self.listed(names),
-            count => self.phrase(SummaryPhrase::Fields { count }),
+            count => self.phrase(SummaryPhrase::Columns { count }),
         }
     }
 
@@ -167,7 +167,7 @@ impl Say<'_> {
             Value::Choice(word) => return word.clone(),
             other => return self.key(other),
         };
-        self.fields(&names)
+        self.columns(&names)
     }
 
     /// A value that is a key or an argument: a column by its name, a literal
@@ -190,7 +190,7 @@ impl Say<'_> {
             Root::Hole => self.phrase(SummaryPhrase::Value),
             Root::Input(name) => name.clone(),
             Root::Call(root) => match root.entry_id() {
-                "polars.col" => field_alone(expression)
+                "polars.col" => column_alone(expression)
                     .map_or_else(|| self.phrase(SummaryPhrase::Worked), str::to_owned),
                 "polars.lit" => root
                     .argument("value")
@@ -230,8 +230,8 @@ impl Say<'_> {
         let Some(sign) = Comparison::of_entry(method.entry_id()) else {
             return self.phrase(SummaryPhrase::Worked);
         };
-        let field = match expression.root() {
-            Root::Hole => self.phrase(SummaryPhrase::Field),
+        let column = match expression.root() {
+            Root::Hole => self.phrase(SummaryPhrase::Column),
             Root::Call(root) if root.entry_id() == "polars.col" => match root.argument("name") {
                 Some(Value::Columns(names)) if names.len() == 1 => self.listed(names),
                 _ => return self.phrase(SummaryPhrase::Worked),
@@ -239,14 +239,14 @@ impl Say<'_> {
             _ => return self.phrase(SummaryPhrase::Worked),
         };
         match method.argument("other") {
-            Some(other) => self.compared(&field, sign, other),
+            Some(other) => self.compared(&column, sign, other),
             None => self.phrase(SummaryPhrase::Worked),
         }
     }
 
-    fn compared(&self, field: &str, sign: Comparison, value: &Value) -> String {
+    fn compared(&self, column: &str, sign: Comparison, value: &Value) -> String {
         self.phrase(SummaryPhrase::Compared {
-            field,
+            column,
             sign: &self.phrase(crate::catalog::comparison_phrase(sign)),
             value: &self.key(value),
         })
@@ -266,10 +266,10 @@ impl Say<'_> {
         };
         let from: Vec<String> = pairs
             .iter()
-            .map(|(name, _)| name_of(name, SummaryPhrase::Field))
+            .map(|(name, _)| name_of(name, SummaryPhrase::Column))
             .collect();
         if pairs.is_empty() || pairs.len() > RENAMES_NAMED {
-            return self.fields(&from);
+            return self.columns(&from);
         }
         let renamed: Vec<String> = pairs
             .iter()

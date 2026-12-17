@@ -7,7 +7,7 @@ import incompleteFixture from '../fixtures/step-report-incomplete.json';
 import refusedFixture from '../fixtures/step-report-refused.json';
 import reportFixture from '../fixtures/step-report.json';
 import variantsFixture from '../fixtures/step-report-variants.json';
-import { replaced, withField, without } from '../test-support/tamper';
+import { replaced, withProperty, without } from '../test-support/tamper';
 
 // The fixtures are what the report of the host's `node_document` command holds for the document-timing steps,
 // for a document with a step Polars refuses, and for one with a step still to be picked, written
@@ -532,7 +532,7 @@ describe('a report that is not what the host sends', () => {
     expect(refusal(without(report, ['steps', 2, 'walk'], 'notKnown')).message).toBe(
       '$.steps[2].walk: is missing the key "notKnown"',
     );
-    expect(refusal(withField(report, ['steps', 2, 'walk'], 'cost', 1)).message).toBe(
+    expect(refusal(withProperty(report, ['steps', 2, 'walk'], 'cost', 1)).message).toBe(
       '$.steps[2].walk: has the key "cost", which the contract lacks',
     );
     expect(refusal(without(report, [], 'source')).message).toBe('$: is missing the key "source"');
@@ -578,7 +578,7 @@ describe('a report that is not what the host sends', () => {
   });
 
   it('is refused where a field is one the contract lacks or is missing one it has', () => {
-    expect(refusal(withField(report, [], 'status', 'run')).message).toBe(
+    expect(refusal(withProperty(report, [], 'status', 'run')).message).toBe(
       '$: has the key "status", which the contract lacks',
     );
     expect(refusal(without(report, [], 'source')).message).toBe('$: is missing the key "source"');
@@ -657,7 +657,8 @@ describe('the columns a step changed and how its rows were counted', () => {
       refusal(without(runOf(COUNTED), ['steps', 0, 'count', 'first', 0, 'values'], 'more')).message,
     ).toBe('$.steps[0].count.first[0].values: is missing the key "more"');
     expect(
-      refusal(withField(runOf({ kind: 'notCounted' }), ['steps', 0, 'count'], 'kept', 1)).message,
+      refusal(withProperty(runOf({ kind: 'notCounted' }), ['steps', 0, 'count'], 'kept', 1))
+        .message,
     ).toBe('$.steps[0].count: has the key "kept", which the contract lacks');
     expect(
       refusal(

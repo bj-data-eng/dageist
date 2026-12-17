@@ -8,7 +8,7 @@
 //! from a run.
 
 use crate::support::{
-    RequestContext, call, col_then, document, engine_context, expression_from, field,
+    RequestContext, call, col_then, column_argument, document, engine_context, expression_from,
     fixture_engine, integer_literal, many, schema, step,
 };
 use dageist_catalog::allowed::{Count, Inner, Representative, Shape};
@@ -150,7 +150,7 @@ fn offered_shape(walk: &Walk, at: usize) -> Shape {
 
 #[test]
 fn a_method_that_takes_some_of_the_values_gives_a_count_the_arguments_state() {
-    let predicate = json!({ "predicates": many(vec![field("f")]) });
+    let predicate = json!({ "predicates": many(vec![column_argument("f")]) });
     let cases: Vec<(&str, Vec<Value>, Count)> = vec![
         ("head", vec![head(2)], Count::AtMost(2)),
         (
@@ -288,7 +288,7 @@ fn an_expression_that_goes_on_to_an_aggregate_is_one_value_whatever_count_its_fi
             vec![
                 call(
                     "Expr.filter",
-                    json!({ "predicates": many(vec![field("f")]) }),
+                    json!({ "predicates": many(vec![column_argument("f")]) }),
                 ),
                 call("Expr.max", json!({})),
             ],
@@ -523,7 +523,7 @@ fn a_select_is_refused_one_value_that_is_none_beside_the_rows() {
     for (name, taken, refused) in [("head(0)", head(0), true), ("head(2)", head(2), false)] {
         let walk = select_of(vec![
             on("a", vec![call("Expr.sum", json!({})), taken]),
-            field("k"),
+            column_argument("k"),
         ]);
         assert_eq!(walk.refusal().is_some(), refused, "{name}");
     }
@@ -540,7 +540,7 @@ fn a_window_takes_no_one_value_that_a_method_took_of_one_value_but_the_aggregate
         all.extend(calls);
         all.push(call(
             "Expr.over",
-            json!({ "partition_by": many(vec![field("k")]) }),
+            json!({ "partition_by": many(vec![column_argument("k")]) }),
         ));
         select_of(vec![on("a", all)])
     };
@@ -594,7 +594,7 @@ fn a_window_takes_no_one_value_that_a_method_took_of_one_value_but_the_aggregate
             call(
                 "Expr.over",
                 json!({
-                    "partition_by": many(vec![field("k")]),
+                    "partition_by": many(vec![column_argument("k")]),
                     "mapping_strategy": { "choice": "join" },
                 }),
             ),
@@ -613,7 +613,7 @@ fn the_values_where_a_condition_holds_are_a_count_even_of_one_value() {
             call("Expr.sum", json!({})),
             call(
                 "Expr.filter",
-                json!({ "predicates": many(vec![field("f")]) }),
+                json!({ "predicates": many(vec![column_argument("f")]) }),
             ),
         ],
     )]);
@@ -643,7 +643,7 @@ fn a_count_may_be_in_a_select_beside_no_expression_that_is_the_rows() {
 
 #[test]
 fn a_select_is_refused_items_that_are_not_as_many_as_one_another() {
-    let walk = select_of(vec![on("a", vec![head(2)]), field("k")]);
+    let walk = select_of(vec![on("a", vec![head(2)]), column_argument("k")]);
     let refusal = walk.refusal().expect("a refusal");
     assert_eq!(
         refusal.refusal().source(),
@@ -733,7 +733,7 @@ fn a_join_key_that_takes_some_of_the_values_is_not_elementwise() {
             json!({
                 "other": { "table": "other" },
                 "left_on": many(vec![key]),
-                "right_on": many(vec![field("rk")]),
+                "right_on": many(vec![column_argument("rk")]),
             }),
         )
     };
@@ -762,13 +762,13 @@ fn a_join_key_that_takes_some_of_the_values_is_not_elementwise() {
 fn a_window_takes_no_count_unless_it_joins_the_values_of_a_group_or_explodes_them() {
     let window =
         |arguments: Value| select_of(vec![on("a", vec![head(2), call("Expr.over", arguments)])]);
-    let by_group = json!({ "partition_by": many(vec![field("k")]) });
+    let by_group = json!({ "partition_by": many(vec![column_argument("k")]) });
     assert_eq!(
         refusal_source(&window(by_group)),
         RefusalSource::Rule(Rule::WindowInputIsNotCounted)
     );
     let joined = window(json!({
-        "partition_by": many(vec![field("k")]),
+        "partition_by": many(vec![column_argument("k")]),
         "mapping_strategy": { "choice": "join" },
     }));
     assert_eq!(joined.refusal(), None);
@@ -777,7 +777,7 @@ fn a_window_takes_no_count_unless_it_joins_the_values_of_a_group_or_explodes_the
         after(Representative::List(Inner::Int64), Shape::Many)
     );
     let exploded = window(json!({
-        "partition_by": many(vec![field("k")]),
+        "partition_by": many(vec![column_argument("k")]),
         "mapping_strategy": { "choice": "explode" },
     }));
     assert_eq!(exploded.refusal(), None);
@@ -799,7 +799,10 @@ fn a_method_meets_values_as_many_as_one_another_or_one() {
     );
     let counted_with_the_rows = select_of(vec![on(
         "a",
-        vec![head(2), call("Expr.add", json!({ "other": field("k") }))],
+        vec![
+            head(2),
+            call("Expr.add", json!({ "other": column_argument("k") })),
+        ],
     )]);
     assert_eq!(
         refusal_source(&counted_with_the_rows),
@@ -864,7 +867,11 @@ fn the_values_of_a_condition_are_as_many_as_one_another() {
     assert_eq!(walk.refusal(), None);
     assert_eq!(item(&walk, 0).count(), Some(Count::AtMost(2)));
     // The values are the rows, which the predicate's count is not.
-    let walk = select_of(vec![condition(counted_predicate, field("a"), field("k"))]);
+    let walk = select_of(vec![condition(
+        counted_predicate,
+        column_argument("a"),
+        column_argument("k"),
+    )]);
     assert_eq!(
         refusal_source(&walk),
         RefusalSource::Rule(Rule::ValuesMeetInCount)
@@ -898,7 +905,7 @@ fn a_replacement_is_given_what_it_replaces_by_as_many_as_it_replaces_or_one() {
             "a",
             vec![call(
                 "Expr.replace",
-                json!({ "old": field("a"), "new": new }),
+                json!({ "old": column_argument("a"), "new": new }),
             )],
         )])
     };
@@ -983,7 +990,7 @@ fn a_search_gives_an_index_for_each_value_it_looks_for() {
     };
     for (name, element, shape, count) in [
         ("one value", literal_with_dtype, Shape::One, None),
-        ("the rows", field("k"), Shape::Many, None),
+        ("the rows", column_argument("k"), Shape::Many, None),
         (
             "a count",
             on("k", vec![head(2)]),
@@ -1034,7 +1041,7 @@ fn is_in_gives_a_value_for_each_value_it_follows_given_a_list_of_each_or_one_imp
         vec![call(
             "Expr.over",
             json!({
-                "partition_by": many(vec![field("k")]),
+                "partition_by": many(vec![column_argument("k")]),
                 "mapping_strategy": { "choice": "join" },
             }),
         )],
@@ -1054,7 +1061,10 @@ fn is_in_meets_an_array_column_row_by_row_as_it_does_a_list() {
             "a",
             [
                 receiver,
-                vec![call("Expr.is_in", json!({ "other": field("arr") }))],
+                vec![call(
+                    "Expr.is_in",
+                    json!({ "other": column_argument("arr") }),
+                )],
             ]
             .concat(),
         )
@@ -1065,7 +1075,10 @@ fn is_in_meets_an_array_column_row_by_row_as_it_does_a_list() {
         last_after(item(&one_asked, 0)),
         after(Representative::Boolean, Shape::Many)
     );
-    assert_eq!(select_of(vec![is_in(sum()), field("k")]).refusal(), None);
+    assert_eq!(
+        select_of(vec![is_in(sum()), column_argument("k")]).refusal(),
+        None
+    );
     let beside_a_count = select_of(vec![is_in(sum()), on("k", vec![head(2)])]);
     assert_eq!(
         refusal_source(&beside_a_count),
@@ -1081,7 +1094,7 @@ fn a_window_takes_no_value_that_a_method_took_of_one_value_by_whatever_it_meets_
     let taken = || on("k", vec![call("Expr.sum", json!({})), head(1)]);
     let over = call(
         "Expr.over",
-        json!({ "partition_by": many(vec![field("k")]) }),
+        json!({ "partition_by": many(vec![column_argument("k")]) }),
     );
     let after_the_sum = |method: Value| {
         select_of(vec![on(
@@ -1250,7 +1263,7 @@ fn condition(then: Value, otherwise: Value) -> (Value, Vec<Value>) {
     (
         call(
             "polars.when",
-            json!({ "predicates": many(vec![field("f")]) }),
+            json!({ "predicates": many(vec![column_argument("f")]) }),
         ),
         vec![
             call("When.then", json!({ "statement": then })),
@@ -1375,7 +1388,7 @@ fn the_bound_of_a_number_that_has_a_dtype_is_no_refusal_of_the_rule() {
         }
         let (root, mut methods) = condition(
             literal_without_dtype_argument(json!({ "integer": 1 })),
-            field("a"),
+            column_argument("a"),
         );
         methods.push(bound(bound_id));
         let walk = walk_of_expression(root, methods);
@@ -1399,7 +1412,7 @@ fn a_bound_asked_of_a_condition_that_is_not_ended_is_refused_for_its_structure()
         let walk = walk_of_expression(
             call(
                 "polars.when",
-                json!({ "predicates": many(vec![field("f")]) }),
+                json!({ "predicates": many(vec![column_argument("f")]) }),
             ),
             vec![
                 call(
@@ -1472,7 +1485,10 @@ fn the_elements_of_lists_are_refused_where_the_rows_are_needed_and_taken_as_one_
     let exploded = || on("l", vec![call(id, json!({}))]);
     assert_eq!(select_of(vec![exploded()]).refusal(), None);
     // Beside a column of the table, in a select and in a step that adds columns.
-    for walk in [select_of(vec![exploded(), field("k")]), adding(exploded())] {
+    for walk in [
+        select_of(vec![exploded(), column_argument("k")]),
+        adding(exploded()),
+    ] {
         assert_eq!(
             refusal_source(&walk),
             RefusalSource::Rule(Rule::ValuesMeetInCount)
@@ -1489,11 +1505,13 @@ fn the_elements_of_lists_are_refused_where_the_rows_are_needed_and_taken_as_one_
         )])
     };
     assert_eq!(
-        refusal_source(&window(json!({ "partition_by": many(vec![field("k")]) }))),
+        refusal_source(&window(
+            json!({ "partition_by": many(vec![column_argument("k")]) })
+        )),
         RefusalSource::Rule(Rule::WindowInputIsNotCounted)
     );
     let joined = window(json!({
-        "partition_by": many(vec![field("k")]),
+        "partition_by": many(vec![column_argument("k")]),
         "mapping_strategy": { "choice": "join" },
     }));
     assert_eq!(joined.refusal(), None);
@@ -1504,7 +1522,7 @@ fn the_elements_of_lists_are_refused_where_the_rows_are_needed_and_taken_as_one_
     // An aggregate of the elements is one value, which the rows meet and a key may hold.
     let summed = select_of(vec![
         on("l", vec![call(id, json!({})), call("Expr.sum", json!({}))]),
-        field("k"),
+        column_argument("k"),
     ]);
     assert_eq!(summed.refusal(), None);
     assert_eq!(
@@ -1526,7 +1544,7 @@ fn a_join_key_that_gives_the_elements_of_what_it_follows_is_not_elementwise() {
             json!({
                 "other": { "table": "other" },
                 "left_on": many(vec![key]),
-                "right_on": many(vec![field("rk")]),
+                "right_on": many(vec![column_argument("rk")]),
             }),
         )
     };
@@ -1632,7 +1650,10 @@ fn list_explode_is_taken_after_what_polars_takes_it_after_and_arr_explode_after_
             );
             // As many values as the table has rows, which the rows beside it meet.
             for walk in [
-                select_of(vec![on(column, vec![explode(&arguments)]), field("k")]),
+                select_of(vec![
+                    on(column, vec![explode(&arguments)]),
+                    column_argument("k"),
+                ]),
                 adding(on(column, vec![explode(&arguments)])),
             ] {
                 assert_eq!(walk.refusal(), None, "{id} of {column} beside a column");
@@ -1671,7 +1692,7 @@ fn list_explode_is_taken_after_what_polars_takes_it_after_and_arr_explode_after_
             "a",
             vec![call("Expr.implode", json!({})), explode(&json!({}))],
         ),
-        field("k"),
+        column_argument("k"),
     ]);
     assert_eq!(
         refusal_source(&walk),
@@ -1740,14 +1761,14 @@ fn list_explode_of_a_count_that_is_no_list_is_that_count_beside_the_values_it_me
         );
         // Not the rows: refused beside a column, as the head of two is without the explode.
         for with_explode in [false, true] {
-            let walk = select(vec![two(followed, with_explode), field(beside)]);
+            let walk = select(vec![two(followed, with_explode), column_argument(beside)]);
             assert_eq!(
                 refusal_source(&walk),
                 RefusalSource::Rule(Rule::ValuesMeetInCount),
                 "{what}: the head of two beside a column, exploded: {with_explode}"
             );
         }
-        let walk = select(vec![field(beside), two(followed, true)]);
+        let walk = select(vec![column_argument(beside), two(followed, true)]);
         assert_eq!(
             refusal_source(&walk),
             RefusalSource::Rule(Rule::ValuesMeetInCount),
@@ -1777,7 +1798,7 @@ fn list_explode_of_a_count_that_is_no_list_is_that_count_beside_the_values_it_me
 /// which the data decide, and that is left to the grids' lines for #237.
 fn list_explode_after_a_column_of_no_class_goes_blind_and_keeps_the_column_as_it_is(id: &str) {
     let explode = || call(id, json!({}));
-    let walk = select_of(vec![on("ll", vec![explode()]), field("k")]);
+    let walk = select_of(vec![on("ll", vec![explode()]), column_argument("k")]);
     assert_eq!(
         walk.refusal(),
         None,
@@ -1792,7 +1813,7 @@ fn list_explode_after_a_column_of_no_class_goes_blind_and_keeps_the_column_as_it
         None,
         "the walk gives no count of what it cannot tell"
     );
-    let walk = select_of(vec![on("l", vec![explode()]), field("k")]);
+    let walk = select_of(vec![on("l", vec![explode()]), column_argument("k")]);
     assert_eq!(
         refusal_source(&walk),
         RefusalSource::Rule(Rule::ValuesMeetInCount),

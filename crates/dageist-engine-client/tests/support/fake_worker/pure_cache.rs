@@ -127,7 +127,7 @@ pub(crate) fn serve_parent_turn(
     assert_eq!(document.mode, WireDocumentMode::Plan { source });
     assert_eq!(document.steps.as_slice(), std::slice::from_ref(&step));
     assert!(document.inputs.0.is_empty());
-    let schema = WireSchema::from_model(&Schema::try_from_fields(vec![]).unwrap()).unwrap();
+    let schema = WireSchema::from_model(&Schema::try_from_columns(vec![]).unwrap()).unwrap();
     send_control(
         output,
         epoch,

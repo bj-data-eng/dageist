@@ -176,7 +176,7 @@ fn a_new_step_is_added_with_what_it_cannot_be_built_without_still_to_be_given() 
             "predicates",
             Setting::List(vec![Setting::Comparison {
                 entry: "Expr.eq",
-                field: Box::new(Setting::ToGive),
+                column: Box::new(Setting::ToGive),
                 other: Box::new(Setting::ToGive),
             }])
         )]
@@ -264,9 +264,9 @@ fn a_new_select_keeps_every_column_in_the_order_of_the_frame() {
         [(
             "exprs",
             Setting::List(vec![
-                Setting::Field("document_id".to_owned()),
-                Setting::Field("owner".to_owned()),
-                Setting::Field("timestamp".to_owned()),
+                Setting::Column("document_id".to_owned()),
+                Setting::Column("owner".to_owned()),
+                Setting::Column("timestamp".to_owned()),
             ])
         )]
     );

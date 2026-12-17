@@ -21,7 +21,7 @@ import {
   GROUPS_OF_WORD,
   actionsOf,
   expressionBodyOf,
-  fieldInsertion,
+  columnInsertion,
   lineDrawing,
   listsExpressionRow,
   listsOf,
@@ -91,7 +91,7 @@ describe('the groups each kind of word may list', () => {
 
 describe('the groups a word lists', () => {
   it('are the functions, inputs and columns for the word an expression begins with', () => {
-    expect(listsOf({ word: 'root' })).toEqual(['functions', 'inputs', 'fields']);
+    expect(listsOf({ word: 'root' })).toEqual(['functions', 'inputs', 'columns']);
   });
 
   it('are the options, where the function has some, then the functions, inputs and columns, for the word a function call begins with', () => {
@@ -99,18 +99,18 @@ describe('the groups a word lists', () => {
       'options',
       'functions',
       'inputs',
-      'fields',
+      'columns',
     ]);
     expect(listsOf({ word: 'rootFunction', options: false })).toEqual([
       'functions',
       'inputs',
-      'fields',
+      'columns',
     ]);
   });
 
   it('are the literals first, then the functions, inputs and columns, for the word a literal begins with', () => {
     // The literal is retyped where it stands, so its list offers what a literal is parsed as.
-    expect(listsOf({ word: 'literalRoot' })).toEqual(['values', 'functions', 'inputs', 'fields']);
+    expect(listsOf({ word: 'literalRoot' })).toEqual(['values', 'functions', 'inputs', 'columns']);
   });
 
   it('are the options, where the method has some, then the methods, for the name of a method', () => {
@@ -128,19 +128,19 @@ describe('the groups a word lists', () => {
       'expression',
       'values',
       'inputs',
-      'fields',
+      'columns',
     ]);
     expect(listsOf({ word: 'value', fromPath: true })).toEqual([
       'expression',
       'values',
       'inputs',
-      'fields',
+      'columns',
       'functions',
     ]);
   });
 
   it('are the literals, inputs and columns for the argument of a method', () => {
-    expect(listsOf({ word: 'argument' })).toEqual(['values', 'inputs', 'fields']);
+    expect(listsOf({ word: 'argument' })).toEqual(['values', 'inputs', 'columns']);
   });
 
   it('are the options, where there are some, then the steps for the name of a step, and the steps for a new one', () => {
@@ -330,7 +330,7 @@ describe('the word an expression begins with', () => {
 
     expect(rootWordOf(body, true)).toEqual({ word: 'rootFunction', options: true });
     expect(rootWordOf(body, false)).toEqual({ word: 'rootFunction', options: false });
-    expect(listsOf(rootWordOf(body, true))).toEqual(['options', 'functions', 'inputs', 'fields']);
+    expect(listsOf(rootWordOf(body, true))).toEqual(['options', 'functions', 'inputs', 'columns']);
     expect(listsOf(rootWordOf(body, false))).not.toContain('options');
     // The options a column or an input has are none, whatever is asked.
     expect(rootWordOf(expressionBodyOf(expressionFrom(calls(col('document_id')))), true)).toEqual({
@@ -414,7 +414,7 @@ describe('adding a method after the column of a comparison line', () => {
 
   it('is offered after the column, before the comparison, worded as the first part of an expression words it', () => {
     expect(
-      fieldInsertion(
+      columnInsertion(
         comparisonLineOf(expressionFrom(calls(col('document_id')), [bare('Expr.eq')])),
       ),
     ).toEqual({
@@ -424,10 +424,12 @@ describe('adding a method after the column of a comparison line', () => {
   });
 
   it('is offered where the column is not set, saying so', () => {
-    expect(fieldInsertion(comparisonLineOf(expressionFrom(HOLE_ROOT, [bare('Expr.eq')])))).toEqual({
-      label: 'Add a method after the column',
-      at: 0,
-    });
+    expect(columnInsertion(comparisonLineOf(expressionFrom(HOLE_ROOT, [bare('Expr.eq')])))).toEqual(
+      {
+        label: 'Add a method after the column',
+        at: 0,
+      },
+    );
   });
 
   it('makes the line an expression once the method is in, and three words again once it is taken out', () => {

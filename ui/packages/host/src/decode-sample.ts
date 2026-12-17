@@ -10,39 +10,39 @@ import {
   ROOT,
   readBoolean,
   readCount,
-  readField,
+  readProperty,
   readList,
   readRecord,
   readString,
 } from './decode';
 
 const readIdentity: Decode<IdentityView> = readRecord(['name', 'version'], (fields, path) => ({
-  name: readField(fields, path, 'name', readString),
-  version: readField(fields, path, 'version', readString),
+  name: readProperty(fields, path, 'name', readString),
+  version: readProperty(fields, path, 'version', readString),
 }));
 
 const readColumn: Decode<ColumnView> = readRecord(
   ['name', 'dataType', 'numeric'],
   (fields, path) => ({
-    name: readField(fields, path, 'name', readString),
-    dataType: readField(fields, path, 'dataType', readString),
-    numeric: readField(fields, path, 'numeric', readBoolean),
+    name: readProperty(fields, path, 'name', readString),
+    dataType: readProperty(fields, path, 'dataType', readString),
+    numeric: readProperty(fields, path, 'numeric', readBoolean),
   }),
 );
 
 const readFigures: Decode<FiguresView> = readRecord(
   ['rows', 'columns', 'opened'],
   (fields, path) => ({
-    rows: readField(fields, path, 'rows', readString),
-    columns: readField(fields, path, 'columns', readString),
-    opened: readField(fields, path, 'opened', readString),
+    rows: readProperty(fields, path, 'rows', readString),
+    columns: readProperty(fields, path, 'columns', readString),
+    opened: readProperty(fields, path, 'opened', readString),
   }),
 );
 
 const readTable: Decode<TableView> = readRecord(['rows', 'columns', 'figures'], (fields, path) => ({
-  rows: readField(fields, path, 'rows', readCount),
-  columns: readField(fields, path, 'columns', readList(readColumn)),
-  figures: readField(fields, path, 'figures', readFigures),
+  rows: readProperty(fields, path, 'rows', readCount),
+  columns: readProperty(fields, path, 'columns', readList(readColumn)),
+  figures: readProperty(fields, path, 'figures', readFigures),
 }));
 
 /**

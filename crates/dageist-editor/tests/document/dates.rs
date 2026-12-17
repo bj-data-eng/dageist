@@ -85,14 +85,14 @@ fn a_date_then(then: Vec<Value>) -> Value {
 fn replaced_by_the_days_open() -> Value {
     call(
         "Expr.dt.replace",
-        json!({ "month": crate::support::field("row_days") }),
+        json!({ "month": crate::support::column_argument("row_days") }),
     )
 }
 
 fn over_the_owners() -> Value {
     call(
         "Expr.over",
-        json!({ "partition_by": crate::support::many(vec![crate::support::field("owner")]) }),
+        json!({ "partition_by": crate::support::many(vec![crate::support::column_argument("owner")]) }),
     )
 }
 

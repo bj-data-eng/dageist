@@ -4,8 +4,8 @@
 //! gives; the engine-fuzz grid `named_and_indexed` holds the same functions to Polars cell by cell.
 
 use crate::support::{
-    FixtureEngine, RequestContext, call, document, expression_from, field, integer_literal, many,
-    schema, step,
+    FixtureEngine, RequestContext, call, column_argument, document, expression_from,
+    integer_literal, many, schema, step,
 };
 use dageist_catalog::allowed::{Count, Representative, Shape};
 use dageist_editor::allowed::{After, Ending};
@@ -238,7 +238,7 @@ fn an_index_a_column_of_ones_and_one_of_zeros_are_no_key_of_a_join() {
                 json!({
                     "other": { "table": "other" },
                     "left_on": many(vec![expression_from(root.clone(), vec![])]),
-                    "right_on": many(vec![field("rk")]),
+                    "right_on": many(vec![column_argument("rk")]),
                 }),
             )]),
             TimeZonePolicy::Validate,
@@ -332,7 +332,7 @@ fn the_count_of_ones_and_zeros_is_read_as_the_count_of_a_repeat() {
     // A negative count, a column and more than one value are refused as `repeat`'s are.
     let below = selecting(made("polars.ones", integer_literal(-1), None));
     assert_eq!(rule_of(&below), Some("range-is-valid"));
-    let rows = selecting(made("polars.zeros", field("a"), None));
+    let rows = selecting(made("polars.zeros", column_argument("a"), None));
     assert_eq!(rule_of(&rows), Some("parameter-takes-one-value"));
     let none = selecting(made("polars.ones", integer_literal(0), None));
     assert_eq!(item(&none, 0).count(), Some(Count::Exactly(0)));
@@ -494,7 +494,7 @@ fn a_call_given_what_gives_no_expression_gives_none_unless_it_joins_or_flattens_
     };
     let nothing = || expression_from(nth(&[], None), vec![]);
     let nothing_left = || expression_from(nth(&[9], Some(false)), vec![]);
-    let boolean = || field("b");
+    let boolean = || column_argument("b");
     let constraint = || json!({ "pairs": [[{ "columns": ["a"] }, integer_literal(1)]] });
     let condition = |predicates: Vec<Value>, constraints: Option<Value>| {
         let mut given = json!({ "predicates": many(predicates) });
@@ -504,8 +504,11 @@ fn a_call_given_what_gives_no_expression_gives_none_unless_it_joins_or_flattens_
         expression_from(
             call("polars.when", given),
             vec![
-                call("When.then", json!({ "statement": field("a") })),
-                call("Then.otherwise", json!({ "statement": field("a") })),
+                call("When.then", json!({ "statement": column_argument("a") })),
+                call(
+                    "Then.otherwise",
+                    json!({ "statement": column_argument("a") }),
+                ),
             ],
         )
     };
@@ -516,9 +519,12 @@ fn a_call_given_what_gives_no_expression_gives_none_unless_it_joins_or_flattens_
                 json!({ "predicates": many(vec![boolean()]) }),
             ),
             vec![
-                call("When.then", json!({ "statement": field("a") })),
+                call("When.then", json!({ "statement": column_argument("a") })),
                 call("Then.when", json!({ "predicates": many(predicates) })),
-                call("ChainedWhen.then", json!({ "statement": field("a") })),
+                call(
+                    "ChainedWhen.then",
+                    json!({ "statement": column_argument("a") }),
+                ),
                 call(
                     "ChainedThen.otherwise",
                     json!({ "statement": integer_literal(1) }),

@@ -24,7 +24,7 @@ import type {
 
 import type { Catalogue } from './catalogue';
 import { conditionId } from './catalogue';
-import { FIELD_ID, LITERAL_ID } from './doc';
+import { COLUMN_ID, LITERAL_ID } from './doc';
 import { editorLimit } from './limits';
 
 /** Returns the first line of `reason`, which is what Polars says before it prints more. */
@@ -149,7 +149,7 @@ export function methodFamilies(catalogue: Catalogue, view: OffersView): Prepared
  * every function the catalogue gives to begin an expression. The view keeps no list of which.
  */
 function isRootFunction(catalogue: Catalogue, id: string): boolean {
-  if (id === FIELD_ID || id === LITERAL_ID) return false;
+  if (id === COLUMN_ID || id === LITERAL_ID) return false;
   const entry = catalogue.entries.get(id);
   return entry !== undefined && (entry.applies === 'function' || id === conditionId('when'));
 }

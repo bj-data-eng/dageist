@@ -10,13 +10,13 @@ use dageist_editor::document::{checked_call, checked_expression, column_root, li
 use dageist_engine_contract::DocumentDtype;
 use dageist_engine_contract::{Call, Location, Root, Segment, TimeZonePolicy, Value};
 
-use super::documents::{call_at, entry, field, field_name, hole};
+use super::documents::{call_at, column, column_name, entry, hole};
 use super::source::{OTHER, column_of, report};
 
 /// The value that stands for one argument of `kind`, as a document holds it.
 pub(super) fn sample(kind: Kind, outer: Outer) -> Value {
     match kind {
-        Kind::Expression(_) => field(&field_name(outer, Representative::Int64)),
+        Kind::Expression(_) => column(&column_name(outer, Representative::Int64)),
         Kind::Column => Value::Columns(vec![column_of(Representative::Int64)]),
         Kind::Field => Value::Field("x".to_owned()),
         Kind::Value(ValueType::Integer | ValueType::Any | ValueType::AnyOrList) => {
@@ -156,7 +156,7 @@ enum Fill {
     /// A literal: the same integer, float or string on every row.
     Literal(&'static Literal),
     /// A column of a class.
-    Field(Representative),
+    Column(Representative),
     /// The first value of a column of a class, which is one value.
     First(Representative),
 }
@@ -170,14 +170,14 @@ fn fills() -> Vec<Fill> {
         Fill::Argument,
         Fill::Literal(&INTEGER),
         Fill::Literal(&FLOAT),
-        Fill::Field(Representative::Int64),
-        Fill::Field(Representative::Float64),
-        Fill::Field(Representative::String),
-        Fill::Field(Representative::Boolean),
-        Fill::Field(Representative::Date),
-        Fill::Field(Representative::Datetime),
-        Fill::Field(Representative::Duration),
-        Fill::Field(Representative::Time),
+        Fill::Column(Representative::Int64),
+        Fill::Column(Representative::Float64),
+        Fill::Column(Representative::String),
+        Fill::Column(Representative::Boolean),
+        Fill::Column(Representative::Date),
+        Fill::Column(Representative::Datetime),
+        Fill::Column(Representative::Duration),
+        Fill::Column(Representative::Time),
         Fill::First(Representative::Int64),
         Fill::First(Representative::Float64),
         Fill::First(Representative::String),
@@ -235,14 +235,14 @@ fn value_of(
             let class = receiver
                 .and_then(|receiver| allowed_class(call, parameter, receiver))
                 .unwrap_or(Representative::Int64);
-            field(&field_name(outer, class))
+            column(&column_name(outer, class))
         }
         Fill::Literal(literal) => {
             Value::Expression(literal_expression(literal).expect("a literal"))
         }
-        Fill::Field(class) => field(&field_name(outer, class)),
+        Fill::Column(class) => column(&column_name(outer, class)),
         Fill::First(class) => {
-            let root = column_root(field_name(outer, class)).expect("a field");
+            let root = column_root(column_name(outer, class)).expect("a column");
             let first = checked_call(entry("Expr.first"), []).expect("a call of first");
             Value::Expression(checked_expression(root, vec![first]).expect("a chain"))
         }

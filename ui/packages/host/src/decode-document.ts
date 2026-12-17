@@ -23,7 +23,7 @@ import {
   ROOT,
   readBoolean,
   readCount,
-  readField,
+  readProperty,
   readList,
   readNullable,
   readRecord,
@@ -43,32 +43,35 @@ function readArgument(value: unknown, path: string): ArgumentView {
 }
 
 const readCall: Decode<CallView> = readRecord(['entry', 'arguments'], (fields, path) => ({
-  entry: readField(fields, path, 'entry', readString),
-  arguments: readField(fields, path, 'arguments', readList(readNamedArgument)),
+  entry: readProperty(fields, path, 'entry', readString),
+  arguments: readProperty(fields, path, 'arguments', readList(readNamedArgument)),
 }));
 
 function readNamedArgument(value: unknown, path: string): NamedArgumentView {
   return readRecord(['parameter', 'value'], (fields, at) => ({
-    parameter: readField(fields, at, 'parameter', readString),
-    value: readField(fields, at, 'value', readArgument),
+    parameter: readProperty(fields, at, 'parameter', readString),
+    value: readProperty(fields, at, 'value', readArgument),
   }))(value, path);
 }
 
 const readRoot: Decode<RootView> = readTagged<RootView>('kind', {
   call: {
     fields: ['call'],
-    read: (fields, path) => ({ kind: 'call', call: readField(fields, path, 'call', readCall) }),
+    read: (fields, path) => ({ kind: 'call', call: readProperty(fields, path, 'call', readCall) }),
   },
   input: {
     fields: ['name'],
-    read: (fields, path) => ({ kind: 'input', name: readField(fields, path, 'name', readString) }),
+    read: (fields, path) => ({
+      kind: 'input',
+      name: readProperty(fields, path, 'name', readString),
+    }),
   },
   hole: { fields: [], read: () => ({ kind: 'hole' }) },
 });
 
 const readPairsEntry: Decode<ArgumentPairView> = readRecord(['key', 'value'], (fields, path) => ({
-  key: readField(fields, path, 'key', readArgument),
-  value: readField(fields, path, 'value', readArgument),
+  key: readProperty(fields, path, 'key', readArgument),
+  value: readProperty(fields, path, 'value', readArgument),
 }));
 
 /** Returns the reader of an argument by its kind. */
@@ -78,110 +81,113 @@ function readArgumentTagged(): Decode<ArgumentView> {
       fields: ['root', 'methods'],
       read: (fields, path) => ({
         kind: 'expression',
-        root: readField(fields, path, 'root', readRoot),
-        methods: readField(fields, path, 'methods', readList(readCall)),
+        root: readProperty(fields, path, 'root', readRoot),
+        methods: readProperty(fields, path, 'methods', readList(readCall)),
       }),
     },
     columns: {
       fields: ['names'],
       read: (fields, path) => ({
         kind: 'columns',
-        names: readField(fields, path, 'names', readList(readString)),
+        names: readProperty(fields, path, 'names', readList(readString)),
       }),
     },
     field: {
       fields: ['name'],
       read: (fields, path) => ({
         kind: 'field',
-        name: readField(fields, path, 'name', readString),
+        name: readProperty(fields, path, 'name', readString),
       }),
     },
     integer: {
       fields: ['shown'],
       read: (fields, path) => ({
         kind: 'integer',
-        shown: readField(fields, path, 'shown', readString),
+        shown: readProperty(fields, path, 'shown', readString),
       }),
     },
     float: {
       fields: ['shown'],
       read: (fields, path) => ({
         kind: 'float',
-        shown: readField(fields, path, 'shown', readString),
+        shown: readProperty(fields, path, 'shown', readString),
       }),
     },
     string: {
       fields: ['value'],
       read: (fields, path) => ({
         kind: 'string',
-        value: readField(fields, path, 'value', readString),
+        value: readProperty(fields, path, 'value', readString),
       }),
     },
     boolean: {
       fields: ['value'],
       read: (fields, path) => ({
         kind: 'boolean',
-        value: readField(fields, path, 'value', readNullable(readBoolean)),
+        value: readProperty(fields, path, 'value', readNullable(readBoolean)),
       }),
     },
     choice: {
       fields: ['word'],
       read: (fields, path) => ({
         kind: 'choice',
-        word: readField(fields, path, 'word', readString),
+        word: readProperty(fields, path, 'word', readString),
       }),
     },
     dtype: {
       fields: ['name'],
       read: (fields, path) => ({
         kind: 'dtype',
-        name: readField(fields, path, 'name', readString),
+        name: readProperty(fields, path, 'name', readString),
       }),
     },
     duration: {
       fields: ['text'],
       read: (fields, path) => ({
         kind: 'duration',
-        text: readField(fields, path, 'text', readString),
+        text: readProperty(fields, path, 'text', readString),
       }),
     },
     pattern: {
       fields: ['text'],
       read: (fields, path) => ({
         kind: 'pattern',
-        text: readField(fields, path, 'text', readString),
+        text: readProperty(fields, path, 'text', readString),
       }),
     },
     timeZone: {
       fields: ['zone'],
       read: (fields, path) => ({
         kind: 'timeZone',
-        zone: readField(fields, path, 'zone', readNullable(readString)),
+        zone: readProperty(fields, path, 'zone', readNullable(readString)),
       }),
     },
     table: {
       fields: ['name'],
       read: (fields, path) => ({
         kind: 'table',
-        name: readField(fields, path, 'name', readString),
+        name: readProperty(fields, path, 'name', readString),
       }),
     },
     path: {
       fields: ['text'],
-      read: (fields, path) => ({ kind: 'path', text: readField(fields, path, 'text', readString) }),
+      read: (fields, path) => ({
+        kind: 'path',
+        text: readProperty(fields, path, 'text', readString),
+      }),
     },
     pairs: {
       fields: ['pairs'],
       read: (fields, path) => ({
         kind: 'pairs',
-        pairs: readField(fields, path, 'pairs', readList(readPairsEntry)),
+        pairs: readProperty(fields, path, 'pairs', readList(readPairsEntry)),
       }),
     },
     list: {
       fields: ['items'],
       read: (fields, path) => ({
         kind: 'list',
-        items: readField(fields, path, 'items', readList(readArgument)),
+        items: readProperty(fields, path, 'items', readList(readArgument)),
       }),
     },
   });
@@ -190,14 +196,14 @@ function readArgumentTagged(): Decode<ArgumentView> {
 const readDocumentStep: Decode<DocumentStepView> = readRecord(
   ['id', 'call', 'methods'],
   (fields, path) => ({
-    id: readField(fields, path, 'id', readString),
-    call: readField(fields, path, 'call', readCall),
-    methods: readField(fields, path, 'methods', readList(readCall)),
+    id: readProperty(fields, path, 'id', readString),
+    call: readProperty(fields, path, 'call', readCall),
+    methods: readProperty(fields, path, 'methods', readList(readCall)),
   }),
 );
 
 export const readDocument: Decode<DocumentView> = readRecord(['steps'], (fields, path) => ({
-  steps: readField(fields, path, 'steps', readList(readDocumentStep)),
+  steps: readProperty(fields, path, 'steps', readList(readDocumentStep)),
 }));
 
 const readThing: Decode<ThingView> = (value, path) =>
@@ -211,7 +217,7 @@ const readThing: Decode<ThingView> = (value, path) =>
               fields: ['of'],
               read: (fields: Readonly<Record<string, unknown>>, at: string): ThingView => ({
                 kind: 'value',
-                of: readField(fields, at, 'of', readWord(VALUE_KINDS)),
+                of: readProperty(fields, at, 'of', readWord(VALUE_KINDS)),
               }),
             }
           : {
@@ -227,14 +233,14 @@ const readProblem: Decode<ProblemView> = readTagged<ProblemView>('kind', {
     fields: ['steps'],
     read: (fields, path) => ({
       kind: 'noStep',
-      steps: readField(fields, path, 'steps', readCount),
+      steps: readProperty(fields, path, 'steps', readCount),
     }),
   },
   stepChanged: {
     fields: ['found'],
     read: (fields, path) => ({
       kind: 'stepChanged',
-      found: readField(fields, path, 'found', readString),
+      found: readProperty(fields, path, 'found', readString),
     }),
   },
   nothing: { fields: [], read: () => ({ kind: 'nothing' }) },
@@ -242,15 +248,15 @@ const readProblem: Decode<ProblemView> = readTagged<ProblemView>('kind', {
     fields: ['found'],
     read: (fields, path) => ({
       kind: 'doesNotFit',
-      found: readField(fields, path, 'found', readThing),
+      found: readProperty(fields, path, 'found', readThing),
     }),
   },
   wrongLocation: {
     fields: ['needs', 'found'],
     read: (fields, path) => ({
       kind: 'wrongLocation',
-      needs: readField(fields, path, 'needs', readWord(WANTED)),
-      found: readField(fields, path, 'found', readThing),
+      needs: readProperty(fields, path, 'needs', readWord(WANTED)),
+      found: readProperty(fields, path, 'found', readThing),
     }),
   },
   notPerItem: { fields: [], read: () => ({ kind: 'notPerItem' }) },
@@ -259,64 +265,64 @@ const readProblem: Decode<ProblemView> = readTagged<ProblemView>('kind', {
     fields: ['index', 'len'],
     read: (fields, path) => ({
       kind: 'outOfRange',
-      index: readField(fields, path, 'index', readCount),
-      len: readField(fields, path, 'len', readCount),
+      index: readProperty(fields, path, 'index', readCount),
+      len: readProperty(fields, path, 'len', readCount),
     }),
   },
   unknownEntry: {
     fields: ['entry'],
     read: (fields, path) => ({
       kind: 'unknownEntry',
-      entry: readField(fields, path, 'entry', readString),
+      entry: readProperty(fields, path, 'entry', readString),
     }),
   },
   notAStep: {
     fields: ['entry'],
     read: (fields, path) => ({
       kind: 'notAStep',
-      entry: readField(fields, path, 'entry', readString),
+      entry: readProperty(fields, path, 'entry', readString),
     }),
   },
   takesNoExpression: {
     fields: ['entry'],
     read: (fields, path) => ({
       kind: 'takesNoExpression',
-      entry: readField(fields, path, 'entry', readString),
+      entry: readProperty(fields, path, 'entry', readString),
     }),
   },
   notAGroup: {
     fields: ['entry'],
     read: (fields, path) => ({
       kind: 'notAGroup',
-      entry: readField(fields, path, 'entry', readNullable(readString)),
+      entry: readProperty(fields, path, 'entry', readNullable(readString)),
     }),
   },
   notACondition: {
     fields: ['entry'],
     read: (fields, path) => ({
       kind: 'notACondition',
-      entry: readField(fields, path, 'entry', readNullable(readString)),
+      entry: readProperty(fields, path, 'entry', readNullable(readString)),
     }),
   },
   cannotAdd: {
     fields: ['reason'],
     read: (fields, path) => ({
       kind: 'cannotAdd',
-      reason: readField(fields, path, 'reason', readString),
+      reason: readProperty(fields, path, 'reason', readString),
     }),
   },
   needsValue: {
     fields: ['parameter'],
     read: (fields, path) => ({
       kind: 'needsValue',
-      parameter: readField(fields, path, 'parameter', readString),
+      parameter: readProperty(fields, path, 'parameter', readString),
     }),
   },
   refused: {
     fields: ['reason'],
     read: (fields, path) => ({
       kind: 'refused',
-      reason: readField(fields, path, 'reason', readString),
+      reason: readProperty(fields, path, 'reason', readString),
     }),
   },
 });
@@ -324,10 +330,10 @@ const readProblem: Decode<ProblemView> = readTagged<ProblemView>('kind', {
 const readState: Decode<DocumentStateView> = readRecord(
   ['revision', 'graphRevision', 'document', 'run'],
   (fields, path) => ({
-    revision: readField(fields, path, 'revision', readCount),
-    graphRevision: readField(fields, path, 'graphRevision', readCount),
-    document: readField(fields, path, 'document', readDocument),
-    run: readField(fields, path, 'run', readRun),
+    revision: readProperty(fields, path, 'revision', readCount),
+    graphRevision: readProperty(fields, path, 'graphRevision', readCount),
+    document: readProperty(fields, path, 'document', readDocument),
+    run: readProperty(fields, path, 'run', readRun),
   }),
 );
 
@@ -336,21 +342,21 @@ const readEditAnswer: Decode<EditAnswerView> = readTagged<EditAnswerView>('statu
     fields: ['revision', 'graphRevision', 'document', 'run'],
     read: (fields, path) => ({
       status: 'edited',
-      revision: readField(fields, path, 'revision', readCount),
-      graphRevision: readField(fields, path, 'graphRevision', readCount),
-      document: readField(fields, path, 'document', readDocument),
-      run: readField(fields, path, 'run', readRun),
+      revision: readProperty(fields, path, 'revision', readCount),
+      graphRevision: readProperty(fields, path, 'graphRevision', readCount),
+      document: readProperty(fields, path, 'document', readDocument),
+      run: readProperty(fields, path, 'run', readRun),
     }),
   },
   refused: {
     fields: ['revision', 'index', 'location', 'problem', 'message'],
     read: (fields, path) => ({
       status: 'refused',
-      revision: readField(fields, path, 'revision', readCount),
-      index: readField(fields, path, 'index', readCount),
-      location: readField(fields, path, 'location', readLocation),
-      problem: readField(fields, path, 'problem', readProblem),
-      message: readField(fields, path, 'message', readString),
+      revision: readProperty(fields, path, 'revision', readCount),
+      index: readProperty(fields, path, 'index', readCount),
+      location: readProperty(fields, path, 'location', readLocation),
+      problem: readProperty(fields, path, 'problem', readProblem),
+      message: readProperty(fields, path, 'message', readString),
     }),
   },
 });

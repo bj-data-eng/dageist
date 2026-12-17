@@ -27,13 +27,13 @@ use dageist_engine_contract::DocumentDtype;
 use crate::scenarios::*;
 use crate::support::*;
 
-fn assert_multipart_walk_field(field: &Field) {
+fn assert_multipart_walk_column(field: &Field) {
     assert_eq!(field.dtype(), &Dtype::Int64);
     let prefix = field
         .name()
-        .strip_suffix(MULTIPART_WALK_FIELD_TAIL)
+        .strip_suffix(MULTIPART_WALK_COLUMN_TAIL)
         .expect("the large field retains its authenticated final bytes");
-    assert_eq!(prefix.len(), multipart_walk_field_prefix_len());
+    assert_eq!(prefix.len(), multipart_walk_column_prefix_len());
     assert!(prefix.bytes().all(|byte| byte == b'x'));
 }
 
@@ -54,10 +54,10 @@ impl<'doc> DocumentGate<'doc> for MultipartWalkGate<'doc> {
             self.final_release.exists(),
             "no gate before the last chunk can be sent"
         );
-        let [field] = turn.schema.fields() else {
+        let [field] = turn.schema.columns() else {
             panic!("expected one large-schema field");
         };
-        assert_multipart_walk_field(field);
+        assert_multipart_walk_column(field);
         assert!(!self.visited.replace(true));
 
         // A small typed terminal isolates peer-to-client Walk reassembly from
@@ -200,11 +200,11 @@ impl<'doc> DocumentGate<'doc> for MultipartTerminalGate<'doc> {
             (index, index, &self.steps[index])
         );
         if index == 0 {
-            let [wide, amount] = turn.schema.fields() else {
+            let [wide, amount] = turn.schema.columns() else {
                 panic!("the source Walk has its two fields, in order");
             };
-            assert_multipart_walk_field(wide);
-            assert_eq!(amount, &self.narrow.fields()[0]);
+            assert_multipart_walk_column(wide);
+            assert_eq!(amount, &self.narrow.columns()[0]);
         } else {
             assert_eq!(turn.schema, self.narrow);
         }
@@ -284,11 +284,11 @@ fn a_multipart_document_terminal_preserves_the_ordered_report_and_output() {
     else {
         panic!("the complete Plan returns its ordered report and Frame grant");
     };
-    let [wide, amount] = reported.fields() else {
+    let [wide, amount] = reported.columns() else {
         panic!("the report retains the complete original schema");
     };
-    assert_multipart_walk_field(wide);
-    assert_eq!(amount, &narrow.fields()[0]);
+    assert_multipart_walk_column(wide);
+    assert_eq!(amount, &narrow.columns()[0]);
     let [first, second] = observed.as_slice() else {
         panic!("the report preserves both admitted observations");
     };
@@ -334,7 +334,7 @@ impl<'doc> DocumentGate<'doc> for MultipartDecideGate<'doc> {
         assert_eq!(thread::current().id(), self.caller);
         assert!(std::ptr::eq(turn.questions.request, self.request));
         assert_eq!((turn.index, turn.ordinal, turn.id), (0, 0, self.step));
-        let [field] = turn.schema.fields() else {
+        let [field] = turn.schema.columns() else {
             panic!("the Walk exposes the single authored column");
         };
         assert_eq!(field.dtype(), &Dtype::Int64);
@@ -424,7 +424,7 @@ fn check_multipart_decide(case: MultipartDecideFixture) {
     else {
         panic!("expected the complete Plan with its output Frame");
     };
-    let [original] = actual.fields() else {
+    let [original] = actual.columns() else {
         panic!("the terminal preserves the original field");
     };
     assert_eq!(original.dtype(), &Dtype::Int64);
@@ -434,7 +434,7 @@ fn check_multipart_decide(case: MultipartDecideFixture) {
     };
     assert_eq!((step.index, &step.id), (0, &steps[0]));
     assert!(matches!(step.rows, StepRows::NotCounted));
-    let narrow = Schema::try_from_fields(vec![Field::new("kept", Dtype::Int64)]).unwrap();
+    let narrow = Schema::try_from_columns(vec![Field::new("kept", Dtype::Int64)]).unwrap();
     assert!(matches!(&step.outcome, NativeOutcome::Valid { schema, .. } if schema == &narrow));
     assert_eq!(
         client.schema(&context(CALL_BUDGET), &output).unwrap(),
@@ -469,10 +469,10 @@ impl<'doc> DocumentGate<'doc> for MultipartLookupGate<'doc> {
             .table_schema("lookup")?
             .expect("the exact named lookup has its native schema");
         assert!(epoch_marker(self.fixture, "lookup-release-last", self.epoch).exists());
-        let [field] = lookup.fields() else {
+        let [field] = lookup.columns() else {
             panic!("expected the large lookup field");
         };
-        assert_multipart_walk_field(field);
+        assert_multipart_walk_column(field);
         fs::write(
             epoch_marker(self.fixture, "lookup-observed", self.epoch),
             [],

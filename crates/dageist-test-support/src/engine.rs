@@ -98,7 +98,7 @@ pub fn engine_context(request: &RequestContext) -> EngineContext<'_, FixtureEngi
 }
 
 pub fn schema<const N: usize>(columns: [(&str, Dtype); N]) -> Schema {
-    Schema::try_from_fields(
+    Schema::try_from_columns(
         columns
             .into_iter()
             .map(|(name, dtype)| Field::new(name, dtype))

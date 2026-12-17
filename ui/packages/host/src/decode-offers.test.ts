@@ -25,7 +25,7 @@ import literalUnreadFixture from '../fixtures/literal-unread.json';
 import literalIntegerFixture from '../fixtures/literal-integer.json';
 import wrapsRootFixture from '../fixtures/wraps-root.json';
 import wrapsValueFixture from '../fixtures/wraps-value.json';
-import { replaced, withField, without } from '../test-support/tamper';
+import { replaced, withProperty, without } from '../test-support/tamper';
 
 // The fixtures are written from Rust by the host's snapshot test. They are read as `unknown`,
 // as the host's answer is, and the decoder is what says what they are.
@@ -103,7 +103,9 @@ describe('the functions that may hold an expression', () => {
 
   it('are refused where the answer is not the functions of a position', () => {
     expect(refusal(decodeWraps, without(wrapsValue, [], 'entries')).message).toContain('entries');
-    expect(refusal(decodeWraps, withField(wrapsValue, [], 'extra', 1)).message).toContain('extra');
+    expect(refusal(decodeWraps, withProperty(wrapsValue, [], 'extra', 1)).message).toContain(
+      'extra',
+    );
   });
 });
 
@@ -201,7 +203,7 @@ describe('the offers at a position', () => {
     expect(refusal(decodeOffers, without(offersValue, ['entries', at], 'verdict')).message).toBe(
       `$.entries[${String(at)}]: is missing the key "verdict"`,
     );
-    expect(refusal(decodeOffers, withField(offersValue, [], 'extra', 1)).message).toBe(
+    expect(refusal(decodeOffers, withProperty(offersValue, [], 'extra', 1)).message).toBe(
       '$: has the key "extra", which the contract lacks',
     );
     expect(
@@ -393,7 +395,7 @@ describe('the parsings of an entered string', () => {
         replaced(literalList, ['readings', 0, 'literal', 'items', 1, 'value'], 'x'),
       ).message,
     ).toBe('$.readings[0].literal.items[1].value: must be an integer, not a string');
-    expect(refusal(decodeReadings, withField(literalUnread, [], 'extra', 1)).message).toBe(
+    expect(refusal(decodeReadings, withProperty(literalUnread, [], 'extra', 1)).message).toBe(
       '$: has the key "extra", which the contract lacks',
     );
   });
@@ -441,7 +443,7 @@ describe('the options of an entry', () => {
     expect(refusal(decodeOptions, replaced(options, ['options', 0, 'words'], 'none')).message).toBe(
       '$.options[0].words: must be an array, not a string',
     );
-    expect(refusal(decodeOptions, withField(options, ['options', 0], 'extra', 1)).message).toBe(
+    expect(refusal(decodeOptions, withProperty(options, ['options', 0], 'extra', 1)).message).toBe(
       '$.options[0]: has the key "extra", which the contract lacks',
     );
   });
@@ -508,10 +510,11 @@ describe('which steps can be added', () => {
       refusal(decodeStepEntries, replaced(stepEntries, ['entries', 0, 'entry'], 1)).message,
     ).toBe('$.entries[0].entry: must be a string, not a number');
     expect(
-      refusal(decodeStepEntries, withField(stepEntries, ['entries', 0], 'extra', 1)).message,
+      refusal(decodeStepEntries, withProperty(stepEntries, ['entries', 0], 'extra', 1)).message,
     ).toBe('$.entries[0]: has the key "extra", which the contract lacks');
     expect(
-      refusal(decodeStepEntries, withField(stepEntries, ['entries', 0], 'arguments', [])).message,
+      refusal(decodeStepEntries, withProperty(stepEntries, ['entries', 0], 'arguments', []))
+        .message,
     ).toBe('$.entries[0]: has the key "arguments", which the contract lacks');
   });
 });

@@ -54,7 +54,7 @@ export type {
   EntryView,
   ExpressionDtypesView,
   FiguresView,
-  FieldView,
+  NamedDtypeView,
   FileView,
   FilePurpose,
   FitView,

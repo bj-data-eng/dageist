@@ -12,7 +12,7 @@ use crate::support::{
 };
 
 fn schema() -> Schema {
-    Schema::try_from_fields(vec![
+    Schema::try_from_columns(vec![
         Field::new("t", Dtype::String),
         Field::new("n", Dtype::Int64),
     ])

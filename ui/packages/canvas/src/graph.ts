@@ -7,7 +7,7 @@
  */
 
 import type {
-  FieldView,
+  NamedDtypeView,
   FileView,
   GraphEdit,
   GraphFitView,
@@ -70,7 +70,11 @@ export interface BoxSlot {
 
 /** One output of a box, with its pin. */
 export type BoxOutput =
-  | { readonly kind: 'table'; readonly pin: string; readonly columns: readonly FieldView[] | null }
+  | {
+      readonly kind: 'table';
+      readonly pin: string;
+      readonly columns: readonly NamedDtypeView[] | null;
+    }
   | {
       readonly kind: 'value';
       readonly pin: string;
@@ -90,7 +94,7 @@ export interface CanvasBox {
   /** For a transform, what may feed a new input; `null` for other kinds. */
   readonly newInput: readonly GraphFitView[] | null;
   /** The columns the node gives or would write, when they are known. */
-  readonly columns: readonly FieldView[] | null;
+  readonly columns: readonly NamedDtypeView[] | null;
   readonly parameters: readonly GraphParameterView[];
   readonly file: FileView | null;
   readonly problems: readonly string[];
