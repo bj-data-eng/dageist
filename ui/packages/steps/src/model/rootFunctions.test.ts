@@ -113,7 +113,7 @@ describe('a function whose values are named parts', () => {
     expect(layoutOf('polars.from_epoch').required).toEqual(['column']);
   });
 
-  it('waits for a part that is a literal too, as the template of a format does', () => {
+  it('waits for a part that is a literal too, as the format string of a format does', () => {
     expect(layoutOf('polars.format').required).toEqual(['f_string']);
     expect(layoutOf('polars.rolling_corr').required).toEqual(['a', 'b', 'window_size']);
   });

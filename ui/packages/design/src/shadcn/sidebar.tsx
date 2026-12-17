@@ -30,7 +30,7 @@ interface SidebarContextProps {
 type StyleWithProperties = React.CSSProperties & Record<`--${string}`, string>;
 
 /**
- * Returns a whole number from 0 to `below`, the same each time for the same
+ * Returns an integer from 0 to `below`, the same each time for the same
  * `seed`. It stands in for the original's `Math.random`, which may not be
  * called while drawing.
  */

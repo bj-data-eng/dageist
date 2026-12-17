@@ -82,7 +82,7 @@ describe('the functions that may hold an expression', () => {
 
   it('give what a function that may hold the expression gives, and why the others may not', () => {
     const entries = decodeWraps(wrapsValue).entries;
-    // An integer is a count since 1970, which is a `Datetime`.
+    // An integer is a count since the Unix epoch, which is a `Datetime`.
     expect(entries.find((entry) => entry.entry === 'polars.from_epoch')?.verdict).toMatchObject({
       kind: 'allowed',
       result: 'Datetime(us)',
@@ -118,7 +118,7 @@ describe('the offers at a context position', () => {
     expect(decodeOffers(offersRoot).insertionPoint.after).toEqual({ kind: 'root' });
   });
 
-  it('offer every entry that stands in an expression, and no step', () => {
+  it('offer every entry of the catalogue that is an expression, and no step', () => {
     const entries = decodeOffers(offersValue).entries;
     expect(entries).toHaveLength(417);
     expect(entries.some((entry) => entry.entry.startsWith('LazyFrame.'))).toBe(false);
@@ -226,7 +226,7 @@ describe('the fits of candidates for a slot', () => {
     expect(dtypes).toEqual(['Boolean', 'Int64', 'Boolean', 'Date', null]);
   });
 
-  it('say whether a candidate may end where it stands', () => {
+  it('say whether a candidate may end the expression at its insertion point', () => {
     const [boolean, number] = decodeFits(fitsRoot).fits;
     expect(boolean).toMatchObject({
       kind: 'judged',

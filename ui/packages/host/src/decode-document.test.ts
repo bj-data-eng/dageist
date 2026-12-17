@@ -190,7 +190,7 @@ describe('a document or an answer that is not what the host sends', () => {
     expect(error.message).toContain('"matrix"');
   });
 
-  it('is refused where a number is sent as a number and not as the words the engine shows it as', () => {
+  it('is refused where an integer or a float is sent as a JSON number and not as the words the engine shows it as', () => {
     const error = refusal(
       decodeDocumentState,
       replaced(state, ['document', 'steps', 0, 'call', 'arguments', 0, 'value'], {

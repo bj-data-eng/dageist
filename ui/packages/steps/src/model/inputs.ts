@@ -47,7 +47,7 @@ export function originWords(origin: OriginView): string {
   }
 }
 
-/** Returns the short description shown beside an input's name: how many columns a table has, a value's dtype, a list's element dtype. */
+/** Returns the short description shown beside an input's name: how many columns a table has, a value's dtype, a list's inner dtype. */
 export function inputDetail(input: InputView): string {
   switch (input.kind) {
     case 'table':

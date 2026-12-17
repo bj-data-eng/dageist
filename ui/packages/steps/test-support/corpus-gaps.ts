@@ -157,11 +157,11 @@ export function argumentFits(control: ParameterControl, value: ArgumentView): st
       if (value.kind === 'list') {
         return value.items.every((item) => item.kind === 'boolean' || item.kind === 'choice')
           ? null
-          : 'an item that is no flag or choice';
+          : 'an item that is no Boolean or choice';
       }
       return value.kind === 'boolean' || value.kind === 'choice'
         ? null
-        : `a ${value.kind}, where a flag or a choice for each item is drawn`;
+        : `a ${value.kind}, where a Boolean or a choice for each item is drawn`;
     default:
       return control satisfies never;
   }

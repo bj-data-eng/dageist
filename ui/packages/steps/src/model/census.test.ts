@@ -235,8 +235,8 @@ describe('a family of variants the census gains that the editor lacks', () => {
     expect(planFor(plus('thingKinds', 'sheet')).unplanned).toEqual([
       expect.stringContaining('thing sheet'),
     ]);
-    expect(planFor(plus('valueKinds', 'moment')).unplanned).toEqual([
-      expect.stringContaining('value kind moment'),
+    expect(planFor(plus('valueKinds', 'matrix')).unplanned).toEqual([
+      expect.stringContaining('value kind matrix'),
     ]);
     expect(planFor(plus('wanted', 'sheet')).unplanned).toEqual([
       expect.stringContaining('wanted sheet'),

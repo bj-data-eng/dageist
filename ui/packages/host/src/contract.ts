@@ -47,7 +47,7 @@ export interface ColumnView {
   readonly name: string;
   /** The column's type, as Polars prints it. */
   readonly dtype: string;
-  /** Whether the column holds numbers, which are drawn against the right of a cell. */
+  /** Whether the column has a numeric dtype, which is drawn against the right of a cell. */
   readonly numeric: boolean;
 }
 
@@ -250,7 +250,7 @@ export interface ParameterView {
    */
   readonly defaultSetting: SettingView | null;
   /**
-   * Where the expression the parameter holds stands, when a named position
+   * The context of the expression the parameter holds, when a named position
    * holds it; the engine's tables are asked at that position.
    */
   readonly contextPosition: ContextPositionView | null;
@@ -660,13 +660,13 @@ export const NESTED_CONTEXT_POSITIONS = [
 /** A position inside an expression that holds another one. */
 export type NestedContextPosition = (typeof NESTED_CONTEXT_POSITIONS)[number];
 
-/** Where an expression stands. */
+/** The context of an expression. */
 export interface ContextView {
   readonly outer: OuterContextPosition;
   readonly nested: NestedContextPosition | null;
 }
 
-/** Where a call would stand: in which context, and after what. */
+/** The insertion point of a call: in which context, and after what. */
 export interface InsertionPointView {
   readonly context: ContextView;
   readonly after: AfterView;
@@ -1238,7 +1238,7 @@ export type LiteralRequest =
   | { readonly kind: 'boolean'; readonly value: boolean }
   | { readonly kind: 'list'; readonly items: readonly LiteralRequest[] };
 
-/** An expression of one word, which an edit puts where an expression stands. */
+/** An expression of one word, which an edit puts at a location. */
 export type ExpressionRequest =
   | { readonly kind: 'hole' }
   | { readonly kind: 'column'; readonly name: string }
@@ -1418,13 +1418,13 @@ export type CandidateRequest =
   | { readonly kind: 'column'; readonly dtype: string }
   | { readonly kind: 'input'; readonly dtype: string; readonly list: boolean };
 
-/** The argument a candidate would be given: a parameter of a method that stands at a location. */
+/** The argument a candidate would be given: a parameter of a method at an insertion point. */
 export interface ArgumentRequest {
   /** The method, by the identifier the catalogue gives it. */
   readonly entry: string;
   /** The parameter, by Python's name. */
   readonly parameter: string;
-  /** Where the method stands. */
+  /** The insertion point of the method. */
   readonly insertionPoint: InsertionPointRequest;
 }
 
@@ -1455,7 +1455,7 @@ export type LiteralTargetKind =
 
 /**
  * A string typed into a literal target, to be parsed by the engine. `rootContextPositions` and `argument` name the
- * target an expression stands in, as for `FitsRequest`, and the engine says what the tables
+ * target, as for `FitsRequest`, and the engine says what the tables
  * allow of each parsing there; where neither is given, the string is only parsed.
  */
 export interface LiteralTargetRequest {
@@ -1503,13 +1503,13 @@ export interface EntryOfferView {
 }
 
 /**
- * Every call that stands in an expression, offered or refused at a position. Mirrors `OffersView`
+ * Every call, offered or refused at an insertion point. Mirrors `OffersView`
  * in crates/dageist-tauri/src/offers.rs.
  */
 export interface OffersView {
   /** The position that was asked about, as the engine took it. */
   readonly insertionPoint: InsertionPointView;
-  /** One for each entry that stands in an expression, ordered by identifier. */
+  /** One for each entry, ordered by identifier. */
   readonly entries: readonly EntryOfferView[];
 }
 
@@ -1640,7 +1640,7 @@ export const ERROR_KINDS = [
   'stale',
   /**
    * The request names an entry or a parameter the catalogue lacks, or a way down to an expression
-   * that stands at no named position of a step.
+   * that is at no named position of a step.
    */
   'unknownName',
   /** Anything else. */
@@ -1748,8 +1748,8 @@ export interface Host {
     limit: number,
   ) => Promise<RowsView>;
   /**
-   * Asks which calls may be added at `insertionPoint`: every entry that stands in an
-   * expression, offered or refused, with whether the expression may end there.
+   * Asks which calls may be added at `insertionPoint`: every entry,
+   * offered or refused, with whether the expression may end there.
    * It rejects with `unknownName` for a position the engine does not know.
    */
   readonly offersAt: (insertionPoint: InsertionPointRequest) => Promise<OffersView>;
@@ -1766,7 +1766,7 @@ export interface Host {
    */
   readonly candidateFits: (request: FitsRequest) => Promise<FitsView>;
   /**
-   * Asks how the engine parses a string typed into a slot: as a number, a date, a duration or a
+   * Asks how the engine parses a string typed into a slot: as an integer or a float, a date, a duration or a
    * string, as the slot takes it, with the literal and the dtype each parsing has or why the string
    * is not that. It rejects with `unknownName` for an entry, a parameter or a position the engine
    * does not know.
