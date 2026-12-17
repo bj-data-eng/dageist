@@ -72,7 +72,7 @@ impl EngineClient {
         keys: u32,
     ) -> OperationResult<Table> {
         request.check()?;
-        let recovery = self.frames.table_recovery(TableRef::Window(prior))?;
+        let recovery = self.frames.table_recovery(TableRef::WorkingWindow(prior))?;
         self.load_keys_with_admission(
             request,
             directory,
@@ -219,7 +219,7 @@ impl EngineClient {
         request.check()?;
         let handle = handle?;
         let pin = match table {
-            TableRef::Window(table) => InputPin::Table {
+            TableRef::WorkingWindow(table) => InputPin::Table {
                 _lease: table.clone(),
             },
             TableRef::Stored(table) => InputPin::ParquetTable {

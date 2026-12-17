@@ -121,7 +121,7 @@ impl From<WireFileFormat> for FileFormat {
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum WireTableRef {
     /// An in-memory table of whole keys.
-    Window(WireHandle),
+    WorkingWindow(WireHandle),
     /// A stored table read in blocks.
     Stored(WireHandle),
 }
@@ -134,7 +134,7 @@ impl WireTableRef {
     /// When the token's kind disagrees with the table role.
     pub fn validate(self) -> Result<(), ModelError> {
         match self {
-            Self::Window(table) => table.require_kind(HandleKind::Table),
+            Self::WorkingWindow(table) => table.require_kind(HandleKind::Table),
             Self::Stored(table) => table.require_kind(HandleKind::ParquetTable),
         }
     }

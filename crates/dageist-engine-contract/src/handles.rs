@@ -218,7 +218,7 @@ impl ConnectedColumn {
 #[derive(Debug, Clone, Copy)]
 pub enum TableRef<'a> {
     /// A materialized window of whole keys.
-    Window(&'a Table),
+    WorkingWindow(&'a Table),
     /// A table stored in Parquet files and read in blocks.
     Stored(&'a ParquetTable),
 }

@@ -222,7 +222,7 @@ impl<'a> CacheWalk<'a> {
     }
 
     /// Observes each contributing path immediately before this node can read it.
-    pub(crate) fn observe_read(&self, key: &Key) -> Option<ReadWindow> {
+    pub(crate) fn observe_read(&self, key: &Key) -> Option<ReadVersions> {
         let mut pending = vec![key];
         let mut visited = BTreeSet::new();
         let mut paths = BTreeSet::new();
@@ -252,7 +252,7 @@ impl<'a> CacheWalk<'a> {
                 (current.identity() == expected).then(|| (path.clone(), current))
             })
             .collect::<Option<_>>()?;
-        Some(ReadWindow(files))
+        Some(ReadVersions(files))
     }
 
     pub(crate) fn into_stage(self) -> WorkedCacheStage {
@@ -637,9 +637,9 @@ fn debug_weight(value: &impl fmt::Debug, bound: usize) -> Option<usize> {
 
 /// Versions are strict during a native read. Once the read is complete, later
 /// reuse and publication compare file and directory identities instead.
-pub(crate) struct ReadWindow(Vec<(PathBuf, SourceVersion)>);
+pub(crate) struct ReadVersions(Vec<(PathBuf, SourceVersion)>);
 
-impl ReadWindow {
+impl ReadVersions {
     pub(crate) fn is_current(&self) -> bool {
         self.0
             .iter()

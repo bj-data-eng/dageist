@@ -111,15 +111,15 @@ fn string_values(frame: &DataFrame, column: &str) -> Vec<String> {
 }
 
 #[test]
-fn window_holds_every_row_of_the_first_keys_and_nothing_else() {
+fn working_window_holds_every_row_of_the_first_keys_and_nothing_else() {
     let sample = SampleDirectory::generate("keys");
     let wanted_keys = 30;
     let table =
         Table::load_keys(&sample.path, "document_id", wanted_keys).expect("the table loads");
-    let window = read_ipc(
+    let working_window = read_ipc(
         table
             .block(0, table.height(), &[])
-            .expect("the whole window is written"),
+            .expect("the whole working window is written"),
     );
 
     // The sample is written in key order, so the first keys are the first
@@ -141,8 +141,8 @@ fn window_holds_every_row_of_the_first_keys_and_nothing_else() {
         .count();
 
     assert_eq!(first_keys.len(), wanted_keys as usize);
-    assert_eq!(window.height(), expected_rows);
-    assert!(window.equals_missing(&as_string(&whole.slice((0_usize, expected_rows)))));
+    assert_eq!(working_window.height(), expected_rows);
+    assert!(working_window.equals_missing(&as_string(&whole.slice((0_usize, expected_rows)))));
 }
 
 #[test]

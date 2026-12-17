@@ -34,22 +34,25 @@ fn table_reads_preserve_roles_and_release_last_clones() {
     let frame = scan_fixture(&client);
     let refusal = question_rejection(client.load_keys(
         &context(CALL_BUDGET),
-        Path::new(WINDOW_DIRECTORY),
+        Path::new(WORKING_WINDOW_DIRECTORY),
         "missing_key",
         TABLE_KEYS,
     ));
     assert!(refusal.is_invalid_request());
 
-    let window = load_fixture_window(&client);
+    let working_window = load_fixture_working_window(&client);
     let stored = open_fixture_stored(&client);
-    let retained_window = window.clone();
+    let retained_working_window = working_window.clone();
     let retained_stored = stored.clone();
-    drop((window, stored));
-    let window_metadata = client
-        .table_metadata(&context(CALL_BUDGET), TableRef::Window(&retained_window))
+    drop((working_window, stored));
+    let working_window_metadata = client
+        .table_metadata(
+            &context(CALL_BUDGET),
+            TableRef::WorkingWindow(&retained_working_window),
+        )
         .unwrap();
     assert_eq!(
-        window_metadata,
+        working_window_metadata,
         TableMetadata {
             height: 4,
             columns: vec![
@@ -94,7 +97,7 @@ fn table_reads_preserve_roles_and_release_last_clones() {
     );
     assert_eq!(ready(&client).epoch, initial.epoch);
     assert!(!fixture.0.join("frame-releases").exists());
-    drop(retained_window);
+    drop(retained_working_window);
     wait_for_path(&epoch_marker(&fixture.0, "released-2", initial.epoch));
     drop(retained_stored);
     wait_for_path(&epoch_marker(&fixture.0, "released-3", initial.epoch));
@@ -116,7 +119,7 @@ fn table_capability_is_required() {
     for error in [
         question_failure(client.load_keys(
             &context(CALL_BUDGET),
-            Path::new(WINDOW_DIRECTORY),
+            Path::new(WORKING_WINDOW_DIRECTORY),
             TABLE_KEY_COLUMN,
             TABLE_KEYS,
         )),
@@ -140,9 +143,12 @@ fn foreign_tables_never_start_worker() {
     let fixture = Fixture::new();
     let client = fixture.client("frame-table-healthy", TimeZonePolicy::Validate);
     let owner = HandleOwner::new();
-    let window = Table::with_payload(&owner, ());
+    let working_window = Table::with_payload(&owner, ());
     let stored = ParquetTable::with_payload(&owner, ());
-    for table in [TableRef::Window(&window), TableRef::Stored(&stored)] {
+    for table in [
+        TableRef::WorkingWindow(&working_window),
+        TableRef::Stored(&stored),
+    ] {
         let error = question_rejection(client.table_metadata(&context(CALL_BUDGET), table));
         assert!(matches!(
             error
@@ -151,7 +157,7 @@ fn foreign_tables_never_start_worker() {
             Some(HandleError::ForeignOwner)
         ));
     }
-    drop((window, stored));
+    drop((working_window, stored));
     client.shutdown().unwrap();
     assert!(!fixture.0.join("launches").exists());
 }
@@ -161,19 +167,24 @@ fn stale_tables_never_restart_worker() {
     let fixture = Fixture::new();
     let client = fixture.client("frame-table-stale", TimeZonePolicy::Validate);
     let initial = ready(&client);
-    let window = load_fixture_window(&client);
+    let working_window = load_fixture_working_window(&client);
     let stored = open_fixture_stored(&client);
-    let error =
-        question_failure(client.table_metadata(&context(CALL_BUDGET), TableRef::Window(&window)));
+    let error = question_failure(client.table_metadata(
+        &context(CALL_BUDGET),
+        TableRef::WorkingWindow(&working_window),
+    ));
     let failure = worker_failure(&error);
     assert!(matches!(failure.underlying(), WorkerFailure::Protocol(_)));
     assert_eq!(failure.correlation(), Some((initial.epoch, None)));
     wait_for_worker_exit(&fixture, initial.epoch);
-    for table in [TableRef::Window(&window), TableRef::Stored(&stored)] {
+    for table in [
+        TableRef::WorkingWindow(&working_window),
+        TableRef::Stored(&stored),
+    ] {
         let error = question_failure(client.table_metadata(&context(CALL_BUDGET), table));
         assert_stale_handle(&error, initial.epoch, "table");
     }
-    drop((window, stored));
+    drop((working_window, stored));
     client.shutdown().unwrap();
     let launches = fixture.launches();
     assert_eq!(launches.len(), 1);
@@ -184,30 +195,30 @@ fn stale_tables_never_restart_worker() {
 #[test]
 fn malformed_table_grants_retire_generation() {
     for scenario in [
-        "frame-table-window-wrong-kind",
+        "frame-table-working-window-wrong-kind",
         "frame-table-stored-wrong-kind",
         "frame-table-wrong-operation",
         "frame-table-stored-reused",
-        "frame-table-window-lower",
+        "frame-table-working-window-lower",
         "frame-table-stored-wrong-epoch",
     ] {
         let fixture = Fixture::new();
         let client = fixture.client(scenario, TimeZonePolicy::Validate);
         let initial = ready(&client);
-        let frame = (scenario == "frame-table-window-lower").then(|| scan_fixture(&client));
+        let frame = (scenario == "frame-table-working-window-lower").then(|| scan_fixture(&client));
         let prior_stored =
-            (scenario == "frame-table-window-lower").then(|| open_fixture_stored(&client));
-        let prior_window =
-            (scenario == "frame-table-stored-reused").then(|| load_fixture_window(&client));
+            (scenario == "frame-table-working-window-lower").then(|| open_fixture_stored(&client));
+        let prior_working_window =
+            (scenario == "frame-table-stored-reused").then(|| load_fixture_working_window(&client));
         let error = if matches!(
             scenario,
-            "frame-table-window-wrong-kind"
+            "frame-table-working-window-wrong-kind"
                 | "frame-table-wrong-operation"
-                | "frame-table-window-lower"
+                | "frame-table-working-window-lower"
         ) {
             question_failure(client.load_keys(
                 &context(CALL_BUDGET),
-                Path::new(WINDOW_DIRECTORY),
+                Path::new(WORKING_WINDOW_DIRECTORY),
                 TABLE_KEY_COLUMN,
                 TABLE_KEYS,
             ))
@@ -221,7 +232,7 @@ fn malformed_table_grants_retire_generation() {
             matches!(
                 (scenario, failure.underlying()),
                 (
-                    "frame-table-window-wrong-kind" | "frame-table-stored-wrong-kind",
+                    "frame-table-working-window-wrong-kind" | "frame-table-stored-wrong-kind",
                     WorkerFailure::Model(_)
                 ) | (
                     "frame-table-wrong-operation",
@@ -232,7 +243,7 @@ fn malformed_table_grants_retire_generation() {
                         HandleKind::ParquetTable
                     ))
                 ) | (
-                    "frame-table-window-lower",
+                    "frame-table-working-window-lower",
                     WorkerFailure::Protocol(ProtocolViolation::HandleTokenNotNew(
                         HandleKind::Table
                     ))
@@ -246,7 +257,7 @@ fn malformed_table_grants_retire_generation() {
             "{scenario}: {failure:?}"
         );
         let sent_id = match scenario {
-            "frame-table-window-lower" => 3,
+            "frame-table-working-window-lower" => 3,
             "frame-table-stored-reused" => 2,
             _ => 1,
         };
@@ -255,7 +266,7 @@ fn malformed_table_grants_retire_generation() {
             Some((initial.epoch, RequestId::new(sent_id)))
         );
         wait_for_worker_exit(&fixture, initial.epoch);
-        drop((frame, prior_stored, prior_window));
+        drop((frame, prior_stored, prior_working_window));
         client.shutdown().unwrap();
         let launches = fixture.launches();
         assert_eq!(launches.len(), 1);
@@ -268,12 +279,12 @@ fn block_reads_preserve_roles_and_chunk_bytes() {
     let fixture = Fixture::new();
     let client = fixture.client("frame-table-block-healthy", TimeZonePolicy::Validate);
     let initial = ready(&client);
-    let window = load_fixture_window(&client);
+    let working_window = load_fixture_working_window(&client);
     let stored = open_fixture_stored(&client);
     let block = client
         .block(
             &context(CALL_BUDGET),
-            TableRef::Window(&window),
+            TableRef::WorkingWindow(&working_window),
             7,
             3,
             &block_projection(),
@@ -288,13 +299,16 @@ fn block_reads_preserve_roles_and_chunk_bytes() {
     assert_block_bytes(block.ipc(), 0x6a);
     assert_eq!(
         client
-            .table_metadata(&context(CALL_BUDGET), TableRef::Window(&window))
+            .table_metadata(
+                &context(CALL_BUDGET),
+                TableRef::WorkingWindow(&working_window)
+            )
             .unwrap()
             .height,
         4
     );
     assert_eq!(ready(&client).epoch, initial.epoch);
-    drop(window);
+    drop(working_window);
     wait_for_path(&epoch_marker(&fixture.0, "released-1", initial.epoch));
     drop(stored);
     wait_for_path(&epoch_marker(&fixture.0, "released-2", initial.epoch));
@@ -319,14 +333,14 @@ fn mixed_arrow_waits_for_a_later_public_frame_grant() {
     let fixture = Fixture::new();
     let client = fixture.client(MIXED_BLOCK_SCENARIO, TimeZonePolicy::Validate);
     let initial = ready(&client);
-    let window = load_fixture_window(&client);
+    let working_window = load_fixture_working_window(&client);
     let request = context(MARKER_BUDGET + CALL_BUDGET);
     let (frame, block) = thread::scope(|scope| {
         let _cancel_on_exit = CancelBlockOnExit(&request);
         let block = scope.spawn(|| {
             client.block(
                 &request,
-                TableRef::Window(&window),
+                TableRef::WorkingWindow(&working_window),
                 7,
                 3,
                 &block_projection(),
@@ -352,7 +366,7 @@ fn mixed_arrow_waits_for_a_later_public_frame_grant() {
     assert_eq!(ready(&client).epoch, initial.epoch);
     drop(frame);
     wait_for_path(&epoch_marker(&fixture.0, "released-2", initial.epoch));
-    drop(window);
+    drop(working_window);
     wait_for_path(&epoch_marker(&fixture.0, "released-1", initial.epoch));
     client.shutdown().unwrap();
     let launches = fixture.launches();
@@ -374,7 +388,7 @@ fn partial_blocks_observe_context_stop() {
         let fixture = Fixture::new();
         let client = fixture.client("frame-table-block-held", TimeZonePolicy::Validate);
         let initial = ready(&client);
-        let window = load_fixture_window(&client);
+        let working_window = load_fixture_working_window(&client);
         let budget = if cancel {
             CALL_BUDGET
         } else {
@@ -385,7 +399,7 @@ fn partial_blocks_observe_context_stop() {
             let active = scope.spawn(|| {
                 client.block(
                     &request,
-                    TableRef::Window(&window),
+                    TableRef::WorkingWindow(&working_window),
                     7,
                     3,
                     &block_projection(),
@@ -404,7 +418,7 @@ fn partial_blocks_observe_context_stop() {
             }
         });
         wait_for_worker_exit(&fixture, initial.epoch);
-        drop(window);
+        drop(working_window);
         client.shutdown().unwrap();
         let launches = fixture.launches();
         assert_eq!(launches.len(), 1);
@@ -432,14 +446,16 @@ fn malformed_block_streams_retire_generation() {
         let fixture = Fixture::new();
         let client = fixture.client(scenario, TimeZonePolicy::Validate);
         let initial = ready(&client);
-        let window = load_fixture_window(&client);
+        let working_window = load_fixture_working_window(&client);
         let request = context(CALL_BUDGET);
         let error = if scenario == "frame-table-block-wrong-operation" {
-            question_failure(client.table_metadata(&request, TableRef::Window(&window)))
+            question_failure(
+                client.table_metadata(&request, TableRef::WorkingWindow(&working_window)),
+            )
         } else {
             question_failure(client.block(
                 &request,
-                TableRef::Window(&window),
+                TableRef::WorkingWindow(&working_window),
                 7,
                 3,
                 &block_projection(),
@@ -517,7 +533,7 @@ fn malformed_block_streams_retire_generation() {
             "{scenario}: caller deadline is still live"
         );
         wait_for_worker_exit(&fixture, initial.epoch);
-        drop(window);
+        drop(working_window);
         client.shutdown().unwrap();
         let launches = fixture.launches();
         assert_eq!(launches.len(), 1);
@@ -530,17 +546,19 @@ fn unsolicited_block_does_not_claim_a_reply() {
     let fixture = Fixture::new();
     let client = fixture.client("frame-table-block-unsolicited", TimeZonePolicy::Validate);
     let initial = ready(&client);
-    let window = load_fixture_window(&client);
+    let working_window = load_fixture_working_window(&client);
     fs::write(
         epoch_marker(&fixture.0, "send-unsolicited-block", initial.epoch),
         [],
     )
     .unwrap();
     wait_for_worker_exit(&fixture, initial.epoch);
-    let error =
-        question_failure(client.table_metadata(&context(CALL_BUDGET), TableRef::Window(&window)));
+    let error = question_failure(client.table_metadata(
+        &context(CALL_BUDGET),
+        TableRef::WorkingWindow(&working_window),
+    ));
     assert_stale_handle(&error, initial.epoch, "table");
-    drop(window);
+    drop(working_window);
     client.shutdown().unwrap();
     let launches = fixture.launches();
     assert_eq!(launches.len(), 1);
@@ -551,11 +569,11 @@ fn block_projection() -> [String; 2] {
     ["a".to_owned(), "z".to_owned()]
 }
 
-fn load_fixture_window(client: &EngineClient) -> Table {
+fn load_fixture_working_window(client: &EngineClient) -> Table {
     client
         .load_keys(
             &context(CALL_BUDGET),
-            Path::new(WINDOW_DIRECTORY),
+            Path::new(WORKING_WINDOW_DIRECTORY),
             TABLE_KEY_COLUMN,
             TABLE_KEYS,
         )

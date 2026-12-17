@@ -15,7 +15,7 @@ use crate::failure::{ErrorKind, ErrorView};
 #[derive(Debug)]
 pub(super) enum Opened {
     /// Whole keys held in memory.
-    Window {
+    WorkingWindow {
         directory: PathBuf,
         keys: u32,
         table: Table,
@@ -30,18 +30,18 @@ pub(super) enum Opened {
 impl Opened {
     pub(super) fn table_ref(&self) -> TableRef<'_> {
         match self {
-            Self::Window { table, .. } => TableRef::Window(table),
+            Self::WorkingWindow { table, .. } => TableRef::WorkingWindow(table),
             Self::Stored { table, .. } => TableRef::Stored(table),
         }
     }
 
     fn reopen(&self, worker: &EngineClient, request: &RequestContext) -> Result<Self, ErrorView> {
         Ok(match self {
-            Self::Window {
+            Self::WorkingWindow {
                 directory,
                 keys,
                 table,
-            } => Self::Window {
+            } => Self::WorkingWindow {
                 table: worker.reopen_keys(request, table, directory, KEY_COLUMN, *keys)?,
                 directory: directory.clone(),
                 keys: *keys,

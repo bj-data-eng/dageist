@@ -120,9 +120,9 @@ impl Refusal {
             WireOperation::ReadColumn { .. } => resources.admit_lease().err().map(|error| {
                 Self::ReadColumn(WireInputError::from_model(&InputError::Unreadable(error)))
             }),
-            WireOperation::LoadKeys { keys, .. } => limits::check_window_keys(*keys)
+            WireOperation::LoadKeys { keys, .. } => limits::check_working_window_keys(*keys)
                 .and_then(|()| resources.admit_lease())
-                .and_then(|()| resources.admit_window())
+                .and_then(|()| resources.admit_working_window())
                 .err()
                 .map(|error| Self::LoadKeys(refused(error))),
             WireOperation::OpenParquet { .. } => resources
@@ -972,7 +972,7 @@ mod tests {
             Resource::Frame(_) => HandleKind::Frame,
             Resource::WorkingRows(_) => HandleKind::WorkingRows,
             Resource::ConnectedColumn(_) => HandleKind::ConnectedColumn,
-            Resource::Table(PinnedTable::Window(_)) => HandleKind::Table,
+            Resource::Table(PinnedTable::WorkingWindow(_)) => HandleKind::Table,
             Resource::Table(PinnedTable::Stored(_)) => HandleKind::ParquetTable,
         };
         let handle = resources.next_handle(kind).expect("a prospective token");
@@ -1035,7 +1035,7 @@ mod tests {
     }
 
     #[test]
-    fn a_window_is_refused_once_the_engine_keeps_as_many_as_it_may() {
+    fn a_working_window_is_refused_once_the_engine_keeps_as_many_as_it_may() {
         const MOST: usize = 8;
         let owner = HandleOwner::new();
         let mut resources = Resources::new(Epoch::new(1).unwrap());
@@ -1048,19 +1048,19 @@ mod tests {
                 },
                 resources,
             )
-            .expect("admit the window")
+            .expect("admit the working window")
         };
         let mut held = Vec::new();
         for _ in 0..MOST {
             assert!(matches!(load(&resources), Operation::LoadKeys { .. }));
             held.push(lease(
                 &mut resources,
-                Resource::Table(PinnedTable::Window(Table::with_payload(&owner, ()))),
+                Resource::Table(PinnedTable::WorkingWindow(Table::with_payload(&owner, ()))),
             ));
         }
         let WireReply::LoadKeys(WireResult::Rejected(error)) = refused_reply(load(&resources))
         else {
-            panic!("a window past the limit must be refused");
+            panic!("a working window past the limit must be refused");
         };
         assert!(error.into_model().to_string().contains("windows"));
         resources.release(&held[..1]).unwrap();

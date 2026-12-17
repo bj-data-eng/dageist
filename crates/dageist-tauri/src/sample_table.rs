@@ -126,7 +126,7 @@ impl SampleGate {
 }
 
 /// Loads a working window of `keys` whole keys from the sample in `directory`.
-fn open_window(
+fn open_working_window(
     engine: &dyn Engine,
     request: &RequestContext,
     gate: &SampleGate,
@@ -137,7 +137,7 @@ fn open_window(
     gate.ensure(engine, request, directory, spec)?;
     engine
         .load_keys(request, directory, KEY_COLUMN, keys)
-        .map(|table| Opened::Window {
+        .map(|table| Opened::WorkingWindow {
             directory: directory.to_owned(),
             keys,
             table,
@@ -233,11 +233,11 @@ fn show(
 }
 
 /// Opens a working window of `keys` whole keys of `sample`, held in memory,
-/// keeps it open in `open` and reports its shape. A window holds at most
-/// [`limits::MAX_WINDOW_KEYS`].
+/// keeps it open in `open` and reports its shape. A working window holds at most
+/// [`limits::MAX_WORKING_WINDOW_KEYS`].
 ///
 /// The first call generates the sample.
-pub fn sample_window_view(
+pub fn sample_working_window_view(
     engine: &dyn Engine,
     gate: &SampleGate,
     open: &OpenTable,
@@ -245,9 +245,9 @@ pub fn sample_window_view(
     keys: u32,
 ) -> Result<TableView, ErrorView> {
     let started = Instant::now();
-    limits::check_window_keys(keys)?;
+    limits::check_working_window_keys(keys)?;
     let request = Work::OpenTable.request();
-    let table = open_window(engine, &request, gate, &sample.directory, sample.spec, keys)?;
+    let table = open_working_window(engine, &request, gate, &sample.directory, sample.spec, keys)?;
     show(engine, &request, open, table, started.elapsed())
 }
 
@@ -312,7 +312,7 @@ pub fn table_block_bytes(
 }
 
 /// Opens a working window of `keys` whole keys of the sample table, held in
-/// memory, and reports its shape. A window holds at most [`limits::MAX_WINDOW_KEYS`].
+/// memory, and reports its shape. A working window holds at most [`limits::MAX_WORKING_WINDOW_KEYS`].
 ///
 /// The first call generates the sample into the application cache.
 #[tauri::command]
@@ -324,7 +324,7 @@ pub async fn open_sample_window<R: Runtime>(
         let workspace = app.state::<Workspace>();
         let gate = app.state::<SampleGate>();
         let open = app.state::<OpenTable>();
-        sample_window_view(
+        sample_working_window_view(
             workspace.engine(),
             &gate,
             &open,

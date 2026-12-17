@@ -29,7 +29,7 @@ fn wire_handle(kind: &str) -> Value {
 fn every_operation_uses_a_closed_tag_and_preserves_its_fields() {
     let frame = wire_handle("frame");
     let rows = wire_handle("working_rows");
-    let window = json!({"window":wire_handle("table")});
+    let window = json!({"working_window":wire_handle("table")});
     let stored = json!({"stored":wire_handle("parquet_table")});
     let path = json!({"unix":[47, 97, 255, 0]});
     let cases = [
@@ -441,7 +441,7 @@ fn every_operation_pairs_with_its_typed_success_and_preserves_the_tags() {
             json!({"open_parquet":{"value":stored}}),
         ),
         (
-            json!({"table_metadata":{"table":{"window":window}}}),
+            json!({"table_metadata":{"table":{"working_window":window}}}),
             json!({"table_metadata":{"value":{"height":3,"columns":[{"name":"i","data_type":"i64","numeric":true}]}}}),
         ),
         (
@@ -738,7 +738,7 @@ fn one_of_each_operation() -> Vec<WireOperation> {
         json!({"generate_sample":{"directory":path,"spec":{"keys":1,"filler_columns":1}}}),
         json!({"load_keys":{"directory":path,"key_column":"id","keys":5}}),
         json!({"open_parquet":{"directory":path}}),
-        json!({"table_metadata":{"table":{"window":wire_handle("table")}}}),
+        json!({"table_metadata":{"table":{"working_window":wire_handle("table")}}}),
         json!({"block":{"table":{"stored":wire_handle("parquet_table")},"offset":0,"length":1,"columns":[]}}),
         json!({"ask":{"read_date":{"date":"2026-03-12"}}}),
         json!("memory"),

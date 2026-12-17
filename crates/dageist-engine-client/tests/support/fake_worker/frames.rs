@@ -563,7 +563,10 @@ pub(crate) fn serve_frame_fixture(
                         key_column,
                         keys,
                     } => {
-                        assert_eq!(directory.into_path().unwrap(), Path::new(WINDOW_DIRECTORY));
+                        assert_eq!(
+                            directory.into_path().unwrap(),
+                            Path::new(WORKING_WINDOW_DIRECTORY)
+                        );
                         assert_eq!(keys, TABLE_KEYS);
                         if key_column == "missing_key" {
                             let error = EngineError::request("fixture table", "missing key");
@@ -572,7 +575,7 @@ pub(crate) fn serve_frame_fixture(
                             )))
                         } else {
                             assert_eq!(key_column, TABLE_KEY_COLUMN);
-                            let token = if scenario == "frame-table-window-lower" {
+                            let token = if scenario == "frame-table-working-window-lower" {
                                 1
                             } else {
                                 next_token
@@ -580,7 +583,8 @@ pub(crate) fn serve_frame_fixture(
                             next_token += 1;
                             let kind = if matches!(
                                 scenario,
-                                "frame-table-window-wrong-kind" | "frame-table-wrong-operation"
+                                "frame-table-working-window-wrong-kind"
+                                    | "frame-table-wrong-operation"
                             ) {
                                 HandleKind::ParquetTable
                             } else {
@@ -762,7 +766,7 @@ pub(crate) fn block_fixture_dimensions(
     live: &BTreeMap<u64, HandleKind>,
 ) -> (usize, usize, u8) {
     match table {
-        WireTableRef::Window(handle) => {
+        WireTableRef::WorkingWindow(handle) => {
             active_resource_token(handle, epoch, HandleKind::Table, live);
             assert_eq!((offset, length), (7, 3));
             assert_eq!(columns, &["a", "z"]);
@@ -974,7 +978,7 @@ pub(crate) fn table_fixture_metadata(
     live: &BTreeMap<u64, HandleKind>,
 ) -> WireTableMetadata {
     let (height, columns): (u64, &[(&str, &str, bool)]) = match table {
-        WireTableRef::Window(handle) => {
+        WireTableRef::WorkingWindow(handle) => {
             active_resource_token(handle, epoch, HandleKind::Table, live);
             (4, &[("z", "str", false), ("a", "i64", true)])
         }

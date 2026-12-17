@@ -39,20 +39,32 @@ describe('the identity of the core', () => {
 
 describe('the shape of an opened table', () => {
   it('is its row count, its columns and its figures as the host wrote them', () => {
-    const window = decodeTable(windowFixture);
-    expect(window.rows).toBe(46);
-    expect(window).toMatchObject({
+    const workingWindow = decodeTable(windowFixture);
+    expect(workingWindow.rows).toBe(46);
+    expect(workingWindow).toMatchObject({
       figures: { rows: '46 rows', columns: '12 columns', opened: '12.0 ms' },
     });
-    expect(window.columns).toHaveLength(12);
-    expect(window.columns[0]).toEqual({ name: 'document_id', dataType: 'str', numeric: false });
-    expect(window.columns[1]).toEqual({
+    expect(workingWindow.columns).toHaveLength(12);
+    expect(workingWindow.columns[0]).toEqual({
+      name: 'document_id',
+      dataType: 'str',
+      numeric: false,
+    });
+    expect(workingWindow.columns[1]).toEqual({
       name: 'timestamp',
       dataType: 'datetime[μs]',
       numeric: false,
     });
-    expect(window.columns[8]).toEqual({ name: 'measure_001', dataType: 'f64', numeric: true });
-    expect(window.columns[9]).toEqual({ name: 'measure_002', dataType: 'i32', numeric: true });
+    expect(workingWindow.columns[8]).toEqual({
+      name: 'measure_001',
+      dataType: 'f64',
+      numeric: true,
+    });
+    expect(workingWindow.columns[9]).toEqual({
+      name: 'measure_002',
+      dataType: 'i32',
+      numeric: true,
+    });
 
     const result = decodeTable(resultFixture);
     expect(result.rows).toBe(192);

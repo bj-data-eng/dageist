@@ -20,7 +20,7 @@ use crate::inputs;
 use crate::questions::InProcessEngine;
 use crate::sample::generate_documents_for_request;
 use crate::stored::ParquetTable as Stored;
-use crate::table::Table as Window;
+use crate::table::Table as WorkingWindow;
 
 impl InProcessEngine {
     test_util_pub! {
@@ -71,7 +71,7 @@ impl InProcessEngine {
     ///
     /// When the handle has another owner or stores a different representation.
     #[cfg(feature = "test-util")]
-    pub fn table_native<'a>(&self, table: &'a Table) -> Result<&'a Window, HandleError> {
+    pub fn table_native<'a>(&self, table: &'a Table) -> Result<&'a WorkingWindow, HandleError> {
         table.payload(self.handle_owner())
     }
 
@@ -265,7 +265,7 @@ impl SampleTables for InProcessEngine {
         keys: u32,
     ) -> OperationResult<Table> {
         operation(request, || {
-            Window::load_keys(directory, key_column, keys)
+            WorkingWindow::load_keys(directory, key_column, keys)
                 .map(|table| Table::with_payload(self.handle_owner(), table))
         })
     }
@@ -290,9 +290,9 @@ impl StoredTables for InProcessEngine {
     ) -> OperationResult<TableMetadata> {
         operation(request, || {
             let (height, columns) = match table {
-                TableRef::Window(table) => {
+                TableRef::WorkingWindow(table) => {
                     let table = table
-                        .payload::<Window>(self.handle_owner())
+                        .payload::<WorkingWindow>(self.handle_owner())
                         .map_err(handle_error)?;
                     (table.height(), table.columns())
                 }
@@ -319,8 +319,8 @@ impl StoredTables for InProcessEngine {
         columns: &[String],
     ) -> OperationResult<Block> {
         operation(request, || match table {
-            TableRef::Window(table) => table
-                .payload::<Window>(self.handle_owner())
+            TableRef::WorkingWindow(table) => table
+                .payload::<WorkingWindow>(self.handle_owner())
                 .map_err(handle_error)?
                 .block(offset, length, columns),
             TableRef::Stored(table) => table

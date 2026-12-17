@@ -93,7 +93,7 @@ impl ReplyExpectations {
                 let block = ExpectedBlock {
                     row_limit: *length,
                     // Stored reads use lazy Polars expressions that can expand column selectors.
-                    projection_width: (matches!(table, WireTableRef::Window(_))
+                    projection_width: (matches!(table, WireTableRef::WorkingWindow(_))
                         && !columns.is_empty())
                     .then_some(columns.len()),
                     progress: Arc::clone(&progress),

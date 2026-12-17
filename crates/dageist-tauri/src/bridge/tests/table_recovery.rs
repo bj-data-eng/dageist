@@ -332,7 +332,7 @@ fn recovered_table_matches_selection(mode: &str, selection: &str, arguments: &Va
 }
 
 #[test]
-fn a_window_reopens_with_the_same_keys_after_explicit_retry() {
+fn a_working_window_reopens_with_the_same_keys_after_explicit_retry() {
     recovered_table_matches_selection(
         "retry-window",
         "open_sample_window",
@@ -346,14 +346,14 @@ fn a_stored_sample_reopens_with_the_same_rows_after_explicit_retry() {
 }
 
 enum Resource {
-    Window(Table),
+    WorkingWindow(Table),
     Stored(ParquetTable),
 }
 
 impl Resource {
     fn table_ref(&self) -> TableRef<'_> {
         match self {
-            Self::Window(table) => TableRef::Window(table),
+            Self::WorkingWindow(table) => TableRef::WorkingWindow(table),
             Self::Stored(table) => TableRef::Stored(table),
         }
     }
@@ -402,8 +402,8 @@ fn send_block(output: &mut impl Write, epoch: Epoch, id: RequestId, block: &Bloc
 
 fn find_table(table: WireTableRef, resources: &HashMap<WireHandle, Resource>) -> TableRef<'_> {
     match table {
-        WireTableRef::Window(handle) => {
-            let table @ TableRef::Window(_) = resources[&handle].table_ref() else {
+        WireTableRef::WorkingWindow(handle) => {
+            let table @ TableRef::WorkingWindow(_) = resources[&handle].table_ref() else {
                 panic!("the handle belongs to a key window");
             };
             table
@@ -514,7 +514,7 @@ fn a_controlled_sample_table_worker() {
                 let table = native
                     .load_keys(&request, &data, &key_column, keys)
                     .unwrap();
-                resources.insert(handle, Resource::Window(table));
+                resources.insert(handle, Resource::WorkingWindow(table));
                 WireReply::LoadKeys(WireResult::Value(handle))
             }
             WireOperation::OpenParquet { directory } => {
@@ -570,7 +570,7 @@ fn a_controlled_sample_table_worker() {
                 let rows = native
                     .block(&request, table, OFFSET, LENGTH, &columns)
                     .unwrap();
-                if mode == "change-selection" && matches!(table, TableRef::Window(_)) {
+                if mode == "change-selection" && matches!(table, TableRef::WorkingWindow(_)) {
                     assert!(held.replace((id, rows)).is_none());
                     fs::write(root.join("old-block-admitted"), []).unwrap();
                 } else {

@@ -68,10 +68,10 @@ pub(super) fn stale_binding(
         | WireOperation::ReadColumn { frame, .. } => stale(*frame, Failure::StaleFrame),
         WireOperation::RenderPreview { rows } => stale(*rows, Failure::StaleRows),
         WireOperation::TableMetadata {
-            table: WireTableRef::Window(table) | WireTableRef::Stored(table),
+            table: WireTableRef::WorkingWindow(table) | WireTableRef::Stored(table),
         }
         | WireOperation::Block {
-            table: WireTableRef::Window(table) | WireTableRef::Stored(table),
+            table: WireTableRef::WorkingWindow(table) | WireTableRef::Stored(table),
             ..
         } => stale(*table, Failure::StaleTable),
         WireOperation::Document(document) => {

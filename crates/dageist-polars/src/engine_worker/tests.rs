@@ -1617,7 +1617,7 @@ mod streams {
         );
 
         drop(sibling_gate);
-        assert_native_window_and_settle(&mut peer, live, SIBLING);
+        assert_native_working_window_and_settle(&mut peer, live, SIBLING);
         peer.control(&operation_request(
             live,
             5,
@@ -3279,12 +3279,16 @@ mod streams {
 
         let directory = TableFixture::new();
         let path = NativePath::from_path(&directory.0).expect("the local table path");
-        for window in [true, false] {
+        for as_working_window in [true, false] {
             let mut peer = Peer::spawn(TEST);
-            peer.control(&operation_request(live, 1, table_open(&path, window)));
-            let table = opened_table(peer.receive(), live, 1, window);
-            let table_ref: fn(WireHandle) -> WireTableRef = if window {
-                WireTableRef::Window
+            peer.control(&operation_request(
+                live,
+                1,
+                table_open(&path, as_working_window),
+            ));
+            let table = opened_table(peer.receive(), live, 1, as_working_window);
+            let table_ref: fn(WireHandle) -> WireTableRef = if as_working_window {
+                WireTableRef::WorkingWindow
             } else {
                 WireTableRef::Stored
             };
@@ -3335,7 +3339,7 @@ mod streams {
             else {
                 panic!("a raw released table token must receive a scoped rejection");
             };
-            let name = if window {
+            let name = if as_working_window {
                 "window table"
             } else {
                 "stored table"
@@ -3348,8 +3352,12 @@ mod streams {
             );
 
             // The other table variant remains available on this same connection.
-            peer.control(&operation_request(live, 4, table_open(&path, !window)));
-            let other = opened_table(peer.receive(), live, 4, !window);
+            peer.control(&operation_request(
+                live,
+                4,
+                table_open(&path, !as_working_window),
+            ));
+            let other = opened_table(peer.receive(), live, 4, !as_working_window);
             assert!(other.token() > table.token());
 
             // The declared kind fits the wire role but disagrees with the live token.
@@ -3405,12 +3413,12 @@ mod streams {
             };
             (block, error.to_string())
         };
-        for window in [true, false] {
-            let (expected, expected_refusal) = if window {
+        for as_working_window in [true, false] {
+            let (expected, expected_refusal) = if as_working_window {
                 let table = engine
                     .load_keys(&context, &directory.0, "document_id", 99)
                     .unwrap();
-                native(TableRef::Window(&table))
+                native(TableRef::WorkingWindow(&table))
             } else {
                 let table = engine.open_parquet(&context, &directory.0).unwrap();
                 native(TableRef::Stored(&table))
@@ -3418,10 +3426,14 @@ mod streams {
             assert_eq!((expected.rows(), expected.columns()), (3, 2));
 
             let mut peer = Peer::spawn(TEST);
-            peer.control(&operation_request(live, 1, table_open(&path, window)));
-            let handle = opened_table(peer.receive(), live, 1, window);
-            let table = if window {
-                WireTableRef::Window(handle)
+            peer.control(&operation_request(
+                live,
+                1,
+                table_open(&path, as_working_window),
+            ));
+            let handle = opened_table(peer.receive(), live, 1, as_working_window);
+            let table = if as_working_window {
+                WireTableRef::WorkingWindow(handle)
             } else {
                 WireTableRef::Stored(handle)
             };
@@ -3452,10 +3464,14 @@ mod streams {
                     .to_string()
                     .contains("unknown or released")
             );
-            peer.control(&operation_request(live, 4, table_open(&path, window)));
-            let handle = opened_table(peer.receive(), live, 4, window);
-            let table = if window {
-                WireTableRef::Window(handle)
+            peer.control(&operation_request(
+                live,
+                4,
+                table_open(&path, as_working_window),
+            ));
+            let handle = opened_table(peer.receive(), live, 4, as_working_window);
+            let table = if as_working_window {
+                WireTableRef::WorkingWindow(handle)
             } else {
                 WireTableRef::Stored(handle)
             };
@@ -4323,8 +4339,8 @@ mod streams {
         }
     }
 
-    fn table_open(path: &NativePath, window: bool) -> WireOperation {
-        if window {
+    fn table_open(path: &NativePath, as_working_window: bool) -> WireOperation {
+        if as_working_window {
             WireOperation::LoadKeys {
                 directory: path.clone(),
                 key_column: "document_id".into(),
@@ -4337,10 +4353,15 @@ mod streams {
         }
     }
 
-    fn opened_table(control: WireControl, epoch: Epoch, id: u64, window: bool) -> WireHandle {
+    fn opened_table(
+        control: WireControl,
+        epoch: Epoch,
+        id: u64,
+        as_working_window: bool,
+    ) -> WireHandle {
         assert_eq!(control.epoch(), epoch);
         assert_eq!(control.request_id(), RequestId::new(id));
-        let handle = match (window, control.into_body()) {
+        let handle = match (as_working_window, control.into_body()) {
             (true, ControlBody::Reply(WireReply::LoadKeys(WireResult::Value(handle))))
             | (false, ControlBody::Reply(WireReply::OpenParquet(WireResult::Value(handle)))) => {
                 handle
@@ -4350,7 +4371,7 @@ mod streams {
         assert_eq!(handle.epoch(), epoch);
         assert_eq!(
             handle.kind(),
-            if window {
+            if as_working_window {
                 HandleKind::Table
             } else {
                 HandleKind::ParquetTable
@@ -4735,7 +4756,7 @@ mod streams {
         assert_eq!(rows.handle.kind(), HandleKind::WorkingRows);
         assert!(
             rows.estimated_bytes > 0,
-            "collect a nonempty Parquet window"
+            "collect a nonempty Parquet working window"
         );
         peer.control(&settle(live, ROWS));
         assert!(!destination.try_exists().expect("inspect the destination"));
@@ -4887,10 +4908,10 @@ mod streams {
         peer.control(&checkpoint_collection(live, FIRST, frame));
         await_stderr(&mut peer, FIRST_ENTERED);
         peer.control(&checkpoint_collection(live, LATER, frame));
-        assert_native_window_and_settle(&mut peer, live, LATER);
+        assert_native_working_window_and_settle(&mut peer, live, LATER);
 
         drop(first_gate);
-        assert_native_window_and_settle(&mut peer, live, FIRST);
+        assert_native_working_window_and_settle(&mut peer, live, FIRST);
         drop(peer.stdin.take());
         assert!(peer.finish().status.success());
     }
@@ -4990,18 +5011,18 @@ mod streams {
         .expect("an addressed collection request")
     }
 
-    fn assert_native_window_and_settle(peer: &mut Peer, live: Epoch, id: u64) {
+    fn assert_native_working_window_and_settle(peer: &mut Peer, live: Epoch, id: u64) {
         let reply = peer.receive();
         assert_eq!(reply.epoch(), live);
         assert_eq!(reply.request_id(), RequestId::new(id));
         let ControlBody::Reply(WireReply::WorkingRows(WireResult::Value(Some(rows)))) =
             reply.into_body()
         else {
-            panic!("expected a successfully collected native window");
+            panic!("expected a successfully collected native working window");
         };
         assert!(
             rows.estimated_bytes > 0,
-            "collect a nonempty Parquet window"
+            "collect a nonempty Parquet working window"
         );
         peer.control(&settle(live, id));
     }

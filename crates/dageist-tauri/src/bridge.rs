@@ -54,7 +54,7 @@ use crate::offers::{
 };
 use crate::sample_table::open_table::OpenTable;
 use crate::sample_table::{
-    Sample, SampleGate, sample_result_view, sample_window_view, table_block_bytes,
+    Sample, SampleGate, sample_result_view, sample_working_window_view, table_block_bytes,
 };
 use http::{ReadError, Request, Response, Status};
 
@@ -463,7 +463,7 @@ impl Command {
             }
             Self::OpenSampleWindow => {
                 let WindowArguments { keys } = arguments(body)?;
-                json(&sample_window_view(
+                json(&sample_working_window_view(
                     session.workspace.engine(),
                     &session.gate,
                     &session.open,

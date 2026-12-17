@@ -1341,13 +1341,13 @@ fn connected_descriptions(cutoff: InputDescription) -> Vec<InputDescription> {
 #[test]
 fn native_worker_loads_windows_and_stored_tables_with_exact_metadata() {
     let spill = SpillRoot::new("table-metadata");
-    assert_window_and_stored_metadata(&spill, &spill.0);
+    assert_working_window_and_stored_metadata(&spill, &spill.0);
 }
 
 #[cfg(windows)]
 #[test]
 #[ignore = "requires DAGEIST_TEST_UNC_ROOT to name an existing writable UNC directory"]
-fn native_worker_loads_windows_and_stored_tables_from_unc_paths() {
+fn native_worker_loads_working_windows_and_stored_tables_from_unc_paths() {
     use std::path::{Component, Prefix};
 
     let root = PathBuf::from(
@@ -1361,10 +1361,10 @@ fn native_worker_loads_windows_and_stored_tables_from_unc_paths() {
     );
     let data = SpillRoot::under(&root, "unc-tables");
     let spill = SpillRoot::new("unc-spill");
-    assert_window_and_stored_metadata(&spill, &data.0);
+    assert_working_window_and_stored_metadata(&spill, &data.0);
 }
 
-fn assert_window_and_stored_metadata(spill: &SpillRoot, data: &Path) {
+fn assert_working_window_and_stored_metadata(spill: &SpillRoot, data: &Path) {
     let worker = launch_worker(spill, dageist_catalog::compatibility_digest());
     let startup = RequestContext::new(Instant::now() + Duration::from_secs(5));
     let ready = worker.readiness(&startup).expect("a verified Welcome");
@@ -1416,8 +1416,8 @@ fn assert_window_and_stored_metadata(spill: &SpillRoot, data: &Path) {
             .expect("remote window");
         agrees(
             &format!("window for {keys} keys in {}", directory.display()),
-            local.table_metadata(&request, TableRef::Window(&native)),
-            worker.table_metadata(&request, TableRef::Window(&remote)),
+            local.table_metadata(&request, TableRef::WorkingWindow(&native)),
+            worker.table_metadata(&request, TableRef::WorkingWindow(&remote)),
             key_metadata(height),
         );
     }
@@ -1470,7 +1470,7 @@ fn assert_window_and_stored_metadata(spill: &SpillRoot, data: &Path) {
 /// The limits the engine holds a request to, one request past each.
 #[test]
 fn native_worker_refuses_a_request_just_past_each_limit_and_keeps_running() {
-    const WINDOW_KEYS: u32 = 50_000;
+    const WORKING_WINDOW_KEYS: u32 = 50_000;
     const BLOCK_ROWS: usize = 10_000;
     const WORKING_ROWS: usize = 100_000;
     const COLUMN_VALUES: i64 = 1_000_000;
@@ -1503,12 +1503,12 @@ fn native_worker_refuses_a_request_just_past_each_limit_and_keeps_running() {
     // A window of more keys than a window may hold is refused, though the table has few keys.
     worker_refusal(
         "a window one key past the limit",
-        Limit::WindowKeys,
-        worker.load_keys(&request, &parts, "document_id", WINDOW_KEYS + 1),
+        Limit::WorkingWindowKeys,
+        worker.load_keys(&request, &parts, "document_id", WORKING_WINDOW_KEYS + 1),
     );
     still_running();
     let remote_window = worker
-        .load_keys(&request, &parts, "document_id", WINDOW_KEYS)
+        .load_keys(&request, &parts, "document_id", WORKING_WINDOW_KEYS)
         .expect("a window at the limit");
 
     // A block of more rows than a block may hold is refused, though the table has few rows.
@@ -1516,7 +1516,7 @@ fn native_worker_refuses_a_request_just_past_each_limit_and_keeps_running() {
         .open_parquet(&request, &parts)
         .expect("a stored table");
     for (role, remote) in [
-        ("window", TableRef::Window(&remote_window)),
+        ("window", TableRef::WorkingWindow(&remote_window)),
         ("stored", TableRef::Stored(&remote_stored)),
     ] {
         worker_refusal(
@@ -1805,8 +1805,8 @@ fn native_worker_streams_exact_window_and_stored_arrow_blocks() {
     for (role, native, remote, height) in [
         (
             "window",
-            TableRef::Window(&local_window),
-            TableRef::Window(&remote_window),
+            TableRef::WorkingWindow(&local_window),
+            TableRef::WorkingWindow(&remote_window),
             5,
         ),
         (

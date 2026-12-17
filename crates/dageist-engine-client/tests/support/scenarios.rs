@@ -81,7 +81,7 @@ pub(crate) const REJECTED_FRAME_PATH: &str = "refused controlled dataframe.parqu
 
 pub(crate) const FIXTURE_PARAMETER: &str = "170141183460469231731687303715884105727";
 
-pub(crate) const WINDOW_DIRECTORY: &str = "controlled window cache";
+pub(crate) const WORKING_WINDOW_DIRECTORY: &str = "controlled window cache";
 
 pub(crate) const STORED_DIRECTORY: &str = "controlled stored cache";
 

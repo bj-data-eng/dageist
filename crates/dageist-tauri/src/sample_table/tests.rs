@@ -10,7 +10,9 @@ use tauri::test::{INVOKE_KEY, MockRuntime, mock_builder, mock_context, noop_asse
 use tauri::webview::InvokeRequest;
 use tauri::{WebviewWindow, WebviewWindowBuilder};
 
-use super::{OpenTable, Opened, Sample, SampleGate, sample_result_view, sample_window_view};
+use super::{
+    OpenTable, Opened, Sample, SampleGate, sample_result_view, sample_working_window_view,
+};
 use crate::block::frame;
 use crate::failure::ErrorView;
 use crate::graph::workspace::Workspace;
@@ -94,13 +96,13 @@ impl Drop for SampleDirectory {
     }
 }
 
-fn open_window(
+fn open_working_window(
     gate: &SampleGate,
     directory: &Path,
     spec: SampleSpec,
     keys: u32,
 ) -> Result<Opened, ErrorView> {
-    super::open_window(
+    super::open_working_window(
         crate::test_support::fixture_engine().as_ref(),
         &RequestContext::within(std::time::Duration::from_secs(60)),
         gate,
@@ -123,7 +125,7 @@ fn open_stored(gate: &SampleGate, directory: &Path, spec: SampleSpec) -> Result<
 fn native_block(table: &Opened, offset: usize, length: usize, columns: &[String]) -> Block {
     let engine = crate::test_support::fixture_engine();
     match table {
-        Opened::Window { table, .. } => engine
+        Opened::WorkingWindow { table, .. } => engine
             .table_native(table)
             .expect("the fixture engine owns the window")
             .block(offset, length, columns),
@@ -187,11 +189,11 @@ fn block_request(arguments: serde_json::Value) -> InvokeRequest {
 }
 
 #[test]
-fn empty_directory_gets_a_sample_and_a_window_of_whole_keys() {
+fn empty_directory_gets_a_sample_and_a_working_window_of_whole_keys() {
     let sample = SampleDirectory::empty("generate");
 
-    let table =
-        open_window(&SampleGate::default(), &sample.path, SMALL, 10).expect("the window opens");
+    let table = open_working_window(&SampleGate::default(), &sample.path, SMALL, 10)
+        .expect("the window opens");
 
     let (rows, columns) = rows_and_columns(&table);
     assert_eq!(columns.len(), SMALL_COLUMNS);
@@ -218,7 +220,8 @@ fn stored_result_reports_every_row_of_the_sample() {
 #[test]
 fn existing_sample_is_opened_without_being_rewritten() {
     let sample = SampleDirectory::empty("reuse");
-    open_window(&SampleGate::default(), &sample.path, SMALL, 5).expect("the sample is generated");
+    open_working_window(&SampleGate::default(), &sample.path, SMALL, 5)
+        .expect("the sample is generated");
     let file = sample.path.join("documents-0000.parquet");
     let written = fs::metadata(&file)
         .and_then(|metadata| metadata.modified())
@@ -285,10 +288,10 @@ fn block_of(response: Result<InvokeResponseBody, serde_json::Value>) -> Vec<u8> 
 }
 
 #[test]
-fn block_command_answers_a_window_block_with_its_row_numbers_and_arrow_bytes() {
+fn block_command_answers_a_working_window_block_with_its_row_numbers_and_arrow_bytes() {
     let sample = SampleDirectory::empty("window-block");
-    let table =
-        open_window(&SampleGate::default(), &sample.path, SMALL, 10).expect("the window opens");
+    let table = open_working_window(&SampleGate::default(), &sample.path, SMALL, 10)
+        .expect("the window opens");
     let columns = ["document_id".to_owned(), "timestamp".to_owned()];
     let expected = native_block(&table, 3, 7, &columns);
 
@@ -387,7 +390,7 @@ fn an_opened_table_reports_its_figures_as_strings() {
     let sample = Sample::new(sample.path.clone(), SMALL);
     let gate = SampleGate::default();
 
-    let window = sample_window_view(
+    let working_window = sample_working_window_view(
         crate::test_support::fixture_engine().as_ref(),
         &gate,
         &OpenTable::default(),
@@ -403,7 +406,7 @@ fn an_opened_table_reports_its_figures_as_strings() {
     )
     .expect("the result opens");
 
-    for view in [window, stored] {
+    for view in [working_window, stored] {
         let view = serde_json::to_value(view).expect("the view serializes");
         let rows = view["rows"].as_u64().expect("a row count");
         // Below a thousand rows a count has no separator.
@@ -423,8 +426,8 @@ fn an_opened_table_reports_its_figures_as_strings() {
 #[test]
 fn columns_say_which_of_them_hold_numbers() {
     let sample = SampleDirectory::empty("numeric");
-    let table =
-        open_window(&SampleGate::default(), &sample.path, SMALL, 5).expect("the window opens");
+    let table = open_working_window(&SampleGate::default(), &sample.path, SMALL, 5)
+        .expect("the window opens");
 
     let (_, columns) = rows_and_columns(&table);
 
@@ -476,7 +479,8 @@ fn block_snapshot(
 fn the_snapshots_are_what_the_commands_return() {
     let sample = SampleDirectory::empty("snapshots");
     let gate = SampleGate::default();
-    let window = open_window(&gate, &sample.path, SMALL, 10).expect("the window opens");
+    let working_window =
+        open_working_window(&gate, &sample.path, SMALL, 10).expect("the window opens");
     let stored = open_stored(&gate, &sample.path, SMALL).expect("the result opens");
     let opened = Duration::from_millis(12);
     let request = RequestContext::within(std::time::Duration::from_secs(60));
@@ -498,11 +502,11 @@ fn the_snapshots_are_what_the_commands_return() {
         "measure_003",
     ];
     let snapshots = [
-        ("table-window.json", table_view(&window)),
+        ("table-window.json", table_view(&working_window)),
         ("table-result.json", table_view(&stored)),
         (
             "table-block-window.json",
-            block_snapshot(&window, 3, 7, &columns),
+            block_snapshot(&working_window, 3, 7, &columns),
         ),
         (
             "table-block-result.json",
@@ -533,8 +537,8 @@ fn block_command_without_an_open_table_reports_it() {
 #[test]
 fn block_command_with_an_unknown_column_reports_it() {
     let sample = SampleDirectory::empty("unknown");
-    let table =
-        open_window(&SampleGate::default(), &sample.path, SMALL, 5).expect("the window opens");
+    let table = open_working_window(&SampleGate::default(), &sample.path, SMALL, 5)
+        .expect("the window opens");
 
     let response = tauri::test::get_ipc_response(
         &webview(Some(table)),
@@ -587,8 +591,8 @@ fn window_command_refuses_more_keys_than_a_window_may_hold() {
 #[test]
 fn block_command_refuses_more_rows_than_a_block_may_hold() {
     let sample = SampleDirectory::empty("too-long");
-    let table =
-        open_window(&SampleGate::default(), &sample.path, SMALL, 5).expect("the window opens");
+    let table = open_working_window(&SampleGate::default(), &sample.path, SMALL, 5)
+        .expect("the window opens");
 
     let response = tauri::test::get_ipc_response(
         &webview(Some(table)),

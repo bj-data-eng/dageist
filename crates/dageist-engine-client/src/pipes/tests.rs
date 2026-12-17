@@ -36,7 +36,7 @@ fn reply_state() -> Arc<CallState> {
 
 fn block_operation(epoch: Epoch) -> WireOperation {
     WireOperation::Block {
-        table: WireTableRef::Window(WireHandle::new(
+        table: WireTableRef::WorkingWindow(WireHandle::new(
             epoch,
             NonZeroU64::new(1).unwrap(),
             HandleKind::Table,
