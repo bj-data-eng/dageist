@@ -209,10 +209,10 @@ fn mean_is_over_the_values_a_row_has_unless_a_null_is_not_skipped() {
     );
 }
 
-/// Three expressions are met together: the mean of `a`, `f` and `b` in the first row is
+/// Three expressions are taken together: the mean of `a`, `f` and `b` in the first row is
 /// (1 + 0.5 + 10) / 3, and the sum with no null skipped is null where any of the three is.
 #[test]
-fn a_call_of_three_expressions_meets_all_of_them() {
+fn a_call_of_three_expressions_takes_all_of_them() {
     let arguments = starred(&["a", "f", "b"]);
     let mean = floats(&arguments, "polars.mean_horizontal");
     assert!((mean[0].unwrap() - 11.5 / 3.0).abs() < 1e-12);
@@ -244,7 +244,7 @@ fn coalesce_gives_the_first_value_that_is_not_null_in_the_order_written() {
 /// An integer and a float meet in a float, and a last value that is a literal fills the row
 /// where all the others are null: the second row is -1.
 #[test]
-fn coalesce_meets_its_values_in_one_dtype_and_ends_on_a_literal() {
+fn coalesce_coerces_its_values_in_one_dtype_and_ends_on_a_literal() {
     let arguments = first_and_more(col("a"), vec![col("f"), lit(-1)]);
     assert_eq!(
         floats(&arguments, "polars.coalesce"),

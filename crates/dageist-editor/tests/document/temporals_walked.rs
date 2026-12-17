@@ -118,7 +118,7 @@ fn what_a_function_is_given_as_a_string_is_refused_where_and_at_the_stage_polars
 }
 
 #[test]
-fn what_a_function_gives_is_one_value_of_one_value_parts_and_a_value_for_each_row_of_a_column() {
+fn what_a_function_gives_is_a_scalar_of_a_scalar_parts_and_a_value_for_each_row_of_a_column() {
     let literal = |function: &str, extra: Value| {
         let mut arguments = json!({ "year": integer_literal(2026), "month": integer_literal(3), "day": integer_literal(5) });
         arguments

@@ -10,7 +10,7 @@ use dageist_engine_contract::polars::QuestionContext;
 use dageist_test_support::questions::FixtureQuestions;
 
 #[test]
-fn every_method_the_walk_counts_as_one_value_gives_one_value_in_the_tables() {
+fn every_method_the_walk_counts_as_a_scalar_gives_a_scalar_in_the_tables() {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let engine = FixtureQuestions::default();
     let questions = QuestionContext::new(&engine, &request);
@@ -40,7 +40,7 @@ fn every_method_the_walk_counts_as_one_value_gives_one_value_in_the_tables() {
 }
 
 #[test]
-fn a_method_that_gives_one_value_in_the_tables_is_one_the_walk_counts_so() {
+fn a_method_that_gives_a_scalar_in_the_tables_is_one_the_walk_counts_so() {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let engine = FixtureQuestions::default();
     let questions = QuestionContext::new(&engine, &request);

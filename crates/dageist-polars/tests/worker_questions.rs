@@ -1339,7 +1339,7 @@ fn connected_descriptions(cutoff: InputDescription) -> Vec<InputDescription> {
 }
 
 #[test]
-fn native_worker_loads_windows_and_stored_tables_with_exact_metadata() {
+fn native_worker_loads_working_windows_and_stored_tables_with_exact_metadata() {
     let spill = SpillRoot::new("table-metadata");
     assert_working_window_and_stored_metadata(&spill, &spill.0);
 }
@@ -1766,7 +1766,7 @@ fn non_utf8_table_path(
 }
 
 #[test]
-fn native_worker_streams_exact_window_and_stored_arrow_blocks() {
+fn native_worker_streams_exact_working_window_and_stored_arrow_blocks() {
     let spill = SpillRoot::new("arrow-blocks");
     let worker = launch_worker(&spill, dageist_catalog::compatibility_digest());
     let startup = RequestContext::new(Instant::now() + Duration::from_secs(5));

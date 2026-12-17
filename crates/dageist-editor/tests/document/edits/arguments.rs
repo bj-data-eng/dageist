@@ -672,7 +672,7 @@ fn a_per_key_option_longer_than_the_keys_is_made_as_many_when_one_key_is_set() {
 }
 
 #[test]
-fn keys_set_as_a_whole_list_leave_one_value_for_every_key_as_it_is() {
+fn keys_set_as_a_whole_list_leave_a_scalar_for_every_key_as_it_is() {
     let document = read(vec![sort(json!({ "descending": boolean(true) }))]);
     let edited = document
         .set_argument(
@@ -706,7 +706,7 @@ fn a_per_key_option_is_set_for_one_key_and_the_other_keys_keep_the_default() {
 }
 
 #[test]
-fn a_per_key_option_that_was_one_value_for_every_key_keeps_it_for_the_others() {
+fn a_per_key_option_that_was_a_scalar_for_every_key_keeps_it_for_the_others() {
     let edited = read(vec![sort(json!({ "descending": boolean(true) }))])
         .set_for_item(
             &step_at(0, "order"),

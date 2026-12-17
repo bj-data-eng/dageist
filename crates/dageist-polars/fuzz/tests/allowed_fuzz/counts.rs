@@ -438,7 +438,7 @@ mod tests {
         for name in [
             "by-design-a-count-of-one-by-chance-as-a-filter-predicate.case",
             "by-design-a-count-of-one-by-chance-as-a-sort-key.case",
-            "by-design-a-count-met-by-chance-as-the-bound-of-a-clip.case",
+            "by-design-a-count-broadcast-by-chance-as-the-bound-of-a-clip.case",
         ] {
             let case = kept(name);
             let settled = settle(&case, &refusal(&case)).unwrap_or_else(|| panic!("{name}"));
@@ -474,7 +474,7 @@ mod tests {
         // A sort key of one value is dropped whatever the rows are: the case is allowed on more
         // rows too, which is not the count's doing, and a probe asks about such a part.
         for name in [
-            "stricter-a-count-met-by-an-operand-in-a-sort-key-of-one-value.case",
+            "stricter-a-count-broadcast-by-an-operand-in-a-sort-key-of-one-value.case",
             "stricter-a-count-given-to-a-condition-in-a-sort-key-of-one-value.case",
             "stricter-a-window-over-a-count-in-a-sort-key-of-one-value.case",
         ] {
@@ -605,7 +605,8 @@ mod tests {
         for alone in counts_alone(&case, &refused) {
             assert_eq!(observe(&alone).refusal, None);
         }
-        let dropped = kept("stricter-a-count-met-by-an-operand-in-a-sort-key-of-one-value.case");
+        let dropped =
+            kept("stricter-a-count-broadcast-by-an-operand-in-a-sort-key-of-one-value.case");
         let refused = refusal(&dropped);
         // Refused on the sample's rows as it stands alone, so asked of no control.
         assert!(

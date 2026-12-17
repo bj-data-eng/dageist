@@ -111,7 +111,7 @@ fn a_list_literal_of_elements_python_does_not_read_as_one_dtype_is_refused_by_it
 }
 
 #[test]
-fn a_list_literal_given_the_dtype_of_one_value_is_refused_by_its_rule() {
+fn a_list_literal_given_the_dtype_of_a_scalar_is_refused_by_its_rule() {
     assert_eq!(
         walked(lit(&["whole"], Some("Int64"))),
         Err("typed-list-is-given-a-list-dtype".to_owned())

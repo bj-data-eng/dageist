@@ -444,7 +444,7 @@ fn an_index_the_table_lacks_is_refused_where_strict_and_a_table_of_no_column_has
 }
 
 #[test]
-fn given_names_first_and_last_are_one_value_of_each_column() {
+fn given_names_first_and_last_are_a_scalar_of_each_column() {
     // Python Polars 2.2.0: `pl.first("a")` is `col("a").first()`: one `Int64` named `a`.
     let walk = selecting(of_names("polars.first", &["a"]));
     assert_eq!(rule_of(&walk), None);

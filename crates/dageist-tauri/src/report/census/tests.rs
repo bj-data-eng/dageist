@@ -208,7 +208,8 @@ fn the_words_of_a_closed_list_are_those_the_vocabulary_writes_from_the_engines_o
 }
 
 #[test]
-fn the_dtype_classes_and_shapes_are_those_of_the_contexts_and_values_the_engine_was_asked_about() {
+fn the_dtype_classes_and_result_lengths_are_those_of_the_contexts_and_values_the_engine_was_asked_about()
+ {
     let held = census();
     let grid = committed("offers-grid.json");
     let mut classes = BTreeSet::new();

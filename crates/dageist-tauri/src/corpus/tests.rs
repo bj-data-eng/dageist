@@ -233,7 +233,7 @@ fn allowed_methods() -> BTreeSet<(&'static str, &'static str)> {
 }
 
 #[test]
-fn every_method_is_held_after_every_shape_of_value_the_engine_allows_it_after() {
+fn every_method_is_held_after_every_result_length_of_value_the_engine_allows_it_after() {
     let reached: BTreeSet<(&str, &str)> = held()
         .iter()
         .filter(|fact| fact.verdict == Verdict::Allowed)

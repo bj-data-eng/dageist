@@ -559,7 +559,7 @@ fn block_command_with_an_unknown_column_reports_it() {
 }
 
 #[test]
-fn window_command_refuses_more_keys_than_a_window_may_hold() {
+fn working_window_command_refuses_more_keys_than_a_working_window_may_hold() {
     let app = mock_builder()
         .manage(SampleGate::default())
         .manage(OpenTable::default())

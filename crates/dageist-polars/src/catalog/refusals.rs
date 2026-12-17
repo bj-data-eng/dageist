@@ -659,7 +659,7 @@ mod tests {
     }
 
     #[test]
-    fn the_key_that_makes_polars_panic_a_count_of_groups_is_the_one_that_is_no_one_value() {
+    fn the_key_that_makes_polars_panic_a_count_of_groups_is_the_one_that_is_no_scalar() {
         for (shapes, panics) in [
             (vec!["lit"], false),
             (vec!["a sum of literals"], false),

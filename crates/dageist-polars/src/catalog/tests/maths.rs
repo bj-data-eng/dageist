@@ -127,7 +127,7 @@ fn the_trigonometric_functions_give_the_values_mathematics_gives() {
 }
 
 #[test]
-fn the_maths_of_one_value_give_a_float_that_stays_as_wide_as_the_one_it_was_given() {
+fn the_maths_of_a_column_give_a_float_that_stays_as_wide_as_the_one_it_was_given() {
     let wide: Vec<(&str, DataType)> = vec![("i", DataType::Int64), ("f", DataType::Float64)];
     for id in [
         "Expr.sqrt",

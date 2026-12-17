@@ -158,7 +158,7 @@ fn array_of(width: usize) -> Dtype {
 }
 
 #[test]
-fn the_count_of_the_rows_is_one_value_of_the_index_dtype() {
+fn the_count_of_the_rows_is_a_scalar_of_the_index_dtype() {
     // Python Polars 2.2.0: `pl.len()` is one `UInt32` of the table of any number of rows.
     let walk = selecting("polars.len", json!({}));
     assert_eq!(walk.refusal(), None);
@@ -545,7 +545,7 @@ fn the_functions_name_their_column_as_python_does() {
 }
 
 #[test]
-fn a_window_refuses_the_ranking_of_its_rows_by_one_value_a_method_took_of_one_value() {
+fn a_window_refuses_the_ranking_of_its_rows_by_a_scalar_a_method_took_of_a_scalar() {
     // Python Polars 2.2.0: `pl.arg_sort_by(a.sum().head(1)).over(b)` is refused with "expressions in
     // 'sort_by' must have matching group lengths", whatever the window joins, whatever follows the
     // call and wherever it is the key; the key `a.sum()` is one value of each group, which it takes.
@@ -593,7 +593,7 @@ fn a_window_refuses_the_ranking_of_its_rows_by_one_value_a_method_took_of_one_va
 }
 
 #[test]
-fn a_window_refuses_the_sort_of_its_rows_by_one_value_a_method_took_of_one_value() {
+fn a_window_refuses_the_sort_of_its_rows_by_a_scalar_a_method_took_of_a_scalar() {
     // Python Polars 2.2.0, the in-memory and the streaming engine:
     // `b.sort_by(a.first().head(1)).over(k)` is refused with "expressions in 'sort_by' must have
     // matching group lengths" under every mapping strategy, as is a taken key beside another or

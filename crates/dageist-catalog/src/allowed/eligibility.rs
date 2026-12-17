@@ -1517,7 +1517,7 @@ mod tests {
     }
 
     #[test]
-    fn a_refusal_of_the_shape_of_an_expression_has_no_parts() {
+    fn a_refusal_of_the_result_length_of_an_expression_has_no_parts() {
         assert_eq!(
             parts_of(&Refusal::structure("a method needs a value before it")),
             (None, None, None)

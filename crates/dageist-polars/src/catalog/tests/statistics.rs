@@ -252,7 +252,7 @@ fn rolling_cov_divides_by_the_count_less_the_degrees_of_freedom() {
 /// size zero gives null: `pl.rolling_cov("x", "y", window_size=1)` is all NaN and
 /// `pl.rolling_corr("x", "y", window_size=0)` is all null.
 #[test]
-fn a_window_of_one_value_is_a_nan_and_one_of_none_is_null() {
+fn a_window_of_one_row_is_a_nan_and_one_of_none_is_null() {
     let id = "polars.rolling_cov";
     assert_close(
         &rolled(id, &rolling(id, 1, None, None)),

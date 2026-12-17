@@ -132,7 +132,7 @@ fn concat_list_gathers_each_row_into_a_list() {
 
 /// An integer and a float meet as `Float64` in the list, as Python's `List(Float64)` does.
 #[test]
-fn concat_list_meets_the_supertype_of_its_elements() {
+fn concat_list_coerces_to_the_supertype_of_its_elements() {
     assert_eq!(
         resolved_dtype("polars.concat_list", &first_and_more(&["a", "f"])),
         DataType::List(Box::new(DataType::Float64))

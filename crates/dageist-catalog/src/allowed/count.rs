@@ -108,7 +108,7 @@ mod tests {
     }
 
     #[test]
-    fn two_counts_that_meet_are_the_number_they_both_fix() {
+    fn two_counts_that_intersect_are_the_number_they_both_fix() {
         use Count::{AtMost, Exactly, NotKnown};
         let cases = [
             (Exactly(2), Exactly(2), Some(Exactly(2))),

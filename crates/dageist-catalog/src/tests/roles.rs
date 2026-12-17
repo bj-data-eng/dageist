@@ -119,7 +119,7 @@ fn only_the_operands_the_fill_the_row_count_the_power_the_divisors_and_the_share
 }
 
 #[test]
-fn a_parameter_that_holds_one_value_for_each_item_of_another_is_a_boolean_or_a_choice() {
+fn a_parameter_that_holds_a_scalar_for_each_item_of_another_is_a_boolean_or_a_choice() {
     // The step editor draws such a parameter as a control at the end of the row of each item,
     // which has room for a Boolean or a choice and for no list of its own, and says that it does
     // not draw another argument kind. This keeps that unreachable: a parameter of another argument
@@ -234,7 +234,7 @@ fn the_share_of_a_quantile_takes_numbers_only() {
 }
 
 #[test]
-fn only_the_parameters_polars_reads_as_one_value_say_how_they_must_be_given_it() {
+fn only_the_parameters_polars_reads_as_a_scalar_say_how_they_must_be_given_it() {
     // Python Polars 2.2.0, in a select: `shift`'s count and fill, `diff`'s count, a percentage change's
     // count, a quantile's and an approximate quantile's share, `top_k`'s and `bottom_k`'s count and
     // the offset and the length of `slice` refuse the rows, a count of values and the one value that

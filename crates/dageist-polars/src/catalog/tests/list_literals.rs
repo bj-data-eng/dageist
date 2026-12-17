@@ -133,7 +133,7 @@ fn a_dtype_that_is_not_of_a_list_is_refused_and_so_is_a_value_it_cannot_hold() {
 }
 
 #[test]
-fn a_list_literal_stays_one_value_beside_the_rows() {
+fn a_list_literal_stays_a_scalar_beside_the_rows() {
     let frame = df!("x" => [10_i64, 20, 30]).expect("a table").lazy();
     let built = function(
         "polars.lit",

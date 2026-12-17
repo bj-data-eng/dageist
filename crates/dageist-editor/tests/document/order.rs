@@ -133,7 +133,7 @@ fn the_walk_gives_a_value_for_each_row_after_a_method_that_keeps_the_rows_and_on
 }
 
 #[test]
-fn a_sort_by_of_one_value_by_a_column_is_a_value_for_each_row_as_polars_gives() {
+fn a_sort_by_of_a_scalar_by_a_column_is_a_value_for_each_row_as_polars_gives() {
     // The sum of `a` sorted by `k` is the sum met by each of the rows of `k`, and a column sorted
     // by the sum is the column.
     let summed = after(

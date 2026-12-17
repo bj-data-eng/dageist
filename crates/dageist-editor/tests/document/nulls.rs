@@ -98,7 +98,7 @@ fn a_replacement_given_many_new_values_beside_one_old_value_is_reported_at_the_r
 }
 
 #[test]
-fn a_method_that_follows_a_condition_of_identical_values_beside_many_predicates_is_not_one_value() {
+fn a_method_that_follows_a_condition_of_identical_values_beside_many_predicates_is_not_a_scalar() {
     // `when(f).then(1).otherwise(1).mod(1)`: the values are one expression, so Polars may drop
     // the predicate and the condition is one value or three, and a method that gives a value for
     // each of what it follows, as the remainder does, gives the same number. It is no aggregate

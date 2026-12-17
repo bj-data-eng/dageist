@@ -1254,7 +1254,7 @@ mod streams {
     }
 
     #[test]
-    fn native_plan_consumes_the_large_utf8_decision_before_planning_it() {
+    fn native_schema_resolution_consumes_the_large_utf8_decision_before_resolving_the_schema() {
         use crate::InProcessEngine;
         use dageist_engine_contract::wire::{
             TransferRole, WireCall, WireContinuation, WireDecision, WireDocumentExecution,
@@ -1266,7 +1266,7 @@ mod streams {
             StepDecision, StepId, Value, WalkTurn,
         };
 
-        const TEST: &str = "engine_worker::tests::streams::native_plan_consumes_the_large_utf8_decision_before_planning_it";
+        const TEST: &str = "engine_worker::tests::streams::native_schema_resolution_consumes_the_large_utf8_decision_before_resolving_the_schema";
         let live = epoch(62);
         if child_is(TEST) {
             begin_body();

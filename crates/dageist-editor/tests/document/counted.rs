@@ -283,7 +283,7 @@ fn a_difference_gives_as_many_values_as_the_rows_unless_it_drops_the_first() {
 }
 
 #[test]
-fn an_expression_that_goes_on_to_an_aggregate_is_one_value_whatever_count_its_first_method_gives() {
+fn an_expression_that_goes_on_to_an_aggregate_is_a_scalar_whatever_count_its_first_method_gives() {
     for (name, calls) in [
         ("head", vec![head(2), call("Expr.sum", json!({}))]),
         (
@@ -319,7 +319,7 @@ fn an_expression_that_goes_on_to_an_aggregate_is_one_value_whatever_count_its_fi
 }
 
 #[test]
-fn what_a_method_takes_of_one_value_is_one_value_only_where_it_keeps_the_value() {
+fn what_a_method_takes_of_a_scalar_is_a_scalar_only_where_it_keeps_the_value() {
     // Python Polars 2.2.0, of the sum of `a`, one value: the first `n` of it, or from an offset, or
     // every nth from an offset, or the top `k`, leave the value where the count and the offset
     // leave one, and none where they leave none, which a select refuses beside a column. What is
@@ -524,7 +524,7 @@ fn what_a_method_takes_of_one_value_is_one_value_only_where_it_keeps_the_value()
 }
 
 #[test]
-fn a_select_is_refused_one_value_that_is_none_beside_the_rows() {
+fn a_select_is_refused_a_scalar_that_is_none_beside_the_rows() {
     // The sum of `a`, the first none of it, beside a column: Polars refuses the lengths, and takes
     // the first one of it, which is one value.
     for (name, taken, refused) in [("head(0)", head(0), true), ("head(2)", head(2), false)] {
@@ -537,7 +537,7 @@ fn a_select_is_refused_one_value_that_is_none_beside_the_rows() {
 }
 
 #[test]
-fn a_window_takes_no_one_value_that_a_method_took_of_one_value_but_the_aggregate_of_it() {
+fn a_window_takes_no_scalar_that_a_method_took_of_a_scalar_but_the_aggregate_of_it() {
     // Polars 2.2.0 refuses these windows with "expressions must have matching group lengths": the
     // value is one of each group, and no value is given to the rows, where `sum().over` and
     // `sum().first().over` are accepted, for an aggregate is one value that every row of its group
@@ -611,7 +611,7 @@ fn a_window_takes_no_one_value_that_a_method_took_of_one_value_but_the_aggregate
 }
 
 #[test]
-fn the_values_where_a_condition_holds_are_a_count_even_of_one_value() {
+fn the_values_where_a_condition_holds_are_a_count_even_of_a_scalar() {
     // `a.sum().filter(f)` is the sum, once for each row where `f` is true, and `lit(1).filter(f)`
     // too: the condition is met by one value, so its count is the condition's.
     let walk = select_of(vec![on(
@@ -666,7 +666,7 @@ fn a_select_is_refused_items_that_are_not_as_many_as_one_another() {
 }
 
 #[test]
-fn a_step_that_adds_columns_takes_no_count_but_one_value() {
+fn a_step_that_adds_columns_takes_no_count_but_a_scalar() {
     let counted = adding(on("a", vec![head(2)]));
     assert_eq!(
         refusal_source(&counted),
@@ -683,7 +683,7 @@ fn a_step_that_adds_columns_takes_no_count_but_one_value() {
 }
 
 #[test]
-fn a_count_may_not_end_where_polars_takes_one_value_or_the_rows() {
+fn a_count_may_not_end_where_polars_takes_a_scalar_or_the_rows() {
     let counted = || on("f", vec![head(2)]);
     let cases = [
         (
@@ -795,7 +795,7 @@ fn a_window_takes_no_count_unless_it_joins_the_values_of_a_group_or_explodes_the
 }
 
 #[test]
-fn a_method_meets_values_as_many_as_one_another_or_one() {
+fn a_method_broadcasts_values_as_many_as_one_another_or_one() {
     let sum_with = |other: Value| {
         select_of(vec![on(
             "a",
@@ -895,7 +895,7 @@ fn the_values_of_a_condition_are_as_many_as_one_another() {
 }
 
 #[test]
-fn what_a_method_takes_of_one_value_ends_where_one_value_does() {
+fn what_a_method_takes_of_a_scalar_ends_where_a_scalar_does() {
     // The first of one value is that value, and the indices of the values that differ in one value
     // are the index of that one: a sort key takes one value, which a count it is not.
     let literal = || call("polars.lit", json!({ "value": { "integer": 1 } }));
@@ -927,7 +927,7 @@ fn a_replacement_is_given_what_it_replaces_by_as_many_as_it_replaces_or_one() {
 }
 
 #[test]
-fn a_replacement_of_one_value_is_not_given_a_count_of_more_than_one_to_meet_it() {
+fn a_replacement_of_a_scalar_is_not_given_a_count_of_more_than_one_to_broadcast_with_it() {
     // Polars broadcasts the one value of `old`, and of what a strict replacement follows, to the
     // values of `new` and of `default`, and does not broadcast the values to the one: a count of
     // two values beside one is refused, a count of at most one is not known to be.
@@ -1068,7 +1068,7 @@ fn is_in_gives_a_value_for_each_value_it_follows_given_a_list_of_each_or_one_imp
 }
 
 #[test]
-fn is_in_meets_an_array_column_row_by_row_as_it_does_a_list() {
+fn is_in_broadcasts_an_array_column_row_by_row_as_it_does_a_list() {
     // Python Polars 2.2.0: the sum of `a` asked of a column of arrays of two is one answer for each
     // row, three of them, and so many as the rows are, where a count is not.
     let is_in = |receiver: Vec<Value>| {
@@ -1102,7 +1102,7 @@ fn is_in_meets_an_array_column_row_by_row_as_it_does_a_list() {
 }
 
 #[test]
-fn a_window_takes_no_value_that_a_method_took_of_one_value_by_whatever_it_meets_it_in() {
+fn a_window_takes_no_value_that_a_method_took_of_a_scalar_by_whatever_broadcasts_it_in() {
     // Python Polars 2.2.0 refuses each of these windows with "expressions must have matching group
     // lengths": the one value that `head(1)` took of the sum of `k` is met by a method, a condition
     // or a fill, and what they give is no more the value of each row of its group than it was.
@@ -1240,7 +1240,7 @@ fn a_method_that_is_not_told_how_many_takes_what_python_takes_of_the_rows() {
 }
 
 #[test]
-fn the_least_and_the_greatest_value_a_dtype_holds_are_one_value_of_the_dtype() {
+fn the_least_and_the_greatest_value_a_dtype_holds_are_a_scalar_of_the_dtype() {
     // Python Polars 2.2.0 resolves `lower_bound` and `upper_bound` to a literal of the dtype at
     // schema resolution, which is one value whatever the rows are:
     // `pl.select(pl.col("a").upper_bound())` of three rows gives one row.
@@ -1842,7 +1842,7 @@ fn list_explode_after_a_column_of_no_class_goes_blind_and_keeps_the_column_as_it
 }
 
 #[test]
-fn explode_and_list_explode_the_elements_of_lists_are_refused_where_the_rows_are_needed_and_taken_as_one_value_summed()
+fn explode_and_list_explode_the_elements_of_lists_are_refused_where_the_rows_are_needed_and_taken_as_a_scalar_summed()
  {
     for id in COLUMN_EXPLODES {
         the_elements_of_lists_are_refused_where_the_rows_are_needed_and_taken_as_a_scalar_summed(
@@ -1862,7 +1862,8 @@ fn explode_and_list_explode_is_taken_after_what_polars_takes_it_after_and_arr_ex
 }
 
 #[test]
-fn explode_and_list_explode_of_a_count_that_is_no_list_is_that_count_beside_the_values_it_meets() {
+fn explode_and_list_explode_of_a_count_that_is_no_list_is_that_count_beside_the_values_it_is_broadcast_with()
+ {
     for id in COLUMN_EXPLODES {
         list_explode_of_a_count_that_is_no_list_is_that_count_beside_the_values_it_is_broadcast_with(id);
     }

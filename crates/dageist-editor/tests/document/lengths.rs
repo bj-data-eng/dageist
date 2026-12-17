@@ -459,7 +459,7 @@ fn the_indices_of_the_true_values_of_a_boolean_are_a_count_the_data_decide() {
 }
 
 #[test]
-fn two_counted_expressions_that_are_not_as_many_are_refused_where_one_is_one_value() {
+fn two_counted_expressions_that_are_not_as_many_are_refused_where_one_is_a_scalar() {
     // The rows of `a` beside the rows of `k` are as many; one value beside a column is met by each row.
     let beside = |first: Value, second: Value| {
         walked(expression_from(

@@ -768,7 +768,7 @@ fn kind_and_message(rejection: &Value) -> (String, String) {
 }
 
 #[test]
-fn a_preview_over_the_window_is_rejected_as_a_limit() {
+fn a_preview_over_the_working_window_is_rejected_as_a_limit() {
     let (kind, message) = kind_and_message(&rejection(
         json!({ "revision": 1, "step": "sort", "limit": 1_001 }),
     ));

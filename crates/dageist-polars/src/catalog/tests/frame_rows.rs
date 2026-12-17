@@ -379,7 +379,7 @@ fn select_seq_gives_the_columns_it_is_asked_for_in_order() {
 /// Python's `select_seq(pl.col("u") + 1, y=pl.col("i").sum())`: a value of one row beside a column is
 /// repeated to its rows, as `select` does.
 #[test]
-fn select_seq_repeats_the_one_value_beside_a_column() {
+fn select_seq_repeats_the_scalar_beside_a_column() {
     let given = Arguments::new()
         .with("exprs", many(vec![expression_arg(col("u") + lit(1_u8))]))
         .with(
@@ -435,7 +435,7 @@ fn with_columns_seq_replaces_a_column_of_the_same_name_and_adds_the_others_after
 /// Python's `with_columns_seq(t=pl.col("i").sum())`: the one value fills the rows of the new column;
 /// and `with_columns_seq()` keeps the table as it is.
 #[test]
-fn with_columns_seq_repeats_the_one_value_and_of_no_expressions_keeps_the_table() {
+fn with_columns_seq_repeats_the_scalar_and_of_no_expressions_keeps_the_table() {
     let given = Arguments::new().with(
         "named_exprs",
         pairs(vec![(columns(&["t"]), expression_arg(col("i").sum()))]),
@@ -452,7 +452,7 @@ fn with_columns_seq_repeats_the_one_value_and_of_no_expressions_keeps_the_table(
 
 /// What the steps give is what the engine plans: the schema of each of them without running it.
 #[test]
-fn the_schemas_the_steps_plan_are_the_dtypes_they_run_to() {
+fn the_schemas_the_steps_resolve_are_the_dtypes_they_run_to() {
     for (id, arguments) in [
         (
             "LazyFrame.remove",

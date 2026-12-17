@@ -1217,7 +1217,8 @@ mod tests {
     /// the same with a replacement after the refused part, which the in-memory engine may refuse
     /// for itself.
     fn a_replacement_the_data_leave_fewer_values_of(more_after: bool) -> Case {
-        let name = "by-engine-a-replacement-of-one-value-met-by-the-values-a-cast-leaves.case";
+        let name =
+            "by-engine-a-replacement-of-one-value-broadcast-by-the-values-a-cast-leaves.case";
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("tests/allowed_fuzz/regressions")
             .join(name);

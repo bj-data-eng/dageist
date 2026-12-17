@@ -156,7 +156,7 @@ fn each_method_of_a_select_item_follows_the_value_before_it() {
 }
 
 #[test]
-fn an_aggregate_gives_one_value_and_what_follows_it_follows_one_value() {
+fn an_aggregate_gives_a_scalar_and_what_follows_it_follows_a_scalar() {
     let walk = walk_of(
         "LazyFrame.select",
         json!({ "exprs": many(vec![col_then(
@@ -922,7 +922,7 @@ fn a_null_that_two_nots_undo_is_still_the_null_a_comparison_is_given() {
 }
 
 #[test]
-fn a_comparison_with_a_null_drops_what_it_follows_where_that_is_one_value() {
+fn a_comparison_with_a_null_drops_what_it_follows_where_that_is_a_scalar() {
     // `(k - (k != null)).len() <= null` is a null that Polars folds before it meets the
     // comparison of the column with a null inside the subtraction, so the key is allowed; a
     // comparison with a null after what is not one value drops no value, and its column is met.
@@ -1022,7 +1022,7 @@ fn a_join_key_that_compares_nothing_of_a_column_with_a_null_is_not_refused() {
 }
 
 #[test]
-fn a_join_key_that_is_wholly_one_value_is_not_refused_for_a_null_it_compares() {
+fn a_join_key_that_is_wholly_a_scalar_is_not_refused_for_a_null_it_compares() {
     // An aggregate is the whole key, whatever is compared inside it.
     let keys = [
         expression_from(
@@ -1206,7 +1206,7 @@ fn a_subtraction_with_a_null_leaves_an_aggregate_in_a_join_key() {
 }
 
 #[test]
-fn a_fold_drops_an_aggregate_only_from_a_side_that_is_one_value_or_literals() {
+fn a_fold_drops_an_aggregate_only_from_a_side_that_is_a_scalar_or_literals() {
     // Polars refuses `(k - a.sum()) > (b.first() == null)` as not elementwise: it
     // folds the comparison, but evaluates the side that holds a column beside the
     // aggregate. It drops a side that is one value or literals alone.
@@ -1291,7 +1291,7 @@ fn condition_of_a_null_compared_with(compared_with: Value) -> Value {
 }
 
 #[test]
-fn a_comparison_of_a_null_drops_what_it_is_given_where_that_is_one_value() {
+fn a_comparison_of_a_null_drops_what_it_is_given_where_that_is_a_scalar() {
     // `null != (f != null).min()` is a null whatever it is given, so the comparison of a column
     // with a null that the aggregate holds is not met: Polars allows these keys, as it allows
     // `null != f.min()`.
@@ -1321,7 +1321,7 @@ fn a_comparison_of_a_null_drops_what_it_is_given_where_that_is_one_value() {
 }
 
 #[test]
-fn a_comparison_of_a_null_drops_nothing_that_is_more_than_one_value() {
+fn a_comparison_of_a_null_drops_nothing_that_is_more_than_a_scalar() {
     // The value it is given that is a column, or compares one with a null, leaves a null where a
     // column was, which Polars refuses as not elementwise; so is a condition whose predicate
     // compares a column with a null.
@@ -1358,7 +1358,7 @@ fn a_null_compared_with_a_column_root() -> Vec<Value> {
 }
 
 #[test]
-fn a_comparison_with_a_null_that_follows_one_value_drops_a_null_compared_before_it() {
+fn a_comparison_with_a_null_that_follows_a_scalar_drops_a_null_compared_before_it() {
     // `(null > h).last() >= null`: the comparison with a null follows one value, which it drops
     // with what that value holds, so `null > h` is not met and Polars allows the key, as it does
     // with a subtraction after it.
@@ -1389,7 +1389,7 @@ fn a_comparison_with_a_null_that_follows_one_value_drops_a_null_compared_before_
 }
 
 #[test]
-fn a_comparison_with_a_null_drops_a_null_compared_before_it_only_where_it_follows_one_value() {
+fn a_comparison_with_a_null_drops_a_null_compared_before_it_only_where_it_follows_a_scalar() {
     // Without the `.last()` the comparison follows `null > h`, which is more than one value, so
     // no value is dropped, and with the `.last()` but no comparison with a null after it no value
     // drops it either.
@@ -1524,7 +1524,7 @@ fn a_comparison_of_an_aggregate_with_a_null_is_no_comparison_of_a_column() {
 }
 
 #[test]
-fn a_condition_whose_values_are_one_expression_has_the_shape_of_that_expression() {
+fn a_condition_whose_values_are_one_expression_has_the_result_length_of_that_expression() {
     // Polars simplifies `when(p).then(1).otherwise(1)` to `1`, and drops the
     // predicate, whatever it gives: the condition is one value, so a window that
     // joins after it is not known to give a list.
@@ -1796,7 +1796,7 @@ fn a_connected_list_is_refused_where_the_rows_of_the_table_are_needed() {
 }
 
 #[test]
-fn a_connected_list_is_not_met_with_the_rows_of_the_table() {
+fn a_connected_list_is_not_broadcast_with_the_rows_of_the_table() {
     // Two values are not the three rows they would be added to, whatever the lengths are.
     let walk = adding_day(col_then(
         "a",
@@ -1823,7 +1823,8 @@ fn says_another_table(said: &str) -> bool {
 }
 
 #[test]
-fn a_connected_list_that_meets_the_rows_is_refused_in_words_that_say_whose_values_it_has() {
+fn a_connected_list_that_is_broadcast_with_the_rows_is_refused_in_words_that_say_whose_values_it_has()
+ {
     let holidays = || from_input("holidays", vec![]);
     let select = |items: Vec<Value>| walk_of("LazyFrame.select", json!({ "exprs": many(items) }));
     let cases: Vec<(&str, Walk)> = vec![

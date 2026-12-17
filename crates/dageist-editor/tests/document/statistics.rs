@@ -54,7 +54,7 @@ fn aggregates() -> Vec<(&'static str, Value, Representative)> {
 }
 
 #[test]
-fn the_walk_gives_one_value_after_each_aggregate_and_the_dtype_polars_gives() {
+fn the_walk_gives_a_scalar_after_each_aggregate_and_the_dtype_polars_gives() {
     for (entry, arguments, dtype) in aggregates() {
         assert_eq!(
             gives(&select_walk(method("a", entry, arguments))),
@@ -113,7 +113,7 @@ fn an_aggregate_beside_a_column_is_refused_in_a_join_key_as_any_aggregate_is() {
 }
 
 #[test]
-fn an_aggregate_alone_is_a_join_key_polars_takes_as_one_value() {
+fn an_aggregate_alone_is_a_join_key_polars_takes_as_a_scalar() {
     for (entry, arguments, _) in aggregates() {
         let key = col_then(
             "a",

@@ -150,7 +150,7 @@ fn a_set_of_two_lists_is_a_list_of_the_receivers_dtype() {
 
 // pl.col("l").list.set_union(pl.lit([2, 9])) gives [[1, 2, 9], [3, 2, 9], None, [2, 9]]
 #[test]
-fn a_set_meets_a_list_literal_beside_every_row() {
+fn a_set_broadcasts_a_list_literal_beside_every_row() {
     let list_literal = function(
         "polars.lit",
         &Arguments::new().with(
@@ -311,7 +311,7 @@ fn dot_multiplies_two_arrays_by_their_indices_and_sums() {
 
 // pl.col("x").arr.dot(pl.lit([1, 10]).list.to_array(2)) gives [21, 43, 65, 87]
 #[test]
-fn dot_meets_an_array_that_is_the_same_for_every_row() {
+fn dot_broadcasts_an_array_that_is_the_same_for_every_row() {
     let list_literal = function(
         "polars.lit",
         &Arguments::new().with(

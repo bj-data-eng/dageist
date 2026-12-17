@@ -357,7 +357,7 @@ fn quantile_finds_the_share_between_two_values_as_the_interpolation_says() {
 /// The ends of the share, 0 and 1, are the smallest and the largest value, and an expression that
 /// gives one value, as a literal or a column's largest value over 8, is the share it is.
 #[test]
-fn quantile_takes_its_share_as_a_number_or_an_expression_of_one_value() {
+fn quantile_takes_its_share_as_a_number_or_an_expression_of_a_scalar() {
     let answers = |i: f64, f: f64, d: f64, dur: f64| {
         [
             (DataType::Float64, Some(i)),

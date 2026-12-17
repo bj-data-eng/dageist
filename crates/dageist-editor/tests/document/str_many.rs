@@ -164,7 +164,7 @@ fn lists_of_the_table() -> [Value; 7] {
 }
 
 #[test]
-fn two_list_literals_are_refused_where_polars_refuses_them_and_for_what_it_meets_first() {
+fn two_list_literals_are_refused_where_polars_refuses_them_and_for_what_it_coerces_first() {
     let lists = lists_of_the_table();
     for (patterns, (patterns_name, row)) in lists.iter().zip(POLARS) {
         for ((replacements, (replacements_name, _)), said) in lists.iter().zip(POLARS).zip(row) {

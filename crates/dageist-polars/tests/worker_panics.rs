@@ -455,7 +455,7 @@ fn native_worker_refuses_a_repeat_by_a_count_the_rows_decide_that_polars_panics_
 }
 
 #[test]
-fn native_worker_refuses_a_group_by_of_keys_that_are_not_one_value_where_it_counts_and_keeps_answering()
+fn native_worker_refuses_a_group_by_of_keys_that_are_not_a_scalar_where_it_counts_and_keeps_answering()
  {
     let running = Running::over(
         "group-keys-engine",

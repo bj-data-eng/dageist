@@ -442,7 +442,7 @@ fn the_mistakes_schema_resolution_does_not_show_are_refused_at_execution() {
 }
 
 #[test]
-fn a_method_that_reduces_gives_one_value_and_one_that_runs_gives_many() {
+fn a_method_that_reduces_gives_a_scalar_and_one_that_runs_gives_many() {
     let tables = Tables::committed();
     let result_length = |entry: &'static str| match tables.dtypes.get(&(
         entry,
@@ -568,7 +568,7 @@ fn an_end_rule_about_a_dtype_does_not_refuse_what_it_does_not_know() {
 }
 
 #[test]
-fn a_having_predicate_gives_one_value_for_each_group_that_polars_casts_to_a_boolean() {
+fn a_having_predicate_gives_a_scalar_for_each_group_that_polars_casts_to_a_boolean() {
     let having = Context::step(Outer::Having);
     let value = |name: &str| {
         ResultDtype::of_class(Representative::from_name(name).expect("a class of the tables"))
@@ -854,7 +854,7 @@ fn the_rule_list_is_every_variant_in_order() {
 }
 
 #[test]
-fn the_stage_and_shape_lists_are_every_variant_in_order() {
+fn the_stage_and_result_length_lists_are_every_variant_in_order() {
     assert_eq!(chain(Stage::SchemaResolution, next_stage), Stage::ALL);
     assert_eq!(
         chain(ResultLength::Scalar, next_result_length),
@@ -1125,7 +1125,7 @@ fn the_elements_of_a_set_of_lists_are_refused_what_the_rule_names_and_nothing_el
 /// with `String` is `Binary`, `Categorical` or `Enum` with `String` is `String`, a dtype with
 /// `Null` is itself, and one with another dtype has no supertype.
 #[test]
-fn the_dtypes_an_unpivot_meets_without_a_class_meet_as_polars_finds() {
+fn the_dtypes_an_unpivot_coerces_without_a_class_coerce_as_polars_finds() {
     use crate::allowed::rules::unpivot_opaque_supertype;
     let opaque = |name: &str| Dtype::Unclassified {
         name: name.to_owned(),

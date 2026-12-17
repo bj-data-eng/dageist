@@ -144,7 +144,7 @@ fn a_struct_of(fields: &[(&str, Dtype)]) -> Fields {
 }
 
 #[test]
-fn a_field_read_of_a_boolean_may_end_a_filters_predicate_and_one_of_a_number_may_not() {
+fn a_field_of_a_boolean_may_end_a_filters_predicate_and_one_of_a_number_may_not() {
     // The tables measured a read of a numeric field, which a predicate refuses; what is read is the
     // field.
     let fields = a_struct_of(&[("s", Dtype::Boolean), ("n", Dtype::Int64)]);
@@ -178,7 +178,7 @@ fn a_field_read_of_a_boolean_may_end_a_filters_predicate_and_one_of_a_number_may
 }
 
 #[test]
-fn a_field_read_of_a_boolean_may_end_a_conditions_predicate() {
+fn a_field_of_a_boolean_may_end_a_conditions_predicate() {
     let fields = a_struct_of(&[("s", Dtype::Boolean)]);
     let insertion_point = InsertionPoint::new(
         Context::inside(Outer::Select, Nested::ConditionPredicate),

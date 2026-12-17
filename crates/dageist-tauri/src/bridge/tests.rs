@@ -613,7 +613,7 @@ fn the_sample_commands_keep_the_open_table_between_requests() {
 }
 
 #[test]
-fn a_window_over_the_limit_and_an_unknown_column_are_refused_by_the_command() {
+fn a_working_window_over_the_limit_and_an_unknown_column_are_refused_by_the_command() {
     let folder = SampleFolder::new("limits");
     let bridge = bridge(&folder, PORT);
 

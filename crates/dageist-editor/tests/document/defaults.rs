@@ -202,7 +202,7 @@ fn the_calls_inside_an_expression_name_theirs_at_the_position_of_their_method() 
 }
 
 #[test]
-fn a_list_for_each_item_is_at_the_default_only_when_it_has_one_value_for_each_item() {
+fn a_list_for_each_item_is_at_the_default_only_when_it_has_a_scalar_for_each_item() {
     // `sort(by=[a, b], descending=[False])` and `descending=[]` are refused, by Python Polars as
     // by the engine, for a list of another length than the keys: they are not the default.
     let sort = |by: Vec<Json>, more_by: Option<Vec<Json>>, descending: Json| {

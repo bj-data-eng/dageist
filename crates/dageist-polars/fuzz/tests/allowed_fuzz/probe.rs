@@ -4254,7 +4254,7 @@ mod tests {
         // `sort(by=k.truediv(b.diff(drop)).entropy())`: the rule refuses a division of the rows by
         // a count of two, and Polars drops a sort key that is one value, as the entropy is; asked
         // as written, it refuses the division for the lengths.
-        let case = kept("stricter-a-count-met-by-an-operand-in-a-sort-key-of-one-value.case");
+        let case = kept("stricter-a-count-broadcast-by-an-operand-in-a-sort-key-of-one-value.case");
         let refused = refusal(&case);
         assert!(matches!(
             refused.source,
@@ -4269,7 +4269,8 @@ mod tests {
     fn a_count_meeting_a_folded_null_is_settled_by_polars_refusing_the_comparison_alone() {
         // `sort(by=when(null.diff(drop) < null.fill_nan(b)).then(h).nan_max())`: Polars drops the
         // key, for the maximum is one value, and refuses the comparison on its own for the lengths.
-        let case = kept("stricter-a-count-met-by-a-folded-null-in-a-sort-key-of-one-value.case");
+        let case =
+            kept("stricter-a-count-broadcast-by-a-folded-null-in-a-sort-key-of-one-value.case");
         let refused = refusal(&case);
         assert!(matches!(
             refused.source,

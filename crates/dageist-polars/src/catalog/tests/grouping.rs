@@ -247,7 +247,7 @@ fn all_gives_the_values_of_each_group_in_a_list() {
 }
 
 #[test]
-fn head_and_tail_give_rows_of_each_group_and_not_one_value() {
+fn head_and_tail_give_rows_of_each_group_and_not_a_scalar() {
     let head = shortcut("LazyGroupBy.head", vec![("n", Argument::Integer(1))]);
     assert_eq!(head.height(), 2);
     assert_eq!(integer_values(&head, "x"), [Some(1), None]);
