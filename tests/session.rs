@@ -722,10 +722,10 @@ fn a_refused_step_stops_the_transform_and_what_reads_it_gets_nothing() {
 }
 
 #[test]
-fn what_fits_a_list_input_is_any_table_before_the_transform() {
+fn what_feeds_a_list_input_is_any_table_before_the_transform() {
     let (session, transform, ..) = connected();
-    let fits = session.graph().fits(&transform, Some(InputKind::List));
-    assert_eq!(fits.len(), 3, "{fits:?}");
+    let feeds = session.graph().feeds(&transform, Some(InputKind::List));
+    assert_eq!(feeds.len(), 3, "{feeds:?}");
 }
 
 #[test]

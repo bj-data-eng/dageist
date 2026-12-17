@@ -223,7 +223,7 @@ fn the_starting_graph_lists_every_node_after_the_nodes_it_reads() {
             "slot": { "kind": "table" },
             "takes": "table",
             "from": { "kind": "table", "node": DOCUMENTS },
-            "fits": [
+            "feeds": [
                 { "kind": "table", "node": DOCUMENTS },
                 { "kind": "table", "node": SLA },
                 { "kind": "table", "node": NAMES },

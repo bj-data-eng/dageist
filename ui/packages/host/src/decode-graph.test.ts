@@ -94,7 +94,7 @@ describe('the graph the application opens on', () => {
       [{ kind: 'input', name: 'step_names' }, 'table', { kind: 'table', node: NAMES }],
       [{ kind: 'input', name: 'step_sla' }, 'table', { kind: 'table', node: SLA }],
     ]);
-    expect(transform?.slots[1]?.fits).toEqual([
+    expect(transform?.slots[1]?.feeds).toEqual([
       { kind: 'parameter', node: PARAMETERS, name: 'as_of' },
       { kind: 'parameter', node: PARAMETERS, name: 'sla_cutoff' },
     ]);

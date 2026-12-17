@@ -6,7 +6,7 @@
 
 import type {
   FileView,
-  GraphFitView,
+  GraphFeedView,
   BoundsView,
   GraphEditAnswerView,
   GraphParameterView,
@@ -70,7 +70,7 @@ const readReference: Decode<ReferenceView> = readTagged<ReferenceView>('kind', {
   },
 });
 
-const readFit: Decode<GraphFitView> = readTagged<GraphFitView>('kind', {
+const readFeed: Decode<GraphFeedView> = readTagged<GraphFeedView>('kind', {
   table: {
     fields: ['node'],
     read: (fields, path) => ({
@@ -89,12 +89,12 @@ const readFit: Decode<GraphFitView> = readTagged<GraphFitView>('kind', {
 });
 
 const readSlotState: Decode<SlotStateView> = readRecord(
-  ['slot', 'takes', 'from', 'fits'],
+  ['slot', 'takes', 'from', 'feeds'],
   (fields, path) => ({
     slot: readProperty(fields, path, 'slot', readSlot),
     takes: readProperty(fields, path, 'takes', readWord(['table', 'value', 'list'] as const)),
     from: readProperty(fields, path, 'from', readNullable(readReference)),
-    fits: readProperty(fields, path, 'fits', readList(readFit)),
+    feeds: readProperty(fields, path, 'feeds', readList(readFeed)),
   }),
 );
 
@@ -147,7 +147,7 @@ const readNodeBox: Decode<NodeBoxView> = readRecord(
     ),
     summary: readProperty(fields, path, 'summary', readString),
     slots: readProperty(fields, path, 'slots', readList(readSlotState)),
-    newInput: readProperty(fields, path, 'newInput', readNullable(readList(readFit))),
+    newInput: readProperty(fields, path, 'newInput', readNullable(readList(readFeed))),
     columns: readProperty(fields, path, 'columns', readNullable(readList(readNamedDtype))),
     parameters: readProperty(fields, path, 'parameters', readList(readParameter)),
     file: readProperty(fields, path, 'file', readNullable(readFile)),

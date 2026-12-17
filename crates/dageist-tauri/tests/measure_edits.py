@@ -381,7 +381,7 @@ def resolve_inputs(replies, workspace, files, states, workload, spec):
         for slot in node["slots"]:
             if slot["from"] is not None:
                 slot["from"]["node"] = ids[slot["from"]["node"]]
-            for fit in slot["fits"]:
+            for fit in slot["feeds"]:
                 fit["node"] = ids[fit["node"]]
         for fit in node["newInput"] or []:
             fit["node"] = ids[fit["node"]]

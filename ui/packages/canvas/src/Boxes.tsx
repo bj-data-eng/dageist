@@ -227,7 +227,7 @@ function ColumnPicker({
   readonly onDismiss: () => void;
 }): React.JSX.Element {
   const { connectColumn, columnsOf, nameOf } = useGraphActions();
-  const tables = slot.fits.flatMap((fit) => (fit.kind === 'table' ? [fit.node] : []));
+  const tables = slot.feeds.flatMap((feed) => (feed.kind === 'table' ? [feed.node] : []));
   return (
     <Popover anchor={anchor} onDismiss={onDismiss}>
       <div className="flex max-h-(--popover-room) min-w-56 flex-col overflow-y-auto rounded-lg border border-line bg-panel py-1 text-[12px] shadow-lg">

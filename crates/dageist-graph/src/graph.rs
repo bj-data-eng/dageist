@@ -1,4 +1,4 @@
-//! The graph: its nodes, the order they are worked in, what fits each slot,
+//! The graph: its nodes, the order they are worked in, what feeds each slot,
 //! and what is still missing from each node.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -7,10 +7,10 @@ use crate::names::{Name, NodeId};
 use crate::node::{Body, InputKind, Kind, Node, Reference, Slot};
 
 /// An output a slot can be filled from. A list is filled from a column of a
-/// table, which only the table's schema lists, so a table that fits a list
+/// table, which only the table's schema lists, so a table that feeds a list
 /// slot stands for every column of it.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum Fit {
+pub enum Feed {
     /// The table `node` gives, whole or by one of its columns.
     Table(NodeId),
     /// One value of a Parameters node.
@@ -131,12 +131,12 @@ impl Graph {
         false
     }
 
-    /// Every output that fits a slot taking `kind` on `node` without closing a
+    /// Every output that feeds a slot taking `kind` on `node` without closing a
     /// cycle: tables for a table or a list, parameters for a value. With
-    /// `kind` left out, every output that fits any new input.
+    /// `kind` left out, every output that feeds any new input.
     #[must_use]
-    pub fn fits(&self, node: &NodeId, kind: Option<InputKind>) -> Vec<Fit> {
-        let mut fits = Vec::new();
+    pub fn feeds(&self, node: &NodeId, kind: Option<InputKind>) -> Vec<Feed> {
+        let mut feeds = Vec::new();
         for (id, candidate) in &self.nodes {
             if self.reaches(id, node) {
                 continue;
@@ -146,11 +146,11 @@ impl Graph {
                 Body::Source { .. } | Body::Transform { .. }
                     if wants(InputKind::Table) || wants(InputKind::List) =>
                 {
-                    fits.push(Fit::Table(id.clone()));
+                    feeds.push(Feed::Table(id.clone()));
                 }
                 Body::Parameters { values } if wants(InputKind::Value) => {
-                    fits.extend(values.keys().map(|name| {
-                        Fit::Parameter(Reference::Parameter {
+                    feeds.extend(values.keys().map(|name| {
+                        Feed::Parameter(Reference::Parameter {
                             node: id.clone(),
                             name: name.clone(),
                         })
@@ -159,7 +159,7 @@ impl Graph {
                 _ => {}
             }
         }
-        fits
+        feeds
     }
 
     /// What `id` still lacks before it can be worked out: its unconnected

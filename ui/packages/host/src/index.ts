@@ -61,7 +61,7 @@ export type {
   BoundsView,
   GraphEdit,
   GraphEditAnswerView,
-  GraphFitView,
+  GraphFeedView,
   GraphParameterView,
   GraphView,
   FitsRequest,

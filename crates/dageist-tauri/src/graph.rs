@@ -17,7 +17,7 @@ use dageist::{Problem, Session, Workings};
 use dageist::{WorkedCache, WorkedCacheStage};
 use dageist_engine_contract::EngineError;
 use dageist_graph::{
-    Body, CanvasPosition, Edit, File, Fit, Format, InputKind, InputName, Kind, Name, NodeBounds,
+    Body, CanvasPosition, Edit, Feed, File, Format, InputKind, InputName, Kind, Name, NodeBounds,
     NodeId, Parameter, ParameterName, Reference, Size, Slot,
 };
 use serde::{Deserialize, Serialize};
@@ -177,20 +177,20 @@ impl ReferenceView {
 /// An output a slot can be filled from: a node's table, whole or by a column, or one value.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
-pub enum FitView {
+pub enum FeedView {
     /// The table a node gives.
     Table { node: String },
     /// One value of a Parameters node.
     Parameter { node: String, name: String },
 }
 
-impl FitView {
-    fn of(fit: &Fit) -> Self {
+impl FeedView {
+    fn of(fit: &Feed) -> Self {
         match fit {
-            Fit::Table(node) => Self::Table {
+            Feed::Table(node) => Self::Table {
                 node: node.to_string(),
             },
-            Fit::Parameter(reference) => match ReferenceView::of(reference) {
+            Feed::Parameter(reference) => match ReferenceView::of(reference) {
                 ReferenceView::Parameter { node, name } => Self::Parameter { node, name },
                 ReferenceView::Table { node } | ReferenceView::Column { node, .. } => {
                     Self::Table { node }
@@ -206,7 +206,7 @@ pub struct SlotStateView {
     slot: SlotView,
     takes: TakesView,
     from: Option<ReferenceView>,
-    fits: Vec<FitView>,
+    feeds: Vec<FeedView>,
 }
 
 /// A file a source reads or an output writes.
@@ -332,7 +332,7 @@ pub struct NodeBoxView {
     summary: String,
     slots: Vec<SlotStateView>,
     /// For a transform, what may feed a new input; `None` for other kinds.
-    new_input: Option<Vec<FitView>>,
+    new_input: Option<Vec<FeedView>>,
     /// The columns of the table the node gives or would write, when they are known.
     columns: Option<Vec<NamedDtypeView>>,
     /// A Parameters node's values; empty for other kinds.
@@ -415,7 +415,11 @@ fn graph_view_of(session: &Session, workings: &Workings) -> GraphView {
                     slot: SlotView::of(&slot),
                     takes: TakesView::of(kind),
                     from: from.map(ReferenceView::of),
-                    fits: graph.fits(id, Some(kind)).iter().map(FitView::of).collect(),
+                    feeds: graph
+                        .feeds(id, Some(kind))
+                        .iter()
+                        .map(FeedView::of)
+                        .collect(),
                 })
                 .collect();
             let (parameters, file) = match node.body() {
@@ -442,7 +446,7 @@ fn graph_view_of(session: &Session, workings: &Workings) -> GraphView {
                 summary: summary(session, id, node.body()),
                 slots,
                 new_input: (node.kind() == Kind::Transform)
-                    .then(|| graph.fits(id, None).iter().map(FitView::of).collect()),
+                    .then(|| graph.feeds(id, None).iter().map(FeedView::of).collect()),
                 columns: worked
                     .and_then(|worked| worked.columns.as_deref())
                     .map(NamedDtypeView::of_columns),

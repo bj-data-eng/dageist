@@ -415,7 +415,7 @@ export type ReferenceView =
  * An output a slot can be filled from: a node's table, whole or by one of its columns, or one
  * value. Mirrors `FitView` in crates/dageist-tauri/src/graph.rs.
  */
-export type GraphFitView =
+export type GraphFeedView =
   | { readonly kind: 'table'; readonly node: string }
   | { readonly kind: 'parameter'; readonly node: string; readonly name: string };
 
@@ -426,7 +426,7 @@ export interface SlotStateView {
   /** What fills it, or `null` while it is not connected. */
   readonly from: ReferenceView | null;
   /** Every output that could fill it without closing a cycle. */
-  readonly fits: readonly GraphFitView[];
+  readonly feeds: readonly GraphFeedView[];
 }
 
 /** A file a source reads or an output writes. Mirrors `FileView` in crates/dageist-tauri/src/graph.rs. */
@@ -462,7 +462,7 @@ export interface NodeBoxView {
   readonly summary: string;
   readonly slots: readonly SlotStateView[];
   /** For a transform, what may feed a new input; `null` for other kinds. */
-  readonly newInput: readonly GraphFitView[] | null;
+  readonly newInput: readonly GraphFeedView[] | null;
   /** The columns of the table the node gives or would write, or `null` while they are not known. */
   readonly columns: readonly NamedDtypeView[] | null;
   /** A Parameters node's values; empty for other kinds. */
@@ -1454,8 +1454,8 @@ export type LiteralTargetKind =
   | { readonly kind: 'path' };
 
 /**
- * A string typed into a slot, to be parsed by the engine. `rootContextPositions` and `argument` name the slot an
- * expression stands in, as for the fits of candidates, and the engine says what the tables
+ * A string typed into a literal target, to be parsed by the engine. `rootContextPositions` and `argument` name the
+ * target an expression stands in, as for `FitsRequest`, and the engine says what the tables
  * allow of each parsing there; where neither is given, the string is only parsed.
  */
 export interface LiteralTargetRequest {
