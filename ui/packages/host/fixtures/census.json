@@ -1107,7 +1107,7 @@
   "notKnown": [
     {
       "name": "the-starts-dtype",
-      "because": "the dtype of the function the expression starts with is not known"
+      "because": "the dtype of the root of the expression is not known"
     },
     {
       "name": "the-results-dtype",
