@@ -79,9 +79,9 @@ pub dageist_graph::EditError::WrongKind::node: dageist_graph::NodeId
 impl core::error::Error for dageist_graph::EditError
 impl core::fmt::Display for dageist_graph::EditError
 pub fn dageist_graph::EditError::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub enum dageist_graph::Fit
-pub dageist_graph::Fit::Parameter(dageist_graph::Reference)
-pub dageist_graph::Fit::Table(dageist_graph::NodeId)
+pub enum dageist_graph::Feed
+pub dageist_graph::Feed::Parameter(dageist_graph::Reference)
+pub dageist_graph::Feed::Table(dageist_graph::NodeId)
 pub enum dageist_graph::Format
 pub dageist_graph::Format::Csv
 pub dageist_graph::Format::Parquet
@@ -129,7 +129,7 @@ pub struct dageist_graph::Graph
 impl dageist_graph::Graph
 pub fn dageist_graph::Graph::edit(&self, edit: &dageist_graph::Edit) -> core::result::Result<dageist_graph::Edited, dageist_graph::EditError>
 impl dageist_graph::Graph
-pub fn dageist_graph::Graph::fits(&self, node: &dageist_graph::NodeId, kind: core::option::Option<dageist_graph::InputKind>) -> alloc::vec::Vec<dageist_graph::Fit>
+pub fn dageist_graph::Graph::feeds(&self, node: &dageist_graph::NodeId, kind: core::option::Option<dageist_graph::InputKind>) -> alloc::vec::Vec<dageist_graph::Feed>
 pub fn dageist_graph::Graph::gaps(&self, id: &dageist_graph::NodeId) -> alloc::vec::Vec<dageist_graph::Gap>
 pub fn dageist_graph::Graph::is_empty(&self) -> bool
 pub fn dageist_graph::Graph::len(&self) -> usize
@@ -192,7 +192,7 @@ impl core::fmt::Display for dageist_graph::NotInGraph
 pub fn dageist_graph::NotInGraph::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct dageist_graph::Parameter
 pub dageist_graph::Parameter::dtype: alloc::string::String
-pub dageist_graph::Parameter::text: alloc::string::String
+pub dageist_graph::Parameter::value: alloc::string::String
 pub struct dageist_graph::ParameterName(_)
 impl dageist_graph::ParameterName
 pub fn dageist_graph::ParameterName::as_str(&self) -> &str

@@ -9,6 +9,7 @@ pub dageist_text::Problem::EmptyStepName
 pub dageist_text::Problem::Form
 pub dageist_text::Problem::Form::expects: &'static str
 pub dageist_text::Problem::Form::found: &'static str
+pub dageist_text::Problem::IntegerOutOfRange(alloc::string::String)
 pub dageist_text::Problem::LeftOut
 pub dageist_text::Problem::LeftOut::id: &'static str
 pub dageist_text::Problem::LeftOut::reason: dageist_catalog::left_out::Reason
@@ -17,7 +18,6 @@ pub dageist_text::Problem::MisplacedStepName
 pub dageist_text::Problem::NoneForAnExpression
 pub dageist_text::Problem::NotCalled
 pub dageist_text::Problem::NotOnTheFrame
-pub dageist_text::Problem::NumberOutOfRange(alloc::string::String)
 pub dageist_text::Problem::Refused(dageist_editor::document::error::DocumentRefusal)
 pub dageist_text::Problem::ReservedName(alloc::string::String)
 pub dageist_text::Problem::Spread
