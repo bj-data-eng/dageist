@@ -1262,7 +1262,7 @@
     "stepChanged",
     "nothing",
     "doesNotFit",
-    "wrongPlace",
+    "wrongLocation",
     "notPerItem",
     "noDefault",
     "outOfRange",

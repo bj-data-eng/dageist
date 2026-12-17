@@ -37,7 +37,7 @@
         "format": "parquet"
       },
       "problems": [],
-      "frame": null
+      "bounds": null
     },
     {
       "id": "00000000-0000-7000-8000-000000000002",
@@ -62,7 +62,7 @@
         "format": "parquet"
       },
       "problems": [],
-      "frame": null
+      "bounds": null
     },
     {
       "id": "00000000-0000-7000-8000-000000000003",
@@ -83,7 +83,7 @@
         "format": "parquet"
       },
       "problems": [],
-      "frame": null
+      "bounds": null
     },
     {
       "id": "00000000-0000-7000-8000-000000000004",
@@ -104,7 +104,7 @@
         "format": "parquet"
       },
       "problems": [],
-      "frame": null
+      "bounds": null
     },
     {
       "id": "00000000-0000-7000-8000-000000000005",
@@ -128,7 +128,7 @@
       ],
       "file": null,
       "problems": [],
-      "frame": null
+      "bounds": null
     },
     {
       "id": "00000000-0000-7000-8000-000000000006",
@@ -354,7 +354,7 @@
       "parameters": [],
       "file": null,
       "problems": [],
-      "frame": null
+      "bounds": null
     },
     {
       "id": "00000000-0000-7000-8000-000000000007",
@@ -421,7 +421,7 @@
       "parameters": [],
       "file": null,
       "problems": ["no file is chosen"],
-      "frame": null
+      "bounds": null
     }
   ],
   "parameterDtypes": ["Int64", "Float64", "Boolean", "String", "Date"]

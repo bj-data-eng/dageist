@@ -44,7 +44,7 @@
       },
       "expressions": [
         {
-          "place": {
+          "location": {
             "stepIndex": 0,
             "stepId": "variants",
             "path": [
@@ -76,7 +76,7 @@
       "walk": {
         "expressions": [
           {
-            "place": {
+            "location": {
               "stepIndex": 0,
               "stepId": "variants",
               "path": [
@@ -124,7 +124,7 @@
                 "verdict": null
               }
             ],
-            "places": [
+            "insertionPoints": [
               {
                 "context": {
                   "outer": "sort",
@@ -159,7 +159,7 @@
           }
         ],
         "refusal": {
-          "place": {
+          "location": {
             "stepIndex": 0,
             "stepId": "variants",
             "path": [
@@ -235,7 +235,7 @@
       "lazy": true,
       "outcome": {
         "status": "refused",
-        "place": {
+        "location": {
           "stepIndex": 1,
           "stepId": "unknown_table",
           "path": [
@@ -270,7 +270,7 @@
       "lazy": true,
       "outcome": {
         "status": "refused",
-        "place": {
+        "location": {
           "stepIndex": 1,
           "stepId": "unknown_input",
           "path": [
@@ -305,7 +305,7 @@
       "lazy": true,
       "outcome": {
         "status": "refused",
-        "place": {
+        "location": {
           "stepIndex": 1,
           "stepId": "build",
           "path": [
@@ -340,7 +340,7 @@
       "lazy": true,
       "outcome": {
         "status": "refused",
-        "place": {
+        "location": {
           "stepIndex": 1,
           "stepId": "rule",
           "path": [
@@ -384,7 +384,7 @@
       "lazy": false,
       "outcome": {
         "status": "refused",
-        "place": {
+        "location": {
           "stepIndex": 1,
           "stepId": "rows_stage",
           "path": [
@@ -428,7 +428,7 @@
       "lazy": true,
       "outcome": {
         "status": "refused",
-        "place": {
+        "location": {
           "stepIndex": 1,
           "stepId": "polars",
           "path": [
@@ -505,7 +505,7 @@
       "lazy": true,
       "outcome": {
         "status": "refused",
-        "place": {
+        "location": {
           "stepIndex": 1,
           "stepId": "at_the_step",
           "path": []
@@ -533,7 +533,7 @@
       "lazy": true,
       "outcome": {
         "status": "refused",
-        "place": {
+        "location": {
           "stepIndex": 1,
           "stepId": "parameter",
           "path": [
@@ -569,7 +569,7 @@
       "lazy": true,
       "outcome": {
         "status": "refused",
-        "place": {
+        "location": {
           "stepIndex": 1,
           "stepId": "ruled",
           "path": [
