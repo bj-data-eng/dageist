@@ -415,7 +415,7 @@ put in a part of a document they add, to the walk or to a report, `corpus::tests
 fails and names the file of `ui/packages/host/fixtures/corpus-*.json` that differs. The corpus is
 step documents the engine made by its own edits and the report the host gives of each, written by
 `crates/dageist-tauri/src/corpus/`: an expression of methods that stands after each shape of value the
-engine allows each method after, each function an expression can begin with, each variant of an
+engine allows each method after, each root function an expression can have, each variant of an
 expression's root (`root`), each step of the catalogue with each parameter it has, a refusal
 for each cause and for each rule and stage the tables give a call, and an expression in each of the
 45 contexts. The other tests of the module hold what

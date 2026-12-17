@@ -751,7 +751,7 @@ key, and reads the sum of two such literals as open too, which a key does not ye
 for Polars makes it on the dtype the number falls back to. A call that keeps the list, as the tables say of a list of
 integers, leaves it open: the sort, the shift, the first value, the fills and the drops of a list panic as the list
 does, and the walk carries the list through each of them. The list calls `list.reverse` and `list.unique` give a list
-Polars looks the number up in as it should, and the walk refuses a numeric value made of literals beside them all the same, for
+Polars looks the number up in as it should, and the walk refuses a numeric expression made of literals alone beside them all the same, for
 which call settles the list is its evaluator's. `concat_list` is not catalogued, so that it is not part of the rule yet;
 a catalogue entry for it is held to the lookup by the grid's axis of the calls after a list, which the catalogue draws,
 and `explode` and `list.explode` give a count, which that axis leaves out as it does every call that counts. The grid of
@@ -1488,7 +1488,7 @@ What they do:
   drops what it follows, so they are no aggregate in a join's key and the value before them is not evaluated there. A
   numeric literal without an explicit dtype has no bound to say, which `bound-needs-a-dtype` refuses.
 - The walk reads `min_by`, `max_by`, `dot`, `index_of`, `is_empty`, `lower_bound` and `upper_bound` as calls that give one
-  value, which meets each of the values beside it as an aggregate's does; `top_k_by` and `bottom_k_by` give a count of
+  value, which is broadcast to each of the values beside it as an aggregate's is; `top_k_by` and `bottom_k_by` give a count of
   values, as `top_k` does.
 
 Five methods that ask whether the values are in order, read one, shorten them to runs, give them as they are stored
@@ -1535,8 +1535,8 @@ or reverse each sub-array are in the families that fit them: `is_sorted` (Checks
   elements in the other order and of the same width, for every inner dtype, in either engine. `Expr.reverse` of an
   array whose inner dtype is neither an integer nor a float is another method, which panics in memory and which
   `element-dtype-is-implemented` refuses.
-- The walk reads `is_sorted` and `get` as aggregations, which meets each of the values beside it as an
-  aggregate's does, and `rle` as a count of values.
+- The walk reads `is_sorted` and `get` as aggregations, which are broadcast to each of the values beside them as an
+  aggregate's are, and `rle` as a count of values.
 
 Three methods that give each element of a list or an array as a value of its own, `explode`, `list.explode` and
 `arr.explode`, are in the family Rows. Each has Python's two Boolean keyword parameters, `empty_as_null`, false
@@ -1794,8 +1794,7 @@ and no more.
 
 `cum_sum_horizontal` gives a struct with a field for each expression, named as the expression is, and Polars refuses a
 name given twice: the walk names the fields as it names those of `polars.struct`, refuses a name that two expressions
-write by `field-names-fit-the-struct`, and does not follow the dtype of each field, which is the dtype of a sum of the supertype of the
-dtypes of the expressions. Where the values of a pivot's group make the struct the walk does not know what they are named,
+write by `field-names-fit-the-struct`, and does not follow the dtype of each field, which is the dtype of their sum, taken at the supertype of the dtypes of the expressions. Where the values of a pivot's group make the struct the walk does not know what they are named,
 and the grid names the call there as one it cannot tell.
 
 `sum_horizontal` of a list, an array or a struct fills the nulls it skips where it ignores them, which Polars refuses
@@ -3554,8 +3553,8 @@ that groups holds the calls after `group_by` in the same way, as `methods`: see
 as Python prints them, such as `Datetime(time_unit='us', time_zone=None)`.
 
 Reading is strict. A field, entry or argument the catalogue does not know,
-and a call where it cannot stand, such as a method as the function an expression
-begins with or a `then` without its `when`, is refused with its location: the
+and a call where it cannot stand, such as a method as the root of an expression
+or a `then` without its `when`, is refused with its location: the
 step, the path through the parameter's lists and pairs, and the method. A
 repeated key is a syntax error, reported by line and column. Writing a document
 gives text that reads back as the same document, and text the writer produced is
@@ -3691,7 +3690,7 @@ numeric literals alone have no class. A condition with no `otherwise` that holds
 not known to end, as Polars refuses it. The fuzz target draws such literals, some that fit
 a narrow column and some that do not, outside the values of a condition, so that its
 campaigns hold these answers to Polars. The runner asks the named rules beside those
-tables, and not the tables, for the function an expression may begin with: `element`
+tables, and not the tables, for the root function an expression may have: `element`
 begins an expression only in a pivot's aggregate. A row of the context table was measured
 with the expression ending at one entry, with one argument, such as a bare `element()` or
 a `lit(1)` without an explicit dtype, so it cannot judge a root that other arguments
