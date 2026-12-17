@@ -731,7 +731,7 @@ fn judge_case(case: &Case, question: &Question) -> (Judged<Outcome>, bool) {
     {
         panics::watch(|| {
             let planned = ask::plan(step, 0, &case.working, connected)?;
-            plans_no_column(&walk, &planned).then(|| {
+            resolves_no_column(&walk, &planned).then(|| {
                 if question.names {
                     names_difference(&walk, &planned, question.none_held)
                 } else {
@@ -972,11 +972,11 @@ pub fn exact_end_dtype_difference(case: &Case) -> Option<String> {
 }
 
 /// Where the dtype `claimed` that the walk gives for the end of an expression is not the dtype
-/// Polars resolved there, as [`planned_end`] says: the words of how. No difference is reported
+/// Polars resolved there, as [`resolved_end`] says: the words of how. No difference is reported
 /// where Polars resolved no single column.
 #[must_use]
 pub fn end_dtype_difference(claimed: &str, trace: &ask::Traced) -> Option<String> {
-    match planned_end(trace) {
+    match resolved_end(trace) {
         ask::Said::Dtype(_, said, _) => exact_dtype_difference(claimed, said),
         _ => None,
     }
@@ -985,7 +985,7 @@ pub fn end_dtype_difference(claimed: &str, trace: &ask::Traced) -> Option<String
 /// What Polars resolved for the end of an expression: what it has after the last call, or after the
 /// first call where no method follows it.
 #[must_use]
-pub fn planned_end(trace: &ask::Traced) -> &ask::Said {
+pub fn resolved_end(trace: &ask::Traced) -> &ask::Said {
     trace.methods.last().unwrap_or(&trace.root)
 }
 
@@ -1077,7 +1077,7 @@ pub fn agrees_where_open(claimed: &str, planned: &str) -> bool {
 /// Whether Polars resolves no column for the item of the step the walk gives no expression, the one
 /// whose location is the shortest: it gives an empty list of names after its last call.
 #[must_use]
-pub fn plans_no_column(walk: &dageist_editor::document::Walk, planned: &ask::Planned) -> bool {
+pub fn resolves_no_column(walk: &dageist_editor::document::Walk, planned: &ask::Planned) -> bool {
     let Some(item) = walk
         .expressions()
         .iter()
@@ -1086,11 +1086,11 @@ pub fn plans_no_column(walk: &dageist_editor::document::Walk, planned: &ask::Pla
     else {
         return false;
     };
-    item_plans_no_column(item, planned)
+    item_resolves_no_column(item, planned)
 }
 
 /// Whether Polars gives the expression an empty list of names after its last call.
-fn item_plans_no_column(
+fn item_resolves_no_column(
     item: &dageist_editor::document::WalkedExpression,
     planned: &ask::Planned,
 ) -> bool {
@@ -1166,7 +1166,7 @@ fn names_difference(
         Some(expression)
             if none_held
                 && expression.gives_no_expression()
-                && item_plans_no_column(expression, planned) =>
+                && item_resolves_no_column(expression, planned) =>
         {
             Names::None
         }

@@ -632,7 +632,7 @@ fn by_contexts_grid() -> Verdicts<Outcome> {
 
 /// The receivers whose result Polars 2.2.0 gives one dtype at schema resolution and another at
 /// execution, which the walk reports as the refusal at execution.
-const PLANNED_AS_ITS_OWN: [&str; 11] = [
+const SCHEMA_DIFFERS_FROM_EXECUTION: [&str; 11] = [
     "Date",
     "Datetime(ms)",
     "Datetime(ns)",
@@ -677,7 +677,7 @@ fn known() -> Vec<Known<Kind>> {
             .saying("takes an integer `"),
             Known::new(
                 Kind::WalkRefusesOnly,
-                Pattern::new().one_of("receiver", PLANNED_AS_ITS_OWN),
+                Pattern::new().one_of("receiver", SCHEMA_DIFFERS_FROM_EXECUTION),
                 "Polars 2.2.0 resolves the mean and the sum of a date, a datetime, a time, a \
                  duration, a string and nulls, and the standard deviation and the variance of all \
                  but a duration, to the dtype of what they follow at schema resolution and \

@@ -94,7 +94,7 @@ enum Form {
     Alone,
     Repeated,
     BothValues,
-    OneValue,
+    Scalar,
     InAStruct,
     InAStructOfAbs,
     InAStructOfRepeat,
@@ -108,7 +108,7 @@ impl Form {
             Self::Alone => "the number",
             Self::Repeated => "repeat of the number",
             Self::BothValues => "a condition with both values open",
-            Self::OneValue => "a condition with one value open",
+            Self::Scalar => "a condition with one value open",
             Self::InAStruct => "a struct of the number",
             Self::InAStructOfAbs => "a struct of the absolute number",
             Self::InAStructOfRepeat => "a struct of repeat of the number",
@@ -395,7 +395,7 @@ fn expressions(repeated: bool, integers_only: bool) -> Choices<CellExpression> {
     if integers_only {
         // What only integers take, which a float literal makes both refuse, so it is crossed with
         // integers alone.
-        for form in [Form::Alone, Form::BothValues, Form::OneValue] {
+        for form in [Form::Alone, Form::BothValues, Form::Scalar] {
             for (label, calls) in integer_calls() {
                 add(form, &label, calls, None);
             }
@@ -406,7 +406,7 @@ fn expressions(repeated: bool, integers_only: bool) -> Choices<CellExpression> {
         Form::Alone,
         Form::Repeated,
         Form::BothValues,
-        Form::OneValue,
+        Form::Scalar,
     ] {
         if form == Form::Repeated && !repeated {
             continue;
@@ -525,7 +525,7 @@ fn expression(number: &Written, chosen: &CellExpression, explicit: bool) -> Valu
             "polars.struct",
             json!({ "exprs": many(vec![expression_from(literal(number, explicit), vec![call("Expr.abs", json!({}))])]) }),
         ),
-        Form::BothValues | Form::OneValue | Form::StructValues | Form::CountedValues => {
+        Form::BothValues | Form::Scalar | Form::StructValues | Form::CountedValues => {
             // A value of the condition, with the literal unresolved or with an explicit dtype as
             // asked.
             let value = |explicit: bool| {
@@ -539,7 +539,7 @@ fn expression(number: &Written, chosen: &CellExpression, explicit: bool) -> Valu
                     _ => number,
                 }
             };
-            let second = if chosen.form == Form::OneValue {
+            let second = if chosen.form == Form::Scalar {
                 value(true)
             } else {
                 value(explicit)
@@ -922,7 +922,7 @@ fn missing_comparisons() -> Choices<Param> {
 
 fn missing_verdicts() -> Verdicts<Outcome> {
     let integer = World::get().classes("column").keep_unless(|_, column| {
-        let kind = axes::kind_of_class(column.class.expect("a class"));
+        let kind = axes::dtype_group_of_class(column.class.expect("a class"));
         (!kind.ends_with("whole number")).then(|| "no integer class".to_owned())
     });
     let numbers = literals::edge_integers()

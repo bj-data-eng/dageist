@@ -588,7 +588,7 @@ pub(super) fn counts(name: &'static str) -> Choices<(Operand, Vec<Value>)> {
     let column = |form: Form| Operand::Column(float(), form);
     Choices::new(name)
         .with("a column", (column(Form::Column), Vec::new()))
-        .with("one value", (column(Form::OneValue), Vec::new()))
+        .with("one value", (column(Form::Scalar), Vec::new()))
         .with("the first row", (column(Form::FirstRow), Vec::new()))
         .with(
             "two values",

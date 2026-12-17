@@ -224,7 +224,7 @@ fn null() -> Value {
 
 /// The sizes of one value a call is given, as a size `n`: a column, a `head` of it, an arithmetic
 /// of it, the length of the table, its first value and its sum.
-fn one_value_forms() -> Vec<(&'static str, Value)> {
+fn scalar_forms() -> Vec<(&'static str, Value)> {
     vec![
         ("n=a column", column("n")),
         (
@@ -319,7 +319,7 @@ fn forms(name: &'static str) -> Choices<Given> {
             },
         ));
     }
-    for (label, n) in one_value_forms() {
+    for (label, n) in scalar_forms() {
         sizes.push((
             label.to_owned(),
             Given {
@@ -385,7 +385,7 @@ fn receivers() -> Choices<Receiver> {
     for (label, held) in World::get().columns("receiver").iter() {
         for (form_label, form) in [
             ("a column", Form::Column),
-            ("one value", Form::OneValue),
+            ("one value", Form::Scalar),
             ("the first row", Form::FirstRow),
             ("a literal", Form::Literal),
         ] {
@@ -695,7 +695,7 @@ fn numbers() -> Choices<Given> {
     axis
 }
 
-fn numbers_cells() -> Grid<Point> {
+fn numeric_literals_cells() -> Grid<Point> {
     Grid::<Point>::new("samples-numbers")
         .axis(methods(), |point, method| {
             point.method = Some(method.clone())
@@ -841,7 +841,7 @@ fn contexts_cells() -> Grid<Point> {
                 "form",
                 [
                     ("a column", Form::Column),
-                    ("one value", Form::OneValue),
+                    ("one value", Form::Scalar),
                     ("the first row", Form::FirstRow),
                 ],
             )
@@ -1089,7 +1089,7 @@ fn known_of_the_panics() -> Vec<Known<Kind>> {
 }
 
 /// What the walk and Polars say apart in the grids that cross numbers.
-fn known_of_the_numbers() -> Vec<Known<Kind>> {
+fn known_of_the_numeric_literals() -> Vec<Known<Kind>> {
     let mut known = known_shared(|pattern| {
         vec![pattern.contains_one_of(
             "size",
@@ -1548,7 +1548,7 @@ fn every_form_of_a_sample_is_what_python_and_polars_say() {
 
 #[test]
 fn a_numeric_literal_as_a_size_is_what_python_and_polars_say() {
-    grid_of(numbers_cells()).assert_agree(&known_of_the_numbers(), 2_598);
+    grid_of(numeric_literals_cells()).assert_agree(&known_of_the_numeric_literals(), 2_598);
 }
 
 #[test]
@@ -1652,7 +1652,7 @@ fn every_case_of(cells: &Grid<Point>) -> Vec<(String, Result<Case, String>)> {
 fn no_cell_of_the_grids_of_the_samples_is_held_back() {
     for cells in [
         forms_cells(),
-        numbers_cells(),
+        numeric_literals_cells(),
         boolean_parameters_cells(),
         contexts_cells(),
         counts_cells(),

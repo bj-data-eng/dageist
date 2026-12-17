@@ -55,7 +55,7 @@ use dageist_polars_fuzz::contexts;
 use dageist_polars_fuzz::doc::{call, column, column_call, expression_from, many, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals::{self, Literal};
-use dageist_polars_fuzz::world::{Column, KIND_OF_COLUMN, World};
+use dageist_polars_fuzz::world::{Column, DTYPE_GROUP_OF_COLUMN, World};
 use polars::prelude::df;
 use serde_json::{Value, json};
 
@@ -65,7 +65,7 @@ enum Form {
     /// The column.
     Column,
     /// The first value of the column, which a table of zero rows gives a null for.
-    OneValue,
+    Scalar,
     /// The first row of the column: no null of it, and no value of a table of zero rows, so that it
     /// executes on both tables where the column holds a null.
     FirstRow,
@@ -79,7 +79,7 @@ impl Form {
             "form",
             [
                 ("a column", Self::Column),
-                ("one value", Self::OneValue),
+                ("one value", Self::Scalar),
                 ("the first row", Self::FirstRow),
                 ("a literal", Self::Literal),
             ],
@@ -89,7 +89,7 @@ impl Form {
     fn methods(self) -> Vec<Value> {
         match self {
             Self::Column | Self::Literal => Vec::new(),
-            Self::OneValue => vec![call("Expr.first", json!({}))],
+            Self::Scalar => vec![call("Expr.first", json!({}))],
             Self::FirstRow => vec![call("Expr.head", json!({ "n": integer_literal(1) }))],
         }
     }
@@ -113,7 +113,7 @@ enum Given {
     /// The receiver's column.
     Column,
     /// The first value of the receiver's column.
-    OneValue,
+    Scalar,
     /// The first two values of the receiver's column, a count the data decide.
     Count,
 }
@@ -125,7 +125,7 @@ impl Given {
         ("a typed null", Self::NullWithDtype),
         ("an untyped null", Self::NullWithoutDtype),
         ("a column", Self::Column),
-        ("one value of a column", Self::OneValue),
+        ("one value of a column", Self::Scalar),
         ("a count of a column", Self::Count),
     ];
 
@@ -301,7 +301,7 @@ fn argument(spec: &Spec, arg: &Arg) -> Result<Option<Value>, String> {
             Vec::new(),
         ),
         Arg::Given(Given::Column) => expression_from(source(spec, name), Vec::new()),
-        Arg::Given(Given::OneValue) => {
+        Arg::Given(Given::Scalar) => {
             expression_from(source(spec, name), vec![call("Expr.first", json!({}))])
         }
         Arg::Given(Given::Count) => expression_from(
@@ -556,7 +556,7 @@ impl Point {
         let standing = Arg::Given(if class.is_some() {
             Given::Literal
         } else {
-            Given::OneValue
+            Given::Scalar
         });
         spec.old = standing.clone();
         spec.new = standing.clone();
@@ -631,7 +631,7 @@ fn scenarios() -> Choices<Scenario> {
             ),
             (
                 "one value for one value",
-                case(Given::OneValue, Given::OneValue, Given::OneValue),
+                case(Given::Scalar, Given::Scalar, Given::Scalar),
             ),
             (
                 "a count for a count",
@@ -647,7 +647,7 @@ fn scenarios() -> Choices<Scenario> {
             ),
             (
                 "a literal for a literal, one value for a default",
-                case(Given::Literal, Given::Literal, Given::OneValue),
+                case(Given::Literal, Given::Literal, Given::Scalar),
             ),
             (
                 "a column for a column of Float64",
@@ -769,7 +769,7 @@ fn after_a_replacement_grid(name: &'static str, strict: bool) -> Verdicts<Outcom
                 .columns("first old")
                 .map(Some)
                 .and(Choices::of("first old", [("the receiver's column", None)]))
-                .one_of_each(Scale::of_run(), KIND_OF_COLUMN, |label, column| {
+                .one_of_each(Scale::of_run(), DTYPE_GROUP_OF_COLUMN, |label, column| {
                     column
                         .as_ref()
                         .map_or_else(|| label.to_owned(), Column::kind)
@@ -1053,7 +1053,7 @@ fn known() -> Vec<Known<Kind>> {
                 Pattern::new()
                     .is("context", "window that joins")
                     .is("form", "a literal")
-                    .is("scenario", ONE_VALUE_FOR_A_DEFAULT),
+                    .is("scenario", SCALAR_FOR_A_DEFAULT),
                 "a literal given a default of one value of the group, where a window that joins \
                  evaluates it, is not as long as the rows of the group, which Polars refuses for \
                  the length of the default, and the walk reads the default as one value that a \
@@ -1065,7 +1065,7 @@ fn known() -> Vec<Known<Kind>> {
                 Pattern::new()
                     .one_of("context", AN_AGGREGATE_FOLLOWS)
                     .is("form", "a literal")
-                    .is("scenario", ONE_VALUE_FOR_A_DEFAULT)
+                    .is("scenario", SCALAR_FOR_A_DEFAULT)
                     .is("then", "an aggregate"),
                 "a literal given a default of one value of the group, which an aggregation \
                  follows, is not as long as the rows of the group, which Polars refuses for the \
@@ -1127,7 +1127,7 @@ const KEYS: [&str; 7] = [
 ];
 
 /// The scenario whose default is one value of the group beside a literal.
-const ONE_VALUE_FOR_A_DEFAULT: &str = "a literal for a literal, one value for a default";
+const SCALAR_FOR_A_DEFAULT: &str = "a literal for a literal, one value for a default";
 
 /// The contexts where a group is evaluated, besides a window that joins: a window, `agg` with what
 /// it holds, `having` and a pivot's aggregate.
@@ -1212,7 +1212,7 @@ fn known_stricter() -> Vec<Known<Kind>> {
             "neither 1 nor the height of the table, cannot end in",
         ]),
     ];
-    known.extend(known_default_beside_one_value());
+    known.extend(known_default_beside_a_scalar());
     known.extend(known_counts());
     known.extend(vec![
         Known::new(
@@ -1287,7 +1287,7 @@ fn known_stricter() -> Vec<Known<Kind>> {
 /// executes and its in-memory engine refuses, where the axes give a default of the receiver's
 /// column: the shapes, the scenarios, the first replacement of the chained grids and the column of
 /// another class given as the default or beside it.
-fn known_default_beside_one_value() -> Vec<Known<Kind>> {
+fn known_default_beside_a_scalar() -> Vec<Known<Kind>> {
     let beside_one_value = || Pattern::new().one_of("form", ["one value", "a literal"]);
     [
         beside_one_value().is("default", "a column"),

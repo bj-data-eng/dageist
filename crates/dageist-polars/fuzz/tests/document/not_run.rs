@@ -54,7 +54,7 @@ fn lists_of_booleans() -> Series {
     .into_series()
 }
 
-fn arrays_of_big_numbers() -> Series {
+fn arrays_of_uint128() -> Series {
     ListChunked::from_iter([
         Some(Series::new("".into(), [1_i64, 2])),
         None,
@@ -406,7 +406,7 @@ fn a_running_sum_of_the_first_of_an_array_in_a_pivot_is_not_run_into_a_panic() {
                 "aggregate_function": aggregate,
             }),
         ),
-        &working(arrays_of_big_numbers()),
+        &working(arrays_of_uint128()),
     );
 }
 

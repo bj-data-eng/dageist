@@ -455,7 +455,7 @@ fn dtype_value(class: Representative) -> Option<Value> {
 /// The integers at the edges of a numeric dtype that the document can write as an integer literal:
 /// its lowest and highest value, zero, and for the floats the numbers around the limit below which
 /// an integer casts to them exactly, 2^24 and 2^53.
-fn edge_numbers(class: Representative) -> Vec<i64> {
+fn edge_integers(class: Representative) -> Vec<i64> {
     match class {
         Representative::Int8 => vec![i64::from(i8::MIN), i64::from(i8::MAX), 0, -1],
         Representative::Int16 => vec![i64::from(i16::MIN), i64::from(i16::MAX), 0, -1],
@@ -477,7 +477,7 @@ fn edge_numbers(class: Representative) -> Vec<i64> {
 /// The integers one past the edges of a numeric dtype, which no value of the dtype is: the step
 /// engine casts a literal's value to its dtype strictly, so a document that writes one is refused
 /// when the step is built.
-fn past_the_edges(class: Representative) -> Vec<i64> {
+fn out_of_bounds_integers(class: Representative) -> Vec<i64> {
     match class {
         Representative::Int8 => vec![i64::from(i8::MIN) - 1, i64::from(i8::MAX) + 1],
         Representative::Int16 => vec![i64::from(i16::MIN) - 1, i64::from(i16::MAX) + 1],
@@ -1696,9 +1696,9 @@ impl Gen<'_> {
             return Value::String(self.draw.pick(wide).to_owned());
         }
         let number = if self.draw.chance(8) {
-            self.draw.pick(&past_the_edges(class))
+            self.draw.pick(&out_of_bounds_integers(class))
         } else {
-            self.draw.pick(&edge_numbers(class))
+            self.draw.pick(&edge_integers(class))
         };
         match self.draw.below(10) {
             // A float that is the integer, which the cast to an integer dtype takes, where it is
@@ -2676,7 +2676,7 @@ impl Gen<'_> {
                 .map(|(name, word)| (name.as_str(), word.as_str()))
                 .collect();
             let names = names_of(&call);
-            let numbers = numbers_of(&call);
+            let numbers = integers_of(&call);
             let verdict = with_questions(|questions| {
                 allowed::offer(
                     chosen,
@@ -3792,7 +3792,7 @@ fn names_of(call: &Call) -> Vec<(&'static str, &str)> {
 }
 
 /// The integers a call is given, each by its parameter.
-fn numbers_of(call: &Call) -> Vec<(&'static str, i64)> {
+fn integers_of(call: &Call) -> Vec<(&'static str, i64)> {
     entry_of(call)
         .parameters()
         .iter()

@@ -294,7 +294,7 @@ pub fn dtype_words_of_run() -> Choices<Option<String>> {
                 .unwrap_or(inner);
             (
                 itself,
-                Representative::from_name(inner).map_or("none", crate::axes::kind_of_run),
+                Representative::from_name(inner).map_or("none", crate::axes::dtype_group_of_run),
                 label == "List(List(Int64))",
             )
         },

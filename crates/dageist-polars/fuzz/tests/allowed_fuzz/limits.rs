@@ -473,7 +473,7 @@ pub enum Limit {
     /// tables then no longer refuse it for them with each part made the number 1, and Polars
     /// refuses it for them with each part made `false`, which shows that it evaluates the part and
     /// does not skip it.
-    APartOfADateThatDependsOnTheRows,
+    ADateComponentThatDependsOnTheRows,
     /// `dt.cast_time_unit` to nanoseconds multiplies the count of a `Datetime`, and Polars refuses
     /// one outside the years that nanoseconds hold, such as the first of January of the year 1, at
     /// execution, so it depends on the values of the rows, which the tables measured as `Datetime`
@@ -506,7 +506,7 @@ pub enum Limit {
     /// allows or refuses for another reason, is excused by nothing, and a call that follows a fold
     /// in its own expression is a probe's, which asks it of a value of its dtype. A panic is the
     /// panic limit's, whatever its control shows.
-    APartPolarsFoldsToANull,
+    ASubexpressionPolarsFoldsToANull,
     /// An index that a gather takes beyond what it follows is refused by Polars at execution, and
     /// every index is, where the table has no rows, where the tables measured a gather that gives a
     /// null for it. Polars refusing the rows or the empty table with the words for an index out of
@@ -515,7 +515,7 @@ pub enum Limit {
     /// refused for them: the indices the rows leave it are why. An index given as a literal beyond
     /// the width of an array is the rule `array-place-is-in-the-width`'s, which Polars refuses at
     /// schema resolution.
-    AGatherBeyondTheRows,
+    AGatherIndexOutOfBounds,
     /// A count of values that the data or the arguments decide is one value, or the rows, by what
     /// the values are made of, as a test of a struct is, which is never null, a comparison with a
     /// null, and a column of the dtype Null: no rows the sample can give, nor ties, nor a null in
@@ -632,11 +632,11 @@ impl Limit {
         Self::AReplacementOfAnAggregateInAWindowKey,
         Self::AFormatTheDtypeCannotWrite,
         Self::AFormatPolarsInfersInAJoinKey,
-        Self::APartOfADateThatDependsOnTheRows,
+        Self::ADateComponentThatDependsOnTheRows,
         Self::ADatetimeBeyondTheRangeOfATimeUnit,
         Self::ADatetimeOfOneValueFilledInAnotherTimeZone,
-        Self::APartPolarsFoldsToANull,
-        Self::AGatherBeyondTheRows,
+        Self::ASubexpressionPolarsFoldsToANull,
+        Self::AGatherIndexOutOfBounds,
         Self::ACountNoRowsChange,
         Self::AJsonOfANumberInAPivot,
         Self::SeveralCountsInOneItem,
@@ -701,15 +701,15 @@ impl Limit {
             }
             Self::AFormatTheDtypeCannotWrite => "a-format-the-dtype-cannot-write",
             Self::AFormatPolarsInfersInAJoinKey => "a-format-polars-infers-in-a-join-key",
-            Self::APartOfADateThatDependsOnTheRows => "a-part-of-a-date-that-depends-on-the-rows",
+            Self::ADateComponentThatDependsOnTheRows => "a-date-component-that-depends-on-the-rows",
             Self::ADatetimeBeyondTheRangeOfATimeUnit => {
                 "a-datetime-beyond-the-range-of-a-time-unit"
             }
             Self::ADatetimeOfOneValueFilledInAnotherTimeZone => {
                 "a-datetime-of-one-value-filled-in-another-time-zone"
             }
-            Self::APartPolarsFoldsToANull => "a-part-polars-folds-to-a-null",
-            Self::AGatherBeyondTheRows => "a-gather-beyond-the-rows",
+            Self::ASubexpressionPolarsFoldsToANull => "a-subexpression-polars-folds-to-a-null",
+            Self::AGatherIndexOutOfBounds => "a-gather-index-out-of-bounds",
             Self::ACountNoRowsChange => "a-count-no-rows-change",
             Self::AJsonOfANumberInAPivot => "json-of-a-number-in-a-pivot",
             Self::SeveralCountsInOneItem => "several-counts-in-one-item",
@@ -836,13 +836,13 @@ impl Limit {
             Self::ACountNoRowsChange => {
                 "a count of values that the data decide is one value by what they are made of, which no rows, ties or nulls in the columns change, where the tables measured counts that the rows decide"
             }
-            Self::AGatherBeyondTheRows => {
+            Self::AGatherIndexOutOfBounds => {
                 "a gather, or a list's or an array's get, refuses an index beyond the rows it follows when they run, and every index where the table has none, where the tables measured one that gives a null for it"
             }
-            Self::APartPolarsFoldsToANull => {
+            Self::ASubexpressionPolarsFoldsToANull => {
                 "Polars folds a comparison or an arithmetic with a null literal into a null before it runs what that call followed, so a part inside it is never met, where the tables judged the part as written"
             }
-            Self::APartOfADateThatDependsOnTheRows => {
+            Self::ADateComponentThatDependsOnTheRows => {
                 "dt.replace, date, datetime and time refuse a part outside the calendar's range, or that does not convert, when the rows run, so it depends on the values of the rows, where the tables measured the values of one column"
             }
             Self::AFormatTheDtypeCannotWrite => {
@@ -882,7 +882,7 @@ fn is(call: &Call, id: &str) -> bool {
     call.entry_id() == id
 }
 
-const ONE_VALUE: [&str; 40] = [
+const SCALAR_FORMS: [&str; 40] = [
     "Expr.has_nulls",
     "Expr.null_count",
     "Expr.n_unique",
@@ -926,7 +926,7 @@ const ONE_VALUE: [&str; 40] = [
 ];
 
 fn is_one_value(call: &Call) -> bool {
-    ONE_VALUE.contains(&call.entry_id())
+    SCALAR_FORMS.contains(&call.entry_id())
 }
 
 /// The expressions a call is given, by parameter.
@@ -1407,7 +1407,7 @@ fn refused_with_valid_index_counts(case: &Case, named: i64, refusal: &Refusal) -
         if counts.is_empty() {
             return None;
         }
-        let one = the_number_one()?;
+        let one = the_integer_one()?;
         let given: Vec<(&str, Value)> = call
             .arguments()
             .iter()
@@ -1493,7 +1493,7 @@ fn refused_with_a_base_of_ten(case: &Case, refusal: &Refusal) -> Option<bool> {
 /// Whether `call` is a `pow` whose exponent holds a value that may be below zero or past 32 bits:
 /// an integer literal below zero or past them, or a call that can take the values of a column below
 /// zero, as the sample's own values are not.
-fn is_a_power_that_may_be_given_a_value_below_zero(call: &Call) -> bool {
+fn is_a_power_that_may_be_given_a_negative_value(call: &Call) -> bool {
     is(call, "Expr.pow")
         && matches!(call.argument("exponent"), Some(Value::Expression(exponent))
         if any_call(exponent, &|inner| {
@@ -1566,7 +1566,7 @@ fn is_single(call: &Call) -> bool {
 /// a function that makes a `Date`, a `Time`, a `Datetime` or a `Duration` of literals alone makes:
 /// the expression is [`wholly_single`], or begins with such a function and gives no more values
 /// after it.
-fn gives_one_value_of_literals(expression: &Expression, upto: usize) -> bool {
+fn gives_a_scalar_of_literals(expression: &Expression, upto: usize) -> bool {
     let methods = &expression.methods()[..upto.min(expression.methods().len())];
     wholly_single(expression, upto, true)
         || (matches!(expression.root(), Root::Call(root) if is_a_value_of_literals_alone(root))
@@ -2532,7 +2532,7 @@ fn root_is_a_function_of_literals(expression: &Expression) -> bool {
 /// Whether the first `upto` methods of `expression`, executed alone in a select on the sample, are
 /// cast without a failure: Polars then makes the value and the cast where no group is, so a group's
 /// kernels are no cause. A select that Polars refuses is no proof.
-fn converts_when_selected(frames: &Frames, expression: &Expression, upto: usize) -> bool {
+fn casts_when_selected(frames: &Frames, expression: &Expression, upto: usize) -> bool {
     let Ok(part) = checked_expression(
         expression.root().clone(),
         expression.methods()[..upto.min(expression.methods().len())].to_vec(),
@@ -2815,7 +2815,7 @@ fn is_a_difference(call: &Call) -> bool {
 
 /// Whether the reason is the failed conversion of an unsigned number to a signed dtype, as a
 /// difference makes where a subtraction wrapped to a number beyond it.
-fn is_an_unsigned_conversion_to_a_signed_one(reason: &str) -> bool {
+fn is_an_unsigned_cast_to_a_signed_one(reason: &str) -> bool {
     reason.starts_with("conversion from `u") && reason.contains("` to `i")
 }
 
@@ -2882,7 +2882,7 @@ fn an_integer(number: i64) -> Option<Expression> {
 }
 
 /// The integer 1 as a literal, which every count casts without a failure.
-fn the_number_one() -> Option<Expression> {
+fn the_integer_one() -> Option<Expression> {
     an_integer(1)
 }
 
@@ -2890,7 +2890,7 @@ fn the_number_one() -> Option<Expression> {
 /// without a failure.
 fn without_counts(call: &Call) -> Option<Call> {
     let counts = counts_of(call);
-    let one = the_number_one()?;
+    let one = the_integer_one()?;
     let given: Vec<(&str, Value)> = call
         .arguments()
         .iter()
@@ -2944,14 +2944,14 @@ fn case_without_strict_casts(case: &Case, differences: bool) -> Option<Case> {
 /// Whether Polars refuses the case for a failed conversion still when no cast is strict: the cast
 /// is then no cause of it. Which of two failures of a query plan Polars names depends on which
 /// thread gets there first, so the case is run again.
-fn refused_for_a_failed_conversion_without_strict_casts(
+fn refused_for_a_failed_cast_without_strict_casts(
     case: &Case,
     differences: bool,
 ) -> Option<bool> {
     changed(case_without_strict_casts(case, differences), case).map(|control| {
         (0..RUNS).any(|_| {
             observe(&control).refusal.is_some_and(|refusal| {
-                has_no_location(&refusal) && is_a_failed_conversion(&refusal.reason)
+                has_no_location(&refusal) && is_a_failed_cast(&refusal.reason)
             })
         })
     })
@@ -3011,8 +3011,8 @@ fn replaces_every_match(call: &Call) -> bool {
 const A_NULL_VALUE_OF_A_REPLACEMENT: &str = "value cannot be 'null' in 'replace' expression";
 
 /// Whether the reason is that a `Datetime` could not be cast to one counted in nanoseconds.
-fn is_a_failed_conversion_to_nanoseconds(reason: &str) -> bool {
-    is_a_failed_conversion(reason) && reason.contains("` to `datetime[ns")
+fn is_a_failed_cast_to_nanoseconds(reason: &str) -> bool {
+    is_a_failed_cast(reason) && reason.contains("` to `datetime[ns")
 }
 
 /// Whether the call changes the time unit of a `Datetime` to nanoseconds.
@@ -3042,7 +3042,7 @@ fn refused_for_nanoseconds_with_milliseconds(case: &Case) -> Option<bool> {
         (0..RUNS).any(|_| {
             observe(&control)
                 .refusal
-                .is_some_and(|refusal| is_a_failed_conversion_to_nanoseconds(&refusal.reason))
+                .is_some_and(|refusal| is_a_failed_cast_to_nanoseconds(&refusal.reason))
         })
     })
 }
@@ -3060,7 +3060,7 @@ const PARTS_OF_A_DATE: [&str; 7] = [
 ];
 
 /// The parts `duration` is given, which it casts to integers as the calendar's are.
-const PARTS_OF_A_LENGTH_OF_TIME: [&str; 8] = [
+const DURATION_COMPONENTS: [&str; 8] = [
     "weeks",
     "days",
     "hours",
@@ -3072,17 +3072,17 @@ const PARTS_OF_A_LENGTH_OF_TIME: [&str; 8] = [
 ];
 
 /// The parts that the call is given to cast: a `Duration`'s, or a date's.
-fn parts_of(call: &Call) -> &'static [&'static str] {
+fn components_of(call: &Call) -> &'static [&'static str] {
     if is(call, "polars.duration") {
-        &PARTS_OF_A_LENGTH_OF_TIME
+        &DURATION_COMPONENTS
     } else {
         &PARTS_OF_A_DATE
     }
 }
 
 /// Whether the parameter of the call holds a part that it converts.
-fn is_a_part_of(call: &Call, parameter: &str) -> bool {
-    parts_of(call).contains(&parameter)
+fn is_a_component_of(call: &Call, parameter: &str) -> bool {
+    components_of(call).contains(&parameter)
 }
 
 /// Whether the reason is that the components of a date or of a time are invalid, as a day of 0 or
@@ -3093,26 +3093,26 @@ fn is_a_refusal_of_the_components_of_a_date(reason: &str) -> bool {
 
 /// Whether the reason is one that Polars refuses a part of a date with: invalid components, or a
 /// value that does not cast to the integer of the part, as the NaN of an arc is not.
-fn is_a_refusal_of_a_part_of_a_date(reason: &str) -> bool {
-    is_a_refusal_of_the_components_of_a_date(reason) || is_a_failed_conversion(reason)
+fn is_a_refusal_of_a_date_component(reason: &str) -> bool {
+    is_a_refusal_of_the_components_of_a_date(reason) || is_a_failed_cast(reason)
 }
 
 /// Whether the call is given a part of a date or a time to cast: a `dt.replace`, or one of the
 /// functions that make a `Date`, a `Datetime`, a `Time` or a `Duration` of parts, which cast each
 /// as it does.
-fn is_given_a_part_of_a_date(call: &Call) -> bool {
+fn is_given_a_date_component(call: &Call) -> bool {
     (is(call, "Expr.dt.replace")
         || is(call, "polars.date")
         || is(call, "polars.datetime")
         || is(call, "polars.time")
         || is(call, "polars.duration"))
-        && parts_of(call)
+        && components_of(call)
             .iter()
             .any(|part| call.argument(part).is_some())
 }
 
 /// The case with each part that a call is given made the number 1.
-fn case_with_ones_as_the_parts(case: &Case) -> Option<Case> {
+fn case_with_ones_as_the_components(case: &Case) -> Option<Case> {
     let one = checked_expression(
         Root::Call(
             checked_call(
@@ -3125,14 +3125,14 @@ fn case_with_ones_as_the_parts(case: &Case) -> Option<Case> {
     )
     .ok()?;
     case_changed(case, &|call| {
-        if !is_given_a_part_of_a_date(call) {
+        if !is_given_a_date_component(call) {
             return None;
         }
         let given: Vec<(&str, Value)> = call
             .arguments()
             .iter()
             .map(|given| {
-                let value = if is_a_part_of(call, given.parameter()) {
+                let value = if is_a_component_of(call, given.parameter()) {
                     Value::Expression(one.clone())
                 } else {
                     given.value().clone()
@@ -3148,8 +3148,8 @@ fn case_with_ones_as_the_parts(case: &Case) -> Option<Case> {
 /// values of the part are then no cause. The reason is the case's own kind, for a case refused for
 /// the components of a date is not shown to be refused for a part by being refused for the cast
 /// of the date that the ones make. `None` where no call is given a part.
-fn refused_for_a_part_of_a_date_with_ones(case: &Case, reason: fn(&str) -> bool) -> Option<bool> {
-    changed(case_with_ones_as_the_parts(case), case).map(|control| {
+fn refused_for_a_date_component_with_ones(case: &Case, reason: fn(&str) -> bool) -> Option<bool> {
+    changed(case_with_ones_as_the_components(case), case).map(|control| {
         (0..RUNS).any(|_| {
             observe(&control)
                 .refusal
@@ -3161,7 +3161,7 @@ fn refused_for_a_part_of_a_date_with_ones(case: &Case, reason: fn(&str) -> bool)
 /// Whether the reason is that a string could not be cast to the integer of a part, as the string of
 /// a column of durations is not.
 fn is_a_failed_cast_of_a_string(reason: &str) -> bool {
-    is_a_failed_conversion(reason) && reason.starts_with("conversion from `str` to `")
+    is_a_failed_cast(reason) && reason.starts_with("conversion from `str` to `")
 }
 
 /// Whether the expression is a string literal, as `"1"` is, and nothing more.
@@ -3185,7 +3185,7 @@ fn is_given_only_literals_one_a_string(call: &Call) -> bool {
                 && matches!(expression.root(), Root::Call(root) if is(root, "polars.lit")))
     };
     let mut string_given = false;
-    is_given_a_part_of_a_date(call)
+    is_given_a_date_component(call)
         && PARTS_OF_A_DATE
             .iter()
             .all(|part| match call.argument(part) {
@@ -3214,7 +3214,7 @@ fn case_with_the_string_components_as(case: &Case, value: Value) -> Option<Case>
     )
     .ok()?;
     case_changed(case, &|call| {
-        if !is_given_a_part_of_a_date(call) {
+        if !is_given_a_date_component(call) {
             return None;
         }
         let given: Vec<(&str, Value)> = call
@@ -3223,7 +3223,7 @@ fn case_with_the_string_components_as(case: &Case, value: Value) -> Option<Case>
             .map(|given| {
                 let value = match given.value() {
                     Value::Expression(part)
-                        if is_a_part_of(call, given.parameter()) && is_a_string_literal(part) =>
+                        if is_a_component_of(call, given.parameter()) && is_a_string_literal(part) =>
                     {
                         Value::Expression(literal.clone())
                     }
@@ -3254,7 +3254,7 @@ fn refused_for_a_string_component_as_x(case: &Case, reason: fn(&str) -> bool) ->
 }
 
 /// The case with each part that a call is given made the literal `value`.
-fn case_with_the_parts_as(case: &Case, value: Value) -> Option<Case> {
+fn case_with_the_components_as(case: &Case, value: Value) -> Option<Case> {
     let literal = checked_expression(
         Root::Call(
             checked_call(
@@ -3267,14 +3267,14 @@ fn case_with_the_parts_as(case: &Case, value: Value) -> Option<Case> {
     )
     .ok()?;
     case_changed(case, &|call| {
-        if !is_given_a_part_of_a_date(call) {
+        if !is_given_a_date_component(call) {
             return None;
         }
         let given: Vec<(&str, Value)> = call
             .arguments()
             .iter()
             .map(|given| {
-                let value = if is_a_part_of(call, given.parameter()) {
+                let value = if is_a_component_of(call, given.parameter()) {
                     Value::Expression(literal.clone())
                 } else {
                     given.value().clone()
@@ -3289,8 +3289,8 @@ fn case_with_the_parts_as(case: &Case, value: Value) -> Option<Case> {
 /// Whether Polars refuses the case for what `reason` says with each part the literal `value`: it
 /// then evaluates the part, and what it refuses is a cause. Polars that never evaluates a part
 /// allows the case. `None` where no call is given a part.
-fn refused_for_a_part_with(case: &Case, value: Value, reason: fn(&str) -> bool) -> Option<bool> {
-    changed(case_with_the_parts_as(case, value), case).map(|control| {
+fn refused_for_a_component_with(case: &Case, value: Value, reason: fn(&str) -> bool) -> Option<bool> {
+    changed(case_with_the_components_as(case, value), case).map(|control| {
         (0..RUNS).any(|_| {
             observe(&control)
                 .refusal
@@ -3302,8 +3302,8 @@ fn refused_for_a_part_with(case: &Case, value: Value, reason: fn(&str) -> bool) 
 /// Whether the tables stop refusing the case for what `reason` says once each part is the number 1,
 /// which they then judge as the integer column they measured. The case may be refused for another
 /// reason still, as a pivot's aggregate is by its rule.
-fn the_tables_stop_refusing_the_parts_as_ones(case: &Case, reason: fn(&str) -> bool) -> bool {
-    changed(case_with_the_parts_as(case, Value::Integer(1)), case).is_some_and(|control| {
+fn the_tables_stop_refusing_the_components_as_ones(case: &Case, reason: fn(&str) -> bool) -> bool {
+    changed(case_with_the_components_as(case, Value::Integer(1)), case).is_some_and(|control| {
         !matches!(
             predict(&control).verdict,
             Verdict::Refuses(refused) if reason(&refused.reason)
@@ -3560,7 +3560,7 @@ fn string_made_of_literals(expression: &Expression) -> usize {
             .methods()
             .iter()
             .position(|method| is(method, "Expr.struct.json_encode"))
-            .filter(|at| gives_one_value_of_literals(expression, *at))
+            .filter(|at| gives_a_scalar_of_literals(expression, *at))
             .map_or(0, |at| at + 1),
         _ => 0,
     }
@@ -3886,7 +3886,7 @@ fn case_without_computed_bounds(case: &Case) -> Option<Case> {
             return None;
         }
         let clipped = is(call, "Expr.clip");
-        let one = the_number_one()?;
+        let one = the_integer_one()?;
         let given: Vec<(&str, Value)> = call
             .arguments()
             .iter()
@@ -3910,7 +3910,7 @@ fn the_bare_bounds_alone_are_refused(case: &Case) -> bool {
     case_without_computed_bounds(case).is_some_and(|control| match predict(&control).verdict {
         Verdict::Refuses(refused) => {
             refused.stage == Some(TableStage::Execution)
-                && is_a_failed_cast(&refused.reason)
+                && is_a_failed_cast_of_a_dtype(&refused.reason)
                 && locate(&control, &refused.location)
                     .call
                     .is_some_and(|call| is(call, "Expr.clip") || is_a_count_of_characters(call))
@@ -3967,11 +3967,11 @@ fn case_with_casting_literals(case: &Case) -> Option<Case> {
 
 /// Whether Polars refuses the case for a failed conversion or a cast it does not support still
 /// when every literal casts to its dtype: the literal that did not is then no cause of it.
-fn refused_for_a_failed_conversion_with_casting_literals(case: &Case) -> Option<bool> {
+fn refused_for_a_failed_cast_with_casting_literals(case: &Case) -> Option<bool> {
     changed(case_with_casting_literals(case), case).map(|control| {
         (0..RUNS).any(|_| {
             observe(&control).refusal.is_some_and(|refusal| {
-                is_a_failed_conversion(&refusal.reason)
+                is_a_failed_cast(&refusal.reason)
                     || refusal.reason.starts_with("casting from ")
             })
         })
@@ -3979,32 +3979,32 @@ fn refused_for_a_failed_conversion_with_casting_literals(case: &Case) -> Option<
 }
 
 /// Whether the reason is that a dtype could not be cast to another, in Polars' words for a
-/// failed conversion of values or of a list's type.
-fn is_a_failed_cast(reason: &str) -> bool {
-    is_a_failed_conversion(reason) || reason.starts_with("cannot cast ")
+/// failed cast of values or of a list's type.
+fn is_a_failed_cast_of_a_dtype(reason: &str) -> bool {
+    is_a_failed_cast(reason) || reason.starts_with("cannot cast ")
 }
 
 /// Whether Polars refused a literal that it casts at schema resolution, as it does one value that
 /// it can fold, not a column that it casts at execution: it names the scalar the literal is, and
 /// says it of the schema.
-fn is_a_literal_that_failed_to_convert(refusal: &Refusal) -> bool {
+fn is_a_literal_that_failed_to_cast(refusal: &Refusal) -> bool {
     refusal.stage == Stage::Schema && refusal.reason.contains("failed in column 'scalar'")
 }
 
 /// Whether the reason is that of a value that could not be cast: Polars' words for it, which
 /// name the dtypes.
-fn is_a_failed_conversion(reason: &str) -> bool {
+fn is_a_failed_cast(reason: &str) -> bool {
     reason.starts_with("conversion from `") && reason.contains("` failed")
 }
 
 /// Whether Polars refuses the case for a failed conversion still when no `clip` has a bound: the
 /// bound is then no cause of it. Which of two failures of a query plan Polars names depends on
 /// which thread gets there first, so the case is run again.
-fn refused_for_a_failed_conversion_without_bounds(case: &Case) -> Option<bool> {
+fn refused_for_a_failed_cast_without_bounds(case: &Case) -> Option<bool> {
     changed(case_without_bounds(case), case).map(|control| {
         (0..RUNS).any(|_| {
             observe(&control).refusal.is_some_and(|refusal| {
-                has_no_location(&refusal) && is_a_failed_conversion(&refusal.reason)
+                has_no_location(&refusal) && is_a_failed_cast(&refusal.reason)
             })
         })
     })
@@ -4602,31 +4602,31 @@ fn applies(
             // milliseconds.
             has_no_location(refusal)
                 && matches!(refusal.stage, Stage::Rows | Stage::Empty)
-                && is_a_failed_conversion_to_nanoseconds(&refusal.reason)
+                && is_a_failed_cast_to_nanoseconds(&refusal.reason)
                 && held
                     .iter()
                     .any(|(_, held)| any_call(held, &is_a_cast_to_nanoseconds))
                 && refused_for_nanoseconds_with_milliseconds(case) == Some(false)
         }
-        (Limit::APartOfADateThatDependsOnTheRows, Disagreement::PolarsRefuses(refusal)) => {
+        (Limit::ADateComponentThatDependsOnTheRows, Disagreement::PolarsRefuses(refusal)) => {
             // The part is the cause where Polars stops refusing the components once each part is
             // the number 1, which every part takes.
             has_no_location(refusal)
                 && matches!(refusal.stage, Stage::Rows | Stage::Empty)
-                && is_a_refusal_of_a_part_of_a_date(&refusal.reason)
+                && is_a_refusal_of_a_date_component(&refusal.reason)
                 && held
                     .iter()
-                    .any(|(_, held)| any_call(held, &is_given_a_part_of_a_date))
-                && refused_for_a_part_of_a_date_with_ones(
+                    .any(|(_, held)| any_call(held, &is_given_a_date_component))
+                && refused_for_a_date_component_with_ones(
                     case,
                     if is_a_refusal_of_the_components_of_a_date(&refusal.reason) {
                         is_a_refusal_of_the_components_of_a_date
                     } else {
-                        is_a_failed_conversion
+                        is_a_failed_cast
                     },
                 ) == Some(false)
         }
-        (Limit::APartOfADateThatDependsOnTheRows, Disagreement::PolarsAllows(refused)) => {
+        (Limit::ADateComponentThatDependsOnTheRows, Disagreement::PolarsAllows(refused)) => {
             // The values of the column the tables measured are the cause where the tables stop
             // refusing the case once each part is the number 1, and where Polars refuses it, with
             // each part made a value that no part takes, for the reason the tables gave, which
@@ -4635,12 +4635,12 @@ fn applies(
             refused.stage == Some(TableStage::Execution)
                 && locate(case, &refused.location)
                     .call
-                    .is_some_and(is_given_a_part_of_a_date)
+                    .is_some_and(is_given_a_date_component)
                 && if is_a_refusal_of_the_components_of_a_date(&refused.reason) {
-                    the_tables_stop_refusing_the_parts_as_ones(
+                    the_tables_stop_refusing_the_components_as_ones(
                         case,
                         is_a_refusal_of_the_components_of_a_date,
-                    ) && refused_for_a_part_with(
+                    ) && refused_for_a_component_with(
                         case,
                         Value::Boolean(Some(false)),
                         is_a_refusal_of_the_components_of_a_date,
@@ -4650,7 +4650,7 @@ fn applies(
                         .call
                         .is_some_and(is_given_only_literals_one_a_string)
                 {
-                    the_tables_stop_refusing_the_parts_as_ones(case, is_a_failed_cast_of_a_string)
+                    the_tables_stop_refusing_the_components_as_ones(case, is_a_failed_cast_of_a_string)
                         && refused_for_a_string_component_as_x(case, is_a_failed_cast_of_a_string)
                             == Some(true)
                 } else {
@@ -4840,7 +4840,7 @@ fn applies(
             let by_the_kernels = refusal.stage != Stage::Schema
                 && (refusal.reason.contains("not yet implemented")
                     && refusal.reason.contains("replacement pattern per row")
-                    || (has_no_location(refusal) && is_a_failed_conversion(&refusal.reason))
+                    || (has_no_location(refusal) && is_a_failed_cast(&refusal.reason))
                     || refusal.reason.contains("multivalue replacement")
                     || refusal.reason.contains("replacement value length")
                     || refusal.reason.contains("output length of `map`")
@@ -4893,7 +4893,7 @@ fn applies(
                 // casts a literal that it follows, and a string that parses as the number casts
                 // where the sample's string, which the tables measured, does not.
                 || (pivot
-                    && is_a_failed_conversion(&refused.reason)
+                    && is_a_failed_cast(&refused.reason)
                     && {
                         let locus = locate(case, &refused.location);
                         locus.call.is_some_and(|call| {
@@ -4914,7 +4914,7 @@ fn applies(
                                             )
                                         })
                                         || (root_is_a_function_of_literals(expression)
-                                            && converts_when_selected(&frames, expression, at + 1))
+                                            && casts_when_selected(&frames, expression, at + 1))
                                         // The string of a count or an index, which parses as it.
                                         || (is_a_failed_cast_of_a_string(&refused.reason)
                                             && (makes_a_string_of_a_count(&expression.methods()[..at])
@@ -5010,7 +5010,7 @@ fn applies(
                 && refusal.reason.starts_with("conversion from `")
                 && refusal.reason.contains("` to `u32` failed")
                 && held.iter().any(|(_, held)| {
-                    any_call(held, &is_a_power_that_may_be_given_a_value_below_zero)
+                    any_call(held, &is_a_power_that_may_be_given_a_negative_value)
                 })
         }
         (Limit::ABaseThatIsNoBase, Disagreement::PolarsRefuses(refusal)) => {
@@ -5045,12 +5045,12 @@ fn applies(
             // The refusal is of the schema, for the step is refused when it is built, and is a
             // failed conversion or a cast that Polars does not support.
             refusal.stage == Stage::Schema
-                && (is_a_failed_conversion(&refusal.reason)
+                && (is_a_failed_cast(&refusal.reason)
                     || refusal.reason.starts_with("casting from "))
                 && held
                     .iter()
                     .any(|(_, held)| any_call(held, &is_a_literal_that_does_not_cast))
-                && refused_for_a_failed_conversion_with_casting_literals(case) == Some(false)
+                && refused_for_a_failed_cast_with_casting_literals(case) == Some(false)
         }
         (Limit::ABitwiseCallOnANull, Disagreement::PolarsRefuses(refusal)) => {
             let reason = refusal.reason.as_str();
@@ -5183,16 +5183,16 @@ fn applies(
                         && held
                             .iter()
                             .any(|(_, held)| any_call(held, &is_a_clip_bounded_by_an_aggregate))))
-                && is_a_failed_conversion(&refusal.reason)
+                && is_a_failed_cast(&refusal.reason)
                 && held.iter().any(|(_, held)| any_call(held, &has_a_bound))
-                && refused_for_a_failed_conversion_without_bounds(case) == Some(false)
+                && refused_for_a_failed_cast_without_bounds(case) == Some(false)
         }
         (Limit::ABoundWithValuesOfItsOwn, Disagreement::PolarsAllows(refused)) => {
             // A clip casts nothing but its bounds, and a `str` method its counts, so a failed cast
             // of the rows at the call is a bound's or a count's, and it is the one with values of
             // its own where it is no bare column and the tables do not refuse the call without it.
             refused.stage == Some(TableStage::Execution)
-                && is_a_failed_cast(&refused.reason)
+                && is_a_failed_cast_of_a_dtype(&refused.reason)
                 && locate(case, &refused.location)
                     .call
                     .is_some_and(has_a_bound_of_its_own)
@@ -5230,21 +5230,21 @@ fn applies(
             // refusal of that kind at a strict cast is the cast's as one with no location is.
             (has_no_location(refusal)
                 && (matches!(refusal.stage, Stage::Rows | Stage::Empty)
-                    || is_a_literal_that_failed_to_convert(refusal))
-                || (is_a_literal_that_failed_to_convert(refusal)
+                    || is_a_literal_that_failed_to_cast(refusal))
+                || (is_a_literal_that_failed_to_cast(refusal)
                     && refusal.location.as_ref().is_some_and(|location| {
                         locate(case, location).call.is_some_and(is_a_strict_cast)
                     })))
-                && is_a_failed_conversion(&refusal.reason)
+                && is_a_failed_cast(&refusal.reason)
                 && {
                     // A difference converts an unsigned number to a signed one, which the other
                     // casts of the limit do not make of the failure.
-                    let differences = is_an_unsigned_conversion_to_a_signed_one(&refusal.reason);
+                    let differences = is_an_unsigned_cast_to_a_signed_one(&refusal.reason);
                     held.iter().any(|(_, held)| {
                         any_call(held, &|call| {
                             is_a_strict_cast(call) || (differences && is_a_difference(call))
                         })
-                    }) && refused_for_a_failed_conversion_without_strict_casts(case, differences)
+                    }) && refused_for_a_failed_cast_without_strict_casts(case, differences)
                         == Some(false)
                 }
         }
@@ -5262,9 +5262,9 @@ fn applies(
                 && locus
                     .expression
                     .zip(locus.index)
-                    .is_some_and(|(expression, at)| gives_one_value_of_literals(expression, at))
+                    .is_some_and(|(expression, at)| gives_a_scalar_of_literals(expression, at))
         }
-        (Limit::APartPolarsFoldsToANull, Disagreement::PolarsAllows(refused)) => {
+        (Limit::ASubexpressionPolarsFoldsToANull, Disagreement::PolarsAllows(refused)) => {
             // The refused call is given an expression that holds a call that Polars folds, which a
             // call follows, and Polars refuses the case, with every such call left out, for the
             // tables' reason. A call that follows a fold in its own expression is asked of a value
@@ -5278,7 +5278,7 @@ fn applies(
                 })
                 && refused_without_folds(case, refused) == Some(true)
         }
-        (Limit::AGatherBeyondTheRows, Disagreement::PolarsRefuses(refusal)) => {
+        (Limit::AGatherIndexOutOfBounds, Disagreement::PolarsRefuses(refusal)) => {
             // The rows hold the indices a gather is given, and a table with no rows has none that
             // is within them. The gather is the cause where Polars stops refusing for an index out
             // of bounds once each gather is told to give a null for one, as the tables measured it.
@@ -5522,7 +5522,7 @@ fn refused_when_the_predicates_are_true(case: &Case, refused: &Refused) -> Optio
         (0..RUNS).any(|_| {
             observe(&control).refusal.is_some_and(|refusal| {
                 same_reason(&refused.source, &refused.reason, &refusal.reason)
-                    || is_refused_for_what_it_met_alike(&refused.reason, &refusal.reason)
+                    || is_refused_for_the_same_supertype(&refused.reason, &refusal.reason)
             })
         })
     })
@@ -5553,7 +5553,7 @@ fn case_with_a_left_join(case: &Case) -> Option<Case> {
 /// Whether two refusals say the same of a call and differ in the dtype they name of what it met,
 /// which the tables measured on the sample's column and the control runs on the case's own: the
 /// words before the dtype met are the same.
-fn is_refused_for_what_it_met_alike(tables: &str, control: &str) -> bool {
+fn is_refused_for_the_same_supertype(tables: &str, control: &str) -> bool {
     const MARKERS: [&str; 2] = [", got ", " for dtype "];
     let objection = |reason: &str| {
         MARKERS
@@ -5572,7 +5572,7 @@ fn refused_when_the_join_keeps_the_left_rows(case: &Case, refused: &Refused) -> 
         (0..RUNS).any(|_| {
             observe(&control).refusal.is_some_and(|refusal| {
                 same_reason(&refused.source, &refused.reason, &refusal.reason)
-                    || is_refused_for_what_it_met_alike(&refused.reason, &refusal.reason)
+                    || is_refused_for_the_same_supertype(&refused.reason, &refusal.reason)
             })
         })
     })
@@ -7917,9 +7917,9 @@ mod tests {
         // it.
         assert_eq!(
             excused_by_kept(
-                "uncovered-a-part-of-a-date-that-depends-on-the-rows--a-text-literal-beside-another-literal-in-a-pivot.case"
+                "uncovered-a-date-component-that-depends-on-the-rows--a-text-literal-beside-another-literal-in-a-pivot.case"
             ),
-            vec![Limit::APartOfADateThatDependsOnTheRows]
+            vec![Limit::ADateComponentThatDependsOnTheRows]
         );
         let text = "conversion from `str` to `i8` failed in column 'b' for 2 out of 3 values: [\"1d\", \"2d\"]";
         let at_the_replace = || at(&[parameter("aggregate_function"), Segment::Method(0)]);
@@ -7941,7 +7941,7 @@ mod tests {
         };
         assert_eq!(
             refused_by_the_tables_at(&replacing(integer_literal(1)), at_the_replace(), text),
-            vec![Limit::APartOfADateThatDependsOnTheRows]
+            vec![Limit::ADateComponentThatDependsOnTheRows]
         );
         // A part that is a column is cast where Polars evaluates it, which the control for a string
         // literal does not show.
@@ -8444,7 +8444,7 @@ mod tests {
         // What Polars 2.2.0 says of a count below zero: of a plain column, that the value of `k`
         // is invalid; in a group or after a literal, that its conversion to `u32` failed.
         const INVALID: &str = "invalid value of 'k' in top_k: Int32(-1)";
-        const CONVERTED: &str =
+        const CAST_FAILED: &str =
             "conversion from `i32` to `u32` failed in column '' for 1 out of 1 values: [-1]";
         const ANOTHER: &str = "conversion from `i64` to `u32` failed in column 'literal' for 1 out of 1 values: [4294967296]";
         let top_k = |count: i64, method: &str| {
@@ -8457,7 +8457,7 @@ mod tests {
             )])
         };
         for method in ["Expr.top_k", "Expr.bottom_k"] {
-            for reason in [INVALID, CONVERTED] {
+            for reason in [INVALID, CAST_FAILED] {
                 assert_eq!(
                     polars_refuses(&top_k(-1, method), None, Stage::Rows, reason, Vec::new()),
                     vec![Limit::ACountNoIndexHolds],
@@ -8465,7 +8465,7 @@ mod tests {
                 );
             }
             // The refusal of another value than the count, or of another count, is not its own.
-            for (count, reason) in [(-1, ANOTHER), (-2, INVALID), (-2, CONVERTED)] {
+            for (count, reason) in [(-1, ANOTHER), (-2, INVALID), (-2, CAST_FAILED)] {
                 assert_eq!(
                     polars_refuses(&top_k(count, method), None, Stage::Rows, reason, Vec::new()),
                     Vec::<Limit>::new(),
@@ -12534,11 +12534,11 @@ mod tests {
         // the sum with a null into a null literal and never meets the list of strings the month
         // would be, which the tables refuse to cast to an integer. Without the sum Polars refuses
         // it for the same reason.
-        const SLUG: &str = "a-part-polars-folds-to-a-null";
+        const SLUG: &str = "a-subexpression-polars-folds-to-a-null";
         let reason = "cannot cast List type (inner: 'String', to: 'Int8')";
         assert_eq!(
             slugs(excused_by_kept(
-                "uncovered-a-part-polars-folds-to-a-null.case"
+                "uncovered-a-subexpression-polars-folds-to-a-null.case"
             )),
             vec![SLUG]
         );
@@ -12596,7 +12596,7 @@ mod tests {
         // puts the other operand in the null's place.
         assert_eq!(
             slugs(excused_by_kept(
-                "uncovered-a-part-polars-folds-to-a-null--a-null-receiver.case"
+                "uncovered-a-subexpression-polars-folds-to-a-null--a-null-receiver.case"
             )),
             vec![SLUG]
         );
@@ -12891,19 +12891,19 @@ mod tests {
     // ----- A part of a date that depends on the rows
 
     const INVALID_TIME: &str = "Invalid time components (0, -2, 0, 1000) supplied";
-    const NOT_A_NUMBER: &str =
+    const NAN_CAST: &str =
         "conversion from `f64` to `i8` failed in column 'k' for 1 out of 1 values: [NaN]";
 
     fn replacing(part: &str, value: Expression) -> Case {
         let replace = call(
             "Expr.dt.replace",
-            vec![(part_name(part), Value::Expression(value))],
+            vec![(component_name(part), Value::Expression(value))],
         );
         select(vec![expression_of(column("a"), vec![replace])])
     }
 
     /// The parts of a date by name, as the call is given them.
-    fn part_name(part: &str) -> &'static str {
+    fn component_name(part: &str) -> &'static str {
         PARTS_OF_A_DATE
             .into_iter()
             .find(|known| *known == part)
@@ -12913,13 +12913,13 @@ mod tests {
     #[test]
     fn a_part_that_the_rows_decide_is_excused_whether_polars_refuses_it_or_the_tables_do() {
         for name in [
-            "uncovered-a-part-of-a-date-that-depends-on-the-rows.case",
-            "uncovered-a-part-of-a-date-that-depends-on-the-rows--a-value-that-does-not-convert.case",
-            "uncovered-a-part-of-a-date-that-depends-on-the-rows--the-tables-refuse-a-part-polars-runs.case",
+            "uncovered-a-date-component-that-depends-on-the-rows.case",
+            "uncovered-a-date-component-that-depends-on-the-rows--a-value-that-does-not-convert.case",
+            "uncovered-a-date-component-that-depends-on-the-rows--the-tables-refuse-a-part-polars-runs.case",
         ] {
             assert_eq!(
                 excused_by_kept(name),
-                vec![Limit::APartOfADateThatDependsOnTheRows],
+                vec![Limit::ADateComponentThatDependsOnTheRows],
                 "{name}"
             );
         }
@@ -12927,11 +12927,11 @@ mod tests {
         for (said, stage) in [
             (INVALID_TIME, Stage::Rows),
             (INVALID_TIME, Stage::Empty),
-            (NOT_A_NUMBER, Stage::Rows),
+            (NAN_CAST, Stage::Rows),
         ] {
             assert_eq!(
                 refused_for_a_bound(&case, None, stage, said),
-                vec![Limit::APartOfADateThatDependsOnTheRows],
+                vec![Limit::ADateComponentThatDependsOnTheRows],
                 "{said}"
             );
         }
@@ -12945,9 +12945,9 @@ mod tests {
         let not_held = "conversion from `u64` to `i64` failed in column 'a' for 1 out of 1 values: [18446744073709551614]";
         assert_eq!(
             excused_by_kept(
-                "uncovered-a-part-of-a-date-that-depends-on-the-rows--a-length-of-time.case"
+                "uncovered-a-date-component-that-depends-on-the-rows--a-length-of-time.case"
             ),
-            vec![Limit::APartOfADateThatDependsOnTheRows]
+            vec![Limit::ADateComponentThatDependsOnTheRows]
         );
         let lasting = |days: Expression| {
             select(vec![expression_of(
@@ -12962,7 +12962,7 @@ mod tests {
                 Stage::Rows,
                 not_held
             ),
-            vec![Limit::APartOfADateThatDependsOnTheRows]
+            vec![Limit::ADateComponentThatDependsOnTheRows]
         );
         // A part that is the number 1 already: the control is the case itself.
         assert_eq!(
@@ -13031,30 +13031,30 @@ mod tests {
         // The pivot's day is `true`, which the tables meet as a column of true and false: with the
         // number 1 they stop refusing it for the components.
         let pivot = kept(
-            "uncovered-a-part-of-a-date-that-depends-on-the-rows--the-tables-refuse-a-part-polars-runs.case",
+            "uncovered-a-date-component-that-depends-on-the-rows--the-tables-refuse-a-part-polars-runs.case",
         );
-        assert!(the_tables_stop_refusing_the_parts_as_ones(
+        assert!(the_tables_stop_refusing_the_components_as_ones(
             &pivot,
             is_a_refusal_of_the_components_of_a_date
         ));
         // Where each part is the number 1 already, the control is the case itself, which shows
         // nothing, and where no call is given a part there is no control.
         let ones = replacing("day", integer_literal(1));
-        assert!(!the_tables_stop_refusing_the_parts_as_ones(
+        assert!(!the_tables_stop_refusing_the_components_as_ones(
             &ones,
             is_a_refusal_of_the_components_of_a_date
         ));
         assert_eq!(
-            refused_for_a_part_of_a_date_with_ones(&ones, is_a_refusal_of_a_part_of_a_date),
+            refused_for_a_date_component_with_ones(&ones, is_a_refusal_of_a_date_component),
             None
         );
         let none = select(vec![expression_from(column("a"), &["Expr.cum_sum"])]);
-        assert!(!the_tables_stop_refusing_the_parts_as_ones(
+        assert!(!the_tables_stop_refusing_the_components_as_ones(
             &none,
             is_a_refusal_of_the_components_of_a_date
         ));
         assert_eq!(
-            refused_for_a_part_of_a_date_with_ones(&none, is_a_refusal_of_a_part_of_a_date),
+            refused_for_a_date_component_with_ones(&none, is_a_refusal_of_a_date_component),
             None
         );
     }
@@ -13090,7 +13090,7 @@ mod tests {
         ] {
             assert_eq!(
                 refused_for_a_bound(&case, None, Stage::Rows, said),
-                vec![Limit::APartOfADateThatDependsOnTheRows],
+                vec![Limit::ADateComponentThatDependsOnTheRows],
                 "{said}"
             );
         }
@@ -13105,9 +13105,9 @@ mod tests {
         // cannot hold: that is another refusal, and not the components', so the parts are why.
         assert_eq!(
             excused_by_kept(
-                "uncovered-a-part-of-a-date-that-depends-on-the-rows--a-date-given-numbers-no-calendar-has.case"
+                "uncovered-a-date-component-that-depends-on-the-rows--a-date-given-numbers-no-calendar-has.case"
             ),
-            vec![Limit::APartOfADateThatDependsOnTheRows]
+            vec![Limit::ADateComponentThatDependsOnTheRows]
         );
     }
 
@@ -13120,7 +13120,7 @@ mod tests {
             vec![]
         );
         assert_eq!(
-            refused_for_a_part_of_a_date_with_ones(&ones, is_a_refusal_of_a_part_of_a_date),
+            refused_for_a_date_component_with_ones(&ones, is_a_refusal_of_a_date_component),
             None
         );
         // A refusal at a location, in the schema or for another reason is not this one.
@@ -13146,7 +13146,7 @@ mod tests {
 
     /// `sort(by=[when(a.is_null()).then(a.dt.replace(day = lit(false))), len()])` over dates: a sort key
     /// of one value, whose part Polars never evaluates.
-    fn a_part_that_a_sort_key_of_one_value_skips() -> Case {
+    fn a_component_that_a_sort_key_of_one_value_skips() -> Case {
         let replace = call(
             "Expr.dt.replace",
             vec![(
@@ -13188,7 +13188,7 @@ mod tests {
         // The tables refuse the day 0 that `false` is, and Polars allows the case because the key
         // is one value that it never evaluates the part of: the limit must not excuse it, for the
         // case run with the day `false` where Polars does evaluate it is allowed too.
-        let case = a_part_that_a_sort_key_of_one_value_skips();
+        let case = a_component_that_a_sort_key_of_one_value_skips();
         let prediction = predict(&case);
         assert!(
             matches!(&prediction.verdict, Verdict::Refuses(refused)
@@ -13249,9 +13249,9 @@ mod tests {
     fn a_string_part_is_excused_where_the_tables_refuse_its_conversion_and_polars_evaluates_it() {
         assert_eq!(
             excused_by_kept(
-                "uncovered-a-part-of-a-date-that-depends-on-the-rows--a-text-part-the-tables-refuse.case"
+                "uncovered-a-date-component-that-depends-on-the-rows--a-text-part-the-tables-refuse.case"
             ),
-            vec![Limit::APartOfADateThatDependsOnTheRows]
+            vec![Limit::ADateComponentThatDependsOnTheRows]
         );
     }
 
@@ -13293,7 +13293,7 @@ mod tests {
         // Where each part is the number 1 already, or none is given, the control is the case itself,
         // which shows nothing.
         let ones = replacing("day", integer_literal(1));
-        assert!(!the_tables_stop_refusing_the_parts_as_ones(
+        assert!(!the_tables_stop_refusing_the_components_as_ones(
             &ones,
             is_a_failed_cast_of_a_string
         ));
@@ -13322,7 +13322,7 @@ mod tests {
         }
         let none = select(vec![expression_from(column("a"), &["Expr.cum_sum"])]);
         assert_eq!(
-            refused_for_a_part_with(
+            refused_for_a_component_with(
                 &none,
                 Value::String("x".to_owned()),
                 is_a_failed_cast_of_a_string
@@ -13789,14 +13789,14 @@ mod tests {
         // so it is no evidence that the call is not the cause, which is not a refusal either.
         let plain = select(vec![expression_from(column("a"), &["Expr.sqrt"])]);
         assert_eq!(
-            refused_for_a_failed_conversion_without_strict_casts(&plain, false),
+            refused_for_a_failed_cast_without_strict_casts(&plain, false),
             None
         );
         assert_eq!(refused_for_lengths_without_drops(&plain), None);
         assert_eq!(refused_for_lengths_without_explodes(&plain), None);
         assert_eq!(refused_for_a_test_of_nan_without_drops(&plain), None);
         assert_eq!(refused_for_a_pattern_per_row_without_columns(&plain), None);
-        assert_eq!(refused_for_a_failed_conversion_without_bounds(&plain), None);
+        assert_eq!(refused_for_a_failed_cast_without_bounds(&plain), None);
     }
 
     // ----- An interval of null bounds
@@ -14132,15 +14132,15 @@ mod tests {
     fn an_index_out_of_bounds_is_excused_where_each_gather_is_why_in_a_select_a_filter_and_a_pivot()
     {
         for name in [
-            "uncovered-a-gather-beyond-the-rows.case",
-            "uncovered-a-gather-beyond-the-rows--in-a-filter.case",
-            "uncovered-a-gather-beyond-the-rows--in-a-pivot-aggregate.case",
-            "uncovered-a-gather-beyond-the-rows--in-a-list-get.case",
-            "uncovered-a-gather-beyond-the-rows--in-an-arr-get.case",
+            "uncovered-a-gather-index-out-of-bounds.case",
+            "uncovered-a-gather-index-out-of-bounds--in-a-filter.case",
+            "uncovered-a-gather-index-out-of-bounds--in-a-pivot-aggregate.case",
+            "uncovered-a-gather-index-out-of-bounds--in-a-list-get.case",
+            "uncovered-a-gather-index-out-of-bounds--in-an-arr-get.case",
         ] {
             assert_eq!(
                 excused_by_kept(name),
-                vec![Limit::AGatherBeyondTheRows],
+                vec![Limit::AGatherIndexOutOfBounds],
                 "{name}"
             );
         }

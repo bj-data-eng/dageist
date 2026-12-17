@@ -76,7 +76,7 @@ fn over(expression: Value, arguments: Value) -> Value {
 }
 
 /// The arguments of `over` that partition by a number.
-fn by_a_number() -> Value {
+fn by_an_integer() -> Value {
     json!({ "partition_by": many(vec![integer_literal(2)]) })
 }
 
@@ -168,7 +168,7 @@ fn functions() -> Choices<&'static Entry> {
 /// The windows: each function over a number, the sum of a number over a number with each option of
 /// `over` the catalogue gives, and the windows that read a column or make several values.
 fn windows() -> Choices<Value> {
-    let number_over = |function: Value| over(then(integer_literal(1), [function]), by_a_number());
+    let number_over = |function: Value| over(then(integer_literal(1), [function]), by_an_integer());
     let mut axis = Choices::new("window");
     let functions = functions();
     for (label, entry) in functions.iter() {
@@ -185,7 +185,7 @@ fn windows() -> Choices<Value> {
     }
     axis = axis.with(
         "a number over a number",
-        over(integer_literal(1), by_a_number()),
+        over(integer_literal(1), by_an_integer()),
     );
     for (label, arguments) in over_options() {
         axis = axis.with(
@@ -198,7 +198,7 @@ fn windows() -> Choices<Value> {
     }
     axis.with(
         "the sum of the range over a number",
-        over(then(range(3), [call("Expr.sum", json!({}))]), by_a_number()),
+        over(then(range(3), [call("Expr.sum", json!({}))]), by_an_integer()),
     )
     .with(
         "a number over a column",
@@ -207,12 +207,12 @@ fn windows() -> Choices<Value> {
             json!({ "partition_by": many(vec![column("n")]) }),
         ),
     )
-    .with("a column over a number", over(column("m"), by_a_number()))
+    .with("a column over a number", over(column("m"), by_an_integer()))
     .with(
         "the sum of a column over a number",
         over(
             column_then("m", vec![call("Expr.sum", json!({}))]),
-            by_a_number(),
+            by_an_integer(),
         ),
     )
 }

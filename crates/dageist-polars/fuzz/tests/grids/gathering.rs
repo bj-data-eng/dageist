@@ -276,7 +276,7 @@ fn gathered(held: Vec<Value>) -> Value {
 }
 
 /// The expression a part is, as an argument of the call at `expression_context`.
-fn part_expression(part: &Part, expression_context: ExpressionContext) -> Result<Value, String> {
+fn argument_expression(part: &Part, expression_context: ExpressionContext) -> Result<Value, String> {
     match part {
         Part::Of(operand, methods) => {
             let held = operand_expression(operand, expression_context)?;
@@ -323,7 +323,7 @@ fn part_expression(part: &Part, expression_context: ExpressionContext) -> Result
 }
 
 /// The column a part reads, where it reads one.
-fn part_column(part: &Part) -> Option<&Column> {
+fn argument_column(part: &Part) -> Option<&Column> {
     match part {
         Part::Of(Operand::Column(held, _), _) | Part::Array(held, _) | Part::Nested(held, _) => {
             Some(held)
@@ -336,7 +336,7 @@ fn part_column(part: &Part) -> Option<&Column> {
 fn expression(spec: &Spec) -> Result<Value, String> {
     let mut held = Vec::new();
     for part in &spec.parts {
-        held.push(part_expression(part, spec.expression_context)?);
+        held.push(argument_expression(part, spec.expression_context)?);
     }
     for (zone, at) in [(spec.first_zone, 0), (spec.second_zone, 1)] {
         if let (Some(zone), Some(held)) = (zone, held.get_mut(at)) {
@@ -399,7 +399,7 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
     let held = expression(spec)?;
     let mut labels: Vec<&str> = Vec::new();
     for part in &spec.parts {
-        if let Some(held) = part_column(part) {
+        if let Some(held) = argument_column(part) {
             labels.push(held.label.as_str());
         }
     }
@@ -525,7 +525,7 @@ impl Point {
     /// column of `Int64` where there are none.
     fn give(&mut self, at: usize, part: Part) {
         while self.parts.len() <= at {
-            self.parts.push(base_part());
+            self.parts.push(base_argument());
         }
         self.parts[at] = part;
     }
@@ -544,7 +544,7 @@ impl Point {
 }
 
 /// What an expression is by default: a column of `Int64`.
-fn base_part() -> Part {
+fn base_argument() -> Part {
     Part::column(World::get().column("Int64"))
 }
 
@@ -573,7 +573,7 @@ fn receivers() -> Choices<Column> {
 /// The classes three expressions and more are crossed with, one of each kind: the integers, floats,
 /// strings, Booleans, dates, datetimes and durations, a null, a decimal, a list, an array and a
 /// struct.
-const OF_EACH_KIND: [&str; 13] = [
+const OF_EACH_DTYPE: [&str; 13] = [
     "Int8",
     "UInt64",
     "Float64",
@@ -590,9 +590,9 @@ const OF_EACH_KIND: [&str; 13] = [
 ];
 
 /// The columns that three expressions and more are crossed with.
-fn of_each_kind(name: &'static str) -> Choices<Column> {
+fn of_each_dtype(name: &'static str) -> Choices<Column> {
     World::get().classes(name).keep_unless(|label, _| {
-        (!OF_EACH_KIND.contains(&label)).then(|| {
+        (!OF_EACH_DTYPE.contains(&label)).then(|| {
             "three expressions are crossed with a class of each kind: the grid of the pairs crosses \
              every class beside every class"
                 .to_owned()
@@ -601,9 +601,9 @@ fn of_each_kind(name: &'static str) -> Choices<Column> {
 }
 
 /// The grid of a call of no expression.
-fn none_grid() -> Verdicts<Outcome> {
+fn no_expressions_grid() -> Verdicts<Outcome> {
     let question = question();
-    Grid::<Point>::new("gathering-none")
+    Grid::<Point>::new("gathering-no-expressions")
         .axis(
             ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
             |point, expression_context| {
@@ -917,13 +917,13 @@ fn threes_grid() -> Verdicts<Outcome> {
             },
         )
         .axis(several("function"), |point, which| point.call(*which))
-        .axis(of_each_kind("first"), |point, column| {
+        .axis(of_each_dtype("first"), |point, column| {
             point.give(0, Part::column(column));
         })
-        .axis(of_each_kind("second"), |point, column| {
+        .axis(of_each_dtype("second"), |point, column| {
             point.give(1, Part::column(column));
         })
-        .axis(of_each_kind("third"), |point, column| {
+        .axis(of_each_dtype("third"), |point, column| {
             point.give(2, Part::column(column));
         })
         .judge(|point| judged(point, &question))
@@ -1179,7 +1179,7 @@ fn templates_grid() -> Verdicts<Outcome> {
             point.template = Some(template.clone());
         })
         .axis(expression_counts(), |point, count| {
-            point.parts = (0..*count).map(|_| base_part()).collect();
+            point.parts = (0..*count).map(|_| base_argument()).collect();
         })
         .judge(|point| judged(point, &question))
 }
@@ -1271,7 +1271,7 @@ fn counted_conditions(name: &'static str) -> Choices<Part> {
         |form: Form, methods: Vec<Value>| Part::Of(Operand::Column(booleans(), form), methods);
     Choices::new(name)
         .with("a column", held(Form::Column, Vec::new()))
-        .with("one value", held(Form::OneValue, Vec::new()))
+        .with("one value", held(Form::Scalar, Vec::new()))
         .with("the first row", held(Form::FirstRow, Vec::new()))
         .with(
             "two values",
@@ -1499,7 +1499,7 @@ fn contexts_grid() -> Verdicts<Outcome> {
         )
         .axis(expressing("function"), |point, which| {
             point.call(*which);
-            point.give(1, base_part());
+            point.give(1, base_argument());
         })
         .axis(own_receivers(), |point, first| point.receive(first))
         .axis(operand_forms(), |point, form| point.form(*form))
@@ -1554,14 +1554,14 @@ fn known() -> Vec<Known<Kind>> {
         .map(Known::shared),
     );
     known.extend(counts_and_contexts().into_iter().map(Known::shared));
-    known.extend(conversions_and_panics());
+    known.extend(casts_and_panics());
     known.extend(super::value_methods::known_operands());
     known
 }
 
 /// The functions that meet the count of their expressions, other than the ranking and the count of
 /// the rows.
-const COUNTED_AS_ONE_VALUE: [&str; 4] = [
+const COUNTED_AS_SCALAR: [&str; 4] = [
     "polars.arg_where",
     "polars.concat_arr",
     "polars.concat_list",
@@ -1632,7 +1632,7 @@ fn counts_and_contexts() -> Vec<Known<Kind>> {
                  which it casts each, which the pairs of the tables do not say, so the walk gives no \
                  dtype of a call of three or more expressions of more than one class and leaves it \
                  to Polars (#384)";
-    let mut known = first_rows(&COUNTED_AS_ONE_VALUE, first_row);
+    let mut known = first_rows(&COUNTED_AS_SCALAR, first_row);
     known.extend(first_rows(&["polars.arg_sort_by"], ranked_first_row));
     known.extend(vec![
         Known::new(
@@ -1739,7 +1739,7 @@ fn counts_and_contexts() -> Vec<Known<Kind>> {
 
 /// The lines of the dtypes Polars gives without casting a value, and of the panics it has on a
 /// literal.
-fn conversions_and_panics() -> Vec<Known<Kind>> {
+fn casts_and_panics() -> Vec<Known<Kind>> {
     let null_with_dtype = "Polars gives a typed null a Boolean, a string or the dtype of the expression \
                       beside it without casting any value, where the tables measure the \
                       unsupported cast of the non-null values of the dtype (#228)";
@@ -1837,7 +1837,7 @@ fn conversions_and_panics() -> Vec<Known<Kind>> {
 
 #[test]
 fn a_call_of_no_expression_is_what_polars_says() {
-    none_grid().assert_agree(&known(), 0);
+    no_expressions_grid().assert_agree(&known(), 0);
 }
 
 #[test]

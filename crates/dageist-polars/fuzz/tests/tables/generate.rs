@@ -32,7 +32,7 @@ use dageist_polars::catalog::{Argument, Arguments};
 
 use super::build::{
     boolean, builder_for, column, condition_with, element, entry, expression, expressions,
-    function, grouped, integer, method, null_of, number_of, one_of, patterns, required_choices,
+    function, grouped, integer, method, null_of, integer_of, one_of, patterns, required_choices,
     required_values, step, string_list,
 };
 use super::probe::{Plan, measure, outcome};
@@ -301,7 +301,7 @@ fn argument_expression(
     } else if (entry, parameter) == ("Expr.str.to_integer", "base") {
         // The base 10, which is one value of a base, where a column of the sample holds the number
         // 1, which is no base, and Polars refuses it where it parses a string.
-        number_of(10, &polars_example_dtype(dtype))
+        integer_of(10, &polars_example_dtype(dtype))
     } else if SCALAR_ONLY.contains(&(entry, parameter))
         || (scope.literals && LITERAL_IN_CONTEXTS.contains(&(entry, parameter)))
     {

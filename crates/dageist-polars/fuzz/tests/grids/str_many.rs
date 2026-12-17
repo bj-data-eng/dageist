@@ -841,7 +841,7 @@ fn built(name: &'static str) -> Choices<Held> {
         axis = axis
             .with(
                 format!("{label} one value imploded"),
-                Held::Imploded(column.clone(), Form::OneValue, 1),
+                Held::Imploded(column.clone(), Form::Scalar, 1),
             )
             .with(
                 format!("{label} the first row imploded"),

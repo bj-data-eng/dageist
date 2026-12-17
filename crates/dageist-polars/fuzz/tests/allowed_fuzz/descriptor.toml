@@ -19,7 +19,7 @@ source_references = [
 format = { identity = "dageist-polars-fuzz::allowed-case", revision = 5 }
 generator_identity = { identity = "dageist-polars-fuzz::allowed-entropy", revision = 1 }
 encoding = "structured"
-limits = { bytes = 65536, nodes = 0, depth = 0, text_units = 0, operations = 0 }
+limits = { bytes = 65536, nodes = 0, depth = 0, string_units = 0, operations = 0 }
 requirements = { features = [], capabilities = ["property", "replay", "case-capture", "reduction"] }
 min_evaluated = 1
 max_generation_rejections = 1000000

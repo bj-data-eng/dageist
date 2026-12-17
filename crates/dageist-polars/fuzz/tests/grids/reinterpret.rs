@@ -141,9 +141,9 @@ impl Given {
 }
 
 /// Whether a class is a number the call reads: an integer, a float or a decimal.
-fn is_a_number(class: Representative) -> bool {
+fn is_numeric(class: Representative) -> bool {
     matches!(
-        axes::kind_of_class(class),
+        axes::dtype_group_of_class(class),
         "signed whole number" | "unsigned whole number" | "float" | "decimal"
     )
 }
@@ -154,7 +154,7 @@ const MEASURED_LISTS: [&str; 3] = ["List(Int64)", "List(String)", "List(List(Int
 
 /// What a quick run keeps one dtype of: each number its own, each list the tables measure its own,
 /// and one of each other group of classes, a list of one by the group of its inner dtype.
-fn kind_of_target(label: &str) -> String {
+fn dtype_group_of_target(label: &str) -> String {
     if MEASURED_LISTS.contains(&label) {
         return label.to_owned();
     }
@@ -162,12 +162,12 @@ fn kind_of_target(label: &str) -> String {
         .strip_prefix("List(")
         .and_then(|inner| inner.strip_suffix(')'))
     {
-        let kind = Representative::from_name(inner).map_or("none", axes::kind_of_run);
+        let kind = Representative::from_name(inner).map_or("none", axes::dtype_group_of_run);
         return format!("a list of {kind}");
     }
     match Representative::from_name(label) {
-        Some(class) if is_a_number(class) => label.to_owned(),
-        Some(class) => axes::kind_of_run(class).to_owned(),
+        Some(class) if is_numeric(class) => label.to_owned(),
+        Some(class) => axes::dtype_group_of_run(class).to_owned(),
         None => label.to_owned(),
     }
 }
@@ -275,7 +275,7 @@ fn forms(name: &'static str) -> Choices<Given> {
                 .rsplit("dtype=")
                 .next()
                 .filter(|_| given.dtype.is_some());
-            (shape, target.map(kind_of_target))
+            (shape, target.map(dtype_group_of_target))
         },
     )
 }
@@ -452,7 +452,7 @@ fn receivers() -> Choices<(Column, Form)> {
     for (label, held) in World::get().columns("receiver").iter() {
         for (form_label, form) in [
             ("a column", Form::Column),
-            ("one value", Form::OneValue),
+            ("one value", Form::Scalar),
             ("the first row", Form::FirstRow),
             ("a literal", Form::Literal),
         ] {
@@ -480,7 +480,7 @@ fn receivers() -> Choices<(Column, Form)> {
         "form of a column and kind of column: every column whose class is a whole number, a float \
          or a decimal, and one column of each other kind of class or dtype with no class",
         |label, (held, form)| {
-            if held.class.is_some_and(is_a_number) {
+            if held.class.is_some_and(is_numeric) {
                 label.to_owned()
             } else {
                 format!("{} {form:?}", held.kind())
@@ -518,7 +518,7 @@ fn context_receivers() -> Choices<Column> {
     for (label, held) in World::get().columns("receiver").iter() {
         axis = if CONTEXT_RECEIVERS.contains(&label) {
             axis.with(label, held.clone())
-        } else if held.class.is_some_and(is_a_number) {
+        } else if held.class.is_some_and(is_numeric) {
             axis.leave_out(
                 label,
                 "the call reads a number by its width and its group, and the five columns crossed \
@@ -541,7 +541,7 @@ fn context_receivers() -> Choices<Column> {
 }
 
 /// Why a `signed` written as `None` is left out of the axes of the contexts and of the literals.
-const SIGNED_AS_NONE: &str = "a `signed` written as `None` is a document of its own, an argument \
+const SIGNED_AS_NULL: &str = "a `signed` written as `None` is a document of its own, an argument \
      that is a Boolean not set; the walk's rule, the builder and the option table, whose word for \
      it is the parameter's default, read it as a call that does not give `signed`, whatever the \
      context and the literal, and the grid of the forms holds it, alone and beside every dtype, in \
@@ -591,7 +591,7 @@ fn context_forms() -> Choices<Given> {
         );
     }
     refused_forms(axis)
-        .leave_out("signed as none", SIGNED_AS_NONE)
+        .leave_out("signed as none", SIGNED_AS_NULL)
         .leave_out(
             "every other dtype",
             "the grid of the forms crosses every dtype in a select; a context does not read a \
@@ -616,7 +616,7 @@ fn contexts_grid() -> Verdicts<Outcome> {
         .axis(
             Choices::of(
                 "form",
-                [("a column", Form::Column), ("one value", Form::OneValue)],
+                [("a column", Form::Column), ("one value", Form::Scalar)],
             )
             .leave_out(
                 "the first row and a literal",
@@ -656,7 +656,7 @@ enum Between {
     Greatest,
     First,
     AbsoluteThenSummed,
-    NegatedThenGreatest,
+    NegatedThenMax,
     ClippedWithAnExplicitBound,
     PoweredWithAnExplicitExponent,
 }
@@ -684,7 +684,7 @@ impl Between {
             Self::Greatest => vec![call("Expr.max", json!({}))],
             Self::First => vec![call("Expr.first", json!({}))],
             Self::AbsoluteThenSummed => vec![abs(), call("Expr.sum", json!({}))],
-            Self::NegatedThenGreatest => {
+            Self::NegatedThenMax => {
                 vec![call("Expr.neg", json!({})), call("Expr.max", json!({}))]
             }
             Self::ClippedWithAnExplicitBound => vec![call(
@@ -709,7 +709,7 @@ impl Between {
                 | Self::Negated
                 | Self::AddIntegerWithoutDtype
                 | Self::AbsoluteThenSummed
-                | Self::NegatedThenGreatest
+                | Self::NegatedThenMax
                 | Self::ClippedWithAnExplicitBound
                 | Self::PoweredWithAnExplicitExponent
         )
@@ -746,7 +746,7 @@ fn betweens() -> Choices<Between> {
             ),
             (
                 "its negation, then its greatest value",
-                Between::NegatedThenGreatest,
+                Between::NegatedThenMax,
             ),
             (
                 CLIP_WITH_AN_EXPLICIT_BOUND,
@@ -783,7 +783,7 @@ fn numbers() -> Choices<Written> {
 /// The calls the literals are crossed with: `signed` true and false, and five dtypes, the two of 32
 /// bits a literal without an explicit dtype falls back to, and the three of 64 bits, and the two
 /// calls Python refuses.
-fn number_forms() -> Choices<Given> {
+fn numeric_literal_forms() -> Choices<Given> {
     let mut axis = Choices::new("call");
     for (label, signed) in [("signed=true", true), ("signed=false", false)] {
         axis = axis.with(
@@ -804,7 +804,7 @@ fn number_forms() -> Choices<Given> {
         );
     }
     refused_forms(axis)
-        .leave_out("signed as none", SIGNED_AS_NONE)
+        .leave_out("signed as none", SIGNED_AS_NULL)
         .leave_out(
             "every other dtype",
             "the dtype a literal without an explicit dtype falls back to decides the refusal, not \
@@ -815,7 +815,7 @@ fn number_forms() -> Choices<Given> {
 
 /// The grid of the numeric literals, with an explicit dtype and without, in every context but a
 /// pivot's aggregate, after what stands between them and the call, in each engine.
-fn numbers_grid() -> Verdicts<Outcome> {
+fn numeric_literals_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("reinterpret-literals-without-dtype")
         .axis(
@@ -857,7 +857,7 @@ fn numbers_grid() -> Verdicts<Outcome> {
             point.between = between.methods(word);
             point.keeps_no_dtype = between.keeps_no_dtype();
         })
-        .axis(number_forms(), |point, call| {
+        .axis(numeric_literal_forms(), |point, call| {
             point.call = Some(call.clone())
         })
         .axis(engines(), |point, engine| point.engine = Some(*engine))
@@ -923,7 +923,7 @@ fn calls_python_takes_but_signed_true(forms: &Choices<Given>) -> Vec<String> {
 }
 
 /// Why the walk does not tell what an option gives after one value where it gives another dtype.
-const AFTER_ONE_VALUE: &str = "the option table was measured on a column, so after one value the \
+const AFTER_A_SCALAR: &str = "the option table was measured on a column, so after one value the \
      walk does not say what the call gives where an option makes it give another dtype than \
      `signed=true` gives, which the dtype table was measured with, as `signed=false` of an \
      integer and a `dtype` other than the one `signed=true` gives do; it reads the dtype as not \
@@ -939,7 +939,7 @@ fn known_of_the_contexts() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("form", "one value")
                 .one_of("call", calls_python_takes_but_signed_true(&context_forms())),
-            AFTER_ONE_VALUE,
+            AFTER_A_SCALAR,
         )
         .saying_one_of(&[
             "the dtype of an argument of",
@@ -995,12 +995,12 @@ const ORDER_KEYS: [&str; 6] = [
 ];
 
 /// The labels of the literals whose class Polars falls back to is a float.
-fn numbers_of_a_float() -> Vec<String> {
+fn literals_of_a_float() -> Vec<String> {
     numbers()
         .iter()
         .filter(|(_, written)| {
             literals::falls_back_to(written)
-                .is_some_and(|class| axes::kind_of_class(class) == "float")
+                .is_some_and(|class| axes::dtype_group_of_class(class) == "float")
         })
         .map(|(label, _)| label.to_owned())
         .collect()
@@ -1013,7 +1013,7 @@ fn betweens_with_an_explicit_operand() -> [&'static str; 2] {
 }
 
 /// What the walk and Polars say apart in the grid of the literals without an explicit dtype.
-fn known_of_the_numbers() -> Vec<Known<Kind>> {
+fn known_of_the_numeric_literals() -> Vec<Known<Kind>> {
     let mut known = known_unbuildable();
     known.extend([
         Known::new(
@@ -1070,7 +1070,7 @@ fn known_of_the_numbers() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("dtype", "as its own dtype")
                 .is("between", "a cast to Int64")
-                .one_of("number", numbers_of_a_float()),
+                .one_of("number", literals_of_a_float()),
             "the walk does not say what a literal gives after a cast to a dtype other than its \
              own, as the tables take a literal as a column of its dtype and not as the one value \
              it is (#258)",
@@ -1110,7 +1110,7 @@ fn known_of_the_numbers() -> Vec<Known<Kind>> {
                     "context",
                     ["join_left > over.partition_by", "join_left > over.order_by"],
                 )
-                .one_of("call", calls_python_refuses(&number_forms())),
+                .one_of("call", calls_python_refuses(&numeric_literal_forms())),
             REFUSED_FIRST_FOR_ANOTHER_CAUSE,
         )
         .saying("reinterpret requires exactly one of"),
@@ -1126,7 +1126,7 @@ fn known_of_the_numbers() -> Vec<Known<Kind>> {
                     ],
                 )
                 .is("between", "a running sum")
-                .one_of("call", calls_python_refuses(&number_forms())),
+                .one_of("call", calls_python_refuses(&numeric_literal_forms())),
             REFUSED_FIRST_FOR_ANOTHER_CAUSE,
         )
         .saying("reinterpret requires exactly one of"),
@@ -1151,7 +1151,7 @@ fn known_of_the_numbers() -> Vec<Known<Kind>> {
                         "its negation, then its greatest value",
                     ],
                 )
-                .one_of("call", calls_python_refuses(&number_forms())),
+                .one_of("call", calls_python_refuses(&numeric_literal_forms())),
             REFUSED_FIRST_FOR_ANOTHER_CAUSE,
         )
         .saying("reinterpret requires exactly one of"),
@@ -1163,14 +1163,14 @@ fn known_of_the_numbers() -> Vec<Known<Kind>> {
                     ["aggregate > over.order_by", "having > over.order_by"],
                 )
                 .is("between", "a running sum")
-                .one_of("call", calls_python_refuses(&number_forms())),
+                .one_of("call", calls_python_refuses(&numeric_literal_forms())),
             REFUSED_FIRST_FOR_ANOTHER_CAUSE,
         )
         .saying("reinterpret requires exactly one of"),
         Known::new(
             Kind::CannotTellPolarsAllows,
-            Pattern::new().one_of("call", calls_python_takes_but_signed_true(&number_forms())),
-            AFTER_ONE_VALUE,
+            Pattern::new().one_of("call", calls_python_takes_but_signed_true(&numeric_literal_forms())),
+            AFTER_A_SCALAR,
         )
         .saying_one_of(&[
             "the dtype of an argument of",
@@ -1193,7 +1193,7 @@ fn reinterpret_is_what_polars_says_in_every_context() {
 
 #[test]
 fn a_literal_without_an_explicit_dtype_is_what_polars_says_before_reinterpret() {
-    numbers_grid().assert_agree(&known_of_the_numbers(), 82_296);
+    numeric_literals_grid().assert_agree(&known_of_the_numeric_literals(), 82_296);
 }
 
 #[test]

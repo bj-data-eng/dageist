@@ -1007,7 +1007,7 @@ fn known() -> Vec<Known<Kind>> {
         .map(Known::shared),
     );
     known.extend(known_operands());
-    known.extend(known_meetings());
+    known.extend(known_set_methods());
     known
 }
 
@@ -1038,7 +1038,7 @@ const NO_CLASS_ELEMENTS: [&str; 12] = [
 
 /// What the grids leave to a `Known` line: the data, the schema and the rows of a set method, the
 /// numeric literal without an explicit dtype and the null given a dtype, and the first row.
-fn known_meetings() -> Vec<Known<Kind>> {
+fn known_set_methods() -> Vec<Known<Kind>> {
     let null_with_dtype = ["a typed null", "null as "];
     let first_row = "the first row is one value on every table that has a row, which Polars meets \
                      with each of the rows of the others or takes as one value, and the walk reads \

@@ -226,7 +226,7 @@ fn holidays() -> Choices<Holidays> {
     }
     for (label, held) in World::get().classes("holidays").iter() {
         for (form, words) in [
-            (Form::OneValue, "one value"),
+            (Form::Scalar, "one value"),
             (Form::FirstRow, "the first row"),
             (Form::Literal, "a literal"),
             (Form::NullWithDtype, "a null"),
@@ -265,7 +265,7 @@ fn days() -> Choices<Days> {
     for (label, held) in World::get().classes("n").iter() {
         for (form, words) in [
             (Form::Column, "a column"),
-            (Form::OneValue, "one value"),
+            (Form::Scalar, "one value"),
             (Form::FirstRow, "the first row"),
             (Form::Literal, "a literal"),
         ] {
@@ -339,7 +339,7 @@ fn expression(point: &Point) -> Result<(Value, Vec<String>), String> {
         Some(Holidays::Form(held, form)) => {
             let (root, methods) = given(held, *form, select(), "as the holidays")?;
             arguments.insert("holidays".to_owned(), expression_from(root, methods));
-            if matches!(form, Form::OneValue | Form::FirstRow) {
+            if matches!(form, Form::Scalar | Form::FirstRow) {
                 labels.push(held.label.clone());
             }
         }
@@ -845,7 +845,7 @@ fn receiver_forms() -> Choices<(Column, Form)> {
     let mut axis = Choices::new("receiver form");
     for (form, words) in [
         (Form::Column, "a column"),
-        (Form::OneValue, "one value"),
+        (Form::Scalar, "one value"),
         (Form::FirstRow, "the first row"),
         (Form::Literal, "a literal"),
         (Form::NullWithDtype, "a null"),

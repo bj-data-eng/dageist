@@ -196,7 +196,7 @@ fn values() -> Choices<Value> {
 /// aggregated to, which a lookup in a list may be asked for in a group by. The others, which give
 /// another number of values or a dtype that is not numeric, are left out with what they do.
 fn aggregates() -> Called {
-    let is_a_number = |class: Representative| {
+    let is_numeric = |class: Representative| {
         matches!(
             class,
             Representative::Int8
@@ -219,7 +219,7 @@ fn aggregates() -> Called {
             |_, (entry, effect)| match effect {
                 Effect::Aggregates => None,
                 Effect::ChangesToOne => match axes::gives_after(entry, Representative::Int64) {
-                    Some(class) if is_a_number(class) => None,
+                    Some(class) if is_numeric(class) => None,
                     given => Some(format!(
                         "after a column of integers it gives one value of {given:?}, not numeric"
                     )),

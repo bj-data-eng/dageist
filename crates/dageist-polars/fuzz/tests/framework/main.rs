@@ -775,7 +775,7 @@ fn the_dtype_the_walk_claims_for_a_first_call_alone_is_held_to_what_polars_resol
     use dageist_engine_contract::Location;
     use dageist_polars_fuzz::ask::{Said, Traced};
     use dageist_polars_fuzz::judge::{
-        end_dtype_difference, exact_end_dtype_difference, planned_end,
+        end_dtype_difference, exact_end_dtype_difference, resolved_end,
     };
     use polars::prelude::{DataType, TimeUnit};
     // A first call that no method follows, the row index: the walk claims `UInt32`, and Polars
@@ -818,7 +818,7 @@ fn the_dtype_the_walk_claims_for_a_first_call_alone_is_held_to_what_polars_resol
         end_dtype_difference("Datetime(ns)", &trace).as_deref(),
         Some("the walk gives Datetime(ns), Polars plans Datetime(us)")
     );
-    assert_eq!(planned_end(&trace), &trace.methods[0]);
+    assert_eq!(resolved_end(&trace), &trace.methods[0]);
 }
 
 #[test]

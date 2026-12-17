@@ -39,7 +39,7 @@ mod watchdog;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use dageist_fuzz::engine::replay;
+use dageist_fuzz::coverage_engine::replay;
 use dageist_fuzz::{CaseTarget, OutcomeKind};
 
 use campaign::{InProcess, Report, Settings, detail_of};
@@ -159,7 +159,7 @@ fn parse_integer(name: &str, text: &str) -> Result<u64, String> {
     text.trim()
         .replace('_', "")
         .parse()
-        .map_err(|_| format!("{name} is {text:?}, which is not a whole number"))
+        .map_err(|_| format!("{name} is {text:?}, which is not an integer"))
 }
 
 /// The integer `name` is set to, if it is set. A setting that is no number is refused rather than
@@ -310,7 +310,7 @@ fn a_group_that_both_refuse_is_no_difference_of_dtypes() {
 /// evaluate, and a probe of that part shows the tables right; a file named
 /// `by-design-<what it shows>.case` is a case where the tables refuse a count that Polars allows
 /// because the count is the table's rows, or one value, by chance, which the case on more rows
-/// shows; a file named `by-engine-<what it shows>.case` is a case where a named rule refuses what
+/// shows; a file named `by-in-memory-engine-<what it shows>.case` is a case where a named rule refuses what
 /// Polars' streaming engine runs and its in-memory engine refuses, for what the rule names; a
 /// file named `by-rule-<what it shows>.case` is a case where a named rule that is stricter than Polars
 /// by design refuses what Polars allows; a file named `uncovered-<limit>.case` is a case the tables state they do not cover, and replays
@@ -327,7 +327,7 @@ enum Settled {
     Fixed,
     Stricter,
     ByDesign,
-    ByEngine,
+    ByInMemoryEngine,
     /// A named rule that is stricter than Polars by design refuses what Polars allows.
     ByRule,
     /// Excused by the limits it names, the first of which is the one it shows.
@@ -338,8 +338,8 @@ impl Settled {
     fn named(name: &str) -> Result<Self, String> {
         if name.starts_with("fixed-") {
             Ok(Self::Fixed)
-        } else if name.starts_with("by-engine-") {
-            Ok(Self::ByEngine)
+        } else if name.starts_with("by-in-memory-engine-") {
+            Ok(Self::ByInMemoryEngine)
         } else if name.starts_with("by-rule-") {
             Ok(Self::ByRule)
         } else if name.starts_with("by-design-") {
@@ -370,7 +370,7 @@ impl Settled {
                 .map(Self::Excused)
         } else {
             Err(format!(
-                "{name} is neither fixed-*, stricter-*, by-design-*, by-engine-* nor uncovered-*"
+                "{name} is neither fixed-*, stricter-*, by-design-*, by-in-memory-engine-* nor uncovered-*"
             ))
         }
     }
@@ -397,9 +397,9 @@ impl Settled {
                     Err(format!("{name} is settled and checked: {detail}"))
                 }
             }
-            Self::ByEngine => rejected_as(
-                "stricter than one of Polars' engines",
-                target::STRICTER_THAN_ONE_ENGINE,
+            Self::ByInMemoryEngine => rejected_as(
+                "stricter than Polars' streaming engine",
+                target::STRICTER_THAN_THE_STREAMING_ENGINE,
             ),
             Self::ByRule => rejected_as(
                 "refused by a rule that is stricter than Polars by design",
@@ -458,7 +458,7 @@ fn settled_on_few_threads(name: &str) -> Option<Settled> {
         "fixed-polars-evaluates-an-overflow.case" if cfg!(debug_assertions) => {
             Some(Settled::Excused(vec![Limit::AnOverflow]))
         }
-        "by-engine-a-replacement-in-a-sort-key-of-one-value.case" => Some(Settled::Stricter),
+        "by-in-memory-engine-a-replacement-in-a-sort-key-of-one-value.case" => Some(Settled::Stricter),
         _ => None,
     }
 }
@@ -474,7 +474,7 @@ fn kept_cases_replay_as_settled() {
         })
         .collect();
     files.sort();
-    let (mut fixed, mut stricter, mut by_design, mut by_engine, mut by_rule) = (0, 0, 0, 0, 0);
+    let (mut fixed, mut stricter, mut by_design, mut by_in_memory_engine, mut by_rule) = (0, 0, 0, 0, 0);
     let mut excused = std::collections::BTreeSet::new();
     let mut unsettled = Vec::new();
     for path in files {
@@ -490,7 +490,7 @@ fn kept_cases_replay_as_settled() {
             Settled::Fixed => fixed += 1,
             Settled::Stricter => stricter += 1,
             Settled::ByDesign => by_design += 1,
-            Settled::ByEngine => by_engine += 1,
+            Settled::ByInMemoryEngine => by_in_memory_engine += 1,
             Settled::ByRule => by_rule += 1,
             Settled::Excused(named) => {
                 excused.insert(named[0].slug().to_owned());
@@ -517,8 +517,8 @@ fn kept_cases_replay_as_settled() {
         "a rule that is stricter than Polars by design is kept"
     );
     assert!(
-        by_engine > 0,
-        "a case that one of Polars' engines runs and the other refuses is kept"
+        by_in_memory_engine > 0,
+        "a case that Polars' streaming engine runs and its in-memory engine refuses is kept"
     );
     for limit in Limit::ALL {
         assert!(

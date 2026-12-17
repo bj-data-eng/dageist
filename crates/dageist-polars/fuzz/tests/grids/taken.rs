@@ -93,7 +93,7 @@ fn expression_from(root: Call, methods: Vec<Call>) -> Expression {
 }
 
 /// One value that stands for a value of a dtype: the first value of a column, or a number.
-fn one_value(column_name: Option<&str>) -> Expression {
+fn scalar(column_name: Option<&str>) -> Expression {
     match column_name {
         Some(name) => expression_from(column(name), vec![call("Expr.first", Vec::new())]),
         None => expression_from(number(1), Vec::new()),
@@ -360,7 +360,7 @@ fn check(
         .into_iter()
         .chain(dates.iter().copied())
         {
-            let filler = one_value(filler_column);
+            let filler = scalar(filler_column);
             // The call of one value given `given` for the parameter, windowed or not.
             let make = |given: &Expression, windowed: bool| -> Option<Expression> {
                 let given_arguments = arguments(entry, tested, given, &filler, &receiver_dtype)?;
@@ -1071,8 +1071,8 @@ enum ArgumentForm {
 impl ArgumentForm {
     fn expression(self, name: &str) -> Expression {
         match self {
-            Self::One => one_value(Some(name)),
-            Self::Taken => taken(&one_value(Some(name))),
+            Self::One => scalar(Some(name)),
+            Self::Taken => taken(&scalar(Some(name))),
             Self::Count => expression_from(
                 column(name),
                 vec![call(

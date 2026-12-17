@@ -91,7 +91,7 @@ use polars::prelude::{DataFrame, Engine, IntoSeries, NamedFrom, Series, SortOpti
 use serde_json::{Map, Value, json};
 
 use super::explode_elements::{
-    by_engine, in_memory_line, rows_dtype_differ_from_the_plan, streaming_line,
+    by_in_memory_engine, in_memory_line, execution_dtype_differs_from_schema, streaming_line,
 };
 use super::rolling::{
     COUNTED_KEYS, ExpressionContext, Form, NO_CLASS, given, keys, known_unbuildable, select,
@@ -457,7 +457,7 @@ fn receivers() -> Choices<(Column, Form)> {
     for (label, column) in World::get().columns_of_run("receiver").iter() {
         for (form_label, form) in [
             ("a column", Form::Column),
-            ("one value", Form::OneValue),
+            ("one value", Form::Scalar),
             ("the first row", Form::FirstRow),
             ("a literal", Form::Literal),
             ("a typed null", Form::NullWithDtype),
@@ -774,7 +774,7 @@ fn judged(point: &Point, question: &Question) -> Judged<Outcome> {
             .and_then(|(spec, case)| {
                 dageist_polars_fuzz::judge::exact_method_dtype_difference(&case, spec.after.len())
                     .or_else(|| dageist_polars_fuzz::judge::exact_end_dtype_difference(&case))
-                    .or_else(|| rows_dtype_differ_from_the_plan(&case, question.engine))
+                    .or_else(|| execution_dtype_differs_from_schema(&case, question.engine))
             })
             .map_or(judged, |difference| {
                 Judged::new(Outcome::DtypeDiffers(difference))
@@ -855,7 +855,7 @@ fn contexts_grid() -> Verdicts<Outcome> {
         .axis(
             Choices::of(
                 "form",
-                [("a column", Form::Column), ("one value", Form::OneValue)],
+                [("a column", Form::Column), ("one value", Form::Scalar)],
             )
             .leave_out(
                 "every other form",
@@ -1300,7 +1300,7 @@ fn counting_calls() -> Vec<String> {
 
 /// The calls after a method that give one value: the framework's aggregates and the calls the grid
 /// names that read the values to one.
-fn one_value_calls() -> Vec<String> {
+fn aggregation_calls() -> Vec<String> {
     let mut labels: Vec<String> = axes::aggregates("call after")
         .labels()
         .map(str::to_owned)
@@ -1450,7 +1450,7 @@ fn known_of_the_calls_after() -> Vec<Known<Kind>> {
             Kind::WalkRefusesOnly,
             Pattern::new()
                 .one_of("context", SORT_KEYS)
-                .one_of("call after", one_value_calls()),
+                .one_of("call after", aggregation_calls()),
             "a key that is wholly one value, as an aggregation of the values is, is taken whole by \
              Polars as the key of the `sort` step and as the key that orders a window inside it, \
              whatever methods it holds, and is not evaluated; the walk refuses a call in such a \
@@ -1463,7 +1463,7 @@ fn known_of_the_calls_after() -> Vec<Known<Kind>> {
             Pattern::new()
                 .starts("call", "Expr.shuffle")
                 .one_of("context", EVALUATED_KEYS)
-                .one_of("call after", one_value_calls()),
+                .one_of("call after", aggregation_calls()),
             "Polars evaluates a key that is wholly one value, a `shuffle` followed by a call that \
              gives one value, as `shuffle(1).max()` is, as a join's left key and as the key that \
              orders a window in an aggregation of a group, and accepts it, where the walk refuses \
@@ -1562,7 +1562,7 @@ fn known_of_a_false_claim() -> Vec<Known<Kind>> {
             SLICING_DESCENDING_STREAMING,
         ),
     ] {
-        known.extend(by_engine(
+        known.extend(by_in_memory_engine(
             || {
                 Pattern::new()
                     .one_of("method", SLICING_METHODS)
@@ -1735,7 +1735,7 @@ fn known_of_the_assertions() -> Vec<Known<Kind>> {
             reason,
         ));
     }
-    known.extend(by_engine(
+    known.extend(by_in_memory_engine(
         {
             let not_boolean = not_boolean.clone();
             move || {

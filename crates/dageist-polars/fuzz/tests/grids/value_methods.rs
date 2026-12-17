@@ -178,7 +178,7 @@ pub(super) fn operand_forms() -> Choices<Form> {
         "form",
         [
             ("a column", Form::Column),
-            ("one value", Form::OneValue),
+            ("one value", Form::Scalar),
             ("the first row", Form::FirstRow),
             ("a literal", Form::Literal),
             ("a typed null", Form::NullWithDtype),
@@ -697,7 +697,7 @@ fn operands_grid() -> Verdicts<Outcome> {
 
 /// An integer as the float a document writes it as for a parameter that takes a number, which is
 /// the same value where a `Float64` holds it exactly.
-fn written_as_a_number(number: i64) -> Option<Written> {
+fn written_as_a_float(number: i64) -> Option<Written> {
     let float = number as f64;
     // `as i128` does not saturate, as `as i64` does at the top.
     (float as i128 == i128::from(number)).then_some(Written::Float(float))
@@ -718,7 +718,7 @@ fn bases() -> Choices<Written> {
         let Written::Integer(number) = written else {
             continue;
         };
-        match written_as_a_number(*number) {
+        match written_as_a_float(*number) {
             Some(float) if !kept.contains(&float) => {
                 axis = axis.with(format!("{label} as a number"), float.clone());
                 kept.push(float);

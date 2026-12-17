@@ -25,7 +25,7 @@ fn by_hand(
     argument: Representative,
 ) -> Option<Result<Expr, PolarsError>> {
     let (a, b) = (col("a"), col("b"));
-    let one_value = || {
+    let scalar = || {
         Series::new("literal".into(), [1_i64])
             .strict_cast(&polars_example_dtype(argument))
             .and_then(|series| {
@@ -52,11 +52,11 @@ fn by_hand(
         ("Expr.is_null", None) => a.is_null(),
         ("Expr.is_not_null", None) => a.is_not_null(),
         ("Expr.shift", None) => a.shift(lit(1)),
-        ("Expr.shift", Some("n")) => match one_value() {
+        ("Expr.shift", Some("n")) => match scalar() {
             Ok(one) => a.shift(one),
             Err(error) => return Some(Err(error)),
         },
-        ("Expr.shift", Some("fill_value")) => match one_value() {
+        ("Expr.shift", Some("fill_value")) => match scalar() {
             Ok(one) => a.shift_and_fill(lit(1), one),
             Err(error) => return Some(Err(error)),
         },

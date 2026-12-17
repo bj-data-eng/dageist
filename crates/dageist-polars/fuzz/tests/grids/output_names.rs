@@ -401,7 +401,7 @@ enum Receiver {
     /// A pattern that selects the column of the cell and the helper `k`.
     PatternOfSeveral,
     /// A pattern that selects no column.
-    PatternOfNone,
+    PatternOfNoColumn,
     /// A numeric literal.
     Literal,
     /// A string literal.
@@ -432,7 +432,7 @@ enum Receiver {
     /// `when(f, n=1).then(1).otherwise(2)`: a Boolean beside a constraint.
     PredicateAndConstraint,
     /// `lit(1).filter(true, m=1)`: the key of a constraint is the only column read.
-    NumberFilteredByConstraint,
+    LiteralFilteredByConstraint,
     /// `lit(1).filter(f, m=1)`: a Boolean beside a constraint.
     LiteralFilteredByPredicateAndConstraint,
     /// `column.filter(true, m=1)`: the column filtered.
@@ -440,7 +440,7 @@ enum Receiver {
     /// `m + column`: the left side is read first.
     ColumnAddedToAnother,
     /// `1 + column`: a number on the left reads no column.
-    ColumnAddedToANumber,
+    ColumnAddedToALiteral,
     /// `coalesce(m, column)` with its arguments written the other way round.
     CoalesceOutOfOrder,
     /// `max_horizontal(m, column)`.
@@ -570,7 +570,7 @@ impl Receiver {
             "a pattern that picks several columns",
             Self::PatternOfSeveral,
         ),
-        ("a pattern that picks no column", Self::PatternOfNone),
+        ("a pattern that picks no column", Self::PatternOfNoColumn),
         ("a number typed in", Self::Literal),
         ("a text typed in", Self::LiteralString),
         ("the count of the rows", Self::Len),
@@ -599,7 +599,7 @@ impl Receiver {
         ),
         (
             "a number filtered by a constraint",
-            Self::NumberFilteredByConstraint,
+            Self::LiteralFilteredByConstraint,
         ),
         (
             "a number filtered by a flag and a constraint",
@@ -610,7 +610,7 @@ impl Receiver {
             Self::ColumnFilteredByConstraint,
         ),
         ("a column added to the column", Self::ColumnAddedToAnother),
-        ("a number added to the column", Self::ColumnAddedToANumber),
+        ("a number added to the column", Self::ColumnAddedToALiteral),
         ("a coalesce written out of order", Self::CoalesceOutOfOrder),
         ("a maximum of two columns", Self::MaxOfTwo),
         ("a duration written out of order", Self::DurationOutOfOrder),
@@ -684,7 +684,7 @@ impl Receiver {
                 ),
                 Vec::new(),
             ),
-            Self::PatternOfNone => (
+            Self::PatternOfNoColumn => (
                 call("polars.col", json!({ "name": columns(&["^zzz$"]) })),
                 Vec::new(),
             ),
@@ -767,7 +767,7 @@ impl Receiver {
                 when_by(vec![column("f")], vec![("n", int64_literal(1))]),
                 vec![then_of(int64_literal(1)), otherwise_of(int64_literal(2))],
             ),
-            Self::NumberFilteredByConstraint => (
+            Self::LiteralFilteredByConstraint => (
                 int64_literal_call(1),
                 vec![filter_by(
                     vec![true_literal()],
@@ -789,7 +789,7 @@ impl Receiver {
                 column_call("m"),
                 vec![call("Expr.add", json!({ "other": column(name) }))],
             ),
-            Self::ColumnAddedToANumber => (
+            Self::ColumnAddedToALiteral => (
                 int64_literal_call(1),
                 vec![call("Expr.add", json!({ "other": column(name) }))],
             ),
@@ -1121,7 +1121,7 @@ fn is_a_struct(held: &Column) -> bool {
 }
 
 /// The column of integers and the struct of the world.
-fn numbers_and_a_struct(name: &'static str, reason: &'static str) -> Choices<Column> {
+fn integers_and_a_struct(name: &'static str, reason: &'static str) -> Choices<Column> {
     World::get().columns(name).keep_unless(|label, held| {
         (label != "Int64" && !is_a_struct(held)).then(|| reason.to_owned())
     })
@@ -1435,7 +1435,7 @@ fn expression_verdicts() -> Verdicts<Outcome> {
     );
     Grid::<Point>::new("output-names-expressions")
         .axis(
-            numbers_and_a_struct(
+            integers_and_a_struct(
                 "column",
                 "the expression reads the name and the dtype of a column of integers, and the fields of a struct",
             ),
@@ -1461,7 +1461,7 @@ fn context_verdicts() -> Verdicts<Outcome> {
     let calls = namings(&[StringArgument::StartOfName], false);
     Grid::<Point>::new("output-names-contexts")
         .axis(
-            numbers_and_a_struct(
+            integers_and_a_struct(
                 "column",
                 "the context an expression stands in is decided by its dtype and the calls, and a column of integers and a struct hold both",
             ),

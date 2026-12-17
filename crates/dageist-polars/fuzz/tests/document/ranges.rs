@@ -184,7 +184,7 @@ fn lit(arguments: Value) -> Value {
     expression_from(call("polars.lit", arguments), vec![])
 }
 
-fn parts_of(text: &str) -> Vec<(&'static str, i64)> {
+fn components_of(text: &str) -> Vec<(&'static str, i64)> {
     let (day, clock) = text.split_once(' ').unwrap_or((text, ""));
     let mut parts = Vec::new();
     let mut numbers = day
@@ -213,7 +213,7 @@ fn parts_of(text: &str) -> Vec<(&'static str, i64)> {
 }
 
 fn made_of(id: &str, text: &str, only: &[&str]) -> Value {
-    let arguments: Vec<(&str, Value)> = parts_of(text)
+    let arguments: Vec<(&str, Value)> = components_of(text)
         .into_iter()
         .filter(|(name, _)| only.contains(name))
         .map(|(name, number)| (name, integer_literal(number)))
@@ -699,7 +699,7 @@ fn a_range_is_always_lazy_and_never_offers_eager() {
         // The refusal is the builder's, which says why, and no other.
         assert!(
             format!("{:?}", refusal.cause())
-                .contains("`eager=True` makes a Python Polars `Series`"),
+                .contains("`eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`."),
             "{id}: {:?}",
             refusal.cause()
         );

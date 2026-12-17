@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
-use dageist_fuzz::engine::{PropertyConfig, PropertyReport, run_property};
+use dageist_fuzz::coverage_engine::{PropertyConfig, PropertyReport, run_property};
 use dageist_fuzz::generation::property;
 use dageist_fuzz::reduction::{
     ReductionEvaluation, ReductionLimits, ReductionReport, ReductionStatus, reduce_with,

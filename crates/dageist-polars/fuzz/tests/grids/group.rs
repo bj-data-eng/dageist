@@ -1259,8 +1259,8 @@ fn predicates() -> Choices<Predicate> {
                 let receiver = match predicate.receiver {
                     Receiver::TheColumn => ("the values", ""),
                     Receiver::TheFirst => ("the first", ""),
-                    Receiver::Null(class) => ("null", axes::kind_of_run(class)),
-                    Receiver::Literal(class) => ("literal", axes::kind_of_run(class)),
+                    Receiver::Null(class) => ("null", axes::dtype_group_of_run(class)),
+                    Receiver::Literal(class) => ("literal", axes::dtype_group_of_run(class)),
                 };
                 Ok((receiver, predicate.then.map(axes::behaviour)))
             }

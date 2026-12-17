@@ -223,7 +223,7 @@ fn operand_expression(spec: &Spec, given_as: &Given) -> Result<Value, String> {
                 None => {
                     let (root, methods) = given(
                         &spec.receiver,
-                        Form::OneValue,
+                        Form::Scalar,
                         spec.expression_context,
                         "as the element",
                     )?;
@@ -450,9 +450,9 @@ enum Between {
     Nothing,
     Absolute,
     Running,
-    RunningThenAbsolute,
-    RunningProduct,
-    RunningGreatest,
+    CumSumThenAbsolute,
+    CumProd,
+    CumMax,
     AddIntegerWithoutDtype,
     FillNullIntegerWithoutDtype,
     FilledForward,
@@ -468,11 +468,11 @@ impl Between {
             Self::Nothing => Vec::new(),
             Self::Absolute => vec![call("Expr.abs", json!({}))],
             Self::Running => vec![call("Expr.cum_sum", json!({}))],
-            Self::RunningThenAbsolute => {
+            Self::CumSumThenAbsolute => {
                 vec![call("Expr.cum_sum", json!({})), call("Expr.abs", json!({}))]
             }
-            Self::RunningProduct => vec![call("Expr.cum_prod", json!({}))],
-            Self::RunningGreatest => vec![call("Expr.cum_max", json!({}))],
+            Self::CumProd => vec![call("Expr.cum_prod", json!({}))],
+            Self::CumMax => vec![call("Expr.cum_max", json!({}))],
             Self::AddIntegerWithoutDtype => vec![call(
                 "Expr.add",
                 json!({ "other": Written::Integer(1).expression(None) }),
@@ -510,10 +510,10 @@ fn betweens() -> Choices<Between> {
             ("a running sum", Between::Running),
             (
                 "a running sum, then its absolute value",
-                Between::RunningThenAbsolute,
+                Between::CumSumThenAbsolute,
             ),
-            ("a running product", Between::RunningProduct),
-            ("a running greatest", Between::RunningGreatest),
+            ("a running product", Between::CumProd),
+            ("a running greatest", Between::CumMax),
             (
                 "a sum with a number typed in",
                 Between::AddIntegerWithoutDtype,
@@ -557,7 +557,7 @@ struct LiteralPoint {
 }
 
 /// Why the grid of the bound of a numeric literal stands in a select only.
-const SELECT_ONLY_NUMBERS: &str = "a numeric literal is crossed in a select only: the grids of the \
+const SELECT_ONLY_LITERALS: &str = "a numeric literal is crossed in a select only: the grids of the \
      open numbers hold the bound of such a literal in every context, and a context does not read a \
      bound differently";
 
@@ -589,7 +589,7 @@ fn literals_grid() -> Verdicts<Outcome> {
         );
     Grid::<LiteralPoint>::new("by-and-bounds-literals")
         .axis(
-            ExpressionContext::select_only(SELECT_ONLY_NUMBERS),
+            ExpressionContext::select_only(SELECT_ONLY_LITERALS),
             |point, expression_context| {
                 point.expression_context = Some(*expression_context);
             },

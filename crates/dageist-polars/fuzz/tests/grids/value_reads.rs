@@ -154,9 +154,9 @@ enum Made {
     /// The sum of the first two values of a column.
     SumOfTwo,
     /// The sum of a column, sliced to its first value.
-    TotalCut,
+    SumHead,
     /// The first value of a column, sliced to its first value.
-    FirstCut,
+    FirstHead,
 }
 
 impl Made {
@@ -171,8 +171,8 @@ impl Made {
         Self::Greatest,
         Self::Total,
         Self::SumOfTwo,
-        Self::TotalCut,
-        Self::FirstCut,
+        Self::SumHead,
+        Self::FirstHead,
     ];
 
     const fn label(self) -> &'static str {
@@ -187,8 +187,8 @@ impl Made {
             Self::Greatest => "the greatest value",
             Self::Total => "the sum",
             Self::SumOfTwo => "the sum of two values",
-            Self::TotalCut => "the sum cut to one value",
-            Self::FirstCut => "the first value cut to one value",
+            Self::SumHead => "the sum cut to one value",
+            Self::FirstHead => "the first value cut to one value",
         }
     }
 
@@ -226,8 +226,8 @@ impl Made {
             Self::Greatest => column_then("n", vec![call("Expr.max", json!({}))]),
             Self::Total => column_then("n", vec![call("Expr.sum", json!({}))]),
             Self::SumOfTwo => column_then("n", vec![head(2), call("Expr.sum", json!({}))]),
-            Self::TotalCut => column_then("n", vec![call("Expr.sum", json!({})), head(1)]),
-            Self::FirstCut => column_then("n", vec![first(), head(1)]),
+            Self::SumHead => column_then("n", vec![call("Expr.sum", json!({})), head(1)]),
+            Self::FirstHead => column_then("n", vec![first(), head(1)]),
         }
     }
 }
@@ -660,7 +660,7 @@ impl Point {
 
 /// The dtype Polars resolves for what the first expression of a select gives, as the tables write
 /// it.
-fn planned_dtype(case: &Case) -> Option<String> {
+fn schema_dtype(case: &Case) -> Option<String> {
     let step = &case.document.steps()[0];
     let no_tables = |_: &str| None;
     let planned = dageist_polars_fuzz::panics::watch(|| {
@@ -681,8 +681,8 @@ fn planned_dtype(case: &Case) -> Option<String> {
 /// Where the dtype of the first column the rows of the select give, on the table of three rows and
 /// on the table of zero rows, in the engine the cell asks, is not the dtype Polars resolves for it,
 /// with the fields of a struct in the order each gives them: the words of how.
-fn rows_dtype_differ_from_the_plan(case: &Case, engine: Engine) -> Option<String> {
-    let planned = planned_dtype(case)?;
+fn execution_dtype_differs_from_schema(case: &Case, engine: Engine) -> Option<String> {
+    let planned = schema_dtype(case)?;
     let step = &case.document.steps()[0];
     let no_tables = |_: &str| None;
     for (label, working) in [
@@ -739,7 +739,7 @@ fn judged(point: &Point, question: &Question) -> Judged<dageist_polars_fuzz::jud
                     spec.form.methods().len(),
                 )
                 .or_else(|| dageist_polars_fuzz::judge::exact_end_dtype_difference(&case))
-                .or_else(|| rows_dtype_differ_from_the_plan(&case, question.engine))
+                .or_else(|| execution_dtype_differs_from_schema(&case, question.engine))
             })
             .map_or(judged, |difference| {
                 Judged::new(Outcome::DtypeDiffers(difference))
@@ -1138,7 +1138,7 @@ fn get_null_on_oob_grid() -> Verdicts<Outcome> {
         .axis(
             Choices::of(
                 "form",
-                [("a column", Form::Column), ("one value", Form::OneValue)],
+                [("a column", Form::Column), ("one value", Form::Scalar)],
             )
             .leave_out(
                 "every other form",
@@ -1181,7 +1181,7 @@ fn indexes_grid() -> Verdicts<Outcome> {
         .axis(
             Choices::of(
                 "form",
-                [("a column", Form::Column), ("one value", Form::OneValue)],
+                [("a column", Form::Column), ("one value", Form::Scalar)],
             )
             .leave_out(
                 "every other form",

@@ -595,7 +595,7 @@ fn key_classes(name: &'static str) -> Choices<Operand> {
 
 /// The classes a key is crossed with where a grid crosses two or three of them, one of each kind
 /// the code tells apart.
-const KINDS: [&str; 9] = [
+const KEY_DTYPES: [&str; 9] = [
     "Int64",
     "Float64",
     "String",
@@ -609,7 +609,7 @@ const KINDS: [&str; 9] = [
 
 fn kinds(name: &'static str) -> Choices<Operand> {
     let mut axis = Choices::new(name);
-    for label in KINDS {
+    for label in KEY_DTYPES {
         axis = axis.with(
             label,
             Operand::Column(World::get().column(label).clone(), Form::Column),
@@ -1380,7 +1380,7 @@ fn engines() -> Choices<Engine> {
 /// of no rows, and panics on them elsewhere.
 fn no_keys_verdicts() -> Verdicts<Outcome> {
     let question = question();
-    Grid::<Point>::new("keys-none")
+    Grid::<Point>::new("keys-empty")
         .axis(
             ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
             |point, expression_context| {

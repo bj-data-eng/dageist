@@ -57,7 +57,7 @@ use dageist_polars_fuzz::contexts;
 use dageist_polars_fuzz::doc::{call, column, column_call, expression_from, many, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals;
-use dageist_polars_fuzz::world::{Column, KIND_OF_COLUMN, World};
+use dageist_polars_fuzz::world::{Column, DTYPE_GROUP_OF_COLUMN, World};
 use polars::prelude::df;
 use serde_json::{Map, Value, json};
 
@@ -302,7 +302,7 @@ pub(super) enum Form {
     /// The column.
     Column,
     /// The first value of the column, which a table of zero rows gives a null for.
-    OneValue,
+    Scalar,
     /// The first row of the column: no null of it, and no value of a table of zero rows, so that it
     /// executes on both tables where the column holds a null.
     FirstRow,
@@ -320,7 +320,7 @@ impl Form {
             name,
             [
                 ("a column", Self::Column),
-                ("one value", Self::OneValue),
+                ("one value", Self::Scalar),
                 ("the first row", Self::FirstRow),
                 ("a literal", Self::Literal),
             ],
@@ -332,7 +332,7 @@ impl Form {
             Self::Column | Self::Literal | Self::NullWithDtype | Self::IntegerWithoutDtype => {
                 Vec::new()
             }
-            Self::OneValue => vec![call("Expr.first", json!({}))],
+            Self::Scalar => vec![call("Expr.first", json!({}))],
             Self::FirstRow => vec![call(
                 "Expr.head",
                 json!({ "n": dageist_polars_fuzz::doc::integer_literal(1) }),
@@ -558,7 +558,7 @@ fn receivers() -> Choices<Column> {
 /// What a quick run keeps one key of: a group of column as the receivers are, and each integer
 /// class that a window counts rows of its own, since the length of a window of a key of one of them
 /// is a count of rows and of no other integer class a duration.
-pub(super) fn kind_of_key(key: &Column) -> String {
+pub(super) fn dtype_group_of_key(key: &Column) -> String {
     if COUNTED_KEYS.contains(&key.label.as_str()) {
         key.label.clone()
     } else {
@@ -573,9 +573,9 @@ pub(super) fn keys() -> Choices<Column> {
     World::get().columns("by").one_of_each(
         Scale::of_run(),
         &format!(
-            "{KIND_OF_COLUMN}, and each class of whole number a window counts rows of its own"
+            "{DTYPE_GROUP_OF_COLUMN}, and each class of whole number a window counts rows of its own"
         ),
-        |_, key| kind_of_key(key),
+        |_, key| dtype_group_of_key(key),
     )
 }
 
@@ -770,7 +770,7 @@ pub(super) fn key_forms() -> Choices<(Form, Form)> {
         "by form",
         [
             ("a column", (Form::Column, Form::Column)),
-            ("one value", (Form::OneValue, Form::OneValue)),
+            ("one value", (Form::Scalar, Form::Scalar)),
             ("the first row", (Form::FirstRow, Form::FirstRow)),
             ("a literal", (Form::Literal, Form::Literal)),
             ("a typed null", (Form::NullWithDtype, Form::Literal)),

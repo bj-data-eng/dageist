@@ -93,7 +93,7 @@ use dageist_polars_fuzz::doc::{boolean, call, column, column_then, columns, dtyp
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::panics;
 use dageist_polars_fuzz::polars_example_dtype;
-use dageist_polars_fuzz::world::{Column, KIND_OF_COLUMN, World, dtypes_without_a_class};
+use dageist_polars_fuzz::world::{Column, DTYPE_GROUP_OF_COLUMN, World, dtypes_without_a_class};
 use polars::prelude::{
     DataFrame, DataType, Engine, ExplodeOptions, IntoLazy, IntoSeries, NamedFrom, PlHashMap,
     Series, StructChunked, TimeUnit, TimeZone, UnpivotArgsDSL, by_name,
@@ -1405,7 +1405,7 @@ fn table_of_picks(picks: &[&Pick]) -> DataFrame {
 /// read as `polars.coalesce` of two columns of them, and which three columns meet in an order of
 /// their own. An integer beside a decimal, in either order, among them is a pair that the tables
 /// answer by class alone, which the walk cannot tell the dtype of (#413).
-fn meeting_picks(name: &'static str) -> Choices<Pick> {
+fn supertype_picks(name: &'static str) -> Choices<Pick> {
     let mut axis = Choices::new(name);
     for label in [
         "Null",
@@ -1494,15 +1494,15 @@ fn on_columns(count: usize) -> Vec<String> {
 /// no dtype in common with, and the order decides some.
 fn unpivot_three_verdicts() -> Verdicts<Outcome> {
     Grid::<Point>::new("frame-unpivot-three")
-        .axis(meeting_picks("first column"), |point, first| {
+        .axis(supertype_picks("first column"), |point, first| {
             point.entry = Some(UNPIVOT);
             point.base = None;
             with_pick(point, 0, first);
         })
-        .axis(meeting_picks("second column"), |point, second| {
+        .axis(supertype_picks("second column"), |point, second| {
             with_pick(point, 1, second);
         })
-        .axis(meeting_picks("third column"), |point, third| {
+        .axis(supertype_picks("third column"), |point, third| {
             with_pick(point, 2, third);
             set_unpivot(point, Some(on_columns(3)), vec!["n".to_owned()]);
         })
@@ -2323,7 +2323,7 @@ fn taken_by(step: &Reshape) -> Choices<Column> {
         "Polars refuses the step at execution or at schema resolution, or panics on it, so the \
          step gives no table for a select to read",
     )
-    .one_of_each(Scale::of_run(), KIND_OF_COLUMN, |_, column| column.kind())
+    .one_of_each(Scale::of_run(), DTYPE_GROUP_OF_COLUMN, |_, column| column.kind())
 }
 
 fn then_verdicts(step: &'static Reshape, name: &'static str) -> Verdicts<Outcome> {
@@ -2646,7 +2646,7 @@ fn known_no_class() -> Vec<Known<Kind>> {
 /// which models the schema resolution, and a list or an array beside a string through the tables,
 /// which hold no measurement of how Polars executes one, and which refuse the pair on every table,
 /// as a stricter walk than Polars where the table has no row.
-fn plans_a_binary(pattern: Pattern) -> Known<Kind> {
+fn schema_resolves_a_binary(pattern: Pattern) -> Known<Kind> {
     Known::new(
         Kind::PolarsRefusesOnly,
         pattern.is("table", ROWS),
@@ -2663,7 +2663,7 @@ fn plans_a_binary(pattern: Pattern) -> Known<Kind> {
 
 /// The words of what the walk cannot tell where the columns of an unpivot meet an integer and a
 /// decimal.
-const MEET_NOT_KNOWN: &str = "the supertype of the two columns `unpivot` combines is not known";
+const SUPERTYPE_NOT_KNOWN: &str = "the supertype of the two columns `unpivot` combines is not known";
 
 /// The labels of the world's columns whose dtype `keep` takes.
 fn labels_of(keep: fn(&DataType) -> bool) -> Vec<String> {
@@ -2739,7 +2739,7 @@ fn known_integer_beside_a_decimal() -> Vec<Known<Kind>> {
                   table of no row or of nulls alone does not hold, so its schema and its result \
                   disagree (a Polars bug candidate, #292, and #413)";
     let line = |pattern: Pattern, reason: &'static str| {
-        Known::new(Kind::CannotTellPolarsAllows, pattern, reason).saying(MEET_NOT_KNOWN)
+        Known::new(Kind::CannotTellPolarsAllows, pattern, reason).saying(SUPERTYPE_NOT_KNOWN)
     };
     vec![
         line(
@@ -2839,20 +2839,20 @@ fn known_polars_bugs() -> Vec<Known<Kind>> {
         "Enum",
     ];
     vec![
-        plans_a_binary(
+        schema_resolves_a_binary(
             Pattern::new()
                 .is("third column", "Binary")
                 .one_of("first column", three)
                 .one_of("second column", three),
         ),
-        plans_a_binary(
+        schema_resolves_a_binary(
             Pattern::new()
                 .is("fourth column", "Binary")
                 .one_of("first column", ["String", "Int64", "UInt64", "Date"])
                 .one_of("second column", ["String", "Int64", "UInt64", "Date"])
                 .one_of("third column", ["String", "Int64", "UInt64", "Date"]),
         ),
-        plans_a_binary(
+        schema_resolves_a_binary(
             Pattern::new()
                 .is("third column", "Binary")
                 .one_of("fourth column", ["String", "Binary"])

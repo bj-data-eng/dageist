@@ -26,7 +26,7 @@ use super::observe::{
 };
 use super::predict::{Prediction, Refused, Source, Verdict, predict};
 use super::probe::{
-    Part, Settled, cases_of_the_part, expression_through_the_refused_call, is_a_predicate_rule,
+    Part, Settled, cases_of_the_subexpression, expression_through_the_refused_call, is_a_predicate_rule,
     same_reason, settle, settle_apart,
 };
 use super::reduce::candidates;
@@ -78,7 +78,7 @@ const STRICTER_BY_DESIGN: [(&str, &str); 10] = [
 
 /// What the outcome of a case says where a named rule refuses what Polars' streaming engine
 /// runs and its in-memory engine refuses, for what the rule names.
-pub const STRICTER_THAN_ONE_ENGINE: &str = "stricter than one of Polars' engines";
+pub const STRICTER_THAN_THE_STREAMING_ENGINE: &str = "stricter than Polars' streaming engine";
 
 /// What the outcome of a case says where the tables refuse a part that Polars
 /// does not evaluate, and a probe of the part shows the tables right.
@@ -344,11 +344,11 @@ fn refused_in_memory_for_lengths(case: &Case, tables: Tables) -> Option<String> 
 /// engine may both drop the part where it stands, a sort key of one value as it is, so the control
 /// asks of the part alone, not of the step; a part the in-memory engine also runs settles nothing,
 /// nor does a part whose first calls the in-memory engine refuses for the same lengths.
-fn by_engine(case: &Case, refused: &Refused, rule: &str) -> Option<Result<CaseOutcome>> {
+fn by_in_memory_engine(case: &Case, refused: &Refused, rule: &str) -> Option<Result<CaseOutcome>> {
     if strict() || rule != REPLACEMENT_RULE {
         return None;
     }
-    let reason = match cases_of_the_part(case, refused) {
+    let reason = match cases_of_the_subexpression(case, refused) {
         Some(Part {
             part,
             before,
@@ -363,11 +363,11 @@ fn by_engine(case: &Case, refused: &Refused, rule: &str) -> Option<Result<CaseOu
         None => refused_in_memory_for_lengths(case, Tables::default()),
     }
     .or_else(|| refused_in_memory_where_the_data_leave_fewer(case, refused))?;
-    tally(format!("{STRICTER_THAN_ONE_ENGINE}: {rule}"));
+    tally(format!("{STRICTER_THAN_THE_STREAMING_ENGINE}: {rule}"));
     Some(CaseOutcome::expected_rejection(
         Vec::new(),
         one_line(&format!(
-            "{STRICTER_THAN_ONE_ENGINE}: the in-memory engine refuses the part where the streaming engine runs it: {reason}"
+            "{STRICTER_THAN_THE_STREAMING_ENGINE}: the in-memory engine refuses the part where the streaming engine runs it: {reason}"
         )),
     ))
 }
@@ -1077,8 +1077,8 @@ impl CaseTarget for AllowedTarget {
                         if let Some(outcome) = by_design(case, &refused, rule) {
                             return outcome;
                         }
-                        // What one of Polars' engines runs and the other refuses.
-                        if let Some(outcome) = by_engine(case, &refused, rule) {
+                        // What Polars' streaming engine runs and its in-memory engine refuses.
+                        if let Some(outcome) = by_in_memory_engine(case, &refused, rule) {
                             return outcome;
                         }
                         return failure(
@@ -1218,7 +1218,7 @@ mod tests {
     /// for itself.
     fn a_replacement_the_data_leave_fewer_values_of(more_after: bool) -> Case {
         let name =
-            "by-engine-a-replacement-of-one-value-broadcast-by-the-values-a-cast-leaves.case";
+            "by-in-memory-engine-a-replacement-of-one-value-broadcast-by-the-values-a-cast-leaves.case";
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("tests/allowed_fuzz/regressions")
             .join(name);
@@ -1404,7 +1404,7 @@ mod tests {
     /// `f.dt.date()` as a filter: the tables refuse the date part of a `Boolean`,
     /// and Polars refuses the filter, for a predicate that is a `Date`: it never
     /// judged what the tables did.
-    const FILTER_OF_A_DATE_PART_OF_A_BOOLEAN: &str = r#"{"a":"String","b":"Int32","revision":5}
+    const FILTER_OF_DT_DATE_OF_A_BOOLEAN: &str = r#"{"a":"String","b":"Int32","revision":5}
 {"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.filter","arguments":{"predicates":{"list":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["f"]}}},"methods":[{"entry":"Expr.dt.date","arguments":{}}]}}]}}}}]}"#;
 
     /// A running sum of a null: refused by the tables and by Polars for it.
@@ -1413,7 +1413,7 @@ mod tests {
 
     /// A filter of the integer 1: the rule that a predicate be a `Boolean` refuses it, and Polars
     /// does for the same reason.
-    const FILTER_OF_A_NUMBER: &str = r#"{"a":"Date","b":"Int8","revision":5}
+    const FILTER_OF_AN_INTEGER: &str = r#"{"a":"Date","b":"Int8","revision":5}
 {"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.filter","arguments":{"predicates":{"list":[{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"integer":1}}},"methods":[]}}]}}}}]}"#;
 
     /// A join on `k == true.min()`: the rule that a key be elementwise refuses it,
@@ -1427,7 +1427,7 @@ mod tests {
         // filter for its predicate: both refuse, but Polars never judged what the
         // tables did, so the case is no agreement about that refusal.
         for text in [
-            FILTER_OF_A_DATE_PART_OF_A_BOOLEAN,
+            FILTER_OF_DT_DATE_OF_A_BOOLEAN,
             JOIN_KEY_OF_A_COLUMN_THE_OTHER_TABLE_LACKS,
         ] {
             let (outcome, tally) = evaluated_and_tallied(text);
@@ -1566,7 +1566,7 @@ mod tests {
     fn a_refusal_by_both_for_the_same_reason_agrees() {
         // The tables and Polars refuse for the objection and the call that they
         // name, or for the rule's own words, whatever the dtypes and names quoted.
-        for text in [RUNNING_SUM_OF_A_NULL, FILTER_OF_A_NUMBER] {
+        for text in [RUNNING_SUM_OF_A_NULL, FILTER_OF_AN_INTEGER] {
             let (outcome, tally) = evaluated_and_tallied(text);
             assert_eq!(
                 outcome.kind(),
@@ -1827,7 +1827,7 @@ mod tests {
         // the rows, and Polars refuses the index that the rows of a table give it at execution. The
         // case is excused, and no disagreement.
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("tests/allowed_fuzz/regressions/uncovered-a-gather-beyond-the-rows.case");
+            .join("tests/allowed_fuzz/regressions/uncovered-a-gather-index-out-of-bounds.case");
         let text: &'static str = Box::leak(
             std::fs::read_to_string(path)
                 .expect("a kept case")

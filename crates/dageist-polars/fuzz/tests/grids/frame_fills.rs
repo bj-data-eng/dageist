@@ -408,9 +408,9 @@ fn expression_of(operand: &Operand) -> Result<Value, String> {
 }
 
 /// The kind of a dtype word a literal is given: no dtype, or the kind of its class.
-fn kind_of_word(word: Option<&str>) -> &'static str {
+fn dtype_group_of_word(word: Option<&str>) -> &'static str {
     word.map_or("no dtype", |word| {
-        Representative::from_name(word).map_or("a dtype of no class", axes::kind_of_run)
+        Representative::from_name(word).map_or("a dtype of no class", axes::dtype_group_of_run)
     })
 }
 
@@ -431,7 +431,7 @@ fn kind_of_operand(operand: &Operand) -> String {
                 (Written::Boolean(_), _) => "a flag".to_owned(),
                 (Written::Null, _) => "a null".to_owned(),
             };
-            format!("{kind} as {}", kind_of_word(word.as_deref()))
+            format!("{kind} as {}", dtype_group_of_word(word.as_deref()))
         }
     }
 }
@@ -778,7 +778,7 @@ fn keys() -> Vec<(&'static str, Keys)> {
     ];
     for (label, form) in [
         ("the column", Form::Column),
-        ("one value of the column", Form::OneValue),
+        ("one value of the column", Form::Scalar),
         ("the first row of the column", Form::FirstRow),
         ("a literal of its class", Form::Literal),
         ("a typed null of its class", Form::NullWithDtype),
@@ -1399,7 +1399,7 @@ fn every_step_over_a_table_of_no_column_gives_the_rows_python_gives() {
 
 /// The forms of a value that are one value: a literal, one value of a column, a string or a Boolean
 /// literal, and a typed null; a column and the first row of one are not.
-const ONE_VALUE: [&str; 5] = [
+const SCALAR_FORMS: [&str; 5] = [
     " a literal",
     " one value",
     " typed in",
@@ -1480,7 +1480,7 @@ const NO_CLASS_AND_NESTED: [&str; 6] = [
 
 /// Why the walk refuses a shift whose fill has no dtype in common with what it shifts, where Polars'
 /// streaming engine, which is the one it picks, runs it on some counts and tables.
-const NO_DTYPE_IN_COMMON: &str = "Polars' streaming engine, which is the one it picks, does not \
+const NO_SUPERTYPE: &str = "Polars' streaming engine, which is the one it picks, does not \
      refuse a shift whose fill has no dtype in common with what it shifts at schema resolution, \
      and panics at execution where the shift keeps some of the rows and fills the others, and \
      gives a column where the count keeps all the rows or no row, or the table has no row, which \
@@ -1644,17 +1644,17 @@ fn known_by_design() -> Vec<Known<Kind>> {
     let nested_or_unclassified = Pattern::new().contains_one_of("column", NO_CLASS_AND_NESTED);
     known.push(streaming_line(
         &nested_or_unclassified,
-        NO_DTYPE_IN_COMMON,
+        NO_SUPERTYPE,
         "rule shift-fill-meets-the-shifted-dtype",
     ));
     known.push(dtypes_line(
         &nested_or_unclassified,
-        NO_DTYPE_IN_COMMON,
+        NO_SUPERTYPE,
         "rule shift-fill-meets-the-shifted-dtype",
     ));
     known.push(streaming_line(
         &Pattern::new().contains_one_of("value", NO_CLASS),
-        NO_DTYPE_IN_COMMON,
+        NO_SUPERTYPE,
         "rule shift-fill-meets-the-shifted-dtype",
     ));
     known.push(streaming_line(
@@ -1793,7 +1793,7 @@ fn known_values() -> Vec<Known<Kind>> {
     vec![
         Known::new(
             Kind::WalkRefusesOnly,
-            Pattern::new().contains_one_of("value", ONE_VALUE),
+            Pattern::new().contains_one_of("value", SCALAR_FORMS),
             "a literal is one value, which Polars casts to the dtype it fills or broadcasts as it \
              does not a column, and the tables measure the argument as a column of its dtype: a \
              string, a Boolean, a duration, a list, an array or a struct filled into another dtype \

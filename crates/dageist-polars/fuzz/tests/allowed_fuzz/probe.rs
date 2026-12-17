@@ -783,7 +783,7 @@ fn writers_of_a_name_probe(found: &Found, refused: &Refused) -> Option<Probe> {
 }
 
 /// The probe of the part the tables refused, by who refused it.
-fn probe_of_the_part(found: &Found, source: &Source) -> Option<Probe> {
+fn probe_of_the_subexpression(found: &Found, source: &Source) -> Option<Probe> {
     match source {
         Source::Polars => expression_probe(found),
         Source::Rule(rule)
@@ -1029,7 +1029,7 @@ fn refused_anywhere_as(probed: &Case, tables: Tables, refused: &Refused) -> bool
 /// part before the call is refused for the same reason, is not the refused call's.
 pub fn settle(case: &Case, refused: &Refused) -> Option<Settled> {
     let found = find(case, &refused.location)?;
-    let mut probes = vec![probe_of_the_part(&found, &refused.source)];
+    let mut probes = vec![probe_of_the_subexpression(&found, &refused.source)];
     // A count that may not end an expression where a call is given it is met by the call that
     // takes it, beside its other operands, which a probe of the count alone does not hold.
     if matches!(refused.source, Source::Polars) && is_a_count_that_may_not_end(&refused.reason) {
@@ -1093,9 +1093,9 @@ pub fn expression_through_the_refused_call(
 /// asking: the case of the part, and the case of what stands before the refused call in it, which
 /// is `None` where the call is the first call of the expression. `None` where the part has no
 /// probe.
-pub fn cases_of_the_part(case: &Case, refused: &Refused) -> Option<Part> {
+pub fn cases_of_the_subexpression(case: &Case, refused: &Refused) -> Option<Part> {
     let found = find(case, &refused.location)?;
-    let probe = probe_of_the_part(&found, &refused.source)?;
+    let probe = probe_of_the_subexpression(&found, &refused.source)?;
     let run = |part: Expression, filter: bool| {
         let document = document_of(case, &found, part, filter)?;
         Some(Case {
@@ -1138,7 +1138,7 @@ pub fn counts_alone(case: &Case, refused: &Refused) -> Vec<Case> {
     if found.in_the_aggregate || found.on_the_other_table {
         return Vec::new();
     }
-    let mut probes = vec![probe_of_the_part(&found, &refused.source)];
+    let mut probes = vec![probe_of_the_subexpression(&found, &refused.source)];
     if matches!(refused.source, Source::Polars) && is_a_count_that_may_not_end(&refused.reason) {
         probes.push(enclosing_probe(&found));
     }
@@ -2360,7 +2360,7 @@ pub fn settle_given_no_known_dtype(case: &Case, refused: &Refused) -> Option<Set
         return None;
     }
     let found = find(case, &refused.location)?;
-    let probe = probe_of_the_part(&found, &refused.source)?;
+    let probe = probe_of_the_subexpression(&found, &refused.source)?;
     let run = |part: Expression| {
         Some(Case {
             receiver: case.receiver,
@@ -3810,7 +3810,7 @@ mod tests {
         // `when(k.is_nan().dt.replace(year=b, day=g)).then(a)..otherwise(a)`: Polars drops the
         // predicates, and where the last value differs refuses the day it casts, a string that is
         // no integer, before it meets the `Boolean` the tables refused the replacement of.
-        let name = "stricter-a-predicate-that-is-dropped--a-part-of-a-date-refused-first.case";
+        let name = "stricter-a-predicate-that-is-dropped--a-date-component-refused-first.case";
         let case = kept(name);
         let refused = refusal(&case);
         let found = settle_by_values_that_differ(&case, &refused)

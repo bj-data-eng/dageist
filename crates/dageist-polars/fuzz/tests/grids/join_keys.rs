@@ -18,12 +18,12 @@ enum Expected {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-enum PlanKind {
+enum SchemaKind {
     Expected,
     Unexpected,
 }
 
-impl Kind for PlanKind {
+impl Kind for SchemaKind {
     const ALL: &'static [Self] = &[Self::Expected, Self::Unexpected];
 
     fn words(self) -> &'static str {
@@ -43,18 +43,18 @@ impl Kind for PlanKind {
 }
 
 #[derive(Clone)]
-enum PlanOutcome {
+enum SchemaOutcome {
     Expected,
     Unexpected(String),
 }
 
-impl Outcome for PlanOutcome {
-    type Kind = PlanKind;
+impl Outcome for SchemaOutcome {
+    type Kind = SchemaKind;
 
-    fn kind(&self) -> PlanKind {
+    fn kind(&self) -> SchemaKind {
         match self {
-            Self::Expected => PlanKind::Expected,
-            Self::Unexpected(_) => PlanKind::Unexpected,
+            Self::Expected => SchemaKind::Expected,
+            Self::Unexpected(_) => SchemaKind::Unexpected,
         }
     }
 
@@ -85,7 +85,7 @@ impl Join {
         }
     }
 
-    fn judge(&self) -> Judged<PlanOutcome> {
+    fn judge(&self) -> Judged<SchemaOutcome> {
         let case = Case::of_step(
             "LazyFrame.join",
             self.arguments.clone(),
@@ -93,37 +93,37 @@ impl Join {
             Connections::new(),
         );
         let outcome = match case {
-            Ok(case) => self.judge_plan(&case),
-            Err(reason) => PlanOutcome::Unexpected(reason),
+            Ok(case) => self.judge_schema(&case),
+            Err(reason) => SchemaOutcome::Unexpected(reason),
         };
         Judged::new(outcome).decided_by("the schema")
     }
 
-    fn judge_plan(&self, case: &Case) -> PlanOutcome {
+    fn judge_schema(&self, case: &Case) -> SchemaOutcome {
         let tables = |name: &str| (name == "other").then(|| self.right.clone().lazy());
         let step = &case.document.steps()[0];
         let Some(planned) = ask::guarded(step, || {
             ask::plan(step, 0, &case.working, Connected::tables(&tables))
         }) else {
-            return PlanOutcome::Unexpected("Polars cannot plan the join".to_owned());
+            return SchemaOutcome::Unexpected("Polars cannot plan the join".to_owned());
         };
         match (self.expected, planned.schema) {
-            (Expected::Allows, Ok(_)) | (Expected::Refuses, Err(_)) => PlanOutcome::Expected,
+            (Expected::Allows, Ok(_)) | (Expected::Refuses, Err(_)) => SchemaOutcome::Expected,
             (Expected::RepeatedNames, Err(refused))
                 if refused.reason.contains("repeated key names") =>
             {
-                PlanOutcome::Expected
+                SchemaOutcome::Expected
             }
             (Expected::RefusesForAnotherReason, Err(refused))
                 if !refused.reason.contains("elementwise") =>
             {
-                PlanOutcome::Expected
+                SchemaOutcome::Expected
             }
-            (expected, Err(refused)) => PlanOutcome::Unexpected(format!(
+            (expected, Err(refused)) => SchemaOutcome::Unexpected(format!(
                 "expected {expected:?}, but Polars refused the plan: {}",
                 refused.reason
             )),
-            (expected, Ok(_)) => PlanOutcome::Unexpected(format!(
+            (expected, Ok(_)) => SchemaOutcome::Unexpected(format!(
                 "expected {expected:?}, but Polars allowed the plan"
             )),
         }

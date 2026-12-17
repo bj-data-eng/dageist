@@ -130,11 +130,11 @@ pub fn takes_only_nested(entry: &Entry) -> bool {
             .all(|dtypes| matches!(dtypes, Dtypes::List | Dtypes::Array))
 }
 
-/// The dtype group of a class a quick run keeps one of: [`kind_of_class`], with each temporal class
+/// The dtype group of a class a quick run keeps one of: [`dtype_group_of_class`], with each temporal class
 /// a group of its own, since a `Date`, a `Time`, a naive `Datetime`, a time-zone-aware `Datetime`
 /// and a `Duration` are not one family to Polars.
 #[must_use]
-pub fn kind_of_run(class: Representative) -> &'static str {
+pub fn dtype_group_of_run(class: Representative) -> &'static str {
     use Representative as R;
     match class {
         R::Date => "date",
@@ -142,14 +142,14 @@ pub fn kind_of_run(class: Representative) -> &'static str {
         R::Datetime => "moment",
         R::DatetimeZoned => "moment in a time zone",
         R::Duration => "length of time",
-        other => kind_of_class(other),
+        other => dtype_group_of_class(other),
     }
 }
 
 /// The dtype group of a class: signed and unsigned integers, floats, Booleans, strings, temporal
 /// dtypes and the rest, `Date`, `Time` and `Duration` among the temporal dtypes.
 #[must_use]
-pub fn kind_of_class(class: Representative) -> &'static str {
+pub fn dtype_group_of_class(class: Representative) -> &'static str {
     use Representative as R;
     match class {
         R::Int8 | R::Int16 | R::Int32 | R::Int64 | R::Int128 => "signed whole number",
@@ -556,7 +556,7 @@ pub enum Does {
 
 /// Whether `class` is a signed integer or a float, which a call that keeps the class it follows can
 /// follow in turn.
-const fn is_a_signed_number(class: Representative) -> bool {
+const fn is_signed_numeric(class: Representative) -> bool {
     matches!(
         class,
         Representative::Int8
@@ -599,7 +599,7 @@ pub fn does(entry: &'static Entry, classes: &[Representative]) -> Result<Does, S
                 seen.push((
                     given == Some(*class),
                     allowance.result_length() == ResultLength::Scalar,
-                    given.is_some_and(is_a_signed_number),
+                    given.is_some_and(is_signed_numeric),
                 ));
             }
             allowed::Verdict::Refused(_) => {

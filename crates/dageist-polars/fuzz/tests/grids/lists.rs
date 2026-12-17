@@ -507,7 +507,7 @@ fn reported_schema_differs(rows: &DataFrame, schema: &EditorSchema) -> bool {
 enum Receiver {
     #[default]
     Column,
-    OneValue,
+    Scalar,
     Count,
     /// The first row of the column, which a table with no rows gives no value for and which is no
     /// null where the table has rows.
@@ -515,12 +515,12 @@ enum Receiver {
 }
 
 impl Receiver {
-    const ALL: [Self; 3] = [Self::Column, Self::OneValue, Self::Count];
+    const ALL: [Self; 3] = [Self::Column, Self::Scalar, Self::Count];
 
     fn methods(self) -> Vec<Value> {
         match self {
             Self::Column => Vec::new(),
-            Self::OneValue => vec![call("Expr.first", json!({}))],
+            Self::Scalar => vec![call("Expr.first", json!({}))],
             Self::Count => vec![call("Expr.head", json!({ "n": integer_literal(2) }))],
             Self::FirstRow => vec![call("Expr.head", json!({ "n": integer_literal(1) }))],
         }
@@ -1122,7 +1122,7 @@ fn compare_namespace(case: &Case, said: &Found) -> Verdict {
         let at_most = match case.receiver {
             Receiver::Count => Some(2),
             Receiver::FirstRow => Some(1),
-            Receiver::Column | Receiver::OneValue => None,
+            Receiver::Column | Receiver::Scalar => None,
         };
         // A height past the first rows is no count of them, and disagrees as a shape.
         let polars_shape = said.polars_values.map(|height| match (height, at_most) {
@@ -1222,7 +1222,7 @@ fn known_outside_select() -> Vec<Known<Kind>> {
         vec![
         Known::new(
             Kind::WalkRefusesOnly,
-            Pattern::new().is("context", "Sort").is("receiver", "OneValue"),
+            Pattern::new().is("context", "Sort").is("receiver", "Scalar"),
             "Polars drops a scalar sort key without evaluating it, and the walk checks the key",
         )
         .saying_one_of(&[
@@ -1239,7 +1239,7 @@ fn known_outside_select() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("context", "JoinKey")
                 .is("column", column_of(Representative::List(Inner::String)))
-                .one_of("receiver", ["Column", "OneValue"])
+                .one_of("receiver", ["Column", "Scalar"])
                 .one_of("method", EXTREMES),
             "the sampled numeric strings cast to the join key's integer dtype; the duration string \
              used to measure the table does not",
@@ -1250,7 +1250,7 @@ fn known_outside_select() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("context", "ShiftFill")
                 .is("column", column_of(Representative::List(Inner::Null)))
-                .is("receiver", "OneValue")
+                .is("receiver", "Scalar")
                 .one_of("method", EXTREMES.into_iter().chain(["list.sum {}"])),
             "the sampled scalar fill is already null, while the integer stand-in for a Null value \
              used to measure the table cannot cast to Null",
@@ -1304,7 +1304,7 @@ fn known_outside_select() -> Vec<Known<Kind>> {
                 Pattern::new()
                     .one_of("context", contexts)
                     .is("column", column_of(class))
-                    .one_of("receiver", ["Column", "OneValue"])
+                    .one_of("receiver", ["Column", "Scalar"])
                     .contains_one_of("method", methods),
                 "the aggregate's schema dtype differs from its row dtype; the enclosing step \
                  hides the difference, and the walk keeps the table's refusal",
@@ -1775,7 +1775,7 @@ enum Given {
     /// A column of the table.
     Column,
     /// One value of a column.
-    OneValue,
+    Scalar,
     /// A count of the values of a column: the first two.
     Count,
     /// A column of structs, which is no index.
@@ -1796,7 +1796,7 @@ impl Given {
             Self::Literal => "a literal".to_owned(),
             Self::OfTheElement => "typed as the element".to_owned(),
             Self::Column => "a column".to_owned(),
-            Self::OneValue => "one value of a column".to_owned(),
+            Self::Scalar => "one value of a column".to_owned(),
             Self::Count => "a count of a column".to_owned(),
             Self::Struct => "a column of structs".to_owned(),
             Self::Calculation(operator) => format!("a calculation, {operator}"),
@@ -1832,7 +1832,7 @@ const PLAIN_GIVINGS: [Given; 5] = [
     Given::Omitted,
     Given::OfTheElement,
     Given::Column,
-    Given::OneValue,
+    Given::Scalar,
     Given::Count,
 ];
 
@@ -1960,7 +1960,7 @@ fn argument_of(point: &ValuePoint, need: Need) -> Result<Option<Value>, String> 
             Some(literal.expression())
         }
         Given::Column => Some(field(&source_of(need, held)?)),
-        Given::OneValue => Some(expression_from(
+        Given::Scalar => Some(expression_from(
             col_call(&source_of(need, held)?),
             vec![call("Expr.first", json!({}))],
         )),
@@ -2238,7 +2238,7 @@ fn known_values() -> Vec<Known<Kind>> {
                 Kind::PolarsRefusesOnly,
                 Pattern::new()
                     .contains_one_of("call", ["as_array true"])
-                    .is("receiver", "OneValue"),
+                    .is("receiver", "Scalar"),
                 "on a table with no rows the first value of the column is a null array, which a \
                  slice as an array makes the array of with a panic, as it does for a row that is \
                  null: the data decide it, as Python Polars 2.2.0 gives it too",
@@ -2250,7 +2250,7 @@ fn known_values() -> Vec<Known<Kind>> {
                 Kind::PolarsRefusesOnly,
                 Pattern::new()
                     .is("context", "PivotAggregate")
-                    .is("receiver", "OneValue")
+                    .is("receiver", "Scalar")
                     .contains_one_of("call", ["as_array true"]),
                 "the first value of the group a pivot's aggregate slices as an array is the null \
                  array of the sample's second row, which Polars makes the array of with a panic: \
@@ -2260,7 +2260,7 @@ fn known_values() -> Vec<Known<Kind>> {
         ),
         shared(Known::new(
             Kind::WalkRefusesOnly,
-            Pattern::new().is("context", "Sort").is("receiver", "OneValue"),
+            Pattern::new().is("context", "Sort").is("receiver", "Scalar"),
             "Polars drops a scalar sort key without evaluating it, and the walk checks the key",
         )),
         shared(
@@ -2337,7 +2337,7 @@ fn known_values() -> Vec<Known<Kind>> {
                 Kind::PolarsRefusesOnly,
                 Pattern::new()
                     .is("context", "PivotAggregate")
-                    .is("receiver", "OneValue")
+                    .is("receiver", "Scalar")
                     .contains_one_of("call", ["diff(n)"]),
                 "the diff of a null list in a pivot's aggregate is typed as a list of Null by the \
                  rows where the schema says the inner dtype",
@@ -2437,7 +2437,7 @@ fn known_values() -> Vec<Known<Kind>> {
                 Kind::PolarsRefusesOnly,
                 Pattern::new()
                     .one_of("context", ["Window", "WindowThatJoins"])
-                    .is("receiver", "OneValue")
+                    .is("receiver", "Scalar")
                     .contains_one_of(
                         "call",
                         ["arr.head(n)", "arr.tail(n)", "arr.slice(offset)", "arr.slice(length)"],
@@ -2590,7 +2590,7 @@ fn thinned_values() -> Choices<Written> {
 fn thinned_words() -> Choices<Option<String>> {
     let seen = std::cell::RefCell::new(std::collections::BTreeSet::<&'static str>::new());
     literals::dtype_words_of_run().keep_unless(|label, _| {
-        let kind = Representative::from_name(label).map_or("none", axes::kind_of_class);
+        let kind = Representative::from_name(label).map_or("none", axes::dtype_group_of_class);
         (!seen.borrow_mut().insert(kind)).then(|| {
             format!(
                 "{THINNED_FOR_COST}: the first dtype of each kind of class stands for the others"
@@ -2618,7 +2618,7 @@ fn calls_of_run(calls: Choices<ValueCall>) -> Choices<ValueCall> {
 /// The integers a parameter of a typed number is given, at the run's [`Scale`]: a quick run keeps
 /// the default and of the edges one number of each sign and of each smallest integer class that
 /// holds it, the first of each.
-fn numbers_of_run() -> Choices<Option<Written>> {
+fn integers_of_run() -> Choices<Option<Written>> {
     let numbers = literals::edge_integers();
     Choices::of(
         "value",
@@ -2733,13 +2733,13 @@ fn each_number_a_list_method_takes_is_what_polars_says() {
     );
     known.extend(known_values());
     value_grid(
-        "list-and-array-numbers",
+        "list-and-array-integers",
         &Context::ALL,
         sampled_columns(),
         &Receiver::ALL,
         calls,
     )
-    .axis(numbers_of_run(), |point, value| {
+    .axis(integers_of_run(), |point, value| {
         point.literal.value.clone_from(value);
     })
     .judge(judge_value)
@@ -2853,9 +2853,9 @@ fn few_arrays() -> Choices<Held> {
 /// first row is the receiver executed on both tables: the walk's width and dtype are held to the
 /// rows there. The schema holds the width on every receiver; a rule that sees only the rows, as
 /// `array-cut-keeps-its-dtype` does, is held on a slice of one value or more only on the first row.
-const CUT_RECEIVERS: [Receiver; 3] = [Receiver::Column, Receiver::OneValue, Receiver::FirstRow];
+const SLICE_RECEIVERS: [Receiver; 3] = [Receiver::Column, Receiver::Scalar, Receiver::FirstRow];
 
-fn the_cuts() -> Choices<ValueCall> {
+fn the_slices() -> Choices<ValueCall> {
     calls_among(|label| label.contains("as_array true"))
 }
 
@@ -2863,7 +2863,7 @@ fn the_get_indices() -> Choices<ValueCall> {
     calls_among(|label| label.starts_with("Expr.arr.get(index)"))
 }
 
-fn known_cuts() -> Vec<Known<Kind>> {
+fn known_slices() -> Vec<Known<Kind>> {
     let mut known = shared_among(known_literals());
     known.extend(known_values());
     known
@@ -2872,45 +2872,45 @@ fn known_cuts() -> Vec<Known<Kind>> {
 #[test]
 fn an_array_sliced_as_an_array_by_an_integer_literal_is_what_polars_says() {
     literal_grid(
-        "list-and-array-cuts-by-numbers",
+        "list-and-array-slices-by-integers",
         &[Context::Select],
         array_columns(),
-        &CUT_RECEIVERS,
-        the_cuts(),
+        &SLICE_RECEIVERS,
+        the_slices(),
         thinned_values(),
         thinned_words(),
     )
     .judge(judge_value)
-    .assert_agree(&known_cuts(), 72_864);
+    .assert_agree(&known_slices(), 72_864);
 }
 
 #[test]
 fn an_array_sliced_as_an_array_by_every_integer_literal_is_what_polars_says() {
     literal_grid(
-        "list-and-array-cuts-by-every-number",
+        "list-and-array-slices-by-every-integer",
         &[Context::Select],
         few_arrays(),
-        &CUT_RECEIVERS,
-        the_cuts(),
+        &SLICE_RECEIVERS,
+        the_slices(),
         literals::values_of_run(8),
         literals::dtype_words_of_run(),
     )
     .judge(judge_value)
-    .assert_agree(&known_cuts(), 80_784);
+    .assert_agree(&known_slices(), 80_784);
 }
 
 #[test]
 fn an_array_sliced_as_an_array_by_a_column_or_a_calculation_is_what_polars_says() {
-    let mut known = known_cuts();
+    let mut known = known_slices();
     known.push(known_calculations());
     given_grid(
         "list-and-array-slices-by-expressions",
         &[Context::Select],
         array_columns(),
-        &CUT_RECEIVERS,
-        the_cuts(),
+        &SLICE_RECEIVERS,
+        the_slices(),
         givings(
-            [Given::Column, Given::OneValue, Given::Count]
+            [Given::Column, Given::Scalar, Given::Count]
                 .into_iter()
                 .chain(CALCULATIONS.map(Given::Calculation))
                 .chain(CASTS.map(Given::Cast))
@@ -2927,13 +2927,13 @@ fn the_index_get_reads_of_an_array_is_within_its_width_as_polars_says() {
         "array-get-indices-in-the-width",
         &[Context::Select],
         array_columns(),
-        &CUT_RECEIVERS,
+        &SLICE_RECEIVERS,
         the_get_indices(),
         thinned_values(),
         thinned_words(),
     )
     .judge(judge_value)
-    .assert_agree(&known_cuts(), 54_648);
+    .assert_agree(&known_slices(), 54_648);
 }
 
 #[test]
@@ -2942,13 +2942,13 @@ fn every_index_get_reads_of_an_array_is_within_its_width_as_polars_says() {
         "array-get-indices-of-every-integer",
         &[Context::Select],
         few_arrays(),
-        &CUT_RECEIVERS,
+        &SLICE_RECEIVERS,
         the_get_indices(),
         literals::values_of_run(8),
         literals::dtype_words_of_run(),
     )
     .judge(judge_value)
-    .assert_agree(&known_cuts(), 60_588);
+    .assert_agree(&known_slices(), 60_588);
 }
 
 #[test]

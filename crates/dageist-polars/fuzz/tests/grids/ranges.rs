@@ -442,7 +442,7 @@ fn lit(arguments: Value) -> Value {
 }
 
 /// The parts of a `Date` and a `Time` that a string such as `2024-01-31 05:30:15.000250` has.
-fn parts_of(text: &str) -> Vec<(&'static str, i64)> {
+fn components_of(text: &str) -> Vec<(&'static str, i64)> {
     let (day, clock) = text.split_once(' ').unwrap_or((text, ""));
     let mut parts = Vec::new();
     let mut numbers = day
@@ -472,7 +472,7 @@ fn parts_of(text: &str) -> Vec<(&'static str, i64)> {
 
 /// A call that makes a `Datetime` or a `Time` of the parts of `text`, each part an integer literal.
 fn made_of(id: &str, text: &str, only: &[&str]) -> Value {
-    let arguments: Vec<(&str, Value)> = parts_of(text)
+    let arguments: Vec<(&str, Value)> = components_of(text)
         .into_iter()
         .filter(|(name, _)| only.contains(name))
         .map(|(name, number)| (name, integer_literal(number)))
@@ -1937,7 +1937,7 @@ fn methods_a_slice_is_folded_into() -> Vec<(&'static str, Vec<Value>)> {
     ]
 }
 
-fn below_nothing_cuts() -> Vec<(&'static str, Value)> {
+fn negative_slices() -> Vec<(&'static str, Value)> {
     vec![
         (
             "head",
@@ -1961,7 +1961,7 @@ fn below_nothing_cuts() -> Vec<(&'static str, Value)> {
     ]
 }
 
-fn ranges_to_cut() -> Vec<(&'static str, Value)> {
+fn ranges_to_slice() -> Vec<(&'static str, Value)> {
     vec![
         (
             "int_range",
@@ -1993,13 +1993,13 @@ fn slice_grid(
     cells: usize,
 ) {
     Grid::<(Value, Vec<Value>, Value)>::new(name)
-        .axis(Choices::of("range", ranges_to_cut()), |point, start| {
+        .axis(Choices::of("range", ranges_to_slice()), |point, start| {
             point.0.clone_from(start)
         })
         .axis(Choices::of("chain", firsts), |point, methods| {
             point.1.clone_from(methods)
         })
-        .axis(Choices::of("cut", below_nothing_cuts()), |point, cut| {
+        .axis(Choices::of("cut", negative_slices()), |point, cut| {
             point.2.clone_from(cut)
         })
         .judge(|(start, methods, cut)| {

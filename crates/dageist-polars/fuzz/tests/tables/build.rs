@@ -237,12 +237,12 @@ pub(super) fn string_list(strings: &[&str]) -> Result<Expr, BuildError> {
 /// The integer 1 as a literal of `dtype`, which Polars refuses to make of a dtype it cannot cast a
 /// number to.
 pub(super) fn one_of(dtype: &DataType) -> Result<Expr, BuildError> {
-    number_of(1, dtype)
+    integer_of(1, dtype)
 }
 
 /// The integer `number` as a literal of `dtype`, which Polars refuses to make of a dtype it cannot
 /// cast a number to.
-pub(super) fn number_of(number: i64, dtype: &DataType) -> Result<Expr, BuildError> {
+pub(super) fn integer_of(number: i64, dtype: &DataType) -> Result<Expr, BuildError> {
     function(
         "polars.lit",
         vec![

@@ -57,7 +57,7 @@ pub fn step_contexts(name: &'static str) -> Choices<Context> {
 
 /// The column of the world a host built around a nested context reads: a Boolean column where the
 /// position of the step takes a predicate, and an integer column elsewhere.
-const fn host_column(outer: Outer) -> &'static str {
+const fn enclosing_column(outer: Outer) -> &'static str {
     match outer {
         Outer::Filter | Outer::Having => "f",
         _ => "n",
@@ -75,7 +75,7 @@ fn other_branch(outer: Outer) -> Value {
 
 /// The expression that holds `expression` at the nested context `nested`.
 fn host(nested: Nested, outer: Outer, expression: Value) -> Value {
-    let hosted = host_column(outer);
+    let hosted = enclosing_column(outer);
     match nested {
         Nested::PartitionBy => column_then(
             hosted,

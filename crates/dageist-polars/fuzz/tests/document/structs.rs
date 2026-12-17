@@ -1398,7 +1398,7 @@ fn arithmetic_given_a_struct_to_meet_is_not_said_by_the_walk() {
 // ---------------------------------------------------------------------------
 // A numeric literal without an explicit dtype in a struct that is a join's key
 
-fn struct_of_a_number(with_dtype: bool) -> Value {
+fn struct_of_an_integer(with_dtype: bool) -> Value {
     let literal = if with_dtype {
         call(
             "polars.lit",
@@ -1428,8 +1428,8 @@ fn a_struct_of_a_literal_without_dtype_as_a_key_is_not_said_by_the_walk_where_po
             "LazyFrame.join",
             json!({
                 "other": { "table": "other" },
-                "left_on": many(vec![struct_of_a_number(left)]),
-                "right_on": many(vec![struct_of_a_number(right)]),
+                "left_on": many(vec![struct_of_an_integer(left)]),
+                "right_on": many(vec![struct_of_an_integer(right)]),
             }),
         )
     };

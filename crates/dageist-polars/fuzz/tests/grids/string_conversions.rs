@@ -979,7 +979,7 @@ fn dtype_words(name: &'static str) -> Choices<String> {
             if label.starts_with("Datetime") || label == "Date" || label == "Time" {
                 label.to_owned()
             } else {
-                dageist_polars_fuzz::axes::kind_of_run(
+                dageist_polars_fuzz::axes::dtype_group_of_run(
                     dageist_catalog::allowed::Representative::from_name(label)
                         .unwrap_or(dageist_catalog::allowed::Representative::Null),
                 )

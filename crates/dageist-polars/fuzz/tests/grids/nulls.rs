@@ -28,7 +28,7 @@ struct Point {
 
 fn integer_columns() -> Choices<Column> {
     World::get().classes("column").keep_unless(|_, column| {
-        let kind = axes::kind_of_class(column.class.expect("a class"));
+        let kind = axes::dtype_group_of_class(column.class.expect("a class"));
         (!kind.ends_with("whole number")).then(|| "no integer class".to_owned())
     })
 }
@@ -249,7 +249,7 @@ fn original_literals() -> Choices<Literal> {
         "340282366920938463463374607431768211455",
     ];
     let dtypes = literals::dtype_words().keep_unless(|label, word| {
-        let kind = Representative::from_name(label).map(axes::kind_of_class);
+        let kind = Representative::from_name(label).map(axes::dtype_group_of_class);
         (word.is_some()
             && !matches!(
                 kind,

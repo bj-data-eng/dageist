@@ -509,13 +509,13 @@ pub fn dtype_words_of_run() -> Choices<Option<String>> {
 }
 
 /// The dtype words of `words` at the run's [`Scale`]: a quick run keeps `none` and one of each
-/// dtype group, as [`kind_of_run`](crate::axes::kind_of_run) says.
+/// dtype group, as [`dtype_group_of_run`](crate::axes::dtype_group_of_run) says.
 #[must_use]
 pub fn words_of_run(words: Choices<Option<String>>) -> Choices<Option<String>> {
     words.one_of_each(
         Scale::of_run(),
         "kind of class, each class of moment its own",
-        |label, _| Representative::from_name(label).map_or("none", crate::axes::kind_of_run),
+        |label, _| Representative::from_name(label).map_or("none", crate::axes::dtype_group_of_run),
     )
 }
 

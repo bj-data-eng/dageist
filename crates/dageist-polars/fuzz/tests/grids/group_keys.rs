@@ -35,8 +35,8 @@ use serde_json::{Value, json};
 use super::panic_support::{Cell, Kind, Verdict, items, polars_of, ran, sort, tables, with_worker};
 use super::support;
 
-const RUNNING_SUM_OVER_LITERAL: &str = "the running sum of a literal over a literal";
-const RUNNING_SUM_CALLS: [&str; 8] = [
+const CUM_SUM_OVER_LITERAL: &str = "the running sum of a literal over a literal";
+const CUM_SUM_CALLS: [&str; 8] = [
     "polars.date_range",
     "polars.datetime_range",
     "polars.int_range",
@@ -612,7 +612,7 @@ fn shapes() -> Vec<Shape> {
         }),
     );
     add(
-        RUNNING_SUM_OVER_LITERAL,
+        CUM_SUM_OVER_LITERAL,
         Box::new(move |_| {
             over(
                 &with_method(&one(), "Expr.cum_sum", json!({})),
@@ -972,7 +972,7 @@ fn judged_cell(point: &Point) -> Judged<Verdict> {
 /// Polars did not write.
 fn known_values_polars_does_not_write() -> [Known<Kind>; 2] {
     [
-        (RUNNING_SUM_OVER_LITERAL, RUNNING_SUM_CALLS.as_slice()),
+        (CUM_SUM_OVER_LITERAL, CUM_SUM_CALLS.as_slice()),
         (
             "the sum of the call over a literal",
             ["polars.int_range", "polars.linear_space", "polars.repeat"].as_slice(),
@@ -1048,8 +1048,8 @@ fn known() -> Vec<Known<Kind>> {
         Known::new(
             Kind::Differs,
             Pattern::new()
-                .is("keys", RUNNING_SUM_OVER_LITERAL)
-                .one_of("call", RUNNING_SUM_CALLS)
+                .is("keys", CUM_SUM_OVER_LITERAL)
+                .one_of("call", CUM_SUM_CALLS)
                 .one_of("finish", ["len", "an aggregate of a literal", "no aggregate"])
                 .is("table", "3 rows"),
             "the Polars window reads key values it did not write, bytes of memory that differ from one \

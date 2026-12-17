@@ -14,14 +14,14 @@ const BYPASS: &str = "POLARS_IGNORE_TIMEZONE_PARSE_ERROR";
 
 #[derive(Debug, PartialEq, Eq)]
 enum Answer {
-    NoZone,
+    Naive,
     Name { written: String, unchecked: bool },
     Refused { reason: String, diagnostic: String },
 }
 
 fn polars_answer(text: &str) -> Answer {
     match TimeZone::opt_try_new(Some(PlSmallStr::from(text))) {
-        Ok(None) => Answer::NoZone,
+        Ok(None) => Answer::Naive,
         Ok(Some(zone)) => {
             let written = zone.to_string();
             // Polars keeps the original spelling on bypass. Validate the
@@ -43,7 +43,7 @@ fn polars_answer(text: &str) -> Answer {
 
 fn resolved_answer(text: &str, policy: TimeZonePolicy) -> Answer {
     match resolve_time_zone(text, policy) {
-        Ok(None) => Answer::NoZone,
+        Ok(None) => Answer::Naive,
         Ok(Some(zone)) => Answer::Name {
             written: zone.as_str().to_owned(),
             unchecked: zone.is_unchecked(),
@@ -107,7 +107,7 @@ fn judge(text: &str, policy: TimeZonePolicy) -> Judged<Verdict> {
         Verdict {
             kind: match polars {
                 Answer::Refused { .. } => VerdictKind::Refuses,
-                Answer::NoZone | Answer::Name { .. } => VerdictKind::Allows,
+                Answer::Naive | Answer::Name { .. } => VerdictKind::Allows,
             },
             difference: String::new(),
         }

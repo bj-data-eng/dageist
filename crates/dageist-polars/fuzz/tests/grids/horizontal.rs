@@ -74,7 +74,7 @@ use super::value_methods::{Operand, operand_forms, operands};
 
 /// The functions a call of no expression is written for: Python takes all their expressions as
 /// `*exprs`.
-const FUNCTIONS_OF_NONE: [&str; 7] = [
+const FUNCTIONS_OF_NO_EXPRESSIONS: [&str; 7] = [
     "polars.all_horizontal",
     "polars.any_horizontal",
     "polars.min_horizontal",
@@ -391,7 +391,7 @@ fn own_receivers() -> Choices<Column> {
 /// and the greatest of an integer, a float, a string, a Boolean, a date, a datetime and a duration,
 /// the supertype of what Polars cannot find one for, a null, a decimal, a list, an array and a
 /// struct.
-const OF_EACH_KIND: [&str; 12] = [
+const OF_EACH_DTYPE: [&str; 12] = [
     "Int8",
     "UInt64",
     "Float64",
@@ -407,9 +407,9 @@ const OF_EACH_KIND: [&str; 12] = [
 ];
 
 /// The columns that three expressions and more are crossed with.
-fn of_each_kind(name: &'static str) -> Choices<Column> {
+fn of_each_dtype(name: &'static str) -> Choices<Column> {
     World::get().classes(name).keep_unless(|label, _| {
-        (!OF_EACH_KIND.contains(&label)).then(|| {
+        (!OF_EACH_DTYPE.contains(&label)).then(|| {
             "three expressions are crossed with a class of each kind: the grid of the pairs crosses \
              every class beside every class"
                 .to_owned()
@@ -418,9 +418,9 @@ fn of_each_kind(name: &'static str) -> Choices<Column> {
 }
 
 /// The grid of a call of no expression.
-fn none_grid() -> Verdicts<Outcome> {
+fn no_expressions_grid() -> Verdicts<Outcome> {
     let question = question();
-    Grid::<Point>::new("horizontal-none")
+    Grid::<Point>::new("horizontal-no-expressions")
         .axis(
             ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
             |point, expression_context| {
@@ -772,13 +772,13 @@ fn threes_grid() -> Verdicts<Outcome> {
         .axis(every_function("function"), |point, which| {
             point.call(*which)
         })
-        .axis(of_each_kind("first"), |point, column| {
+        .axis(of_each_dtype("first"), |point, column| {
             point.give(0, Operand::Column(column.clone(), Form::Column));
         })
-        .axis(of_each_kind("second"), |point, column| {
+        .axis(of_each_dtype("second"), |point, column| {
             point.give(1, Operand::Column(column.clone(), Form::Column));
         })
-        .axis(of_each_kind("third"), |point, column| {
+        .axis(of_each_dtype("third"), |point, column| {
             point.give(2, Operand::Column(column.clone(), Form::Column));
         })
         .judge(|point| judged(point, &question))
@@ -1129,7 +1129,7 @@ fn known() -> Vec<Known<Kind>> {
             .saying("the schema says Float"),
             Known::new(
                 Kind::BuildRefusesOnly,
-                Pattern::new().one_of("function", FUNCTIONS_OF_NONE),
+                Pattern::new().one_of("function", FUNCTIONS_OF_NO_EXPRESSIONS),
                 "a call of no expression: the parameter `exprs` is needed, which the catalogue \
                  marks and refuses the call when it builds the step, as Polars refuses it (a \
                  compute error, \"cannot return empty fold because the number of output rows is \
@@ -1145,7 +1145,7 @@ fn known() -> Vec<Known<Kind>> {
 
 #[test]
 fn a_call_of_no_expression_is_what_polars_says() {
-    none_grid().assert_agree(&known(), 0);
+    no_expressions_grid().assert_agree(&known(), 0);
 }
 
 #[test]

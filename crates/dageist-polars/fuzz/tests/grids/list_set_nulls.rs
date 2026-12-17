@@ -152,10 +152,10 @@ enum Given {
     /// The first of a column of lists, divided by one with `truncdiv`.
     TruncDivided,
     /// The first of a column of lists, its difference by 0.
-    DifferenceByNothing,
+    DiffByZero,
     /// The first of a column of lists, its `list.head` of a count that `is_empty` of a typed null
     /// makes.
-    CutByAnEmptiness,
+    ListHeadByIsEmpty,
     /// A typed null imploded and added to the first of a column of numbers, cast to the lists.
     ImplodedNullAdded,
     /// A column of lists, the control that is no null.
@@ -201,11 +201,11 @@ impl Given {
             ),
             (
                 "the first of a column of lists, diff by 0".to_owned(),
-                Self::DifferenceByNothing,
+                Self::DiffByZero,
             ),
             (
                 "the first of a column of lists, list.head by is_empty of a typed null".to_owned(),
-                Self::CutByAnEmptiness,
+                Self::ListHeadByIsEmpty,
             ),
             (
                 "an imploded typed null added to the first of a column".to_owned(),
@@ -270,7 +270,7 @@ enum Where {
     /// A group by that has no key.
     GroupWithNoKey,
     /// A window over a key that is one value, a literal.
-    WindowOverOneValue,
+    WindowOverAScalar,
 }
 
 /// One cell of the grid.
@@ -319,7 +319,7 @@ fn first_of_the_lists(pivot: bool) -> Value {
 }
 
 /// The first of a column of numbers, which a pivot's aggregate reads as the lengths of its lists.
-fn first_of_the_numbers(pivot: bool) -> Value {
+fn first_of_the_integers(pivot: bool) -> Value {
     let (root, mut methods) = if pivot {
         (
             expression_from(call("polars.element", json!({})), Vec::new()),
@@ -369,11 +369,11 @@ fn side_of(given: Given, pivot: bool) -> Value {
             first_of_the_lists(pivot),
             [call("Expr.truncdiv", json!({ "other": int64_one() }))],
         ),
-        Given::DifferenceByNothing => then(
+        Given::DiffByZero => then(
             first_of_the_lists(pivot),
             [call("Expr.diff", json!({ "n": integer_literal(0) }))],
         ),
-        Given::CutByAnEmptiness => then(
+        Given::ListHeadByIsEmpty => then(
             first_of_the_lists(pivot),
             [call(
                 "Expr.list.head",
@@ -387,7 +387,7 @@ fn side_of(given: Given, pivot: bool) -> Value {
             null_with_dtype(),
             [
                 call("Expr.implode", json!({})),
-                call("Expr.add", json!({ "other": first_of_the_numbers(pivot) })),
+                call("Expr.add", json!({ "other": first_of_the_integers(pivot) })),
                 call("Expr.cast", json!({ "dtype": doc::dtype(LIST_OF_INT64) })),
             ],
         ),
@@ -500,7 +500,7 @@ fn case_of(point: &Point) -> Result<Case, String> {
             working,
             Connections::new(),
         ),
-        Where::WindowOverOneValue => Case::of_step(
+        Where::WindowOverAScalar => Case::of_step(
             "LazyFrame.select",
             json!({ "exprs": many(vec![then(
                 held,
@@ -547,7 +547,7 @@ fn contexts_of_the_cell() -> Choices<Where> {
             [
                 ("with_columns", Where::WithColumns),
                 ("group by with no key", Where::GroupWithNoKey),
-                ("window over one value", Where::WindowOverOneValue),
+                ("window over one value", Where::WindowOverAScalar),
             ],
         ))
 }
@@ -580,7 +580,7 @@ fn set_nulls_grid() -> Verdicts<Outcome> {
 
 /// The labels of the nulls the grid crosses that are one value: a literal with no dtype, one typed
 /// and one cast, and the conditions whose predicate is a literal or an aggregate.
-fn one_value_nulls() -> Vec<String> {
+fn scalar_nulls() -> Vec<String> {
     Given::all()
         .into_iter()
         .filter(|(_, given)| {
@@ -598,8 +598,8 @@ fn one_value_nulls() -> Vec<String> {
 
 /// What the grid leaves to a `Known` line.
 fn known() -> Vec<Known<Kind>> {
-    let mut one_value = one_value_nulls();
-    one_value.push("the first of a column of lists, diff by 0".to_owned());
+    let mut scalar = scalar_nulls();
+    scalar.push("the first of a column of lists, diff by 0".to_owned());
     let at_then: Vec<String> = Given::all()
         .into_iter()
         .filter(|(_, given)| matches!(given, Given::Condition(_, false)))
@@ -610,7 +610,7 @@ fn known() -> Vec<Known<Kind>> {
         // beside a null of one value and beside the values that make a validity of the wrong length.
         Known::new(
             Kind::PolarsPanicked,
-            Pattern::new().one_of("null", one_value),
+            Pattern::new().one_of("null", scalar),
             "Polars means to accept a set beside a null or a value that is no list of its rows, \
              and its kernel reads the validity of the one value beside the validity of the lists \
              of many rows or groups and panics, in the contexts and after the calls its engines \

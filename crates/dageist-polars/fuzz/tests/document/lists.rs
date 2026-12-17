@@ -659,7 +659,7 @@ fn arrays_of_other_widths_are_not_met_as_arrays_and_those_of_one_width_are() {
 const DEPTH_TWO_ELEMENTS: [Inner; 4] = [Inner::Null, Inner::Date, Inner::String, Inner::Int64];
 
 /// The prefixes of the columns of two levels, where the outer one is an array or not.
-const DEPTH_TWO_KINDS: [(&str, bool); 4] = [
+const DEPTH_TWO_DTYPES: [(&str, bool); 4] = [
     ("two_list_", false),
     ("two_array_", false),
     ("two_struct_", false),
@@ -796,7 +796,7 @@ fn no_receiver_of_two_levels_is_run_into_a_panic_of_polars() {
     let present = frame();
     let mut panicked: BTreeMap<String, Vec<String>> = BTreeMap::new();
     let mut asked = 0;
-    for (prefix, outer_is_array) in DEPTH_TWO_KINDS {
+    for (prefix, outer_is_array) in DEPTH_TWO_DTYPES {
         for element in DEPTH_TWO_ELEMENTS {
             let column = depth_two_name(prefix, element);
             if present.column(&column).is_err() {
@@ -907,7 +907,7 @@ fn input_of(column: &str) -> String {
 fn inputs_of_two_levels() -> Inputs {
     let mut inputs = inputs();
     let present = frame();
-    for (prefix, _) in DEPTH_TWO_KINDS {
+    for (prefix, _) in DEPTH_TWO_DTYPES {
         for element in DEPTH_TWO_ELEMENTS {
             let column = depth_two_name(prefix, element);
             if let Ok(values) = present.column(&column) {
@@ -1003,7 +1003,7 @@ fn no_argument_of_two_levels_is_run_into_a_panic_of_polars() {
     ];
     let present = frame();
     let mut arguments: Vec<(String, Value, bool)> = Vec::new();
-    for (prefix, outer_is_array) in DEPTH_TWO_KINDS {
+    for (prefix, outer_is_array) in DEPTH_TWO_DTYPES {
         for element in DEPTH_TWO_ELEMENTS {
             let column = depth_two_name(prefix, element);
             if present.column(&column).is_err() {
@@ -1164,7 +1164,7 @@ fn a_refused_call_of_lists_or_arrays_is_not_run_into_a_panic_of_polars() {
     {
         roots.push((column_of(class), Vec::new()));
     }
-    for (prefix, outer_is_array) in DEPTH_TWO_KINDS {
+    for (prefix, outer_is_array) in DEPTH_TWO_DTYPES {
         let namespace = if outer_is_array { "arr" } else { "list" };
         for element in [Inner::Null, Inner::String] {
             roots.push((
@@ -1252,7 +1252,7 @@ fn a_refused_call_after_a_list_or_an_array_is_not_run_into_a_panic_of_polars() {
     {
         roots.push((column_of(class), Vec::new()));
     }
-    for (prefix, outer_is_array) in DEPTH_TWO_KINDS {
+    for (prefix, outer_is_array) in DEPTH_TWO_DTYPES {
         let namespace = if outer_is_array { "arr" } else { "list" };
         for element in [Inner::Null, Inner::String, Inner::Date] {
             roots.push((

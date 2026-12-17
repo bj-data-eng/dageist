@@ -48,25 +48,25 @@ impl Column {
     }
 
     /// The group of the column a quick run keeps one of: the dtype group of its class, as
-    /// [`kind_of_run`](crate::axes::kind_of_run) says, that of a list or an array by the dtype
+    /// [`dtype_group_of_run`](crate::axes::dtype_group_of_run) says, that of a list or an array by the dtype
     /// group of its inner dtype, and its own label where the tables have no class of its dtype.
     #[must_use]
     pub fn kind(&self) -> String {
         match self.class {
             Some(Representative::List(inner)) => {
-                format!("a list of {}", crate::axes::kind_of_run(inner.class()))
+                format!("a list of {}", crate::axes::dtype_group_of_run(inner.class()))
             }
             Some(Representative::Array(inner)) => {
-                format!("an array of {}", crate::axes::kind_of_run(inner.class()))
+                format!("an array of {}", crate::axes::dtype_group_of_run(inner.class()))
             }
-            Some(class) => crate::axes::kind_of_run(class).to_owned(),
+            Some(class) => crate::axes::dtype_group_of_run(class).to_owned(),
             None => self.label.clone(),
         }
     }
 }
 
 /// What a quick run keeps one column of, as [`Column::kind`] says.
-pub const KIND_OF_COLUMN: &str = "kind of class, each class of moment its own, of the elements \
+pub const DTYPE_GROUP_OF_COLUMN: &str = "kind of class, each class of moment its own, of the elements \
      of a list or an array, and every dtype with no class";
 
 /// The name of the column `label`: `c_` and the label, with what a name cannot hold made `_`.
@@ -434,7 +434,7 @@ impl World {
     #[must_use]
     pub fn columns_of_run(&self, name: &'static str) -> Choices<Column> {
         self.columns(name)
-            .one_of_each(Scale::of_run(), KIND_OF_COLUMN, |_, column| column.kind())
+            .one_of_each(Scale::of_run(), DTYPE_GROUP_OF_COLUMN, |_, column| column.kind())
     }
 
     /// A list of the values of `class` connected as an input, as the run builds it, named

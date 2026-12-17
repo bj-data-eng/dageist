@@ -136,7 +136,7 @@ fn value_forms() -> Choices<Form> {
         "form",
         [
             ("a column", Form::Column),
-            ("one value", Form::OneValue),
+            ("one value", Form::Scalar),
             ("the first row", Form::FirstRow),
             ("a literal", Form::Literal),
             ("a null of the dtype", Form::NullWithDtype),
@@ -189,7 +189,7 @@ fn index_forms() -> Choices<Form> {
         "form",
         [
             ("a column", Form::Column),
-            ("one value", Form::OneValue),
+            ("one value", Form::Scalar),
             ("the first row", Form::FirstRow),
             ("a literal", Form::Literal),
             ("a null of the dtype", Form::NullWithDtype),
@@ -317,7 +317,7 @@ fn expression_of(column: &Column, form: Form) -> Result<Value, String> {
 fn native_expression_of(held: &Column, form: Form) -> Expr {
     let read = col(held.name.as_str());
     match form {
-        Form::OneValue => read.first(),
+        Form::Scalar => read.first(),
         Form::FirstRow => read.head(Some(1)),
         _ => read,
     }
@@ -325,7 +325,7 @@ fn native_expression_of(held: &Column, form: Form) -> Expr {
 
 /// Polars' own expression of a form that reads the column and no literal, where there is one.
 fn own_expression(held: &Column, form: Form) -> Option<Expr> {
-    matches!(form, Form::Column | Form::OneValue | Form::FirstRow)
+    matches!(form, Form::Column | Form::Scalar | Form::FirstRow)
         .then(|| native_expression_of(held, form))
 }
 
