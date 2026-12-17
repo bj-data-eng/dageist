@@ -1601,9 +1601,9 @@ fn known_by_design() -> Vec<Known<Kind>> {
              stricter by design",
         )
         .saying_one_of(&[
-            "tables of Polars at Rows: fill null strategy not yet supported",
-            "tables of Polars at Rows: fill-null strategy",
-            "tables of Polars at Rows: `mean` operation not supported",
+            "tables of Polars at Execution: fill null strategy not yet supported",
+            "tables of Polars at Execution: fill-null strategy",
+            "tables of Polars at Execution: `mean` operation not supported",
             "rule struct-is-filled-forward-or-backward",
         ]),
         Known::new(
@@ -1615,10 +1615,10 @@ fn known_by_design() -> Vec<Known<Kind>> {
              stricter by design",
         )
         .saying_one_of(&[
-            "tables of Polars at Rows: must specify one field in the struct",
-            "tables of Polars at Rows: conversion from `struct",
-            "tables of Polars at Rows: cannot cast ",
-            "tables of Polars at Rows: casting from ",
+            "tables of Polars at Execution: must specify one field in the struct",
+            "tables of Polars at Execution: conversion from `struct",
+            "tables of Polars at Execution: cannot cast ",
+            "tables of Polars at Execution: casting from ",
         ]),
     ];
     let temporal = "Polars' streaming engine, which is the one it picks, panics where a shift keeps \
@@ -1801,13 +1801,13 @@ fn known_values() -> Vec<Known<Kind>> {
              the one value (#258)",
         )
         .saying_one_of(&[
-            "tables of Polars at Rows: Polars panicked: should not fail: SchemaMismatch",
-            "tables of Polars at Rows: cannot cast ",
-            "tables of Polars at Rows: casting from ",
-            "tables of Polars at Schema: casting from ",
-            "tables of Polars at Rows: conversion from `struct",
-            "tables of Polars at Rows: must specify one field in the struct",
-            "tables of Polars at Schema: must specify one field in the struct",
+            "tables of Polars at Execution: Polars panicked: should not fail: SchemaMismatch",
+            "tables of Polars at Execution: cannot cast ",
+            "tables of Polars at Execution: casting from ",
+            "tables of Polars at SchemaResolution: casting from ",
+            "tables of Polars at Execution: conversion from `struct",
+            "tables of Polars at Execution: must specify one field in the struct",
+            "tables of Polars at SchemaResolution: must specify one field in the struct",
         ]),
         Known::new(
             Kind::WalkRefusesOnly,

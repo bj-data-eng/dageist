@@ -48,6 +48,16 @@ fn word(value: &Json) -> String {
     value.as_str().unwrap_or_default().to_owned()
 }
 
+/// The word the tables use for the stage a view word names.
+fn stage_word(value: &Json) -> String {
+    match value.as_str() {
+        Some("schemaResolution") => "schema".to_owned(),
+        Some("execution") => "rows".to_owned(),
+        Some("emptyExecution") => "empty".to_owned(),
+        _ => word(value),
+    }
+}
+
 fn follows_of(json: &Json) -> Follows {
     match json["kind"].as_str() {
         Some("root") => Follows::Root,
@@ -67,7 +77,7 @@ fn verdict_of(json: &Json) -> Verdict {
             let source = &json["refusal"]["source"];
             Verdict::Refused(match source["by"].as_str() {
                 Some("rule") => format!("rule {}", word(&source["rule"])),
-                Some("polars") => format!("polars {}", word(&source["stage"])),
+                Some("polars") => format!("polars {}", stage_word(&source["stage"])),
                 _ => "structure".to_owned(),
             })
         }

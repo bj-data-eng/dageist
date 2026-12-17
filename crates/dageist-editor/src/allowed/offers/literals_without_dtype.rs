@@ -147,7 +147,7 @@ fn refused_for_every_dtype(
     }
     if refusals
         .iter()
-        .any(|(_, refusal)| refusal.source() != RefusalSource::Polars(Stage::Schema))
+        .any(|(_, refusal)| refusal.source() != RefusalSource::Polars(Stage::SchemaResolution))
     {
         return Ok(None);
     }
@@ -193,7 +193,7 @@ pub(crate) fn refused_as_ambiguous(
     (entry.id().as_str() == "Expr.fill_null" && follows_a_temporal_dtype(insertion_point)).then(
         || {
             Refusal::backend(
-                Stage::Schema,
+                Stage::SchemaResolution,
                 format!(
                     "`{parameter}` of `{}`{AMBIGUOUS_NUMBER}`{}`{AMBIGUOUS_DTYPES}",
                     entry.id().as_str(),
@@ -264,7 +264,7 @@ mod tests {
     #[test]
     fn a_refusal_of_polars_other_than_an_ambiguous_number_is_polars_error() {
         let said = "`sum` operation not supported for dtype `str`";
-        let parts = refusal_parts(&Refusal::backend(Stage::Schema, said.to_owned()));
+        let parts = refusal_parts(&Refusal::backend(Stage::SchemaResolution, said.to_owned()));
         assert_eq!(parts.statement(), None);
         assert_eq!(parts.polars(), Some(said));
     }

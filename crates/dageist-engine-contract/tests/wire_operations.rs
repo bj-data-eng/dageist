@@ -409,7 +409,7 @@ fn every_operation_pairs_with_its_typed_success_and_preserves_the_tags() {
             json!({"working_rows":{"value":working}}),
         ),
         (
-            json!({"document":{"mode":{"kind":"plan","source":frame},"steps":[],"inputs":[]}}),
+            json!({"document":{"mode":{"kind":"schema_resolution","source":frame},"steps":[],"inputs":[]}}),
             json!({"document":{"value":{"kind":"report","source":schema,"steps":[],"output":frame}}}),
         ),
         (
@@ -730,7 +730,7 @@ fn one_of_each_operation() -> Vec<WireOperation> {
         json!({"schema":{"frame":frame}}),
         json!({"columns":{"frame":frame}}),
         json!({"working_rows":{"frame":frame,"rows":10}}),
-        json!({"document":{"mode":{"kind":"plan","source":frame},"steps":[],"inputs":[]}}),
+        json!({"document":{"mode":{"kind":"schema_resolution","source":frame},"steps":[],"inputs":[]}}),
         json!({"render_preview":{"rows":rows}}),
         json!({"read_column":{"frame":frame,"column":"dates"}}),
         json!({"read_parameter":{"dtype":"Date","text":"2026-03-12"}}),

@@ -347,7 +347,7 @@ fn the_count_is_the_expression_it_is_given() {
 
 // ---- first, last and nth -----------------------------------------------------------------------
 
-fn planned(id: &str, arguments: &Arguments) -> Result<Vec<(String, DataType)>, String> {
+fn resolved_schema(id: &str, arguments: &Arguments) -> Result<Vec<(String, DataType)>, String> {
     let expr = function(id, arguments).expect("the start builds");
     crate::startup::ensure();
     let mut frame = table().lazy().select([expr]);
@@ -391,7 +391,7 @@ fn first_and_last_are_the_first_and_the_last_column_of_the_table() {
         [Some(1.5), None, Some(2.5)],
         "the values of the last column"
     );
-    assert!(planned("polars.first", &none).is_ok());
+    assert!(resolved_schema("polars.first", &none).is_ok());
 }
 
 /// Python gives one value of each column named, `a` as `1` and `c` as `1.5`, for `pl.first("a", "c")`, and
@@ -441,7 +441,8 @@ fn an_index_out_of_bounds_is_refused_where_strict_and_left_out_where_it_is_not()
     for strict in [Argument::Boolean(None), boolean(true)] {
         for outside in [3, 5, -4, i64::MAX, i64::MIN] {
             let arguments = given("indices", indices(&[0, outside])).with("strict", strict.clone());
-            let error = planned("polars.nth", &arguments).expect_err("an index the table lacks");
+            let error =
+                resolved_schema("polars.nth", &arguments).expect_err("an index the table lacks");
             assert!(
                 error.contains(&format!("cannot get the {outside}-th column")),
                 "{outside}: {error}"
@@ -449,7 +450,7 @@ fn an_index_out_of_bounds_is_refused_where_strict_and_left_out_where_it_is_not()
         }
     }
     let literal_without_dtype = |list: &[i64]| {
-        planned(
+        resolved_schema(
             "polars.nth",
             &given("indices", indices(list)).with("strict", boolean(false)),
         )
@@ -468,8 +469,8 @@ fn an_index_out_of_bounds_is_refused_where_strict_and_left_out_where_it_is_not()
 #[test]
 fn two_indices_that_are_one_column_are_refused() {
     for list in [[1, 1], [-1, 2], [0, -3]] {
-        let error =
-            planned("polars.nth", &given("indices", indices(&list))).expect_err("one column twice");
+        let error = resolved_schema("polars.nth", &given("indices", indices(&list)))
+            .expect_err("one column twice");
         assert!(error.contains("duplicate column name"), "{list:?}: {error}");
     }
 }

@@ -37,7 +37,7 @@ fn selected(id: &str, arguments: &Arguments) -> DataFrame {
 }
 
 /// The dtype Polars plans for what the function `id` makes of `arguments`, read without data.
-fn planned(id: &str, arguments: &Arguments) -> DataType {
+fn resolved_dtype(id: &str, arguments: &Arguments) -> DataType {
     let built = function(id, arguments).unwrap();
     let schema = schema(table().lazy().select([built.alias("out")]));
     schema.get("out").unwrap().clone()
@@ -105,7 +105,7 @@ fn integer_arrays(frame: &DataFrame) -> Vec<Vec<Option<i64>>> {
 #[test]
 fn len_is_the_row_count_as_one_index_value() {
     let none = Arguments::new();
-    assert_eq!(planned("polars.len", &none), DataType::UInt32);
+    assert_eq!(resolved_dtype("polars.len", &none), DataType::UInt32);
     assert_eq!(positions("polars.len", &none), [Some(4)]);
 }
 
@@ -134,11 +134,11 @@ fn concat_list_gathers_each_row_into_a_list() {
 #[test]
 fn concat_list_meets_the_supertype_of_its_elements() {
     assert_eq!(
-        planned("polars.concat_list", &first_and_more(&["a", "f"])),
+        resolved_dtype("polars.concat_list", &first_and_more(&["a", "f"])),
         DataType::List(Box::new(DataType::Float64))
     );
     assert_eq!(
-        planned("polars.concat_list", &first_and_more(&["a", "b"])),
+        resolved_dtype("polars.concat_list", &first_and_more(&["a", "b"])),
         DataType::List(Box::new(DataType::Int64))
     );
 }
@@ -149,7 +149,7 @@ fn concat_list_meets_the_supertype_of_its_elements() {
 fn concat_arr_gathers_each_row_into_an_array_as_wide_as_its_expressions() {
     let three = first_and_more(&["a", "b", "a"]);
     assert_eq!(
-        planned("polars.concat_arr", &three),
+        resolved_dtype("polars.concat_arr", &three),
         DataType::Array(Box::new(DataType::Int64), 3)
     );
     assert_eq!(
@@ -243,7 +243,10 @@ fn arg_where_gives_the_indices_where_the_condition_is_true() {
     assert_eq!(positions("polars.arg_where", &booleans), [Some(0), Some(3)]);
     let greater = Arguments::new().with("condition", expression_arg(col("a").gt(lit(1))));
     assert_eq!(positions("polars.arg_where", &greater), [Some(2), Some(3)]);
-    assert_eq!(planned("polars.arg_where", &greater), DataType::UInt32);
+    assert_eq!(
+        resolved_dtype("polars.arg_where", &greater),
+        DataType::UInt32
+    );
 }
 
 /// Python refuses `eager=True` of an expression; a step is always lazy, so `eager` is refused.

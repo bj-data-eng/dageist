@@ -13,7 +13,7 @@ use dageist_engine_contract::{
 
 use super::Case;
 use super::documents::{
-    RootPlan, call, column, filled, hole, host_in, one_step, with_method, with_root,
+    Beginning, call, column, filled, hole, host_in, one_step, with_method, with_root,
 };
 use super::expressions::Planner;
 use super::grid::Cell;
@@ -559,7 +559,7 @@ fn root_cases(planner: &Planner<'_>, done: &mut Vec<RefusalSource>) -> Vec<Case>
             let document = filled(&with_root(
                 &hosted.document,
                 &hosted.at,
-                &RootPlan::Function(id),
+                &Beginning::Function(id),
             ));
             if !refused_the_same(&document, 0, source) {
                 continue;
@@ -786,7 +786,7 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
     let range = with_root(
         &hosted.document,
         &hosted.at,
-        &RootPlan::Function("polars.int_range"),
+        &Beginning::Function("polars.int_range"),
     );
     let range = range
         .set_argument(

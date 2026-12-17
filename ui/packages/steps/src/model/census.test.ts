@@ -211,7 +211,7 @@ describe('a family of variants the census gains that the editor lacks', () => {
   it('fails the check where it is a cause, a stage, a source or a rows state the decoders refuse', () => {
     expect(planFor(plus('causes', 'timedOut')).unplanned).toEqual(['cause timedOut']);
     expect(planFor(plus('stages', 'planning')).unplanned).toEqual([
-      'refusal by polars at planning: $.steps[0].outcome.cause.refusal.source.stage: must be one of "schema", "rows", "empty", not "planning"',
+      'refusal by polars at planning: $.steps[0].outcome.cause.refusal.source.stage: must be one of "schemaResolution", "execution", "emptyExecution", not "planning"',
     ]);
     expect(planFor(plus('refusalSources', 'network')).unplanned).toEqual([
       'refusal source network',

@@ -14,7 +14,7 @@ use dageist_engine_contract::wire::{
 };
 use dageist_engine_contract::{Schema, StepId};
 
-use super::wire::{expect_plan_settle, read_control, send_control};
+use super::wire::{expect_schema_resolution_settle, read_control, send_control};
 use crate::scenarios::epoch_marker;
 use crate::scenarios::pure_cache::{
     Case, DISTINCT, REBUILT_ANSWER, REJECT_REASON, REJECTED, REPEATED, RETIRE,
@@ -121,10 +121,10 @@ pub(crate) fn serve_parent_turn(
     let (id, parent) = request(read_control(input).unwrap(), epoch);
     assert!(parent.parent_document.is_none());
     let WireOperation::Document(document) = parent.operation else {
-        panic!("expected the Plan parent");
+        panic!("expected the schema resolution parent");
     };
     let step = WireStepId::from_model(&StepId::new("head").unwrap());
-    assert_eq!(document.mode, WireDocumentMode::Plan { source });
+    assert_eq!(document.mode, WireDocumentMode::SchemaResolution { source });
     assert_eq!(document.steps.as_slice(), std::slice::from_ref(&step));
     assert!(document.inputs.0.is_empty());
     let schema = WireSchema::from_model(&Schema::try_from_columns(vec![]).unwrap()).unwrap();
@@ -166,7 +166,7 @@ pub(crate) fn serve_parent_turn(
     }
     assert_eq!((next.epoch(), next.request_id()), (epoch, Some(id)));
     let ControlBody::Decide(decide) = next.into_body() else {
-        panic!("the addressed Plan has its Decide after the borrowed question");
+        panic!("the addressed schema resolution has its Decide after the borrowed question");
     };
     assert_eq!(decide.ordinal, 0);
     assert_eq!(decide.decision, WireDecision::Stop {});
@@ -181,7 +181,7 @@ pub(crate) fn serve_parent_turn(
         Some(id),
         ControlBody::Reply(WireReply::Document(WireResult::Value(Some(report)))),
     );
-    expect_plan_settle(input, epoch, id);
+    expect_schema_resolution_settle(input, epoch, id);
     fs::write(epoch_marker(root, "pure-cache-settled", epoch), []).unwrap();
     assert!(read_control(input).is_none());
 }

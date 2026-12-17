@@ -80,7 +80,7 @@ impl Session {
             &mut self.last_frame_token,
             call.question_key.as_ref(),
         );
-        if reusable == Some(StoppableCall::Plan) && result.is_ok() {
+        if reusable == Some(StoppableCall::SchemaResolution) && result.is_ok() {
             call.owner.state.close_stop();
         }
         if let Some(grace) = &self.grace {

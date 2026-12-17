@@ -170,8 +170,13 @@ pub(crate) fn malformed_reply_transfer(
     wait_for_path(&epoch_marker(root, "release", epoch));
 }
 
-pub(crate) fn expect_plan_settle(input: &mut impl Read, epoch: Epoch, request: RequestId) {
-    let settle = read_control(input).expect("the reusable Plan settles its exact worker scope");
+pub(crate) fn expect_schema_resolution_settle(
+    input: &mut impl Read,
+    epoch: Epoch,
+    request: RequestId,
+) {
+    let settle =
+        read_control(input).expect("the reusable schema resolution settles its exact worker scope");
     assert_eq!(
         (settle.epoch(), settle.request_id()),
         (epoch, Some(request))
@@ -179,7 +184,7 @@ pub(crate) fn expect_plan_settle(input: &mut impl Read, epoch: Epoch, request: R
     assert!(matches!(
         settle.into_body(),
         ControlBody::Settle {
-            call: StoppableCall::Plan
+            call: StoppableCall::SchemaResolution
         }
     ));
 }

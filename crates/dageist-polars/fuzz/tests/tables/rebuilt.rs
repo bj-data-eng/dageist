@@ -91,7 +91,7 @@ fn a_sample_of_the_dtype_table_is_what_polars_does_when_the_call_is_made_by_hand
             Ok(call) => see(&frames.rows, &frames.empty, |frame| {
                 frame.select([call.clone()])
             }),
-            Err(_) => Seen::Refused(Stage::Schema),
+            Err(_) => Seen::Refused(Stage::SchemaResolution),
         };
         let context = format!(
             "{} on {} with {:?} {}",
@@ -107,7 +107,7 @@ fn a_sample_of_the_dtype_table_is_what_polars_does_when_the_call_is_made_by_hand
             }
             (Outcome::Refused(reason), Seen::Refused(stage)) => {
                 assert_eq!(reason.stage, stage, "{context}: {}", reason.text);
-                gaps += usize::from(stage == Stage::Rows);
+                gaps += usize::from(stage == Stage::Execution);
             }
             // The schema and the rows gave different dtypes: the table calls that a refusal.
             (Outcome::Refused(reason), Seen::Ran(_))

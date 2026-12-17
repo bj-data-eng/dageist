@@ -187,7 +187,7 @@ pub(crate) fn variants() -> RunView {
             refusal: Some(WalkRefusalView {
                 location: location(path),
                 refusal: refusal(RefusalSourceView::Polars {
-                    stage: StageView::Empty,
+                    stage: StageView::EmptyExecution,
                 }),
                 at_end: true,
                 case: Some(column()),
@@ -240,7 +240,7 @@ pub(crate) fn variants() -> RunView {
         "rows_stage",
         CauseView::NotAllowed {
             refusal: refusal(RefusalSourceView::Polars {
-                stage: StageView::Rows,
+                stage: StageView::Execution,
             }),
         },
     );

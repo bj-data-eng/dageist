@@ -145,7 +145,7 @@ describe('the offers at a position', () => {
     const sum = decodeOffers(offersValue).entries.find((entry) => entry.entry === 'Expr.sum');
     expect(sum?.verdict).toMatchObject({
       kind: 'refused',
-      refusal: { source: { by: 'polars', stage: 'schema' } },
+      refusal: { source: { by: 'polars', stage: 'schemaResolution' } },
     });
     expect(sum?.verdict.kind === 'refused' ? sum.verdict.refusal.reason : null).toContain(
       'datetime',
@@ -292,7 +292,7 @@ describe('the parsings of an entered string', () => {
       fit: {
         kind: 'judged',
         dtype: 'Float64',
-        verdict: { kind: 'refused', refusal: { source: { by: 'polars', stage: 'rows' } } },
+        verdict: { kind: 'refused', refusal: { source: { by: 'polars', stage: 'execution' } } },
       },
     });
     expect(stringReading).toMatchObject({
@@ -423,7 +423,7 @@ describe('the options of an entry', () => {
   it('say why an option cannot be added, with the refusal that stops it, where it has no starter', () => {
     const decoded = decodeOptions(options).options;
     const named = (name: string) => decoded.find((option) => option.parameter === name);
-    expect(named('validate')?.stuck?.source).toEqual({ by: 'polars', stage: 'schema' });
+    expect(named('validate')?.stuck?.source).toEqual({ by: 'polars', stage: 'schemaResolution' });
     expect(named('how')?.stuck).toBeNull();
   });
 
@@ -433,7 +433,7 @@ describe('the options of an entry', () => {
       (option) => option.parameter === 'validate',
     );
     for (const word of validate?.words ?? []) {
-      expect(word.refusal?.source).toEqual({ by: 'polars', stage: 'schema' });
+      expect(word.refusal?.source).toEqual({ by: 'polars', stage: 'schemaResolution' });
     }
     const how = decodeOptions(options).options.find((option) => option.parameter === 'how');
     expect(how?.words.every((word) => word.refusal === null)).toBe(true);

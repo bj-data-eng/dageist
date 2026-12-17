@@ -251,7 +251,7 @@ impl Session {
 pub(super) fn stopped_response(call: StoppableCall) -> Response {
     match call {
         StoppableCall::WorkingRows => Response::WorkingRows(Ok(None)),
-        StoppableCall::Plan => Response::Document(Ok(None)),
+        StoppableCall::SchemaResolution => Response::Document(Ok(None)),
     }
 }
 
@@ -301,7 +301,7 @@ impl CallRecord {
     pub(super) fn next_signal(&self) -> Option<CallSignal> {
         let kind = self.reusable()?;
         let wants_stop = self.phase == WritePhase::Open && self.owner.state.stop_requested();
-        if wants_stop && kind == StoppableCall::Plan {
+        if wants_stop && kind == StoppableCall::SchemaResolution {
             return Some(CallSignal::Stop(kind));
         }
         if self.ready_to_finish() {

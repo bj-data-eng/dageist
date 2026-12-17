@@ -191,12 +191,12 @@ impl Refusal {
     }
 }
 
-pub(super) enum PlanLookup {
+pub(super) enum SchemaResolutionLookup {
     Schema(Frame),
     Ask(WireQuery),
 }
 
-impl PlanLookup {
+impl SchemaResolutionLookup {
     pub(super) fn answer(
         self,
         engine: &InProcessEngine,
@@ -347,9 +347,9 @@ impl Operation {
         }
     }
 
-    pub(super) fn plan_stop(&self) -> Option<&StopSignal> {
+    pub(super) fn schema_resolution_stop(&self) -> Option<&StopSignal> {
         match self {
-            Self::Document(document) => document.plan_stop(),
+            Self::Document(document) => document.schema_resolution_stop(),
             Self::Refused(_)
             | Self::Ask(_)
             | Self::Memory
@@ -625,7 +625,7 @@ impl Outcome {
             .then(|| WireReply::Document(WireResult::Engine(WireEngineError::from_model(error))))
     }
 
-    pub(super) fn is_cooperatively_stopped_plan(&self) -> bool {
+    pub(super) fn is_cooperatively_stopped_schema_resolution(&self) -> bool {
         matches!(self, Self::Document(Ok(None)))
     }
 
@@ -791,7 +791,7 @@ impl NativePool {
     }
 
     #[cfg(test)]
-    pub(super) fn enable_document_plans(&mut self) {
+    pub(super) fn enable_document_schema_resolutions(&mut self) {
         self.document_policy = Some(self.runner.policy);
     }
 

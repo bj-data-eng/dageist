@@ -35,7 +35,9 @@ impl WireDocumentRequest {
     /// Returns an error for an invalid model or a handle with the wrong kind.
     pub fn validate(&self) -> Result<(), ModelError> {
         match self.mode {
-            WireDocumentMode::Plan { source } => source.require_kind(HandleKind::Frame)?,
+            WireDocumentMode::SchemaResolution { source } => {
+                source.require_kind(HandleKind::Frame)?
+            }
             WireDocumentMode::Counted { source } => {
                 source.require_kind(HandleKind::WorkingRows)?;
             }
@@ -56,7 +58,7 @@ impl WireDocumentRequest {
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum WireDocumentMode {
     /// Resolve the schema from a lazy frame.
-    Plan {
+    SchemaResolution {
         /// The source frame.
         source: WireHandle,
     },

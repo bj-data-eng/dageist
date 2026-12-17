@@ -1158,7 +1158,7 @@ fn coerce_pairs(
         // rows, one, nulls, ties, lists of other lengths, and the edges of their values.
         Looked::Line(Outcome::Refused(reason))
             if id == "polars.corr"
-                && reason.stage == Stage::Rows
+                && reason.stage == Stage::Execution
                 && reason
                     .text
                     .starts_with("`corr` operation not supported for dtype")
@@ -1282,7 +1282,7 @@ mod tests {
 
     fn refused(text: &str) -> Outcome {
         Outcome::Refused(Reason {
-            stage: Stage::Schema,
+            stage: Stage::SchemaResolution,
             text: text.to_owned(),
         })
     }
@@ -1514,7 +1514,7 @@ mod tests {
     fn a_refusal_read_from_a_line_a_rule_wrote_is_the_rules_and_one_of_polars_is_polars() {
         // The tables never run what a rule refuses, and write its name and what is the matter.
         let written = Reason {
-            stage: Stage::Rows,
+            stage: Stage::Execution,
             text: "is-in-takes-a-list: `other` `Int64`".to_owned(),
         };
         let refusal = recorded_refusal(&written);
@@ -1531,12 +1531,12 @@ mod tests {
             "not-a-rule: Int64 is looked up in Int64",
         ] {
             let said = recorded_refusal(&Reason {
-                stage: Stage::Schema,
+                stage: Stage::SchemaResolution,
                 text: text.to_owned(),
             });
             assert_eq!(
                 said.source(),
-                RefusalSource::Polars(Stage::Schema),
+                RefusalSource::Polars(Stage::SchemaResolution),
                 "{text}"
             );
             assert_eq!(said.reason(), text);
@@ -1601,14 +1601,14 @@ mod tests {
     #[test]
     fn a_line_of_the_tables_that_is_a_rules_name_alone_is_the_rule_raised_alone() {
         let refusal = recorded_refusal(&Reason {
-            stage: Stage::Rows,
+            stage: Stage::Execution,
             text: "place-is-not-a-struct".to_owned(),
         });
         assert_eq!(refusal, rule_refusal(Rule::PlaceIsNotAStruct));
         // A rule's name and its clause are a rule's reason with that clause, and a name that is
         // no rule's is Polars'.
         let refusal = recorded_refusal(&Reason {
-            stage: Stage::Rows,
+            stage: Stage::Execution,
             text: "place-is-not-a-struct: `index` `Struct`".to_owned(),
         });
         assert_eq!(

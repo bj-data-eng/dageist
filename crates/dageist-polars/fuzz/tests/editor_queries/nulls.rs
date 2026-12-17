@@ -178,7 +178,7 @@ fn a_cast_gives_the_dtype_it_is_given_and_is_strict_unless_it_is_not_or_wraps() 
     let strict = cast(Representative::String, &[("dtype", "UInt64")]);
     assert_eq!(
         strict.refusal().map(|refusal| refusal.source()),
-        Some(RefusalSource::Polars(Stage::Rows))
+        Some(RefusalSource::Polars(Stage::Execution))
     );
     assert_eq!(
         selected(
@@ -186,7 +186,7 @@ fn a_cast_gives_the_dtype_it_is_given_and_is_strict_unless_it_is_not_or_wraps() 
             Representative::Int64,
             col("a").strict_cast(DataType::UInt64),
         ),
-        Seen::Refused(Stage::Rows)
+        Seen::Refused(Stage::Execution)
     );
     // Not strict, it gives a null where a value does not convert, and wrapping does too.
     for options in [
@@ -215,7 +215,7 @@ fn a_cast_gives_the_dtype_it_is_given_and_is_strict_unless_it_is_not_or_wraps() 
     );
     assert_eq!(
         list.refusal().map(|refusal| refusal.source()),
-        Some(RefusalSource::Polars(Stage::Rows)),
+        Some(RefusalSource::Polars(Stage::Execution)),
         "{list:?}"
     );
 }
@@ -357,7 +357,7 @@ fn an_array_may_be_replaced_by_an_array_given_what_replaces_it_that_polars_meets
             Representative::Array(Inner::Int64),
             col("a").replace_strict(col("a"), col("b"), Some(col("b")), None::<DataType>),
         ),
-        Seen::Refused(Stage::Schema)
+        Seen::Refused(Stage::SchemaResolution)
     );
 }
 
@@ -376,7 +376,7 @@ fn a_strict_replacement_casts_its_replacements_leniently_beside_a_default_and_st
     // A string that is a duration casts to no number: Polars gives a null for it beside a default,
     // as a cast that is not strict does, and refuses it without one.
     assert_eq!(replace(true), Seen::Ran(DataType::UInt16));
-    assert_eq!(replace(false), Seen::Refused(Stage::Rows));
+    assert_eq!(replace(false), Seen::Refused(Stage::Execution));
     let asked = |arguments: &[(&str, Representative)]| {
         offer(
             entry("Expr.replace_strict"),
@@ -402,7 +402,7 @@ fn a_strict_replacement_casts_its_replacements_leniently_beside_a_default_and_st
     let without = asked(&[("old", string), ("new", string)]);
     assert_eq!(
         without.refusal().map(|refusal| refusal.source()),
-        Some(RefusalSource::Polars(Stage::Rows)),
+        Some(RefusalSource::Polars(Stage::Execution)),
         "{without:?}"
     );
 }

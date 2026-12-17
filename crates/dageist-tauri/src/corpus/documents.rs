@@ -245,7 +245,7 @@ pub(super) fn host_in(context: Context, values: Representative) -> Hosted {
 
 /// What an expression begins with.
 #[derive(Debug, Clone, PartialEq)]
-pub(super) enum RootPlan {
+pub(super) enum Beginning {
     /// A column of the table in `outer`.
     Column(Outer, Representative),
     /// A function that begins an expression, by its entry.
@@ -254,30 +254,30 @@ pub(super) enum RootPlan {
 
 /// What an expression that holds another in `outer` begins with: a pivot's aggregate begins with
 /// `element`, and anything else with the column of `class`.
-fn root_for(outer: Outer, class: Representative) -> RootPlan {
+fn root_for(outer: Outer, class: Representative) -> Beginning {
     if outer == Outer::PivotAggregate {
-        RootPlan::Function("polars.element")
+        Beginning::Function("polars.element")
     } else {
-        RootPlan::Column(outer, class)
+        Beginning::Column(outer, class)
     }
 }
 
 /// What an expression of the class `class` in `outer` begins with.
-pub(super) fn root_of(outer: Outer, class: Representative) -> RootPlan {
+pub(super) fn root_of(outer: Outer, class: Representative) -> Beginning {
     root_for(outer, class)
 }
 
 /// The document with the expression at `at` made to begin with `start`, a function given what it
 /// must be given.
-pub(super) fn with_root(document: &Document, at: &Location, root: &RootPlan) -> Document {
+pub(super) fn with_root(document: &Document, at: &Location, root: &Beginning) -> Document {
     match root {
-        RootPlan::Column(outer, class) => document
+        Beginning::Column(outer, class) => document
             .set_root(
                 at,
                 column_root(column_name(*outer, *class)).expect("a column"),
             )
             .unwrap_or_else(|error| panic!("a field does not start the expression: {error}")),
-        RootPlan::Function(id) => {
+        Beginning::Function(id) => {
             let started = document
                 .set_root_function(at, id)
                 .unwrap_or_else(|error| panic!("{id} does not start the expression: {error}"));
@@ -407,7 +407,7 @@ pub(super) fn filled(document: &Document) -> Document {
         let context = context_of(&document, index, way);
         let root = match context {
             Some(context) if context.outer() == Outer::PivotAggregate => {
-                RootPlan::Function("polars.element")
+                Beginning::Function("polars.element")
             }
             Some(context) => {
                 let wants_boolean = context.nested() == Some(Nested::ConditionPredicate)
@@ -417,9 +417,9 @@ pub(super) fn filled(document: &Document) -> Document {
                 } else {
                     Representative::Int64
                 };
-                RootPlan::Column(context.outer(), class)
+                Beginning::Column(context.outer(), class)
             }
-            None => RootPlan::Column(Outer::Select, Representative::Int64),
+            None => Beginning::Column(Outer::Select, Representative::Int64),
         };
         document = with_root(&document, &expression, &root);
     }

@@ -384,16 +384,16 @@ pub(crate) fn insertion_point_view(insertion_point: &InsertionPoint) -> Insertio
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum StageView {
-    Schema,
-    Rows,
-    Empty,
+    SchemaResolution,
+    Execution,
+    EmptyExecution,
 }
 
 const fn stage_view(stage: Stage) -> StageView {
     match stage {
-        Stage::Schema => StageView::Schema,
-        Stage::Rows => StageView::Rows,
-        Stage::Empty => StageView::Empty,
+        Stage::SchemaResolution => StageView::SchemaResolution,
+        Stage::Execution => StageView::Execution,
+        Stage::EmptyExecution => StageView::EmptyExecution,
     }
 }
 
@@ -674,7 +674,7 @@ fn cause_view(cause: &RunCause) -> CauseView {
         RunCause::NotAllowed(refusal) => CauseView::NotAllowed {
             refusal: refusal_view(refusal),
         },
-        RunCause::Planning(error) => CauseView::Polars {
+        RunCause::SchemaResolution(error) => CauseView::Polars {
             reason: error.to_string(),
         },
     }

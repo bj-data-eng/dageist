@@ -35,7 +35,7 @@ use super::{Session, Workspace, folder, git, graph_view};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Operation {
     Scan(usize),
-    Plan(usize),
+    SchemaResolution(usize),
     Collect(usize),
     Count(usize),
     Preview(usize),
@@ -253,11 +253,13 @@ impl DocumentRuns for RecoveringEngine {
         gate: &mut dyn DocumentGate<'doc>,
     ) -> OperationResult<Option<DocumentExecution>> {
         let native = match &mode {
-            DocumentMode::Plan { source, .. } => {
+            DocumentMode::SchemaResolution { source, .. } => {
                 let native = self.frame_owner(source);
                 let mut state = self.state.lock().unwrap();
                 let generation = state.generation;
-                state.operations.push(Operation::Plan(generation));
+                state
+                    .operations
+                    .push(Operation::SchemaResolution(generation));
                 if let Some(interruption) = state.interruption.take() {
                     state.generation += 1;
                     return Err(QueryError::Engine(interruption));
@@ -634,10 +636,10 @@ fn an_interrupted_graph_walk_retries_from_its_saved_source() {
         state.operations,
         [
             Operation::Scan(0),
-            Operation::Plan(0),
+            Operation::SchemaResolution(0),
             Operation::Scan(1),
-            Operation::Plan(1),
-            Operation::Plan(1),
+            Operation::SchemaResolution(1),
+            Operation::SchemaResolution(1),
         ]
     );
     let [first, retry] = state.scans.as_slice() else {

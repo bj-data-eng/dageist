@@ -1,4 +1,4 @@
-//! Documents in `Plan` mode: borrowed gates, terminals, held gates and cooperative stops.
+//! Documents in `SchemaResolution` mode: borrowed gates, terminals, held gates and cooperative stops.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -23,19 +23,19 @@ use dageist_engine_contract::DocumentDtype;
 use crate::scenarios::*;
 use crate::support::*;
 
-struct BorrowedPlanGate<'a> {
+struct BorrowedSchemaResolutionGate<'a> {
     steps: &'a [StepId; 2],
     calls: &'a [Call; 2],
     schema: &'a Schema,
     request: &'a RequestContext,
     caller: thread::ThreadId,
     visits: Rc<Cell<usize>>,
-    scenario: PlanFixture,
+    scenario: SchemaResolutionFixture,
     /// The policy the worker was launched under, which every walk turn is held to.
     policy: TimeZonePolicy,
 }
 
-impl<'doc> DocumentGate<'doc> for BorrowedPlanGate<'doc> {
+impl<'doc> DocumentGate<'doc> for BorrowedSchemaResolutionGate<'doc> {
     fn decide(&mut self, turn: WalkTurn<'_>) -> Result<StepDecision<'doc>, EngineError> {
         assert_eq!(thread::current().id(), self.caller);
         let index = self.visits.get();
@@ -57,7 +57,7 @@ impl<'doc> DocumentGate<'doc> for BorrowedPlanGate<'doc> {
                 "gate engine failure",
             ));
         }
-        if index == 1 && self.scenario == PlanFixture::Stop {
+        if index == 1 && self.scenario == SchemaResolutionFixture::Stop {
             return Ok(StepDecision::Stop);
         }
         Ok(StepDecision::Allow(AllowedStep {
@@ -72,44 +72,47 @@ impl<'doc> DocumentGate<'doc> for BorrowedPlanGate<'doc> {
 }
 
 #[test]
-fn portable_plan_uses_the_borrowed_gate_and_exact_parent() {
-    verify_document_plan(PlanFixture::Complete);
-    verify_document_plan(PlanFixture::Stop);
+fn portable_schema_resolution_uses_the_borrowed_gate_and_exact_parent() {
+    verify_document_schema_resolution(SchemaResolutionFixture::Complete);
+    verify_document_schema_resolution(SchemaResolutionFixture::Stop);
 }
 
 #[test]
-fn portable_plan_checks_terminal_authority() {
+fn portable_schema_resolution_checks_terminal_authority() {
     for scenario in [
-        PlanFixture::BeforeWalk,
-        PlanFixture::AfterAllow,
-        PlanFixture::RefusalThenValid,
-        PlanFixture::AfterEngine,
-        PlanFixture::Empty,
-        PlanFixture::Refusal,
-        PlanFixture::Rejected,
-        PlanFixture::Deadline,
-        PlanFixture::EngineDecision,
+        SchemaResolutionFixture::BeforeWalk,
+        SchemaResolutionFixture::AfterAllow,
+        SchemaResolutionFixture::RefusalThenValid,
+        SchemaResolutionFixture::AfterEngine,
+        SchemaResolutionFixture::Empty,
+        SchemaResolutionFixture::Refusal,
+        SchemaResolutionFixture::Rejected,
+        SchemaResolutionFixture::Deadline,
+        SchemaResolutionFixture::EngineDecision,
     ] {
-        verify_document_plan(scenario);
+        verify_document_schema_resolution(scenario);
     }
 }
 
 #[test]
 fn the_client_and_every_walk_turn_report_the_policy_the_worker_was_launched_under() {
     for policy in [TimeZonePolicy::Validate, TimeZonePolicy::Bypass] {
-        verify_document_plan_under(PlanFixture::Complete, policy);
+        verify_document_schema_resolution_under(SchemaResolutionFixture::Complete, policy);
         let fixture = Fixture::new();
-        let client = fixture.client(PlanFixture::Complete.name(), policy);
+        let client = fixture.client(SchemaResolutionFixture::Complete.name(), policy);
         assert_eq!(client.time_zone_policy(), policy);
         client.shutdown().unwrap();
     }
 }
 
-fn verify_document_plan(scenario: PlanFixture) {
-    verify_document_plan_under(scenario, TimeZonePolicy::Validate);
+fn verify_document_schema_resolution(scenario: SchemaResolutionFixture) {
+    verify_document_schema_resolution_under(scenario, TimeZonePolicy::Validate);
 }
 
-fn verify_document_plan_under(scenario: PlanFixture, policy: TimeZonePolicy) {
+fn verify_document_schema_resolution_under(
+    scenario: SchemaResolutionFixture,
+    policy: TimeZonePolicy,
+) {
     let fixture = Fixture::new();
     let client = fixture.client(scenario.name(), policy);
     let hello = ready(&client);
@@ -136,7 +139,7 @@ fn verify_document_plan_under(scenario: PlanFixture, policy: TimeZonePolicy) {
         .unwrap();
     let request = context(CALL_BUDGET);
     let visits = Rc::new(Cell::new(0));
-    let mut gate = BorrowedPlanGate {
+    let mut gate = BorrowedSchemaResolutionGate {
         steps: &steps,
         calls: &calls,
         schema: &source_schema,
@@ -149,11 +152,11 @@ fn verify_document_plan_under(scenario: PlanFixture, policy: TimeZonePolicy) {
     let report = client.execute_document(
         &request,
         &inputs,
-        DocumentMode::Plan {
+        DocumentMode::SchemaResolution {
             source: &source,
             stop: &|| false,
         },
-        if scenario == PlanFixture::Empty {
+        if scenario == SchemaResolutionFixture::Empty {
             &[]
         } else {
             &steps
@@ -161,11 +164,13 @@ fn verify_document_plan_under(scenario: PlanFixture, policy: TimeZonePolicy) {
         &mut gate,
     );
     let expected_visits = match scenario {
-        PlanFixture::Complete | PlanFixture::Stop | PlanFixture::RefusalThenValid => 2,
-        PlanFixture::Empty
-        | PlanFixture::BeforeWalk
-        | PlanFixture::Rejected
-        | PlanFixture::Deadline => 0,
+        SchemaResolutionFixture::Complete
+        | SchemaResolutionFixture::Stop
+        | SchemaResolutionFixture::RefusalThenValid => 2,
+        SchemaResolutionFixture::Empty
+        | SchemaResolutionFixture::BeforeWalk
+        | SchemaResolutionFixture::Rejected
+        | SchemaResolutionFixture::Deadline => 0,
         _ => 1,
     };
     assert_eq!(visits.get(), expected_visits, "{scenario:?}");
@@ -188,7 +193,7 @@ fn verify_document_plan_under(scenario: PlanFixture, policy: TimeZonePolicy) {
         assert_eq!(fixture.launches().len(), 1);
         return;
     }
-    if scenario == PlanFixture::Deadline {
+    if scenario == SchemaResolutionFixture::Deadline {
         assert!(question_failure(report).is_deadline_exceeded());
         wait_for_worker_exit(&fixture, hello.epoch);
         client.shutdown().unwrap();
@@ -197,11 +202,11 @@ fn verify_document_plan_under(scenario: PlanFixture, policy: TimeZonePolicy) {
     }
 
     let output = match (scenario, report) {
-        (PlanFixture::Rejected, Err(QueryError::Rejected(error))) => {
+        (SchemaResolutionFixture::Rejected, Err(QueryError::Rejected(error))) => {
             assert_eq!(error.to_string(), "fixture plan: rejected source");
             None
         }
-        (PlanFixture::EngineDecision, Err(QueryError::Engine(error))) => {
+        (SchemaResolutionFixture::EngineDecision, Err(QueryError::Engine(error))) => {
             assert_eq!(error.to_string(), "fixture editor: gate engine failure");
             None
         }
@@ -215,9 +220,9 @@ fn verify_document_plan_under(scenario: PlanFixture, policy: TimeZonePolicy) {
         ) => {
             assert_eq!(reported_schema, source_schema);
             let expected_observations = match scenario {
-                PlanFixture::Complete => 2,
-                PlanFixture::Stop | PlanFixture::Refusal => 1,
-                PlanFixture::Empty => 0,
+                SchemaResolutionFixture::Complete => 2,
+                SchemaResolutionFixture::Stop | SchemaResolutionFixture::Refusal => 1,
+                SchemaResolutionFixture::Empty => 0,
                 _ => panic!("unexpected Report for {scenario:?}"),
             };
             assert_eq!(observed.len(), expected_observations);
@@ -225,7 +230,7 @@ fn verify_document_plan_under(scenario: PlanFixture, policy: TimeZonePolicy) {
                 assert_eq!((step.index, &step.id), (index, &steps[index]));
                 assert!(step.expressions.is_empty());
                 assert!(matches!(step.rows, StepRows::NotCounted));
-                if scenario == PlanFixture::Refusal {
+                if scenario == SchemaResolutionFixture::Refusal {
                     let NativeOutcome::Refused(refusal) = step.outcome else {
                         panic!("the final native refusal must remain in the report");
                     };
@@ -345,7 +350,7 @@ fn a_live_document_borrows_one_child_credit_for_editor_questions() {
             .execute_document(
                 &request,
                 &inputs,
-                DocumentMode::Plan {
+                DocumentMode::SchemaResolution {
                     source: &source,
                     stop: &|| false,
                 },
@@ -368,7 +373,7 @@ fn a_live_document_borrows_one_child_credit_for_editor_questions() {
             output: Some(output),
         }) = report
         else {
-            panic!("the resumed Plan publishes its normal output");
+            panic!("the resumed schema resolution publishes its normal output");
         };
         assert_eq!(reported, source_schema);
         let [observed] = observed.as_slice() else {
@@ -492,7 +497,7 @@ fn cancelling_a_held_document_gate_reaps_the_original_worker() {
         let error = question_failure(client.execute_document(
             request,
             &Inputs::new(),
-            DocumentMode::Plan {
+            DocumentMode::SchemaResolution {
                 source: &source,
                 stop: &|| false,
             },
@@ -518,8 +523,8 @@ fn cancelling_a_held_document_gate_reaps_the_original_worker() {
     });
 }
 
-struct CooperativePlanGate<'a> {
-    scenario: CooperativePlanFixture,
+struct CooperativeSchemaResolutionGate<'a> {
+    scenario: CooperativeSchemaResolutionFixture,
     caller: thread::ThreadId,
     request: &'a RequestContext,
     step: &'a StepId,
@@ -528,21 +533,24 @@ struct CooperativePlanGate<'a> {
     seen: Rc<Cell<bool>>,
 }
 
-impl<'doc> DocumentGate<'doc> for CooperativePlanGate<'doc> {
+impl<'doc> DocumentGate<'doc> for CooperativeSchemaResolutionGate<'doc> {
     fn decide(&mut self, turn: WalkTurn<'_>) -> Result<StepDecision<'doc>, EngineError> {
         assert_eq!(thread::current().id(), self.caller);
         assert!(std::ptr::eq(turn.questions.request, self.request));
         assert_eq!((turn.index, turn.ordinal, turn.id), (0, 0, self.step));
-        assert_eq!(turn.schema, &cooperative_plan_source_schema());
-        assert!(!self.seen.replace(true), "the Plan runs its gate once");
+        assert_eq!(turn.schema, &cooperative_schema_resolution_source_schema());
+        assert!(
+            !self.seen.replace(true),
+            "the schema resolution runs its gate once"
+        );
 
         match self.scenario {
-            CooperativePlanFixture::HeldLookup => assert_eq!(
+            CooperativeSchemaResolutionFixture::HeldLookup => assert_eq!(
                 turn.input_facts.table_schema("lookup")?,
-                Some(cooperative_plan_lookup_schema()),
+                Some(cooperative_schema_resolution_lookup_schema()),
                 "the already admitted child completes with its original typed value"
             ),
-            CooperativePlanFixture::HeldCastLiteral => {
+            CooperativeSchemaResolutionFixture::HeldCastLiteral => {
                 let dtype = DocumentDtype::new(Dtype::String, TimeZonePolicy::Validate).unwrap();
                 let literal = LiteralValue::String(COOPERATIVE_CAST_LITERAL.to_owned());
                 let received =
@@ -562,8 +570,10 @@ impl<'doc> DocumentGate<'doc> for CooperativePlanGate<'doc> {
                     &ScalarValue::String(COOPERATIVE_CAST_LITERAL.to_owned())
                 );
             }
-            CooperativePlanFixture::LateDecision => self.should_stop.set(true),
-            CooperativePlanFixture::Engine => return Err(cooperative_plan_gate_error()),
+            CooperativeSchemaResolutionFixture::LateDecision => self.should_stop.set(true),
+            CooperativeSchemaResolutionFixture::Engine => {
+                return Err(cooperative_schema_resolution_gate_error());
+            }
         }
 
         Ok(StepDecision::Allow(AllowedStep {
@@ -577,7 +587,7 @@ impl<'doc> DocumentGate<'doc> for CooperativePlanGate<'doc> {
     }
 }
 
-fn cooperative_plan_settles(scenario: CooperativePlanFixture) {
+fn cooperative_schema_resolution_settles(scenario: CooperativeSchemaResolutionFixture) {
     let fixture = Fixture::new();
     let client = fixture.client(scenario.name(), TimeZonePolicy::Validate);
     let hello = ready(&client);
@@ -589,7 +599,8 @@ fn cooperative_plan_settles(scenario: CooperativePlanFixture) {
         vec![NamedArgument::new("n", Value::Integer(2))],
     );
     let held_child = scenario.holds_a_child();
-    let lookup = (scenario == CooperativePlanFixture::HeldLookup).then(|| scan_fixture(&client));
+    let lookup =
+        (scenario == CooperativeSchemaResolutionFixture::HeldLookup).then(|| scan_fixture(&client));
     let mut inputs = Inputs::new();
     if let Some(lookup) = &lookup {
         inputs.add_frame("lookup", "Lookup", lookup).unwrap();
@@ -597,9 +608,9 @@ fn cooperative_plan_settles(scenario: CooperativePlanFixture) {
     let original = context(CALL_BUDGET);
     let should_stop = Rc::new(Cell::new(false));
     let seen = Rc::new(Cell::new(false));
-    let child_open = epoch_marker(&fixture.0, "plan-stop-child-open", hello.epoch);
-    let stop_now = epoch_marker(&fixture.0, "plan-stop-now", hello.epoch);
-    let observed_settle = epoch_marker(&fixture.0, "plan-stop-settled", hello.epoch);
+    let child_open = epoch_marker(&fixture.0, "schema-resolution-stop-child-open", hello.epoch);
+    let stop_now = epoch_marker(&fixture.0, "schema-resolution-stop-now", hello.epoch);
+    let observed_settle = epoch_marker(&fixture.0, "schema-resolution-stop-settled", hello.epoch);
 
     thread::scope(|scope| {
         let sibling = held_child.then(|| {
@@ -608,7 +619,7 @@ fn cooperative_plan_settles(scenario: CooperativePlanFixture) {
                 client.schema(&context(CALL_BUDGET), &source).unwrap()
             })
         });
-        let mut gate = CooperativePlanGate {
+        let mut gate = CooperativeSchemaResolutionGate {
             scenario,
             caller: thread::current().id(),
             request: &original,
@@ -620,7 +631,7 @@ fn cooperative_plan_settles(scenario: CooperativePlanFixture) {
         let result = client.execute_document(
             &original,
             &inputs,
-            DocumentMode::Plan {
+            DocumentMode::SchemaResolution {
                 source: &source,
                 stop: &|| should_stop.get() || (held_child && stop_now.is_file()),
             },
@@ -628,10 +639,13 @@ fn cooperative_plan_settles(scenario: CooperativePlanFixture) {
             &mut gate,
         );
         assert!(seen.get());
-        if scenario == CooperativePlanFixture::Engine {
+        if scenario == CooperativeSchemaResolutionFixture::Engine {
             let error = question_failure(result);
             assert!(error.is_invalid_request());
-            assert_eq!(error.to_string(), cooperative_plan_gate_error().to_string());
+            assert_eq!(
+                error.to_string(),
+                cooperative_schema_resolution_gate_error().to_string()
+            );
         } else {
             let result = result.expect("an exact cooperative plan stop returns ordinary None");
             assert!(
@@ -642,12 +656,15 @@ fn cooperative_plan_settles(scenario: CooperativePlanFixture) {
         assert!(!original.is_cancelled());
         assert!(Instant::now() < original.deadline());
         if let Some(sibling) = sibling {
-            assert_eq!(sibling.join().unwrap(), cooperative_plan_source_schema());
+            assert_eq!(
+                sibling.join().unwrap(),
+                cooperative_schema_resolution_source_schema()
+            );
         }
 
         assert_eq!(
             client.schema(&context(CALL_BUDGET), &source).unwrap(),
-            cooperative_plan_source_schema(),
+            cooperative_schema_resolution_source_schema(),
             "the pre-existing lease still serves on the settled worker"
         );
         assert!(
@@ -662,21 +679,21 @@ fn cooperative_plan_settles(scenario: CooperativePlanFixture) {
 }
 
 #[test]
-fn a_stopped_plan_settles_while_its_lookup_is_held() {
-    cooperative_plan_settles(CooperativePlanFixture::HeldLookup);
+fn a_stopped_schema_resolution_settles_while_its_lookup_is_held() {
+    cooperative_schema_resolution_settles(CooperativeSchemaResolutionFixture::HeldLookup);
 }
 
 #[test]
-fn a_stopped_plan_settles_while_its_cast_literal_is_held() {
-    cooperative_plan_settles(CooperativePlanFixture::HeldCastLiteral);
+fn a_stopped_schema_resolution_settles_while_its_cast_literal_is_held() {
+    cooperative_schema_resolution_settles(CooperativeSchemaResolutionFixture::HeldCastLiteral);
 }
 
 #[test]
-fn a_stopped_plan_settles_after_a_late_decision() {
-    cooperative_plan_settles(CooperativePlanFixture::LateDecision);
+fn a_stopped_schema_resolution_settles_after_a_late_decision() {
+    cooperative_schema_resolution_settles(CooperativeSchemaResolutionFixture::LateDecision);
 }
 
 #[test]
-fn a_stopped_plan_settles_after_an_engine_failure() {
-    cooperative_plan_settles(CooperativePlanFixture::Engine);
+fn a_stopped_schema_resolution_settles_after_an_engine_failure() {
+    cooperative_schema_resolution_settles(CooperativeSchemaResolutionFixture::Engine);
 }

@@ -673,7 +673,7 @@ export interface InsertionPointView {
 }
 
 /** Where Polars refused a combination, as the tables record it. */
-export const STAGES = ['schema', 'rows', 'empty'] as const;
+export const STAGES = ['schemaResolution', 'execution', 'emptyExecution'] as const;
 
 /** Where Polars refused a combination. */
 export type StageView = (typeof STAGES)[number];

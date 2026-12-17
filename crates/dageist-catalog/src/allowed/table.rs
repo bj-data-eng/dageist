@@ -146,9 +146,9 @@ impl Outcome {
             .split_once(": ")
             .ok_or_else(|| format!("{text:?} gives no reason"))?;
         let stage = match stage {
-            "schema" => Stage::Schema,
-            "rows" => Stage::Rows,
-            "empty" => Stage::Empty,
+            "schema" => Stage::SchemaResolution,
+            "rows" => Stage::Execution,
+            "empty" => Stage::EmptyExecution,
             other => return Err(format!("{other:?} is not a stage")),
         };
         Ok(Self::Refused(Reason {
@@ -1896,7 +1896,7 @@ mod tests {
     #[test]
     fn the_words_of_a_refusal_name_the_class_asked_by_both_its_spellings() {
         let refused = Outcome::Refused(Reason {
-            stage: Stage::Schema,
+            stage: Stage::SchemaResolution,
             text: "cannot add i64 and String: Int64 is no number here".to_owned(),
         });
         let Outcome::Refused(reason) = restored(

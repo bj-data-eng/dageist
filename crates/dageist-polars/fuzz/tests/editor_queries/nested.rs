@@ -196,7 +196,7 @@ fn measured_refusal_restoration_matches_both_pinned_dtype_spellings() {
 
     let reason = |class: Representative| {
         Outcome::Refused(Reason {
-            stage: Stage::Schema,
+            stage: Stage::SchemaResolution,
             text: format!("{} ({})", polars_example_dtype(class), class.name()),
         })
     };

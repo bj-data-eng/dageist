@@ -11,10 +11,10 @@ use dageist_editor::document::Document;
 use dageist_engine_contract::{Expression, Location, Root, Segment, Value};
 
 use super::Case;
-use super::documents::{RootPlan, call, column, filled, host_in, root_of, with_method, with_root};
+use super::documents::{Beginning, call, column, filled, host_in, root_of, with_method, with_root};
 use super::grid::{Cell, Grid};
 use super::parameters::{given_parameters, with_all_parameters};
-use super::reach::{Plan, reach};
+use super::reach::{Route, reach};
 use super::source::{LIST, VALUE, column_of};
 
 /// The class of dtype of what a call follows, where it follows a value.
@@ -29,7 +29,7 @@ fn class_of(after: After) -> Representative {
 /// reaches.
 pub(super) struct Planner<'a> {
     pub grid: &'a Grid,
-    reached: BTreeMap<usize, HashMap<(Representative, Shape), Plan>>,
+    reached: BTreeMap<usize, HashMap<(Representative, Shape), Route>>,
 }
 
 impl<'a> Planner<'a> {
@@ -41,19 +41,19 @@ impl<'a> Planner<'a> {
     }
 
     /// The classes and shapes an expression in the `context`th context can be brought to.
-    pub(super) fn reach(&mut self, context: usize) -> &HashMap<(Representative, Shape), Plan> {
+    pub(super) fn reach(&mut self, context: usize) -> &HashMap<(Representative, Shape), Route> {
         let grid = self.grid;
         self.reached
             .entry(context)
             .or_insert_with(|| reach(grid, grid.contexts[context]))
     }
 
-    /// The document that holds the expression of `plan` in `context`, and its location.
-    pub(super) fn expression_from(&self, context: Context, plan: &Plan) -> (Document, Location) {
-        let hosted = host_in(context, plan.root);
-        let root = root_of(context.outer(), plan.root);
+    /// The document that holds the expression of `route` in `context`, and its location.
+    pub(super) fn expression_from(&self, context: Context, route: &Route) -> (Document, Location) {
+        let hosted = host_in(context, route.root);
+        let root = root_of(context.outer(), route.root);
         let mut document = with_root(&hosted.document, &hosted.at, &root);
-        for (at, (id, follows)) in plan.methods.iter().enumerate() {
+        for (at, (id, follows)) in route.methods.iter().enumerate() {
             document = with_method(
                 &document,
                 &hosted.at,
@@ -109,7 +109,7 @@ fn context_words(context: Context) -> String {
 fn function_root_case(planner: &Planner<'_>, id: &'static str, context: usize) -> Case {
     let found = planner.grid.contexts[context];
     let hosted = host_in(found, Representative::Int64);
-    let document = with_root(&hosted.document, &hosted.at, &RootPlan::Function(id));
+    let document = with_root(&hosted.document, &hosted.at, &Beginning::Function(id));
     Case {
         name: format!("{id} starts a chain in {}", context_words(found)),
         document: filled(&document),
@@ -176,8 +176,8 @@ fn long_expression(
     class: Representative,
     shape: Shape,
 ) -> Made {
-    let plan = planner.reach(context)[&(class, shape)].clone();
-    let mut methods = plan.methods.clone();
+    let route = planner.reach(context)[&(class, shape)].clone();
+    let mut methods = route.methods.clone();
     let mut after = After::Value {
         dtype: class,
         shape,
@@ -235,7 +235,7 @@ fn long_expression(
     }
     Made {
         context,
-        root: plan.root,
+        root: route.root,
         methods,
     }
 }
@@ -245,7 +245,7 @@ fn made_document(planner: &Planner<'_>, made: &Made) -> (Document, Location) {
     let context = planner.grid.contexts[made.context];
     planner.expression_from(
         context,
-        &Plan {
+        &Route {
             root: made.root,
             methods: made.methods.clone(),
         },
@@ -711,8 +711,8 @@ pub(super) fn context_method_cases(planner: &mut Planner<'_>) -> Vec<Case> {
         }
         for (number, class, shape) in candidates {
             let id = grid.entries[number].id().as_str();
-            let mut plan = planner.reach(context)[&(class, shape)].clone();
-            plan.methods.push((
+            let mut route = planner.reach(context)[&(class, shape)].clone();
+            route.methods.push((
                 id,
                 After::Value {
                     dtype: class,
@@ -721,8 +721,8 @@ pub(super) fn context_method_cases(planner: &mut Planner<'_>) -> Vec<Case> {
             ));
             let made = Made {
                 context,
-                root: plan.root,
-                methods: plan.methods,
+                root: route.root,
+                methods: route.methods,
             };
             let (document, _) = made_document(planner, &made);
             let document = filled(&document);
@@ -814,7 +814,7 @@ pub(super) fn parameter_cases(planner: &mut Planner<'_>, coverage: &mut Coverage
                         };
                         let hosted = host_in(planner.grid.contexts[context], Representative::Int64);
                         let document =
-                            with_root(&hosted.document, &hosted.at, &RootPlan::Function(id));
+                            with_root(&hosted.document, &hosted.at, &Beginning::Function(id));
                         let call = hosted.at.then(Segment::Root);
                         let outer = planner.grid.contexts[context].outer();
                         let document = with_all_parameters(&filled(&document), &call, outer);

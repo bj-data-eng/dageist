@@ -148,7 +148,7 @@ export function stepOffers(
 }
 
 /**
- * Returns what the engine needs to know to add a step on `frame`: its columns, and the tables to
+ * Returns what the engine needs to know to add a step on `schema`: its columns, and the tables to
  * bring in.
  */
 export function frameRequest(
@@ -853,8 +853,8 @@ export interface StepRowProps {
   readonly result: PreparedStep;
   readonly selected: boolean;
   readonly onSelect: () => void;
-  /** Adds a step of `entry` as the `at`th, given the columns of `frame`. */
-  readonly onAdd: (at: number, entry: string, frame: FrameRequest) => void;
+  /** Adds a step of `entry` as the `at`th, given the columns of `schema`. */
+  readonly onAdd: (at: number, entry: string, schema: FrameRequest) => void;
 }
 
 /** Draws one step as a row that can be edited, selected, dragged and removed. */

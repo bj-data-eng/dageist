@@ -775,7 +775,7 @@ fn known_function_parts() -> Vec<Known<Kind>> {
              The table measured a column of durations, which fails the cast at execution (#228)",
         )
         .saying(
-            "tables of Polars at Rows: casting from Duration('μs') to Datetime('μs') not supported",
+            "tables of Polars at Execution: casting from Duration('μs') to Datetime('μs') not supported",
         ),
     ];
     known.extend(known_datetime_function_parts());
@@ -1412,8 +1412,8 @@ fn known_strings_measured_as_1d() -> Known<Kind> {
          execution a string of a number that Polars casts to the dtype it meets (#226)",
     )
     .saying_one_of(&[
-        "tables of Polars at Rows: conversion from `str`",
-        "tables of Polars at Rows: cannot unpack series of type `str`",
+        "tables of Polars at Execution: conversion from `str`",
+        "tables of Polars at Execution: cannot unpack series of type `str`",
     ])
 }
 
@@ -1428,8 +1428,8 @@ fn known_literal_cast_as_one_value() -> Known<Kind> {
     )
     .saying_one_of(&[
         "`bitand` operation not supported for dtype",
-        "tables of Polars at Schema: cannot compare 'date/datetime/time' to a string value",
-        "tables of Polars at Schema: lengths don't match: 'new' must be a scalar value",
+        "tables of Polars at SchemaResolution: cannot compare 'date/datetime/time' to a string value",
+        "tables of Polars at SchemaResolution: lengths don't match: 'new' must be a scalar value",
     ])
 }
 
@@ -1451,7 +1451,7 @@ fn known_shift_filled_with_another_dtype() -> Known<Kind> {
          shifts, on which Polars panics there, where Polars casts a typed literal to the dtype \
          of what it fills (#258)",
     )
-    .saying("tables of Polars at Rows: Polars panicked: should not fail: SchemaMismatch")
+    .saying("tables of Polars at Execution: Polars panicked: should not fail: SchemaMismatch")
 }
 
 /// A literal the walk judges as a column of its dtype, which Polars casts or broadcasts as one
@@ -1717,7 +1717,7 @@ fn known_interval_with_duration() -> [Known<Kind>; 2] {
              as a column of the receiver's dtype, which can make the plan insert an unsupported \
              cast from duration to datetime (#280)",
         )
-        .saying("tables of Polars at Rows: casting from Duration('μs') to Datetime('μs'")
+        .saying("tables of Polars at Execution: casting from Duration('μs') to Datetime('μs'")
     })
 }
 
@@ -1868,8 +1868,8 @@ fn known_or_false_skips_bitwise() -> [Known<Kind>; 2] {
              checks the call even where Polars skips it, which is stricter by design",
         )
         .saying_one_of(&[
-            "tables of Polars at Rows: `bitor` operation not supported for dtype `list[",
-            "tables of Polars at Rows: `bitor` operation not supported for dtype `array[",
+            "tables of Polars at Execution: `bitor` operation not supported for dtype `list[",
+            "tables of Polars at Execution: `bitor` operation not supported for dtype `array[",
         ])
     })
 }
@@ -2655,7 +2655,7 @@ fn known_shift_with_one_argument() -> Vec<Known<Kind>> {
             "the table refuses a cast to Null at the schema for a shift with an untyped null \
              count. Polars resolves that shift and rejects the null count at execution (#229)",
         )
-        .saying("tables of Polars at Schema: conversion from `i64` to `null` failed")
+        .saying("tables of Polars at SchemaResolution: conversion from `i64` to `null` failed")
         .shared(),
         Known::new(
             Kind::WalkRefusesOnly,

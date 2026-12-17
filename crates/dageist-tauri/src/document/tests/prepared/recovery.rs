@@ -144,8 +144,8 @@ fn a_read_recollects_ready_rows(first: FirstRead) {
         saved.engine.take_operations(),
         [
             Operation::Scan(0),
-            Operation::Plan(0),
-            Operation::Plan(0),
+            Operation::SchemaResolution(0),
+            Operation::SchemaResolution(0),
             Operation::Collect(0),
             Operation::Count(0),
             Operation::Preview(0),
@@ -179,8 +179,8 @@ fn a_read_recollects_ready_rows(first: FirstRead) {
         saved.engine.take_operations(),
         [
             Operation::Scan(1),
-            Operation::Plan(1),
-            Operation::Plan(1),
+            Operation::SchemaResolution(1),
+            Operation::SchemaResolution(1),
             Operation::Collect(1),
             operation,
         ],
@@ -293,7 +293,7 @@ fn a_late_foreground_completion_cannot_publish_retired_rows_at_the_same_key() {
     assert!(matches!(
         saved.engine.take_operations().as_slice(),
         [Operation::Scan(1), plans @ .., Operation::Collect(1), Operation::Count(1)]
-            if plans.len() >= 2 && plans.iter().all(|operation| *operation == Operation::Plan(1))
+            if plans.len() >= 2 && plans.iter().all(|operation| *operation == Operation::SchemaResolution(1))
     ));
     assert!(fixture.ready().is_none());
     saved.assert_preserved();

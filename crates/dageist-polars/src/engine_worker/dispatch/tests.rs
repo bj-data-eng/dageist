@@ -7,7 +7,7 @@ use super::*;
 use crate::engine_worker::EVENT_CAPACITY;
 
 #[test]
-fn ordinary_plan_engine_error_requires_its_exact_writer_receipt_and_settlement() {
+fn ordinary_schema_resolution_engine_error_requires_its_exact_writer_receipt_and_settlement() {
     use super::super::document::NamedFrames;
     use dageist_engine_contract::EngineError;
     use dageist_engine_contract::polars::QueryError;
@@ -22,7 +22,7 @@ fn ordinary_plan_engine_error_requires_its_exact_writer_receipt_and_settlement()
         epoch,
         Some(id),
         ControlBody::Settle {
-            call: StoppableCall::Plan,
+            call: StoppableCall::SchemaResolution,
         },
     )
     .unwrap();
@@ -55,7 +55,7 @@ fn ordinary_plan_engine_error_requires_its_exact_writer_receipt_and_settlement()
             NamedFrames::default(),
         )));
         let answer = operations::Outcome::Document(Err(QueryError::Engine(EngineError::request(
-            "deciding the Plan",
+            "deciding the schema resolution",
             "ordinary gate error",
         ))));
         assert!(
@@ -72,7 +72,7 @@ fn ordinary_plan_engine_error_requires_its_exact_writer_receipt_and_settlement()
         ));
         assert!(
             connection
-                .settle_request(&settle, Instant::now(), StoppableCall::Plan)
+                .settle_request(&settle, Instant::now(), StoppableCall::SchemaResolution)
                 .is_err()
         );
         let command = writer.try_recv().unwrap();
@@ -90,7 +90,10 @@ fn ordinary_plan_engine_error_requires_its_exact_writer_receipt_and_settlement()
         };
         let error = error.into_model();
         assert!(error.is_invalid_request());
-        assert_eq!(error.to_string(), "deciding the Plan: ordinary gate error");
+        assert_eq!(
+            error.to_string(),
+            "deciding the schema resolution: ordinary gate error"
+        );
         assert!(
             connection
                 .settle_request(&wrong, Instant::now(), StoppableCall::WorkingRows)
@@ -99,7 +102,7 @@ fn ordinary_plan_engine_error_requires_its_exact_writer_receipt_and_settlement()
 
         if settle_before_receipt {
             connection
-                .settle_request(&settle, Instant::now(), StoppableCall::Plan)
+                .settle_request(&settle, Instant::now(), StoppableCall::SchemaResolution)
                 .unwrap();
             assert!(connection.requests.contains_key(&id));
             connection.acknowledge(terminal, Ok(written)).unwrap();
@@ -107,13 +110,13 @@ fn ordinary_plan_engine_error_requires_its_exact_writer_receipt_and_settlement()
             connection.acknowledge(terminal, Ok(written)).unwrap();
             assert!(connection.requests.contains_key(&id));
             connection
-                .settle_request(&settle, Instant::now(), StoppableCall::Plan)
+                .settle_request(&settle, Instant::now(), StoppableCall::SchemaResolution)
                 .unwrap();
         }
         assert!(!connection.requests.contains_key(&id));
         assert!(
             connection
-                .settle_request(&settle, Instant::now(), StoppableCall::Plan)
+                .settle_request(&settle, Instant::now(), StoppableCall::SchemaResolution)
                 .is_err()
         );
     }
@@ -331,7 +334,7 @@ fn a_native_answer_at_cutoff_waits_for_the_flushed_walk_receipt() {
         command.write(&mut frames, &Lifecycle::default()).unwrap(),
         WriteStatus::Flushed,
     );
-    // The native Plan may time out while the completed Walk's receipt
+    // The native schema resolution may time out while the completed Walk's receipt
     // is still in transit. The parent cutoff must remain armed.
     assert_eq!(connection.due(), Some((parent, due)));
     let wrong = WireDocumentTurn { ordinal: 1, ..turn };
@@ -370,13 +373,13 @@ fn a_native_answer_at_cutoff_waits_for_the_flushed_walk_receipt() {
     )
     .unwrap();
     let WriteCommand::Control(terminal, None) = writer.try_recv().unwrap() else {
-        panic!("expected the typed Plan retirement control after the Walk receipt");
+        panic!("expected the typed schema resolution retirement control after the Walk receipt");
     };
     assert_eq!(terminal.epoch(), epoch);
     assert_eq!(terminal.request_id(), Some(parent));
     let ControlBody::Reply(WireReply::Document(WireResult::Engine(error))) = terminal.into_body()
     else {
-        panic!("expected the original Plan deadline");
+        panic!("expected the original schema resolution deadline");
     };
     let error = error.into_model();
     assert!(error.is_deadline_exceeded());

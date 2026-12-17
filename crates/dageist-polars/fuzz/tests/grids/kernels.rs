@@ -871,8 +871,8 @@ fn given_known() -> Vec<Known<Kind>> {
              method, in a select as well (#226)",
         )
         .saying_one_of(&[
-            "tables of Polars at Rows: conversion from `str`",
-            "tables of Polars at Rows: cannot unpack series of type `str`",
+            "tables of Polars at Execution: conversion from `str`",
+            "tables of Polars at Execution: cannot unpack series of type `str`",
         ]),
         Known::new(
             Kind::WalkRefusesOnly,

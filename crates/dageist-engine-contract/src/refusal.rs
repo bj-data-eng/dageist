@@ -68,25 +68,29 @@ impl std::error::Error for Refusal {}
 #[serde(rename_all = "snake_case")]
 pub enum Stage {
     /// At schema resolution, when it built the query plan, before any data.
-    Schema,
+    SchemaResolution,
     /// At execution on a few rows, though schema resolution accepted
     /// it. This is an error the schema alone does not show.
-    Rows,
+    Execution,
     /// At execution on a table with no rows, though execution on rows succeeded.
-    Empty,
+    EmptyExecution,
 }
 
 impl Stage {
     /// Every stage, in the order Polars meets them.
-    pub const ALL: [Self; 3] = [Self::Schema, Self::Rows, Self::Empty];
+    pub const ALL: [Self; 3] = [
+        Self::SchemaResolution,
+        Self::Execution,
+        Self::EmptyExecution,
+    ];
 
     /// The word the tables use.
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
-            Self::Schema => "schema",
-            Self::Rows => "rows",
-            Self::Empty => "empty",
+            Self::SchemaResolution => "schema",
+            Self::Execution => "rows",
+            Self::EmptyExecution => "empty",
         }
     }
 }

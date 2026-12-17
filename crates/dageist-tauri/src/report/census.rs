@@ -119,7 +119,7 @@ fn refusal(source: RefusalSourceView) -> RefusalView {
 
 fn sources() -> Vec<RefusalSourceView> {
     every_variant!(RefusalSourceView;
-        Polars => [RefusalSourceView::Polars { stage: StageView::Schema }],
+        Polars => [RefusalSourceView::Polars { stage: StageView::SchemaResolution }],
         Rule => [RefusalSourceView::Rule { rule: Rule::ALL[0].name() }],
         Structure => [RefusalSourceView::Structure],
     )

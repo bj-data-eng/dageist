@@ -357,7 +357,7 @@ pub(crate) enum WindowIn {
 /// one group, give the query plan a table to size the rows from. The rows the table has are not
 /// known where the group by is built, so the group by is refused whatever they are. Where Polars
 /// cannot say that a key is one value, it is not.
-pub(crate) fn window_planned_without_a_column(
+pub(crate) fn window_resolved_without_a_column(
     keys: &[Expr],
     conditions: &[Expr],
     aggregates: &[Expr],

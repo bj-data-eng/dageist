@@ -130,7 +130,7 @@ fn measured_refusal_restoration_preserves_both_catalogue_dtype_spellings() {
 
     let reason = |class: Representative| {
         Outcome::Refused(Reason {
-            stage: Stage::Schema,
+            stage: Stage::SchemaResolution,
             text: format!("{} ({})", class.example_dtype(), class.name()),
         })
     };

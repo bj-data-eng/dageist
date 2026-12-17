@@ -2513,10 +2513,10 @@ fn known_by_design() -> Vec<Known<Kind>> {
              by design",
         )
         .saying_one_of(&[
-            "tables of Polars at Rows: cannot cast ",
-            "tables of Polars at Rows: casting from ",
-            "tables of Polars at Rows: conversion from ",
-            "tables of Polars at Rows: must specify one field in the struct",
+            "tables of Polars at Execution: cannot cast ",
+            "tables of Polars at Execution: casting from ",
+            "tables of Polars at Execution: conversion from ",
+            "tables of Polars at Execution: must specify one field in the struct",
         ]),
         Known::new(
             Kind::WalkRefusesOnly,
@@ -2563,7 +2563,7 @@ fn digits_cast(axis: &'static str) -> Known<Kind> {
         "the tables were measured with the string 1d, which is no number, and the world's string \
          is of digits, which Polars parses as the number or the duration it casts it to (#226)",
     )
-    .saying("tables of Polars at Rows: conversion from `str`")
+    .saying("tables of Polars at Execution: conversion from `str`")
 }
 
 /// The same of the world's list or array of strings cast to a list of integers: Polars casts each
@@ -2580,7 +2580,7 @@ fn digits_cast_in_a_list(axis: &'static str) -> Known<Kind> {
          elements of the world's lists of strings are of digits, which Polars parses as the number \
          it casts each to (#226)",
     )
-    .saying("tables of Polars at Rows: conversion from `str`")
+    .saying("tables of Polars at Execution: conversion from `str`")
 }
 
 /// What the rows decide, which the walk does not read.
@@ -2611,7 +2611,7 @@ fn known_where_the_rows_decide() -> Vec<Known<Kind>> {
                 .is("table", ROWS),
             text,
         )
-        .saying("tables of Polars at Rows: conversion from `struct"),
+        .saying("tables of Polars at Execution: conversion from `struct"),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
@@ -2620,7 +2620,7 @@ fn known_where_the_rows_decide() -> Vec<Known<Kind>> {
                 .is("table", ROWS),
             text,
         )
-        .saying("tables of Polars at Rows: conversion from `struct"),
+        .saying("tables of Polars at Execution: conversion from `struct"),
     ]
 }
 

@@ -96,7 +96,7 @@ pub(crate) const MIXED_BLOCK_PREFIX: &str = "mixed-block-first-chunk";
 pub(crate) const MIXED_FRAME_RETURNED: &str = "mixed-frame-returned-with-block-pending";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum PlanFixture {
+pub(crate) enum SchemaResolutionFixture {
     Complete,
     Stop,
     Empty,
@@ -110,10 +110,10 @@ pub(crate) enum PlanFixture {
     AfterEngine,
 }
 
-impl PlanFixture {
+impl SchemaResolutionFixture {
     pub(crate) fn name(self) -> &'static str {
         match self {
-            Self::Complete => "frame-document-plan",
+            Self::Complete => "frame-document-schema-resolution",
             Self::Stop => "frame-document-editor-stop",
             Self::Empty => "frame-document-empty",
             Self::Refusal => "frame-document-refusal",
@@ -153,7 +153,7 @@ pub(crate) fn amount_schema() -> Schema {
     Schema::try_from_columns(vec![Field::new("amount", Dtype::Int64)]).unwrap()
 }
 
-pub(crate) fn multipart_terminal_plan_calls() -> [Call; 2] {
+pub(crate) fn multipart_terminal_schema_resolution_calls() -> [Call; 2] {
     let col = Root::Call(Call::from_parts(
         "polars.col",
         vec![NamedArgument::new(
@@ -272,39 +272,39 @@ pub(crate) fn wait_for_path_until(path: &Path, deadline: Instant) {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum CooperativePlanFixture {
+pub(crate) enum CooperativeSchemaResolutionFixture {
     HeldLookup,
     HeldCastLiteral,
     LateDecision,
     Engine,
 }
 
-impl CooperativePlanFixture {
+impl CooperativeSchemaResolutionFixture {
     pub(crate) fn holds_a_child(self) -> bool {
         matches!(self, Self::HeldLookup | Self::HeldCastLiteral)
     }
 
     pub(crate) fn name(self) -> &'static str {
         match self {
-            Self::HeldLookup => "frame-document-plan-stop-held-lookup",
-            Self::HeldCastLiteral => "frame-document-plan-stop-held-cast-literal",
-            Self::LateDecision => "frame-document-plan-stop-late-decision",
-            Self::Engine => "frame-document-plan-stop-engine",
+            Self::HeldLookup => "frame-document-schema-resolution-stop-held-lookup",
+            Self::HeldCastLiteral => "frame-document-schema-resolution-stop-held-cast-literal",
+            Self::LateDecision => "frame-document-schema-resolution-stop-late-decision",
+            Self::Engine => "frame-document-schema-resolution-stop-engine",
         }
     }
 }
 
 pub(crate) const COOPERATIVE_CAST_LITERAL: &str = "held cast literal é";
 
-pub(crate) fn cooperative_plan_gate_error() -> EngineError {
-    EngineError::request("fixture Plan editor", "ordinary gate error")
+pub(crate) fn cooperative_schema_resolution_gate_error() -> EngineError {
+    EngineError::request("fixture schema resolution editor", "ordinary gate error")
 }
 
-pub(crate) fn cooperative_plan_source_schema() -> Schema {
+pub(crate) fn cooperative_schema_resolution_source_schema() -> Schema {
     Schema::try_from_columns(vec![Field::new("amount", Dtype::Int64)]).unwrap()
 }
 
-pub(crate) fn cooperative_plan_lookup_schema() -> Schema {
+pub(crate) fn cooperative_schema_resolution_lookup_schema() -> Schema {
     Schema::try_from_columns(vec![Field::new("code", Dtype::String)]).unwrap()
 }
 
@@ -353,7 +353,7 @@ impl WorkingDocumentFixture {
         }
     }
 
-    pub(crate) fn plan(self) -> ([StepId; 2], [Call; 2]) {
+    pub(crate) fn steps_and_calls(self) -> ([StepId; 2], [Call; 2]) {
         let reverse = Call::from_parts("LazyFrame.reverse", vec![]);
         let head = Call::from_parts(
             "LazyFrame.head",
@@ -441,7 +441,7 @@ pub(crate) fn working_document_row_error() -> EngineError {
 pub(crate) fn working_document_refusal(step: StepId) -> StepRefusal {
     StepRefusal::new(
         Location::of_step(0, Some(step)).then(Segment::Root),
-        RunCause::Planning(Arc::new(EngineError::backend(io::Error::other(
+        RunCause::SchemaResolution(Arc::new(EngineError::backend(io::Error::other(
             "column absent was not found",
         )))),
     )

@@ -66,13 +66,13 @@ pub(crate) fn execute_native<'doc>(
     steps: &[StepId],
     gate: &mut dyn DocumentGate<'doc>,
 ) -> OperationResult<Option<DocumentExecution>> {
-    let stopped = || matches!(&mode, DocumentMode::Plan { stop, .. } if stop());
+    let stopped = || matches!(&mode, DocumentMode::SchemaResolution { stop, .. } if stop());
     if stopped() {
         return Ok(None);
     }
     request.check().map_err(QueryError::Engine)?;
     let (mut frame, working, preview) = match &mode {
-        DocumentMode::Plan { source, .. } => {
+        DocumentMode::SchemaResolution { source, .. } => {
             let frame = engine
                 .frame_native(source)
                 .map_err(|error| QueryError::Rejected(handle_error(error)))?;
@@ -422,7 +422,7 @@ fn run_step_with_schema(
             Err(error) => {
                 result = Err(StepRefusal::new(
                     base,
-                    RunCause::Planning(native_diagnostic(error)),
+                    RunCause::SchemaResolution(native_diagnostic(error)),
                 ));
             }
         }
@@ -701,7 +701,7 @@ impl Builder<'_> {
             .iter()
             .map(|(_, condition)| condition.clone())
             .collect();
-        let Some(window) = crate::catalog::window_planned_without_a_column(
+        let Some(window) = crate::catalog::window_resolved_without_a_column(
             keys,
             &conditions,
             aggregates,
@@ -912,7 +912,9 @@ impl Builder<'_> {
                 Argument::Dtype(try_to_polars_dtype(dtype.as_dtype()).map_err(|error| {
                     Stop::Located {
                         path: Vec::new(),
-                        cause: Some(Box::new(RunCause::Planning(native_diagnostic(error)))),
+                        cause: Some(Box::new(RunCause::SchemaResolution(native_diagnostic(
+                            error,
+                        )))),
                     }
                 })?)
             }
@@ -1326,13 +1328,13 @@ impl Builder<'_> {
             if let Some((segment, reason)) = refused {
                 return StepRefusal::new(
                     trace.location().clone().then(segment),
-                    RunCause::Planning(reason),
+                    RunCause::SchemaResolution(reason),
                 );
             }
         }
         StepRefusal::new(
             self.base.clone(),
-            RunCause::Planning(native_diagnostic(error)),
+            RunCause::SchemaResolution(native_diagnostic(error)),
         )
     }
 }
@@ -1422,7 +1424,7 @@ mod tests {
                 &engine,
                 &request,
                 &Inputs::new(),
-                DocumentMode::Plan {
+                DocumentMode::SchemaResolution {
                     source: &source,
                     stop: &|| false,
                 },
@@ -1538,7 +1540,7 @@ mod tests {
             &engine,
             &request,
             &Inputs::new(),
-            DocumentMode::Plan {
+            DocumentMode::SchemaResolution {
                 source: &source,
                 stop: &|| false,
             },
@@ -1586,7 +1588,7 @@ mod tests {
                     &engine,
                     &request,
                     inputs,
-                    DocumentMode::Plan { source, stop: &|| false },
+                    DocumentMode::SchemaResolution { source, stop: &|| false },
                     std::slice::from_ref(&id),
                     &mut Admit { id: &id, call: &call, methods: &[], ordinal: 0, on_turn: None },
                 ),

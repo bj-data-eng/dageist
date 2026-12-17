@@ -408,11 +408,17 @@ fn the_mistakes_schema_resolution_does_not_show_are_refused_at_execution() {
         other => panic!("{entry} on {receiver:?}: {other:?}"),
     };
     let string = Representative::String;
-    assert_eq!(stage("Expr.dt.date", None, string, None), Some(Stage::Rows));
-    assert_eq!(stage("Expr.cum_sum", None, string, None), Some(Stage::Rows));
+    assert_eq!(
+        stage("Expr.dt.date", None, string, None),
+        Some(Stage::Execution)
+    );
+    assert_eq!(
+        stage("Expr.cum_sum", None, string, None),
+        Some(Stage::Execution)
+    );
     assert_eq!(
         stage("Expr.dt.total_days", None, Representative::Int64, None),
-        Some(Stage::Rows)
+        Some(Stage::Execution)
     );
     assert_eq!(
         stage(
@@ -421,14 +427,14 @@ fn the_mistakes_schema_resolution_does_not_show_are_refused_at_execution() {
             string,
             Some(Representative::Int64)
         ),
-        Some(Stage::Rows)
+        Some(Stage::Execution)
     );
     // And there are a great many more: every line that is refused only at execution.
     let at_rows = tables
         .dtypes
         .values()
         .filter(
-            |outcome| matches!(outcome, Outcome::Refused(reason) if reason.stage == Stage::Rows),
+            |outcome| matches!(outcome, Outcome::Refused(reason) if reason.stage == Stage::Execution),
         )
         .count();
     assert!(at_rows > 1000, "{at_rows}");
@@ -805,9 +811,9 @@ const fn next_rule(rule: Rule) -> Option<Rule> {
 
 const fn next_stage(stage: Stage) -> Option<Stage> {
     match stage {
-        Stage::Schema => Some(Stage::Rows),
-        Stage::Rows => Some(Stage::Empty),
-        Stage::Empty => None,
+        Stage::SchemaResolution => Some(Stage::Execution),
+        Stage::Execution => Some(Stage::EmptyExecution),
+        Stage::EmptyExecution => None,
     }
 }
 
@@ -837,7 +843,7 @@ fn the_rule_list_is_every_variant_in_order() {
 
 #[test]
 fn the_stage_and_shape_lists_are_every_variant_in_order() {
-    assert_eq!(chain(Stage::Schema, next_stage), Stage::ALL);
+    assert_eq!(chain(Stage::SchemaResolution, next_stage), Stage::ALL);
     assert_eq!(chain(Shape::One, next_shape), Shape::ALL);
 }
 

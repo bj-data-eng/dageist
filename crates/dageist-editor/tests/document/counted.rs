@@ -700,7 +700,7 @@ fn a_count_may_not_end_where_polars_takes_one_value_or_the_rows() {
             .unwrap_or_else(|| panic!("{context} takes a count"));
         assert_eq!(
             refusal.refusal().source(),
-            RefusalSource::Polars(Stage::Rows),
+            RefusalSource::Polars(Stage::Execution),
             "{context}"
         );
         assert!(refusal.at_end(), "{context}");
@@ -741,7 +741,7 @@ fn a_join_key_that_takes_some_of_the_values_is_not_elementwise() {
     let counted = join(on("a", vec![head(2)]));
     assert_eq!(
         refusal_source(&counted),
-        RefusalSource::Polars(Stage::Schema)
+        RefusalSource::Polars(Stage::SchemaResolution)
     );
     let literal = join(expression_from(
         call("polars.lit", json!({ "value": { "integer": 1 } })),
@@ -1555,7 +1555,7 @@ fn a_join_key_that_gives_the_elements_of_what_it_follows_is_not_elementwise() {
     ] {
         assert_eq!(
             refusal_source(&join(on(column, vec![call(id, json!({}))]))),
-            RefusalSource::Polars(Stage::Schema),
+            RefusalSource::Polars(Stage::SchemaResolution),
             "{id} of a column"
         );
         // A column that is no list is given as it is, and a key that holds that stays refused as
@@ -1703,7 +1703,7 @@ fn list_explode_is_taken_after_what_polars_takes_it_after_and_arr_explode_after_
         let walk = select_of(vec![on(column, vec![call("Expr.arr.explode", json!({}))])]);
         assert_eq!(
             refusal_source(&walk),
-            RefusalSource::Polars(Stage::Schema),
+            RefusalSource::Polars(Stage::SchemaResolution),
             "arr.explode of {column}"
         );
     }

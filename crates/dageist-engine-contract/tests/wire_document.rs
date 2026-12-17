@@ -28,7 +28,7 @@ where
 #[test]
 fn document_starts_and_gate_messages_have_explicit_shapes() {
     for mode in [
-        json!({"kind": "plan", "source": {"epoch": 2, "token": 3, "kind": "frame"}}),
+        json!({"kind": "schema_resolution", "source": {"epoch": 2, "token": 3, "kind": "frame"}}),
         json!({"kind": "counted", "source": {"epoch": 2, "token": 4, "kind": "working_rows"}}),
         json!({
             "kind": "preview",
@@ -124,12 +124,12 @@ fn document_gate_allow_stop_and_engine_failure_are_distinct() {
 
 #[test]
 fn document_handles_require_their_operation_kind() {
-    let wrong_plan: WireDocumentRequest = assert_shape(json!({
-        "mode": {"kind": "plan", "source": {"epoch": 2, "token": 3, "kind": "working_rows"}},
+    let wrong_schema_resolution: WireDocumentRequest = assert_shape(json!({
+        "mode": {"kind": "schema_resolution", "source": {"epoch": 2, "token": 3, "kind": "working_rows"}},
         "steps": [],
         "inputs": []
     }));
-    assert!(wrong_plan.validate().is_err());
+    assert!(wrong_schema_resolution.validate().is_err());
 
     let wrong_report: WireDocumentExecution = assert_shape(json!({
         "kind": "report",

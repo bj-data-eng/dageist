@@ -378,9 +378,9 @@ fn known_strings_measured_as_1d() -> Known<Kind> {
          (#226)",
     )
     .saying_one_of(&[
-        "tables of Polars at Rows: conversion from `str`",
-        "tables of Polars at Rows: cannot unpack series of type `str`",
-        "tables of Polars at Rows: casting from Utf",
+        "tables of Polars at Execution: conversion from `str`",
+        "tables of Polars at Execution: cannot unpack series of type `str`",
+        "tables of Polars at Execution: casting from Utf",
     ])
 }
 
@@ -561,7 +561,7 @@ fn keys_known() -> Vec<Known<Kind>> {
             "the tables measured these statistics on strings that do not parse as a number; Polars \
              casts the numeric strings in the world's column at execution (#226)",
         )
-        .saying("tables of Polars at Rows: conversion from `str` to `f64`"),
+        .saying("tables of Polars at Execution: conversion from `str` to `f64`"),
         Known::new(
             Kind::PolarsRefusesOnly,
             methods("form", &["Expr.dt.strftime"]).is("class", "Duration(us)"),
@@ -1513,14 +1513,14 @@ fn predicates_known() -> Vec<Known<Kind>> {
             "Polars can negate the scalar Int128 literal in the predicate even though the neg \
              kernel used by the tables for a column of Int128 rejects it (#252)",
         )
-        .saying("tables of Polars at Rows: `neg` operation not supported for dtype `i128`"),
+        .saying("tables of Polars at Execution: `neg` operation not supported for dtype `i128`"),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().is("predicate", "a literal of Boolean, Expr.fill_nan"),
             "Polars keeps the Boolean literal through fill_nan. The measurement on a Boolean \
              column enters the unsupported is_not_nan kernel (#252)",
         )
-        .saying("tables of Polars at Rows: `is_not_nan` operation not supported for dtype `bool`"),
+        .saying("tables of Polars at Execution: `is_not_nan` operation not supported for dtype `bool`"),
         Known::new(
             Kind::Unbuildable,
             Pattern::new().one_of(

@@ -33,7 +33,11 @@ fn a_failed_save_leaves_the_live_document_and_worked_cache_unchanged() {
     graph_view(workspace).expect("the saved graph is cached");
     assert_eq!(
         engine.take_operations(),
-        [Operation::Scan(0), Operation::Plan(0), Operation::Plan(0)],
+        [
+            Operation::Scan(0),
+            Operation::SchemaResolution(0),
+            Operation::SchemaResolution(0)
+        ],
     );
     let snapshot = workspace.worked_snapshot();
     let (before, revision) = snapshot.session.document(&fixture.ancestor).unwrap();
@@ -47,7 +51,10 @@ fn a_failed_save_leaves_the_live_document_and_worked_cache_unchanged() {
         .expect("candidate is fully worked");
     assert_eq!(
         engine.take_operations(),
-        [Operation::Plan(0), Operation::Plan(0)]
+        [
+            Operation::SchemaResolution(0),
+            Operation::SchemaResolution(0)
+        ]
     );
 
     let error = commit_edit(
@@ -83,7 +90,10 @@ fn a_failed_save_leaves_the_live_document_and_worked_cache_unchanged() {
         .expect("inspect candidate keys without publishing");
     assert_eq!(
         engine.take_operations(),
-        [Operation::Plan(0), Operation::Plan(0)],
+        [
+            Operation::SchemaResolution(0),
+            Operation::SchemaResolution(0)
+        ],
         "the failed save did not install either candidate plan",
     );
     let replacement = fixture.files.file("replacement.csv", "value\n4\n5\n");
@@ -91,7 +101,11 @@ fn a_failed_save_leaves_the_live_document_and_worked_cache_unchanged() {
     graph_view(workspace).expect("the source replacement is discovered");
     assert_eq!(
         engine.take_operations(),
-        [Operation::Scan(0), Operation::Plan(0), Operation::Plan(0)],
+        [
+            Operation::Scan(0),
+            Operation::SchemaResolution(0),
+            Operation::SchemaResolution(0)
+        ],
     );
     let target_revision = snapshot.session.document(&fixture.target).unwrap().1;
     let rows = crate::node::rows_view(

@@ -1123,8 +1123,10 @@ impl WireOperation {
     pub const fn stoppable_call(&self) -> Option<StoppableCall> {
         match self {
             Self::WorkingRows { .. } => Some(StoppableCall::WorkingRows),
-            Self::Document(document) if matches!(document.mode, WireDocumentMode::Plan { .. }) => {
-                Some(StoppableCall::Plan)
+            Self::Document(document)
+                if matches!(document.mode, WireDocumentMode::SchemaResolution { .. }) =>
+            {
+                Some(StoppableCall::SchemaResolution)
             }
             _ => None,
         }

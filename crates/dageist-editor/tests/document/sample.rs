@@ -421,7 +421,7 @@ fn a_window_key_that_is_one_value_or_in_a_join_is_refused_before_the_call_that_g
                 let refused = refusal_of_a_window_key(location, entry, receiver, methods);
                 assert_eq!(
                     refused.source,
-                    RefusalSource::Polars(Stage::Rows),
+                    RefusalSource::Polars(Stage::Execution),
                     "{entry} {location} {form}"
                 );
                 assert!(
@@ -469,7 +469,7 @@ fn a_window_key_that_is_one_value_or_in_a_join_is_refused_before_the_call_that_g
                 let refused = refusal_of_a_window_key(location, entry, receiver, methods);
                 assert_eq!(
                     refused.source,
-                    RefusalSource::Polars(Stage::Schema),
+                    RefusalSource::Polars(Stage::SchemaResolution),
                     "{entry} {location} {form}"
                 );
                 assert!(

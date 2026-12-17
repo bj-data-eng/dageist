@@ -3909,7 +3909,7 @@ fn case_without_computed_bounds(case: &Case) -> Option<Case> {
 fn the_bare_bounds_alone_are_refused(case: &Case) -> bool {
     case_without_computed_bounds(case).is_some_and(|control| match predict(&control).verdict {
         Verdict::Refuses(refused) => {
-            refused.stage == Some(TableStage::Rows)
+            refused.stage == Some(TableStage::Execution)
                 && is_a_failed_cast(&refused.reason)
                 && locate(&control, &refused.location)
                     .call
@@ -4228,7 +4228,7 @@ fn literal_causes<'a>(case: &'a Case, refused: &Refused, pivot: bool) -> Vec<Lit
             .into_iter()
             .for_each(&mut add);
     }
-    if refused.stage == Some(TableStage::Rows) {
+    if refused.stage == Some(TableStage::Execution) {
         for ((holder, reach), location) in
             locus.inside.iter().zip(&locus.reach).zip(&locus.locations)
         {
@@ -4632,7 +4632,7 @@ fn applies(
             // each part made a value that no part takes, for the reason the tables gave, which
             // shows that it evaluates the part and does not skip it: day 0 for the invalid
             // components, and a string that is no number for a failed conversion of a string.
-            refused.stage == Some(TableStage::Rows)
+            refused.stage == Some(TableStage::Execution)
                 && locate(case, &refused.location)
                     .call
                     .is_some_and(is_given_a_part_of_a_date)
@@ -4973,7 +4973,7 @@ fn applies(
                 refused.location.path().first(),
                 Some(Segment::Parameter(name)) if name == "right_on" || name == "aggregate_function"
             );
-            refused.stage == Some(TableStage::Rows)
+            refused.stage == Some(TableStage::Execution)
                 && (locus
                     .expression
                     .zip(locus.index)
@@ -5191,7 +5191,7 @@ fn applies(
             // A clip casts nothing but its bounds, and a `str` method its counts, so a failed cast
             // of the rows at the call is a bound's or a count's, and it is the one with values of
             // its own where it is no bare column and the tables do not refuse the call without it.
-            refused.stage == Some(TableStage::Rows)
+            refused.stage == Some(TableStage::Execution)
                 && is_a_failed_cast(&refused.reason)
                 && locate(case, &refused.location)
                     .call
@@ -5205,7 +5205,7 @@ fn applies(
             // target's own comparison of a schema with rows is not shown for a call that follows
             // one in its expression.
             let locus = locate(case, &refused.location);
-            refused.stage == Some(TableStage::Rows)
+            refused.stage == Some(TableStage::Execution)
                 && refused.reason.starts_with(SCHEMA_SAYS)
                 && locus
                     .expression
@@ -6396,7 +6396,7 @@ mod tests {
         excuses(case, &prediction, &observed)
     }
 
-    const ROWS: Option<TableStage> = Some(TableStage::Rows);
+    const ROWS: Option<TableStage> = Some(TableStage::Execution);
 
     // ----- Literal, aggregate
 
@@ -6749,7 +6749,7 @@ mod tests {
         ]);
         // What the tables refuse when they built the step is refused.
         assert_eq!(
-            tables_refuse(&case, inside, Some(TableStage::Schema), "no"),
+            tables_refuse(&case, inside, Some(TableStage::SchemaResolution), "no"),
             vec![]
         );
         // No expression begins with a literal.
@@ -7977,7 +7977,7 @@ mod tests {
             tables_refuse(
                 &selected,
                 at(&[parameter("exprs"), Segment::Item(0), Segment::Root]),
-                Some(TableStage::Schema),
+                Some(TableStage::SchemaResolution),
                 reason
             ),
             vec![]
@@ -7993,7 +7993,7 @@ mod tests {
             tables_refuse(
                 &case,
                 at_the_call,
-                Some(TableStage::Rows),
+                Some(TableStage::Execution),
                 "fill null strategy not yet supported for dtype: list[i64]"
             ),
             vec![Limit::AGroupAggregate]
@@ -8002,7 +8002,7 @@ mod tests {
             tables_refuse(
                 &case,
                 at(&[parameter("aggregate_function"), Segment::Method(0)]),
-                Some(TableStage::Rows),
+                Some(TableStage::Execution),
                 "fill-null strategy Mean is not supported"
             ),
             vec![Limit::AGroupAggregate]
@@ -8012,7 +8012,7 @@ mod tests {
             tables_refuse(
                 &case,
                 at(&[parameter("aggregate_function"), Segment::Method(0)]),
-                Some(TableStage::Rows),
+                Some(TableStage::Execution),
                 "the schema says Float16 and the rows give Struct(x: Float16, y: Float16)"
             ),
             vec![Limit::AGroupAggregate]
@@ -8027,7 +8027,7 @@ mod tests {
             tables_refuse(
                 &literal,
                 at(&[parameter("aggregate_function"), Segment::Method(0)]),
-                Some(TableStage::Rows),
+                Some(TableStage::Execution),
                 "conversion from `str` to `u16` failed in column 'a' for 2 out of 3 values: [\"1d\", \"2d\"]"
             ),
             vec![Limit::AGroupAggregate]
@@ -8044,7 +8044,7 @@ mod tests {
             tables_refuse(
                 &compared,
                 at(&[parameter("aggregate_function"), Segment::Method(1)]),
-                Some(TableStage::Rows),
+                Some(TableStage::Execution),
                 "conversion from `bool` to `null` failed in column 'a' for 2 out of 3 values: [true, false]"
             ),
             vec![Limit::AGroupAggregate]
@@ -8060,7 +8060,7 @@ mod tests {
             tables_refuse(
                 &divided,
                 at(&[parameter("aggregate_function"), Segment::Method(1)]),
-                Some(TableStage::Rows),
+                Some(TableStage::Execution),
                 "conversion from `f64` to `null` failed in column 'a' for 2 out of 3 values: [1.0, 3.0]"
             ),
             vec![Limit::AGroupAggregate]
@@ -8074,7 +8074,7 @@ mod tests {
             tables_refuse(
                 &group,
                 at(&[parameter("aggregate_function"), Segment::Method(0)]),
-                Some(TableStage::Rows),
+                Some(TableStage::Execution),
                 "conversion from `str` to `u16` failed in column 'a' for 2 out of 3 values: [\"1d\", \"2d\"]"
             ),
             vec![]
@@ -9290,7 +9290,7 @@ mod tests {
             tables_refuse(
                 &case,
                 method_location_of("exprs", 0, 0),
-                Some(TableStage::Schema),
+                Some(TableStage::SchemaResolution),
                 STRING_CAST
             ),
             vec![]
@@ -9930,7 +9930,7 @@ mod tests {
             std::thread::Builder::new()
                 .stack_size(256 << 20)
                 .spawn_scoped(scope, || {
-                    tables_refuse(case, location, Some(TableStage::Schema), reason)
+                    tables_refuse(case, location, Some(TableStage::SchemaResolution), reason)
                 })
                 .expect("a thread")
                 .join()
@@ -10764,7 +10764,12 @@ mod tests {
             vec![]
         );
         assert_eq!(
-            tables_refuse(&three, at_the_comparison(3), Some(TableStage::Schema), "no"),
+            tables_refuse(
+                &three,
+                at_the_comparison(3),
+                Some(TableStage::SchemaResolution),
+                "no"
+            ),
             vec![]
         );
         assert_eq!(
@@ -11579,7 +11584,7 @@ mod tests {
             tables_refuse(
                 case,
                 method_location_of(parameter, 0, 0),
-                Some(TableStage::Schema),
+                Some(TableStage::SchemaResolution),
                 reason,
             )
         };
@@ -11609,7 +11614,7 @@ mod tests {
             tables_refuse(
                 &case,
                 method_location_of("left_on", 0, 0),
-                Some(TableStage::Schema),
+                Some(TableStage::SchemaResolution),
                 reason
             ),
             vec![]
@@ -11778,15 +11783,15 @@ mod tests {
         let at_the_call = at(&[parameter("aggregate_function"), Segment::Method(0)]);
         for (stage, reason) in [
             (
-                Some(TableStage::Rows),
+                Some(TableStage::Execution),
                 "conversion from `struct[2]` to `struct[2]` failed in column 'b' for 2 out of 3 values: [{1,\"a\"}, {3,\"c\"}]",
             ),
             (
-                Some(TableStage::Schema),
+                Some(TableStage::SchemaResolution),
                 "conversion from `i64` to `null` failed in column 'b'",
             ),
             (
-                Some(TableStage::Rows),
+                Some(TableStage::Execution),
                 "conversion from `str` to `i32` failed in column 'b' for 2 out of 3 values: [\"1d\", \"2d\"]",
             ),
         ] {
@@ -11854,13 +11859,13 @@ mod tests {
             tables_refuse(
                 &case,
                 at_the_call.clone(),
-                Some(TableStage::Rows),
+                Some(TableStage::Execution),
                 "cannot compare string with numeric type (f64)"
             ),
             vec![Limit::AGroupAggregate]
         );
         assert_eq!(
-            tables_refuse(&case, at_the_call, Some(TableStage::Rows), "no"),
+            tables_refuse(&case, at_the_call, Some(TableStage::Execution), "no"),
             vec![]
         );
         assert_eq!(
@@ -14480,7 +14485,12 @@ mod tests {
             &["Expr.is_null", "Expr.value_counts", "Expr.is_null"],
         ));
         assert_eq!(
-            tables_refuse(&constant, location.clone(), Some(TableStage::Rows), reason),
+            tables_refuse(
+                &constant,
+                location.clone(),
+                Some(TableStage::Execution),
+                reason
+            ),
             vec![Limit::ACountNoRowsChange]
         );
         // The values that differ of a column that holds some are two on rows with a null in them,
@@ -14490,7 +14500,7 @@ mod tests {
             &["Expr.is_not_null", "Expr.value_counts", "Expr.is_not_null"],
         ));
         assert_eq!(
-            tables_refuse(&decided, location, Some(TableStage::Rows), reason),
+            tables_refuse(&decided, location, Some(TableStage::Execution), reason),
             vec![]
         );
     }
@@ -14516,7 +14526,7 @@ mod tests {
             ],
         ));
         assert_eq!(
-            tables_refuse(&two, location, Some(TableStage::Rows), reason),
+            tables_refuse(&two, location, Some(TableStage::Execution), reason),
             vec![Limit::ACountNoRowsChange]
         );
     }
@@ -14567,7 +14577,7 @@ mod tests {
             tables_refuse(
                 &pivot(json),
                 location.clone(),
-                Some(TableStage::Schema),
+                Some(TableStage::SchemaResolution),
                 reason
             ),
             vec![Limit::AJsonOfANumberInAPivot]
@@ -14589,7 +14599,7 @@ mod tests {
                     Segment::Parameter("aggregate_function".to_owned()),
                     Segment::Method(2)
                 ]),
-                Some(TableStage::Schema),
+                Some(TableStage::SchemaResolution),
                 reason
             ),
             vec![]
@@ -14600,7 +14610,12 @@ mod tests {
             &["Expr.count", "Expr.kurtosis"],
         );
         assert_eq!(
-            tables_refuse(&pivot(without), location, Some(TableStage::Schema), reason),
+            tables_refuse(
+                &pivot(without),
+                location,
+                Some(TableStage::SchemaResolution),
+                reason
+            ),
             vec![]
         );
     }

@@ -359,7 +359,7 @@ mod tests {
     }
 
     #[test]
-    fn parked_native_frames_preserve_the_owner_and_share_the_original_plan() {
+    fn parked_native_frames_preserve_the_owner_and_share_the_original_schema_resolution() {
         let adapter = InProcessEngine::new();
         let alias = adapter.clone();
         let other = InProcessEngine::new();
@@ -431,7 +431,7 @@ mod tests {
     }
 
     #[test]
-    fn schema_and_working_rows_use_the_plan_and_preserve_column_order() {
+    fn schema_and_working_rows_follow_the_frame_and_preserve_column_order() {
         let adapter = InProcessEngine::new();
         let engine: &dyn Engine = &adapter;
         let request = RequestContext::within(std::time::Duration::from_secs(60));

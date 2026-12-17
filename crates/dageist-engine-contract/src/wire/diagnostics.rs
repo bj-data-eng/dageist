@@ -610,7 +610,7 @@ pub enum WireRunCause {
         refusal: WireRefusal,
     },
     /// The engine rejected the step when it resolved the step's schema.
-    Planning {
+    SchemaResolution {
         /// The backend failure.
         error: WireEngineError,
     },
@@ -629,7 +629,7 @@ impl WireRunCause {
             RunCause::NotAllowed(refusal) => Self::NotAllowed {
                 refusal: WireRefusal::from_model(refusal),
             },
-            RunCause::Planning(error) => Self::Planning {
+            RunCause::SchemaResolution(error) => Self::SchemaResolution {
                 error: WireEngineError::from_model(error),
             },
         }
@@ -643,7 +643,9 @@ impl WireRunCause {
             Self::UnknownInput { name } => RunCause::UnknownInput(name),
             Self::Build { error } => RunCause::Build(error.into_model()),
             Self::NotAllowed { refusal } => RunCause::NotAllowed(refusal.into_model()),
-            Self::Planning { error } => RunCause::Planning(Arc::new(error.into_model())),
+            Self::SchemaResolution { error } => {
+                RunCause::SchemaResolution(Arc::new(error.into_model()))
+            }
         }
     }
 }

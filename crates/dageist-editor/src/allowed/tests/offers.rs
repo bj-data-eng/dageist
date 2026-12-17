@@ -463,7 +463,7 @@ fn a_component_given_to_replace_is_refused_for_what_polars_says_of_the_call_that
         &[("month", Representative::String)],
     );
     let refusal = refused.refusal().expect("refused after text");
-    assert_eq!(refusal.source(), RefusalSource::Polars(Stage::Rows));
+    assert_eq!(refusal.source(), RefusalSource::Polars(Stage::Execution));
     assert_eq!(refusal.reason(), "conversion from `str` to `i8` failed");
     let refused = verdict(
         "Expr.dt.replace",

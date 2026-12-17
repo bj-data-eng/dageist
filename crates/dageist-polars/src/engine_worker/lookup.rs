@@ -12,7 +12,7 @@ use dageist_engine_contract::wire::{
 use super::WorkerError;
 use super::dispatch::publication::reply;
 use super::document::{Conversation, NamedFrames};
-use super::operations::PlanLookup;
+use super::operations::SchemaResolutionLookup;
 use super::output::capped_direct_frame;
 use super::transport::{FirstWriteClaim, LookupOutput, WriteCommand, WriteExpiry};
 
@@ -23,11 +23,11 @@ pub(super) struct ActiveDocument {
     parked: Option<Action>,
     last_answer: Option<(WireDocumentTurn, Instant)>,
     input_streams: HashSet<StreamId>,
-    stop: PlanStop,
+    stop: SchemaResolutionStop,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum PlanStop {
+enum SchemaResolutionStop {
     Running,
     Draining,
     Woken,
@@ -54,7 +54,7 @@ enum LookupPhase {
 }
 
 enum Action {
-    Lookup(LookupRequest, PlanLookup),
+    Lookup(LookupRequest, SchemaResolutionLookup),
     Decision {
         continuation: WireContinuation,
         received: Instant,
@@ -71,19 +71,19 @@ impl ActiveDocument {
             parked: None,
             last_answer: None,
             input_streams: HashSet::new(),
-            stop: PlanStop::Running,
+            stop: SchemaResolutionStop::Running,
         }
     }
 
-    pub(super) fn stop_plan(&mut self) {
-        self.stop = PlanStop::Draining;
+    pub(super) fn stop_schema_resolution(&mut self) {
+        self.stop = SchemaResolutionStop::Draining;
         self.parked
             .take_if(|action| matches!(action, Action::Decision { .. }));
         self.advance_stop();
     }
 
     pub(super) fn is_stopping(&self) -> bool {
-        self.stop != PlanStop::Running
+        self.stop != SchemaResolutionStop::Running
     }
 
     pub(super) fn has_owned_turn_work(&self) -> bool {
@@ -95,15 +95,20 @@ impl ActiveDocument {
             return;
         }
         self.conversation.close_stopped_turn();
-        if self.stop == PlanStop::Draining && self.lookup.is_none() && self.parked.is_none() {
-            self.conversation.wake_plan_stop();
-            self.stop = PlanStop::Woken;
+        if self.stop == SchemaResolutionStop::Draining
+            && self.lookup.is_none()
+            && self.parked.is_none()
+        {
+            self.conversation.wake_schema_resolution_stop();
+            self.stop = SchemaResolutionStop::Woken;
         }
     }
 
     fn require_running(&self) -> Result<(), WorkerError> {
         if self.is_stopping() {
-            return Err(WorkerError::Protocol("document action after Plan stop"));
+            return Err(WorkerError::Protocol(
+                "document action after schema resolution stop",
+            ));
         }
         Ok(())
     }
@@ -125,7 +130,7 @@ impl ActiveDocument {
                         "schema lookup has no admitted named frame",
                     ))?
             }
-            WireOperation::Ask(question) => PlanLookup::Ask(question),
+            WireOperation::Ask(question) => SchemaResolutionLookup::Ask(question),
             _ => return Err(WorkerError::Protocol("unsupported document lookup")),
         };
         let request = LookupRequest { turn, id, cutoff };
@@ -167,7 +172,7 @@ impl ActiveDocument {
 
     pub(super) fn retain_input_stream(&mut self, stream: StreamId) -> Result<(), WorkerError> {
         // The optional opening and one decision per authored turn bound
-        // the stream history of this Plan.
+        // the stream history of this schema resolution.
         if !self.input_streams.insert(stream) {
             return Err(WorkerError::Protocol("document decision stream was reused"));
         }
@@ -243,7 +248,7 @@ impl ActiveDocument {
     fn start_lookup(
         &mut self,
         request: LookupRequest,
-        operation: PlanLookup,
+        operation: SchemaResolutionLookup,
     ) -> Result<(), WorkerError> {
         if Instant::now() < request.cutoff {
             self.conversation

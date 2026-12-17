@@ -123,7 +123,7 @@ impl From<&EngineError> for ErrorView {
 impl From<RunError> for ErrorView {
     fn from(error: RunError) -> Self {
         let kind = match &error {
-            RunError::Planning(_) => ErrorKind::Failed,
+            RunError::SchemaResolution(_) => ErrorKind::Failed,
             RunError::Engine(error) => engine_error_kind(error),
         };
         Self::of(kind, format!("step document failed: {error}"))

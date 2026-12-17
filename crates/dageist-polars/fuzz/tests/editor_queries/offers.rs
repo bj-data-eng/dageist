@@ -61,7 +61,7 @@ fn dt_date_is_offered_after_a_datetime_and_refused_after_a_string_with_polars_re
     let refused = verdict("Expr.dt.date", &select_after(Representative::String), &[]);
     let refusal = refused.refusal().expect("refused after text");
     // The schema resolves and the rows refuse it: only running it shows the mistake.
-    assert_eq!(refusal.source(), RefusalSource::Polars(Stage::Rows));
+    assert_eq!(refusal.source(), RefusalSource::Polars(Stage::Execution));
     assert!(
         refusal.reason().contains("Datetime or Date"),
         "{}",
@@ -155,7 +155,10 @@ fn a_window_is_refused_as_a_join_key_with_polars_reason() {
         InsertionPoint::new(Context::step(Outer::JoinLeft), after(Representative::Int64));
     let key = verdict("Expr.over", &insertion_point, &[]);
     let refusal = key.refusal().expect("a window cannot be a join key");
-    assert_eq!(refusal.source(), RefusalSource::Polars(Stage::Schema));
+    assert_eq!(
+        refusal.source(),
+        RefusalSource::Polars(Stage::SchemaResolution)
+    );
     assert!(
         refusal.reason().contains("elementwise"),
         "{}",
@@ -388,7 +391,7 @@ fn element_is_in_a_pivot_aggregate_and_nowhere_else() {
     assert_eq!(
         see(&frames.rows, &frames.empty, |frame| frame
             .select([element()])),
-        Seen::Refused(Stage::Schema)
+        Seen::Refused(Stage::SchemaResolution)
     );
 }
 
@@ -614,7 +617,7 @@ fn a_condition_predicate_that_is_not_boolean_cannot_end_the_predicate() {
     assert_eq!(
         see(&frames.rows, &frames.empty, |frame| frame
             .select([condition.clone()])),
-        Seen::Refused(Stage::Rows)
+        Seen::Refused(Stage::Execution)
     );
 }
 
@@ -682,7 +685,10 @@ fn options_that_polars_refuses_together_are_refused_with_its_reason() {
     assert!(options(join, &[("how", "inner"), ("validate", "1:1")]).is_ok());
     let refusal = options(join, &[("validate", "1:1"), ("how", "semi")])
         .expect_err("a semi join cannot be validated");
-    assert_eq!(refusal.source(), RefusalSource::Polars(Stage::Schema));
+    assert_eq!(
+        refusal.source(),
+        RefusalSource::Polars(Stage::SchemaResolution)
+    );
     assert!(refusal.reason().contains("SEMI"), "{}", refusal.reason());
     // Polars, by hand.
     let frames = Frames::new(

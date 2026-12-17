@@ -169,13 +169,18 @@ impl PreparedRequest {
         Ok(())
     }
 
-    pub(super) fn claim_plan_stop(&self) -> Result<(), WorkerFailure> {
+    pub(super) fn claim_schema_resolution_stop(&self) -> Result<(), WorkerFailure> {
         let WireOperation::Document(document) = self.operation() else {
-            return Err(WorkerFailure::Unexpected("a written Plan request"));
+            return Err(WorkerFailure::Unexpected(
+                "a written schema resolution request",
+            ));
         };
         let mut read = self.document_read()?;
-        if !matches!(document.mode, WireDocumentMode::Plan { .. }) || read.stop_claimed {
-            return Err(WorkerFailure::Unexpected("one Stop for the active Plan"));
+        if !matches!(document.mode, WireDocumentMode::SchemaResolution { .. }) || read.stop_claimed
+        {
+            return Err(WorkerFailure::Unexpected(
+                "one Stop for the active schema resolution",
+            ));
         }
         read.stop_claimed = true;
         Ok(())
@@ -212,7 +217,8 @@ impl PreparedRequest {
             };
             match (document.mode, report) {
                 (
-                    mode @ (WireDocumentMode::Plan { .. } | WireDocumentMode::Counted { .. }),
+                    mode @ (WireDocumentMode::SchemaResolution { .. }
+                    | WireDocumentMode::Counted { .. }),
                     Some(WireDocumentExecution::Report { steps, output, .. }),
                 ) => validate_document_report(
                     &document.steps,
@@ -234,7 +240,9 @@ impl PreparedRequest {
                     return Err(WorkerFailure::Model(ModelError::Shape {
                         model: "document reply",
                         expected: match mode {
-                            WireDocumentMode::Plan { .. } => "a report for the direct Plan",
+                            WireDocumentMode::SchemaResolution { .. } => {
+                                "a report for the direct schema resolution"
+                            }
                             WireDocumentMode::Counted { .. } => "a report for Counted",
                             WireDocumentMode::Preview { .. } => "a result for Preview",
                         },
@@ -299,7 +307,7 @@ fn terminal_decision(
 // A native report ends an Allow with the full valid document or a refusal at
 // that very step. Only the editor's Stop ends a prefix whose schema was resolved.
 pub(super) fn validate_document_report(
-    planned: &[WireStepId],
+    document_steps: &[WireStepId],
     observed: &[WireNativeStep],
     has_output: bool,
     last_decision: Option<(u64, DocumentDecisionKind)>,
@@ -311,13 +319,13 @@ pub(super) fn validate_document_report(
             expected: if counted {
                 "observations and output authorized by the Counted run"
             } else {
-                "observations and output authorized by the Plan's final decision"
+                "observations and output authorized by the schema resolution's final decision"
             },
         })
     };
     let valid = |step: &WireNativeStep| matches!(step.outcome, WireNativeOutcome::Valid { .. });
     let expected_steps = match last_decision {
-        None if planned.is_empty() && has_output => 0,
+        None if document_steps.is_empty() && has_output => 0,
         Some((ordinal, DocumentDecisionKind::Stop))
             if !has_output && observed.iter().all(valid) =>
         {
@@ -325,7 +333,7 @@ pub(super) fn validate_document_report(
         }
         Some((ordinal, DocumentDecisionKind::Allow)) => {
             let correct_outcome = if has_output {
-                observed.len() == planned.len() && observed.iter().all(valid)
+                observed.len() == document_steps.len() && observed.iter().all(valid)
             } else {
                 observed.split_last().is_some_and(|(last, earlier)| {
                     matches!(last.outcome, WireNativeOutcome::Refused { .. })
@@ -343,10 +351,10 @@ pub(super) fn validate_document_report(
         _ => return Err(fault()),
     };
     if observed.len() != expected_steps
-        || observed.len() > planned.len()
+        || observed.len() > document_steps.len()
         || !observed
             .iter()
-            .zip(planned)
+            .zip(document_steps)
             .enumerate()
             .all(|(index, (step, id))| usize::try_from(step.index) == Ok(index) && step.id == *id)
         || if counted {
@@ -361,7 +369,7 @@ pub(super) fn validate_document_report(
     }
     if let Some((last, preceding)) = observed.split_last()
         && let WireNativeOutcome::Refused { refusal } = &last.outcome
-        && !refusal_matches_step(refusal, planned, preceding.len())?
+        && !refusal_matches_step(refusal, document_steps, preceding.len())?
     {
         return Err(fault());
     }
@@ -396,20 +404,20 @@ fn valid_counted_rows(observed: &[WireNativeStep]) -> bool {
 }
 
 pub(super) fn validate_document_preview(
-    planned: &[WireStepId],
+    document_steps: &[WireStepId],
     has_rows: bool,
     refusal: Option<&WireStepRefusal>,
     last_decision: Option<(u64, DocumentDecisionKind)>,
 ) -> Result<(), WorkerFailure> {
     let authorized = match (last_decision, has_rows, refusal) {
-        (None, true, None) => planned.is_empty(),
+        (None, true, None) => document_steps.is_empty(),
         (Some((_, DocumentDecisionKind::Stop)), false, None) => true,
         (Some((ordinal, DocumentDecisionKind::Allow)), true, None) => usize::try_from(ordinal)
             .ok()
-            .is_some_and(|index| planned.len().checked_sub(1) == Some(index)),
+            .is_some_and(|index| document_steps.len().checked_sub(1) == Some(index)),
         (Some((ordinal, DocumentDecisionKind::Allow)), false, Some(refusal)) => {
             match usize::try_from(ordinal) {
-                Ok(index) => refusal_matches_step(refusal, planned, index)?,
+                Ok(index) => refusal_matches_step(refusal, document_steps, index)?,
                 Err(_) => false,
             }
         }
@@ -427,7 +435,7 @@ pub(super) fn validate_document_preview(
 
 fn refusal_matches_step(
     refusal: &WireStepRefusal,
-    planned: &[WireStepId],
+    document_steps: &[WireStepId],
     index: usize,
 ) -> Result<bool, WorkerFailure> {
     let refusal = refusal.clone().into_model().map_err(WorkerFailure::Model)?;
@@ -435,7 +443,7 @@ fn refusal_matches_step(
     Ok(location.step_index() == Some(index)
         && location
             .step_id()
-            .is_some_and(|id| planned.get(index) == Some(&WireStepId::from_model(id))))
+            .is_some_and(|id| document_steps.get(index) == Some(&WireStepId::from_model(id))))
 }
 
 pub(super) fn document_stopped(state: &CallState) -> Result<bool, Failure> {

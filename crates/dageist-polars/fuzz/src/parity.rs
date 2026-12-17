@@ -393,9 +393,8 @@ fn ended<T>(run: Result<T, RunError>) -> Result<Result<T, RunError>, Failure> {
         Err(RunError::Engine(error)) => {
             Failure::of_engine(error).map_or_else(|error| Ok(Err(RunError::Engine(error))), Err)
         }
-        Err(RunError::Planning(error)) => {
-            Failure::of_engine(error).map_or_else(|error| Ok(Err(RunError::Planning(error))), Err)
-        }
+        Err(RunError::SchemaResolution(error)) => Failure::of_engine(error)
+            .map_or_else(|error| Ok(Err(RunError::SchemaResolution(error))), Err),
         other => Ok(other),
     }
 }
@@ -987,11 +986,13 @@ impl Worker {
                     }
                 }
             }
-            (Err(RunError::Planning(expected)), Err(RunError::Planning(found))) => same(
-                "the refusal of the plan",
-                &wire_value(&WireEngineError::from_model(&expected)),
-                &wire_value(&WireEngineError::from_model(&found)),
-            )?,
+            (Err(RunError::SchemaResolution(expected)), Err(RunError::SchemaResolution(found))) => {
+                same(
+                    "the refusal of the plan",
+                    &wire_value(&WireEngineError::from_model(&expected)),
+                    &wire_value(&WireEngineError::from_model(&found)),
+                )?
+            }
             (expected, found) => {
                 return Err(format!("in process {expected:?}; the worker {found:?}").into());
             }

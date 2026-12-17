@@ -523,7 +523,7 @@ impl Session {
                 }
                 worked.report = Some(report);
             }
-            Err(RunError::Planning(error)) => {
+            Err(RunError::SchemaResolution(error)) => {
                 worked.problems.push(Problem::RunFailed(error.to_string()))
             }
             Err(RunError::Engine(error)) => return Err(error),

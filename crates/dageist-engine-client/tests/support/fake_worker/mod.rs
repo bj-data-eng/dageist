@@ -183,11 +183,11 @@ pub(crate) fn worker(scenario: &str, root: &Path) {
         serve_document_child_fixture(&mut input, &mut output, root, epoch);
         return;
     }
-    if let Some(case) = CooperativePlanFixture::ALL
+    if let Some(case) = CooperativeSchemaResolutionFixture::ALL
         .into_iter()
         .find(|case| case.name() == scenario)
     {
-        serve_cooperative_plan_fixture(&mut input, &mut output, root, epoch, case);
+        serve_cooperative_schema_resolution_fixture(&mut input, &mut output, root, epoch, case);
         return;
     }
     if let Some(case) = WorkingDocumentFixture::ALL
@@ -198,11 +198,11 @@ pub(crate) fn worker(scenario: &str, root: &Path) {
         return;
     }
     if scenario.starts_with("frame-document-") {
-        serve_document_plan_fixture(
+        serve_document_schema_resolution_fixture(
             &mut input,
             &mut output,
             epoch,
-            PlanFixture::from_name(scenario),
+            SchemaResolutionFixture::from_name(scenario),
         );
         return;
     }
@@ -455,7 +455,7 @@ impl Case {
     }
 }
 
-impl PlanFixture {
+impl SchemaResolutionFixture {
     fn from_name(name: &str) -> Self {
         [
             Self::Complete,
@@ -476,7 +476,7 @@ impl PlanFixture {
     }
 }
 
-impl CooperativePlanFixture {
+impl CooperativeSchemaResolutionFixture {
     const ALL: [Self; 4] = [
         Self::HeldLookup,
         Self::HeldCastLiteral,

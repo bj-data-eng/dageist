@@ -65,7 +65,11 @@ fn a_str_method_is_offered_after_a_string_and_refused_after_what_is_not() {
                 panic!("{id} is refused after {receiver}");
             };
             // Polars resolves the schema and refuses the rows, as the oracle shows.
-            assert_eq!(refusal.source(), RefusalSource::Polars(Stage::Rows), "{id}");
+            assert_eq!(
+                refusal.source(),
+                RefusalSource::Polars(Stage::Execution),
+                "{id}"
+            );
             let plan = match id {
                 "Expr.str.to_lowercase" => col("a").str().to_lowercase(),
                 "Expr.str.to_uppercase" => col("a").str().to_uppercase(),
@@ -75,7 +79,7 @@ fn a_str_method_is_offered_after_a_string_and_refused_after_what_is_not() {
             };
             assert_eq!(
                 selected(receiver, Representative::Int64, plan),
-                Seen::Refused(Stage::Rows),
+                Seen::Refused(Stage::Execution),
                 "{id} after {receiver}"
             );
         }
@@ -152,7 +156,7 @@ fn what_is_trimmed_or_tested_for_must_be_a_string_or_a_value_polars_casts_to_one
             Representative::Int64,
             col("a").str().strip_chars(col("b"))
         ),
-        Seen::Refused(Stage::Rows)
+        Seen::Refused(Stage::Execution)
     );
     // A test for a prefix or a suffix is the exception: Polars casts what it is given to a string,
     // and refuses only a dtype it cannot cast.
@@ -240,7 +244,7 @@ fn a_count_of_characters_is_cast_to_an_integer_so_a_float_is_taken_and_a_string_
             Representative::String,
             col("a").str().head(col("b"))
         ),
-        Seen::Refused(Stage::Rows)
+        Seen::Refused(Stage::Execution)
     );
 }
 
@@ -368,7 +372,7 @@ fn a_negative_integer_given_as_a_length_is_refused_by_polars_and_gives_no_dtype(
             Representative::Int64,
             col("a").str().pad_start(lit(-1), ' ')
         ),
-        Seen::Refused(Stage::Schema)
+        Seen::Refused(Stage::SchemaResolution)
     );
     assert!(matches!(
         selected(

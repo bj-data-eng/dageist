@@ -28,7 +28,7 @@ use super::{WorkingRows, edit, set_steps};
 #[derive(Debug, PartialEq, Eq)]
 enum Observed {
     Scan(usize, PathBuf),
-    Plan(usize),
+    SchemaResolution(usize),
     Literal(usize, LiteralValue),
     DirectoryExchange(Vec<String>),
 }
@@ -40,7 +40,7 @@ struct TestEngine {
     cache_frames: bool,
     retire_on_restore: AtomicBool,
     retired_on_restore: AtomicBool,
-    refuse_plan: AtomicBool,
+    refuse_schema_resolution: AtomicBool,
     exchange: Mutex<Option<(ReadBoundary, DirectoryExchange)>>,
     scan_exchange: Mutex<Option<DisplacedDirectory>>,
 }
@@ -54,7 +54,7 @@ impl TestEngine {
             cache_frames: true,
             retire_on_restore: AtomicBool::new(false),
             retired_on_restore: AtomicBool::new(false),
-            refuse_plan: AtomicBool::new(false),
+            refuse_schema_resolution: AtomicBool::new(false),
             exchange: Mutex::default(),
             scan_exchange: Mutex::default(),
         }
@@ -97,7 +97,7 @@ impl TestEngine {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum ReadBoundary {
     Scan,
-    Plan,
+    SchemaResolution,
 }
 
 struct DirectoryExchange {
@@ -254,14 +254,14 @@ impl DocumentRuns for TestEngine {
         gate: &mut dyn DocumentGate<'doc>,
     ) -> OperationResult<Option<DocumentExecution>> {
         let generation = self.generation();
-        if let DocumentMode::Plan { stop, .. } = &mode {
-            self.observe(Observed::Plan(generation));
-            if self.refuse_plan.swap(false, Ordering::AcqRel) {
+        if let DocumentMode::SchemaResolution { stop, .. } = &mode {
+            self.observe(Observed::SchemaResolution(generation));
+            if self.refuse_schema_resolution.swap(false, Ordering::AcqRel) {
                 return Err(QueryError::Engine(EngineError::cancelled(
                     "building the changed plan",
                 )));
             }
-            if let Some(exchange) = self.displace_on(ReadBoundary::Plan) {
+            if let Some(exchange) = self.displace_on(ReadBoundary::SchemaResolution) {
                 // Resolve this lazy plan from the configured path during the
                 // exchange, independent of the warmed frame's schema arena.
                 let source = self
@@ -270,7 +270,7 @@ impl DocumentRuns for TestEngine {
                 let planned = self.native().execute_document(
                     request,
                     inputs,
-                    DocumentMode::Plan {
+                    DocumentMode::SchemaResolution {
                         source: &source,
                         stop: *stop,
                     },
@@ -592,7 +592,7 @@ fn plans(observed: &[Observed]) -> Vec<usize> {
     observed
         .iter()
         .filter_map(|event| match event {
-            Observed::Plan(generation) => Some(*generation),
+            Observed::SchemaResolution(generation) => Some(*generation),
             _ => None,
         })
         .collect()
@@ -849,8 +849,8 @@ fn a_transient_directory_exchange_cannot_publish_substituted_scan_columns() {
 }
 
 #[test]
-fn a_transient_directory_exchange_cannot_publish_a_plan_over_a_warm_source() {
-    assert_transient_directory_exchange(ReadBoundary::Plan);
+fn a_transient_directory_exchange_cannot_publish_a_schema_resolution_over_a_warm_source() {
+    assert_transient_directory_exchange(ReadBoundary::SchemaResolution);
 }
 
 fn assert_transient_directory_exchange(boundary: ReadBoundary) {
@@ -900,7 +900,7 @@ fn assert_transient_directory_exchange(boundary: ReadBoundary) {
     let engine = TestEngine::new();
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let context = EngineContext::<dyn dageist_engine_contract::GraphEngine>::new(&engine, &request);
-    if boundary == ReadBoundary::Plan {
+    if boundary == ReadBoundary::SchemaResolution {
         set_head(&mut session, 1);
         let (_, mut stage) = session.work_out_cached(context, &cache).unwrap();
         assert!(stage.revalidate_files());
@@ -1055,7 +1055,9 @@ fn a_changed_consumer_keeps_operational_failure_and_rule_refusal_distinct() {
     set_filter_column(&mut fixture.session, &fixture.changed, "missing", 15);
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let context = EngineContext::<dyn dageist_engine_contract::GraphEngine>::new(&engine, &request);
-    engine.refuse_plan.store(true, Ordering::Release);
+    engine
+        .refuse_schema_resolution
+        .store(true, Ordering::Release);
     let Err(failure) = fixture.session.work_out_cached(context, &fixture.cache) else {
         panic!("the changed consumer attempted the injected fresh plan");
     };

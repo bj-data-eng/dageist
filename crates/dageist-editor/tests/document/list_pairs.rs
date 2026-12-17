@@ -333,7 +333,7 @@ fn a_column_that_is_no_list_is_not_given_for_the_indices_of_gather() {
             column_argument("number")
         ))
         .as_deref(),
-        Some("Polars(Schema)")
+        Some("Polars(SchemaResolution)")
     );
     assert_eq!(
         refused_by(on(

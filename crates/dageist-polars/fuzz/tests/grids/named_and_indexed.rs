@@ -2729,7 +2729,7 @@ const REFUSED_BY_THE_ROWS: [&str; 5] = [
     "rule having-gives-one-value",
     "rule having-casts-to-boolean",
     "rule values-meet-in-count",
-    "tables of Polars at Rows",
+    "tables of Polars at Execution",
 ];
 
 /// A part of an expression that Polars does not evaluate where the table holds no row, which the
@@ -2759,7 +2759,7 @@ fn a_count_as_the_key_of_a_sort_on_no_column(pattern: Pattern) -> Known<Kind> {
          of zero columns, as the in-memory and the streaming engine do on a table of zero rows, \
          and its streaming engine accepts it there (a Polars bug candidate, #292)",
     )
-    .saying("tables of Polars at Rows")
+    .saying("tables of Polars at Execution")
 }
 
 /// A string column that is all null, or of zero rows, has no value to cast to a Boolean that is not
@@ -2787,7 +2787,7 @@ fn a_value_no_row_takes(pattern: Pattern) -> Known<Kind> {
          count as its value and Polars's in-memory engine does not meet its length: decided by \
          data, which the walk does not read",
     )
-    .saying_one_of(&["rule values-meet-in-count", "tables of Polars at Rows"])
+    .saying_one_of(&["rule values-meet-in-count", "tables of Polars at Execution"])
 }
 
 /// A key of the group by that is a count of values, which the table's rows decide the fit of.
@@ -2879,7 +2879,7 @@ fn known_contexts(no_column: bool) -> Vec<Known<Kind>> {
              function, where `first` makes the key one value, which Polars accepts at the order \
              key (#426)",
         )
-        .saying("tables of Polars at Rows"),
+        .saying("tables of Polars at Execution"),
     );
     known.push(
         Known::new(

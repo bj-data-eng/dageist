@@ -282,7 +282,7 @@ describe('the report of a document with a step the tables refuse', () => {
     if (outcome.cause.kind !== 'notAllowed') {
       throw new Error('the step was not refused by the tables');
     }
-    expect(outcome.cause.refusal.source).toEqual({ by: 'polars', stage: 'schema' });
+    expect(outcome.cause.refusal.source).toEqual({ by: 'polars', stage: 'schemaResolution' });
     expect(outcome.cause.refusal.reason).toBe('`sum` operation not supported for dtype `str`');
   });
 
@@ -317,7 +317,7 @@ describe('the report of a document with a step the tables refuse', () => {
         ],
       },
       refusal: {
-        source: { by: 'polars', stage: 'schema' },
+        source: { by: 'polars', stage: 'schemaResolution' },
         reason: '`sum` operation not supported for dtype `str`',
         statement: null,
         detail: null,
@@ -428,7 +428,7 @@ describe('the report built by hand for the variants no document gives together',
       kind: 'notKnown',
       because: 'the dtype is not known',
     });
-    expect(walk.refusal?.refusal.source).toEqual({ by: 'polars', stage: 'empty' });
+    expect(walk.refusal?.refusal.source).toEqual({ by: 'polars', stage: 'emptyExecution' });
     expect(walk.refusal?.atEnd).toBe(true);
     expect(walk.notKnown).toBe('why');
     expect(stepNamed(run, 'variants').lazy).toBe(false);
@@ -451,7 +451,7 @@ describe('the report built by hand for the variants no document gives together',
     expect(refusedCause('rows_stage')).toEqual({
       kind: 'notAllowed',
       refusal: {
-        source: { by: 'polars', stage: 'rows' },
+        source: { by: 'polars', stage: 'execution' },
         reason: 'the reason',
         statement: null,
         detail: null,

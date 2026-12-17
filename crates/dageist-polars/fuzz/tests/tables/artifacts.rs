@@ -79,9 +79,9 @@ impl Counts {
             match outcome {
                 Outcome::Allowed(_) => counts.allowed += 1,
                 Outcome::Refused(reason) => match reason.stage {
-                    Stage::Schema => counts.schema += 1,
-                    Stage::Rows => counts.rows += 1,
-                    Stage::Empty => counts.empty += 1,
+                    Stage::SchemaResolution => counts.schema += 1,
+                    Stage::Execution => counts.rows += 1,
+                    Stage::EmptyExecution => counts.empty += 1,
                 },
             }
         }

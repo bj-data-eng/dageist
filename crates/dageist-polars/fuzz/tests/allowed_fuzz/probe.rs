@@ -3409,7 +3409,7 @@ mod tests {
             source: Source::Polars,
             at: location.to_string(),
             location,
-            stage: Some(dageist_engine_contract::Stage::Rows),
+            stage: Some(dageist_engine_contract::Stage::Execution),
             reason: "cannot cast List type (inner: 'Int64', to: 'Datetime(\'μs\')')".to_owned(),
             argument_unknown: false,
         };
@@ -3771,7 +3771,7 @@ mod tests {
             source: Source::Polars,
             at: location.to_string(),
             location,
-            stage: Some(dageist_engine_contract::Stage::Rows),
+            stage: Some(dageist_engine_contract::Stage::Execution),
             reason: "conversion from `str` to `i8` failed in column 'a' for 2 out of 3 values: [\"1d\", \"2d\"]".to_owned(),
             argument_unknown: false,
         };
@@ -3884,7 +3884,7 @@ mod tests {
             source: Source::Polars,
             at: location.to_string(),
             location,
-            stage: Some(dageist_engine_contract::Stage::Rows),
+            stage: Some(dageist_engine_contract::Stage::Execution),
             reason: "`round` operation not supported for dtype `bool` (expected: date/datetime)"
                 .to_owned(),
             argument_unknown: false,
@@ -3924,7 +3924,7 @@ mod tests {
             source: Source::Polars,
             at: location.to_string(),
             location,
-            stage: Some(dageist_engine_contract::Stage::Rows),
+            stage: Some(dageist_engine_contract::Stage::Execution),
             reason: "`round` operation not supported for dtype `bool` (expected: date/datetime)"
                 .to_owned(),
             argument_unknown: false,

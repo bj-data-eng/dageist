@@ -303,11 +303,12 @@ fn refusals_keep_stable_rule_names_stage_and_reason() {
         assert_eq!(json["source"]["rule"], rule.name());
         assert_eq!(json_roundtrip(&wire).into_model(), refusal);
     }
-    for stage in Stage::ALL {
+    let wire_stages = ["schema_resolution", "execution", "empty_execution"];
+    for (stage, word) in Stage::ALL.into_iter().zip(wire_stages) {
         let refusal = Refusal::backend(stage, "the backend said no".to_owned());
         let wire = WireRefusal::from_model(&refusal);
         let json = serde_json::to_value(&wire).unwrap();
-        assert_eq!(json["source"]["stage"], stage.name());
+        assert_eq!(json["source"]["stage"], word);
         assert_eq!(json_roundtrip(&wire).into_model(), refusal);
     }
 }
@@ -321,7 +322,7 @@ fn run_and_input_causes_preserve_classification_and_original_words() {
             parameter: "value".into(),
         }),
         RunCause::NotAllowed(Refusal::structure("a link needs a start")),
-        RunCause::Planning(Arc::new(EngineError::request("", "backend details"))),
+        RunCause::SchemaResolution(Arc::new(EngineError::request("", "backend details"))),
     ];
     for cause in run {
         let wire = WireRunCause::from_model(&cause);

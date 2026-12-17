@@ -140,7 +140,7 @@ fn what_follows_a_datetime_is_what_polars_allows_of_it_with_the_reason_for_the_r
             verdict["refusal"]["source"],
             json!({
                 "by": "polars",
-                "stage": if id == "Expr.sum" { "schema" } else { "rows" }
+                "stage": if id == "Expr.sum" { "schemaResolution" } else { "execution" }
             }),
             "{id}"
         );
@@ -210,7 +210,7 @@ fn a_function_is_offered_to_hold_an_expression_as_polars_takes_a_value_of_what_i
     assert_eq!(epoch["kind"], "refused");
     assert_eq!(
         epoch["refusal"]["source"],
-        json!({ "by": "polars", "stage": "schema" })
+        json!({ "by": "polars", "stage": "schemaResolution" })
     );
     // An integer is a count since the Unix epoch, which is a timestamp.
     let counts = asked("Int64");
@@ -466,7 +466,7 @@ fn what_may_begin_an_expression_depends_on_its_context() {
     );
     assert_eq!(
         offered(&pivot, "polars.col")["verdict"]["refusal"]["source"],
-        json!({ "by": "polars", "stage": "schema" })
+        json!({ "by": "polars", "stage": "schemaResolution" })
     );
     // A pivot's aggregate gives one value for each group, which a rule says of what a condition
     // gives there: it may stand, and may not end.
@@ -690,7 +690,7 @@ fn an_argument_is_judged_by_what_the_method_takes() {
     assert_eq!(kinds, ["allowed", "refused", "-"]);
     assert_eq!(
         fits[1]["verdict"]["refusal"]["source"],
-        json!({ "by": "polars", "stage": "rows" })
+        json!({ "by": "polars", "stage": "execution" })
     );
     // A dtype the tables cover no class of is not judged, and says so.
     assert_eq!(
@@ -869,7 +869,7 @@ fn an_entered_string_is_judged_by_what_the_method_takes_where_a_slot_is_given() 
     assert_eq!(number["verdict"]["kind"], "refused");
     assert_eq!(
         number["verdict"]["refusal"]["source"],
-        json!({ "by": "polars", "stage": "rows" })
+        json!({ "by": "polars", "stage": "execution" })
     );
     let string_fit = &answer["readings"][1]["fit"];
     assert_eq!(string_fit["dtype"], "String");
@@ -1019,7 +1019,7 @@ fn the_options_of_a_cross_join_refuse_every_validation_with_polars_reason() {
     for word in validate["words"].as_array().expect("words") {
         assert_eq!(
             word["refusal"]["source"],
-            json!({ "by": "polars", "stage": "schema" }),
+            json!({ "by": "polars", "stage": "schemaResolution" }),
             "{word}"
         );
     }
@@ -1075,7 +1075,7 @@ fn an_option_says_which_word_it_starts_with_when_it_is_added() {
     };
     assert_eq!(
         stuck("validate")["source"],
-        json!({ "by": "polars", "stage": "schema" })
+        json!({ "by": "polars", "stage": "schemaResolution" })
     );
     assert!(stuck("how").is_null());
 }

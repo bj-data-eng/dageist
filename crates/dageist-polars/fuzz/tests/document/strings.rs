@@ -136,7 +136,7 @@ fn a_str_method_after_integers_is_refused_at_its_method_as_polars_refuses_it() {
     let refusal = step.walk().refusal().expect("the walk refuses it");
     assert_eq!(
         refusal.refusal().source(),
-        RefusalSource::Polars(Stage::Rows)
+        RefusalSource::Polars(Stage::Execution)
     );
     assert!(
         refusal.refusal().reason().contains("expected `String`"),
@@ -297,7 +297,7 @@ fn a_negative_length_given_as_an_integer_is_refused_by_polars_and_gives_the_walk
     let report = report_of(&selecting(padded));
     let step = &report.steps()[0];
     assert!(
-        matches!(step.outcome(), Outcome::Refused(refusal) if matches!(refusal.cause(), RunCause::Planning(_))),
+        matches!(step.outcome(), Outcome::Refused(refusal) if matches!(refusal.cause(), RunCause::SchemaResolution(_))),
         "{:?}",
         step.outcome()
     );

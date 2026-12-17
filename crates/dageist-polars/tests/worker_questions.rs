@@ -2945,7 +2945,7 @@ fn native_worker_matches_document_modes_and_zero_row_observations() {
             );
             for (mode, count) in [
                 (
-                    DocumentMode::Plan {
+                    DocumentMode::SchemaResolution {
                         source: &source,
                         stop: &|| false,
                     },
@@ -3000,7 +3000,7 @@ fn native_worker_matches_document_modes_and_zero_row_observations() {
                     .execute_document(
                         &request,
                         &inputs,
-                        DocumentMode::Plan {
+                        DocumentMode::SchemaResolution {
                             source: &source,
                             stop: &|| stop.get()
                         },
@@ -3121,7 +3121,7 @@ fn native_worker_reaps_a_cancelled_admitted_document_and_replaces_its_leases() {
     let result = worker.execute_document(
         &request,
         &Inputs::new(),
-        DocumentMode::Plan {
+        DocumentMode::SchemaResolution {
             source: &old_frame,
             stop: &|| false,
         },
@@ -3130,7 +3130,7 @@ fn native_worker_reaps_a_cancelled_admitted_document_and_replaces_its_leases() {
     );
     assert!(
         gate.admitted,
-        "the stock worker reached its exact native Plan turn"
+        "the stock worker reached its exact native schema resolution turn"
     );
     assert!(matches!(
         result,
@@ -3187,7 +3187,7 @@ fn native_worker_reaps_a_cancelled_admitted_document_and_replaces_its_leases() {
 
 #[cfg(unix)]
 #[test]
-fn native_worker_exits_when_its_stdin_owner_is_terminated_during_a_plan() {
+fn native_worker_exits_when_its_stdin_owner_is_terminated_during_a_schema_resolution() {
     use std::io::{Read, Write};
     use std::process::{Child, Command, ExitStatus, Stdio};
     use std::sync::mpsc;
@@ -3201,7 +3201,7 @@ fn native_worker_exits_when_its_stdin_owner_is_terminated_during_a_plan() {
     use dageist_engine_contract::{Field, Schema, StepId};
 
     const WAIT: Duration = Duration::from_secs(5);
-    const PLAN_BUDGET: Duration = Duration::from_secs(30);
+    const SCHEMA_RESOLUTION_BUDGET: Duration = Duration::from_secs(30);
 
     struct OwnedChild(Child);
 
@@ -3301,7 +3301,7 @@ fn native_worker_exits_when_its_stdin_owner_is_terminated_during_a_plan() {
 
     let request = |operation| {
         ControlBody::Request(WireRequest {
-            remaining_ms: u64::try_from(PLAN_BUDGET.as_millis()).unwrap(),
+            remaining_ms: u64::try_from(SCHEMA_RESOLUTION_BUDGET.as_millis()).unwrap(),
             parent_document: None,
             operation,
         })
@@ -3318,17 +3318,17 @@ fn native_worker_exits_when_its_stdin_owner_is_terminated_during_a_plan() {
         panic!("the worker opens the fixture scan");
     };
     let step = WireStepId::from_model(&StepId::new("first").unwrap());
-    let plan_started = Instant::now();
+    let schema_resolution_started = Instant::now();
     send(
         RequestId::new(2),
         request(WireOperation::Document(WireDocumentRequest {
-            mode: WireDocumentMode::Plan { source: frame },
+            mode: WireDocumentMode::SchemaResolution { source: frame },
             steps: vec![step.clone()],
             inputs: WireInputs(vec![]),
         })),
     );
     let ControlBody::Walk(turn) = receive(RequestId::new(2)) else {
-        panic!("the native Plan is admitted and awaiting its first decision");
+        panic!("the native schema resolution is admitted and awaiting its first decision");
     };
     assert_eq!((turn.index, turn.ordinal, turn.id), (0, 0, step));
     assert_eq!(
@@ -3345,7 +3345,7 @@ fn native_worker_exits_when_its_stdin_owner_is_terminated_during_a_plan() {
     assert!(!owner.wait_until(exit_deadline).success());
     assert!(worker.wait_until(exit_deadline).success());
     assert!(
-        plan_started.elapsed() < PLAN_BUDGET,
-        "the worker exits before the unanswered Plan can expire"
+        schema_resolution_started.elapsed() < SCHEMA_RESOLUTION_BUDGET,
+        "the worker exits before the unanswered schema resolution can expire"
     );
 }

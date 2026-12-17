@@ -697,14 +697,14 @@ fn the_corpus_holds_a_refusal_by_each_rule_and_each_stage_of_polars_the_tables_g
     // The stage of a table that ran on no rows refuses no call where it stands: what Polars
     // refuses only there it refuses at schema resolution or at execution on the other tables as
     // well.
-    for stage in [Stage::Schema, Stage::Rows] {
+    for stage in [Stage::SchemaResolution, Stage::Execution] {
         assert!(
             given.contains(&format!("polars {}", stage.name())),
             "no call is refused at the stage {}",
             stage.name()
         );
     }
-    assert!(!given.contains(&format!("polars {}", Stage::Empty.name())));
+    assert!(!given.contains(&format!("polars {}", Stage::EmptyExecution.name())));
 
     // Every rule is the source of a refusal in some report, or is declared not to be.
     let mut held_rules = BTreeSet::new();

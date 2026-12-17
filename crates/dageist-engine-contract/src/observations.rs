@@ -79,7 +79,7 @@ pub enum RunCause {
     /// decides what the tables cannot judge, as it builds.
     NotAllowed(Refusal),
     /// The engine rejected the step when it resolved the step's schema.
-    Planning(Arc<EngineError>),
+    SchemaResolution(Arc<EngineError>),
 }
 
 impl fmt::Display for RunCause {
@@ -91,7 +91,7 @@ impl fmt::Display for RunCause {
             }
             Self::Build(error) => error.fmt(formatter),
             Self::NotAllowed(refusal) => refusal.fmt(formatter),
-            Self::Planning(error) => error.fmt(formatter),
+            Self::SchemaResolution(error) => error.fmt(formatter),
         }
     }
 }
@@ -101,7 +101,7 @@ impl std::error::Error for RunCause {
         match self {
             Self::Build(error) => Some(error),
             Self::NotAllowed(refusal) => Some(refusal),
-            Self::Planning(error) => Some(error.as_ref()),
+            Self::SchemaResolution(error) => Some(error.as_ref()),
             _ => None,
         }
     }

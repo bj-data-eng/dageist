@@ -624,7 +624,7 @@ fn judge_case(case: &Case, question: &Question) -> (Judged<Outcome>, bool) {
             let rows = walk.refusal().is_some_and(|refusal| {
                 !matches!(
                     refusal.refusal().source(),
-                    RefusalSource::Polars(Stage::Schema)
+                    RefusalSource::Polars(Stage::SchemaResolution)
                 )
             });
             let said = walk

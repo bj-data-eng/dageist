@@ -76,7 +76,7 @@ fn what_a_function_is_given_as_a_string_is_refused_where_and_at_the_stage_polars
     let refusal = walk.refusal().expect("text is no number of days");
     assert_eq!(
         refusal.refusal().source(),
-        RefusalSource::Polars(Stage::Schema)
+        RefusalSource::Polars(Stage::SchemaResolution)
     );
     assert!(
         refusal
@@ -91,7 +91,10 @@ fn what_a_function_is_given_as_a_string_is_refused_where_and_at_the_stage_polars
     assert_eq!(selected(&number).ending(), Some(&Ending::Allowed));
     // `from_epoch` of a string multiplies it for seconds, which Polars refuses when it works out
     // the schema, and casts it to a date for days, which it refuses only at execution.
-    for (unit, stage) in [(None, Stage::Schema), (Some("d"), Stage::Rows)] {
+    for (unit, stage) in [
+        (None, Stage::SchemaResolution),
+        (Some("d"), Stage::Execution),
+    ] {
         let mut arguments = json!({ "column": column_argument("b") });
         if let Some(unit) = unit {
             arguments["time_unit"] = json!({ "choice": unit });

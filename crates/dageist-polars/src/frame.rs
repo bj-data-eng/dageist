@@ -113,7 +113,7 @@ mod tests {
     use super::{PARAMETER_DTYPES, collect_working, parameter_value, working_plan, working_until};
 
     #[test]
-    fn working_until_can_stop_before_resolving_the_native_plan() {
+    fn working_until_can_stop_before_resolving_the_native_schema_resolution() {
         use polars::prelude::{DataFrame, IntoLazy, col};
 
         let frame = DataFrame::empty().lazy().select([col("missing")]);

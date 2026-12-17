@@ -62,7 +62,7 @@ fn the_walk_refuses_a_column_drop_nans_looks_at_where_a_test_for_a_nan_is_refuse
     assert_eq!(refusal.location().to_string(), "step \"s\", subset");
     assert_eq!(
         refusal.refusal().source(),
-        RefusalSource::Polars(Stage::Rows)
+        RefusalSource::Polars(Stage::Execution)
     );
     assert_eq!(
         refusal.refusal().reason(),
@@ -106,7 +106,7 @@ fn the_walk_reads_the_share_of_a_frames_quantile_for_the_columns_polars_computes
     assert_eq!(refusal.location().to_string(), "step \"s\", quantile");
     assert_eq!(
         refusal.refusal().source(),
-        RefusalSource::Polars(Stage::Schema)
+        RefusalSource::Polars(Stage::SchemaResolution)
     );
     assert!(
         refusal.refusal().reason().contains("numeric"),
@@ -553,7 +553,7 @@ fn a_cast_is_judged_for_each_pair_by_the_cast_of_its_column() {
     assert_eq!(refusal.column(), Some("d"));
     assert_eq!(
         refusal.refusal().source(),
-        RefusalSource::Polars(Stage::Rows)
+        RefusalSource::Polars(Stage::Execution)
     );
     assert!(
         refusal
@@ -636,7 +636,7 @@ fn a_string_column_cast_to_float64_is_refused_without_the_frame_the_tables_were_
         assert_eq!(refusal.location().to_string(), location);
         assert_eq!(
             refusal.refusal().source(),
-            RefusalSource::Polars(Stage::Rows)
+            RefusalSource::Polars(Stage::Execution)
         );
         assert_eq!(
             refusal.refusal().reason(),
@@ -677,7 +677,7 @@ fn a_cast_that_names_two_columns_is_refused_for_the_second_and_a_list_in_polars_
     assert_eq!(refusal.column(), Some("tags"));
     assert_eq!(
         refusal.refusal().source(),
-        RefusalSource::Polars(Stage::Rows)
+        RefusalSource::Polars(Stage::Execution)
     );
     assert_eq!(
         refusal.refusal().reason(),

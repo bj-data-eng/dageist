@@ -513,13 +513,13 @@ const fn input_kind(takes: TakesFile) -> InputKind {
 /// The edits that build a graph, in the order they are made: every node is added before any
 /// node is set or connected, so that every reference names a node the graph has.
 #[derive(Default)]
-struct Plan {
+struct BuildOrder {
     adds: Vec<(String, Edit)>,
     sets: Vec<(String, Edit)>,
     connects: Vec<(String, Edit)>,
 }
 
-impl Plan {
+impl BuildOrder {
     fn node(
         &mut self,
         root: &Path,
@@ -690,7 +690,7 @@ pub(crate) fn saved_of(files: &Files, root: &Path) -> Result<Saved, WorkspaceErr
     if version.version != VERSION {
         return Err(WorkspaceError::Version(version.version));
     }
-    let mut plan = Plan::default();
+    let mut order = BuildOrder::default();
     let mut steps = BTreeMap::new();
     let mut folders = BTreeMap::<NodeId, bool>::new();
     for (path, bytes) in files {
@@ -705,7 +705,7 @@ pub(crate) fn saved_of(files: &Files, root: &Path) -> Result<Saved, WorkspaceErr
         match *leaf {
             NODE => {
                 let node: NodeFile = read(path, bytes)?;
-                plan.node(root, path, &id, node)?;
+                order.node(root, path, &id, node)?;
                 folders.insert(id, true);
             }
             STEPS => {
@@ -723,7 +723,7 @@ pub(crate) fn saved_of(files: &Files, root: &Path) -> Result<Saved, WorkspaceErr
             "the file is missing",
         ));
     }
-    let graph = plan.graph()?;
+    let graph = order.graph()?;
     let mut documents = BTreeMap::new();
     for (id, (path, text)) in steps {
         if graph.node(&id).map(dageist_graph::Node::kind) != Some(Kind::Transform) {

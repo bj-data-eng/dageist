@@ -76,7 +76,7 @@ pub(super) fn stale_binding(
         } => stale(*table, Failure::StaleTable),
         WireOperation::Document(document) => {
             let source = match document.mode {
-                WireDocumentMode::Plan { source } => stale(source, Failure::StaleFrame),
+                WireDocumentMode::SchemaResolution { source } => stale(source, Failure::StaleFrame),
                 WireDocumentMode::Counted { source } | WireDocumentMode::Preview { source, .. } => {
                     stale(source, Failure::StaleRows)
                 }

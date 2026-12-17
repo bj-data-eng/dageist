@@ -767,7 +767,7 @@ fn refused_by_a_rule(
     // A receiver Polars panics on is the rule alone: the line's own combination is the case.
     if let Some(rule) = forbids_receiver(entry, &receiver.example_dtype()) {
         return Some(Outcome::Refused(Reason {
-            stage: Stage::Rows,
+            stage: Stage::Execution,
             text: rule.name().to_owned(),
         }));
     }
@@ -776,7 +776,7 @@ fn refused_by_a_rule(
         forbids_argument_of_classes(entry, parameter, receiver, *argument)
     })?;
     Some(Outcome::Refused(Reason {
-        stage: Stage::Rows,
+        stage: Stage::Execution,
         text: format!("{}{TABLE_NAME_BEFORE_CLAUSE}{said}", rule.name()),
     }))
 }
@@ -1636,7 +1636,7 @@ fn context_line(
                     argument: None,
                     rules,
                     outcome: Outcome::Refused(Reason {
-                        stage: Stage::Schema,
+                        stage: Stage::SchemaResolution,
                         text: "no dtype of the dtype table fits".to_owned(),
                     }),
                 };
@@ -2298,7 +2298,7 @@ pub(super) fn option_line(
                 .map(|(name, text, _)| (*name, text.clone()))
                 .collect(),
             outcome: Outcome::Refused(Reason {
-                stage: Stage::Schema,
+                stage: Stage::SchemaResolution,
                 text: format!("{}{TABLE_NAME_BEFORE_CLAUSE}{said}", rule.name()),
             }),
         };

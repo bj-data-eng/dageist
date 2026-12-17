@@ -64,7 +64,7 @@ fn a_working_document_preserves_its_mode(case: WorkingDocumentFixture) {
         .unwrap()
         .unwrap();
     let request = context(CALL_BUDGET);
-    let (steps, calls) = case.plan();
+    let (steps, calls) = case.steps_and_calls();
     let seen = Rc::new(Cell::new(0));
     let mut gate = WorkingDocumentGate {
         case,
@@ -163,7 +163,7 @@ fn a_working_document_preserves_its_mode(case: WorkingDocumentFixture) {
         ) => {
             let expected = working_document_refusal(steps[0].clone());
             assert_eq!(refusal.location(), expected.location());
-            assert!(matches!(refusal.cause(), RunCause::Planning(_)));
+            assert!(matches!(refusal.cause(), RunCause::SchemaResolution(_)));
             assert_eq!(refusal.to_string(), expected.to_string());
             assert_eq!(
                 client

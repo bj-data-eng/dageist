@@ -151,7 +151,7 @@ fn check_turn(case: Case) {
     let result = client.execute_document(
         &request,
         &Inputs::new(),
-        DocumentMode::Plan {
+        DocumentMode::SchemaResolution {
             source: &source,
             stop: &|| false,
         },

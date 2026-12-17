@@ -187,7 +187,7 @@ pub enum StoppableCall {
     /// A read of working rows.
     WorkingRows,
     /// A document whose schema is resolved, which the editor walks.
-    Plan,
+    SchemaResolution,
 }
 
 /// One closed kind of control message.

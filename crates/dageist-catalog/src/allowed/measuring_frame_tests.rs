@@ -188,138 +188,138 @@ fn read(stage: Stage, error: &str) -> String {
 
 #[test]
 fn each_shape_of_error_that_names_the_frame_loses_what_names_it_and_nothing_else() {
-    use Stage::{Rows, Schema};
+    use Stage::{Execution, SchemaResolution};
     let mut wrong = Vec::new();
     for (stage, error, expected) in [
         // The name of the series is the tail.
         (
-            Rows,
+            Execution,
             "invalid series dtype: expected `String`, got `i128` for series with name `a`",
             "invalid series dtype: expected `String`, got `i128`",
         ),
         (
-            Rows,
+            Execution,
             "invalid series dtype: expected `List`, got `array[u32, 2]` for series with name `ra`",
             "invalid series dtype: expected `List`, got `array[u32, 2]`",
         ),
         (
-            Rows,
+            Execution,
             "invalid series dtype: expected `Duration`, got `list[duration[μs]]` for series with name `_POLARS_TMP_PHYS_`",
             "invalid series dtype: expected `Duration`, got `list[duration[μs]]`",
         ),
         (
-            Rows,
+            Execution,
             "invalid series dtype: expected `Int64`, got `struct[2]` for series with name ``",
             "invalid series dtype: expected `Int64`, got `struct[2]`",
         ),
         // The two names are inside; the two dtypes and the operator stay.
         (
-            Rows,
+            Execution,
             "could not evaluate comparison between series 'a' of dtype: List(Date) and series 'b' of dtype: Float16",
             "could not evaluate comparison between series of dtype: List(Date) and series of dtype: Float16",
         ),
         (
-            Rows,
+            Execution,
             "could not evaluate '>=' comparison between series 'a' of dtype: UInt16 and series 'b' of dtype: Time",
             "could not evaluate '>=' comparison between series of dtype: UInt16 and series of dtype: Time",
         ),
         (
-            Rows,
+            Execution,
             "could not evaluate comparison between series 'a' of dtype: Datetime('μs', 'UTC') and series '' of dtype: UInt8",
             "could not evaluate comparison between series of dtype: Datetime('μs', 'UTC') and series of dtype: UInt8",
         ),
         (
-            Rows,
+            Execution,
             "cannot perform '<=' comparison between series 'a' of dtype: struct[2] and series 'a' of dtype: struct[2]",
             "cannot perform '<=' comparison between series of dtype: struct[2] and series of dtype: struct[2]",
         ),
         // The count of values and the sample values are the tail.
         (
-            Rows,
+            Execution,
             "conversion from `str` to `f64` failed in column 'a' for 2 out of 3 values: [\"1d\", \"2d\"]",
             "conversion from `str` to `f64` failed",
         ),
         (
-            Rows,
+            Execution,
             "conversion from `str` to `i64` failed in column '' for 3 out of 3 values: [\"a\", \"b\", \"c\"]",
             "conversion from `str` to `i64` failed",
         ),
         (
-            Rows,
+            Execution,
             "conversion from `struct[2]` to `str` failed in column 'b' for 1 out of 3 values: [{null,null}]",
             "conversion from `struct[2]` to `str` failed",
         ),
         (
-            Rows,
+            Execution,
             "conversion from `f16` to `null` failed in column 'b' for 2 out of 3 values: [1.0, 3.0]",
             "conversion from `f16` to `null` failed",
         ),
         (
-            Schema,
+            SchemaResolution,
             "conversion from `i64` to `null` failed in column 'literal' for 1 out of 1 values: [1]",
             "conversion from `i64` to `null` failed",
         ),
         (
-            Schema,
+            SchemaResolution,
             "conversion from `i32` to `null` failed in column 'scalar' for 1 out of 1 values: [0]",
             "conversion from `i32` to `null` failed",
         ),
         // The name of the column is inside; the dtype after it stays.
         (
-            Rows,
+            Execution,
             "'horizontal_mean' expects numeric expressions, found \"b\" (dtype=array[bool, 2])",
             "'horizontal_mean' expects numeric expressions, found (dtype=array[bool, 2])",
         ),
         (
-            Schema,
+            SchemaResolution,
             "concat_arr dtype mismatch: expected bool or array[bool] dtype to match dtype of first input column (name: a, dtype: array[bool, 2]), got array[date, 2] instead for column b",
             "concat_arr dtype mismatch: expected bool or array[bool] dtype to match dtype of first input column (dtype: array[bool, 2]), got array[date, 2] instead",
         ),
         // The parenthesis that names the two operands goes, with what Polars says after it.
         (
-            Schema,
+            SchemaResolution,
             "arithmetic on dtypes decimal[10,2] and str is not allowed (lhs: column 'a', rhs: column 'b'); try an explicit cast first",
             "arithmetic on dtypes decimal[10,2] and str is not allowed; try an explicit cast first",
         ),
         (
-            Schema,
+            SchemaResolution,
             "arithmetic on dtypes str and u8 is not allowed (lhs: expression `[(\"0\") + (col(\"a\"))].cast(String)`, rhs: column 'b'); try an explicit cast first",
             "arithmetic on dtypes str and u8 is not allowed; try an explicit cast first",
         ),
         (
-            Schema,
+            SchemaResolution,
             "arithmetic on dtypes str and i64 is not allowed (lhs: column 'a', rhs: expression `1000`); try an explicit cast first",
             "arithmetic on dtypes str and i64 is not allowed; try an explicit cast first",
         ),
         // The name is inside, and the rest of the message is Polars' advice.
         (
-            Schema,
+            SchemaResolution,
             "duplicate: column with name 'literal' has more than one occurrence",
             "duplicate: column has more than one occurrence",
         ),
         (
-            Schema,
+            SchemaResolution,
             "duplicate: group_by keys contained duplicate output name 'f'. It's possible that multiple expressions are returning the same default column name. If this is the case, try renaming the columns with `.alias(\"new_name\")` to avoid duplicate column names.",
             "duplicate: group_by keys contained duplicate output name. It's possible that multiple expressions are returning the same default column name. If this is the case, try renaming the columns with `.alias(\"new_name\")` to avoid duplicate column names.",
         ),
         (
-            Schema,
+            SchemaResolution,
             "duplicate: projections contained duplicate output name 'literal'. It's possible that multiple expressions are returning the same default column name. If this is the case, try renaming the columns with `.alias(\"new_name\")` to avoid duplicate column names.",
             "duplicate: projections contained duplicate output name. It's possible that multiple expressions are returning the same default column name. If this is the case, try renaming the columns with `.alias(\"new_name\")` to avoid duplicate column names.",
         ),
         (
-            Schema,
+            SchemaResolution,
             "datatypes of join keys don't match - `_POLARS_`: dyn int on left does not match `key`: i32 on right (and no other type was available to cast to)",
             "datatypes of join keys don't match - dyn int on left does not match i32 on right (and no other type was available to cast to)",
         ),
         (
-            Schema,
+            SchemaResolution,
             "datatypes of join keys don't match - `key`: i32 on left does not match `_POLARS_`: dyn int on right (and no other type was available to cast to)",
             "datatypes of join keys don't match - i32 on left does not match dyn int on right (and no other type was available to cast to)",
         ),
         // The two lengths are counts of the frame's values.
         (
-            Rows,
+            Execution,
             "lengths don't match: the order by expression evaluated to a length: 2 that doesn't match the input DataFrame: 3",
             "lengths don't match: the order by expression evaluated to a length that doesn't match the input DataFrame",
         ),
@@ -334,38 +334,38 @@ fn each_shape_of_error_that_names_the_frame_loses_what_names_it_and_nothing_else
 
 #[test]
 fn an_error_that_names_nothing_of_the_frame_is_read_as_it_was_recorded() {
-    use Stage::{Rows, Schema};
+    use Stage::{Execution, SchemaResolution};
     for (stage, error) in [
         (
-            Rows,
+            Execution,
             "`round` operation not supported for dtype `str` (expected: date/datetime)",
         ),
-        (Rows, "cannot cast List type (inner: 'i64', to: 'str')"),
-        (Rows, "cannot unpack series of type `str` into `i64`"),
-        (Rows, "casting from Date to Boolean not supported"),
+        (Execution, "cannot cast List type (inner: 'i64', to: 'str')"),
+        (Execution, "cannot unpack series of type `str` into `i64`"),
+        (Execution, "casting from Date to Boolean not supported"),
         (
-            Schema,
+            SchemaResolution,
             "lengths don't match: 'new' must be a scalar value in `replace`; use a literal or an aggregation such as `.item()`, `.first()` or, for a list, `.implode()`",
         ),
         // The dtypes of the frame are Polars' words, whatever their parameters hold.
         (
-            Schema,
+            SchemaResolution,
             "expected List data type for list operation, got: Struct({'x': Int64, 'y': String})",
         ),
         (
-            Schema,
+            SchemaResolution,
             "filter predicate must be of type `Boolean`, got `Struct({'a': Int64, 'b': Int64})`",
         ),
         (
-            Schema,
+            SchemaResolution,
             "arithmetic on dtypes u128 and str is not allowed; try an explicit cast first",
         ),
-        (Rows, "Invalid date components (1970, 1, 0) supplied"),
+        (Execution, "Invalid date components (1970, 1, 0) supplied"),
         (
-            Rows,
+            Execution,
             "Polars panicked: assertion `left == right` failed left: 3 right: 1",
         ),
-        (Schema, "not-a-rule: Int64 is looked up in Int64"),
+        (SchemaResolution, "not-a-rule: Int64 is looked up in Int64"),
     ] {
         assert_eq!(read(stage, error), error);
     }
