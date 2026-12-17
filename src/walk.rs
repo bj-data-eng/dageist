@@ -63,7 +63,7 @@ pub enum Problem {
     /// transform gives no table. Its steps' report says which and why.
     StepsStopped,
     /// Schema resolution of the transform's table failed; the message says why.
-    RunFailed(String),
+    SchemaResolutionFailed(String),
 }
 
 impl fmt::Display for Problem {
@@ -98,7 +98,9 @@ impl fmt::Display for Problem {
                 write!(formatter, "{}: {reason}", slot(read))
             }
             Self::StepsStopped => formatter.write_str("a step is refused or still to be completed"),
-            Self::RunFailed(reason) => write!(formatter, "the steps could not run: {reason}"),
+            Self::SchemaResolutionFailed(reason) => {
+                write!(formatter, "the steps could not run: {reason}")
+            }
         }
     }
 }
@@ -515,7 +517,9 @@ impl Session {
                             worked.output = Some(output);
                         }
                         Err(QueryError::Rejected(error)) => {
-                            worked.problems.push(Problem::RunFailed(error.to_string()));
+                            worked
+                                .problems
+                                .push(Problem::SchemaResolutionFailed(error.to_string()));
                         }
                         Err(QueryError::Engine(error)) => return Err(error),
                     },
@@ -523,9 +527,9 @@ impl Session {
                 }
                 worked.report = Some(report);
             }
-            Err(RunError::SchemaResolution(error)) => {
-                worked.problems.push(Problem::RunFailed(error.to_string()))
-            }
+            Err(RunError::SchemaResolution(error)) => worked
+                .problems
+                .push(Problem::SchemaResolutionFailed(error.to_string())),
             Err(RunError::Engine(error)) => return Err(error),
         }
         worked.bindings = Some(Bindings {
