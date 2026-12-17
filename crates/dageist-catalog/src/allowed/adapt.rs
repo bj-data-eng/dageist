@@ -43,7 +43,7 @@ impl LiteralWithoutDtype {
     }
 
     /// Whether it is a negative integer.
-    pub const fn is_below_zero(self) -> bool {
+    pub const fn is_negative(self) -> bool {
         matches!(self.0, Numeric::Integer(value) if value < 0)
     }
 
@@ -184,7 +184,7 @@ pub fn keeps_its_dtype(entry: &Entry, name: &str) -> bool {
 /// negative value is refused at schema resolution, which the tables, measured with the sample's
 /// columns, do not say.
 pub fn is_refused_as_a_count(entry: &Entry, name: &str, number: LiteralWithoutDtype) -> bool {
-    role(entry, name) == Some(Role::Length) && number.is_below_zero()
+    role(entry, name) == Some(Role::Length) && number.is_negative()
 }
 
 /// Whether Polars adapts a numeric literal without an explicit dtype that is the parameter

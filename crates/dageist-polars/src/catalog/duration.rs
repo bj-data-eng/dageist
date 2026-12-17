@@ -55,7 +55,7 @@ pub fn check_duration(text: &str, using: DurationUse, on: &DataType) -> Result<(
     if !fits_polars(text) {
         return Err(DurationError::new(TOO_LARGE.to_owned()));
     }
-    if let Some(unit) = rounding_by_nothing(text, using, on) {
+    if let Some(unit) = rounding_by_zero(text, using, on) {
         return Err(DurationError::new(format!(
             "interval {text} is too small for time unit {unit} and was rounded down to zero"
         )));
@@ -72,7 +72,7 @@ pub(crate) const TOO_LARGE: &str =
 /// by integer arithmetic where the duration has no months and no weeks, and a duration of less
 /// than one of its units, or of zero, is zero to it, whatever the amounts: `round` is the only
 /// method that divides by it.
-fn rounding_by_nothing(text: &str, using: DurationUse, on: &DataType) -> Option<&'static str> {
+fn rounding_by_zero(text: &str, using: DurationUse, on: &DataType) -> Option<&'static str> {
     let DataType::Datetime(unit, zone) = on else {
         return None;
     };
