@@ -1795,9 +1795,9 @@ mod tests {
 
     #[test]
     fn reads_the_channel_of_a_toolchain_file() {
-        let text = "# The release's toolchain.\n[toolchain]\nchannel = \"nightly-2026-09-01\"\ncomponents = [\"clippy\"]\n";
+        let string = "# The release's toolchain.\n[toolchain]\nchannel = \"nightly-2026-09-01\"\ncomponents = [\"clippy\"]\n";
 
-        assert_eq!(toolchain_channel(text), Some("nightly-2026-09-01"));
+        assert_eq!(toolchain_channel(string), Some("nightly-2026-09-01"));
         assert_eq!(toolchain_channel("[toolchain]\n"), None);
     }
 
@@ -2931,7 +2931,7 @@ mod tests {
                 ("PyLazyFrame", "with_optimizations")
             ]),
             "in a class reached by delegation, its own public methods are followed, \
-             and a branch on a flag the call leaves off is not"
+             and a branch on a parameter the call leaves off is not"
         );
         assert_eq!(
             find("polars", "scan_thing").binding,
@@ -3108,7 +3108,7 @@ mod tests {
             calls("unset"),
             ["flag_off", "flag_off_expr", "other_unset"],
             "`if flag`, `not flag`, `is None`, `is not None` and a conditional expression \
-             each keep only the branch an unset flag takes, keyword-only flags included"
+             each keep only the branch an unset parameter takes, keyword-only parameters included"
         );
         assert_eq!(
             calls("positional"),
@@ -3120,7 +3120,7 @@ mod tests {
                 "other_set",
                 "other_unset"
             ],
-            "a flag passed by position keeps both branches"
+            "a parameter passed by position keeps both branches"
         );
         assert_eq!(
             calls("keyword"),
@@ -3129,12 +3129,12 @@ mod tests {
         assert_eq!(
             calls("spread"),
             all,
-            "a call spreading keywords may pass any flag"
+            "a call spreading keywords may pass any parameter"
         );
         assert_eq!(
             calls("starred"),
             all,
-            "a call spreading positions may pass any flag"
+            "a call spreading positions may pass any parameter"
         );
         for name in ["both", "both_reversed"] {
             assert_eq!(
@@ -3146,18 +3146,18 @@ mod tests {
                     "flag_on_expr",
                     "other_unset"
                 ],
-                "a helper called with and without a flag keeps both branches"
+                "a helper called with and without a parameter keeps both branches"
             );
         }
         assert_eq!(
             calls("false_default"),
             ["false_is_not_none"],
-            "a flag that defaults to False is not None"
+            "a parameter that defaults to False is not None"
         );
         assert_eq!(
             calls("rebound"),
             ["rebound_on"],
-            "a flag the function assigns is not known to stay off"
+            "a parameter the function assigns is not known to stay off"
         );
         assert_eq!(
             calls("method_passed"),
@@ -3167,7 +3167,7 @@ mod tests {
         assert_eq!(
             calls("receiver_helper"),
             ["run_flag_on"],
-            "a helper a method is called on keeps the flags of its own call"
+            "a helper a method is called on keeps the parameters of its own call"
         );
         assert!(
             calls("pruned_receiver").is_empty(),

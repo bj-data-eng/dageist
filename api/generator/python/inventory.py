@@ -202,7 +202,7 @@ def binding_class(name):
     return name.startswith("Py")
 
 
-def flag_test(test, dead):
+def unset_parameter_branch(test, dead):
     """Returns which branch of an `if` on a parameter left at a falsy default can run, "body"
     or "orelse", or None when the test is about something else. `dead` holds each such
     parameter with the default it keeps, False or None: both fail `if parameter`, and only
@@ -211,7 +211,7 @@ def flag_test(test, dead):
     if isinstance(test, ast.Name) and test.id in defaults:
         return "orelse"
     if isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not):
-        inner = flag_test(test.operand, dead)
+        inner = unset_parameter_branch(test.operand, dead)
         return {"orelse": "body", "body": "orelse"}.get(inner)
     if (
         isinstance(test, ast.Compare)
@@ -235,7 +235,7 @@ def walk(node, dead=frozenset()):
         current = waiting.pop()
         yield current
         if isinstance(current, (ast.If, ast.IfExp)) and dead:
-            runs = flag_test(current.test, dead)
+            runs = unset_parameter_branch(current.test, dead)
             if runs is not None:
                 waiting.append(current.test)
                 branch = current.body if runs == "body" else current.orelse
@@ -244,7 +244,7 @@ def walk(node, dead=frozenset()):
         waiting.extend(ast.iter_child_nodes(current))
 
 
-def dead_flags(function, call):
+def unset_parameters(function, call):
     """Returns the parameters of `function` that default to False or None, that `call`
     does not pass and that the function never assigns, each with its default: they keep
     it wherever the function runs from that call."""
@@ -544,20 +544,20 @@ def follow(package, module, node, own_class=None):
             if isinstance(func, ast.Name) and func.id.startswith("_"):
                 found = package.resolve(current_module, func.id)
                 if found and isinstance(found[1], ast.FunctionDef):
-                    targets.append((found[0], found[1], None, True, dead_flags(found[1], child)))
+                    targets.append((found[0], found[1], None, True, unset_parameters(found[1], child)))
             elif isinstance(func, ast.Attribute):
                 receiver = func.value
                 if isinstance(receiver, ast.Name) and receiver.id == "self" and cls is not None:
                     if func.attr.startswith("_") or delegated:
                         located = method_of(package, current_module, cls, func.attr)
                         if located:
-                            targets.append((*located, delegated, dead_flags(located[1], child)))
+                            targets.append((*located, delegated, unset_parameters(located[1], child)))
                     continue
                 if isinstance(receiver, ast.Name) and receiver.id in receivers:
                     receiver = receivers[receiver.id]
                 for *located, own_call in receiver_targets(package, current_module, receiver, func.attr):
-                    flags = dead_flags(located[1], own_call if own_call is not None else child)
-                    targets.append((*located, True, flags))
+                    unset = unset_parameters(located[1], own_call if own_call is not None else child)
+                    targets.append((*located, True, unset))
         for target in targets:
             key = (target[0].name, id(target[1]), target[4])
             if key not in seen:
