@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Call, Expression, Given, Start, TimeZonePolicy, Value};
+use crate::{Call, Expression, NamedArgument, Root, TimeZonePolicy, Value};
 
 use super::WireDocumentDtype;
 use super::model::{ModelError, Postorder, check_depth};
@@ -24,17 +24,17 @@ enum Node {
         entry_id: String,
         arguments: u64,
     },
-    Given {
+    NamedArgument {
         parameter: String,
     },
     Expression {
-        links: u64,
+        methods: u64,
     },
-    StartCall {},
-    StartInput {
+    RootCall {},
+    RootInput {
         name: String,
     },
-    StartHole {},
+    RootHole {},
     Columns {
         names: Vec<String>,
     },
@@ -79,7 +79,7 @@ enum Node {
     Pairs {
         entries: u64,
     },
-    Many {
+    List {
         items: u64,
     },
 }
@@ -115,11 +115,11 @@ impl WireCall {
 
 fn encode_call(call: &Call, depth: usize, nodes: &mut Vec<Node>) -> Result<(), ModelError> {
     check_depth(depth)?;
-    for given in call.arguments() {
+    for named_argument in call.arguments() {
         check_depth(depth + 1)?;
-        encode_value(given.value(), depth + 2, nodes)?;
-        nodes.push(Node::Given {
-            parameter: given.parameter().to_owned(),
+        encode_value(named_argument.value(), depth + 2, nodes)?;
+        nodes.push(Node::NamedArgument {
+            parameter: named_argument.parameter().to_owned(),
         });
     }
     nodes.push(Node::Call {
@@ -129,15 +129,15 @@ fn encode_call(call: &Call, depth: usize, nodes: &mut Vec<Node>) -> Result<(), M
     Ok(())
 }
 
-fn encode_start(start: &Start, depth: usize, nodes: &mut Vec<Node>) -> Result<(), ModelError> {
+fn encode_root(root: &Root, depth: usize, nodes: &mut Vec<Node>) -> Result<(), ModelError> {
     check_depth(depth)?;
-    let node = match start {
-        Start::Call(call) => {
+    let node = match root {
+        Root::Call(call) => {
             encode_call(call, depth + 1, nodes)?;
-            Node::StartCall {}
+            Node::RootCall {}
         }
-        Start::Input(name) => Node::StartInput { name: name.clone() },
-        Start::Hole => Node::StartHole {},
+        Root::Input(name) => Node::RootInput { name: name.clone() },
+        Root::Hole => Node::RootHole {},
     };
     nodes.push(node);
     Ok(())
@@ -147,12 +147,12 @@ fn encode_value(value: &Value, depth: usize, nodes: &mut Vec<Node>) -> Result<()
     check_depth(depth)?;
     let node = match value {
         Value::Expression(expression) => {
-            encode_start(expression.start(), depth + 1, nodes)?;
-            for link in expression.links() {
-                encode_call(link, depth + 1, nodes)?;
+            encode_root(expression.root(), depth + 1, nodes)?;
+            for method in expression.methods() {
+                encode_call(method, depth + 1, nodes)?;
             }
             Node::Expression {
-                links: encode_count("expression links", expression.links().len())?,
+                methods: encode_count("expression links", expression.methods().len())?,
             }
         }
         Value::Columns(names) => Node::Columns {
@@ -197,11 +197,11 @@ fn encode_value(value: &Value, depth: usize, nodes: &mut Vec<Node>) -> Result<()
                 entries: encode_count("pairs entries", entries.len())?,
             }
         }
-        Value::Many(items) => {
+        Value::List(items) => {
             for item in items {
                 encode_value(item, depth + 1, nodes)?;
             }
-            Node::Many {
+            Node::List {
                 items: encode_count("many items", items.len())?,
             }
         }
@@ -220,8 +220,8 @@ fn decode_count(field: &'static str, count: u64) -> Result<usize, ModelError> {
 
 enum Branch {
     Call(Call),
-    Given(Given),
-    Start(Start),
+    NamedArgument(NamedArgument),
+    Root(Root),
     Value(Value),
 }
 
@@ -233,16 +233,16 @@ impl Branch {
         }
     }
 
-    fn into_given(self) -> Result<Given, ModelError> {
+    fn into_named_argument(self) -> Result<NamedArgument, ModelError> {
         match self {
-            Self::Given(given) => Ok(given),
+            Self::NamedArgument(named_argument) => Ok(named_argument),
             _ => Err(ModelError::shape(MODEL, "a given argument")),
         }
     }
 
-    fn into_start(self) -> Result<Start, ModelError> {
+    fn into_root(self) -> Result<Root, ModelError> {
         match self {
-            Self::Start(start) => Ok(start),
+            Self::Root(root) => Ok(root),
             _ => Err(ModelError::shape(MODEL, "an expression start")),
         }
     }
@@ -266,7 +266,7 @@ impl Node {
                 entry_id,
                 arguments,
             } => return decode_call(stack, entry_id, arguments),
-            Self::Given { parameter } => {
+            Self::NamedArgument { parameter } => {
                 let expected = "one value for a given argument";
                 check_children(stack, 1, expected, |child| {
                     matches!(child, Branch::Value(_))
@@ -276,11 +276,11 @@ impl Node {
                         .pop()
                         .ok_or_else(|| ModelError::shape(MODEL, expected))?
                         .into_value()?;
-                    Ok(Branch::Given(Given::new(parameter, value)))
+                    Ok(Branch::NamedArgument(NamedArgument::new(parameter, value)))
                 });
             }
-            Self::Expression { links } => return decode_expression(stack, links),
-            Self::StartCall {} => {
+            Self::Expression { methods } => return decode_expression(stack, methods),
+            Self::RootCall {} => {
                 let expected = "one call for an expression start";
                 check_children(stack, 1, expected, |child| matches!(child, Branch::Call(_)))?;
                 return stack.node(1, |mut children| {
@@ -288,13 +288,13 @@ impl Node {
                         .pop()
                         .ok_or_else(|| ModelError::shape(MODEL, expected))?
                         .into_call()?;
-                    Ok(Branch::Start(Start::Call(call)))
+                    Ok(Branch::Root(Root::Call(call)))
                 });
             }
-            Self::StartInput { name } => {
-                return stack.node(0, |_| Ok(Branch::Start(Start::Input(name))));
+            Self::RootInput { name } => {
+                return stack.node(0, |_| Ok(Branch::Root(Root::Input(name))));
             }
-            Self::StartHole {} => return stack.node(0, |_| Ok(Branch::Start(Start::Hole))),
+            Self::RootHole {} => return stack.node(0, |_| Ok(Branch::Root(Root::Hole))),
             Self::Columns { names } => Value::Columns(names),
             Self::Field { name } => Value::Field(name),
             Self::Integer { value } => Value::Integer(decode_decimal("integer value", &value)?),
@@ -312,7 +312,7 @@ impl Node {
             Self::Table { name } => Value::Table(name),
             Self::Path { value } => Value::Path(value),
             Self::Pairs { entries } => return decode_pairs(stack, entries),
-            Self::Many { items } => {
+            Self::List { items } => {
                 let count = decode_count("many items", items)?;
                 check_children(stack, count, "a list of argument values", |child| {
                     matches!(child, Branch::Value(_))
@@ -322,7 +322,7 @@ impl Node {
                         .into_iter()
                         .map(Branch::into_value)
                         .collect::<Result<Vec<_>, _>>()?;
-                    Ok(Branch::Value(Value::Many(items)))
+                    Ok(Branch::Value(Value::List(items)))
                 });
             }
         };
@@ -349,25 +349,25 @@ fn decode_call(
 ) -> Result<(), ModelError> {
     let count = decode_count("call arguments", arguments)?;
     check_children(stack, count, "the given arguments of a call", |child| {
-        matches!(child, Branch::Given(_))
+        matches!(child, Branch::NamedArgument(_))
     })?;
     stack.node(count, |children| {
         let arguments = children
             .into_iter()
-            .map(Branch::into_given)
+            .map(Branch::into_named_argument)
             .collect::<Result<Vec<_>, _>>()?;
         Ok(Branch::Call(Call::from_parts(entry_id, arguments)))
     })
 }
 
-fn decode_expression(stack: &mut Postorder<Branch>, links: u64) -> Result<(), ModelError> {
+fn decode_expression(stack: &mut Postorder<Branch>, methods: u64) -> Result<(), ModelError> {
     let expected = "an expression start followed by its calls";
-    let count = decode_count("expression links", links)?
+    let count = decode_count("expression links", methods)?
         .checked_add(1)
         .ok_or_else(|| ModelError::shape(MODEL, expected))?;
     let has_shape = {
         let mut children = stack.children(count)?;
-        matches!(children.next(), Some(Branch::Start(_)))
+        matches!(children.next(), Some(Branch::Root(_)))
             && children.all(|child| matches!(child, Branch::Call(_)))
     };
     if !has_shape {
@@ -375,15 +375,15 @@ fn decode_expression(stack: &mut Postorder<Branch>, links: u64) -> Result<(), Mo
     }
     stack.node(count, |children| {
         let mut children = children.into_iter();
-        let start = children
+        let root = children
             .next()
             .ok_or_else(|| ModelError::shape(MODEL, expected))?
-            .into_start()?;
-        let links = children
+            .into_root()?;
+        let methods = children
             .map(Branch::into_call)
             .collect::<Result<Vec<_>, _>>()?;
         Ok(Branch::Value(Value::Expression(Expression::from_parts(
-            start, links,
+            root, methods,
         ))))
     })
 }

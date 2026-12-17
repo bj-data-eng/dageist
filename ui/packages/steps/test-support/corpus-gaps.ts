@@ -16,37 +16,37 @@ import type {
   InputView,
   InsertionPointView,
   ParameterView,
-  StartView,
+  RootView,
   StepReportView,
   VerdictView,
   WalkedExpressionView,
 } from '@dageist/host';
 
 import type { CorpusDocument } from '../../host/test-support/corpus';
-import { CONDITION_TESTS, HEAD, stepOptionParameters, verbOf } from '../src/model/catalogue';
+import { CONDITION_PREDICATES, HEAD, stepOptionParameters, verbOf } from '../src/model/catalogue';
 import type { Catalogue } from '../src/model/catalogue';
 import type { OneControl, ParameterControl } from '../src/model/controls';
 import { controlOf, settingOf } from '../src/model/controls';
 import { linesPath } from '../src/model/conditions';
 import type { ExpressionView, Path } from '../src/model/doc';
 import {
-  START_SEGMENT,
+  ROOT_SEGMENT,
   fieldNameOf,
   itemSegment,
   keySegment,
-  linkSegment,
+  methodSegment,
   parameterSegment,
   pathKey,
   under,
   valueSegment,
   whenOf,
 } from '../src/model/doc';
-import type { Cover, Gap, StartKind } from '../src/model/limits';
+import type { Cover, Gap, RootKind } from '../src/model/limits';
 import { FOUND_BY, coverKey } from '../src/model/limits';
-import { methodFamilies, startOffers } from '../src/model/offers';
+import { methodFamilies, rootOffers } from '../src/model/offers';
 import { headNames, offeredSteps } from '../src/model/steps';
 import type { PreparedOffer } from '../src/model/offers';
-import { START } from '../src/model/insertionPoint';
+import { AT_ROOT } from '../src/model/insertionPoint';
 import { prepareRun, sayingOf } from '../src/model/report';
 import type { PreparedStep } from '../src/model/report';
 import { OFFERED_INPUTS, actionsOf, lineDrawing, listsOf, valueDrawing } from '../src/model/words';
@@ -132,11 +132,11 @@ export function argumentFits(control: ParameterControl, value: ArgumentView): st
       return oneFits(control.one, value);
     case 'columns':
       if (value.kind === 'columns') return null;
-      return value.kind === 'many' && value.items.every((item) => item.kind === 'columns')
+      return value.kind === 'list' && value.items.every((item) => item.kind === 'columns')
         ? null
         : `a ${value.kind}, where fields are drawn`;
     case 'many':
-      if (value.kind !== 'many') return `a ${value.kind}, where a list is drawn`;
+      if (value.kind !== 'list') return `a ${value.kind}, where a list is drawn`;
       for (const item of value.items) {
         const problem = oneFits(control.each, item);
         if (problem !== null) return `an item that is ${problem}`;
@@ -146,7 +146,7 @@ export function argumentFits(control: ParameterControl, value: ArgumentView): st
       // One argument for every entry, where the parameter takes one.
       if (control.orOne !== null && value.kind !== 'pairs') return oneFits(control.orOne, value);
       if (value.kind !== 'pairs') return `a ${value.kind}, where entries are drawn`;
-      for (const entry of value.entries) {
+      for (const entry of value.pairs) {
         const problem = oneFits(control.key, entry.key) ?? oneFits(control.value, entry.value);
         if (problem !== null) return `an entry that is ${problem}`;
       }
@@ -154,7 +154,7 @@ export function argumentFits(control: ParameterControl, value: ArgumentView): st
     }
     case 'perItem':
       // One for each item of another parameter, or one for all of them.
-      if (value.kind === 'many') {
+      if (value.kind === 'list') {
         return value.items.every((item) => item.kind === 'boolean' || item.kind === 'choice')
           ? null
           : 'an item that is no flag or choice';
@@ -171,19 +171,19 @@ export function argumentFits(control: ParameterControl, value: ArgumentView): st
  * Returns the kind of what an expression begins with that `start` is, which says whether the
  * editor can add a method after it.
  */
-function startKindOf(start: StartView, inputs: readonly InputView[]): StartKind | null {
-  switch (start.kind) {
+function rootKindOf(root: RootView, inputs: readonly InputView[]): RootKind | null {
+  switch (root.kind) {
     case 'hole':
       return null;
     case 'input': {
-      const input = inputs.find((held) => held.name === start.name);
+      const input = inputs.find((held) => held.name === root.name);
       if (input?.kind === 'value') return 'connectedValue';
       return input?.kind === 'list' ? 'connectedList' : null;
     }
     case 'call': {
-      if (fieldNameOf(start.call) !== null) return 'field';
-      if (start.call.entry === 'polars.lit') {
-        switch (start.call.arguments[0]?.value.kind) {
+      if (fieldNameOf(root.call) !== null) return 'column';
+      if (root.call.entry === 'polars.lit') {
+        switch (root.call.arguments[0]?.value.kind) {
           case 'integer':
             return 'typedInteger';
           case 'float':
@@ -192,7 +192,7 @@ function startKindOf(start: StartView, inputs: readonly InputView[]): StartKind 
             return 'typedString';
           case 'boolean':
             return 'typedBoolean';
-          case 'many':
+          case 'list':
             return 'typedList';
           default:
             return 'function';
@@ -201,7 +201,7 @@ function startKindOf(start: StartView, inputs: readonly InputView[]): StartKind 
       return 'function';
     }
     default:
-      return start satisfies never;
+      return root satisfies never;
   }
 }
 
@@ -302,7 +302,7 @@ class Rebuild {
         this.gap({ kind: 'stepParameter', entry: call.entry, parameter: given.parameter }, at);
         continue;
       }
-      const line = given.parameter === CONDITION_TESTS && head.has(given.parameter);
+      const line = given.parameter === CONDITION_PREDICATES && head.has(given.parameter);
       this.argument(
         at,
         parameter,
@@ -349,13 +349,13 @@ class Rebuild {
       case 'expression':
         this.expression(piece, value, path, report, line);
         return;
-      case 'many':
+      case 'list':
         for (const [at, item] of value.items.entries()) {
           this.inside(`${piece}[${String(at)}]`, item, under(path, itemSegment(at)), report, line);
         }
         return;
       case 'pairs':
-        for (const [at, entry] of value.entries.entries()) {
+        for (const [at, entry] of value.pairs.entries()) {
           const where = `${piece}[${String(at)}]`;
           this.inside(`${where} key`, entry.key, under(path, keySegment(at)), report);
           this.inside(`${where} value`, entry.value, under(path, valueSegment(at)), report);
@@ -424,44 +424,44 @@ class Rebuild {
     }
 
     // What the expression begins with, from the list at the position where it begins.
-    const startInsertionPoint: InsertionPointView | null =
-      context === null ? null : { context, after: START };
-    const { start } = expression;
-    switch (start.kind) {
+    const rootInsertionPoint: InsertionPointView | null =
+      context === null ? null : { context, after: AT_ROOT };
+    const { root } = expression;
+    switch (root.kind) {
       case 'hole':
         break;
       case 'input': {
-        const input = this.inputs.find((held) => held.name === start.name);
+        const input = this.inputs.find((held) => held.name === root.name);
         const offered = OFFERED_INPUTS.some((kind) => kind === input?.kind);
         const listed =
-          startInsertionPoint === null ||
-          wordsAt(this.using, startInsertionPoint.context, 'start').some((word) =>
+          rootInsertionPoint === null ||
+          wordsAt(this.using, rootInsertionPoint.context, 'root').some((word) =>
             listsOf(word).includes('inputs'),
           );
         // An input that no list offers, a table, is one the engine refuses to begin an expression
         // with.
         const refused = report.outcome.status === 'refused' ? report.outcome.cause : null;
-        const saidSo = refused?.kind === 'unknownInput' && refused.name === start.name;
+        const saidSo = refused?.kind === 'unknownInput' && refused.name === root.name;
         if ((!offered && !saidSo) || !listed) {
-          this.fail(`${piece} › start`, `no list offers the input ${start.name}`);
+          this.fail(`${piece} › start`, `no list offers the input ${root.name}`);
         }
         break;
       }
       case 'call':
         // What a function that no list begins an expression with is given cannot be set either.
         if (
-          this.startCall(
+          this.rootCall(
             `${piece} › start`,
-            start.call,
-            startInsertionPoint,
+            root.call,
+            rootInsertionPoint,
             calls[0]?.verdict ?? null,
           )
         ) {
-          this.callArguments(`${piece} › start`, start.call, under(path, START_SEGMENT), report);
+          this.callArguments(`${piece} › start`, root.call, under(path, ROOT_SEGMENT), report);
         }
         break;
       default:
-        start satisfies never;
+        root satisfies never;
     }
 
     // A test of a condition is drawn as a line: a column, a comparison and what it is compared
@@ -469,7 +469,7 @@ class Rebuild {
     const drawing = line ? lineDrawing(expression, this.using.comparisons) : null;
     if (drawing?.drawn === 'condition') {
       this.pieces += 1;
-      const [comparison] = expression.links;
+      const [comparison] = expression.methods;
       if (comparison === undefined || !this.using.comparisons.has(comparison.entry)) {
         this.fail(
           `${piece} › comparison`,
@@ -477,19 +477,26 @@ class Rebuild {
         );
         return;
       }
-      this.callArguments(`${piece} › comparison`, comparison, under(path, linkSegment(0)), report);
+      this.callArguments(
+        `${piece} › comparison`,
+        comparison,
+        under(path, methodSegment(0)),
+        report,
+      );
       return;
     }
 
     // Each method, by adding after the part before it.
     const made = whenOf(expression);
-    for (const [at, link] of expression.links.entries()) {
-      const where = `${piece} › link ${String(at)} ${link.entry}`;
+    for (const [at, method] of expression.methods.entries()) {
+      const where = `${piece} › method ${String(at)} ${method.entry}`;
       this.pieces += 1;
       const comesWithWhen = made !== null && at < made.before;
       if (!comesWithWhen) this.addedAfterPrevious(where, expression, at);
-      if (this.linkCall(where, link, insertionPoints[at] ?? null, calls[at + 1]?.verdict ?? null)) {
-        this.callArguments(where, link, under(path, linkSegment(at)), report);
+      if (
+        this.methodCall(where, method, insertionPoints[at] ?? null, calls[at + 1]?.verdict ?? null)
+      ) {
+        this.callArguments(where, method, under(path, methodSegment(at)), report);
       }
     }
   }
@@ -502,18 +509,18 @@ class Rebuild {
     }
     // What an expression begins with, with no method after it, is drawn as the slot of a value
     // draws it.
-    const alone: ExpressionView = { ...expression, links: [] };
+    const alone: ExpressionView = { ...expression, methods: [] };
     if (!actionsOfSlot(valueDrawing(alone, true), false).add) {
-      const kind = startKindOf(expression.start, this.inputs);
+      const kind = rootKindOf(expression.root, this.inputs);
       if (kind === null) this.fail(piece, 'a method follows a start of no kind');
-      else this.gap({ kind: 'start', start: kind }, piece);
+      else this.gap({ kind: 'root', root: kind }, piece);
     }
   }
 
   /**
    * The first call: its entry is picked from the list at the position where the expression begins.
    */
-  private startCall(
+  private rootCall(
     piece: string,
     call: CallView,
     insertionPoint: InsertionPointView | null,
@@ -529,7 +536,7 @@ class Rebuild {
       this.gap({ kind: 'entry', entry: call.entry }, piece);
       return false;
     }
-    const rows = startOffers(this.using, offersFor(insertionPoint, call.entry, verdict ?? ALLOWED));
+    const rows = rootOffers(this.using, offersFor(insertionPoint, call.entry, verdict ?? ALLOWED));
     return this.rowIsRight(piece, entry, rows, verdict);
   }
 
@@ -537,7 +544,7 @@ class Rebuild {
    * The method: its entry is picked from the list that adds a method at the position the engine
    * reports.
    */
-  private linkCall(
+  private methodCall(
     piece: string,
     call: CallView,
     insertionPoint: InsertionPointView | null,
@@ -604,7 +611,7 @@ class Rebuild {
         case 'entry':
           // The entry's own word sets it, as a column's name, a literal or a condition's tests.
           this.pieces += 1;
-          this.inside(at, given.value, inside, report, given.parameter === CONDITION_TESTS);
+          this.inside(at, given.value, inside, report, given.parameter === CONDITION_PREDICATES);
           break;
         case 'unset':
           this.gap({ kind: 'parameter', entry: call.entry, parameter: given.parameter }, at);
@@ -659,29 +666,29 @@ export function compareCorpus(
 }
 
 /** The word the census uses for what an expression begins with. */
-function startWord(start: StartView, inputs: readonly InputView[]): string {
-  switch (start.kind) {
+function rootWord(root: RootView, inputs: readonly InputView[]): string {
+  switch (root.kind) {
     case 'hole':
       return 'hole';
     case 'input': {
-      const input = inputs.find((held) => held.name === start.name);
+      const input = inputs.find((held) => held.name === root.name);
       if (input?.kind === 'value') return 'connectedValue';
-      return input?.kind === 'list' ? 'connectedList' : `input ${start.name}`;
+      return input?.kind === 'list' ? 'connectedList' : `input ${root.name}`;
     }
     case 'call': {
-      if (fieldNameOf(start.call) !== null) return 'field';
-      if (start.call.entry === 'polars.lit') {
-        const kind = start.call.arguments[0]?.value.kind;
+      if (fieldNameOf(root.call) !== null) return 'column';
+      if (root.call.entry === 'polars.lit') {
+        const kind = root.call.arguments[0]?.value.kind;
         if (kind === 'integer') return 'typed integer';
         if (kind === 'float') return 'typed float';
         if (kind === 'string') return 'typed string';
         if (kind === 'boolean') return 'typed boolean';
-        if (kind === 'many') return 'typed list';
+        if (kind === 'list') return 'typed list';
       }
-      return `function ${start.call.entry}`;
+      return `function ${root.call.entry}`;
     }
     default:
-      return start satisfies never;
+      return root satisfies never;
   }
 }
 
@@ -694,7 +701,7 @@ export interface Held {
   /** Every parameter given to a call, as the entry and the parameter. */
   readonly parameters: ReadonlySet<string>;
   /** What each expression begins with, in the words of the census. */
-  readonly starts: ReadonlySet<string>;
+  readonly roots: ReadonlySet<string>;
   /** The contexts the walk places an expression in, as `outer nested` or `outer alone`. */
   readonly contexts: ReadonlySet<string>;
   /** How many calls the documents hold, counting each step, first call and method. */
@@ -710,7 +717,7 @@ export function heldBy(documents: readonly CorpusDocument[], inputs: readonly In
   const entries = new Set<string>();
   const steps = new Set<string>();
   const parameters = new Set<string>();
-  const starts = new Set<string>();
+  const roots = new Set<string>();
   const contexts = new Set<string>();
   const outcomes = new Set<string>();
   const causes = new Set<string>();
@@ -727,16 +734,16 @@ export function heldBy(documents: readonly CorpusDocument[], inputs: readonly In
   function inValue(value: ArgumentView): void {
     switch (value.kind) {
       case 'expression': {
-        starts.add(startWord(value.start, inputs));
-        if (value.start.kind === 'call') inCall(value.start.call);
-        value.links.forEach(inCall);
+        roots.add(rootWord(value.root, inputs));
+        if (value.root.kind === 'call') inCall(value.root.call);
+        value.methods.forEach(inCall);
         return;
       }
-      case 'many':
+      case 'list':
         value.items.forEach(inValue);
         return;
       case 'pairs':
-        for (const entry of value.entries) {
+        for (const entry of value.pairs) {
           inValue(entry.key);
           inValue(entry.value);
         }
@@ -750,7 +757,7 @@ export function heldBy(documents: readonly CorpusDocument[], inputs: readonly In
       steps.add(step.call.entry);
       inCall(step.call);
       // The calls on a group by that follow `group_by` hold what a step that groups is made of.
-      step.links.forEach(inCall);
+      step.methods.forEach(inCall);
     }
     for (const report of held.run.steps) {
       outcomes.add(report.outcome.status);
@@ -761,7 +768,7 @@ export function heldBy(documents: readonly CorpusDocument[], inputs: readonly In
       }
     }
   }
-  return { entries, steps, parameters, starts, contexts, calls, outcomes, causes };
+  return { entries, steps, parameters, roots, contexts, calls, outcomes, causes };
 }
 
 /** What the engine and the host list that a corpus is to hold. */
@@ -773,7 +780,7 @@ export interface Wanted {
   /** The contexts of the grid. */
   readonly contexts: ReadonlyArray<{ readonly outer: string; readonly nested: string | null }>;
   /** What an expression begins with, in the census's words. */
-  readonly starts: readonly string[];
+  readonly roots: readonly string[];
   readonly outcomes: readonly string[];
   readonly causes: readonly string[];
 }
@@ -797,8 +804,8 @@ export function missingFrom(held: Held, wanted: Wanted): string[] {
       missing.push(`context ${context.outer} ${context.nested ?? 'alone'}`);
     }
   }
-  for (const start of wanted.starts) {
-    if (!held.starts.has(start)) missing.push(`start ${start}`);
+  for (const start of wanted.roots) {
+    if (!held.roots.has(start)) missing.push(`root ${start}`);
   }
   for (const outcome of wanted.outcomes) {
     if (!held.outcomes.has(outcome)) missing.push(`outcome ${outcome}`);

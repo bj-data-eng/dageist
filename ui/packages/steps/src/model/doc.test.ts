@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { ArgumentView, CallView, DocumentView, StartView } from '@dageist/host';
+import type { ArgumentView, CallView, DocumentView, RootView } from '@dageist/host';
 import { decodeDocumentState } from '@dageist/host';
 
 import documentFixture from '../../../host/fixtures/node-document.json';
@@ -11,13 +11,13 @@ import {
   isWithin,
   itemSegment,
   keySegment,
-  linkSegment,
+  methodSegment,
   listedOf,
   parameterSegment,
   pathKey,
   shapeOf,
-  startCall,
-  testOf,
+  rootCall,
+  comparisonLineOf,
   valueSegment,
   whenOf,
 } from './doc';
@@ -34,15 +34,15 @@ function callOf(id: string): CallView {
 /** The expression the first column of a `with_columns` step is made from. */
 function columnOf(id: string): ExpressionView {
   const pairs = callOf(id).arguments.find((given) => given.parameter === 'named_exprs')?.value;
-  const value = pairs?.kind === 'pairs' ? pairs.entries[0]?.value : undefined;
+  const value = pairs?.kind === 'pairs' ? pairs.pairs[0]?.value : undefined;
   const expression = expressionOf(value);
   if (expression === null) throw new Error(`step ${id} makes no expression`);
   return expression;
 }
 
-/** An expression that begins with `start`, followed by the methods `links`. */
-function chain(start: StartView, links: CallView[] = []): ExpressionView {
-  return { kind: 'expression', start, links };
+/** An expression that begins with `root`, followed by the methods `methods`. */
+function expressionFrom(root: RootView, methods: CallView[] = []): ExpressionView {
+  return { kind: 'expression', root, methods };
 }
 
 /** A call of `polars.col` that reads `names`. */
@@ -60,60 +60,70 @@ function lit(value: ArgumentView): CallView {
 
 describe('what an expression is, as the editor draws it', () => {
   it('is unset for a hole with no method after it', () => {
-    expect(shapeOf(chain({ kind: 'hole' }))).toEqual({ kind: 'unset' });
+    expect(shapeOf(expressionFrom({ kind: 'hole' }))).toEqual({ kind: 'unset' });
   });
 
   it('is a column for the one column read alone', () => {
-    expect(shapeOf(chain({ kind: 'call', call: col('document_id') }))).toEqual({
+    expect(shapeOf(expressionFrom({ kind: 'call', call: col('document_id') }))).toEqual({
       kind: 'column',
       name: 'document_id',
     });
   });
 
-  it('is `chain` when more than one column is read, or a column is followed by a method', () => {
-    expect(shapeOf(chain({ kind: 'call', call: col('a', 'b') }))).toEqual({ kind: 'chain' });
+  it('is `expression` when more than one column is read, or a column is followed by a method', () => {
+    expect(shapeOf(expressionFrom({ kind: 'call', call: col('a', 'b') }))).toEqual({
+      kind: 'expression',
+    });
     expect(
       shapeOf(
-        chain({ kind: 'call', call: col('a') }, [{ entry: 'Expr.cum_count', arguments: [] }]),
+        expressionFrom({ kind: 'call', call: col('a') }, [
+          { entry: 'Expr.cum_count', arguments: [] },
+        ]),
       ),
-    ).toEqual({ kind: 'chain' });
+    ).toEqual({ kind: 'expression' });
   });
 
   it('is an input for a connected input alone', () => {
-    expect(shapeOf(chain({ kind: 'input', name: 'holidays' }))).toEqual({
+    expect(shapeOf(expressionFrom({ kind: 'input', name: 'holidays' }))).toEqual({
       kind: 'input',
       name: 'holidays',
     });
   });
 
   it('is a literal, with the words the engine shows it as, for a numeric or string literal alone', () => {
-    expect(shapeOf(chain({ kind: 'call', call: lit({ kind: 'integer', shown: '1' }) }))).toEqual({
+    expect(
+      shapeOf(expressionFrom({ kind: 'call', call: lit({ kind: 'integer', shown: '1' }) })),
+    ).toEqual({
       kind: 'literal',
       shown: '1',
       isString: false,
     });
-    expect(shapeOf(chain({ kind: 'call', call: lit({ kind: 'float', shown: '1.5' }) }))).toEqual({
+    expect(
+      shapeOf(expressionFrom({ kind: 'call', call: lit({ kind: 'float', shown: '1.5' }) })),
+    ).toEqual({
       kind: 'literal',
       shown: '1.5',
       isString: false,
     });
     expect(
-      shapeOf(chain({ kind: 'call', call: lit({ kind: 'string', value: 'Company A' }) })),
+      shapeOf(expressionFrom({ kind: 'call', call: lit({ kind: 'string', value: 'Company A' }) })),
     ).toEqual({ kind: 'literal', shown: 'Company A', isString: true });
   });
 
   it('is a literal, with the word of the Boolean or the values of the list, for a Boolean or a list alone', () => {
-    expect(shapeOf(chain({ kind: 'call', call: lit({ kind: 'boolean', value: true }) }))).toEqual({
+    expect(
+      shapeOf(expressionFrom({ kind: 'call', call: lit({ kind: 'boolean', value: true }) })),
+    ).toEqual({
       kind: 'literal',
       shown: 'True',
       isString: false,
     });
     expect(
       shapeOf(
-        chain({
+        expressionFrom({
           kind: 'call',
           call: lit({
-            kind: 'many',
+            kind: 'list',
             items: [
               { kind: 'integer', shown: '1' },
               { kind: 'integer', shown: '2' },
@@ -125,20 +135,22 @@ describe('what an expression is, as the editor draws it', () => {
   });
 
   it('is `chain` for a Boolean that is unset, a list that holds more than literals, or a literal with another argument', () => {
-    expect(shapeOf(chain({ kind: 'call', call: lit({ kind: 'boolean', value: null }) }))).toEqual({
-      kind: 'chain',
+    expect(
+      shapeOf(expressionFrom({ kind: 'call', call: lit({ kind: 'boolean', value: null }) })),
+    ).toEqual({
+      kind: 'expression',
     });
     expect(
       shapeOf(
-        chain({
+        expressionFrom({
           kind: 'call',
-          call: lit({ kind: 'many', items: [{ kind: 'columns', names: ['a'] }] }),
+          call: lit({ kind: 'list', items: [{ kind: 'columns', names: ['a'] }] }),
         }),
       ),
-    ).toEqual({ kind: 'chain' });
+    ).toEqual({ kind: 'expression' });
     expect(
       shapeOf(
-        chain({
+        expressionFrom({
           kind: 'call',
           call: {
             entry: 'polars.lit',
@@ -149,24 +161,24 @@ describe('what an expression is, as the editor draws it', () => {
           },
         }),
       ),
-    ).toEqual({ kind: 'chain' });
+    ).toEqual({ kind: 'expression' });
   });
 
   it('is read off the document-timing steps the same way', () => {
     expect(shapeOf(columnOf('received_at'))).toEqual({ kind: 'column', name: 'timestamp' });
-    expect(shapeOf(columnOf('step_index'))).toEqual({ kind: 'chain' });
+    expect(shapeOf(columnOf('step_index'))).toEqual({ kind: 'expression' });
   });
 });
 
 describe('the column a call reads', () => {
   it('is `null` for a call that is not polars.col', () => {
-    expect(startCall({ kind: 'input', name: 'x' })).toBeNull();
-    expect(startCall({ kind: 'hole' })).toBeNull();
+    expect(rootCall({ kind: 'input', name: 'x' })).toBeNull();
+    expect(rootCall({ kind: 'hole' })).toBeNull();
   });
 });
 
 /** A call of `entry` with no arguments. */
-function link(entry: string): CallView {
+function method(entry: string): CallView {
   return { entry, arguments: [] };
 }
 
@@ -176,38 +188,38 @@ describe('a condition drawn as when, then and otherwise', () => {
 
     expect(layout?.call.entry).toBe('polars.when');
     expect(layout?.before).toBe(2);
-    expect(layout?.cases).toEqual([{ test: null, value: 0 }]);
+    expect(layout?.cases).toEqual([{ whenIndex: null, value: 0 }]);
     expect(layout?.otherwise).toBe(1);
-    expect(layout?.predicates?.kind).toBe('many');
+    expect(layout?.predicates?.kind).toBe('list');
   });
 
   it('is `null` for an expression that does not begin with when, or lacks the otherwise', () => {
     expect(whenOf(columnOf('step_index'))).toBeNull();
     const when = columnOf('a_days');
-    expect(whenOf({ ...when, links: when.links.slice(0, 1) })).toBeNull();
-    expect(whenOf({ ...when, links: [] })).toBeNull();
+    expect(whenOf({ ...when, methods: when.methods.slice(0, 1) })).toBeNull();
+    expect(whenOf({ ...when, methods: [] })).toBeNull();
   });
 
   it('holds each further case after the first, each a test and a value, and the otherwise last', () => {
     const when = columnOf('a_days');
-    const methods = when.links.slice(2);
+    const methods = when.methods.slice(2);
     const layout = whenOf({
       ...when,
-      links: [
-        link('When.then'),
-        link('Then.when'),
-        link('ChainedWhen.then'),
-        link('ChainedThen.when'),
-        link('ChainedWhen.then'),
-        link('ChainedThen.otherwise'),
+      methods: [
+        method('When.then'),
+        method('Then.when'),
+        method('ChainedWhen.then'),
+        method('ChainedThen.when'),
+        method('ChainedWhen.then'),
+        method('ChainedThen.otherwise'),
         ...methods,
       ],
     });
 
     expect(layout?.cases).toEqual([
-      { test: null, value: 0 },
-      { test: 1, value: 2 },
-      { test: 3, value: 4 },
+      { whenIndex: null, value: 0 },
+      { whenIndex: 1, value: 2 },
+      { whenIndex: 3, value: 4 },
     ]);
     expect(layout?.otherwise).toBe(5);
     expect(layout?.before).toBe(6);
@@ -215,10 +227,10 @@ describe('a condition drawn as when, then and otherwise', () => {
 
   it('is `null` for a further case that has no value or that no otherwise ends', () => {
     const when = columnOf('a_days');
-    const base = [link('When.then'), link('Then.when')];
-    expect(whenOf({ ...when, links: [...base, link('Then.otherwise')] })).toBeNull();
+    const base = [method('When.then'), method('Then.when')];
+    expect(whenOf({ ...when, methods: [...base, method('Then.otherwise')] })).toBeNull();
     expect(
-      whenOf({ ...when, links: [...base, link('ChainedWhen.then'), link('Expr.abs')] }),
+      whenOf({ ...when, methods: [...base, method('ChainedWhen.then'), method('Expr.abs')] }),
     ).toBeNull();
   });
 });
@@ -233,7 +245,12 @@ describe('a test of a condition', () => {
       arguments: [{ parameter: 'other', value: other }],
     };
 
-    expect(testOf(chain({ kind: 'call', call: col('owner') }, [comparison]), comparisons)).toEqual({
+    expect(
+      comparisonLineOf(
+        expressionFrom({ kind: 'call', call: col('owner') }, [comparison]),
+        comparisons,
+      ),
+    ).toEqual({
       column: 'owner',
       comparison,
       other,
@@ -243,7 +260,7 @@ describe('a test of a condition', () => {
   it('is still a test where the column is yet to be picked', () => {
     const comparison: CallView = { entry: 'Expr.le', arguments: [] };
 
-    expect(testOf(chain({ kind: 'hole' }, [comparison]), comparisons)).toEqual({
+    expect(comparisonLineOf(expressionFrom({ kind: 'hole' }, [comparison]), comparisons)).toEqual({
       column: null,
       comparison,
       other: undefined,
@@ -252,12 +269,15 @@ describe('a test of a condition', () => {
 
   it('is not a test when more than one method follows what the expression begins with or the method is not a comparison', () => {
     const eq: CallView = { entry: 'Expr.eq', arguments: [] };
-    const start: StartView = { kind: 'call', call: col('owner') };
+    const root: RootView = { kind: 'call', call: col('owner') };
 
-    expect(testOf(chain(start, [eq, eq]), comparisons)).toBeNull();
-    expect(testOf(chain(start, []), comparisons)).toBeNull();
+    expect(comparisonLineOf(expressionFrom(root, [eq, eq]), comparisons)).toBeNull();
+    expect(comparisonLineOf(expressionFrom(root, []), comparisons)).toBeNull();
     expect(
-      testOf(chain(start, [{ entry: 'Expr.cum_sum', arguments: [] }]), comparisons),
+      comparisonLineOf(
+        expressionFrom(root, [{ entry: 'Expr.cum_sum', arguments: [] }]),
+        comparisons,
+      ),
     ).toBeNull();
   });
 
@@ -268,12 +288,18 @@ describe('a test of a condition', () => {
     };
     const eq: CallView = { entry: 'Expr.eq', arguments: [] };
 
-    expect(testOf(chain({ kind: 'call', call: col('a') }, [odd]), comparisons)).toBeNull();
-    expect(testOf(chain({ kind: 'input', name: 'x' }, [eq]), comparisons)).toBeNull();
-    expect(testOf(chain({ kind: 'call', call: col('a', 'b') }, [eq]), comparisons)).toBeNull();
     expect(
-      testOf(
-        chain({ kind: 'call', call: lit({ kind: 'integer', shown: '1' }) }, [eq]),
+      comparisonLineOf(expressionFrom({ kind: 'call', call: col('a') }, [odd]), comparisons),
+    ).toBeNull();
+    expect(
+      comparisonLineOf(expressionFrom({ kind: 'input', name: 'x' }, [eq]), comparisons),
+    ).toBeNull();
+    expect(
+      comparisonLineOf(expressionFrom({ kind: 'call', call: col('a', 'b') }, [eq]), comparisons),
+    ).toBeNull();
+    expect(
+      comparisonLineOf(
+        expressionFrom({ kind: 'call', call: lit({ kind: 'integer', shown: '1' }) }, [eq]),
         comparisons,
       ),
     ).toBeNull();
@@ -297,7 +323,7 @@ describe('a way within another', () => {
 
   it('tells a key from a value of the same index, and an item from a method', () => {
     expect(pathKey([keySegment(0)])).not.toBe(pathKey([valueSegment(0)]));
-    expect(pathKey([itemSegment(0)])).not.toBe(pathKey([linkSegment(0)]));
+    expect(pathKey([itemSegment(0)])).not.toBe(pathKey([methodSegment(0)]));
     expect(isWithin([keySegment(0)], [valueSegment(0)])).toBe(false);
   });
 });
@@ -315,19 +341,19 @@ describe('the call a way reaches in a step', () => {
   it('is a method of an expression, or the call an expression begins with', () => {
     if (stepIndex === undefined) throw new Error('no step');
 
-    expect(callAt(stepIndex, [...column, linkSegment(0)])?.entry).toBe('Expr.cum_count');
-    expect(callAt(stepIndex, [...column, linkSegment(1)])?.entry).toBe('Expr.over');
-    expect(callAt(stepIndex, [...column, { kind: 'start' }])?.entry).toBe('polars.col');
+    expect(callAt(stepIndex, [...column, methodSegment(0)])?.entry).toBe('Expr.cum_count');
+    expect(callAt(stepIndex, [...column, methodSegment(1)])?.entry).toBe('Expr.over');
+    expect(callAt(stepIndex, [...column, { kind: 'root' }])?.entry).toBe('polars.col');
   });
 
   it('is a call inside an argument of a method', () => {
     if (stepIndex === undefined) throw new Error('no step');
     const inside: Path = [
       ...column,
-      linkSegment(1),
+      methodSegment(1),
       parameterSegment('partition_by'),
       itemSegment(0),
-      { kind: 'start' },
+      { kind: 'root' },
     ];
 
     expect(callAt(stepIndex, inside)?.entry).toBe('polars.col');
@@ -337,7 +363,7 @@ describe('the call a way reaches in a step', () => {
     if (stepIndex === undefined) throw new Error('no step');
 
     expect(callAt(stepIndex, [parameterSegment('nope')])).toBeNull();
-    expect(callAt(stepIndex, [...column, linkSegment(9)])).toBeNull();
+    expect(callAt(stepIndex, [...column, methodSegment(9)])).toBeNull();
     // The argument itself is not a call.
     expect(callAt(stepIndex, column)).toBeNull();
     expect(callAt(stepIndex, [parameterSegment('named_exprs'), itemSegment(0)])).toBeNull();
@@ -348,7 +374,7 @@ describe('a list a parameter that takes an expression holds itself', () => {
   it('is the one word of its values, as the indices of a gather are held', () => {
     expect(
       listedOf({
-        kind: 'many',
+        kind: 'list',
         items: [
           { kind: 'integer', shown: '0' },
           { kind: 'integer', shown: '2' },
@@ -360,6 +386,6 @@ describe('a list a parameter that takes an expression holds itself', () => {
   it('is `null` for an expression, a missing argument or a list of more than values', () => {
     expect(listedOf(undefined)).toBeNull();
     expect(listedOf({ kind: 'integer', shown: '1' })).toBeNull();
-    expect(listedOf({ kind: 'many', items: [{ kind: 'columns', names: ['a'] }] })).toBeNull();
+    expect(listedOf({ kind: 'list', items: [{ kind: 'columns', names: ['a'] }] })).toBeNull();
   });
 });

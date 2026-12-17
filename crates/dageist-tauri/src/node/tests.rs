@@ -119,22 +119,22 @@ pub(crate) fn steps_text() -> &'static str {
 /// step that is never run.
 fn refused_text() -> String {
     let column = |name: &str| {
-        json!({ "expression": { "start": {
+        json!({ "expression": { "root": {
             "entry": "polars.col",
             "arguments": { "name": { "columns": [name] } }
-        }, "then": [] } })
+        }, "methods": [] } })
     };
     json!({ "version": 1, "steps": [
         { "id": "sort", "call": { "entry": "LazyFrame.sort", "arguments": {
-            "by": { "many": [column("document_id")] }
+            "by": { "list": [column("document_id")] }
         } } },
         { "id": "total", "call": { "entry": "LazyFrame.with_columns", "arguments": {
             "named_exprs": { "pairs": [[
                 { "columns": ["total"] },
-                { "expression": { "start": {
+                { "expression": { "root": {
                     "entry": "polars.col",
                     "arguments": { "name": { "columns": ["document_id"] } }
-                }, "then": [{ "entry": "Expr.sum", "arguments": {} }] } }
+                }, "methods": [{ "entry": "Expr.sum", "arguments": {} }] } }
             ]] }
         } } },
         { "id": "after", "call": { "entry": "LazyFrame.with_columns", "arguments": {
@@ -150,23 +150,23 @@ fn refused_text() -> String {
 /// run.
 fn incomplete_text() -> String {
     let column = |name: &str| {
-        json!({ "expression": { "start": {
+        json!({ "expression": { "root": {
             "entry": "polars.col",
             "arguments": { "name": { "columns": [name] } }
-        }, "then": [] } })
+        }, "methods": [] } })
     };
     json!({ "version": 1, "steps": [
         { "id": "sort", "call": { "entry": "LazyFrame.sort", "arguments": {
-            "by": { "many": [column("document_id")] }
+            "by": { "list": [column("document_id")] }
         } } },
         { "id": "later", "call": { "entry": "LazyFrame.with_columns", "arguments": {
             "named_exprs": { "pairs": [[
                 { "columns": ["earlier"] },
-                { "expression": { "start": {
+                { "expression": { "root": {
                     "entry": "polars.col",
                     "arguments": { "name": { "columns": ["timestamp"] } }
-                }, "then": [{ "entry": "Expr.shift", "arguments": {
-                    "n": { "expression": { "start": { "hole": null }, "then": [] } }
+                }, "methods": [{ "entry": "Expr.shift", "arguments": {
+                    "n": { "expression": { "root": { "hole": null }, "methods": [] } }
                 } }] } }
             ]] }
         } } },
@@ -249,21 +249,21 @@ fn counted(received: usize, kept: usize, first: Value) -> Value {
 /// and adds a column of the same test.
 fn filter_text() -> String {
     let column = |name: &str| {
-        json!({ "expression": { "start": {
+        json!({ "expression": { "root": {
             "entry": "polars.col",
             "arguments": { "name": { "columns": [name] } }
-        }, "then": [] } })
+        }, "methods": [] } })
     };
-    let slow = json!({ "expression": { "start": {
+    let slow = json!({ "expression": { "root": {
         "entry": "polars.col",
         "arguments": { "name": { "columns": ["row_days"] } }
-    }, "then": [{ "entry": "Expr.gt", "arguments": { "other": { "expression": {
-        "start": { "entry": "polars.lit", "arguments": { "value": { "integer": 1 } } },
-        "then": []
+    }, "methods": [{ "entry": "Expr.gt", "arguments": { "other": { "expression": {
+        "root": { "entry": "polars.lit", "arguments": { "value": { "integer": 1 } } },
+        "methods": []
     } } } }] } });
     json!({ "version": 1, "steps": [
         { "id": "slow_only", "call": { "entry": "LazyFrame.filter", "arguments": {
-            "predicates": { "many": [slow.clone()] }
+            "predicates": { "list": [slow.clone()] }
         } } },
         { "id": "write", "call": { "entry": "LazyFrame.with_columns", "arguments": {
             "named_exprs": { "pairs": [
@@ -282,24 +282,24 @@ fn failing_text() -> String {
         { "id": "date", "call": { "entry": "LazyFrame.with_columns", "arguments": {
             "named_exprs": { "pairs": [[
                 { "columns": ["day"] },
-                { "expression": { "start": {
+                { "expression": { "root": {
                     "entry": "polars.col",
                     "arguments": { "name": { "columns": ["timestamp"] } }
-                }, "then": [{ "entry": "Expr.dt.offset_by", "arguments": {
-                    "by": { "expression": { "start": {
+                }, "methods": [{ "entry": "Expr.dt.offset_by", "arguments": {
+                    "by": { "expression": { "root": {
                         "entry": "polars.col",
                         "arguments": { "name": { "columns": ["document_id"] } }
-                    }, "then": [] } }
+                    }, "methods": [] } }
                 } }] } }
             ]] }
         } } },
         { "id": "after", "call": { "entry": "LazyFrame.with_columns", "arguments": {
             "named_exprs": { "pairs": [[
                 { "columns": ["days"] },
-                { "expression": { "start": {
+                { "expression": { "root": {
                     "entry": "polars.col",
                     "arguments": { "name": { "columns": ["row_days"] } }
-                }, "then": [] } }
+                }, "methods": [] } }
             ]] }
         } } }
     ] })
@@ -494,8 +494,8 @@ fn the_run_command_reports_the_dtype_after_each_method_and_where_the_expression_
                     { "kind": "value", "index": 0 }
                 ]
             },
-            "start": { "kind": "dtype", "dtype": "Datetime(us)" },
-            "links": [{ "kind": "dtype", "dtype": "Date" }]
+            "root": { "kind": "dtype", "dtype": "Datetime(us)" },
+            "methods": [{ "kind": "dtype", "dtype": "Date" }]
         }])
     );
 }
@@ -536,7 +536,7 @@ fn a_step_the_tables_record_polars_refusing_is_reported_at_its_method_and_the_ne
             "path": [
                 { "kind": "parameter", "name": "named_exprs" },
                 { "kind": "value", "index": 0 },
-                { "kind": "link", "index": 0 }
+                { "kind": "method", "index": 0 }
             ]
         })
     );
@@ -579,9 +579,9 @@ fn a_step_with_something_still_to_be_picked_is_incomplete_at_it_and_the_next_is_
                 "path": [
                     { "kind": "parameter", "name": "named_exprs" },
                     { "kind": "value", "index": 0 },
-                    { "kind": "link", "index": 0 },
+                    { "kind": "method", "index": 0 },
                     { "kind": "parameter", "name": "n" },
-                    { "kind": "start" }
+                    { "kind": "root" }
                 ]
             }
         })
@@ -615,10 +615,10 @@ fn a_step_with_something_still_to_be_picked_is_incomplete_at_it_and_the_next_is_
 fn the_walk_reports_the_fields_of_the_struct_each_position_follows() {
     let text = json!({ "version": 1, "steps": [
         { "id": "counts", "call": { "entry": "LazyFrame.select", "arguments": {
-            "exprs": { "many": [{ "expression": { "start": {
+            "exprs": { "list": [{ "expression": { "root": {
                 "entry": "polars.col",
                 "arguments": { "name": { "columns": ["document_id"] } }
-            }, "then": [{ "entry": "Expr.value_counts", "arguments": {} }] } }] }
+            }, "methods": [{ "entry": "Expr.value_counts", "arguments": {} }] } }] }
         } } }
     ] })
     .to_string();
@@ -704,25 +704,25 @@ fn cause_of(step: Value) -> Value {
 #[test]
 fn a_step_is_refused_for_what_is_not_connected_or_not_allowed_at_its_location() {
     let column = |name: &str| {
-        json!({ "expression": { "start": {
+        json!({ "expression": { "root": {
             "entry": "polars.col",
             "arguments": { "name": { "columns": [name] } }
-        }, "then": [] } })
+        }, "methods": [] } })
     };
     let join = json!({ "id": "join", "call": { "entry": "LazyFrame.join", "arguments": {
         "other": { "table": "nope" },
-        "left_on": { "many": [column("document_id")] },
-        "right_on": { "many": [column("document_id")] },
+        "left_on": { "list": [column("document_id")] },
+        "right_on": { "list": [column("document_id")] },
     } } });
     assert_eq!(
         cause_of(join),
         json!({ "kind": "unknownTable", "name": "nope" })
     );
-    let with = |start: Value| {
+    let with = |root: Value| {
         json!({ "id": "with", "call": { "entry": "LazyFrame.with_columns", "arguments": {
             "named_exprs": { "pairs": [[
                 { "columns": ["x"] },
-                { "expression": { "start": start, "then": [] } }
+                { "expression": { "root": root, "methods": [] } }
             ]] }
         } } })
     };
@@ -853,7 +853,7 @@ fn a_run_reports_the_arguments_of_each_step_that_are_at_their_default() {
                 "path": [
                     { "kind": "parameter", "name": "named_exprs" },
                     { "kind": "value", "index": 0 },
-                    { "kind": "link", "index": 0 },
+                    { "kind": "method", "index": 0 },
                     { "kind": "parameter", "name": "n" }
                 ]
             }])

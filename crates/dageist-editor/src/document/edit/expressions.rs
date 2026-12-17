@@ -12,26 +12,26 @@ use super::super::error::{CallPosition, Location, Segment};
 use super::super::model::{Document, admitted_entry, check_position, checked_expression};
 use super::error::{EditError, EditProblem, Thing, Wanted};
 use super::path::{Fault, Leaf};
-use super::starting::{link_call, start_calls, wrapping_calls};
+use super::starting::{method_call, root_calls, wrapping_calls};
 use super::steps::entry_named;
-use dageist_engine_contract::{Expression, Start, Value};
+use dageist_engine_contract::{Expression, Root, Value};
 
 impl Document {
     /// The document with the expression at `expression` made again from
-    /// `start`, with the methods it had.
+    /// `root`, with the methods it had.
     ///
     /// Picking a column, an input or a hole to begin with is this edit. To
-    /// begin with a function, see [`start_with`](Self::start_with), which
+    /// begin with a function, see [`set_root_function`](Self::set_root_function), which
     /// also makes the methods of a `pl.when` expression.
     ///
     /// # Errors
     ///
     /// When the `Location` names no expression, or the model refuses the result:
-    /// `start` is a call that cannot stand there, or the methods that stay
+    /// `root` is a call that cannot stand there, or the methods that stay
     /// do not follow it, as those of a `pl.when` expression follow only `when`.
-    pub fn set_start(&self, expression: &Location, start: Start) -> Result<Self, EditError> {
+    pub fn set_root(&self, expression: &Location, root: Root) -> Result<Self, EditError> {
         self.with_expression(expression, expression.path().len(), &|held| {
-            checked_expression(start.clone(), held.links().to_vec()).map_err(Fault::refused)
+            checked_expression(root.clone(), held.methods().to_vec()).map_err(Fault::refused)
         })
     }
 
@@ -40,7 +40,7 @@ impl Document {
     ///
     /// The function is added as the catalogue says: each argument it must be
     /// given that is an expression is a hole, and `polars.when` is also added
-    /// with a test, as [`insert_test`](Self::insert_test) makes one, and is
+    /// with a test, as [`insert_predicate`](Self::insert_predicate) makes one, and is
     /// followed by a `then` and an `otherwise` that are still to be picked.
     /// The methods of a `pl.when` expression the expression had are not kept,
     /// for they follow only the `when` they were made for.
@@ -50,24 +50,24 @@ impl Document {
     /// When the `Location` names no expression, `entry` is not in the catalogue or
     /// is not a function that begins an expression, or the model refuses the
     /// result.
-    pub fn start_with(&self, expression: &Location, entry: &str) -> Result<Self, EditError> {
+    pub fn set_root_function(&self, expression: &Location, entry: &str) -> Result<Self, EditError> {
         let entry = entry_named(entry, expression)?;
-        check_position(CallPosition::Start, entry).map_err(|cause| {
+        check_position(CallPosition::Root, entry).map_err(|cause| {
             EditError::new(
-                expression.clone().then(Segment::Start),
+                expression.clone().then(Segment::Root),
                 EditProblem::Refused(cause),
             )
         })?;
-        let (start, links) = start_calls(entry).map_err(|fault| fault.at(expression))?;
+        let (root, methods) = root_calls(entry).map_err(|fault| fault.at(expression))?;
         self.with_expression(expression, expression.path().len(), &|held| {
-            let mut all = links.clone();
+            let mut all = methods.clone();
             all.extend(
-                held.links()
+                held.methods()
                     .iter()
-                    .filter(|link| matches!(admitted_entry(link).kind(), EntryKind::Expression))
+                    .filter(|method| matches!(admitted_entry(method).kind(), EntryKind::Expression))
                     .cloned(),
             );
-            checked_expression(Start::Call(start.clone()), all).map_err(Fault::refused)
+            checked_expression(Root::Call(root.clone()), all).map_err(Fault::refused)
         })
     }
 
@@ -80,7 +80,7 @@ impl Document {
     /// takes of an expression, as [`allowed::wrapped_parameter`](crate::allowed::wrapped_parameter)
     /// says: the one item of its list of values, or its first argument, such as the `year` of
     /// `polars.date`. The other expressions the function must be given are added as holes, as
-    /// [`start_with`](Self::start_with) makes them, and `polars.when` also gets the `then` and
+    /// [`set_root_function`](Self::set_root_function) makes them, and `polars.when` also gets the `then` and
     /// `otherwise` it needs, which come before the methods that were kept. What dtype the
     /// function can take there is for the report to say; see
     /// [`allowed::wrap`](crate::allowed::wrap).
@@ -89,35 +89,36 @@ impl Document {
     ///
     /// When the `Location` names no method or first call of an expression, `entry` is not in the
     /// catalogue or is not a function that begins an expression, the function takes no expression
-    /// to wrap the expression in ([`EditProblem::TakesNoChain`]), or the model refuses the result:
+    /// to wrap the expression in ([`EditProblem::TakesNoExpression`]), or the model refuses the result:
     /// the expression up to `location` is not a whole expression, as a condition truncated before its
     /// `otherwise` is not.
-    pub fn wrap_chain(&self, location: &Location, entry: &str) -> Result<Self, EditError> {
+    pub fn wrap_expression(&self, location: &Location, entry: &str) -> Result<Self, EditError> {
         let (expression, through) = wrapped_through(location)?;
         let entry = entry_named(entry, location)?;
-        check_position(CallPosition::Start, entry).map_err(|cause| {
+        check_position(CallPosition::Root, entry).map_err(|cause| {
             EditError::new(
-                expression.clone().then(Segment::Start),
+                expression.clone().then(Segment::Root),
                 EditProblem::Refused(cause),
             )
         })?;
         let kept = through.map_or(0, |at| at + 1);
         self.with_expression(location, expression.path().len(), &|held| {
-            if kept > held.links().len() {
+            if kept > held.methods().len() {
                 return Err(Fault::beyond(1, EditProblem::Nothing));
             }
-            let chain = checked_expression(held.start().clone(), held.links()[..kept].to_vec())
-                .map_err(Fault::refused)?;
-            let Some((start, mut links)) = wrapping_calls(entry, chain)? else {
+            let expression =
+                checked_expression(held.root().clone(), held.methods()[..kept].to_vec())
+                    .map_err(Fault::refused)?;
+            let Some((root, mut methods)) = wrapping_calls(entry, expression)? else {
                 return Err(Fault::beyond(
                     1,
-                    EditProblem::TakesNoChain {
+                    EditProblem::TakesNoExpression {
                         entry: entry.id().as_str(),
                     },
                 ));
             };
-            links.extend(held.links()[kept..].iter().cloned());
-            checked_expression(Start::Call(start), links).map_err(Fault::refused)
+            methods.extend(held.methods()[kept..].iter().cloned());
+            checked_expression(Root::Call(root), methods).map_err(Fault::refused)
         })
     }
 
@@ -141,7 +142,7 @@ impl Document {
     /// be a method, or a method of a `pl.when` expression would stand out of
     /// order. An engine failure while checking the default also prevents the
     /// edit.
-    pub fn insert_link(
+    pub fn insert_method(
         &self,
         expression: &Location,
         at: usize,
@@ -150,22 +151,22 @@ impl Document {
         questions: QuestionContext<'_>,
     ) -> Result<Self, EditError> {
         let entry = entry_named(entry, expression)?;
-        let call = link_call(entry, insertion_point, None, questions)
+        let call = method_call(entry, insertion_point, None, questions)
             .map_err(|fault| fault.at(expression))?;
         self.with_expression(expression, expression.path().len(), &|held| {
-            let mut links = held.links().to_vec();
-            if at > links.len() {
+            let mut methods = held.methods().to_vec();
+            if at > methods.len() {
                 return Err(Fault::here(EditProblem::OutOfRange {
                     index: at,
-                    len: links.len(),
+                    len: methods.len(),
                 }));
             }
-            links.insert(at, call.clone());
-            checked_expression(held.start().clone(), links).map_err(Fault::refused)
+            methods.insert(at, call.clone());
+            checked_expression(held.root().clone(), methods).map_err(Fault::refused)
         })
     }
 
-    /// The document with the method at `link` made a call of the method `entry`
+    /// The document with the method at `method` made a call of the method `entry`
     /// instead, in the same position of the expression.
     ///
     /// What the method had is kept where the new method takes it: the argument
@@ -174,56 +175,56 @@ impl Document {
     /// the new method of the same name, `Kind` and shape; and what the new method
     /// must be given besides is set as for a method added there. Whether the
     /// new method accepts what it is given is for the report to say.
-    /// `insertion_point` is as for [`insert_link`](Self::insert_link).
+    /// `insertion_point` is as for [`insert_method`](Self::insert_method).
     ///
     /// # Errors
     ///
     /// When the `Location` names no method, `entry` is not in the catalogue, or the
     /// model refuses the result. An engine failure while checking the default
     /// also prevents the edit.
-    pub fn swap_link(
+    pub fn swap_method(
         &self,
-        link: &Location,
+        method: &Location,
         entry: &str,
         insertion_point: Option<&InsertionPoint>,
         questions: QuestionContext<'_>,
     ) -> Result<Self, EditError> {
-        let (expression, at) = link_of(link)?;
-        let entry = entry_named(entry, link)?;
-        self.with_expression(link, expression.path().len(), &|held| {
+        let (expression, at) = method_of(method)?;
+        let entry = entry_named(entry, method)?;
+        self.with_expression(method, expression.path().len(), &|held| {
             let old = held
-                .links()
+                .methods()
                 .get(at)
                 .ok_or_else(|| Fault::beyond(1, EditProblem::Nothing))?;
-            let made = link_call(entry, insertion_point, Some(old), questions)
+            let made = method_call(entry, insertion_point, Some(old), questions)
                 .map_err(|fault| fault.shifted(1))?;
-            let mut links = held.links().to_vec();
-            if let Some(slot) = links.get_mut(at) {
+            let mut methods = held.methods().to_vec();
+            if let Some(slot) = methods.get_mut(at) {
                 *slot = made;
             }
-            checked_expression(held.start().clone(), links).map_err(Fault::refused)
+            checked_expression(held.root().clone(), methods).map_err(Fault::refused)
         })
     }
 
-    /// The document without the method at `link`.
+    /// The document without the method at `method`.
     ///
     /// # Errors
     ///
     /// When the `Location` names no method, or the model refuses what is left: a
     /// `pl.when` expression that is left without a method it needs.
-    pub fn remove_link(&self, link: &Location) -> Result<Self, EditError> {
-        let (expression, at) = link_of(link)?;
-        self.with_expression(link, expression.path().len(), &|held| {
-            if at >= held.links().len() {
+    pub fn remove_method(&self, method: &Location) -> Result<Self, EditError> {
+        let (expression, at) = method_of(method)?;
+        self.with_expression(method, expression.path().len(), &|held| {
+            if at >= held.methods().len() {
                 return Err(Fault::beyond(1, EditProblem::Nothing));
             }
-            let mut links = held.links().to_vec();
-            links.remove(at);
-            checked_expression(held.start().clone(), links).map_err(Fault::refused)
+            let mut methods = held.methods().to_vec();
+            methods.remove(at);
+            checked_expression(held.root().clone(), methods).map_err(Fault::refused)
         })
     }
 
-    /// The document with the method at `link` moved to the position `to` among
+    /// The document with the method at `method` moved to the position `to` among
     /// the methods of its expression, and the methods between moved over by one.
     ///
     /// # Errors
@@ -231,20 +232,20 @@ impl Document {
     /// When the `Location` names no method, `to` is not the position of a method,
     /// or the model refuses the result: a method of a `pl.when` expression
     /// would stand out of order.
-    pub fn move_link(&self, link: &Location, to: usize) -> Result<Self, EditError> {
-        let (expression, at) = link_of(link)?;
-        self.with_expression(link, expression.path().len(), &|held| {
-            let len = held.links().len();
+    pub fn move_method(&self, method: &Location, to: usize) -> Result<Self, EditError> {
+        let (expression, at) = method_of(method)?;
+        self.with_expression(method, expression.path().len(), &|held| {
+            let len = held.methods().len();
             if at >= len {
                 return Err(Fault::beyond(1, EditProblem::Nothing));
             }
             if to >= len {
                 return Err(Fault::here(EditProblem::OutOfRange { index: to, len }));
             }
-            let mut links = held.links().to_vec();
-            let moved = links.remove(at);
-            links.insert(to, moved);
-            checked_expression(held.start().clone(), links).map_err(Fault::refused)
+            let mut methods = held.methods().to_vec();
+            let moved = methods.remove(at);
+            methods.insert(to, moved);
+            checked_expression(held.root().clone(), methods).map_err(Fault::refused)
         })
     }
 
@@ -273,7 +274,7 @@ impl Document {
 /// The `Location` of the expression whose first call or method `location` is, and the index of the
 /// method, which is `None` for the first call.
 fn wrapped_through(location: &Location) -> Result<(Location, Option<usize>), EditError> {
-    if let Some((Segment::Start, before)) = location.path().split_last() {
+    if let Some((Segment::Root, before)) = location.path().split_last() {
         let mut expression = Location::of_step(
             location.step_index().unwrap_or_default(),
             location.step_id().cloned(),
@@ -283,30 +284,30 @@ fn wrapped_through(location: &Location) -> Result<(Location, Option<usize>), Edi
         }
         return Ok((expression, None));
     }
-    let (expression, at) = link_of(location)?;
+    let (expression, at) = method_of(location)?;
     Ok((expression, Some(at)))
 }
 
 /// The `Location` of the expression a method is of, and the index of the method.
-fn link_of(link: &Location) -> Result<(Location, usize), EditError> {
+fn method_of(method: &Location) -> Result<(Location, usize), EditError> {
     let wrong = |found| {
         EditError::new(
-            link.clone(),
+            method.clone(),
             EditProblem::WrongLocation {
-                needs: Wanted::Link,
+                needs: Wanted::Method,
                 found,
             },
         )
     };
-    let Some((last, before)) = link.path().split_last() else {
+    let Some((last, before)) = method.path().split_last() else {
         return Err(wrong(Thing::Step));
     };
-    let Segment::Link(at) = last else {
+    let Segment::Method(at) = last else {
         return Err(wrong(Thing::of_segment(last)));
     };
     let mut expression = Location::of_step(
-        link.step_index().unwrap_or_default(),
-        link.step_id().cloned(),
+        method.step_index().unwrap_or_default(),
+        method.step_id().cloned(),
     );
     for segment in before {
         expression = expression.then(segment.clone());
@@ -333,7 +334,7 @@ mod tests {
             entry("LazyFrame.select").expect("select"),
             [(
                 "exprs",
-                Value::Many(vec![Value::Expression(
+                Value::List(vec![Value::Expression(
                     field_expression("a").expect("a column expression"),
                 )]),
             )],
@@ -359,7 +360,7 @@ mod tests {
         let questions = QuestionContext::new(&engine, &request);
 
         let error = document
-            .insert_link(
+            .insert_method(
                 &expression,
                 0,
                 "Expr.shift",
@@ -373,7 +374,7 @@ mod tests {
         ));
 
         let existing = document
-            .insert_link(
+            .insert_method(
                 &expression,
                 0,
                 "Expr.abs",
@@ -382,8 +383,8 @@ mod tests {
             )
             .expect("abs takes no default argument");
         let error = existing
-            .swap_link(
-                &expression.clone().then(Segment::Link(0)),
+            .swap_method(
+                &expression.clone().then(Segment::Method(0)),
                 "Expr.shift",
                 Some(&insertion_point),
                 questions,
@@ -396,7 +397,7 @@ mod tests {
 
         assert!(
             document
-                .insert_link(&expression, 0, "Expr.shift", None, questions)
+                .insert_method(&expression, 0, "Expr.shift", None, questions)
                 .is_ok()
         );
     }

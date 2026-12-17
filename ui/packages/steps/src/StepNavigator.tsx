@@ -14,7 +14,7 @@ import { useMemo } from 'react';
 import { cx } from '@dageist/design';
 import type { DocumentStepView } from '@dageist/host';
 
-import { dragSettingsFor, pointerOnly } from './Chain';
+import { dragSettingsFor, pointerOnly } from './Expression';
 import { useCatalogue } from './EngineProvider';
 import type { PreparedStep } from './model/report';
 import { stepColour, stepHead } from './verbs';

@@ -14,7 +14,7 @@ use dageist_engine_contract::{Inputs, ListOrigin, RefusalSource, RunCause, StepR
 use dageist_fuzz::grid::{Grid, Judged, Kind as GridKind, Outcome};
 use dageist_polars_fuzz::ask::{Connected, collect, collect_on};
 use dageist_polars_fuzz::contexts;
-use dageist_polars_fuzz::doc::{call, chain, integer_literal};
+use dageist_polars_fuzz::doc::{call, expression_from, integer_literal};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth};
 use dageist_polars_fuzz::panics;
 use dageist_polars_fuzz::parity::{self, Difference};
@@ -60,7 +60,7 @@ impl Made {
             is_string,
         } = self;
         let json = if is_string {
-            with_link(json, call("Expr.str.len_chars", json!({})))
+            with_method(json, call("Expr.str.len_chars", json!({})))
         } else {
             json
         };
@@ -79,20 +79,20 @@ impl Made {
     }
 }
 
-/// The expression `expression` followed by the call `link`.
-fn with_link(expression: Value, link: Value) -> Value {
-    let mut links = expression["expression"]["then"]
+/// The expression `expression` followed by the call `method`.
+fn with_method(expression: Value, method: Value) -> Value {
+    let mut methods = expression["expression"]["methods"]
         .as_array()
         .cloned()
         .unwrap_or_default();
-    links.push(link);
-    chain(expression["expression"]["start"].clone(), links)
+    methods.push(method);
+    expression_from(expression["expression"]["root"].clone(), methods)
 }
 
 /// The expression `expression` made a predicate, by comparing it with 0: Boolean, as a filter, a
 /// having and a condition's predicate read one.
 fn predicate_of(expression: Value) -> Value {
-    with_link(
+    with_method(
         expression,
         call("Expr.gt", json!({ "other": integer_literal(0) })),
     )

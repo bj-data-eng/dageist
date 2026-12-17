@@ -24,7 +24,7 @@ use dageist_editor::allowed;
 use dageist_editor::document::{Step, WalkedExpression};
 use dageist_engine_contract::polars::{DurationUse, PatternError, TemporalDtype};
 use dageist_engine_contract::{BuildError, EngineError};
-use dageist_engine_contract::{Call, Expression, Location, Segment, Start, Value};
+use dageist_engine_contract::{Call, Expression, Location, Root, Segment, Value};
 use dageist_polars::catalog::{
     Argument, Arguments, Build, Conditional, any_datetime, builder, check_duration, counted_key,
 };
@@ -119,15 +119,15 @@ impl Said {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Traced {
     pub location: Location,
-    pub start: Said,
-    pub links: Vec<Said>,
+    pub root: Said,
+    pub methods: Vec<Said>,
     /// The names of the columns the expression gives after what begins it (its first call or a
     /// connected input), as Polars resolves its schema: `None` where it is asked in the groups of a
     /// group by, where a name that the keys hold is not the expression's, or from `element()`,
     /// which gives no schema of its own.
-    pub start_names: Option<Vec<String>>,
-    /// The same after each method, in the order of `links`.
-    pub link_names: Vec<Option<Vec<String>>>,
+    pub root_output_names: Option<Vec<String>>,
+    /// The same after each method, in the order of `methods`.
+    pub method_output_names: Vec<Option<Vec<String>>>,
 }
 
 /// Where Polars refused the step, and its words, the first line of them.
@@ -201,16 +201,18 @@ pub fn expression_at<'a>(step: &'a Step, location: &Location) -> Option<&'a Expr
     for (at, segment) in location.path().iter().enumerate() {
         node = match (node, segment) {
             (Node::Call(call), Segment::Parameter(name)) => enter(call.argument(name)?),
-            (Node::Call(_), Segment::Link(link)) if at == 0 => Node::Call(step.links().get(*link)?),
-            (Node::Value(Value::Many(items)), Segment::Item(item)) => enter(items.get(*item)?),
+            (Node::Call(_), Segment::Method(method)) if at == 0 => {
+                Node::Call(step.methods().get(*method)?)
+            }
+            (Node::Value(Value::List(items)), Segment::Item(item)) => enter(items.get(*item)?),
             (Node::Value(Value::Pairs(pairs)), Segment::Key(item)) => enter(&pairs.get(*item)?.0),
             (Node::Value(Value::Pairs(pairs)), Segment::Value(item)) => enter(&pairs.get(*item)?.1),
-            (Node::Expression(expression), Segment::Start) => match expression.start() {
-                Start::Call(call) => Node::Call(call),
-                Start::Input(_) | Start::Hole => return None,
+            (Node::Expression(expression), Segment::Root) => match expression.root() {
+                Root::Call(call) => Node::Call(call),
+                Root::Input(_) | Root::Hole => return None,
             },
-            (Node::Expression(expression), Segment::Link(link)) => {
-                Node::Call(expression.links().get(*link)?)
+            (Node::Expression(expression), Segment::Method(method)) => {
+                Node::Call(expression.methods().get(*method)?)
             }
             _ => return None,
         };
@@ -223,8 +225,8 @@ pub fn expression_at<'a>(step: &'a Step, location: &Location) -> Option<&'a Expr
 
 /// Whether `expression` begins with a numeric literal without an explicit dtype: an integer or a
 /// float literal that is given no dtype.
-pub fn starts_from_an_open_number(expression: &Expression) -> bool {
-    matches!(expression.start(), Start::Call(call)
+pub fn root_is_an_open_number(expression: &Expression) -> bool {
+    matches!(expression.root(), Root::Call(call)
         if call.entry_id() == "polars.lit"
             && call.argument("dtype").is_none()
             && matches!(call.argument("value"), Some(Value::Integer(_) | Value::Float(_))))
@@ -241,16 +243,16 @@ pub fn starts_from_an_open_number(expression: &Expression) -> bool {
 /// of such an expression is held to what the walk says the call gives itself, where that differs
 /// from `followed`; anything else that begins an expression is held to `followed`, for what a
 /// function says it gives is not what its arguments make of it.
-pub fn class_at_start(
+pub fn class_at_root(
     step: &Step,
     expression: &WalkedExpression,
     followed: Option<Representative>,
 ) -> Option<Representative> {
-    let opens = expression_at(step, expression.location()).is_some_and(starts_from_an_open_number);
+    let opens = expression_at(step, expression.location()).is_some_and(root_is_an_open_number);
     let given = expression
         .calls()
         .first()
-        .and_then(|start| start.verdict())
+        .and_then(|root| root.verdict())
         .and_then(|verdict| verdict.allowance())
         .and_then(|allowance| allowance.result())
         .and_then(|result| result.class())
@@ -284,7 +286,7 @@ pub fn claimed_class(
 /// The class the walk says `expression`, the expression of `step` at its location, has after what
 /// begins it (its first call or a connected input) and after each of its methods, as Polars is held
 /// to it: in an aggregate and a predicate of a group by, what is many values is a list of them for
-/// each group, and what begins it is held to what [`class_at_start`] says there as elsewhere, for a
+/// each group, and what begins it is held to what [`class_at_root`] says there as elsewhere, for a
 /// numeric literal without an explicit dtype is one value, of which no group makes a list.
 #[must_use]
 pub fn claimed_classes(
@@ -302,14 +304,14 @@ pub fn claimed_classes(
         .first()
         .copied()
         .and_then(|insertion_point| claimed_class(insertion_point, by_group));
-    let start = class_at_start(step, expression, followed);
-    let links = insertion_points
+    let root = class_at_root(step, expression, followed);
+    let methods = insertion_points
         .iter()
         .skip(1)
         .copied()
         .map(|insertion_point| claimed_class(insertion_point, by_group))
         .collect();
-    (start, links)
+    (root, methods)
 }
 
 /// The refusal of a step that holds a sample with replacement of more than the grids and the
@@ -532,13 +534,13 @@ impl<'a> Asking<'a> {
     /// expression Polars refused on its own if there is one, and at the step otherwise.
     fn polars_refusal(&self, error: &PolarsError) -> Refused {
         for trace in &self.traces {
-            let refused = std::iter::once((Segment::Start, &trace.start))
+            let refused = std::iter::once((Segment::Root, &trace.root))
                 .chain(
                     trace
-                        .links
+                        .methods
                         .iter()
                         .enumerate()
-                        .map(|(at, link)| (Segment::Link(at), link)),
+                        .map(|(at, method)| (Segment::Method(at), method)),
                 )
                 .find_map(|(segment, said)| match said {
                     Said::Refused(reason) => Some((segment, reason.clone())),
@@ -592,10 +594,10 @@ impl<'a> Asking<'a> {
                 }
                 self.grouping = Some(keys);
                 let mut group = self.built(build(input, &arguments))?;
-                for (at, link) in step.links().iter().enumerate() {
-                    self.path.push(Segment::Link(at));
-                    let arguments = self.arguments(link)?;
-                    let entry = entry_of(link);
+                for (at, method) in step.methods().iter().enumerate() {
+                    self.path.push(Segment::Method(at));
+                    let arguments = self.arguments(method)?;
+                    let entry = entry_of(method);
                     match (entry.kind(), builder(&entry.id())) {
                         (EntryKind::GroupedStep, Some(Build::GroupedStep(build))) => {
                             group = self.built(build(group, &arguments))?
@@ -714,7 +716,7 @@ impl<'a> Asking<'a> {
                 }
                 Argument::Pairs(built)
             }
-            Value::Many(items) => {
+            Value::List(items) => {
                 let mut built = Vec::with_capacity(items.len());
                 for (at, item) in items.iter().enumerate() {
                     self.path.push(Segment::Item(at));
@@ -731,12 +733,12 @@ impl<'a> Asking<'a> {
     fn expression(&mut self, expression: &Expression) -> Result<Expr, Stop> {
         let location = self.here();
         let from_element = matches!(
-            expression.start(),
-            Start::Call(call) if call.entry_id() == "polars.element"
+            expression.root(),
+            Root::Call(call) if call.entry_id() == "polars.element"
         );
-        self.path.push(Segment::Start);
-        let mut state = match expression.start() {
-            Start::Call(call) => {
+        self.path.push(Segment::Root);
+        let mut state = match expression.root() {
+            Root::Call(call) => {
                 self.allowed_in_context(call)?;
                 let arguments = self.arguments(call)?;
                 let entry = entry_of(call);
@@ -750,24 +752,24 @@ impl<'a> Asking<'a> {
                     _ => return self.refused("a call that cannot stand here"),
                 }
             }
-            Start::Input(name) => match (self.tables.literals)(name) {
+            Root::Input(name) => match (self.tables.literals)(name) {
                 Some(literal) => Built::Expr(literal),
                 None => {
                     return self.refused(format!("there is no connected value or list {name:?}"));
                 }
             },
-            Start::Hole => return Err(Stop::CannotAsk),
+            Root::Hole => return Err(Stop::CannotAsk),
         };
         self.path.pop();
-        let start = self.traced(&state, from_element);
-        let start_names = self.names_of(&state, from_element);
-        let mut links = Vec::with_capacity(expression.links().len());
-        let mut link_names = Vec::with_capacity(expression.links().len());
-        for (at, link) in expression.links().iter().enumerate() {
-            self.path.push(Segment::Link(at));
+        let root = self.traced(&state, from_element);
+        let root_output_names = self.names_of(&state, from_element);
+        let mut methods = Vec::with_capacity(expression.methods().len());
+        let mut method_output_names = Vec::with_capacity(expression.methods().len());
+        for (at, method) in expression.methods().iter().enumerate() {
+            self.path.push(Segment::Method(at));
             // A duration literal is a duration string where the call takes it so, and is asked of
             // Polars for the `Datetime` or `Date` it is applied to.
-            let durations = durations_of(link);
+            let durations = durations_of(method);
             if durations.iter().any(|(.., using)| !using.follows_a_key()) {
                 let temporal = match self.resolve(&state, from_element) {
                     Some(Said::Dtype(dtype @ (DataType::Datetime(..) | DataType::Date), ..)) => {
@@ -787,7 +789,7 @@ impl<'a> Asking<'a> {
                     }
                 }
             }
-            let arguments = self.arguments(link)?;
+            let arguments = self.arguments(method)?;
             // The length of a window follows the key it is given, which constrains it only where
             // the key is an integer, a `Date` or a `Datetime`.
             for &(parameter, text, using) in &durations {
@@ -823,7 +825,7 @@ impl<'a> Asking<'a> {
                     }));
                 }
             }
-            let entry = entry_of(link);
+            let entry = entry_of(method);
             state = match (entry.kind(), builder(&entry.id()), state) {
                 (EntryKind::Expression, Some(Build::Expression(build)), Built::Expr(receiver)) => {
                     Built::Expr(self.built(build(receiver, &arguments))?)
@@ -849,16 +851,16 @@ impl<'a> Asking<'a> {
                 _ => return self.refused("a call that cannot stand here"),
             };
             self.path.pop();
-            links.push(self.traced(&state, from_element));
-            link_names.push(self.names_of(&state, from_element));
+            methods.push(self.traced(&state, from_element));
+            method_output_names.push(self.names_of(&state, from_element));
         }
-        if let (Some(start), true) = (start, self.probe.is_some()) {
+        if let (Some(root), true) = (root, self.probe.is_some()) {
             self.traces.push(Traced {
                 location,
-                start,
-                links: links.into_iter().flatten().collect(),
-                start_names,
-                link_names,
+                root,
+                methods: methods.into_iter().flatten().collect(),
+                root_output_names,
+                method_output_names,
             });
         }
         match state {
@@ -990,10 +992,10 @@ fn probe_of(table: LazyFrame) -> Option<LazyFrame> {
 /// The string `expression` holds when it is a string literal alone: a literal with no dtype and no
 /// methods after it.
 fn string_literal(expression: &Expression) -> Option<&String> {
-    if !expression.links().is_empty() {
+    if !expression.methods().is_empty() {
         return None;
     }
-    let Start::Call(call) = expression.start() else {
+    let Root::Call(call) = expression.root() else {
         return None;
     };
     if call.entry_id() != "polars.lit" || call.arguments().len() != 1 {

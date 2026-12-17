@@ -14,13 +14,7 @@ import type { Catalogue } from './model/catalogue';
 import { methodNameOf } from './model/catalogue';
 import type { Frame } from './model/frame';
 import type { PreparedFamily, PreparedOffer, PreparedReading } from './model/offers';
-import {
-  candidateKey,
-  methodFamilies,
-  refusalWords,
-  startOffers,
-  wrapOffers,
-} from './model/offers';
+import { candidateKey, methodFamilies, refusalWords, rootOffers, wrapOffers } from './model/offers';
 import type { Group, GroupOfWord, ListedWord } from './model/words';
 import { listsOf } from './model/words';
 
@@ -236,7 +230,7 @@ export function fieldGroup(rows: CandidateRows): OfferGroup {
     'Columns',
     fieldOffers(rows.frame, rows.typed, {
       ...anyField(rows.onField),
-      reasonFor: (dtype) => verdictOn(rows.fits.listed, { kind: 'field', dtype }).reason,
+      reasonFor: (dtype) => verdictOn(rows.fits.listed, { kind: 'column', dtype }).reason,
     }),
   );
 }
@@ -268,7 +262,7 @@ export function methodGroups(
  * the position it was asked about, or the one row that says why there are none
  * yet. `onPick` is given the identifier of the function that was picked.
  */
-export function startFunctions(
+export function rootFunctions(
   catalogue: Catalogue,
   asked: Asked<OffersView>,
   known: boolean,
@@ -278,7 +272,7 @@ export function startFunctions(
   const unanswered = unlessAnswered(asked, known);
   if (unanswered !== null) return [unanswered];
   if (asked.state !== 'ready') return [];
-  const rows = startOffers(catalogue, asked.answer)
+  const rows = rootOffers(catalogue, asked.answer)
     .filter((offered) => matches(typed, offered.name, offered.hint))
     .map((offered) =>
       offer(

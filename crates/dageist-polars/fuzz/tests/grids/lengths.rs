@@ -63,7 +63,7 @@
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
 use dageist_polars_fuzz::axes;
 use dageist_polars_fuzz::contexts;
-use dageist_polars_fuzz::doc::{self, call, chain, column, many, then};
+use dageist_polars_fuzz::doc::{self, call, column, expression_from, many, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals::{self, Written};
 use dageist_polars_fuzz::world::{Column, World};
@@ -161,8 +161,8 @@ fn operand_expression(
 ) -> Result<Value, String> {
     match operand {
         Operand::Column(column, form) => {
-            let (start, links) = given(column, *form, expression_context, "as an expression")?;
-            Ok(chain(start, links))
+            let (root, methods) = given(column, *form, expression_context, "as an expression")?;
+            Ok(expression_from(root, methods))
         }
         Operand::Literal(written, word) => Ok(written.expression(word.as_deref())),
     }
@@ -601,13 +601,13 @@ fn counts_grid() -> Verdicts<Outcome> {
             ),
             |point, which| point.which = Some(*which),
         )
-        .axis(counts("receiver"), |point, (operand, links)| {
+        .axis(counts("receiver"), |point, (operand, methods)| {
             point.receiver = Some(operand.clone());
-            point.receiver_after = links.clone();
+            point.receiver_after = methods.clone();
         })
-        .axis(counts("operand"), |point, (operand, links)| {
+        .axis(counts("operand"), |point, (operand, methods)| {
             point.other = Some(operand.clone());
-            point.other_after = links.clone();
+            point.other_after = methods.clone();
         })
         .axis(steps(), |point, (beside, with_columns)| {
             point.beside = *beside;
@@ -630,9 +630,9 @@ fn receiver_counts_grid() -> Verdicts<Outcome> {
         .axis(every_method("function"), |point, which| {
             point.which = Some(*which);
         })
-        .axis(counts("receiver"), |point, (operand, links)| {
+        .axis(counts("receiver"), |point, (operand, methods)| {
             point.receiver = Some(operand.clone());
-            point.receiver_after = links.clone();
+            point.receiver_after = methods.clone();
         })
         .axis(steps(), |point, (beside, with_columns)| {
             point.beside = *beside;

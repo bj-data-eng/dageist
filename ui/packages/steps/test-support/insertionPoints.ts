@@ -28,7 +28,7 @@ import {
   OTHERWISES,
   THEN,
 } from '../src/model/doc';
-import { START } from '../src/model/insertionPoint';
+import { AT_ROOT } from '../src/model/insertionPoint';
 import type { Actions, Group, ListedWord, ValueDrawing } from '../src/model/words';
 import { actionsOf, listsOf } from '../src/model/words';
 
@@ -160,7 +160,7 @@ function wordsOf(
   }
   return [
     { word: 'value', fromPath: true },
-    { word: 'chainStart' },
+    { word: 'root' },
     ...(argumentHolds(catalogue, context) ? [{ word: 'argument' } as const] : []),
   ];
 }
@@ -225,7 +225,7 @@ export function canPick(
       return (
         insertionPoint.after.kind === 'condition' &&
         via !== undefined &&
-        canPick(catalogue, via, { context: insertionPoint.context, after: START })
+        canPick(catalogue, via, { context: insertionPoint.context, after: AT_ROOT })
       );
     }
     case 'none':
@@ -243,10 +243,10 @@ export function canPick(
  */
 export function actionsOfSlot(drawing: ValueDrawing, removable = true): Actions {
   switch (drawing.drawn) {
-    case 'chain':
-      return actionsOf('chainStart');
-    case 'start':
-      return actionsOf('startWord', removable);
+    case 'expression':
+      return actionsOf('root');
+    case 'root':
+      return actionsOf('rootWord', removable);
     case 'word':
       return actionsOf('word', removable);
     default:

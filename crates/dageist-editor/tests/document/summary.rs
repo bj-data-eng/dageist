@@ -9,7 +9,8 @@ use dageist_test_support::corpus::timing_steps;
 use serde_json::{Value, json};
 
 use crate::support::{
-    call, chain, document, field, field_then, integer_literal, many, named, step, string_literal,
+    call, col_then, document, expression_from, field, integer_literal, many, named, step,
+    string_literal,
 };
 
 fn summary(step_json: Value) -> String {
@@ -19,7 +20,7 @@ fn summary(step_json: Value) -> String {
 }
 
 fn compare(entry: &str, column: &str, other: Value) -> Value {
-    field_then(column, vec![call(entry, json!({ "other": other }))])
+    col_then(column, vec![call(entry, json!({ "other": other }))])
 }
 
 fn filter(predicates: Vec<Value>) -> String {
@@ -81,7 +82,7 @@ fn a_filter_by_one_comparison_is_that_comparison_with_its_sign() {
         filter(vec![compare(
             "Expr.lt",
             "a",
-            json!({ "expression": { "start": { "input": "cutoff" }, "then": [] } })
+            json!({ "expression": { "root": { "input": "cutoff" }, "methods": [] } })
         )]),
         "a < cutoff"
     );
@@ -89,7 +90,7 @@ fn a_filter_by_one_comparison_is_that_comparison_with_its_sign() {
         filter(vec![compare(
             "Expr.le",
             "a",
-            chain(
+            expression_from(
                 call("polars.lit", json!({ "value": { "float": 2.0 } })),
                 vec![]
             )
@@ -124,16 +125,16 @@ fn a_filter_by_more_says_how_many_must_hold_and_by_no_condition_says_one_is_to_b
 #[test]
 fn what_is_worked_out_or_not_yet_picked_is_said_so() {
     // A comparison of a worked-out column, an expression, and a hole.
-    let worked = field_then("a", vec![call("Expr.is_null", json!({}))]);
+    let worked = col_then("a", vec![call("Expr.is_null", json!({}))]);
     assert_eq!(filter(vec![worked]), "…");
     let shifted = compare(
         "Expr.gt",
         "a",
-        field_then("b", vec![call("Expr.is_null", json!({}))]),
+        col_then("b", vec![call("Expr.is_null", json!({}))]),
     );
     assert_eq!(filter(vec![shifted]), "a > …");
-    let hole = json!({ "expression": { "start": { "hole": null }, "then": [
-        call("Expr.eq", json!({ "other": { "expression": { "start": { "hole": null }, "then": [] } } })),
+    let hole = json!({ "expression": { "root": { "hole": null }, "methods": [
+        call("Expr.eq", json!({ "other": { "expression": { "root": { "hole": null }, "methods": [] } } })),
     ] } });
     assert_eq!(filter(vec![hole]), "column == value");
 }
@@ -155,7 +156,7 @@ fn a_list_of_column_names_is_named_up_to_three_and_otherwise_counted() {
     let worked = step(
         "s",
         "LazyFrame.select",
-        json!({ "exprs": many(vec![field("a"), field_then("b", vec![call("Expr.sum", json!({}))])]) }),
+        json!({ "exprs": many(vec![field("a"), col_then("b", vec![call("Expr.sum", json!({}))])]) }),
     );
     assert_eq!(summary(worked), "a, …");
     let sort = |names: &[&str]| {
@@ -243,7 +244,8 @@ fn a_column_that_is_added_is_named_and_several_are_listed() {
 fn a_typed_value_is_written_as_python_writes_it() {
     // Worked out by hand: a string is quoted with its quotation marks, backslashes and control
     // characters escaped; a Boolean is `True`, `False` or `None`; an integral float keeps its `.0`.
-    let literal = |value: Value| chain(call("polars.lit", json!({ "value": value })), vec![]);
+    let literal =
+        |value: Value| expression_from(call("polars.lit", json!({ "value": value })), vec![]);
     let summarised = |value: Value| {
         summary(step(
             "s",

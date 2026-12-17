@@ -1,2 +1,2 @@
-{"a":"Date","b":"Date","revision":2}
-{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.group_by","arguments":{}},"then":[{"entry":"LazyGroupBy.having","arguments":{"predicates":{"many":[{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"boolean":null}}},"then":[{"entry":"Expr.sqrt","arguments":{}}]}}]}}},{"entry":"LazyGroupBy.agg","arguments":{}}]}]}
+{"a":"Date","b":"Date","revision":5}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.group_by","arguments":{}},"methods":[{"entry":"LazyGroupBy.having","arguments":{"predicates":{"list":[{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"boolean":null}}},"methods":[{"entry":"Expr.sqrt","arguments":{}}]}}]}}},{"entry":"LazyGroupBy.agg","arguments":{}}]}]}

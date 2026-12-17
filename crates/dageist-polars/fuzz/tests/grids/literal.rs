@@ -53,7 +53,7 @@ use dageist_fuzz::grid::{Choices, Grid, Known, Pattern, Scale, Verdicts};
 use dageist_polars_fuzz::axes::{self, Param};
 use dageist_polars_fuzz::contexts;
 use dageist_polars_fuzz::doc::{
-    call, chain, column, column_call, column_then, integer, integer_literal, many,
+    call, column, column_call, column_then, expression_from, integer, integer_literal, many,
 };
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Question};
 use dageist_polars_fuzz::literals::{self, Literal, Written};
@@ -125,7 +125,7 @@ fn given_case_with(point: &Given, mut arguments: Map<String, Value>) -> Result<C
         (column_call(&frame_column.name), point.literal.expression())
     };
     arguments.insert(param.name().to_owned(), varied);
-    let item = chain(
+    let item = expression_from(
         receiver,
         vec![call(param.method(), Value::Object(arguments))],
     );
@@ -435,7 +435,7 @@ fn same_branch_comparison_grid(depth: Depth) -> Verdicts<dageist_polars_fuzz::ju
     grid.judge(|point| {
         let column = point.column.as_ref().expect("a column");
         question.judge(given_item(point).and_then(|predicate| {
-            let item = chain(
+            let item = expression_from(
                 call(
                     "polars.when",
                     json!({ "predicates": many(vec![predicate]) }),
@@ -596,7 +596,7 @@ fn made_expression(point: &Made) -> Result<Value, String> {
             arguments.insert(parameter.name().to_owned(), axes::filler(parameter, None)?);
         }
     }
-    Ok(chain(
+    Ok(expression_from(
         call(param.method(), Value::Object(arguments)),
         Vec::new(),
     ))

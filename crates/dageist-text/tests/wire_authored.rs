@@ -24,8 +24,8 @@ fn authored_call_at_its_document_depth_limit_crosses_the_wire() {
         id: WireStepId::from_model(step.id()),
         ordinal: 0,
         call: WireCall::from_model(step.call()).expect("accepted authored calls are portable"),
-        links: step
-            .links()
+        methods: step
+            .methods()
             .iter()
             .map(|call| WireCall::from_model(call).unwrap())
             .collect(),
@@ -46,9 +46,9 @@ fn authored_call_at_its_document_depth_limit_crosses_the_wire() {
         panic!("document decision expected");
     };
     continuation.decision.validate(policy).unwrap();
-    let WireDecision::Allow { call, links, .. } = continuation.decision else {
+    let WireDecision::Allow { call, methods, .. } = continuation.decision else {
         panic!("admitted step expected");
     };
     assert_eq!(&call.into_model(policy).unwrap(), step.call());
-    assert!(links.is_empty());
+    assert!(methods.is_empty());
 }

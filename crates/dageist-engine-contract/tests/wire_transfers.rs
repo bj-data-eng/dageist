@@ -8,8 +8,8 @@ use dageist_engine_contract::wire::{
     WireResult, WireScalar, WireSchema, WireStepId, WireWalkTurn,
 };
 use dageist_engine_contract::{
-    Call, DocumentDtype, Dtype, Field, Given, LiteralValue, Scalar, ScalarValue, Schema, StepId,
-    TimeZonePolicy, Value,
+    Call, DocumentDtype, Dtype, Field, LiteralValue, NamedArgument, Scalar, ScalarValue, Schema,
+    StepId, TimeZonePolicy, Value,
 };
 
 const EPOCH: Epoch = Epoch::new(3).unwrap();
@@ -615,7 +615,7 @@ fn walk_control(schema: &Schema, ordinal: u64) -> WireControl {
 fn literal_call(string: String) -> Call {
     Call::from_parts(
         "polars.lit",
-        vec![Given::new("value", Value::String(string))],
+        vec![NamedArgument::new("value", Value::String(string))],
     )
 }
 
@@ -631,7 +631,7 @@ fn decide_control(string: String, ordinal: u64, remaining_ms: u64) -> WireContro
                 id: WireStepId::from_model(&StepId::new("step").unwrap()),
                 ordinal,
                 call: WireCall::from_model(&literal_call(string)).unwrap(),
-                links: Vec::new(),
+                methods: Vec::new(),
                 unjudged: false,
             },
         }),

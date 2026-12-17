@@ -4,7 +4,7 @@
 //! corpus's expressions are held to what [`write`] gives of the whole document.
 
 use dageist_editor::document::Document;
-use dageist_engine_contract::{Call, Expression, Location, Segment, Start, TimeZonePolicy, Value};
+use dageist_engine_contract::{Call, Expression, Location, Root, Segment, TimeZonePolicy, Value};
 use dageist_text::{write, write_expression};
 
 use dageist_test_support::corpus::timing_steps;
@@ -19,14 +19,14 @@ fn expressions_in<'a>(
     match value {
         Value::Expression(expression) => {
             found.push((expression, location.clone()));
-            if let Start::Call(call) = expression.start() {
-                expressions_of_call(call, &under(Segment::Start), found);
+            if let Root::Call(call) = expression.root() {
+                expressions_of_call(call, &under(Segment::Root), found);
             }
-            for (index, link) in expression.links().iter().enumerate() {
-                expressions_of_call(link, &under(Segment::Link(index)), found);
+            for (index, method) in expression.methods().iter().enumerate() {
+                expressions_of_call(method, &under(Segment::Method(index)), found);
             }
         }
-        Value::Many(items) => {
+        Value::List(items) => {
             for (index, item) in items.iter().enumerate() {
                 expressions_in(item, &under(Segment::Item(index)), found);
             }
@@ -73,8 +73,12 @@ fn each_expression_of_the_timing_corpus_is_written_as_its_document_writes_it() {
     for (index, step) in document.steps().iter().enumerate() {
         let location = Location::of_step(index, Some(step.id().clone()));
         expressions_of_call(step.call(), &location, &mut found);
-        for (at, link) in step.links().iter().enumerate() {
-            expressions_of_call(link, &location.clone().then(Segment::Link(at)), &mut found);
+        for (at, method) in step.methods().iter().enumerate() {
+            expressions_of_call(
+                method,
+                &location.clone().then(Segment::Method(at)),
+                &mut found,
+            );
         }
     }
     assert!(found.len() > 20, "{} expressions", found.len());
@@ -98,7 +102,7 @@ fn each_expression_of_the_timing_corpus_is_written_as_its_document_writes_it() {
 fn a_column_is_written_as_pl_col_of_its_name() {
     let document = Document::read(timing_steps(), TimeZonePolicy::Validate).expect("the steps");
     let sort = &document.steps()[0];
-    let Some(Value::Many(by)) = sort.call().arguments().first().map(|given| given.value()) else {
+    let Some(Value::List(by)) = sort.call().arguments().first().map(|given| given.value()) else {
         panic!("the corpus sorts by a list");
     };
     let Value::Expression(first) = &by[0] else {

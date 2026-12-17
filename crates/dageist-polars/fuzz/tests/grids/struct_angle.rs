@@ -11,7 +11,7 @@
 
 use dageist_catalog::allowed::{Context, Outer};
 use dageist_fuzz::grid::{Choices, Judged, Known, Pattern};
-use dageist_polars_fuzz::doc::{call, chain, column};
+use dageist_polars_fuzz::doc::{call, column, expression_from};
 use dageist_polars_fuzz::parity;
 use dageist_polars_fuzz::world::World;
 use serde_json::json;
@@ -85,7 +85,7 @@ fn cell_of(id: &str) -> Result<(Cell, Context), String> {
     } else {
         (column(&other), column(&held))
     };
-    let json = chain(call("polars.arctan2", json!({ "y": y, "x": x })), vec![]);
+    let json = expression_from(call("polars.arctan2", json!({ "y": y, "x": x })), vec![]);
     let rows = rows.parse::<usize>().map_err(|error| error.to_string())?;
     let (table, joined) = tables(&[STRUCT, beside], &[], 3);
     let (table, joined) = (table.head(Some(rows)), joined.head(Some(rows)));

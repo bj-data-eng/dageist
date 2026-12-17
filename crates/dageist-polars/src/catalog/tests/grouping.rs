@@ -32,12 +32,12 @@ fn arguments(id: &str, given: Vec<(&str, Argument)>) -> Arguments {
 /// The table `grouping` makes of `table()`, grouped by `k` in the order the keys first appear,
 /// continued by the calls of `methods` and finished by `finish`.
 fn grouped(
-    links: &[(&str, Arguments)],
+    methods: &[(&str, Arguments)],
     finish: &str,
     finishing: &Arguments,
 ) -> Result<LazyFrame, BuildError> {
     crate::startup::ensure();
-    let Build::Grouping(start) = builder_for(entry("LazyFrame.group_by").expect("an entry")) else {
+    let Build::Grouping(root) = builder_for(entry("LazyFrame.group_by").expect("an entry")) else {
         panic!("group_by starts a chain");
     };
     let keys = arguments(
@@ -47,8 +47,8 @@ fn grouped(
             ("maintain_order", boolean(true)),
         ],
     );
-    let mut group = start(table(), &keys)?;
-    for (id, given) in links {
+    let mut group = root(table(), &keys)?;
+    for (id, given) in methods {
         let Build::GroupedStep(step) = builder_for(entry(id).expect("an entry")) else {
             panic!("{id} continues a chain");
         };
@@ -293,7 +293,7 @@ fn a_quantile_needs_its_share() {
 #[test]
 fn a_key_given_by_name_is_a_column_of_that_name() {
     crate::startup::ensure();
-    let Build::Grouping(start) = builder_for(entry("LazyFrame.group_by").expect("an entry")) else {
+    let Build::Grouping(root) = builder_for(entry("LazyFrame.group_by").expect("an entry")) else {
         panic!("group_by starts a chain");
     };
     let keys = arguments(
@@ -309,7 +309,7 @@ fn a_key_given_by_name_is_a_column_of_that_name() {
     let Build::GroupedEnd(end) = builder_for(entry("LazyGroupBy.len").expect("an entry")) else {
         panic!("len finishes a chain");
     };
-    let frame = run(end(start(table(), &keys).expect("a chain"), &none()).expect("a chain"))
+    let frame = run(end(root(table(), &keys).expect("a chain"), &none()).expect("a chain"))
         .sort(["key"], SortMultipleOptions::default())
         .expect("a sort");
     assert_eq!(frame.get_column_names(), ["key", "len"]);

@@ -11,8 +11,8 @@ use serde_json::{Value, json};
 
 use crate::documents::{documents, inputs};
 use crate::support::{
-    RequestContext, call, chain, document, engine_context, field, field_then, integer_literal,
-    named, native_dtype, step, working_rows,
+    RequestContext, call, col_then, document, engine_context, expression_from, field,
+    integer_literal, named, native_dtype, step, working_rows,
 };
 
 /// The one-step document that selects `expression` as the column `out`.
@@ -75,12 +75,12 @@ fn strings(cells: &[&str]) -> Vec<Option<String>> {
 
 /// The first call `function` given `arguments`, as an expression that no method follows.
 fn made(function: &str, arguments: Value) -> Value {
-    chain(call(function, arguments), vec![])
+    expression_from(call(function, arguments), vec![])
 }
 
 /// The days of the sample, one more than each number: `1, 3, 3, 1, 3, 3, 2`.
 fn days_from_one() -> Value {
-    field_then(
+    col_then(
         "row_days",
         vec![call("Expr.add", json!({ "other": integer_literal(1) }))],
     )

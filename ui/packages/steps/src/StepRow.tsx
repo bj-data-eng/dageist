@@ -32,7 +32,7 @@ import {
   Notes,
   OfferList,
   Peek,
-  Piece,
+  SyntaxUnit,
   Popover,
   Slot,
   TypedBlock,
@@ -53,12 +53,12 @@ import {
 import { ConditionBlocks, ValueSlot } from './Values';
 import { matches, offer, titled } from './offers';
 import type { Asked } from './ask';
-import { useOptions, useStepStarts } from './ask';
+import { useOptions, useStepEntries } from './ask';
 import { useListState } from './positions';
 import { stepColour, stepHead, stepNote } from './verbs';
 import type { Catalogue } from './model/catalogue';
 import {
-  CONDITION_TESTS,
+  CONDITION_PREDICATES,
   HEAD,
   finishingEntries,
   groupedHeadOf,
@@ -72,9 +72,9 @@ import type { Path } from './model/doc';
 import {
   NO_PATH,
   expressionOf,
-  givenOf,
+  namedArgumentOf,
   keySegment,
-  linkSegment,
+  methodSegment,
   parameterSegment,
   shapeOf,
   under,
@@ -99,7 +99,7 @@ export const STEP_GROUP = 'steps';
  * Says why the step of `entry` cannot be picked yet, or `null` when it can: the engine has not said
  * the form it is added in, or has none to say.
  */
-function startReason(
+function stepEntryReason(
   catalogue: Catalogue,
   entry: string,
   starts: Asked<ReadonlySet<string>>,
@@ -139,7 +139,7 @@ export function stepOffers(
             if (starts.state === 'ready' && starts.answer.has(entry)) onPick(entry);
           },
           // Two steps can share their words, so each row is known by its step's identifier.
-          { id: `step:${entry}`, look: 'verb', reason: startReason(catalogue, entry, starts) },
+          { id: `step:${entry}`, look: 'verb', reason: stepEntryReason(catalogue, entry, starts) },
         ),
       );
   // The steps with a head written for them come first; the rest of the catalogue's steps follow.
@@ -163,8 +163,8 @@ export function frameRequest(
  * keys of a sort that are given, each by the name of its column or else its index in the list.
  */
 function keyLabels(call: CallView, of: string): readonly string[] {
-  const keys = givenOf(call, of);
-  if (keys?.kind !== 'many') return [];
+  const keys = namedArgumentOf(call, of);
+  if (keys?.kind !== 'list') return [];
   return keys.items.flatMap((item, index) => {
     const expression = expressionOf(item);
     const shape = expression === null ? null : shapeOf(expression);
@@ -198,7 +198,7 @@ function StepParameter({
   return (
     <ParameterDrawing
       parameter={parameter}
-      argument={givenOf(call, name)}
+      argument={namedArgumentOf(call, name)}
       path={[parameterSegment(name)]}
       around={{ frame, items: (of) => keyLabels(call, of) }}
     />
@@ -219,7 +219,7 @@ interface NamedWords {
  * Draws one named expression of a step: its name, and what it holds. An `Add column` step holds its
  * new columns so, and a step that groups holds its named keys and its named aggregates so.
  */
-function NamedChain({
+function NamedExpression({
   call,
   callPath,
   parameter,
@@ -299,8 +299,8 @@ const NEW_COLUMN: NamedWords = {
 function AddColumnHead({ call, frame }: HeadProps): React.JSX.Element {
   const fresh = useContext(FreshContext);
   const step = useStepAt().id;
-  const named = givenOf(call, HEAD.with_columns.named);
-  const entries = named?.kind === 'pairs' ? named.entries : [];
+  const named = namedArgumentOf(call, HEAD.with_columns.named);
+  const entries = named?.kind === 'pairs' ? named.pairs : [];
   const [first, ...more] = entries;
   return (
     <>
@@ -308,7 +308,7 @@ function AddColumnHead({ call, frame }: HeadProps): React.JSX.Element {
         // No new column is in the document: the list of them is drawn with what adds one.
         <StepParameter call={call} name={HEAD.with_columns.named} frame={frame} />
       ) : (
-        <NamedChain
+        <NamedExpression
           call={call}
           callPath={NO_PATH}
           parameter={HEAD.with_columns.named}
@@ -322,7 +322,7 @@ function AddColumnHead({ call, frame }: HeadProps): React.JSX.Element {
       )}
       {more.map((entry, at) => (
         <Line key={at + 1}>
-          <NamedChain
+          <NamedExpression
             call={call}
             callPath={NO_PATH}
             parameter={HEAD.with_columns.named}
@@ -335,7 +335,7 @@ function AddColumnHead({ call, frame }: HeadProps): React.JSX.Element {
           />
         </Line>
       ))}
-      {givenOf(call, HEAD.with_columns.exprs) !== undefined && (
+      {namedArgumentOf(call, HEAD.with_columns.exprs) !== undefined && (
         <StepParameter call={call} name={HEAD.with_columns.exprs} frame={frame} />
       )}
     </>
@@ -356,7 +356,7 @@ function FilterHead({ call, frame }: HeadProps): React.JSX.Element {
   return (
     <ConditionBlocks
       path={[parameterSegment(HEAD.filter.predicates)]}
-      argument={givenOf(call, HEAD.filter.predicates)}
+      argument={namedArgumentOf(call, HEAD.filter.predicates)}
       frame={frame}
       positions={within(
         NO_POSITIONS,
@@ -370,7 +370,7 @@ function FilterHead({ call, frame }: HeadProps): React.JSX.Element {
 function JoinHead({ call, frame }: HeadProps): React.JSX.Element {
   const node = useNode();
   const edits = useStepEdits();
-  const other = givenOf(call, HEAD.join.other);
+  const other = namedArgumentOf(call, HEAD.join.other);
   const name = other?.kind === 'table' ? other.name : null;
   const table = name === null ? null : findTable(node, name);
   return (
@@ -429,7 +429,7 @@ const NAMED_AGGREGATE: NamedWords = {
  * Draws the named expressions of the parameter `parameter` of the call at `callPath`, or what adds
  * the first.
  */
-function NamedChains({
+function NamedExpressions({
   call,
   callPath,
   parameter,
@@ -440,8 +440,8 @@ function NamedChains({
   readonly parameter: string;
   readonly words: NamedWords;
 }): React.JSX.Element {
-  const named = givenOf(call, parameter);
-  const entries = named?.kind === 'pairs' ? named.entries : [];
+  const named = namedArgumentOf(call, parameter);
+  const entries = named?.kind === 'pairs' ? named.pairs : [];
   const catalogue = useCatalogue();
   const found = catalogue.entries
     .get(call.entry)
@@ -450,7 +450,7 @@ function NamedChains({
     <>
       {entries.map((entry, at) => (
         <Line key={at}>
-          <NamedChain
+          <NamedExpression
             call={call}
             callPath={callPath}
             parameter={parameter}
@@ -485,7 +485,7 @@ function HavingLine({ call, at, frame }: HeadProps & { readonly at: number }): R
   const catalogue = useCatalogue();
   const edits = useStepEdits();
   const actions = actionsOf('step');
-  const callPath = [linkSegment(at)];
+  const callPath = [methodSegment(at)];
   const entry = catalogue.entries.get(call.entry) ?? null;
   const name = entry?.name ?? call.entry;
   // The parameter that holds the predicates, which the catalogue says by its position.
@@ -495,7 +495,7 @@ function HavingLine({ call, at, frame }: HeadProps & { readonly at: number }): R
       : (groupedHeadOf(entry).find((parameter) => parameter.kind.kind === 'expression') ?? null);
   return (
     <Line>
-      <Piece
+      <SyntaxUnit
         remove={
           actions.remove
             ? {
@@ -519,11 +519,11 @@ function HavingLine({ call, at, frame }: HeadProps & { readonly at: number }): R
           offers={() => []}
           actionsOnly
         />
-      </Piece>
+      </SyntaxUnit>
       {predicates !== null && (
         <ConditionBlocks
           path={under(callPath, parameterSegment(predicates.name))}
-          argument={givenOf(call, predicates.name)}
+          argument={namedArgumentOf(call, predicates.name)}
           frame={frame}
           positions={within(NO_POSITIONS, positionOfParameter(entry, predicates.name))}
           tone="verb"
@@ -542,7 +542,7 @@ function FinishingLine({
   const catalogue = useCatalogue();
   const edits = useStepEdits();
   const list = useListState();
-  const callPath = [linkSegment(at)];
+  const callPath = [methodSegment(at)];
   const toggle = useOptionToggle(callPath);
   const entry = catalogue.entries.get(call.entry) ?? null;
   const optionsAsked = useOptions(
@@ -603,7 +603,7 @@ function FinishingLine({
         <ParameterOf entry={entry} call={call} name={listed.name} path={callPath} around={around} />
       )}
       {named !== null && (
-        <NamedChains
+        <NamedExpressions
           call={call}
           callPath={callPath}
           parameter={named.name}
@@ -642,7 +642,7 @@ function ParameterOf({
   return (
     <ParameterDrawing
       parameter={parameter}
-      argument={givenOf(call, name)}
+      argument={namedArgumentOf(call, name)}
       path={under(path, parameterSegment(name))}
       around={around}
     />
@@ -666,7 +666,7 @@ function GroupHead({
     <>
       <Word>by</Word>
       <StepParameter call={call} name={HEAD.group_by.by} frame={frame} />
-      <NamedChains
+      <NamedExpressions
         call={call}
         callPath={NO_PATH}
         parameter={HEAD.group_by.named}
@@ -712,7 +712,7 @@ function PlainHead({
       {headParameters(entry, call).map(({ parameter, label }) => (
         <Fragment key={parameter.name}>
           {label !== null && <Word>{label}</Word>}
-          {parameter.name === CONDITION_TESTS ? (
+          {parameter.name === CONDITION_PREDICATES ? (
             // The tests of a condition are drawn as a filter draws them.
             <FilterHead call={call} frame={frame} />
           ) : (
@@ -926,8 +926,8 @@ function Row({
   );
   // The entries of the steps that can be added, asked of the engine while the list of steps is
   // open, to change this step into another, or to add one after it.
-  const changeStarts = useStepStarts(list.open, frame, node);
-  const addStarts = useStepStarts(adding !== null, result.after, node);
+  const changeEntries = useStepEntries(list.open, frame, node);
+  const addEntries = useStepEntries(adding !== null, result.after, node);
   const parameters = stepOptionParameters(catalogue, call.entry);
   // What the head of a step with none of its own draws is not drawn again among the options set.
   const optionRows = entry === null ? parameters : optionRowsOf(parameters, entry, call);
@@ -968,7 +968,7 @@ function Row({
         </button>
         <Flow>
           {/* The step's name is the word that names it: its list adds a step after and removes it. */}
-          <Piece
+          <SyntaxUnit
             remove={
               actions.remove
                 ? {
@@ -996,7 +996,7 @@ function Row({
                     {
                       options: () => [optionOffers(parameters, given, typed, toggle, optionsAsked)],
                       steps: () =>
-                        stepOffers(catalogue, typed, changeStarts, (picked) => {
+                        stepOffers(catalogue, typed, changeEntries, (picked) => {
                           if (picked !== call.entry) {
                             void listEdits.swapStep(
                               { index, id: step.id },
@@ -1011,7 +1011,7 @@ function Row({
                 onOpenChange={list.onOpenChange}
               />
             </Hint>
-          </Piece>
+          </SyntaxUnit>
           <Head step={step} frame={frame} />
           <OptionRows
             entry={entry}
@@ -1042,7 +1042,7 @@ function Row({
                 { word: 'newStep' },
                 {
                   steps: () =>
-                    stepOffers(catalogue, typed, addStarts, (picked) => {
+                    stepOffers(catalogue, typed, addEntries, (picked) => {
                       onAdd(index + 1, picked, frameRequest(result.after, tables));
                     }),
                 },

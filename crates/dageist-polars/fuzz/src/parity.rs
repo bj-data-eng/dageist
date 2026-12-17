@@ -1128,11 +1128,11 @@ fn compare_reports(expected: &Report, found: &Report, leniency: &mut Leniency) -
             )?;
             same(
                 "the links of an expression",
-                &expected.links().len(),
-                &found.links().len(),
+                &expected.methods().len(),
+                &found.methods().len(),
             )?;
-            compare_resolutions(expected.start(), found.start())?;
-            for (expected, found) in expected.links().iter().zip(found.links()) {
+            compare_resolutions(expected.root(), found.root())?;
+            for (expected, found) in expected.methods().iter().zip(found.methods()) {
                 compare_resolutions(expected, found)?;
             }
         }

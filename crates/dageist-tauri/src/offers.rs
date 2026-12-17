@@ -7,7 +7,7 @@
 //! engine parses every typed string; this module translates what the engine
 //! says into serializable views and the view's requests into what the engine is
 //! asked. The shapes mirror `OffersView`, `FitsView`, `ReadingsView` and
-//! `OptionsView` in `ui/packages/host/src/contract.ts`, and `StepStartsView`
+//! `OptionsView` in `ui/packages/host/src/contract.ts`, and `StepEntriesView`
 //! for the steps that can be added.
 //!
 //! A request names where a call would stand the way the engine's walk reports
@@ -122,7 +122,7 @@ fn context_of(positions: &[PositionRequest]) -> Result<Context, ErrorView> {
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) enum AfterRequest {
     /// No value yet: a call would begin the expression.
-    Start,
+    Root,
     /// A value of a class of dtype, and a shape.
     Value {
         #[serde(deserialize_with = "class_named")]
@@ -136,7 +136,7 @@ pub(crate) enum AfterRequest {
 impl From<AfterRequest> for After {
     fn from(after: AfterRequest) -> Self {
         match after {
-            AfterRequest::Start => Self::Start,
+            AfterRequest::Root => Self::Root,
             AfterRequest::Value { dtype, shape } => Self::Value {
                 dtype,
                 shape: match shape {
@@ -179,7 +179,7 @@ impl InsertionPointRequest {
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) enum CandidateRequest {
     /// A column of the table the expression is read against.
-    Field { dtype: String },
+    Column { dtype: String },
     /// A connected value or list.
     Input { dtype: String, list: bool },
 }
@@ -450,16 +450,16 @@ pub(crate) struct OptionsView {
 
 /// An entry of the list of steps that can be added.
 #[derive(Debug, Clone, PartialEq, Serialize)]
-struct StepStartView {
+struct StepEntryView {
     entry: &'static str,
 }
 
 /// Which steps of the list can be added to a table.
 #[derive(Debug, Clone, PartialEq, Serialize)]
-pub(crate) struct StepStartsView {
+pub(crate) struct StepEntriesView {
     /// One for each step that can, ordered by identifier. What a new step holds is the engine's to
     /// say when it is added, as an edit, so this says only that it can be.
-    starts: Vec<StepStartView>,
+    entries: Vec<StepEntryView>,
 }
 
 fn entry_named(id: &str) -> Result<&'static Entry, ErrorView> {
@@ -547,7 +547,7 @@ fn candidate_of(request: &CandidateRequest) -> Result<Candidate, String> {
             .ok_or_else(|| format!("the tables cover no class of the dtype {name}"))
     };
     Ok(match request {
-        CandidateRequest::Field { dtype } => Candidate::Field(class(dtype)?),
+        CandidateRequest::Column { dtype } => Candidate::Field(class(dtype)?),
         CandidateRequest::Input { dtype, list } => Candidate::Input {
             dtype: class(dtype)?,
             shape: if *list { Shape::Counted } else { Shape::One },
@@ -712,17 +712,17 @@ pub fn options_view(entry: &str, chosen: &[ChosenOptionRequest]) -> Result<Optio
 
 /// Which steps of the list can be added to a table of `columns`, with the connected `tables` it
 /// can bring in. The engine decides it.
-pub fn step_starts_view(columns: &[String], tables: &[String]) -> StepStartsView {
+pub fn step_entries_view(columns: &[String], tables: &[String]) -> StepEntriesView {
     let frame = StepFrame { columns, tables };
-    let starts = dageist_catalog::entries()
+    let entries = dageist_catalog::entries()
         .iter()
         .filter(|entry| entry.applies() == Applies::Frame)
-        .filter(|entry| catalog::start_step(entry, &frame).is_some())
-        .map(|entry| StepStartView {
+        .filter(|entry| catalog::step_entry(entry, &frame).is_some())
+        .map(|entry| StepEntryView {
             entry: entry.id().as_str(),
         })
         .collect();
-    StepStartsView { starts }
+    StepEntriesView { entries }
 }
 
 /// Answers which calls may stand where an expression found by following `positions`, outermost
@@ -870,8 +870,8 @@ pub fn option_offers(
 /// Answers what each step of the list starts with when it is added to a table of `columns`,
 /// with the connected `tables` it can bring in.
 #[tauri::command(async)]
-pub fn step_starts(columns: Vec<String>, tables: Vec<String>) -> StepStartsView {
-    step_starts_view(&columns, &tables)
+pub fn step_entries(columns: Vec<String>, tables: Vec<String>) -> StepEntriesView {
+    step_entries_view(&columns, &tables)
 }
 
 #[cfg(test)]

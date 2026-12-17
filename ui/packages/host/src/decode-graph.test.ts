@@ -75,7 +75,7 @@ describe('the graph the application opens on', () => {
     const transform = decodeGraph(graph).nodes.find((node) => node.id === TIMING);
     expect(transform?.summary).toBe('12 steps');
     expect(transform?.slots.map((slot) => [slot.slot, slot.takes, slot.from])).toEqual([
-      [{ kind: 'start' }, 'table', { kind: 'table', node: DOCUMENTS }],
+      [{ kind: 'table' }, 'table', { kind: 'table', node: DOCUMENTS }],
       [
         { kind: 'input', name: 'as_of' },
         'value',

@@ -12,10 +12,15 @@ import type { DocumentStepView, FrameRequest } from '@dageist/host';
 import type { Fresh } from '@dageist/design';
 import { FreshContext, Ground, Slot } from '@dageist/design';
 
-import { useStepStarts } from './ask';
-import { ChainBlocks, DragSettingsContext, MethodInsertion, dragSettingsFor } from './Chain';
-import type { ChainDrawing } from './chainDrawing';
-import { ChainDrawingContext } from './chainDrawing';
+import { useStepEntries } from './ask';
+import {
+  ExpressionBlocks,
+  DragSettingsContext,
+  MethodInsertion,
+  dragSettingsFor,
+} from './Expression';
+import type { ExpressionDrawing } from './expressionDrawing';
+import { ExpressionDrawingContext } from './expressionDrawing';
 import { useListEdits } from './editor';
 import { useCatalogue, useNode } from './EngineProvider';
 import { listedGroups } from './engineLists';
@@ -35,7 +40,7 @@ import { OriginsContext, originsBefore } from './origins';
 const NO_ORIGINS: Origins = new Map();
 
 /** The expression and the list that adds a method to it, which the values of every step draw. */
-const CHAIN_DRAWING: ChainDrawing = { ChainBlocks, MethodInsertion };
+const EXPRESSION_DRAWING: ExpressionDrawing = { ExpressionBlocks, MethodInsertion };
 
 /** What a step list shows and reports. */
 export interface StepListProps {
@@ -78,7 +83,7 @@ export function StepList({
   // The entries of the steps that can be added at the end of the list, asked of the engine while
   // its list is open.
   const endList = useListState();
-  const endStarts = useStepStarts(endList.open, results.at(-1)?.after ?? source, node);
+  const endEntries = useStepEntries(endList.open, results.at(-1)?.after ?? source, node);
   const addStep = (at: number, entry: string, frame: FrameRequest): void => {
     void listEdits.addStep(at, entry, frame).then((sent) => {
       if (sent.status !== 'edited') return;
@@ -99,7 +104,7 @@ export function StepList({
   };
 
   return (
-    <ChainDrawingContext.Provider value={CHAIN_DRAWING}>
+    <ExpressionDrawingContext.Provider value={EXPRESSION_DRAWING}>
       <DragSettingsContext.Provider value={dragSettings}>
         <FreshContext.Provider value={fresh}>
           <div onPointerDownCapture={settle} onKeyDownCapture={settle}>
@@ -157,7 +162,7 @@ export function StepList({
                     { word: 'newStep' },
                     {
                       steps: () =>
-                        stepOffers(catalogue, typed, endStarts, (entry) => {
+                        stepOffers(catalogue, typed, endEntries, (entry) => {
                           addStep(
                             steps.length,
                             entry,
@@ -173,6 +178,6 @@ export function StepList({
           </div>
         </FreshContext.Provider>
       </DragSettingsContext.Provider>
-    </ChainDrawingContext.Provider>
+    </ExpressionDrawingContext.Provider>
   );
 }

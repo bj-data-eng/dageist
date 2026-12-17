@@ -2,7 +2,7 @@
 //! expression, with the context and the value the walk says it follows and what it says of it. The
 //! tests hold these against the engine's own tables, not against what the corpus was made from.
 
-use dageist_engine_contract::{Location, Segment, Start, Value};
+use dageist_engine_contract::{Location, Root, Segment, Value};
 use serde_json::Value as Json;
 
 use super::Reported;
@@ -12,7 +12,7 @@ use super::documents::{Held, held_at};
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub(super) enum Follows {
     /// No value: the call begins the expression.
-    Start,
+    Root,
     /// A value of this class of dtype, in this shape.
     Value { dtype: String, shape: String },
     /// A condition that has come to this state.
@@ -50,7 +50,7 @@ fn word(value: &Json) -> String {
 
 fn follows_of(json: &Json) -> Follows {
     match json["kind"].as_str() {
-        Some("start") => Follows::Start,
+        Some("root") => Follows::Root,
         Some("value") => Follows::Value {
             dtype: word(&json["dtype"]),
             shape: word(&json["shape"]),
@@ -87,8 +87,8 @@ fn location_of(json: &Json) -> Location {
             "item" => Segment::Item(at()),
             "key" => Segment::Key(at()),
             "value" => Segment::Value(at()),
-            "start" => Segment::Start,
-            "link" => Segment::Link(at()),
+            "root" => Segment::Root,
+            "method" => Segment::Method(at()),
             other => panic!("a segment of kind {other}"),
         });
     }
@@ -116,11 +116,11 @@ pub(super) fn facts(documents: &[&Reported]) -> Vec<Fact> {
                 let calls = walked["calls"].as_array().expect("calls");
                 // The walk has a call for what the expression begins with, though one that is no
                 // call has no entry.
-                let start = match expression.start() {
-                    Start::Call(call) => Some(call),
-                    Start::Input(_) | Start::Hole => None,
+                let root = match expression.root() {
+                    Root::Call(call) => Some(call),
+                    Root::Input(_) | Root::Hole => None,
                 };
-                let entries = std::iter::once(start).chain(expression.links().iter().map(Some));
+                let entries = std::iter::once(root).chain(expression.methods().iter().map(Some));
                 for (call, walked_call) in entries.zip(calls) {
                     let Some(call) = call else { continue };
                     found.push(Fact {

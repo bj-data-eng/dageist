@@ -47,7 +47,7 @@
 //! What the grids leave out, and why:
 //!
 //! - the counts of the two branches of a condition and of the values of a replacement, where the
-//!   walk also compares counts (`Rule::ValuesMeetInCount`, in `walk/chain.rs`): the grid of the
+//!   walk also compares counts (`Rule::ValuesMeetInCount`, in `walk/expressions.rs`): the grid of the
 //!   contexts puts one sample at the value of a condition and at its predicate, against a column or
 //!   a null, and no grid of the samples puts two samples, or a sample and another counted value, in
 //!   the branches of a condition or among the values of a replacement. Other grids hold counted
@@ -67,7 +67,9 @@
 use dageist_editor::document::WalkRefusal;
 use dageist_engine_contract::{RefusalSource, Rule};
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Scale, Verdicts};
-use dageist_polars_fuzz::doc::{self, call, chain, column, column_call, column_then, many, then};
+use dageist_polars_fuzz::doc::{
+    self, call, column, column_call, column_then, expression_from, many, then,
+};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals::{self, Written};
 use dageist_polars_fuzz::sample;
@@ -162,7 +164,7 @@ impl Given {
         let text = doc::document(vec![doc::step(
             "s",
             "LazyFrame.select",
-            json!({ "exprs": many(vec![chain(
+            json!({ "exprs": many(vec![expression_from(
                 column_call("n"),
                 vec![call(SAMPLE, Value::Object(self.arguments()))],
             )]) }),
@@ -244,7 +246,7 @@ fn one_value_forms() -> Vec<(&'static str, Value)> {
         ),
         (
             "n=the length of the table",
-            chain(call("polars.len", json!({})), Vec::new()),
+            expression_from(call("polars.len", json!({})), Vec::new()),
         ),
         (
             "n=the first value",
@@ -376,9 +378,9 @@ fn forms(name: &'static str) -> Choices<Given> {
 
 /// What a cell reads: a column of the world, in a form.
 #[derive(Debug, Clone)]
-struct Start(Column, Form);
+struct Receiver(Column, Form);
 
-fn receivers() -> Choices<Start> {
+fn receivers() -> Choices<Receiver> {
     let mut axis = Choices::new("receiver");
     for (label, held) in World::get().columns("receiver").iter() {
         for (form_label, form) in [
@@ -393,7 +395,7 @@ fn receivers() -> Choices<Start> {
                 _ => true,
             };
             axis = if typed_in {
-                axis.with(name, Start(held.clone(), form))
+                axis.with(name, Receiver(held.clone(), form))
             } else {
                 axis.leave_out(
                     name,
@@ -409,7 +411,7 @@ fn receivers() -> Choices<Start> {
     axis.one_of_each(
         Scale::of_run(),
         "form of a column and kind of column: one column of each kind of class or dtype with no class",
-        |_, Start(held, form)| format!("{} {form:?}", held.kind()),
+        |_, Receiver(held, form)| format!("{} {form:?}", held.kind()),
     )
 }
 
@@ -419,7 +421,7 @@ enum Asks {
     /// One call after a base expression, in a context.
     One {
         method: Method,
-        start: Start,
+        receiver: Receiver,
         given: Given,
         expression_context: ExpressionContext,
     },
@@ -513,13 +515,14 @@ fn case_of(asks: &Asks) -> Result<Case, String> {
     match asks {
         Asks::One {
             method,
-            start: Start(held, form),
+            receiver: Receiver(held, form),
             given: arguments,
             expression_context,
         } => {
-            let (start, mut links) = given(held, *form, *expression_context, "as the receiver")?;
-            links.push(call(method.id, Value::Object(arguments.arguments())));
-            let expression = chain(start, links);
+            let (receiver, mut methods) =
+                given(held, *form, *expression_context, "as the receiver")?;
+            methods.push(call(method.id, Value::Object(arguments.arguments())));
+            let expression = expression_from(receiver, methods);
             let working = World::get().of(&[held.label.as_str()]);
             match expression_context {
                 ExpressionContext::Context(context) => {
@@ -560,7 +563,7 @@ fn case_of(asks: &Asks) -> Result<Case, String> {
             side_by_side,
         } => {
             let held = World::get().column("Int64");
-            let sampled = chain(
+            let sampled = expression_from(
                 column_call(&held.name),
                 vec![call(SAMPLE, Value::Object(first.arguments()))],
             );
@@ -588,7 +591,7 @@ fn question() -> Question {
 #[derive(Default)]
 struct Point {
     method: Option<Method>,
-    start: Option<Start>,
+    receiver: Option<Receiver>,
     given: Option<Given>,
     expression_context: Option<ExpressionContext>,
     second: Option<Beside>,
@@ -607,13 +610,13 @@ impl Point {
             });
         }
         let method = self.method.clone().ok_or("no method")?;
-        let start = match &self.start {
-            Some(start) => start.clone(),
-            None => Start(World::get().column(method.receiver).clone(), Form::Column),
+        let receiver = match &self.receiver {
+            Some(receiver) => receiver.clone(),
+            None => Receiver(World::get().column(method.receiver).clone(), Form::Column),
         };
         Ok(Asks::One {
             method,
-            start,
+            receiver,
             given,
             expression_context: self.expression_context.unwrap_or_else(select),
         })
@@ -650,8 +653,8 @@ fn forms_cells() -> Grid<Point> {
         .axis(methods(), |point, method| {
             point.method = Some(method.clone())
         })
-        .axis(receivers(), |point, start| {
-            point.start = Some(start.clone())
+        .axis(receivers(), |point, receiver| {
+            point.receiver = Some(receiver.clone())
         })
         .axis(forms("given"), |point, given| {
             point.given = Some(given.clone())
@@ -789,7 +792,7 @@ fn context_calls() -> Choices<Given> {
         .with(
             "sample(n=the length of the table)",
             call_of(
-                Some(chain(call("polars.len", json!({})), Vec::new())),
+                Some(expression_from(call("polars.len", json!({})), Vec::new())),
                 None,
                 BooleanParameter::NotSet,
             ),
@@ -852,7 +855,7 @@ fn contexts_cells() -> Grid<Point> {
                     .method
                     .as_ref()
                     .map_or("Int64", |method| method.receiver);
-                point.start = Some(Start(World::get().column(receiver).clone(), *form));
+                point.receiver = Some(Receiver(World::get().column(receiver).clone(), *form));
             },
         )
         .axis(context_calls(), |point, given| {
@@ -1697,7 +1700,7 @@ fn a_sample_past_what_is_asked_is_no_cell() {
         (SAMPLE, json!({ "n": doc::string_literal("3") })),
         (
             LIST_SAMPLE,
-            json!({ "n": chain(call("polars.col", json!({ "name": doc::columns(&["n", "k"]) })), Vec::new()) }),
+            json!({ "n": expression_from(call("polars.col", json!({ "name": doc::columns(&["n", "k"]) })), Vec::new()) }),
         ),
         (
             LIST_SAMPLE,
@@ -1714,7 +1717,7 @@ fn a_sample_past_what_is_asked_is_no_cell() {
         );
     }
     // Three samples with replacement in one document are held too.
-    let three = chain(
+    let three = expression_from(
         column_call("n"),
         (0..3)
             .map(|_| {

@@ -56,14 +56,14 @@ fn arguments_for(entry: &dageist_catalog::Entry) -> Arguments {
 
 #[test]
 fn the_table_of_methods_matches_what_the_catalogue_builds() {
-    let mut links = 0;
+    let mut methods = 0;
     for entry in entries() {
         let (Build::ConditionStep(_) | Build::ConditionEnd(_)) =
             builder(&entry.id()).expect("catalogue entry has a builder")
         else {
             continue;
         };
-        links += 1;
+        methods += 1;
         let id = entry.id().as_str();
         let arguments = arguments_for(entry);
         for state in STATES {
@@ -90,5 +90,5 @@ fn the_table_of_methods_matches_what_the_catalogue_builds() {
             }
         }
     }
-    assert_eq!(links, 6, "the catalogue's links of a condition");
+    assert_eq!(methods, 6, "the catalogue's links of a condition");
 }

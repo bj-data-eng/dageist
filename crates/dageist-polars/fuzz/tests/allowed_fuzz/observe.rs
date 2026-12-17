@@ -10,7 +10,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use dageist_catalog::allowed::Representative;
 use dageist_editor::document::{Document, Outcome, RowsError, RunError};
 use dageist_engine_contract::{Dtype, Schema as EditorSchema, TimeZonePolicy};
-use dageist_engine_contract::{Expression, Location, Resolution, RunCause, Segment, Start, Value};
+use dageist_engine_contract::{Expression, Location, Resolution, Root, RunCause, Segment, Value};
 use dageist_polars::polars_types::{from_polars_dtype, from_polars_schema, try_to_polars_dtype};
 use dageist_polars_fuzz::{fixture_engine, with_engine};
 use polars::prelude::{DataType, Engine, IntoLazy};
@@ -150,8 +150,8 @@ impl Seen {
 #[derive(Debug, Clone)]
 pub struct SeenExpression {
     pub location: Location,
-    pub start: Seen,
-    pub links: Vec<Seen>,
+    pub root: Seen,
+    pub methods: Vec<Seen>,
 }
 
 impl SeenExpression {
@@ -159,12 +159,12 @@ impl SeenExpression {
     /// after each method.
     fn agrees_with(&self, other: &Self) -> bool {
         self.location == other.location
-            && self.start.agrees_with(&other.start)
-            && self.links.len() == other.links.len()
+            && self.root.agrees_with(&other.root)
+            && self.methods.len() == other.methods.len()
             && self
-                .links
+                .methods
                 .iter()
-                .zip(&other.links)
+                .zip(&other.methods)
                 .all(|(ours, theirs)| ours.agrees_with(theirs))
     }
 }
@@ -272,7 +272,7 @@ fn name_one_refusal(
     observed: &mut Observed,
     again: &dyn Fn() -> Option<Refusal>,
 ) {
-    if document.steps()[0].links().is_empty()
+    if document.steps()[0].methods().is_empty()
         || !observed
             .refusal
             .as_ref()
@@ -417,8 +417,8 @@ fn run_on_engine(document: &Document, frames: &Frames) -> (Observed, bool) {
         .iter()
         .map(|expression| SeenExpression {
             location: expression.location().clone(),
-            start: seen(expression.start()),
-            links: expression.links().iter().map(seen).collect(),
+            root: seen(expression.root()),
+            methods: expression.methods().iter().map(seen).collect(),
         })
         .collect();
     if let Outcome::Refused(refusal) = step.outcome() {
@@ -546,10 +546,10 @@ fn reported_schema_disagrees(
 /// Which key column of [`Frames`] `expression` is, when it is only that column:
 /// the column the other side is matched against.
 fn key_column_of(expression: &Expression) -> Option<usize> {
-    if !expression.links().is_empty() {
+    if !expression.methods().is_empty() {
         return None;
     }
-    let Start::Call(call) = expression.start() else {
+    let Root::Call(call) = expression.root() else {
         return None;
     };
     if call.entry_id() != "polars.col" {
@@ -573,7 +573,7 @@ pub fn is_bare_key(expression: &Expression) -> bool {
 /// The expressions a join key parameter holds, as a list of items.
 fn key_expressions<'a>(document: &'a Document, parameter: &str) -> Vec<&'a Expression> {
     match document.steps()[0].call().argument(parameter) {
-        Some(Value::Many(items)) => items
+        Some(Value::List(items)) => items
             .iter()
             .filter_map(|item| match item {
                 Value::Expression(expression) => Some(expression),
@@ -621,7 +621,7 @@ fn key_dtypes(
                 .iter()
                 .find(|expression| expression.location.path() == wanted)
                 .and_then(|expression| {
-                    match expression.links.last().unwrap_or(&expression.start) {
+                    match expression.methods.last().unwrap_or(&expression.root) {
                         Seen::Dtype(dtype, ..) => dtype.for_native_control(|| native_key(&wanted)),
                         _ => None,
                     }
@@ -814,7 +814,7 @@ fn observe_on(case: &Case, tables: Tables, check: bool) -> Observed {
             .traces
             .iter()
             .find(|trace| trace.location.path() == path)?;
-        match trace.links.last().unwrap_or(&trace.start) {
+        match trace.methods.last().unwrap_or(&trace.root) {
             ask_polars::Said::Dtype(dtype, ..) => Some(dtype.clone()),
             _ => None,
         }
@@ -857,7 +857,7 @@ mod tests {
     /// replacement and is given the number `size` as `parameter`.
     fn sample_document(entry: &str, parameter: &str, size: &str) -> Document {
         let text = format!(
-            r#"{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.select","arguments":{{"exprs":{{"many":[{{"expression":{{"start":{{"entry":"polars.col","arguments":{{"name":{{"columns":["a"]}}}}}},"then":[{{"entry":"{entry}","arguments":{{"{parameter}":{{"expression":{{"start":{{"entry":"polars.lit","arguments":{{"value":{size}}}}},"then":[]}}}},"with_replacement":{{"boolean":true}}}}}}]}}}}]}}}}}}}}]}}"#
+            r#"{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.select","arguments":{{"exprs":{{"list":[{{"expression":{{"root":{{"entry":"polars.col","arguments":{{"name":{{"columns":["a"]}}}}}},"methods":[{{"entry":"{entry}","arguments":{{"{parameter}":{{"expression":{{"root":{{"entry":"polars.lit","arguments":{{"value":{size}}}}},"methods":[]}}}},"with_replacement":{{"boolean":true}}}}}}]}}}}]}}}}}}}}]}}"#
         );
         Document::read(&text, TimeZonePolicy::Validate).expect("a document")
     }
@@ -906,8 +906,8 @@ mod tests {
         // is refused: Polars names either, with the values of either row it meets first, so the
         // engine and the asker are each run again and say the smallest of what they name.
         let case = Case::decode(
-            br#"{"a":"Float64","b":"Float32","revision":2}
-{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.group_by","arguments":{"by":{"many":[{"expression":{"start":{"entry":"polars.datetime","arguments":{"year":{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"float":16777216.0}}},"then":[]}},"month":{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"then":[]}},"day":{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"boolean":true}}},"then":[]}},"time_zone":{"time_zone":"EST"}}},"then":[{"entry":"Expr.dt.strftime","arguments":{"format":{"string":"%Q"}}}]}}]}}},"then":[{"entry":"LazyGroupBy.agg","arguments":{}}]}]}"#,
+            br#"{"a":"Float64","b":"Float32","revision":5}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.group_by","arguments":{"by":{"list":[{"expression":{"root":{"entry":"polars.datetime","arguments":{"year":{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"float":16777216.0}}},"methods":[]}},"month":{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"methods":[]}},"day":{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"boolean":true}}},"methods":[]}},"time_zone":{"time_zone":"EST"}}},"methods":[{"entry":"Expr.dt.strftime","arguments":{"format":{"string":"%Q"}}}]}}]}}},"methods":[{"entry":"LazyGroupBy.agg","arguments":{}}]}]}"#,
         )
         .expect("a case");
         for _ in 0..6 {
@@ -975,8 +975,8 @@ mod tests {
             refusal: refusal(Stage::Rows, "conversion of 1 failed"),
             expressions: vec![SeenExpression {
                 location: Location::of_step(0, None),
-                start: Seen::Unsaid,
-                links: vec![Seen::Dtype(
+                root: Seen::Unsaid,
+                methods: vec![Seen::Dtype(
                     SeenDtype::of_native(DataType::Int64),
                     "Int64".to_owned(),
                     None,
@@ -1029,8 +1029,8 @@ mod tests {
         let other_dtype = Observed {
             expressions: vec![SeenExpression {
                 location: Location::of_step(0, None),
-                start: Seen::Unsaid,
-                links: vec![Seen::Dtype(
+                root: Seen::Unsaid,
+                methods: vec![Seen::Dtype(
                     SeenDtype::of_native(DataType::Int32),
                     "Int32".to_owned(),
                     None,
@@ -1110,7 +1110,7 @@ mod tests {
                 observed
                     .expressions
                     .iter()
-                    .any(|expression| !expression.links.is_empty()),
+                    .any(|expression| !expression.methods.is_empty()),
             );
             if let Some(drift) = observed.drift {
                 differ.push(format!("{}: {drift}", path.display()));
@@ -1129,10 +1129,10 @@ mod tests {
     }
 
     /// The case of the one step `call` selects on a column `a` of `receiver`.
-    fn selecting(receiver: &str, link: &str) -> Case {
+    fn selecting(receiver: &str, method: &str) -> Case {
         let receiver = Representative::from_name(receiver).expect("a class");
         let text = format!(
-            r#"{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.select","arguments":{{"exprs":{{"many":[{{"expression":{{"start":{{"entry":"polars.col","arguments":{{"name":{{"columns":["a"]}}}}}},"then":[{link}]}}}}]}}}}}}}}]}}"#
+            r#"{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.select","arguments":{{"exprs":{{"list":[{{"expression":{{"root":{{"entry":"polars.col","arguments":{{"name":{{"columns":["a"]}}}}}},"methods":[{method}]}}}}]}}}}}}}}]}}"#
         );
         Case {
             receiver,
@@ -1176,7 +1176,7 @@ mod tests {
         assert!(parameter(&location, "pattern"), "{location:?}");
         let (rule, location) = refused_by(&selecting(
             "String",
-            r#"{"entry":"Expr.str.split","arguments":{"by":{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"string":"("}}},"then":[]}},"literal":{"boolean":false}}}"#,
+            r#"{"entry":"Expr.str.split","arguments":{"by":{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"string":"("}}},"methods":[]}},"literal":{"boolean":false}}}"#,
         ));
         assert_eq!(rule, "pattern-is-valid");
         assert!(parameter(&location, "by"), "{location:?}");
@@ -1188,7 +1188,7 @@ mod tests {
             let (rule, location) = refused_by(&selecting(
                 "Datetime(us)",
                 &format!(
-                    r#"{{"entry":"{entry}","arguments":{{"{name}":{{"expression":{{"start":{{"entry":"polars.lit","arguments":{{"value":{{"string":"1x"}}}}}},"then":[]}}}}}}}}"#
+                    r#"{{"entry":"{entry}","arguments":{{"{name}":{{"expression":{{"root":{{"entry":"polars.lit","arguments":{{"value":{{"string":"1x"}}}}}},"methods":[]}}}}}}}}"#
                 ),
             ));
             assert_eq!(rule, "duration-is-valid", "{entry}");
@@ -1213,7 +1213,7 @@ mod tests {
         selecting(
             "String",
             &format!(
-                r#"{{"entry":"Expr.str.split","arguments":{{"by":{{"expression":{{"start":{{"entry":"polars.lit","arguments":{{"value":{{"string":"("}}}}}},"then":[]}}}}{literal}}}}}"#
+                r#"{{"entry":"Expr.str.split","arguments":{{"by":{{"expression":{{"root":{{"entry":"polars.lit","arguments":{{"value":{{"string":"("}}}}}},"methods":[]}}}}{literal}}}}}"#
             ),
         )
     }
@@ -1257,7 +1257,7 @@ mod tests {
         selecting(
             receiver,
             &format!(
-                r#"{{"entry":"Expr.dt.truncate","arguments":{{"every":{{"expression":{{"start":{{"entry":"polars.lit","arguments":{{"value":{{"string":"{every}"}}}}}},"then":[]}}}}}}}}"#
+                r#"{{"entry":"Expr.dt.truncate","arguments":{{"every":{{"expression":{{"root":{{"entry":"polars.lit","arguments":{{"value":{{"string":"{every}"}}}}}},"methods":[]}}}}}}}}"#
             ),
         )
     }
@@ -1297,7 +1297,7 @@ mod tests {
         assert_eq!(observe_checked(&plain).drift, None);
         let hour = selecting(
             "Datetime(us)",
-            r#"{"entry":"Expr.dt.truncate","arguments":{"every":{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"string":"1h"}}},"then":[]}}}}"#,
+            r#"{"entry":"Expr.dt.truncate","arguments":{"every":{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"string":"1h"}}},"methods":[]}}}}"#,
         );
         assert_eq!(predict(&hour).verdict, Verdict::Allows);
         let observed = observe_checked(&hour);

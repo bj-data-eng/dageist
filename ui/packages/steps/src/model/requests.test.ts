@@ -12,7 +12,7 @@ import {
   listOfOne,
   literalArgument,
   literalExpression,
-  literalStart,
+  literalRoot,
   wordArgument,
 } from './requests';
 
@@ -43,15 +43,15 @@ const valueOf = (
 
 describe('a typed literal as what an expression begins with', () => {
   it('is one word of the numeric or string literal, which an edit puts in place of what the expression began with', () => {
-    expect(literalStart(integer(3))).toEqual({
+    expect(literalRoot(integer(3))).toEqual({
       kind: 'literal',
       literal: { kind: 'integer', value: 3 },
     });
-    expect(literalStart(float(1.5))).toEqual({
+    expect(literalRoot(float(1.5))).toEqual({
       kind: 'literal',
       literal: { kind: 'float', value: 1.5 },
     });
-    expect(literalStart(stringLiteral('x'))).toEqual({
+    expect(literalRoot(stringLiteral('x'))).toEqual({
       kind: 'literal',
       literal: { kind: 'string', value: 'x' },
     });
@@ -159,7 +159,7 @@ describe('a typed literal as the argument of a parameter', () => {
         },
       },
     });
-    expect(literalStart(list([integer(1)]))).toEqual({
+    expect(literalRoot(list([integer(1)]))).toEqual({
       kind: 'literal',
       literal: { kind: 'list', items: [{ kind: 'integer', value: 1 }] },
     });
@@ -172,7 +172,7 @@ describe('a typed literal as the argument of a parameter', () => {
         list([integer(1), float(2.5), stringLiteral('a'), booleanLiteral(true)]),
       ),
     ).toEqual({
-      kind: 'many',
+      kind: 'list',
       items: [
         { kind: 'integer', value: 1 },
         { kind: 'float', value: 2.5 },
@@ -180,7 +180,7 @@ describe('a typed literal as the argument of a parameter', () => {
         { kind: 'boolean', value: true },
       ],
     });
-    expect(literalArgument(valueOf('anyorlist'), list([]))).toEqual({ kind: 'many', items: [] });
+    expect(literalArgument(valueOf('anyorlist'), list([]))).toEqual({ kind: 'list', items: [] });
     // A NaN is no value the engine could parse, in a list as alone.
     expect(literalArgument(valueOf('anyorlist'), list([integer(1), float(Number.NaN)]))).toBeNull();
     expect(literalArgument(valueOf('any'), list([integer(1)]))).toBeNull();
@@ -260,7 +260,7 @@ describe('the other arguments the editor builds', () => {
     expect(HOLE).toEqual({ kind: 'expression', expression: { kind: 'hole' } });
     expect(fieldArgument('document_id')).toEqual({
       kind: 'expression',
-      expression: { kind: 'field', name: 'document_id' },
+      expression: { kind: 'column', name: 'document_id' },
     });
     expect(inputArgument('holidays')).toEqual({
       kind: 'expression',
@@ -268,11 +268,11 @@ describe('the other arguments the editor builds', () => {
     });
     expect(booleanArgument(false)).toEqual({ kind: 'boolean', value: false });
     expect(listArgument([HOLE, fieldArgument('a')])).toEqual({
-      kind: 'many',
+      kind: 'list',
       items: [HOLE, fieldArgument('a')],
     });
     expect(listOfOne(booleanArgument(true))).toEqual({
-      kind: 'many',
+      kind: 'list',
       items: [booleanArgument(true)],
     });
   });

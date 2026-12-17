@@ -35,9 +35,9 @@ describe('the census the host wrote', () => {
   it('lists the kinds of what an expression begins with, of parameter and of option, the classes of dtype, the causes and rules of a refusal, the states of a step and the kinds of input and of value', () => {
     // Each kind of what an expression begins with: a column, a connected value and list, a hole,
     // five kinds of literal.
-    const starts = new Set(census.starts.map((start) => start.kind));
-    expect(starts).toEqual(
-      new Set(['field', 'connectedValue', 'connectedList', 'hole', 'typed', 'function']),
+    const roots = new Set(census.roots.map((root) => root.kind));
+    expect(roots).toEqual(
+      new Set(['column', 'connectedValue', 'connectedList', 'hole', 'literal', 'function']),
     );
     expect(census.typedValues.map((value) => value.literal)).toEqual([
       'integer',
@@ -114,13 +114,13 @@ describe('the census the host wrote', () => {
       literal: 'string',
       dtype: 'Date',
     });
-    expect(census.starts.filter((start) => start.kind === 'typed')).toHaveLength(5);
+    expect(census.roots.filter((root) => root.kind === 'literal')).toHaveLength(5);
   });
 });
 
 describe('a variant the census gains that the editor lacks', () => {
   it('is refused by the host’s decoder where it is a kind of what an expression begins with that the contract does not name', () => {
-    const odd = { ...census, starts: [...census.starts, { kind: 'dateTime' }] };
+    const odd = { ...census, roots: [...census.roots, { kind: 'dateTime' }] };
 
     expect(() => decodeCensus(odd)).toThrow(DecodeError);
   });
@@ -154,19 +154,19 @@ describe('a variant the census gains that the editor lacks', () => {
 
   it('fails the check where it is a function an expression begins with and the grid test runs none of that name', () => {
     expect(
-      planFor(plus('starts', { kind: 'function', entry: 'polars.a_new_start' })).unplanned,
-    ).toEqual(['start function polars.a_new_start']);
+      planFor(plus('roots', { kind: 'function', entry: 'polars.a_new_start' })).unplanned,
+    ).toEqual(['root function polars.a_new_start']);
   });
 
   it('fails the check where it is a literal of a kind the grid test begins no expression with, such as a date', () => {
     const withDate: Census = {
       ...plus('typedValues', { literal: 'date', dtype: 'Date', readable: false }),
-      starts: [...census.starts, { kind: 'typed', literal: 'date' }],
+      roots: [...census.roots, { kind: 'literal', literal: 'date' }],
     };
     const run = planFor(withDate);
 
     expect(run.unplanned).toEqual([
-      'start typed date',
+      'root literal date',
       'typed value date',
       'typed value date: no argument',
     ]);

@@ -28,7 +28,7 @@ import type {
   FrameRequest,
   Host,
   InsertionPointRequest,
-  StartRequest,
+  RootRequest,
   ValueRequest,
 } from '@dageist/host';
 
@@ -236,7 +236,7 @@ export interface StepRequests {
   /** Moves the item at `path` to the index `to` among the items of its list. */
   readonly moveItem: (path: Path, to: number) => EditRequest;
   /** Puts a new test, which the engine makes, into the list at `path`. */
-  readonly insertTest: (path: Path, at: number) => EditRequest;
+  readonly insertPredicate: (path: Path, at: number) => EditRequest;
   /** Puts a new group of the function `entry`, holding one test, into the list of conditions at `path`. */
   readonly insertGroup: (path: Path, at: number, entry: string) => EditRequest;
   /** Makes every test of the list of conditions at `path` the tests of one group of `entry`. */
@@ -249,36 +249,36 @@ export interface StepRequests {
   readonly insertCase: (path: Path, at: number) => EditRequest;
   /** Takes the `at`th further case of the condition at `path` away. */
   readonly removeCase: (path: Path, at: number) => EditRequest;
-  readonly insertEntry: (
+  readonly insertPair: (
     path: Path,
     at: number,
     key: ValueRequest,
     value: ValueRequest,
   ) => EditRequest;
-  readonly removeEntry: (path: Path) => EditRequest;
+  readonly removePair: (path: Path) => EditRequest;
   /** Moves the entry whose key or value is at `path` to the index `to` among the entries. */
-  readonly moveEntry: (path: Path, to: number) => EditRequest;
-  readonly setStart: (path: Path, start: StartRequest) => EditRequest;
-  readonly startWith: (path: Path, entry: string) => EditRequest;
+  readonly movePair: (path: Path, to: number) => EditRequest;
+  readonly setRoot: (path: Path, root: RootRequest) => EditRequest;
+  readonly setRootFunction: (path: Path, entry: string) => EditRequest;
   /**
    * Makes the function `entry` what the expression begins with, with the expression up to the
    * method at `path`, or what it begins with where `path` is that, as its first value, and the
    * methods after `path` carrying on after it.
    */
-  readonly wrapChain: (path: Path, entry: string) => EditRequest;
-  readonly insertLink: (
+  readonly wrapExpression: (path: Path, entry: string) => EditRequest;
+  readonly insertMethod: (
     path: Path,
     at: number,
     entry: string,
     insertionPoint: InsertionPointRequest | null,
   ) => EditRequest;
-  readonly swapLink: (
+  readonly swapMethod: (
     path: Path,
     entry: string,
     insertionPoint: InsertionPointRequest | null,
   ) => EditRequest;
-  readonly removeLink: (path: Path) => EditRequest;
-  readonly moveLink: (path: Path, to: number) => EditRequest;
+  readonly removeMethod: (path: Path) => EditRequest;
+  readonly moveMethod: (path: Path, to: number) => EditRequest;
   /** Puts a call of `entry` on the group by into the step, as the `at`th after the call that groups. */
   readonly insertGroupCall: (at: number, entry: string) => EditRequest;
   /** Makes the call after `group_by` at `path` a call of `entry`. */
@@ -308,7 +308,11 @@ function requestsOf(at: StepAt): StepRequests {
     }),
     removeItem: (path) => ({ kind: 'removeItem', item: locationOf(at, path) }),
     moveItem: (path, to) => ({ kind: 'moveItem', item: locationOf(at, path), to }),
-    insertTest: (path, index) => ({ kind: 'insertTest', list: locationOf(at, path), at: index }),
+    insertPredicate: (path, index) => ({
+      kind: 'insertPredicate',
+      list: locationOf(at, path),
+      at: index,
+    }),
     insertGroup: (path, index, entry) => ({
       kind: 'insertGroup',
       list: locationOf(at, path),
@@ -328,33 +332,41 @@ function requestsOf(at: StepAt): StepRequests {
       condition: locationOf(at, path),
       at: index,
     }),
-    insertEntry: (path, index, key, value) => ({
-      kind: 'insertEntry',
+    insertPair: (path, index, key, value) => ({
+      kind: 'insertPair',
       pairs: locationOf(at, path),
       at: index,
       key,
       value,
     }),
-    removeEntry: (path) => ({ kind: 'removeEntry', entry: locationOf(at, path) }),
-    moveEntry: (path, to) => ({ kind: 'moveEntry', entry: locationOf(at, path), to }),
-    setStart: (path, start) => ({ kind: 'setStart', expression: locationOf(at, path), start }),
-    startWith: (path, entry) => ({ kind: 'startWith', expression: locationOf(at, path), entry }),
-    wrapChain: (path, entry) => ({ kind: 'wrapChain', location: locationOf(at, path), entry }),
-    insertLink: (path, index, entry, insertionPoint) => ({
-      kind: 'insertLink',
+    removePair: (path) => ({ kind: 'removePair', pair: locationOf(at, path) }),
+    movePair: (path, to) => ({ kind: 'movePair', pair: locationOf(at, path), to }),
+    setRoot: (path, root) => ({ kind: 'setRoot', expression: locationOf(at, path), root }),
+    setRootFunction: (path, entry) => ({
+      kind: 'setRootFunction',
+      expression: locationOf(at, path),
+      entry,
+    }),
+    wrapExpression: (path, entry) => ({
+      kind: 'wrapExpression',
+      location: locationOf(at, path),
+      entry,
+    }),
+    insertMethod: (path, index, entry, insertionPoint) => ({
+      kind: 'insertMethod',
       expression: locationOf(at, path),
       at: index,
       entry,
       insertionPoint,
     }),
-    swapLink: (path, entry, insertionPoint) => ({
-      kind: 'swapLink',
-      link: locationOf(at, path),
+    swapMethod: (path, entry, insertionPoint) => ({
+      kind: 'swapMethod',
+      method: locationOf(at, path),
       entry,
       insertionPoint,
     }),
-    removeLink: (path) => ({ kind: 'removeLink', link: locationOf(at, path) }),
-    moveLink: (path, to) => ({ kind: 'moveLink', link: locationOf(at, path), to }),
+    removeMethod: (path) => ({ kind: 'removeMethod', method: locationOf(at, path) }),
+    moveMethod: (path, to) => ({ kind: 'moveMethod', method: locationOf(at, path), to }),
     insertGroupCall: (index, entry) => ({
       kind: 'insertGroupCall',
       step: locationOf(at, []),
@@ -399,26 +411,26 @@ export function useStepEdits(): StepEdits {
       insertItem: async (path, index, item) => act(drawn, [make.insertItem(path, index, item)]),
       removeItem: async (path) => act(drawn, [make.removeItem(path)]),
       moveItem: async (path, to) => act(drawn, [make.moveItem(path, to)]),
-      insertTest: async (path, index) => act(drawn, [make.insertTest(path, index)]),
+      insertPredicate: async (path, index) => act(drawn, [make.insertPredicate(path, index)]),
       insertGroup: async (path, index, entry) => act(drawn, [make.insertGroup(path, index, entry)]),
       groupItems: async (path, entry) => act(drawn, [make.groupItems(path, entry)]),
       ungroupItem: async (path) => act(drawn, [make.ungroupItem(path)]),
       swapGroup: async (path, entry) => act(drawn, [make.swapGroup(path, entry)]),
       insertCase: async (path, index) => act(drawn, [make.insertCase(path, index)]),
       removeCase: async (path, index) => act(drawn, [make.removeCase(path, index)]),
-      insertEntry: async (path, index, key, value) =>
-        act(drawn, [make.insertEntry(path, index, key, value)]),
-      removeEntry: async (path) => act(drawn, [make.removeEntry(path)]),
-      moveEntry: async (path, to) => act(drawn, [make.moveEntry(path, to)]),
-      setStart: async (path, start) => act(drawn, [make.setStart(path, start)]),
-      startWith: async (path, entry) => act(drawn, [make.startWith(path, entry)]),
-      wrapChain: async (path, entry) => act(drawn, [make.wrapChain(path, entry)]),
-      insertLink: async (path, index, entry, insertionPoint) =>
-        act(drawn, [make.insertLink(path, index, entry, insertionPoint)]),
-      swapLink: async (path, entry, insertionPoint) =>
-        act(drawn, [make.swapLink(path, entry, insertionPoint)]),
-      removeLink: async (path) => act(drawn, [make.removeLink(path)]),
-      moveLink: async (path, to) => act(drawn, [make.moveLink(path, to)]),
+      insertPair: async (path, index, key, value) =>
+        act(drawn, [make.insertPair(path, index, key, value)]),
+      removePair: async (path) => act(drawn, [make.removePair(path)]),
+      movePair: async (path, to) => act(drawn, [make.movePair(path, to)]),
+      setRoot: async (path, root) => act(drawn, [make.setRoot(path, root)]),
+      setRootFunction: async (path, entry) => act(drawn, [make.setRootFunction(path, entry)]),
+      wrapExpression: async (path, entry) => act(drawn, [make.wrapExpression(path, entry)]),
+      insertMethod: async (path, index, entry, insertionPoint) =>
+        act(drawn, [make.insertMethod(path, index, entry, insertionPoint)]),
+      swapMethod: async (path, entry, insertionPoint) =>
+        act(drawn, [make.swapMethod(path, entry, insertionPoint)]),
+      removeMethod: async (path) => act(drawn, [make.removeMethod(path)]),
+      moveMethod: async (path, to) => act(drawn, [make.moveMethod(path, to)]),
       insertGroupCall: async (index, entry) => act(drawn, [make.insertGroupCall(index, entry)]),
       swapGroupCall: async (path, entry) => act(drawn, [make.swapGroupCall(path, entry)]),
       removeGroupCall: async (path) => act(drawn, [make.removeGroupCall(path)]),

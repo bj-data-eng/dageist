@@ -182,7 +182,7 @@ fn successive_decide_transfers_reject_a_reused_stream_before_approval() {
         id: WireStepId::from_model(&step),
         ordinal: 0,
         call: WireCall::from_model(&Call::from_parts("LazyFrame.head", Vec::new())).unwrap(),
-        links: Vec::new(),
+        methods: Vec::new(),
         unjudged: false,
     };
     let decision = |ordinal, decision| {

@@ -74,7 +74,7 @@ impl Grid {
 
 /// Every `After`, in the order the grid is written in.
 fn afters() -> Vec<After> {
-    let mut afters = vec![After::Start];
+    let mut afters = vec![After::Root];
     for dtype in Representative::ALL {
         for shape in Shape::ALL {
             afters.push(After::Value { dtype, shape });

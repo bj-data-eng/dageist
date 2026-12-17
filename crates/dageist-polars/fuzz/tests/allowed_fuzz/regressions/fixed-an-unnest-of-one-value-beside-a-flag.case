@@ -1,2 +1,2 @@
-{"a":"Date","b":"Date","revision":2}
-{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.filter","arguments":{"predicates":{"many":[{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"integer":1}}},"then":[{"entry":"Expr.value_counts","arguments":{}},{"entry":"Expr.struct.unnest","arguments":{}}]}},{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"boolean":true}}},"then":[]}}]}}}}]}
+{"a":"Date","b":"Date","revision":5}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.filter","arguments":{"predicates":{"list":[{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"integer":1}}},"methods":[{"entry":"Expr.value_counts","arguments":{}},{"entry":"Expr.struct.unnest","arguments":{}}]}},{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"boolean":true}}},"methods":[]}}]}}}}]}

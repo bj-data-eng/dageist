@@ -16,7 +16,7 @@ use dageist_catalog::call::{
 };
 use dageist_catalog::{Entry, Kind};
 use dageist_engine_contract::{
-    Call, Dtype, EngineError, InputLiteral, Schema, Segment, Start, Value,
+    Call, Dtype, EngineError, InputLiteral, Root, Schema, Segment, Value,
 };
 use std::borrow::Cow;
 
@@ -80,12 +80,12 @@ impl Walker<'_> {
     }
 
     /// Whether `value` is, or holds, an expression that begins with a connected list.
-    fn starts_from_a_list(&self, value: &Value) -> bool {
+    fn root_is_a_list(&self, value: &Value) -> bool {
         match value {
             Value::Expression(expression) => {
-                matches!(expression.start(), Start::Input(name) if self.is_input_list(name))
+                matches!(expression.root(), Root::Input(name) if self.is_input_list(name))
             }
-            Value::Many(items) => items.iter().any(|item| self.starts_from_a_list(item)),
+            Value::List(items) => items.iter().any(|item| self.root_is_a_list(item)),
             _ => false,
         }
     }
@@ -97,7 +97,7 @@ impl Walker<'_> {
             operand.shape == Shape::Counted
                 && call
                     .argument(name)
-                    .is_some_and(|value| self.starts_from_a_list(value))
+                    .is_some_and(|value| self.root_is_a_list(value))
         })
     }
 
@@ -136,7 +136,7 @@ impl Walker<'_> {
             self.refuse(&rule_refusal_because(rule, &said), false);
         }
         let none_was_left_out = self.none_is_left_out;
-        self.none_is_left_out = none_was_left_out || super::chain::leaves_none_out(call);
+        self.none_is_left_out = none_was_left_out || super::expressions::leaves_none_out(call);
         for given in call.arguments() {
             self.path
                 .push(Segment::Parameter(given.parameter().to_owned()));
@@ -167,10 +167,10 @@ impl Walker<'_> {
                 && matches!(
                     given.value(),
                     Value::Expression(expression)
-                        if expression.links().is_empty()
+                        if expression.methods().is_empty()
                             && matches!(
-                                expression.start(),
-                                Start::Input(name) if self.is_input_list(name)
+                                expression.root(),
+                                Root::Input(name) if self.is_input_list(name)
                             )
                 )
                 && let Some((_, operand)) = found.last_mut()
@@ -220,7 +220,7 @@ impl Walker<'_> {
                 let operand = self.expression(expression, held)?;
                 found.push((parameter.to_owned(), operand));
             }
-            Value::Many(items) => {
+            Value::List(items) => {
                 for (at, item) in items.iter().enumerate() {
                     self.path.push(Segment::Item(at));
                     self.value(item, parameter, held, found)?;
@@ -349,16 +349,16 @@ impl Walker<'_> {
 
     /// The dtype a first call gives, where its arguments decide it: that of the column it reads, or
     /// of the dtype a literal is given.
-    pub(super) fn start_dtype<'dtype>(
+    pub(super) fn root_dtype<'dtype>(
         &'dtype self,
-        start: &'dtype Call,
+        root: &'dtype Call,
     ) -> Option<Cow<'dtype, Dtype>> {
-        match start.entry_id() {
+        match root.entry_id() {
             "polars.col" => {
-                let Some(Value::Columns(names)) = start.argument("name") else {
+                let Some(Value::Columns(names)) = root.argument("name") else {
                     return None;
                 };
-                if Self::names_several(start) {
+                if Self::names_several(root) {
                     return None;
                 }
                 self.read_against()?.get(names.first()?).map(Cow::Borrowed)
@@ -366,7 +366,7 @@ impl Walker<'_> {
             // The column an index picks, where it is one and the table is known, and what a pivot's
             // aggregate reads as `element()`.
             "polars.first" | "polars.last" | "polars.nth" => {
-                match picked(start, self.read_against(), self.in_a_pivot_aggregate())? {
+                match picked(root, self.read_against(), self.in_a_pivot_aggregate())? {
                     Picked::Columns(names) => {
                         let [name] = names.as_slice() else {
                             return None;
@@ -377,21 +377,21 @@ impl Walker<'_> {
                     Picked::Refused(_) | Picked::ReadsAColumn | Picked::Unknown => None,
                 }
             }
-            "polars.lit" => match (typed_list_of(start), start.argument("dtype")) {
+            "polars.lit" => match (typed_list_of(root), root.argument("dtype")) {
                 (Some(list), _) => list.ok().map(Cow::Owned),
                 (None, Some(Value::Dtype(dtype))) => Some(Cow::Borrowed(dtype.as_dtype())),
                 _ => None,
             },
             "polars.element" => self.values_of_a_pivot().map(Cow::Borrowed),
-            _ => made_dtype(start, self.questions.time_zone_policy()).map(Cow::Owned),
+            _ => made_dtype(root, self.questions.time_zone_policy()).map(Cow::Owned),
         }
     }
 
     /// Whether a function that selects columns by index picks no column, or several, or the columns
     /// it picks are not known: the walk then gives no dtype, as it gives none to a `col` of several
     /// names.
-    pub(super) fn picks_other_than_one(&self, start: &Call) -> bool {
-        match picked(start, self.read_against(), self.in_a_pivot_aggregate()) {
+    pub(super) fn picks_other_than_one(&self, root: &Call) -> bool {
+        match picked(root, self.read_against(), self.in_a_pivot_aggregate()) {
             Some(Picked::Columns(names)) => names.len() != 1,
             Some(Picked::Unknown) => true,
             Some(Picked::Element | Picked::Refused(_) | Picked::ReadsAColumn) | None => false,
@@ -399,18 +399,18 @@ impl Walker<'_> {
     }
 
     /// The class a first call gives, where its arguments decide it.
-    pub(super) fn start_class(&self, start: &Call) -> Result<Option<Representative>, EngineError> {
-        Ok(match start.entry_id() {
-            "polars.col" => self.column_of(start),
-            "polars.lit" => literal_class(start, self.questions)?,
+    pub(super) fn root_class(&self, root: &Call) -> Result<Option<Representative>, EngineError> {
+        Ok(match root.entry_id() {
+            "polars.col" => self.column_of(root),
+            "polars.lit" => literal_class(root, self.questions)?,
             "polars.element" => self.group_of(),
             "polars.first" | "polars.last" | "polars.nth" => self
-                .start_dtype(start)
+                .root_dtype(root)
                 .as_deref()
                 .and_then(Representative::of),
             // A struct is the class of a struct, whatever fields it is made of.
             "polars.struct" => Some(Representative::Struct),
-            _ => made_dtype(start, self.questions.time_zone_policy())
+            _ => made_dtype(root, self.questions.time_zone_policy())
                 .as_ref()
                 .and_then(Representative::of),
         })

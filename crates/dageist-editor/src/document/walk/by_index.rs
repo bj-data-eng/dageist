@@ -29,7 +29,7 @@ pub(super) fn is_by_index(entry: &str) -> bool {
 
 /// The names `first` or `last` is given, which Python makes `col(*names).first()` of, in the order
 /// written and once each, as Polars drops a name it has met.
-fn names_given(start: &Call) -> Vec<String> {
+fn names_given(root: &Call) -> Vec<String> {
     let mut names: Vec<String> = Vec::new();
     let mut take = |value: &Value| {
         if let Value::Columns(given) = value {
@@ -40,7 +40,7 @@ fn names_given(start: &Call) -> Vec<String> {
             }
         }
     };
-    if let Some(Value::Many(items)) = start.argument("columns") {
+    if let Some(Value::List(items)) = root.argument("columns") {
         items.iter().for_each(&mut take);
     }
     names
@@ -56,16 +56,16 @@ fn at(index: i64, width: usize) -> Option<usize> {
     }
 }
 
-/// What the function `start` picks of the table `schema`, where it is `first`, `last` or `nth`, and
+/// What the function `root` picks of the table `schema`, where it is `first`, `last` or `nth`, and
 /// `None` where it is another function. `in_a_pivot` says that it stands in a pivot's aggregate,
 /// where Polars takes `first()` and `nth(0)`, `strict` set or not, as it takes `element()`, the
 /// values of a group, and refuses every other form of these functions.
-pub(super) fn picked(start: &Call, schema: Option<&Schema>, in_a_pivot: bool) -> Option<Picked> {
-    if in_a_pivot && is_by_index(start.entry_id()) {
-        let element = match start.entry_id() {
-            "polars.first" => names_given(start).is_empty(),
+pub(super) fn picked(root: &Call, schema: Option<&Schema>, in_a_pivot: bool) -> Option<Picked> {
+    if in_a_pivot && is_by_index(root.entry_id()) {
+        let element = match root.entry_id() {
+            "polars.first" => names_given(root).is_empty(),
             "polars.nth" => {
-                matches!(start.argument("indices"), Some(Value::Many(items))
+                matches!(root.argument("indices"), Some(Value::List(items))
                     if matches!(items.as_slice(), [Value::Integer(0)]))
             }
             _ => false,
@@ -76,9 +76,9 @@ pub(super) fn picked(start: &Call, schema: Option<&Schema>, in_a_pivot: bool) ->
             Picked::ReadsAColumn
         });
     }
-    let indices: Vec<i64> = match start.entry_id() {
+    let indices: Vec<i64> = match root.entry_id() {
         "polars.first" | "polars.last" => {
-            let names = names_given(start);
+            let names = names_given(root);
             if !names.is_empty() {
                 // The first or the last value of the columns named, which `col` reads: a pattern
                 // picks columns the walk does not read.
@@ -93,15 +93,15 @@ pub(super) fn picked(start: &Call, schema: Option<&Schema>, in_a_pivot: bool) ->
                     },
                 );
             }
-            vec![if start.entry_id() == "polars.first" {
+            vec![if root.entry_id() == "polars.first" {
                 0
             } else {
                 -1
             }]
         }
         // The indices are integers, as admission holds them to be.
-        "polars.nth" => match start.argument("indices") {
-            Some(Value::Many(items)) => items
+        "polars.nth" => match root.argument("indices") {
+            Some(Value::List(items)) => items
                 .iter()
                 .filter_map(|item| match item {
                     Value::Integer(index) => Some(*index),
@@ -112,7 +112,7 @@ pub(super) fn picked(start: &Call, schema: Option<&Schema>, in_a_pivot: bool) ->
         },
         _ => return None,
     };
-    let strict = !matches!(start.argument("strict"), Some(Value::Boolean(Some(false))));
+    let strict = !matches!(root.argument("strict"), Some(Value::Boolean(Some(false))));
     let Some(schema) = schema else {
         return Some(Picked::Unknown);
     };
@@ -134,14 +134,14 @@ pub(super) fn picked(start: &Call, schema: Option<&Schema>, in_a_pivot: bool) ->
 
 /// Whether the first call reads the first or the last value of the columns it names, which is one
 /// value for each and not the column.
-pub(super) fn is_a_value_of_named_columns(start: &Call) -> bool {
-    matches!(start.entry_id(), "polars.first" | "polars.last") && !names_given(start).is_empty()
+pub(super) fn is_a_value_of_named_columns(root: &Call) -> bool {
+    matches!(root.entry_id(), "polars.first" | "polars.last") && !names_given(root).is_empty()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use dageist_engine_contract::{Dtype, Field, Given};
+    use dageist_engine_contract::{Dtype, Field, NamedArgument};
 
     fn table() -> Schema {
         Schema::try_from_fields(
@@ -155,13 +155,13 @@ mod tests {
     fn call(entry: &str, arguments: Vec<(&str, Value)>) -> Call {
         let given = arguments
             .into_iter()
-            .map(|(name, value)| Given::new(name, value))
+            .map(|(name, value)| NamedArgument::new(name, value))
             .collect();
         Call::from_parts(entry.to_owned(), given)
     }
 
     fn indices(indices: &[i64]) -> Value {
-        Value::Many(indices.iter().copied().map(Value::Integer).collect())
+        Value::List(indices.iter().copied().map(Value::Integer).collect())
     }
 
     fn nth(indices_given: &[i64], strict: Option<bool>) -> Call {
@@ -240,9 +240,9 @@ mod tests {
         assert_eq!(names(picked(&first, Some(&table), false)), ["a"]);
         assert_eq!(names(picked(&last, Some(&table), false)), ["c"]);
         let empty = Schema::default();
-        for start in [&first, &last] {
+        for root in [&first, &last] {
             assert!(matches!(
-                picked(start, Some(&empty), false),
+                picked(root, Some(&empty), false),
                 Some(Picked::Refused(_))
             ));
         }
@@ -262,7 +262,7 @@ mod tests {
                 entry,
                 vec![(
                     "columns",
-                    Value::Many(
+                    Value::List(
                         names
                             .iter()
                             .map(|name| Value::Columns(vec![(*name).to_owned()]))
@@ -303,7 +303,7 @@ mod tests {
             picked(&nth(&[0], Some(false)), Some(&table), true),
             Some(Picked::Element)
         );
-        for start in [
+        for root in [
             call("polars.last", vec![]),
             nth(&[1], None),
             nth(&[0, 1], None),
@@ -311,9 +311,9 @@ mod tests {
             nth(&[], None),
         ] {
             assert_eq!(
-                picked(&start, Some(&table), true),
+                picked(&root, Some(&table), true),
                 Some(Picked::ReadsAColumn),
-                "{start:?}"
+                "{root:?}"
             );
         }
         assert_eq!(

@@ -10,7 +10,16 @@
 import { useCallback, useContext, useState } from 'react';
 
 import type { Look, Offer, OfferGroup, SideAction, Tone } from '@dageist/design';
-import { FreshContext, Hint, Line, Lines, OfferList, Piece, Popover, Slot } from '@dageist/design';
+import {
+  FreshContext,
+  Hint,
+  Line,
+  Lines,
+  OfferList,
+  SyntaxUnit,
+  Popover,
+  Slot,
+} from '@dageist/design';
 import type {
   ArgumentRequest,
   ArgumentView,
@@ -21,8 +30,8 @@ import type {
 
 import type { FitSlot } from './ask';
 import { useCandidateFits, useOffers, useReadTyped } from './ask';
-import type { ChainBlocksProps, MethodInsertionProps } from './chainDrawing';
-import { useChainDrawing } from './chainDrawing';
+import type { ExpressionBlocksProps, MethodInsertionProps } from './expressionDrawing';
+import { useExpressionDrawing } from './expressionDrawing';
 import { useStepAt, useStepEdits } from './editor';
 import { useCatalogue, useNode } from './EngineProvider';
 import { usePreparedStep } from './engine';
@@ -31,10 +40,10 @@ import {
   inputGroup,
   listedGroups,
   refusalOf,
-  startFunctions,
+  rootFunctions,
   valueGroup,
 } from './engineLists';
-import { markOpening } from './Starts';
+import { markOpening } from './RootFunction';
 import { anyField, counted, fieldOffers, matches, offer, titled } from './offers';
 import { useFieldHint } from './origins';
 import { PositionsContext, useListState, usePositions } from './positions';
@@ -52,12 +61,12 @@ import {
   linesPath,
   removalOf,
 } from './model/conditions';
-import type { ExpressionView, Path, TestView, Typed } from './model/doc';
+import type { ExpressionView, Path, ComparisonLine, Typed } from './model/doc';
 import {
   expressionOf,
   isWithin,
   itemSegment,
-  linkSegment,
+  methodSegment,
   parameterSegment,
   pathKey,
   under,
@@ -67,7 +76,7 @@ import { findColumn } from './model/frame';
 import { findInput, inputLines } from './model/inputs';
 import { lineIntoNewListAction } from './model/actions';
 import { comparisonOption, comparisonOptions } from './model/catalogue';
-import { NO_POSITIONS, insertionPointRequest, startRequest } from './model/insertionPoint';
+import { NO_POSITIONS, insertionPointRequest, rootRequest } from './model/insertionPoint';
 import {
   HOLE,
   fieldArgument,
@@ -81,7 +90,7 @@ import {
   actionsOf,
   fieldInsertion,
   lineDrawing,
-  listsChainRow,
+  listsExpressionRow,
   noAddition,
   valueDrawing,
 } from './model/words';
@@ -90,14 +99,14 @@ import {
  * Draws an expression, which the list of steps supplies, so that this file does not import the
  * expression's drawing.
  */
-function ChainBlocks(props: ChainBlocksProps): React.JSX.Element {
-  const { ChainBlocks: Drawn } = useChainDrawing();
+function ExpressionBlocks(props: ExpressionBlocksProps): React.JSX.Element {
+  const { ExpressionBlocks: Drawn } = useExpressionDrawing();
   return <Drawn {...props} />;
 }
 
 /** Draws the list that adds a method, which the list of steps supplies. */
 function MethodInsertion(props: MethodInsertionProps): React.JSX.Element {
-  const { MethodInsertion: Drawn } = useChainDrawing();
+  const { MethodInsertion: Drawn } = useExpressionDrawing();
   return <Drawn {...props} />;
 }
 
@@ -178,10 +187,10 @@ export function ValueSlot({
   const [inserting, setInserting] = useState<HTMLElement | null>(null);
   // What may stand here, as the engine says of the position: the functions an expression may begin
   // with, and which of the columns, inputs and literals fit.
-  const startKnown = positions !== null && positions.length > 0;
-  const startOffers = useOffers(list.open && startKnown ? startRequest(positions) : null);
+  const rootKnown = positions !== null && positions.length > 0;
+  const rootOffers = useOffers(list.open && rootKnown ? rootRequest(positions) : null);
   const slot: FitSlot | null =
-    !startKnown && argument === null ? null : { start: startKnown ? positions : null, argument };
+    !rootKnown && argument === null ? null : { start: rootKnown ? positions : null, argument };
   const fits = useCandidateFits(slot, list.open, frame, node);
   const readings = useReadTyped(
     list.open ? { text: list.typed, typed: { kind: 'expression' }, slot } : null,
@@ -205,8 +214,8 @@ export function ValueSlot({
       },
     };
     // An expression of its own begins with a column, which the engine says may stand here or not.
-    const chainRefusal = refusalOf(startOffers, 'polars.col');
-    const chain = offer(
+    const expressionRefusal = refusalOf(rootOffers, 'polars.col');
+    const expressionOffer = offer(
       '…',
       'function',
       'an expression of its own',
@@ -214,13 +223,13 @@ export function ValueSlot({
         onSet(HOLE);
         if (openId !== undefined) fresh.mark(openId);
       },
-      { id: 'chain', look: 'dots', act: true, reason: chainRefusal },
+      { id: 'expression', look: 'dots', act: true, reason: expressionRefusal },
     );
     // The groups go from the shortest to the longest, so a long one never hides a short one.
     return listedGroups(
       { word: 'value', fromPath: path !== null },
       {
-        chain: () => [titled(null, listsChainRow(typed) ? [chain] : [])],
+        expression: () => [titled(null, listsExpressionRow(typed) ? [expressionOffer] : [])],
         values: () => [valueGroup({ ...rows, readings })],
         inputs: () => [inputGroup(rows)],
         fields: () => [fieldGroup(rows)],
@@ -229,20 +238,20 @@ export function ValueSlot({
         functions: () =>
           path === null
             ? []
-            : startFunctions(catalogue, startOffers, startKnown, typed, (id) => {
+            : rootFunctions(catalogue, rootOffers, rootKnown, typed, (id) => {
                 markOpening(fresh, step.id, path, catalogue.entries.get(id) ?? null);
-                void edits.startWith(path, id);
+                void edits.setRootFunction(path, id);
               }),
       },
     );
   };
 
-  if (drawing.drawn === 'chain' && expression !== null && path !== null) {
+  if (drawing.drawn === 'expression' && expression !== null && path !== null) {
     // An expression is written where it stands. What it begins with takes the whole expression
     // away.
     return (
       <PositionsContext.Provider value={positions ?? NO_POSITIONS}>
-        <ChainBlocks
+        <ExpressionBlocks
           expression={expression}
           path={path}
           frame={frame}
@@ -259,11 +268,11 @@ export function ValueSlot({
 
   // An expression that is not in the document cannot be written where it stands, so it says no
   // value is picked.
-  const shape: WordShape = drawing.drawn === 'chain' ? { kind: 'unset' } : drawing.shape;
+  const shape: WordShape = drawing.drawn === 'expression' ? { kind: 'unset' } : drawing.shape;
   const removable = onRemove !== undefined;
   // A method can follow a connected input or a literal that stands in the document.
   const adding =
-    drawing.drawn === 'start' && path !== null ? actionsOf('startWord', removable) : null;
+    drawing.drawn === 'root' && path !== null ? actionsOf('rootWord', removable) : null;
   const word = actionsOf('word', removable);
   const actions = adding ?? word;
   let shown: { label: string; tone: Tone; look: Look; wrong: boolean; lines: string[] };
@@ -298,7 +307,7 @@ export function ValueSlot({
   }
   return (
     <>
-      <Piece
+      <SyntaxUnit
         remove={
           actions.remove && onRemove !== undefined
             ? {
@@ -328,7 +337,7 @@ export function ValueSlot({
             onType={list.onType}
           />
         </Hint>
-      </Piece>
+      </SyntaxUnit>
       {inserting !== null && path !== null && (
         <MethodInsertion
           path={path}
@@ -344,9 +353,9 @@ export function ValueSlot({
 }
 
 /** What a comparison shows and reports. */
-interface TestBlocksProps {
-  readonly test: TestView;
-  /** The way to the expression that is the test. */
+interface ComparisonLineBlocksProps {
+  readonly comparisonLine: ComparisonLine;
+  /** The way to the expression that is the comparison line. */
   readonly path: Path;
   readonly frame: Frame;
   /** Takes the line away, which each of the three words offers. */
@@ -359,7 +368,13 @@ interface TestBlocksProps {
  * Draws a comparison as three blocks: a column, a comparison and a value. The column also adds a
  * method after it, which makes the line an expression of its own.
  */
-function TestBlocks({ test, path, frame, remove, add }: TestBlocksProps): React.JSX.Element {
+function ComparisonLineBlocks({
+  comparisonLine,
+  path,
+  frame,
+  remove,
+  add,
+}: ComparisonLineBlocksProps): React.JSX.Element {
   const fresh = useContext(FreshContext);
   const catalogue = useCatalogue();
   const prepared = usePreparedStep();
@@ -368,41 +383,43 @@ function TestBlocks({ test, path, frame, remove, add }: TestBlocksProps): React.
   const fieldHint = useFieldHint();
   const positions = usePositions();
   const wrongAt = useIsWrongAt();
-  const column = test.column === null ? null : findColumn(frame, test.column);
-  const linkPath = under(path, linkSegment(0));
-  const valuePath = under(linkPath, parameterSegment('other'));
+  const column = comparisonLine.column === null ? null : findColumn(frame, comparisonLine.column);
+  const methodPath = under(path, methodSegment(0));
+  const valuePath = under(methodPath, parameterSegment('other'));
   // The value is the argument of the method the comparison is written as, which follows the
   // column: the engine says what fits it.
   const argument: ArgumentRequest | null =
     column === null || positions.length === 0
       ? null
       : {
-          entry: test.comparison.entry,
+          entry: comparisonLine.comparison.entry,
           parameter: 'other',
           insertionPoint: {
             positions,
             after: { kind: 'value', dtype: column.dtype, shape: 'many' },
           },
         };
-  const insertionPoint = prepared?.chains.get(pathKey(path))?.insertionPoints[0] ?? null;
+  const insertionPoint = prepared?.expressionDtypes.get(pathKey(path))?.insertionPoints[0] ?? null;
   const [inserting, setInserting] = useState<HTMLElement | null>(null);
-  const insertion = fieldInsertion(test);
+  const insertion = fieldInsertion(comparisonLine);
 
   // What each comparison is written as and means is the engine's, as the catalogue lists it.
-  const held = comparisonOption(catalogue, test.comparison.entry);
+  const held = comparisonOption(catalogue, comparisonLine.comparison.entry);
   return (
     <>
-      <Piece
+      <SyntaxUnit
         remove={remove}
         add={insertion === null ? null : { label: insertion.label, onPress: setInserting }}
       >
         <Hint lines={fieldHint(column)} code={false}>
           <Slot
-            label={test.column ?? 'column'}
-            tone={test.column === null ? 'value' : 'column'}
-            look={test.column === null ? 'none' : 'plain'}
+            label={comparisonLine.column ?? 'column'}
+            tone={comparisonLine.column === null ? 'value' : 'column'}
+            look={comparisonLine.column === null ? 'none' : 'plain'}
             wrong={
-              test.column === null || column === null || wrongAt(under(path, { kind: 'start' }))
+              comparisonLine.column === null ||
+              column === null ||
+              wrongAt(under(path, { kind: 'root' }))
             }
             openNow={fresh.id === `${step.id}:${pathKey(path)}`}
             names
@@ -415,14 +432,14 @@ function TestBlocks({ test, path, frame, remove, add }: TestBlocksProps): React.
                   frame,
                   typed,
                   anyField((name) => {
-                    void edits.setStart(path, { kind: 'field', name });
+                    void edits.setRoot(path, { kind: 'column', name });
                   }),
                 ),
               ),
             ]}
           />
         </Hint>
-      </Piece>
+      </SyntaxUnit>
       {inserting !== null && insertion !== null && (
         <MethodInsertion
           path={path}
@@ -433,12 +450,12 @@ function TestBlocks({ test, path, frame, remove, add }: TestBlocksProps): React.
           }}
         />
       )}
-      <Piece remove={remove} add={add}>
+      <SyntaxUnit remove={remove} add={add}>
         <Slot
           label={held.sign}
           tone="compare"
           look="compare"
-          wrong={wrongAt(linkPath)}
+          wrong={wrongAt(methodPath)}
           names
           describedAs={`Comparison: ${held.hint}`}
           placeholder="Search the comparisons"
@@ -453,8 +470,8 @@ function TestBlocks({ test, path, frame, remove, add }: TestBlocksProps): React.
                     'compare',
                     option.hint,
                     () => {
-                      void edits.swapLink(
-                        linkPath,
+                      void edits.swapMethod(
+                        methodPath,
                         option.entry,
                         insertionPoint === null ? null : insertionPointRequest(insertionPoint),
                       );
@@ -466,13 +483,13 @@ function TestBlocks({ test, path, frame, remove, add }: TestBlocksProps): React.
           ]}
         />
         <ValueSlot
-          expression={expressionOf(test.other)}
+          expression={expressionOf(comparisonLine.other)}
           path={valuePath}
           frame={frame}
           label={
-            test.column === null
+            comparisonLine.column === null
               ? 'The value the column is compared with'
-              : `Value compared with ${test.column}`
+              : `Value compared with ${comparisonLine.column}`
           }
           positions={positions.length === 0 ? null : positions}
           argument={argument}
@@ -480,7 +497,7 @@ function TestBlocks({ test, path, frame, remove, add }: TestBlocksProps): React.
             void edits.setArgument(valuePath, request);
           }}
         />
-      </Piece>
+      </SyntaxUnit>
     </>
   );
 }
@@ -509,9 +526,9 @@ function lineOffers(typed: string, onKind: (kind: LineKind) => void): OfferGroup
           const onPick = (): void => {
             onKind(choice.kind);
           };
-          if (choice.kind === 'chain') {
+          if (choice.kind === 'expression') {
             return offer(choice.label, 'function', choice.note, onPick, {
-              id: 'chain',
+              id: 'expression',
               look: 'dots',
               act: true,
             });
@@ -558,7 +575,7 @@ function useLineAdding(listPath: Path, lines: ArgumentView | undefined): LineAdd
     // A new group opens at its first test, and any other line at itself.
     const opens = group === null ? itemPath : under(linesPath(itemPath), itemSegment(0));
     fresh.mark(`${step.id}:${pathKey(opens)}`);
-    if (kind === 'chain') {
+    if (kind === 'expression') {
       if (lines === undefined) void edits.setArgument(listPath, listArgument([HOLE]));
       else void edits.insertItem(listPath, at, HOLE);
       return;
@@ -569,7 +586,7 @@ function useLineAdding(listPath: Path, lines: ArgumentView | undefined): LineAdd
       const entry = group === null ? null : groupId(group);
       void edits.together((make) => lineIntoNewListAction(make, listPath, at, entry));
     } else if (group === null) {
-      void edits.insertTest(listPath, at);
+      void edits.insertPredicate(listPath, at);
     } else {
       void edits.insertGroup(listPath, at, groupId(group));
     }
@@ -701,11 +718,11 @@ function LineItems({
             }
           : null;
         switch (drawing.drawn) {
-          case 'chain':
+          case 'expression':
             // An expression is a line of its own, and what it begins with takes the line away.
             return (
               <Line key={at}>
-                <ChainBlocks
+                <ExpressionBlocks
                   expression={expression}
                   path={itemPath}
                   frame={frame}
@@ -729,8 +746,8 @@ function LineItems({
           case 'condition':
             return (
               <Line key={at}>
-                <TestBlocks
-                  test={drawing.test}
+                <ComparisonLineBlocks
+                  comparisonLine={drawing.comparisonLine}
                   path={itemPath}
                   frame={frame}
                   remove={remove}
@@ -785,7 +802,7 @@ function GroupLine({
   };
   return (
     <>
-      <Piece
+      <SyntaxUnit
         remove={
           headActions.remove
             ? { label: `Remove the ${wording.text} group`, onPress: onRemove }
@@ -824,7 +841,7 @@ function GroupLine({
             ]}
           />
         </span>
-      </Piece>
+      </SyntaxUnit>
       <LineItems
         listPath={listPath}
         items={itemsOf(group.lines)}
@@ -906,7 +923,7 @@ export function ConditionBlocks({
                 'function',
                 shown.hint,
                 () => {
-                  adding.add(word === 'all' ? 'test' : word, 0);
+                  adding.add(word === 'all' ? 'comparison' : word, 0);
                 },
                 { id: `group:${word}`, act: true },
               ),
@@ -921,9 +938,9 @@ export function ConditionBlocks({
               'function',
               'an expression of its own, ending in a comparison',
               () => {
-                adding.add('chain', 0);
+                adding.add('expression', 0);
               },
-              { id: 'chain', look: 'dots', act: true },
+              { id: 'expression', look: 'dots', act: true },
             ),
           ].filter((row) => matches(typed, row.label, row.note)),
         ),
@@ -931,7 +948,7 @@ export function ConditionBlocks({
     />
   ) : (
     <>
-      <Piece
+      <SyntaxUnit
         remove={headActions.remove ? { label: 'Remove the condition', onPress: clear } : null}
         add={
           headActions.add
@@ -945,7 +962,7 @@ export function ConditionBlocks({
         }
       >
         <GroupWordSlot word={layout.word} tone={tone} onPick={pick} more={[]} />
-      </Piece>
+      </SyntaxUnit>
       <LineItems
         listPath={listPath}
         items={items}

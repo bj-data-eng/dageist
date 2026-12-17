@@ -18,7 +18,7 @@ export interface SetsArgument {
 
 /** The ways to make the edits that put a line into a list of conditions. */
 export interface InsertsLine extends SetsArgument {
-  readonly insertTest: (path: Path, at: number) => EditRequest;
+  readonly insertPredicate: (path: Path, at: number) => EditRequest;
   readonly insertGroup: (path: Path, at: number, entry: string) => EditRequest;
 }
 
@@ -61,6 +61,6 @@ export function lineIntoNewListAction(
 ): Action {
   return [
     make.setArgument(list, listArgument([])),
-    group === null ? make.insertTest(list, at) : make.insertGroup(list, at, group),
+    group === null ? make.insertPredicate(list, at) : make.insertGroup(list, at, group),
   ];
 }

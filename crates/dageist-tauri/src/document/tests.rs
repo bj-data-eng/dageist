@@ -27,30 +27,30 @@ const REFRESH: &str = "DAGEIST_REFRESH_EDITS";
 const REFRESH_COMMAND: &str = "cargo test --offline --locked -p dageist-tauri document::tests::the_snapshots_are_what_the_commands_return";
 
 fn column(name: &str) -> Value {
-    json!({ "expression": { "start": {
+    json!({ "expression": { "root": {
         "entry": "polars.col",
         "arguments": { "name": { "columns": [name] } }
-    }, "then": [] } })
+    }, "methods": [] } })
 }
 
 /// A sort by `document_id`, then a column `earlier` that is the timestamp shifted by a row.
 fn small_text() -> String {
     json!({ "version": 1, "steps": [
         { "id": "sort", "call": { "entry": "LazyFrame.sort", "arguments": {
-            "by": { "many": [column("document_id")] },
-            "descending": { "many": [{ "boolean": false }] }
+            "by": { "list": [column("document_id")] },
+            "descending": { "list": [{ "boolean": false }] }
         } } },
         { "id": "earlier", "call": { "entry": "LazyFrame.with_columns", "arguments": {
             "named_exprs": { "pairs": [[
                 { "columns": ["earlier"] },
-                { "expression": { "start": {
+                { "expression": { "root": {
                     "entry": "polars.col",
                     "arguments": { "name": { "columns": ["timestamp"] } }
-                }, "then": [{ "entry": "Expr.shift", "arguments": {
-                    "n": { "expression": { "start": {
+                }, "methods": [{ "entry": "Expr.shift", "arguments": {
+                    "n": { "expression": { "root": {
                         "entry": "polars.lit",
                         "arguments": { "value": { "integer": 1 } }
-                    }, "then": [] } }
+                    }, "methods": [] } }
                 } }] } }
             ]] }
         } } }
@@ -149,27 +149,27 @@ fn the_document_is_sent_as_the_calls_it_holds_with_numbers_as_the_engine_words_t
         json!({
             "entry": "LazyFrame.sort",
             "arguments": [
-                { "parameter": "by", "value": { "kind": "many", "items": [{
+                { "parameter": "by", "value": { "kind": "list", "items": [{
                     "kind": "expression",
-                    "start": { "kind": "call", "call": {
+                    "root": { "kind": "call", "call": {
                         "entry": "polars.col",
                         "arguments": [{ "parameter": "name", "value": {
                             "kind": "columns", "names": ["document_id"]
                         } }]
                     } },
-                    "links": []
+                    "methods": []
                 }] } },
-                { "parameter": "descending", "value": { "kind": "many", "items": [
+                { "parameter": "descending", "value": { "kind": "list", "items": [
                     { "kind": "boolean", "value": false }
                 ] } }
             ]
         })
     );
     // The shift's argument is a literal one, with the words the engine shows it as.
-    let link = &steps[1]["call"]["arguments"][0]["value"]["entries"][0]["value"]["links"][0];
-    assert_eq!(link["entry"], "Expr.shift");
+    let method = &steps[1]["call"]["arguments"][0]["value"]["pairs"][0]["value"]["methods"][0];
+    assert_eq!(method["entry"], "Expr.shift");
     assert_eq!(
-        link["arguments"][0]["value"]["start"]["call"]["arguments"][0]["value"],
+        method["arguments"][0]["value"]["root"]["call"]["arguments"][0]["value"],
         json!({ "kind": "integer", "shown": "1" })
     );
     // And what running it reported comes with it.
@@ -201,12 +201,12 @@ fn a_step_added_is_started_by_the_engine_and_the_revision_moves_on() {
     // A new filter starts as an equality of a column and a value still to be picked.
     assert_eq!(
         steps[1]["call"]["arguments"][0],
-        json!({ "parameter": "predicates", "value": { "kind": "many", "items": [{
+        json!({ "parameter": "predicates", "value": { "kind": "list", "items": [{
             "kind": "expression",
-            "start": { "kind": "hole" },
-            "links": [{ "entry": "Expr.eq", "arguments": [{
+            "root": { "kind": "hole" },
+            "methods": [{ "entry": "Expr.eq", "arguments": [{
                 "parameter": "other",
-                "value": { "kind": "expression", "start": { "kind": "hole" }, "links": [] }
+                "value": { "kind": "expression", "root": { "kind": "hole" }, "methods": [] }
             }] }]
         }] } })
     );
@@ -226,7 +226,7 @@ fn an_argument_is_set_from_what_the_view_sends_and_the_next_edit_follows_the_new
         json!([
             { "kind": "parameter", "name": "named_exprs" },
             { "kind": "value", "index": 0 },
-            { "kind": "link", "index": 0 },
+            { "kind": "method", "index": 0 },
             { "kind": "parameter", "name": "n" }
         ]),
     );
@@ -243,10 +243,10 @@ fn an_argument_is_set_from_what_the_view_sends_and_the_next_edit_follows_the_new
     )
     .expect("an answer");
     assert_eq!(sent["revision"], 2);
-    let link = &sent["document"]["steps"][1]["call"]["arguments"][0]["value"]["entries"][0]["value"]
-        ["links"][0];
+    let method = &sent["document"]["steps"][1]["call"]["arguments"][0]["value"]["pairs"][0]["value"]
+        ["methods"][0];
     assert_eq!(
-        link["arguments"][0]["value"]["start"]["call"]["arguments"][0]["value"],
+        method["arguments"][0]["value"]["root"]["call"]["arguments"][0]["value"],
         json!({ "kind": "integer", "shown": "3" })
     );
 }
@@ -267,8 +267,8 @@ fn a_boolean_and_a_list_the_view_sends_as_a_literal_are_held_as_the_value_of_lit
             }] }),
         )
         .expect("an answer");
-        sent["document"]["steps"][1]["call"]["arguments"][0]["value"]["entries"][0]["value"]
-            ["links"][0]["arguments"][0]["value"]["start"]["call"]["arguments"][0]["value"]
+        sent["document"]["steps"][1]["call"]["arguments"][0]["value"]["pairs"][0]["value"]
+            ["methods"][0]["arguments"][0]["value"]["root"]["call"]["arguments"][0]["value"]
             .clone()
     };
     assert_eq!(
@@ -281,7 +281,7 @@ fn a_boolean_and_a_list_the_view_sends_as_a_literal_are_held_as_the_value_of_lit
             { "kind": "string", "value": "a" },
             { "kind": "boolean", "value": false }
         ] })),
-        json!({ "kind": "many", "items": [
+        json!({ "kind": "list", "items": [
             { "kind": "integer", "shown": "1" },
             { "kind": "string", "value": "a" },
             { "kind": "boolean", "value": false }
@@ -300,7 +300,7 @@ fn a_method_inserted_at_the_insertion_point_the_report_gives_gets_the_default_th
         documents,
         "edit_document",
         json!({ "revision": 1, "edits": [{
-            "kind": "insertLink",
+            "kind": "insertMethod",
             "expression": location(1, "earlier", json!([
                 { "kind": "parameter", "name": "named_exprs" },
                 { "kind": "value", "index": 0 }
@@ -311,10 +311,10 @@ fn a_method_inserted_at_the_insertion_point_the_report_gives_gets_the_default_th
         }] }),
     )
     .expect("an answer");
-    let links = &sent["document"]["steps"][1]["call"]["arguments"][0]["value"]["entries"][0]["value"]
-        ["links"];
-    assert_eq!(links[1]["entry"], "Expr.dt.date");
-    assert_eq!(links[1]["arguments"], json!([]));
+    let methods = &sent["document"]["steps"][1]["call"]["arguments"][0]["value"]["pairs"][0]["value"]
+        ["methods"];
+    assert_eq!(methods[1]["entry"], "Expr.dt.date");
+    assert_eq!(methods[1]["arguments"], json!([]));
 }
 
 /// The way to the number the shift of `small_text` is given, which is a literal.
@@ -322,14 +322,14 @@ fn shifted_by() -> Value {
     json!([
         { "kind": "parameter", "name": "named_exprs" },
         { "kind": "value", "index": 0 },
-        { "kind": "link", "index": 0 },
+        { "kind": "method", "index": 0 },
         { "kind": "parameter", "name": "n" }
     ])
 }
 
 /// The expression the shift of `small_text` is given, in a state the host sent.
 fn shift_count(sent: &Value) -> &Value {
-    &sent["document"]["steps"][1]["call"]["arguments"][0]["value"]["entries"][0]["value"]["links"]
+    &sent["document"]["steps"][1]["call"]["arguments"][0]["value"]["pairs"][0]["value"]["methods"]
         [0]["arguments"][0]["value"]
 }
 
@@ -339,7 +339,7 @@ fn a_method_inserted_after_a_literal_leaves_the_literal_where_it_begins_the_expr
         documents_of(&small_text()),
         1,
         json!({
-            "kind": "insertLink",
+            "kind": "insertMethod",
             "expression": location(1, "earlier", shifted_by()),
             "at": 0,
             "entry": "Expr.abs",
@@ -349,14 +349,14 @@ fn a_method_inserted_after_a_literal_leaves_the_literal_where_it_begins_the_expr
     .expect("an answer");
     let count = shift_count(&sent);
     assert_eq!(
-        count["start"],
+        count["root"],
         json!({ "kind": "call", "call": {
             "entry": "polars.lit",
             "arguments": [{ "parameter": "value", "value": { "kind": "integer", "shown": "1" } }]
         } })
     );
     assert_eq!(
-        count["links"],
+        count["methods"],
         json!([{ "entry": "Expr.abs", "arguments": [] }])
     );
 }
@@ -376,7 +376,7 @@ fn a_literal_that_begins_an_expression_with_methods_is_retyped_with_its_methods_
     make(
         1,
         json!({
-            "kind": "insertLink",
+            "kind": "insertMethod",
             "expression": location(1, "earlier", shifted_by()),
             "at": 0,
             "entry": "Expr.abs",
@@ -388,19 +388,19 @@ fn a_literal_that_begins_an_expression_with_methods_is_retyped_with_its_methods_
     make(
         2,
         json!({
-            "kind": "setStart",
+            "kind": "setRoot",
             "expression": location(1, "earlier", shifted_by()),
-            "start": { "kind": "literal", "literal": { "kind": "integer", "value": 7 } }
+            "root": { "kind": "literal", "literal": { "kind": "integer", "value": 7 } }
         }),
     );
     let sent = state(&documents);
     let count = shift_count(&sent);
     assert_eq!(
-        count["start"]["call"]["arguments"],
+        count["root"]["call"]["arguments"],
         json!([{ "parameter": "value", "value": { "kind": "integer", "shown": "7" } }])
     );
     assert_eq!(
-        count["links"],
+        count["methods"],
         json!([{ "entry": "Expr.abs", "arguments": [] }])
     );
 }
@@ -421,7 +421,7 @@ fn an_expression_wrapped_in_a_function_is_its_first_argument_and_the_methods_aft
     make(
         1,
         json!({
-            "kind": "insertLink",
+            "kind": "insertMethod",
             "expression": location(1, "earlier", json!([
                 { "kind": "parameter", "name": "named_exprs" },
                 { "kind": "value", "index": 0 }
@@ -436,26 +436,25 @@ fn an_expression_wrapped_in_a_function_is_its_first_argument_and_the_methods_aft
     make(
         2,
         json!({
-            "kind": "wrapChain",
+            "kind": "wrapExpression",
             "location": location(1, "earlier", json!([
                 { "kind": "parameter", "name": "named_exprs" },
                 { "kind": "value", "index": 0 },
-                { "kind": "link", "index": 0 }
+                { "kind": "method", "index": 0 }
             ])),
             "entry": "polars.coalesce"
         }),
     );
     let sent = state(&wrapped);
     assert_eq!(sent["revision"], 3);
-    let held =
-        &sent["document"]["steps"][1]["call"]["arguments"][0]["value"]["entries"][0]["value"];
-    assert_eq!(held["start"]["call"]["entry"], "polars.coalesce");
-    let first = &held["start"]["call"]["arguments"][0];
+    let held = &sent["document"]["steps"][1]["call"]["arguments"][0]["value"]["pairs"][0]["value"];
+    assert_eq!(held["root"]["call"]["entry"], "polars.coalesce");
+    let first = &held["root"]["call"]["arguments"][0];
     assert_eq!(first["parameter"], "exprs");
-    assert_eq!(first["value"]["start"]["call"]["entry"], "polars.col");
-    assert_eq!(first["value"]["links"][0]["entry"], "Expr.shift");
+    assert_eq!(first["value"]["root"]["call"]["entry"], "polars.col");
+    assert_eq!(first["value"]["methods"][0]["entry"], "Expr.shift");
     assert_eq!(
-        held["links"],
+        held["methods"],
         json!([{ "entry": "Expr.abs", "arguments": [] }])
     );
 }
@@ -463,22 +462,22 @@ fn an_expression_wrapped_in_a_function_is_its_first_argument_and_the_methods_aft
 /// A filter `kept` of two tests, the second a group of two.
 fn filtered_text() -> String {
     let test = |name: &str, number: i64| {
-        json!({ "expression": { "start": {
+        json!({ "expression": { "root": {
             "entry": "polars.col",
             "arguments": { "name": { "columns": [name] } }
-        }, "then": [{ "entry": "Expr.gt", "arguments": { "other": { "expression": { "start": {
+        }, "methods": [{ "entry": "Expr.gt", "arguments": { "other": { "expression": { "root": {
             "entry": "polars.lit",
             "arguments": { "value": { "integer": number } }
-        }, "then": [] } } } }] } })
+        }, "methods": [] } } } }] } })
     };
     json!({ "version": 1, "steps": [
         { "id": "kept", "call": { "entry": "LazyFrame.filter", "arguments": {
-            "predicates": { "many": [
+            "predicates": { "list": [
                 test("timestamp", 1),
-                { "expression": { "start": {
+                { "expression": { "root": {
                     "entry": "polars.any_horizontal",
-                    "arguments": { "exprs": { "many": [test("document_id", 2), test("timestamp", 3)] } }
-                }, "then": [] } }
+                    "arguments": { "exprs": { "list": [test("document_id", 2), test("timestamp", 3)] } }
+                }, "methods": [] } }
             ] }
         } } }
     ] })
@@ -520,8 +519,8 @@ fn the_tests_of_a_filter_are_grouped_and_a_group_is_taken_apart_through_the_host
     assert_eq!(grouped["revision"], 3);
     let items = &grouped["document"]["steps"][0]["call"]["arguments"][0]["value"]["items"];
     assert_eq!(items.as_array().map(Vec::len), Some(1));
-    assert_eq!(items[0]["start"]["call"]["entry"], "polars.all_horizontal");
-    let held = &items[0]["start"]["call"]["arguments"][0];
+    assert_eq!(items[0]["root"]["call"]["entry"], "polars.all_horizontal");
+    let held = &items[0]["root"]["call"]["arguments"][0];
     assert_eq!(held["parameter"], "exprs");
     assert_eq!(held["value"]["items"].as_array().map(Vec::len), Some(3));
     make(
@@ -538,8 +537,8 @@ fn the_tests_of_a_filter_are_grouped_and_a_group_is_taken_apart_through_the_host
     );
     let made = state(&documents);
     let items = &made["document"]["steps"][0]["call"]["arguments"][0]["value"]["items"];
-    assert_eq!(items[0]["start"]["call"]["entry"], "polars.any_horizontal");
-    assert_eq!(items[1]["start"]["call"]["entry"], "polars.all_horizontal");
+    assert_eq!(items[0]["root"]["call"]["entry"], "polars.any_horizontal");
+    assert_eq!(items[1]["root"]["call"]["entry"], "polars.all_horizontal");
 }
 
 #[test]
@@ -586,20 +585,20 @@ fn a_function_that_takes_no_expression_is_refused_as_a_function_that_holds_no_ex
         json!([
             { "kind": "parameter", "name": "named_exprs" },
             { "kind": "value", "index": 0 },
-            { "kind": "link", "index": 0 }
+            { "kind": "method", "index": 0 }
         ]),
     );
     let answer = edit(
         documents_clone(&documents),
         1,
-        json!({ "kind": "wrapChain", "location": at, "entry": "polars.col" }),
+        json!({ "kind": "wrapExpression", "location": at, "entry": "polars.col" }),
     )
     .expect("an answer");
     assert_eq!(answer["status"], "refused");
     assert_eq!(answer["location"], at);
     assert_eq!(
         answer["problem"],
-        json!({ "kind": "takesNoChain", "entry": "polars.col" })
+        json!({ "kind": "takesNoExpression", "entry": "polars.col" })
     );
     assert_eq!(
         answer["message"].as_str().map(
@@ -914,8 +913,8 @@ fn a_dtype_in_a_zone_outside_the_database_is_read_under_the_policy_the_engine_wa
 fn ordered_text() -> String {
     json!({ "version": 1, "steps": [
         { "id": "sort", "call": { "entry": "LazyFrame.sort", "arguments": {
-            "by": { "many": [column("document_id"), column("timestamp")] },
-            "descending": { "many": [{ "boolean": true }, { "boolean": false }] }
+            "by": { "list": [column("document_id"), column("timestamp")] },
+            "descending": { "list": [{ "boolean": true }, { "boolean": false }] }
         } } },
         { "id": "renamed", "call": { "entry": "LazyFrame.rename", "arguments": {
             "mapping": { "pairs": [
@@ -964,22 +963,22 @@ fn an_item_and_an_entry_moved_are_edited_by_their_locations_and_the_order_follow
         .iter()
         .filter(|held| held["parameter"] == "by")
         .flat_map(|held| held["value"]["items"].as_array().expect("items"))
-        .filter_map(|item| item["start"]["call"]["arguments"][0]["value"]["names"][0].as_str())
+        .filter_map(|item| item["root"]["call"]["arguments"][0]["value"]["names"][0].as_str())
         .collect();
     assert_eq!(keys, ["timestamp", "document_id"]);
     // The second entry of the rename goes first, by its value.
     let answer = edit(
         documents_clone(&documents),
         1,
-        json!({ "kind": "moveEntry",
-            "entry": location(1, "renamed", json!([
+        json!({ "kind": "movePair",
+            "pair": location(1, "renamed", json!([
                 { "kind": "parameter", "name": "mapping" }, { "kind": "value", "index": 1 }
             ])),
             "to": 0 }),
     )
     .expect("an answer");
     assert_eq!(answer["status"], "edited");
-    let entries = &answer["document"]["steps"][1]["call"]["arguments"][0]["value"]["entries"];
+    let entries = &answer["document"]["steps"][1]["call"]["arguments"][0]["value"]["pairs"];
     let names: Vec<&str> = entries
         .as_array()
         .expect("entries")
@@ -991,8 +990,8 @@ fn an_item_and_an_entry_moved_are_edited_by_their_locations_and_the_order_follow
     let answer = edit(
         documents_clone(&documents),
         1,
-        json!({ "kind": "moveEntry",
-            "entry": location(1, "renamed", json!([
+        json!({ "kind": "movePair",
+            "pair": location(1, "renamed", json!([
                 { "kind": "parameter", "name": "mapping" }, { "kind": "key", "index": 0 }
             ])),
             "to": 2 }),
@@ -1010,31 +1009,31 @@ fn every_edit_the_engine_makes_is_a_request_the_host_reads() {
         json!({ "kind": "swapStep", "step": step_location(0, "sort"), "entry": "LazyFrame.head", "frame": { "columns": [], "tables": [] } }),
         json!({ "kind": "removeStep", "step": step_location(0, "sort") }),
         json!({ "kind": "moveStep", "step": step_location(0, "sort"), "to": 1 }),
-        json!({ "kind": "setArgument", "location": step_location(0, "sort"), "value": { "kind": "many", "items": [] } }),
+        json!({ "kind": "setArgument", "location": step_location(0, "sort"), "value": { "kind": "list", "items": [] } }),
         json!({ "kind": "clearArgument", "location": step_location(0, "sort") }),
         json!({ "kind": "addOption", "call": step_location(0, "sort"), "parameter": "descending" }),
         json!({ "kind": "setForItem", "call": step_location(0, "sort"), "parameter": "descending", "item": 0, "value": { "kind": "boolean", "value": true } }),
         json!({ "kind": "insertItem", "list": step_location(0, "sort"), "at": 0, "item": { "kind": "columns", "names": ["a"] } }),
         json!({ "kind": "removeItem", "item": step_location(0, "sort") }),
         json!({ "kind": "moveItem", "item": step_location(0, "sort"), "to": 0 }),
-        json!({ "kind": "insertTest", "list": step_location(0, "sort"), "at": 0 }),
+        json!({ "kind": "insertPredicate", "list": step_location(0, "sort"), "at": 0 }),
         json!({ "kind": "insertGroup", "list": step_location(0, "sort"), "at": 0, "entry": "polars.any_horizontal" }),
         json!({ "kind": "groupItems", "list": step_location(0, "sort"), "entry": "polars.all_horizontal" }),
         json!({ "kind": "ungroupItem", "item": step_location(0, "sort") }),
         json!({ "kind": "swapGroup", "group": step_location(0, "sort"), "entry": "polars.all_horizontal" }),
         json!({ "kind": "insertCase", "condition": step_location(0, "sort"), "at": 0 }),
         json!({ "kind": "removeCase", "condition": step_location(0, "sort"), "at": 0 }),
-        json!({ "kind": "insertEntry", "pairs": step_location(0, "sort"), "at": 0,
+        json!({ "kind": "insertPair", "pairs": step_location(0, "sort"), "at": 0,
             "key": { "kind": "columns", "names": ["a"] }, "value": { "kind": "string", "value": "b" } }),
-        json!({ "kind": "removeEntry", "entry": step_location(0, "sort") }),
-        json!({ "kind": "moveEntry", "entry": step_location(0, "sort"), "to": 0 }),
-        json!({ "kind": "setStart", "expression": step_location(0, "sort"), "start": { "kind": "field", "name": "a" } }),
-        json!({ "kind": "startWith", "expression": step_location(0, "sort"), "entry": "polars.when" }),
-        json!({ "kind": "wrapChain", "location": step_location(0, "sort"), "entry": "polars.coalesce" }),
-        json!({ "kind": "insertLink", "expression": step_location(0, "sort"), "at": 0, "entry": "Expr.abs", "insertionPoint": null }),
-        json!({ "kind": "swapLink", "link": step_location(0, "sort"), "entry": "Expr.abs", "insertionPoint": null }),
-        json!({ "kind": "removeLink", "link": step_location(0, "sort") }),
-        json!({ "kind": "moveLink", "link": step_location(0, "sort"), "to": 0 }),
+        json!({ "kind": "removePair", "pair": step_location(0, "sort") }),
+        json!({ "kind": "movePair", "pair": step_location(0, "sort"), "to": 0 }),
+        json!({ "kind": "setRoot", "expression": step_location(0, "sort"), "root": { "kind": "column", "name": "a" } }),
+        json!({ "kind": "setRootFunction", "expression": step_location(0, "sort"), "entry": "polars.when" }),
+        json!({ "kind": "wrapExpression", "location": step_location(0, "sort"), "entry": "polars.coalesce" }),
+        json!({ "kind": "insertMethod", "expression": step_location(0, "sort"), "at": 0, "entry": "Expr.abs", "insertionPoint": null }),
+        json!({ "kind": "swapMethod", "method": step_location(0, "sort"), "entry": "Expr.abs", "insertionPoint": null }),
+        json!({ "kind": "removeMethod", "method": step_location(0, "sort") }),
+        json!({ "kind": "moveMethod", "method": step_location(0, "sort"), "to": 0 }),
         json!({ "kind": "insertGroupCall", "step": step_location(0, "sort"), "at": 0, "entry": "LazyGroupBy.having" }),
         json!({ "kind": "swapGroupCall", "call": step_location(0, "sort"), "entry": "LazyGroupBy.sum" }),
         json!({ "kind": "removeGroupCall", "call": step_location(0, "sort") }),
@@ -1049,8 +1048,8 @@ fn every_edit_the_engine_makes_is_a_request_the_host_reads() {
 fn grouped_text() -> String {
     json!({ "version": 1, "steps": [
         { "id": "group_by", "call": { "entry": "LazyFrame.group_by", "arguments": {
-            "by": { "many": [column("document_id")] }
-        } }, "then": [
+            "by": { "list": [column("document_id")] }
+        } }, "methods": [
             { "entry": "LazyGroupBy.len", "arguments": { "name": { "string": "rows" } } }
         ] }
     ] })
@@ -1064,7 +1063,7 @@ fn a_step_that_groups_is_sent_with_the_calls_after_group_by_and_a_step_that_does
     assert_eq!(step["call"]["entry"], "LazyFrame.group_by");
     // The calls after group_by are sent as the methods of an expression are, in order.
     assert_eq!(
-        step["links"],
+        step["methods"],
         json!([{ "entry": "LazyGroupBy.len", "arguments": [
             { "parameter": "name", "value": { "kind": "string", "value": "rows" } }
         ] }])
@@ -1073,7 +1072,7 @@ fn a_step_that_groups_is_sent_with_the_calls_after_group_by_and_a_step_that_does
     let run = &sent["run"]["steps"][0];
     assert_eq!(run["outcome"]["status"], "valid");
     let sorted = state(&documents_of(&small_text()));
-    assert_eq!(sorted["document"]["steps"][0]["links"], json!([]));
+    assert_eq!(sorted["document"]["steps"][0]["methods"], json!([]));
 }
 
 #[test]
@@ -1089,12 +1088,12 @@ fn the_calls_after_group_by_are_edited_by_their_locations_in_the_step() {
     .expect("an answer");
     assert_eq!(answer["status"], "edited");
     assert_eq!(answer["revision"], 2);
-    let links = answer["document"]["steps"][0]["links"]
+    let methods = answer["document"]["steps"][0]["methods"]
         .as_array()
-        .expect("links");
-    let entries: Vec<&str> = links
+        .expect("methods");
+    let entries: Vec<&str> = methods
         .iter()
-        .filter_map(|link| link["entry"].as_str())
+        .filter_map(|method| method["entry"].as_str())
         .collect();
     assert_eq!(entries, ["LazyGroupBy.having", "LazyGroupBy.len"]);
     // The step is incomplete, for the test of the having is still to be picked.
@@ -1105,13 +1104,13 @@ fn the_calls_after_group_by_are_edited_by_their_locations_in_the_step() {
         documents_clone(&documents),
         1,
         json!({ "kind": "swapGroupCall",
-            "call": location(0, "group_by", json!([{ "kind": "link", "index": 0 }])),
+            "call": location(0, "group_by", json!([{ "kind": "method", "index": 0 }])),
             "entry": "LazyGroupBy.sum" }),
     )
     .expect("an answer");
     assert_eq!(answer["status"], "edited");
     assert_eq!(
-        answer["document"]["steps"][0]["links"],
+        answer["document"]["steps"][0]["methods"],
         json!([{ "entry": "LazyGroupBy.sum", "arguments": [] }])
     );
     // An argument of a call after group_by is set at the location of the call.
@@ -1120,13 +1119,13 @@ fn the_calls_after_group_by_are_edited_by_their_locations_in_the_step() {
         1,
         json!({ "kind": "setArgument",
             "location": location(0, "group_by", json!([
-                { "kind": "link", "index": 0 }, { "kind": "parameter", "name": "name" }
+                { "kind": "method", "index": 0 }, { "kind": "parameter", "name": "name" }
             ])),
             "value": { "kind": "string", "value": "count" } }),
     )
     .expect("an answer");
     assert_eq!(
-        answer["document"]["steps"][0]["links"][0]["arguments"][0]["value"],
+        answer["document"]["steps"][0]["methods"][0]["arguments"][0]["value"],
         json!({ "kind": "string", "value": "count" })
     );
     // Taking away the call that finishes the grouping leaves it unfinished, which is refused.
@@ -1134,7 +1133,7 @@ fn the_calls_after_group_by_are_edited_by_their_locations_in_the_step() {
         documents_clone(&documents),
         1,
         json!({ "kind": "removeGroupCall",
-            "call": location(0, "group_by", json!([{ "kind": "link", "index": 0 }])) }),
+            "call": location(0, "group_by", json!([{ "kind": "method", "index": 0 }])) }),
     )
     .expect("an answer");
     assert_eq!(refused["status"], "refused");

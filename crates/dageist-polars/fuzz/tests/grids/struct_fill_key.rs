@@ -95,9 +95,9 @@ fn fills() -> Choices<Value> {
     ] {
         // A method alone, the expressions of two or more methods reaching other kernels than the
         // fill.
-        for (calls, links) in open::calls()
+        for (calls, methods) in open::calls()
             .into_iter()
-            .filter(|(label, links)| links.len() <= 1 && !label.contains(", "))
+            .filter(|(label, methods)| methods.len() <= 1 && !label.contains(", "))
         {
             let label = format!("{label}, {calls}");
             if calls.ends_with(" a column") {
@@ -108,7 +108,7 @@ fn fills() -> Choices<Value> {
                 );
                 continue;
             }
-            axis = axis.with(label, then(number.clone(), links));
+            axis = axis.with(label, then(number.clone(), methods));
         }
     }
     for (label, value) in [
@@ -137,7 +137,7 @@ fn case(point: &Point) -> Result<Case, String> {
     } else {
         vec![filled]
     };
-    let mut arguments = json!({ "by": { "many": keys } });
+    let mut arguments = json!({ "by": { "list": keys } });
     if let Some(keep) = point.order.ok_or("no order")? {
         arguments["maintain_order"] = json!({ "boolean": keep });
     }

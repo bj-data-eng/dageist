@@ -69,7 +69,7 @@ pub enum Problem {
 impl fmt::Display for Problem {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let slot = |slot: &Slot| match slot {
-            Slot::Start => "the table the steps start from".to_owned(),
+            Slot::Table => "the table the steps start from".to_owned(),
             Slot::Input(name) => format!("the input {name}"),
             Slot::Written => "the table written".to_owned(),
         };
@@ -108,9 +108,9 @@ impl fmt::Display for Problem {
 #[derive(Debug, Clone)]
 pub struct Bindings {
     /// The name of the node whose table the steps start from.
-    pub start_name: String,
+    pub table_name: String,
     /// That table.
-    pub start: Frame,
+    pub table: Frame,
     /// The other inputs, each bound to what feeds it.
     pub inputs: Inputs,
 }
@@ -460,9 +460,9 @@ impl Session {
                     }
                 }
             }
-            Body::Transform { start, inputs } => {
+            Body::Transform { table, inputs } => {
                 if self
-                    .work_out_transform(id, start.as_ref(), inputs, workings, &mut worked, walk)?
+                    .work_out_transform(id, table.as_ref(), inputs, workings, &mut worked, walk)?
                     .is_none()
                 {
                     return Ok(None);
@@ -475,7 +475,7 @@ impl Session {
     fn work_out_transform(
         &self,
         id: &NodeId,
-        start: Option<&Reference>,
+        table: Option<&Reference>,
         inputs: &BTreeMap<InputName, dageist_graph::Input>,
         workings: &Workings,
         worked: &mut Worked,
@@ -491,13 +491,13 @@ impl Session {
                 worked.problems.push(problem);
             }
         }
-        let Some(start) = start else {
+        let Some(table) = table else {
             return Ok(Some(()));
         };
-        let Some(frame) = workings.frame(start.node()) else {
+        let Some(frame) = workings.frame(table.node()) else {
             worked.problems.push(Problem::NothingGiven {
-                slot: Slot::Start,
-                from: start.node().clone(),
+                slot: Slot::Table,
+                from: table.node().clone(),
             });
             return Ok(Some(()));
         };
@@ -529,8 +529,8 @@ impl Session {
             Err(RunError::Engine(error)) => return Err(error),
         }
         worked.bindings = Some(Bindings {
-            start_name: self.name_of(start.node()),
-            start: frame.clone(),
+            table_name: self.name_of(table.node()),
+            table: frame.clone(),
             inputs: bound,
         });
         Ok(Some(()))

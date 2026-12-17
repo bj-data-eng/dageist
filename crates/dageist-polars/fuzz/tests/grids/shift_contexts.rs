@@ -17,7 +17,7 @@
 use dageist_catalog::allowed::{Context, boolean_needed};
 use dageist_fuzz::grid::{Choices, Judged, Known, Pattern};
 use dageist_polars_fuzz::contexts::{self, contexts};
-use dageist_polars_fuzz::doc::{call, chain, column, column_call, integer_literal, many};
+use dageist_polars_fuzz::doc::{call, column, column_call, expression_from, integer_literal, many};
 use dageist_polars_fuzz::world::Column;
 use serde_json::{Value, json};
 
@@ -116,32 +116,32 @@ fn cell(point: &Point) -> Result<Cell, String> {
     if let Some(count) = point.count.ok_or("no count")? {
         arguments["n"] = integer_literal(count);
     }
-    let mut links = vec![call("Expr.shift", arguments)];
+    let mut methods = vec![call("Expr.shift", arguments)];
     if then == Then::Window {
-        links.push(call(
+        methods.push(call(
             "Expr.over",
             json!({ "partition_by": many(vec![column("k")]) }),
         ));
     }
     let boolean_here = boolean_needed(context);
     match then {
-        Then::Compared => links.push(call("Expr.eq", json!({ "other": column(&held.name) }))),
-        Then::NullTest => links.push(call("Expr.is_not_null", json!({}))),
+        Then::Compared => methods.push(call("Expr.eq", json!({ "other": column(&held.name) }))),
+        Then::NullTest => methods.push(call("Expr.is_not_null", json!({}))),
         Then::Nothing | Then::Window if boolean_here => {
-            links.push(call("Expr.is_not_null", json!({})));
+            methods.push(call("Expr.is_not_null", json!({})));
         }
-        Then::Distinct(name) => links.push(call(name, json!({}))),
+        Then::Distinct(name) => methods.push(call(name, json!({}))),
         Then::MaximumNullTest => {
-            links.push(call("Expr.max", json!({})));
-            links.push(call("Expr.is_not_null", json!({})));
+            methods.push(call("Expr.max", json!({})));
+            methods.push(call("Expr.is_not_null", json!({})));
         }
         Then::DistinctCountCompared => {
-            links.push(call("Expr.n_unique", json!({})));
-            links.push(call("Expr.gt", json!({ "other": integer_literal(1) })));
+            methods.push(call("Expr.n_unique", json!({})));
+            methods.push(call("Expr.gt", json!({ "other": integer_literal(1) })));
         }
         Then::Nothing | Then::Window => {}
     }
-    let shifted = chain(column_call(&held.name), links);
+    let shifted = expression_from(column_call(&held.name), methods);
     let (table, other) = tables(&[&held.label], &[], 3);
     let case = contexts::at(context, shifted, table.clone())?;
     Ok(Cell {

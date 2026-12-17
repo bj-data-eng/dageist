@@ -35,7 +35,7 @@ use dageist_engine_contract::EngineError;
 use dageist_engine_contract::RequestContext;
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{
-    Change, DocumentDtype, Location, Rule, Stage, Start, TimeZonePolicy, Value as Held,
+    Change, DocumentDtype, Location, Root, Rule, Stage, TimeZonePolicy, Value as Held,
 };
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -311,7 +311,7 @@ fn inputs() -> Vec<InputView> {
 
 /// What an expression that begins with the input is, in the editor's words: a table is no first
 /// call, because a step brings it in whole and no expression reads it.
-const fn input_start(input: &InputView) -> Option<&'static str> {
+const fn input_root(input: &InputView) -> Option<&'static str> {
     match input {
         InputView::Table { .. } => None,
         InputView::Value { .. } => Some("connectedValue"),
@@ -328,7 +328,7 @@ fn origins() -> Vec<OriginView> {
 }
 
 /// An expression begins with a function that makes an expression or with a condition.
-const fn starts_a_chain(kind: EntryKind) -> bool {
+const fn is_root_kind(kind: EntryKind) -> bool {
     match kind {
         EntryKind::Function | EntryKind::Condition => true,
         EntryKind::Expression
@@ -351,7 +351,7 @@ const fn typed_word(value: &Held) -> Option<&'static str> {
         Held::Float(_) => Some("float"),
         Held::String(_) => Some("string"),
         Held::Boolean(_) => Some("boolean"),
-        Held::Many(_) => Some("list"),
+        Held::List(_) => Some("list"),
         Held::Expression(_)
         | Held::Columns(_)
         | Held::Field(_)
@@ -386,7 +386,7 @@ fn held_values() -> Vec<Held> {
         Table => [Held::Table(String::new())],
         Path => [Held::Path(String::new())],
         Pairs => [Held::Pairs(Vec::new())],
-        Many => [Held::Many(vec![Held::Integer(0)])],
+        List => [Held::List(vec![Held::Integer(0)])],
     )
 }
 
@@ -425,7 +425,7 @@ fn typed_class(
         // A list literal is one value of the dtype of a list that Python's constructor of a
         // series gives its elements, which the walk reads as they are typed: an integer in a
         // list is of 64 bits, where one typed alone is settled by Polars as one of 32.
-        Held::Many(items) => {
+        Held::List(items) => {
             let elements: Option<Vec<ListElement>> = items
                 .iter()
                 .map(|item| match item {
@@ -726,7 +726,7 @@ fn parameter_forms() -> Vec<Value> {
 
 fn afters() -> Vec<After> {
     every_variant!(After;
-        Start => [After::Start],
+        Root => [After::Root],
         Value => [After::Value { dtype: Representative::ALL[0], shape: Shape::One }],
         Condition => [After::Condition(ConditionState::When)],
     )
@@ -806,8 +806,8 @@ fn problems() -> Vec<ProblemView> {
         NoDefault => [ProblemView::NoDefault],
         OutOfRange => [ProblemView::OutOfRange { index: 0, len: 0 }],
         UnknownEntry => [ProblemView::UnknownEntry { entry: String::new() }],
-        NoStart => [ProblemView::NoStart { entry: "" }],
-        TakesNoChain => [ProblemView::TakesNoChain { entry: "" }],
+        NotAStep => [ProblemView::NotAStep { entry: "" }],
+        TakesNoExpression => [ProblemView::TakesNoExpression { entry: "" }],
         NotAGroup => [ProblemView::NotAGroup { entry: None }],
         NotACondition => [ProblemView::NotACondition { entry: None }],
         CannotAdd => [ProblemView::CannotAdd { reason: String::new() }],
@@ -824,9 +824,9 @@ fn things() -> Vec<ThingView> {
         Parameter => [ThingView::Parameter],
         Item => [ThingView::Item],
         Key => [ThingView::Key],
-        EntryValue => [ThingView::EntryValue],
-        Start => [ThingView::Start],
-        Link => [ThingView::Link],
+        PairValue => [ThingView::PairValue],
+        Root => [ThingView::Root],
+        Method => [ThingView::Method],
         ExpressionWithoutCall => [ThingView::ExpressionWithoutCall],
         Value => [ThingView::Value { of: ValueKindView::Expression }],
     )
@@ -846,8 +846,8 @@ fn wanted() -> Vec<WantedView> {
         Argument => [WantedView::Argument],
         Parameter => [WantedView::Parameter],
         Item => [WantedView::Item],
-        EntryPart => [WantedView::EntryPart],
-        Link => [WantedView::Link],
+        PairPart => [WantedView::PairPart],
+        Method => [WantedView::Method],
         GroupCall => [WantedView::GroupCall],
         Expression => [WantedView::Expression],
         List => [WantedView::List],
@@ -865,22 +865,22 @@ fn edit_answers() -> Vec<&'static str> {
 }
 
 /// What an expression in a document begins with, as the editor names the kinds of first call.
-fn starts(typed_values: &[Value]) -> Vec<Value> {
-    every_variant!(Start;
+fn roots(typed_values: &[Value]) -> Vec<Value> {
+    every_variant!(Root;
         Call => {
             // A column, a numeric, string or Boolean literal, or another function that begins an
             // expression.
-            let mut called = vec![json!({ "kind": "field" })];
+            let mut called = vec![json!({ "kind": "column" })];
             called.extend(
                 typed_values
                     .iter()
-                    .map(|value| json!({ "kind": "typed", "literal": value["literal"] })),
+                    .map(|value| json!({ "kind": "literal", "literal": value["literal"] })),
             );
             called.extend(
                 dageist_catalog::entries()
                     .iter()
                     .filter(|entry| {
-                        starts_a_chain(entry.kind())
+                        is_root_kind(entry.kind())
                             && !["polars.col", "polars.lit"].contains(&entry.id().as_str())
                     })
                     .map(|entry| json!({ "kind": "function", "entry": entry.id().as_str() })),
@@ -889,7 +889,7 @@ fn starts(typed_values: &[Value]) -> Vec<Value> {
         },
         Input => inputs()
             .iter()
-            .filter_map(input_start)
+            .filter_map(input_root)
             .map(|kind| json!({ "kind": kind })),
         Hole => [json!({ "kind": "hole" })],
     )
@@ -901,7 +901,7 @@ pub(crate) fn census() -> Value {
     let questions = QuestionContext::new(crate::test_support::fixture_engine().as_ref(), &request);
     let typed_values = typed_values(questions);
     json!({
-        "starts": starts(&typed_values),
+        "roots": roots(&typed_values),
         "typedValues": typed_values,
         "typedReadings": typed_readings(questions),
         "parameterKinds": kinds().into_iter().map(kind_word).collect::<Vec<_>>(),

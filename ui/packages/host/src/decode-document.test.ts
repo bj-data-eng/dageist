@@ -72,7 +72,7 @@ describe('the document the host holds for the document-timing node', () => {
         {
           parameter: 'by',
           value: {
-            kind: 'many',
+            kind: 'list',
             items: [field('document_id'), field('timestamp')],
           },
         },
@@ -84,7 +84,7 @@ describe('the document the host holds for the document-timing node', () => {
     const join = callOf(held, 'join');
     expect(argumentOf(join, 'other')).toEqual({ kind: 'table', name: 'step_sla' });
     expect(argumentOf(join, 'how')).toEqual({ kind: 'choice', word: 'left' });
-    expect(argumentOf(join, 'left_on')).toEqual({ kind: 'many', items: [field('step_to')] });
+    expect(argumentOf(join, 'left_on')).toEqual({ kind: 'list', items: [field('step_to')] });
   });
 
   it('holds a numeric literal as the words the engine shows it as, and an expression as what it begins with and its methods', () => {
@@ -92,32 +92,32 @@ describe('the document the host holds for the document-timing node', () => {
     const named = argumentOf(shift, 'named_exprs');
     expect(named.kind).toBe('pairs');
     if (named.kind !== 'pairs') return;
-    expect(named.entries[0]?.key).toEqual({ kind: 'columns', names: ['resolved_at'] });
-    const value = named.entries[0]?.value;
+    expect(named.pairs[0]?.key).toEqual({ kind: 'columns', names: ['resolved_at'] });
+    const value = named.pairs[0]?.value;
     expect(value?.kind).toBe('expression');
     if (value?.kind !== 'expression') return;
-    expect(value.links.map((link) => link.entry)).toEqual(['Expr.shift', 'Expr.over']);
-    expect(argumentOf(value.links[0] ?? shift, 'n')).toEqual({
+    expect(value.methods.map((method) => method.entry)).toEqual(['Expr.shift', 'Expr.over']);
+    expect(argumentOf(value.methods[0] ?? shift, 'n')).toEqual({
       kind: 'expression',
-      start: {
+      root: {
         kind: 'call',
         call: {
           entry: 'polars.lit',
           arguments: [{ parameter: 'value', value: { kind: 'integer', shown: '1' } }],
         },
       },
-      links: [],
+      methods: [],
     });
   });
 
   it('holds a condition as the call it begins with and the methods that finish it', () => {
     const named = argumentOf(callOf(held, 'sla_status'), 'named_exprs');
-    const value = named.kind === 'pairs' ? named.entries[0]?.value : undefined;
-    expect(value?.kind === 'expression' && value.start).toMatchObject({
+    const value = named.kind === 'pairs' ? named.pairs[0]?.value : undefined;
+    expect(value?.kind === 'expression' && value.root).toMatchObject({
       kind: 'call',
       call: { entry: 'polars.when' },
     });
-    expect(value?.kind === 'expression' && value.links.map((link) => link.entry)).toEqual([
+    expect(value?.kind === 'expression' && value.methods.map((method) => method.entry)).toEqual([
       'When.then',
       'Then.otherwise',
     ]);
@@ -127,14 +127,14 @@ describe('the document the host holds for the document-timing node', () => {
 function field(name: string): ArgumentView {
   return {
     kind: 'expression',
-    start: {
+    root: {
       kind: 'call',
       call: {
         entry: 'polars.col',
         arguments: [{ parameter: 'name', value: { kind: 'columns', names: [name] } }],
       },
     },
-    links: [],
+    methods: [],
   };
 }
 
@@ -224,16 +224,16 @@ describe('a document or an answer that is not what the host sends', () => {
     );
   });
 
-  it('is refused where a step has no `links`, `links` that are no list, or an item of them that is no call', () => {
+  it('is refused where a step has no `methods`, `methods` that are no list, or an item of them that is no call', () => {
     const step = ['document', 'steps', 0];
-    expect(refusal(decodeDocumentState, without(state, step, 'links')).message).toBe(
-      '$.document.steps[0]: is missing the key "links"',
+    expect(refusal(decodeDocumentState, without(state, step, 'methods')).message).toBe(
+      '$.document.steps[0]: is missing the key "methods"',
     );
-    expect(refusal(decodeDocumentState, replaced(state, [...step, 'links'], 'sort')).path).toBe(
-      '$.document.steps[0].links',
+    expect(refusal(decodeDocumentState, replaced(state, [...step, 'methods'], 'sort')).path).toBe(
+      '$.document.steps[0].methods',
     );
-    expect(refusal(decodeDocumentState, replaced(state, [...step, 'links'], [3])).path).toBe(
-      '$.document.steps[0].links[0]',
+    expect(refusal(decodeDocumentState, replaced(state, [...step, 'methods'], [3])).path).toBe(
+      '$.document.steps[0].methods[0]',
     );
   });
 

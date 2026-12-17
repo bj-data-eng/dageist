@@ -54,7 +54,7 @@
 
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
 use dageist_polars_fuzz::contexts;
-use dageist_polars_fuzz::doc::{self, call, chain, column, many, then};
+use dageist_polars_fuzz::doc::{self, call, column, expression_from, many, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals;
 use dageist_polars_fuzz::world::{Column, World};
@@ -157,8 +157,8 @@ fn operand_expression(
 ) -> Result<Value, String> {
     match operand {
         Operand::Column(column, form) => {
-            let (start, links) = given(column, *form, expression_context, "as an expression")?;
-            Ok(chain(start, links))
+            let (root, methods) = given(column, *form, expression_context, "as an expression")?;
+            Ok(expression_from(root, methods))
         }
         Operand::Literal(written, word) => Ok(written.expression(word.as_deref())),
     }
@@ -212,7 +212,7 @@ fn expression(spec: &Spec) -> Result<Value, String> {
     if let Some(samples) = settings.min_samples {
         arguments.insert("min_samples".to_owned(), doc::integer(samples));
     }
-    Ok(chain(
+    Ok(expression_from(
         call(spec.which.id(), Value::Object(arguments)),
         Vec::new(),
     ))
@@ -370,7 +370,7 @@ fn judged(point: &Point, question: &Question) -> Judged<Outcome> {
         .as_ref()
         .ok()
         .filter(|_| held)
-        .map(dageist_polars_fuzz::judge::exact_start_dtype_difference);
+        .map(dageist_polars_fuzz::judge::exact_root_dtype_difference);
     let judged = question.judge(case);
     match (judged.outcome(), held_to_polars.flatten()) {
         (Outcome::BothAllow, Some(difference)) => Judged::new(Outcome::DtypeDiffers(difference)),
@@ -620,13 +620,13 @@ fn counts_grid() -> Verdicts<Outcome> {
         .axis(every_function("function"), |point, which| {
             point.which = Some(*which);
         })
-        .axis(counts("first"), |point, (operand, links)| {
+        .axis(counts("first"), |point, (operand, methods)| {
             point.give(0, operand.clone());
-            point.after[0] = links.clone();
+            point.after[0] = methods.clone();
         })
-        .axis(counts("second"), |point, (operand, links)| {
+        .axis(counts("second"), |point, (operand, methods)| {
             point.give(1, operand.clone());
-            point.after[1] = links.clone();
+            point.after[1] = methods.clone();
         })
         .judge(|point| judged(point, &question))
 }
@@ -845,7 +845,7 @@ impl Named {
         if which.rolls() {
             arguments.insert("window_size".to_owned(), doc::integer(WINDOW));
         }
-        let held = chain(call(which.id(), Value::Object(arguments)), Vec::new());
+        let held = expression_from(call(which.id(), Value::Object(arguments)), Vec::new());
         let mut selected = vec![held];
         if self.beside {
             selected.push(if self.renamed {

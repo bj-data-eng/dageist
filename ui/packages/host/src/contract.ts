@@ -396,7 +396,7 @@ export type Takes = 'table' | 'value' | 'list';
  */
 export type SlotView =
   /** The table a transform's steps begin from. */
-  | { readonly kind: 'start' }
+  | { readonly kind: 'table' }
   /** A named input of a transform. */
   | { readonly kind: 'input'; readonly name: string }
   /** The table an output writes. */
@@ -562,9 +562,9 @@ export type SegmentView =
   /** The value of an entry of pairs. */
   | { readonly kind: 'value'; readonly index: number }
   /** What an expression begins with. */
-  | { readonly kind: 'start' }
+  | { readonly kind: 'root' }
   /** A method of an expression, counted from the first one. */
-  | { readonly kind: 'link'; readonly index: number };
+  | { readonly kind: 'method'; readonly index: number };
 
 /**
  * A location in a document: a step, then the way down through its arguments.
@@ -605,8 +605,8 @@ export type ResolutionView =
 /** The dtype of an expression after what it begins with and after each of its methods. */
 export interface ExpressionDtypesView {
   readonly location: LocationView;
-  readonly start: ResolutionView;
-  readonly links: readonly ResolutionView[];
+  readonly root: ResolutionView;
+  readonly methods: readonly ResolutionView[];
 }
 
 /**
@@ -627,7 +627,7 @@ export type ConditionStateView = (typeof CONDITION_STATES)[number];
 /** What an expression has so far, where a call would follow it. */
 export type AfterView =
   /** No value yet: the call begins an expression. */
-  | { readonly kind: 'start' }
+  | { readonly kind: 'root' }
   /** A value, which an expression method follows. `dtype` is the class of its dtype. */
   | { readonly kind: 'value'; readonly dtype: string; readonly shape: ValueShapeView }
   /** A condition that is not finished. */
@@ -1001,17 +1001,17 @@ export interface CallView {
   /** The identifier the catalogue gives the entry, such as `Expr.shift`. */
   readonly entry: string;
   /** The arguments, each by Python's name for its parameter, in the order they were given. */
-  readonly arguments: readonly GivenView[];
+  readonly arguments: readonly NamedArgumentView[];
 }
 
 /** The argument given for one parameter of a call. */
-export interface GivenView {
+export interface NamedArgumentView {
   readonly parameter: string;
   readonly value: ArgumentView;
 }
 
 /** What an expression begins with. */
-export type StartView =
+export type RootView =
   /** A call of a function that makes an expression, or `polars.when`. */
   | { readonly kind: 'call'; readonly call: CallView }
   /** A connected value or list, by name. */
@@ -1020,7 +1020,7 @@ export type StartView =
   | { readonly kind: 'hole' };
 
 /** One entry of pairs. */
-export interface PairsEntryView {
+export interface ArgumentPairView {
   readonly key: ArgumentView;
   readonly value: ArgumentView;
 }
@@ -1034,8 +1034,8 @@ export type ArgumentView =
   /** An expression: what it begins with, then the methods after it. */
   | {
       readonly kind: 'expression';
-      readonly start: StartView;
-      readonly links: readonly CallView[];
+      readonly root: RootView;
+      readonly methods: readonly CallView[];
     }
   | { readonly kind: 'columns'; readonly names: readonly string[] }
   | { readonly kind: 'field'; readonly name: string }
@@ -1051,19 +1051,19 @@ export type ArgumentView =
   | { readonly kind: 'timeZone'; readonly zone: string | null }
   | { readonly kind: 'table'; readonly name: string }
   | { readonly kind: 'path'; readonly text: string }
-  | { readonly kind: 'pairs'; readonly entries: readonly PairsEntryView[] }
-  | { readonly kind: 'many'; readonly items: readonly ArgumentView[] };
+  | { readonly kind: 'pairs'; readonly pairs: readonly ArgumentPairView[] }
+  | { readonly kind: 'list'; readonly items: readonly ArgumentView[] };
 
 /**
  * One step of the document: its name, and the call it makes. A step that groups makes `group_by`
- * and holds the calls on the group by that follow it as its `links`, as an expression holds its
+ * and holds the calls on the group by that follow it as its `methods`, as an expression holds its
  * methods: at most one `having`, then the call that finishes the grouping. A step that does not
- * group has none. A location in one of those calls begins with a `link` segment.
+ * group has none. A location in one of those calls begins with a `method` segment.
  */
 export interface DocumentStepView {
   readonly id: string;
   readonly call: CallView;
-  readonly links: readonly CallView[];
+  readonly methods: readonly CallView[];
 }
 
 /** The steps of a document, in the order they run. */
@@ -1117,9 +1117,9 @@ export const THING_KINDS = [
   'parameter',
   'item',
   'key',
-  'entryValue',
-  'start',
-  'link',
+  'pairValue',
+  'root',
+  'method',
   'expressionWithoutCall',
   'value',
 ] as const;
@@ -1138,8 +1138,8 @@ export const WANTED = [
   'argument',
   'parameter',
   'item',
-  'entryPart',
-  'link',
+  'pairPart',
+  'method',
   'groupCall',
   'expression',
   'list',
@@ -1161,8 +1161,8 @@ export const PROBLEM_KINDS = [
   'noDefault',
   'outOfRange',
   'unknownEntry',
-  'noStart',
-  'takesNoChain',
+  'notAStep',
+  'takesNoExpression',
   'notAGroup',
   'notACondition',
   'cannotAdd',
@@ -1191,9 +1191,9 @@ export type ProblemView =
   /** An entry the catalogue lacks. */
   | { readonly kind: 'unknownEntry'; readonly entry: string }
   /** An entry that adds no step. */
-  | { readonly kind: 'noStart'; readonly entry: string }
+  | { readonly kind: 'notAStep'; readonly entry: string }
   /** A function that takes no expression an expression could be the first value of. */
-  | { readonly kind: 'takesNoChain'; readonly entry: string }
+  | { readonly kind: 'takesNoExpression'; readonly entry: string }
   /**
    * An entry or an expression that is no group of conditions; `entry` is `null` for one that begins
    * with no call.
@@ -1241,15 +1241,15 @@ export type LiteralRequest =
 /** An expression of one word, which an edit puts where an expression stands. */
 export type ExpressionRequest =
   | { readonly kind: 'hole' }
-  | { readonly kind: 'field'; readonly name: string }
+  | { readonly kind: 'column'; readonly name: string }
   | { readonly kind: 'input'; readonly name: string }
   | { readonly kind: 'literal'; readonly literal: LiteralRequest };
 
 /** What an expression begins with, for an edit that changes only that. */
-export type StartRequest =
+export type RootRequest =
   | { readonly kind: 'hole' }
   | { readonly kind: 'input'; readonly name: string }
-  | { readonly kind: 'field'; readonly name: string }
+  | { readonly kind: 'column'; readonly name: string }
   | { readonly kind: 'literal'; readonly literal: LiteralRequest };
 
 /**
@@ -1273,9 +1273,9 @@ export type ValueRequest =
   | { readonly kind: 'path'; readonly text: string }
   | {
       readonly kind: 'pairs';
-      readonly entries: ReadonlyArray<{ readonly key: ValueRequest; readonly value: ValueRequest }>;
+      readonly pairs: ReadonlyArray<{ readonly key: ValueRequest; readonly value: ValueRequest }>;
     }
-  | { readonly kind: 'many'; readonly items: readonly ValueRequest[] };
+  | { readonly kind: 'list'; readonly items: readonly ValueRequest[] };
 
 /** The table a new step is added on, and the tables it can bring in. */
 export interface FrameRequest {
@@ -1321,7 +1321,7 @@ export type EditRequest =
   | { readonly kind: 'removeItem'; readonly item: EditLocation }
   /** The item at `item` moved to the position `to` among the items of its list. */
   | { readonly kind: 'moveItem'; readonly item: EditLocation; readonly to: number }
-  | { readonly kind: 'insertTest'; readonly list: EditLocation; readonly at: number }
+  | { readonly kind: 'insertPredicate'; readonly list: EditLocation; readonly at: number }
   /** A new group of the function `entry`, holding one test, put into the list of conditions at `list`. */
   | {
       readonly kind: 'insertGroup';
@@ -1340,38 +1340,38 @@ export type EditRequest =
   /** The `at`th further case of the condition at `condition` taken away. */
   | { readonly kind: 'removeCase'; readonly condition: EditLocation; readonly at: number }
   | {
-      readonly kind: 'insertEntry';
+      readonly kind: 'insertPair';
       readonly pairs: EditLocation;
       readonly at: number;
       readonly key: ValueRequest;
       readonly value: ValueRequest;
     }
-  | { readonly kind: 'removeEntry'; readonly entry: EditLocation }
+  | { readonly kind: 'removePair'; readonly pair: EditLocation }
   /** The entry of pairs whose key or value is at `entry` moved to the position `to`. */
-  | { readonly kind: 'moveEntry'; readonly entry: EditLocation; readonly to: number }
-  | { readonly kind: 'setStart'; readonly expression: EditLocation; readonly start: StartRequest }
-  | { readonly kind: 'startWith'; readonly expression: EditLocation; readonly entry: string }
+  | { readonly kind: 'movePair'; readonly pair: EditLocation; readonly to: number }
+  | { readonly kind: 'setRoot'; readonly expression: EditLocation; readonly root: RootRequest }
+  | { readonly kind: 'setRootFunction'; readonly expression: EditLocation; readonly entry: string }
   /**
    * The expression up to and including the method at `location`, or what it begins with where `location`
    * is that, made the first value of the function `entry`, which the expression begins with
    * instead; the methods after `location` follow it.
    */
-  | { readonly kind: 'wrapChain'; readonly location: EditLocation; readonly entry: string }
+  | { readonly kind: 'wrapExpression'; readonly location: EditLocation; readonly entry: string }
   | {
-      readonly kind: 'insertLink';
+      readonly kind: 'insertMethod';
       readonly expression: EditLocation;
       readonly at: number;
       readonly entry: string;
       readonly insertionPoint: InsertionPointRequest | null;
     }
   | {
-      readonly kind: 'swapLink';
-      readonly link: EditLocation;
+      readonly kind: 'swapMethod';
+      readonly method: EditLocation;
       readonly entry: string;
       readonly insertionPoint: InsertionPointRequest | null;
     }
-  | { readonly kind: 'removeLink'; readonly link: EditLocation }
-  | { readonly kind: 'moveLink'; readonly link: EditLocation; readonly to: number }
+  | { readonly kind: 'removeMethod'; readonly method: EditLocation }
+  | { readonly kind: 'moveMethod'; readonly method: EditLocation; readonly to: number }
   /** A call of a group by, such as `having`, put into a step that groups, as the `at`th after `group_by`. */
   | {
       readonly kind: 'insertGroupCall';
@@ -1415,7 +1415,7 @@ export type LiteralView =
  * an input. What is typed is parsed by the engine instead, which `readTyped` asks.
  */
 export type CandidateRequest =
-  | { readonly kind: 'field'; readonly dtype: string }
+  | { readonly kind: 'column'; readonly dtype: string }
   | { readonly kind: 'input'; readonly dtype: string; readonly list: boolean };
 
 /** The argument a candidate would be given: a parameter of a method that stands at a location. */
@@ -1600,7 +1600,7 @@ export interface OptionsView {
 }
 
 /** The table a new step works on, and the tables connected to the node. */
-export interface StepStartsRequest {
+export interface StepEntriesRequest {
   /** The names of the columns of the table, in its order. */
   readonly columns: readonly string[];
   /** The names of the connected tables, in the order the first is taken from. */
@@ -1608,18 +1608,18 @@ export interface StepStartsRequest {
 }
 
 /**
- * An entry of the list that adds a step. Mirrors `StepStartView` in
+ * An entry of the list that adds a step. Mirrors `StepEntryView` in
  * crates/dageist-tauri/src/offers.rs.
  */
-export interface StepStartView {
+export interface StepEntryView {
   /** The identifier the catalogue gives the entry. */
   readonly entry: string;
 }
 
-/** Which steps of the list can be added to a table. Mirrors `StepStartsView` in crates/dageist-tauri/src/offers.rs. */
-export interface StepStartsView {
+/** Which steps of the list can be added to a table. Mirrors `StepEntriesView` in crates/dageist-tauri/src/offers.rs. */
+export interface StepEntriesView {
   /** One for each step that can, ordered by identifier. */
-  readonly starts: readonly StepStartView[];
+  readonly entries: readonly StepEntryView[];
 }
 
 /**
@@ -1782,7 +1782,7 @@ export interface Host {
    * Asks which entries of the list of steps can be added to a table with the columns and the
    * connected tables of `request`.
    */
-  readonly stepStarts: (request: StepStartsRequest) => Promise<StepStartsView>;
+  readonly stepEntries: (request: StepEntriesRequest) => Promise<StepEntriesView>;
   /** Opens a working window of `keys` whole keys of the sample table, held in memory. */
   readonly openSampleWindow: (keys: number) => Promise<TableView>;
   /** Opens the whole sample table where it is stored, without loading it. */

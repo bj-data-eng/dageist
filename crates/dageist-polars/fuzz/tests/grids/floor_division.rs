@@ -108,9 +108,9 @@ fn receivers() -> Choices<Value> {
     ] {
         // A call alone, the expressions of two or more methods reaching other kernels than the
         // division.
-        for (calls, links) in open::calls()
+        for (calls, methods) in open::calls()
             .into_iter()
-            .filter(|(label, links)| links.len() <= 1 && !label.contains(", "))
+            .filter(|(label, methods)| methods.len() <= 1 && !label.contains(", "))
         {
             let label = format!("{label}, {calls}");
             if label.starts_with("an open number with a fraction")
@@ -136,7 +136,7 @@ fn receivers() -> Choices<Value> {
                 );
                 continue;
             }
-            axis = axis.with(label, then(number.clone(), links));
+            axis = axis.with(label, then(number.clone(), methods));
         }
     }
     for (label, value) in [
@@ -212,7 +212,7 @@ fn case(point: &Point) -> Result<Case, String> {
             Connections::new(),
         ),
         Context::Aggregate => Case::of_grouping(
-            json!({ "by": json!({ "many": [column("n")] }) }),
+            json!({ "by": json!({ "list": [column("n")] }) }),
             vec![call(
                 "LazyGroupBy.agg",
                 json!({ "named_aggs": named(vec![("out", division)]) }),

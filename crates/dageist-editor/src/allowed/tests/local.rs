@@ -186,8 +186,8 @@ pub(super) fn offers(insertion_point: &InsertionPoint) -> Vec<Offer> {
     ask(|questions| allowed::offers(insertion_point, questions))
 }
 
-pub(super) fn wraps(chain: &InsertionPoint) -> Vec<Offer> {
-    ask(|questions| allowed::wraps(chain, questions))
+pub(super) fn wraps(expression: &InsertionPoint) -> Vec<Offer> {
+    ask(|questions| allowed::wraps(expression, questions))
 }
 
 pub(super) fn fit(candidate: &Candidate, slot: &Slot<'_>) -> Option<Fit> {

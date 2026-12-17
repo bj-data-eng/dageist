@@ -65,7 +65,7 @@ fn asked(other: &str) -> Vec<(&'static str, Value, First)> {
         ),
         (
             "offers_at",
-            json!({ "positions": select, "after": { "kind": "start" } }),
+            json!({ "positions": select, "after": { "kind": "root" } }),
         ),
         (
             "wraps_at",
@@ -79,7 +79,7 @@ fn asked(other: &str) -> Vec<(&'static str, Value, First)> {
             json!({
                 "start": select,
                 "argument": null,
-                "candidates": [{ "kind": "field", "dtype": "String" }],
+                "candidates": [{ "kind": "column", "dtype": "String" }],
             }),
         ),
         (
@@ -122,7 +122,7 @@ const NOT_ASKED: [(&str, &str); 9] = [
     ("core_identity", "answers what the binary is"),
     ("operation_catalogue", "answers from the catalogue"),
     ("option_offers", "answers from the catalogue"),
-    ("step_starts", "answers from the catalogue"),
+    ("step_entries", "answers from the catalogue"),
     ("choose_file", "asks the person, not the engine"),
     ("choose_folder", "asks the person, not the engine"),
     ("open_view_window", "opens a window"),

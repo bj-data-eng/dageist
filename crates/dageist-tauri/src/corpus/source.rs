@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 
 use dageist_catalog::allowed::Representative;
 use dageist_editor::document::Document;
-use dageist_engine_contract::{Call, EngineContext, Inputs, ListOrigin, Start, Value};
+use dageist_engine_contract::{Call, EngineContext, Inputs, ListOrigin, Root, Value};
 use dageist_engine_contract::{Dtype, RequestContext, Scalar, ScalarValue};
 use dageist_polars::polars_types::try_to_polars_dtype;
 use polars::prelude::{Column, DataFrame, IntoLazy, NamedFrom, Series};
@@ -98,7 +98,7 @@ fn classes_named(document: &Document) -> (BTreeSet<Representative>, BTreeSet<Rep
     fn in_value(value: &Value, names: &mut BTreeSet<String>) {
         match value {
             Value::Columns(columns) => names.extend(columns.iter().cloned()),
-            Value::Many(items) => items.iter().for_each(|item| in_value(item, names)),
+            Value::List(items) => items.iter().for_each(|item| in_value(item, names)),
             Value::Pairs(pairs) => {
                 for (key, entry) in pairs {
                     in_value(key, names);
@@ -106,13 +106,13 @@ fn classes_named(document: &Document) -> (BTreeSet<Representative>, BTreeSet<Rep
                 }
             }
             Value::Expression(expression) => {
-                if let Start::Call(start) = expression.start() {
-                    in_call(start, names);
+                if let Root::Call(root) = expression.root() {
+                    in_call(root, names);
                 }
                 expression
-                    .links()
+                    .methods()
                     .iter()
-                    .for_each(|link| in_call(link, names));
+                    .for_each(|method| in_call(method, names));
             }
             _ => {}
         }

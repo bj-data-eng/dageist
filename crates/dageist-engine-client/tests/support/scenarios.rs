@@ -13,9 +13,11 @@ use dageist_engine_contract::wire::{
 };
 use dageist_engine_contract::{Dtype, EngineError, Field, Schema};
 
-use dageist_engine_contract::{Call, Given, Location, RunCause, StepId, StepRefusal, Value};
+use dageist_engine_contract::{
+    Call, Location, NamedArgument, RunCause, StepId, StepRefusal, Value,
+};
 
-use dageist_engine_contract::{Expression, Segment, Start};
+use dageist_engine_contract::{Expression, Root, Segment};
 
 pub(crate) const COMPATIBILITY: CompatibilityDigest = CompatibilityDigest::from_bytes([0x4c; 32]);
 
@@ -152,9 +154,9 @@ pub(crate) fn amount_schema() -> Schema {
 }
 
 pub(crate) fn multipart_terminal_plan_calls() -> [Call; 2] {
-    let col = Start::Call(Call::from_parts(
+    let col = Root::Call(Call::from_parts(
         "polars.col",
-        vec![Given::new(
+        vec![NamedArgument::new(
             "name",
             Value::Columns(vec!["amount".to_owned()]),
         )],
@@ -162,9 +164,9 @@ pub(crate) fn multipart_terminal_plan_calls() -> [Call; 2] {
     [
         Call::from_parts(
             "LazyFrame.select",
-            vec![Given::new(
+            vec![NamedArgument::new(
                 "exprs",
-                Value::Many(vec![Value::Expression(Expression::from_parts(col, vec![]))]),
+                Value::List(vec![Value::Expression(Expression::from_parts(col, vec![]))]),
             )],
         ),
         Call::from_parts("LazyFrame.reverse", vec![]),
@@ -180,19 +182,22 @@ pub(crate) fn multipart_selected_column() -> String {
 }
 
 pub(crate) fn multipart_select_call(name: &str) -> Call {
-    let col = Start::Call(Call::from_parts(
+    let col = Root::Call(Call::from_parts(
         "polars.col",
-        vec![Given::new("name", Value::Columns(vec![name.to_owned()]))],
+        vec![NamedArgument::new(
+            "name",
+            Value::Columns(vec![name.to_owned()]),
+        )],
     ));
     let alias = Call::from_parts(
         "Expr.alias",
-        vec![Given::new("name", Value::String("kept".to_owned()))],
+        vec![NamedArgument::new("name", Value::String("kept".to_owned()))],
     );
     Call::from_parts(
         "LazyFrame.select",
-        vec![Given::new(
+        vec![NamedArgument::new(
             "exprs",
-            Value::Many(vec![Value::Expression(Expression::from_parts(
+            Value::List(vec![Value::Expression(Expression::from_parts(
                 col,
                 vec![alias],
             ))]),
@@ -350,11 +355,17 @@ impl WorkingDocumentFixture {
 
     pub(crate) fn plan(self) -> ([StepId; 2], [Call; 2]) {
         let reverse = Call::from_parts("LazyFrame.reverse", vec![]);
-        let head = Call::from_parts("LazyFrame.head", vec![Given::new("n", Value::Integer(2))]);
+        let head = Call::from_parts(
+            "LazyFrame.head",
+            vec![NamedArgument::new("n", Value::Integer(2))],
+        );
         let column = |name: &str| {
-            Start::Call(Call::from_parts(
+            Root::Call(Call::from_parts(
                 "polars.col",
-                vec![Given::new("name", Value::Columns(vec![name.to_owned()]))],
+                vec![NamedArgument::new(
+                    "name",
+                    Value::Columns(vec![name.to_owned()]),
+                )],
             ))
         };
         let (first_id, first_call) = match self {
@@ -364,16 +375,16 @@ impl WorkingDocumentFixture {
                     column("moment"),
                     vec![Call::from_parts(
                         "Expr.dt.offset_by",
-                        vec![Given::new("by", Value::Expression(bad))],
+                        vec![NamedArgument::new("by", Value::Expression(bad))],
                     )],
                 );
                 (
                     "date",
                     Call::from_parts(
                         "LazyFrame.with_columns",
-                        vec![Given::new(
+                        vec![NamedArgument::new(
                             "exprs",
-                            Value::Many(vec![Value::Expression(offset)]),
+                            Value::List(vec![Value::Expression(offset)]),
                         )],
                     ),
                 )
@@ -384,9 +395,9 @@ impl WorkingDocumentFixture {
                     "missing",
                     Call::from_parts(
                         "LazyFrame.select",
-                        vec![Given::new(
+                        vec![NamedArgument::new(
                             "exprs",
-                            Value::Many(vec![Value::Expression(missing)]),
+                            Value::List(vec![Value::Expression(missing)]),
                         )],
                     ),
                 )
@@ -429,7 +440,7 @@ pub(crate) fn working_document_row_error() -> EngineError {
 
 pub(crate) fn working_document_refusal(step: StepId) -> StepRefusal {
     StepRefusal::new(
-        Location::of_step(0, Some(step)).then(Segment::Start),
+        Location::of_step(0, Some(step)).then(Segment::Root),
         RunCause::Planning(Arc::new(EngineError::backend(io::Error::other(
             "column absent was not found",
         )))),

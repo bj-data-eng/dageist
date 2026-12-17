@@ -20,9 +20,9 @@
 
 mod arguments;
 mod by_index;
-mod chain;
 mod conditions;
 pub(super) mod counts;
+mod expressions;
 mod flat_numbers;
 mod forms;
 mod gathered;
@@ -304,7 +304,7 @@ impl Step {
             selected: Vec::new(),
             of_lists: Vec::new(),
             step: self.call(),
-            links: self.links(),
+            methods: self.methods(),
             source,
             inputs,
             other,
@@ -318,10 +318,10 @@ impl Step {
         };
         let given = walker.arguments(self.call(), false)?;
         // The calls on a group by follow the call that groups, each at the index of its call.
-        for (at, link) in self.links().iter().enumerate() {
-            walker.path = vec![Segment::Link(at)];
-            walker.arguments(link, false)?;
-            walker.step_options(link);
+        for (at, method) in self.methods().iter().enumerate() {
+            walker.path = vec![Segment::Method(at)];
+            walker.arguments(method, false)?;
+            walker.step_options(method);
             walker.path.clear();
         }
         walker.grouping(self)?;
@@ -589,7 +589,7 @@ enum Cur {
 struct Walker<'a> {
     step: &'a Call,
     /// The calls after `step`, where it is a call of `group_by`.
-    links: &'a [Call],
+    methods: &'a [Call],
     source: &'a Schema,
     inputs: &'a dyn InputFacts,
     other: Option<Schema>,

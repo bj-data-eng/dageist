@@ -17,8 +17,8 @@ import type {
   OptionsView,
   ReadingView,
   ReadingsView,
-  StepStartView,
-  StepStartsView,
+  StepEntryView,
+  StepEntriesView,
   WrapOfferView,
   WrapsView,
 } from './contract';
@@ -182,12 +182,12 @@ const readOptions: Decode<OptionsView> = readRecord(['options'], (fields, path) 
   options: readField(fields, path, 'options', readList(readOption)),
 }));
 
-const readStepStart: Decode<StepStartView> = readRecord(['entry'], (fields, path) => ({
+const readStepEntry: Decode<StepEntryView> = readRecord(['entry'], (fields, path) => ({
   entry: readField(fields, path, 'entry', readString),
 }));
 
-const readStepStarts: Decode<StepStartsView> = readRecord(['starts'], (fields, path) => ({
-  starts: readField(fields, path, 'starts', readList(readStepStart)),
+const readStepEntries: Decode<StepEntriesView> = readRecord(['entries'], (fields, path) => ({
+  entries: readField(fields, path, 'entries', readList(readStepEntry)),
 }));
 
 /**
@@ -237,11 +237,11 @@ export function decodeOptions(value: unknown): OptionsView {
 }
 
 /**
- * Reads what the host's `step_starts` command sent.
+ * Reads what the host's `step_entries` command sent.
  *
  * @throws {DecodeError} When it is not the entries of the steps that can be added, saying where and
  * why.
  */
-export function decodeStepStarts(value: unknown): StepStartsView {
-  return readStepStarts(value, ROOT);
+export function decodeStepEntries(value: unknown): StepEntriesView {
+  return readStepEntries(value, ROOT);
 }

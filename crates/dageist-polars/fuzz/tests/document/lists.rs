@@ -5,7 +5,7 @@
 //! Polars panic. The exhaustive agreement grids live in the engine's fuzz package.
 
 use crate::support::{
-    RequestContext, call, chain, col_call, document, engine_context, field, field_then,
+    RequestContext, call, col_call, col_then, document, engine_context, expression_from, field,
     fixture_engine, integer_literal, many, native_dtype, step, working_rows,
 };
 use std::collections::{BTreeMap, BTreeSet};
@@ -249,8 +249,8 @@ enum Context {
 }
 
 /// The step that holds the expression, and the way from the step to the expression.
-fn step_of(context: Context, column: &str, links: Vec<Value>) -> (Value, Vec<Segment>) {
-    let held = || chain(col_call(column), links.clone());
+fn step_of(context: Context, column: &str, methods: Vec<Value>) -> (Value, Vec<Segment>) {
+    let held = || expression_from(col_call(column), methods.clone());
     let item = |parameter: &str| vec![Segment::Parameter(parameter.to_owned()), Segment::Item(0)];
     match context {
         Context::Select => (
@@ -274,9 +274,9 @@ fn step_of(context: Context, column: &str, links: Vec<Value>) -> (Value, Vec<Seg
                     "on_columns": { "table": "on_g" },
                     "index": { "columns": ["k"] },
                     "values": { "columns": [column] },
-                    "aggregate_function": chain(
+                    "aggregate_function": expression_from(
                         call("polars.element", json!({})),
-                        links,
+                        methods,
                     ),
                 }),
             ),
@@ -294,7 +294,7 @@ fn step_of(context: Context, column: &str, links: Vec<Value>) -> (Value, Vec<Seg
 #[test]
 fn a_call_the_tables_do_not_measure_is_refused_before_polars_is_asked() {
     let boolean = |value: Option<bool>| {
-        chain(
+        expression_from(
             call("polars.lit", json!({ "value": { "boolean": value } })),
             vec![],
         )
@@ -317,9 +317,9 @@ fn a_call_the_tables_do_not_measure_is_refused_before_polars_is_asked() {
                 ));
             }
         }
-        for (label, link) in calls {
+        for (label, method) in calls {
             asked += 1;
-            let held = chain(col_call(&column), vec![link]);
+            let held = expression_from(col_call(&column), vec![method]);
             let document = Document::read(
                 &document(vec![step(
                     "s",
@@ -429,7 +429,7 @@ fn no_method_followed_by_any_call_is_run_into_a_panic_of_polars() {
         let column = column_of(class);
         for (namespace, name, arguments) in methods() {
             let base = call(&format!("Expr.{namespace}.{name}"), arguments.clone());
-            for (follower, link) in &followers {
+            for (follower, method) in &followers {
                 for context in [Context::Select, Context::Sort, Context::PivotAggregate] {
                     // The contexts are asked of the calls that slice or aggregate: a sort key and a
                     // pivot's aggregate are one value or the rows.
@@ -443,8 +443,8 @@ fn no_method_followed_by_any_call_is_run_into_a_panic_of_polars() {
                         continue;
                     }
                     asked += 1;
-                    let links = vec![base.clone(), link.clone()];
-                    let (value, _) = step_of(context, &column, links);
+                    let methods = vec![base.clone(), method.clone()];
+                    let (value, _) = step_of(context, &column, methods);
                     let Ok(document) =
                         Document::read(&document(vec![value]), TimeZonePolicy::Validate)
                     else {
@@ -470,8 +470,8 @@ fn no_method_followed_by_any_call_is_run_into_a_panic_of_polars() {
         }
     }
     let mut by_method: BTreeMap<&str, (usize, BTreeSet<&str>, &str)> = BTreeMap::new();
-    for (chain, where_) in &panicked {
-        let (method, follower) = chain.split_once(" then ").unwrap_or((chain, ""));
+    for (expression, where_) in &panicked {
+        let (method, follower) = expression.split_once(" then ").unwrap_or((expression, ""));
         let slot = by_method
             .entry(method)
             .or_insert_with(|| (0, BTreeSet::new(), where_[0].as_str()));
@@ -530,7 +530,7 @@ fn claimed_and_given(expression: Value) -> (Option<Representative>, Option<DataT
         .expressions()
         .iter()
         .find(|traced| traced.location().path() == path)
-        .and_then(|traced| match traced.links().last()? {
+        .and_then(|traced| match traced.methods().last()? {
             Resolution::Dtype(dtype) => Some(native_dtype(dtype)),
             _ => report.steps()[0].schema().and_then(|schema| {
                 schema
@@ -550,15 +550,15 @@ fn claimed_and_given(expression: Value) -> (Option<Representative>, Option<DataT
 fn arrays_of_other_widths_are_not_met_as_arrays_and_those_of_one_width_are() {
     let two = column_of(Representative::Array(Inner::Int64));
     let three = WIDE;
-    let on = |column: &str, links: Vec<Value>| chain(col_call(column), links);
+    let on = |column: &str, methods: Vec<Value>| expression_from(col_call(column), methods);
     let true_literal = || {
-        chain(
+        expression_from(
             call("polars.lit", json!({ "value": { "boolean": true } })),
             vec![],
         )
     };
     let condition = |then: &str, otherwise: &str| {
-        chain(
+        expression_from(
             call(
                 "polars.when",
                 json!({ "predicates": many(vec![true_literal()]) }),
@@ -724,7 +724,7 @@ fn depth_two_columns() -> Vec<Column> {
 /// and a `true` for each expression, and `Int64` for a dtype parameter.
 fn every_method_called() -> Vec<(String, Value)> {
     let literal = |value: Option<bool>| {
-        chain(
+        expression_from(
             call("polars.lit", json!({ "value": { "boolean": value } })),
             vec![],
         )
@@ -791,15 +791,15 @@ fn no_receiver_of_two_levels_is_run_into_a_panic_of_polars() {
                 continue;
             }
             let namespace = if outer_is_array { "arr" } else { "list" };
-            let mut starts: Vec<(String, Vec<Value>)> = vec![("alone".to_owned(), vec![])];
+            let mut roots: Vec<(String, Vec<Value>)> = vec![("alone".to_owned(), vec![])];
             for name in ["first", "last"] {
-                starts.push((
+                roots.push((
                     format!("{namespace}.{name}"),
                     vec![call(&format!("Expr.{namespace}.{name}"), json!({}))],
                 ));
             }
-            for (start, before) in &starts {
-                for (label, link) in &calls {
+            for (root, before) in &roots {
+                for (label, method) in &calls {
                     for (context, after) in [
                         (Context::Select, None),
                         (Context::Select, Some(call("Expr.first", json!({})))),
@@ -814,10 +814,10 @@ fn no_receiver_of_two_levels_is_run_into_a_panic_of_polars() {
                             continue;
                         }
                         asked += 1;
-                        let mut links = before.clone();
-                        links.push(link.clone());
-                        links.extend(after);
-                        let (value, _) = step_of(context, &column, links);
+                        let mut methods = before.clone();
+                        methods.push(method.clone());
+                        methods.extend(after);
+                        let (value, _) = step_of(context, &column, methods);
                         let Ok(document) =
                             Document::read(&document(vec![value]), TimeZonePolicy::Validate)
                         else {
@@ -834,7 +834,7 @@ fn no_receiver_of_two_levels_is_run_into_a_panic_of_polars() {
                         }));
                         if ran.is_err() {
                             panicked
-                                .entry(format!("{start} then {label}"))
+                                .entry(format!("{root} then {label}"))
                                 .or_default()
                                 .push(format!("{column} in {context:?}"));
                         }
@@ -850,7 +850,7 @@ fn no_receiver_of_two_levels_is_run_into_a_panic_of_polars() {
         panicked
             .iter()
             .take(40)
-            .map(|(chain, columns)| format!("{chain}: {}", columns.join(", ")))
+            .map(|(expression, columns)| format!("{expression}: {}", columns.join(", ")))
             .collect::<Vec<_>>()
             .join("\n")
     );
@@ -1001,7 +1001,7 @@ fn no_argument_of_two_levels_is_run_into_a_panic_of_polars() {
             arguments.push((column.clone(), field(&column), true));
             arguments.push((
                 format!("{column} {namespace}.first"),
-                field_then(
+                col_then(
                     &column,
                     vec![call(&format!("Expr.{namespace}.first"), json!({}))],
                 ),
@@ -1009,7 +1009,7 @@ fn no_argument_of_two_levels_is_run_into_a_panic_of_polars() {
             ));
             arguments.push((
                 format!("connected {column}"),
-                chain(json!({ "input": input_of(&column) }), vec![]),
+                expression_from(json!({ "input": input_of(&column) }), vec![]),
                 true,
             ));
         }
@@ -1020,19 +1020,19 @@ fn no_argument_of_two_levels_is_run_into_a_panic_of_polars() {
     for (label, argument, has_no_class) in &arguments {
         let calls = every_method_given(argument);
         for receiver in &receivers {
-            for (what, link) in &calls {
+            for (what, method) in &calls {
                 let sensitive = SENSITIVE_METHODS.iter().any(|name| what.starts_with(name));
                 for context in [Context::Select, Context::PivotAggregate] {
                     if context == Context::PivotAggregate && !sensitive {
                         continue;
                     }
                     asked += 1;
-                    let links = if context == Context::PivotAggregate {
-                        vec![link.clone(), call("Expr.first", json!({}))]
+                    let methods = if context == Context::PivotAggregate {
+                        vec![method.clone(), call("Expr.first", json!({}))]
                     } else {
-                        vec![link.clone()]
+                        vec![method.clone()]
                     };
-                    let (value, _) = step_of(context, receiver, links);
+                    let (value, _) = step_of(context, receiver, methods);
                     let Ok(document) =
                         Document::read(&document(vec![value]), TimeZonePolicy::Validate)
                     else {
@@ -1077,7 +1077,7 @@ fn no_argument_of_two_levels_is_run_into_a_panic_of_polars() {
         found
             .iter()
             .take(40)
-            .map(|(chain, contexts)| format!("{chain}: {}", contexts.join(", ")))
+            .map(|(expression, contexts)| format!("{expression}: {}", contexts.join(", ")))
             .collect::<Vec<_>>()
             .join("\n")
     };
@@ -1100,7 +1100,7 @@ fn no_argument_of_two_levels_is_run_into_a_panic_of_polars() {
 /// is a call that Polars refuses and that its optimizer then derives the schema of again.
 fn a_condition_that_holds_twice(inner: &Value, array: &str) -> Value {
     let value = || {
-        chain(
+        expression_from(
             col_call("g"),
             vec![call(
                 "Expr.str.strip_suffix",
@@ -1108,10 +1108,10 @@ fn a_condition_that_holds_twice(inner: &Value, array: &str) -> Value {
             )],
         )
     };
-    let held = chain(
+    let held = expression_from(
         call(
             "polars.when",
-            json!({ "predicates": many(vec![chain(
+            json!({ "predicates": many(vec![expression_from(
                 col_call("g"),
                 vec![call("Expr.not_", json!({}))],
             )]) }),
@@ -1122,7 +1122,7 @@ fn a_condition_that_holds_twice(inner: &Value, array: &str) -> Value {
             call("Expr.is_null", json!({})),
         ],
     );
-    chain(
+    expression_from(
         call(
             "polars.when",
             json!({ "predicates": many(vec![field("f")]) }),
@@ -1145,17 +1145,17 @@ fn a_condition_that_holds_twice(inner: &Value, array: &str) -> Value {
 #[test]
 fn a_refused_call_of_lists_or_arrays_is_not_run_into_a_panic_of_polars() {
     let array = column_of(Representative::Array(Inner::String));
-    let mut starts: Vec<(String, Vec<Value>)> = Vec::new();
+    let mut roots: Vec<(String, Vec<Value>)> = Vec::new();
     for class in Representative::ALL
         .into_iter()
         .filter(|class| class.is_nested())
     {
-        starts.push((column_of(class), Vec::new()));
+        roots.push((column_of(class), Vec::new()));
     }
     for (prefix, outer_is_array) in DEPTH_TWO_KINDS {
         let namespace = if outer_is_array { "arr" } else { "list" };
         for element in [Inner::Null, Inner::String] {
-            starts.push((
+            roots.push((
                 depth_two_name(prefix, element),
                 vec![call(&format!("Expr.{namespace}.first"), json!({}))],
             ));
@@ -1163,11 +1163,11 @@ fn a_refused_call_of_lists_or_arrays_is_not_run_into_a_panic_of_polars() {
     }
     let mut panicked: BTreeMap<String, Vec<&str>> = BTreeMap::new();
     let mut asked = 0;
-    for (column, before) in &starts {
+    for (column, before) in &roots {
         for (namespace, name, arguments) in methods() {
-            let mut links = before.clone();
-            links.push(call(&format!("Expr.{namespace}.{name}"), arguments.clone()));
-            let inner = chain(col_call(column), links);
+            let mut methods = before.clone();
+            methods.push(call(&format!("Expr.{namespace}.{name}"), arguments.clone()));
+            let inner = expression_from(col_call(column), methods);
             let held = a_condition_that_holds_twice(&inner, &array);
             let value = step(
                 "s",
@@ -1233,17 +1233,17 @@ fn a_refused_call_of_lists_or_arrays_is_not_run_into_a_panic_of_polars() {
 #[test]
 fn a_refused_call_after_a_list_or_an_array_is_not_run_into_a_panic_of_polars() {
     let array = column_of(Representative::Array(Inner::String));
-    let mut starts: Vec<(String, Vec<Value>)> = Vec::new();
+    let mut roots: Vec<(String, Vec<Value>)> = Vec::new();
     for class in Representative::ALL
         .into_iter()
         .filter(|class| class.is_nested())
     {
-        starts.push((column_of(class), Vec::new()));
+        roots.push((column_of(class), Vec::new()));
     }
     for (prefix, outer_is_array) in DEPTH_TWO_KINDS {
         let namespace = if outer_is_array { "arr" } else { "list" };
         for element in [Inner::Null, Inner::String, Inner::Date] {
-            starts.push((
+            roots.push((
                 depth_two_name(prefix, element),
                 vec![call(&format!("Expr.{namespace}.first"), json!({}))],
             ));
@@ -1258,8 +1258,8 @@ fn a_refused_call_after_a_list_or_an_array_is_not_run_into_a_panic_of_polars() {
         array.clone(),
         WIDE.to_owned(),
     ];
-    let mut links: Vec<(String, Value)> = followers();
-    links.extend([
+    let mut methods: Vec<(String, Value)> = followers();
+    methods.extend([
         (
             "str.len_chars".to_owned(),
             call("Expr.str.len_chars", json!({})),
@@ -1293,7 +1293,7 @@ fn a_refused_call_after_a_list_or_an_array_is_not_run_into_a_panic_of_polars() {
                 };
                 given.insert(parameter.name().to_owned(), value);
             }
-            links.push((
+            methods.push((
                 format!("{} given {column}", entry.id().as_str()),
                 call(entry.id().as_str(), Value::Object(given)),
             ));
@@ -1301,11 +1301,11 @@ fn a_refused_call_after_a_list_or_an_array_is_not_run_into_a_panic_of_polars() {
     }
     let mut found = Vec::new();
     let mut asked = 0;
-    for (column, before) in &starts {
-        for (label, link) in &links {
+    for (column, before) in &roots {
+        for (label, method) in &methods {
             let mut chained = before.clone();
-            chained.push(link.clone());
-            let inner = chain(col_call(column), chained);
+            chained.push(method.clone());
+            let inner = expression_from(col_call(column), chained);
             let held = a_condition_that_holds_twice(&inner, &array);
             let value = step(
                 "s",
@@ -1374,7 +1374,7 @@ fn a_refused_method_of_lists_is_reported_at_its_location_with_the_words_of_the_w
         panic!("the step is refused by the walk: {}", refusal.cause());
     };
     let mut at = path;
-    at.push(Segment::Link(0));
+    at.push(Segment::Method(0));
     assert_eq!(refusal.location().path(), at);
     assert_eq!(walked.location().path(), at);
     assert_eq!(said.reason(), walked.refusal().reason());

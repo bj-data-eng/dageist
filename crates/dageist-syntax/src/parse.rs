@@ -4,7 +4,7 @@ use crate::error::{MAX_DEPTH, SyntaxError, SyntaxProblem};
 use crate::lex::{Token, TokenKind, tokens};
 use crate::span::Span;
 use crate::tree::{
-    Argument, ArgumentKind, Chain, Comment, Expr, ExprKind, Link, Literal, LiteralValue, Source,
+    Argument, ArgumentKind, Chain, Comment, Expr, ExprKind, Link, Literal, LiteralValue, SyntaxTree,
 };
 
 /// Python's keywords. `True`, `False` and `None` are literals; any other is refused where a name
@@ -23,14 +23,14 @@ pub const KEYWORDS: [&str; 35] = [
 /// dicts, attributes and calls, with positional and keyword arguments, `*` and `**`. A `-` may
 /// stand before a numeric literal. Brackets group, and a line ends the expression only outside
 /// brackets or after a `\`. Comments are kept: one before an attribute's dot is the attribute's,
-/// and any other is in [`Source::comments`].
+/// and any other is in [`SyntaxTree::comments`].
 ///
 /// # Errors
 ///
 /// When the source text is not one expression of the notation: the error says where, and why,
 /// naming what Python has that the notation does not, such as an assignment, a lambda or an
 /// operator.
-pub fn parse(text: &str) -> Result<Source, SyntaxError> {
+pub fn parse(text: &str) -> Result<SyntaxTree, SyntaxError> {
     let tokens = tokens(text)?;
     let mut parser = Parser {
         tokens,
@@ -60,7 +60,7 @@ pub fn parse(text: &str) -> Result<Source, SyntaxError> {
     }
     let end = parser.bump();
     parser.loose.extend(end.comments);
-    Ok(Source {
+    Ok(SyntaxTree {
         expression,
         comments: parser.loose,
     })

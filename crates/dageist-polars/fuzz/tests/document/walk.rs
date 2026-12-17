@@ -1,8 +1,8 @@
 //! Independent native Polars controls and observations joined with the editor walk.
 
 use crate::support::{
-    RequestContext, call, chain, document, engine_context, field, field_then, fixture_engine,
-    integer_literal, many, named, parameter_scalar, step,
+    RequestContext, call, col_then, document, engine_context, expression_from, field,
+    fixture_engine, integer_literal, many, named, parameter_scalar, step,
 };
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
 use dageist_editor::allowed::{After, InsertionPoint};
@@ -115,7 +115,7 @@ fn item(name: &str, at: usize) -> Vec<Segment> {
 
 /// The expression argument that begins with the connected input `name` and continues with `then`.
 fn from_input(name: &str, then: Vec<Value>) -> Value {
-    chain(json!({ "input": name }), then)
+    expression_from(json!({ "input": name }), then)
 }
 
 /// The step that adds the column `day` from `expression`.
@@ -133,7 +133,7 @@ fn an_untyped_integer_is_the_dtype_polars_gives_it_and_is_no_predicate_with_pola
     assert!(table.filter(lit(1)).collect().is_err());
     let walk = walk_of(
         "LazyFrame.filter",
-        json!({ "predicates": many(vec![chain(
+        json!({ "predicates": many(vec![expression_from(
             call("polars.lit", json!({ "value": { "integer": 1 } })),
             vec![],
         )]) }),
@@ -151,7 +151,7 @@ fn an_untyped_number_that_ends_a_condition_takes_the_dtype_of_the_values_beside_
  {
     // `when(f).then(a).otherwise(0)`: the literal adapts to the integers `a` holds, so the
     // condition gives `Int64`, as Polars gives it.
-    let condition = chain(
+    let condition = expression_from(
         call(
             "polars.when",
             json!({ "predicates": many(vec![field("f")]) }),
@@ -212,7 +212,7 @@ fn the_report_gives_each_expression_its_context_and_what_each_method_follows() {
     let context = engine_context(&request);
     let document = document_of(
         "LazyFrame.select",
-        json!({ "exprs": many(vec![field_then(
+        json!({ "exprs": many(vec![col_then(
             "a",
             vec![call("Expr.cum_sum", json!({}))],
         )]) }),
@@ -256,7 +256,7 @@ fn the_report_gives_each_expression_its_context_and_what_each_method_follows() {
         ]
     );
     // Polars' own answer is beside it.
-    assert!(matches!(found.start(), Resolution::Dtype(Dtype::Int64)));
+    assert!(matches!(found.root(), Resolution::Dtype(Dtype::Int64)));
 }
 
 #[test]
@@ -266,8 +266,8 @@ fn an_expression_after_a_refused_one_is_walked_all_the_same() {
     let document = document_of(
         "LazyFrame.select",
         json!({ "exprs": many(vec![
-            field_then("a", vec![call("Expr.dt.date", json!({}))]),
-            field_then("b", vec![call("Expr.is_null", json!({}))]),
+            col_then("a", vec![call("Expr.dt.date", json!({}))]),
+            col_then("b", vec![call("Expr.is_null", json!({}))]),
         ]) }),
     );
     let report = document

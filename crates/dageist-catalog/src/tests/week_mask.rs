@@ -1,11 +1,11 @@
-use dageist_engine_contract::{Call, Given, Rule, Value};
+use dageist_engine_contract::{Call, NamedArgument, Rule, Value};
 
 use crate::call::week_mask_refused;
 use crate::{Dtypes, Kind, entry};
 
 fn refused(id: &'static str, mask: Vec<Option<bool>>) -> Option<(Rule, String)> {
-    let mask = Value::Many(mask.into_iter().map(Value::Boolean).collect());
-    let call = Call::from_parts(id, vec![Given::new("week_mask", mask)]);
+    let mask = Value::List(mask.into_iter().map(Value::Boolean).collect());
+    let call = Call::from_parts(id, vec![NamedArgument::new("week_mask", mask)]);
     week_mask_refused(&call, entry(id).expect("an entry"))
 }
 
@@ -50,7 +50,7 @@ fn a_week_mask_that_holds_what_is_no_boolean_is_left_to_the_dtype_of_its_items()
     for item in [Value::Integer(1), Value::String("on".to_owned())] {
         let call = Call::from_parts(
             "Expr.dt.is_business_day",
-            vec![Given::new("week_mask", Value::Many(vec![item; 7]))],
+            vec![NamedArgument::new("week_mask", Value::List(vec![item; 7]))],
         );
         assert_eq!(
             week_mask_refused(&call, entry("Expr.dt.is_business_day").expect("an entry")),

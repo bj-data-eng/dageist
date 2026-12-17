@@ -7,7 +7,7 @@
 //! field, so a struct is written with the fields it holds.
 
 use crate::support::{
-    RequestContext, call, chain, col_call, document, engine_context, field, field_then,
+    RequestContext, call, col_call, col_then, document, engine_context, expression_from, field,
     fixture_engine, integer_literal, many, step, string_lit_call, string_literal, working_rows,
 };
 use dageist_catalog::allowed::{Representative, dtype_name, rule_statement};
@@ -213,9 +213,9 @@ fn ask_step(step: Value) -> Found {
         .find(|expression| expression.location().path() == item);
     let polars_dtype = expression.and_then(|expression| {
         match expression
-            .links()
+            .methods()
             .last()
-            .unwrap_or_else(|| expression.start())
+            .unwrap_or_else(|| expression.root())
         {
             Resolution::Dtype(dtype) => Some(dtype.clone()),
             _ => None,
@@ -242,17 +242,17 @@ fn ask_step(step: Value) -> Found {
     }
 }
 
-/// A select of the one expression that begins with `start` and goes on with the methods `links`.
-fn select_of(start: Value, links: Vec<Value>) -> Value {
+/// A select of the one expression that begins with `root` and goes on with the methods `links`.
+fn select_of(root: Value, methods: Vec<Value>) -> Value {
     step(
         "s",
         "LazyFrame.select",
-        json!({ "exprs": many(vec![chain(start, links)]) }),
+        json!({ "exprs": many(vec![expression_from(root, methods)]) }),
     )
 }
 
-fn ask(column: &str, links: Vec<Value>) -> Found {
-    ask_step(select_of(col_call(column), links))
+fn ask(column: &str, methods: Vec<Value>) -> Found {
+    ask_step(select_of(col_call(column), methods))
 }
 
 fn the_field(name: &str) -> Value {
@@ -529,8 +529,8 @@ fn with_columns_items(items: Vec<Value>) -> Value {
 fn an_unnest_is_an_item_of_a_select_and_of_with_columns() {
     for (column, _) in FIELD_SETS {
         for held in [
-            select_items(vec![chain(col_call(column), vec![unnest()])]),
-            with_columns_items(vec![chain(col_call(column), vec![unnest()])]),
+            select_items(vec![expression_from(col_call(column), vec![unnest()])]),
+            with_columns_items(vec![expression_from(col_call(column), vec![unnest()])]),
         ] {
             let found = ask_step(held);
             assert_eq!(
@@ -550,7 +550,7 @@ fn an_unnest_is_an_item_of_a_select_and_of_with_columns() {
 #[test]
 fn an_unnest_beside_a_column_of_another_name_is_accepted() {
     let found = ask_step(select_items(vec![
-        chain(col_call("s_xy"), vec![unnest()]),
+        expression_from(col_call("s_xy"), vec![unnest()]),
         field("n"),
     ]));
     assert_eq!(found.polars, Said::Accepts);
@@ -561,8 +561,8 @@ fn an_unnest_beside_a_column_of_another_name_is_accepted() {
 fn an_unnest_whose_field_is_named_as_another_item_writes_is_refused_by_a_rule() {
     // The first writes the columns x and y, the second the column x.
     let held = select_items(vec![
-        chain(col_call("s_xy"), vec![unnest()]),
-        chain(col_call("s_xz"), vec![the_field("x")]),
+        expression_from(col_call("s_xy"), vec![unnest()]),
+        expression_from(col_call("s_xz"), vec![the_field("x")]),
     ]);
     let found = ask_step(held);
     assert_refused_by(
@@ -572,8 +572,8 @@ fn an_unnest_whose_field_is_named_as_another_item_writes_is_refused_by_a_rule() 
         "x written twice in a select",
     );
     let held = with_columns_items(vec![
-        chain(col_call("s_xy"), vec![unnest()]),
-        chain(col_call("s_xz"), vec![unnest()]),
+        expression_from(col_call("s_xy"), vec![unnest()]),
+        expression_from(col_call("s_xz"), vec![unnest()]),
     ]);
     let found = ask_step(held);
     assert_refused_by(
@@ -587,8 +587,8 @@ fn an_unnest_whose_field_is_named_as_another_item_writes_is_refused_by_a_rule() 
 #[test]
 fn an_unnest_of_a_struct_renamed_to_a_name_that_is_not_taken_is_accepted() {
     let held = select_items(vec![
-        chain(col_call("s_xy"), vec![unnest()]),
-        chain(col_call("s_xz"), vec![rename(&["p", "q"]), unnest()]),
+        expression_from(col_call("s_xy"), vec![unnest()]),
+        expression_from(col_call("s_xz"), vec![rename(&["p", "q"]), unnest()]),
     ]);
     let found = ask_step(held);
     assert_eq!(found.polars, Said::Accepts);
@@ -600,7 +600,7 @@ fn an_unnest_of_several_fields_is_refused_where_one_value_is_needed() {
     let held = step(
         "s",
         "LazyFrame.filter",
-        json!({ "predicates": many(vec![chain(col_call("s_abc"), vec![unnest()])]) }),
+        json!({ "predicates": many(vec![expression_from(col_call("s_abc"), vec![unnest()])]) }),
     );
     let found = ask_step(held);
     assert_refused_by(
@@ -616,7 +616,7 @@ fn an_unnest_of_one_field_is_one_column_where_one_value_is_needed() {
     let held = step(
         "s",
         "LazyFrame.filter",
-        json!({ "predicates": many(vec![chain(
+        json!({ "predicates": many(vec![expression_from(
             col_call("s_one"),
             vec![unnest(), call("Expr.is_not_null", json!({}))],
         )]) }),
@@ -631,7 +631,7 @@ fn an_unnest_is_a_sort_key() {
     let held = step(
         "s",
         "LazyFrame.sort",
-        json!({ "by": many(vec![chain(col_call("s_xy"), vec![unnest()])]) }),
+        json!({ "by": many(vec![expression_from(col_call("s_xy"), vec![unnest()])]) }),
     );
     let found = ask_step(held);
     assert_eq!(found.polars, Said::Accepts);
@@ -641,10 +641,10 @@ fn an_unnest_is_a_sort_key() {
 // ---------------------------------------------------------------------------
 // polars.struct
 
-fn a_struct_of(items: Vec<Value>, links: Vec<Value>) -> Found {
+fn a_struct_of(items: Vec<Value>, methods: Vec<Value>) -> Found {
     ask_step(select_of(
         call("polars.struct", json!({ "exprs": many(items) })),
-        links,
+        methods,
     ))
 }
 
@@ -666,7 +666,10 @@ fn a_struct_made_of_columns_has_a_field_for_each_named_as_its_column() {
 #[test]
 fn a_struct_made_of_a_field_is_named_by_the_field() {
     let found = a_struct_of(
-        vec![chain(col_call("s_xy"), vec![the_field("y")]), field("n")],
+        vec![
+            expression_from(col_call("s_xy"), vec![the_field("y")]),
+            field("n"),
+        ],
         vec![the_field("y")],
     );
     assert_accepted_as_polars_has_it(&found, "y of a struct of the y of s_xy and n");
@@ -705,14 +708,14 @@ fn a_struct_made_of_a_literal_has_a_field_named_literal() {
 fn split_exact(parts: i64) -> Value {
     call(
         "Expr.str.split_exact",
-        json!({ "by": chain(string_lit_call("-"), vec![]), "n": { "integer": parts } }),
+        json!({ "by": expression_from(string_lit_call("-"), vec![]), "n": { "integer": parts } }),
     )
 }
 
 fn splitn(parts: i64) -> Value {
     call(
         "Expr.str.splitn",
-        json!({ "by": chain(string_lit_call("-"), vec![]), "n": { "integer": parts } }),
+        json!({ "by": expression_from(string_lit_call("-"), vec![]), "n": { "integer": parts } }),
     )
 }
 
@@ -1020,7 +1023,7 @@ fn an_unnest_as_a_join_key_is_one_the_walk_cannot_tell_to_stand() {
         "LazyFrame.join",
         json!({
             "other": { "table": "other" },
-            "left_on": many(vec![chain(col_call("s_xy"), vec![unnest()])]),
+            "left_on": many(vec![expression_from(col_call("s_xy"), vec![unnest()])]),
             "right_on": many(vec![field("rk"), field("rk")]),
         }),
     );
@@ -1039,14 +1042,14 @@ fn an_unnest_of_one_field_is_named_by_the_field_as_a_struct_input() {
     // Polars refuses it, as the walk must for the name the unnest gives its value.
     let found = a_struct_of(
         vec![
-            chain(
+            expression_from(
                 call(
                     "polars.struct",
                     json!({ "exprs": many(vec![integer_literal(1)]) }),
                 ),
                 vec![unnest()],
             ),
-            chain(
+            expression_from(
                 call("polars.lit", json!({ "value": { "boolean": true } })),
                 vec![],
             ),
@@ -1063,7 +1066,7 @@ fn an_unnest_of_one_field_is_named_by_the_field_as_a_struct_input() {
 
 #[test]
 fn keys_that_an_unnest_of_one_field_names_alike_are_refused_as_a_repeated_pair() {
-    let key = |links: Vec<Value>| chain(col_call("s_one"), links);
+    let key = |methods: Vec<Value>| expression_from(col_call("s_one"), methods);
     let held = step(
         "s",
         "LazyFrame.join",
@@ -1095,7 +1098,7 @@ fn a_field_of_an_untyped_number_adapts_to_what_it_meets_so_the_walk_says_no_dtyp
         "polars.lit",
         json!({ "value": { "boolean": null }, "dtype": { "dtype": "UInt32" } }),
     );
-    let read = chain(
+    let read = expression_from(
         call(
             "polars.struct",
             json!({ "exprs": many(vec![integer_literal(1)]) }),
@@ -1129,7 +1132,7 @@ fn an_unnest_of_a_struct_with_no_field_is_refused_in_a_filter_as_polars_does() {
     let held = step(
         "s",
         "LazyFrame.filter",
-        json!({ "predicates": many(vec![chain(col_call("s_one"), unnest_of_none())]) }),
+        json!({ "predicates": many(vec![expression_from(col_call("s_one"), unnest_of_none())]) }),
     );
     let found = ask_step(held);
     assert_refused_by(
@@ -1153,7 +1156,7 @@ fn an_unnest_of_a_struct_with_no_field_is_left_out_by_what_flattens_its_inputs()
     let found = a_struct_of(
         vec![
             integer_literal(1),
-            chain(col_call("s_one"), unnest_of_none()),
+            expression_from(col_call("s_one"), unnest_of_none()),
         ],
         vec![],
     );
@@ -1183,7 +1186,7 @@ fn an_unnest_of_a_struct_with_no_field_is_left_out_by_what_flattens_its_inputs()
         col_call("k"),
         vec![call(
             "Expr.add",
-            json!({ "other": chain(col_call("s_one"), unnest_of_none()) }),
+            json!({ "other": expression_from(col_call("s_one"), unnest_of_none()) }),
         )],
     ));
     assert_eq!(beside.polars, Said::Accepts, "Polars refuses the sum");
@@ -1381,10 +1384,10 @@ fn struct_of_a_number(typed: bool) -> Value {
     } else {
         call("polars.lit", json!({ "value": { "integer": 5 } }))
     };
-    chain(
+    expression_from(
         call(
             "polars.struct",
-            json!({ "exprs": many(vec![chain(literal, vec![])]) }),
+            json!({ "exprs": many(vec![expression_from(literal, vec![])]) }),
         ),
         vec![],
     )
@@ -1451,13 +1454,13 @@ fn a_struct_is_filled_forward_or_backward_and_by_no_other_strategy() {
 #[test]
 fn a_struct_of_an_untyped_number_that_a_call_keeps_is_as_open_as_the_struct_as_a_key() {
     // The struct stays open through the calls that keep it, as the largest of one does.
-    for link in ["Expr.max", "Expr.last"] {
-        let kept = chain(
+    for method in ["Expr.max", "Expr.last"] {
+        let kept = expression_from(
             call(
                 "polars.struct",
-                json!({ "exprs": many(vec![chain(call("polars.lit", json!({ "value": { "float": 1.5 } })), vec![])]) }),
+                json!({ "exprs": many(vec![expression_from(call("polars.lit", json!({ "value": { "float": 1.5 } })), vec![])]) }),
             ),
-            vec![call(link, json!({}))],
+            vec![call(method, json!({}))],
         );
         let held = step(
             "s",
@@ -1471,12 +1474,12 @@ fn a_struct_of_an_untyped_number_that_a_call_keeps_is_as_open_as_the_struct_as_a
         let found = ask_step(held);
         assert!(
             found.walk_refusal.is_none(),
-            "{link}: {:?}",
+            "{method}: {:?}",
             found.walk_refusal
         );
         assert!(
             found.walk_knows_nothing_of_it.is_some(),
-            "{link}: the walk says what the key gives: {:?}",
+            "{method}: the walk says what the key gives: {:?}",
             found.walked_name
         );
     }
@@ -1485,8 +1488,8 @@ fn a_struct_of_an_untyped_number_that_a_call_keeps_is_as_open_as_the_struct_as_a
 #[test]
 fn an_unnest_of_a_struct_with_no_field_is_a_predicate_of_no_expression_that_the_walk_cannot_tell() {
     // A condition whose predicate expands to no expression is made as Polars makes it.
-    let predicate = chain(col_call("s_one"), unnest_of_none());
-    let condition = chain(
+    let predicate = expression_from(col_call("s_one"), unnest_of_none());
+    let condition = expression_from(
         call(
             "polars.when",
             json!({ "predicates": many(vec![predicate]) }),
@@ -1511,7 +1514,7 @@ fn an_unnest_of_a_struct_with_no_field_is_a_predicate_of_no_expression_that_the_
 #[test]
 fn two_inputs_that_write_one_name_are_refused_though_another_writes_none_known() {
     // A condition is named by what the walk cannot say here, but the two literals write `literal`.
-    let condition = chain(
+    let condition = expression_from(
         call(
             "polars.when",
             json!({ "predicates": many(vec![field("f")]) }),
@@ -1532,14 +1535,14 @@ fn two_inputs_that_write_one_name_are_refused_though_another_writes_none_known()
 
 #[test]
 fn an_open_number_in_a_struct_in_a_struct_is_as_open_as_one_in_a_struct_as_a_key() {
-    let inner = chain(
+    let inner = expression_from(
         call(
             "polars.struct",
-            json!({ "exprs": many(vec![chain(call("polars.lit", json!({ "value": { "float": 1.5 } })), vec![])]) }),
+            json!({ "exprs": many(vec![expression_from(call("polars.lit", json!({ "value": { "float": 1.5 } })), vec![])]) }),
         ),
         vec![],
     );
-    let outer = chain(
+    let outer = expression_from(
         call("polars.struct", json!({ "exprs": many(vec![inner]) })),
         vec![],
     );
@@ -1566,7 +1569,7 @@ fn a_call_given_an_unnest_of_no_field_is_made_as_if_it_were_not_there_and_the_wa
     // Python Polars 2.2.0 makes `select("g", col("g").str.tail(z))` of three rows and one column,
     // for `z` an unnest of a struct of no field: an expression given one expands to none. The
     // walk does not judge what holds it, as it does not judge the call on a struct it is meant for.
-    let none = chain(col_call("s_one"), unnest_of_none());
+    let none = expression_from(col_call("s_one"), unnest_of_none());
     let found = ask("s_xz", vec![call("Expr.str.tail", json!({ "n": none }))]);
     assert!(
         found.walk_refusal.is_none(),
@@ -1587,16 +1590,16 @@ fn a_filter_of_several_predicates_takes_an_unnest_beside_the_others_as_polars_do
     for (what, predicate) in [
         (
             "an unnest of no field",
-            chain(col_call("s_one"), unnest_of_none()),
+            expression_from(col_call("s_one"), unnest_of_none()),
         ),
         (
             "an unnest of two flags",
-            chain(
+            expression_from(
                 call(
                     "polars.struct",
                     json!({ "exprs": many(vec![
                         field("f"),
-                        field_then("n", vec![call("Expr.gt", json!({ "other": integer_literal(1) }))]),
+                        col_then("n", vec![call("Expr.gt", json!({ "other": integer_literal(1) }))]),
                     ]) }),
                 ),
                 vec![unnest()],
@@ -1624,7 +1627,7 @@ fn a_filter_of_several_predicates_takes_an_unnest_beside_the_others_as_polars_do
     let found = ask_step(step(
         "s",
         "LazyFrame.filter",
-        json!({ "predicates": many(vec![field("f"), chain(col_call("s_abc"), vec![unnest()])]) }),
+        json!({ "predicates": many(vec![field("f"), expression_from(col_call("s_abc"), vec![unnest()])]) }),
     ));
     assert_refused_by(
         &found,
@@ -1634,8 +1637,8 @@ fn a_filter_of_several_predicates_takes_an_unnest_beside_the_others_as_polars_do
     );
     // Alone they are refused, which the rule says and Polars does.
     for predicate in [
-        chain(col_call("s_one"), unnest_of_none()),
-        chain(col_call("s_abc"), vec![unnest()]),
+        expression_from(col_call("s_one"), unnest_of_none()),
+        expression_from(col_call("s_abc"), vec![unnest()]),
     ] {
         let found = ask_step(step(
             "s",
@@ -1654,17 +1657,17 @@ fn a_filter_of_several_predicates_takes_an_unnest_beside_the_others_as_polars_do
 fn a_condition_whose_value_is_an_unnest_is_named_by_the_fields_not_by_the_column() {
     // Polars names what the condition gives by the fields it unnests, `x` and `z`, so the value
     // named after the column `s_xz` beside it is no name twice.
-    let condition = chain(
+    let condition = expression_from(
         call(
             "polars.when",
             json!({ "predicates": many(vec![field("f")]) }),
         ),
         vec![call(
             "When.then",
-            json!({ "statement": chain(col_call("s_xz"), vec![unnest()]) }),
+            json!({ "statement": expression_from(col_call("s_xz"), vec![unnest()]) }),
         )],
     );
-    let made = chain(
+    let made = expression_from(
         call(
             "polars.struct",
             json!({ "exprs": many(vec![condition, field("s_xz")]) }),
@@ -1718,7 +1721,7 @@ fn structs_of_other_fields_that_meet_are_not_said_by_the_walk() {
 fn an_unnest_of_one_value_beside_a_boolean_is_not_refused_for_what_it_is_though_it_is_no_boolean() {
     // The counts of one value are one row, which Polars takes beside a Boolean predicate without
     // asking whether each of the fields it expands to is a Boolean.
-    let counted = chain(
+    let counted = expression_from(
         call("polars.lit", json!({ "value": { "integer": 1 } })),
         vec![call("Expr.value_counts", json!({})), unnest()],
     );
@@ -1812,8 +1815,8 @@ fn the_counts_of_a_struct_of_an_open_number_are_as_open_as_the_struct_as_a_key()
     // The number stays open in the field that `value_counts` writes of the struct it counts, so
     // the key is not told, as the struct is not.
     let key = |typed: bool| {
-        chain(
-            struct_of(chain(a_float(typed), vec![])),
+        expression_from(
+            struct_of(expression_from(a_float(typed), vec![])),
             vec![counts(), largest()],
         )
     };
@@ -1842,19 +1845,19 @@ fn the_counts_of_an_open_number_are_as_open_as_the_number_in_a_struct_as_a_key()
     type Key = fn(bool) -> Value;
     let cases: Vec<(&str, Key)> = vec![
         ("the largest of the counts of a float", |typed| {
-            chain(a_float(typed), vec![counts(), largest()])
+            expression_from(a_float(typed), vec![counts(), largest()])
         }),
         ("the largest of the counts of a whole number", |typed| {
-            chain(an_integer(typed), vec![counts(), largest()])
+            expression_from(an_integer(typed), vec![counts(), largest()])
         }),
         ("the first of the counts of a float", |typed| {
-            chain(
+            expression_from(
                 a_float(typed),
                 vec![counts(), call("Expr.first", json!({}))],
             )
         }),
         ("the proportions of a float", |typed| {
-            chain(
+            expression_from(
                 a_float(typed),
                 vec![
                     call(
@@ -1866,23 +1869,23 @@ fn the_counts_of_an_open_number_are_as_open_as_the_number_in_a_struct_as_a_key()
             )
         }),
         ("the counts of a float with its fields renamed", |typed| {
-            chain(
+            expression_from(
                 a_float(typed),
                 vec![counts(), rename(&["v", "n"]), largest()],
             )
         }),
         ("the counts of a float without its counts", |typed| {
-            chain(
+            expression_from(
                 a_float(typed),
                 vec![counts(), drop_fields(&["count"], None), largest()],
             )
         }),
         ("the counts of the counts of a float", |typed| {
-            chain(a_float(typed), vec![counts(), counts(), largest()])
+            expression_from(a_float(typed), vec![counts(), counts(), largest()])
         }),
         ("a struct of the counts of a float", |typed| {
-            chain(
-                struct_of(chain(a_float(typed), vec![counts()])),
+            expression_from(
+                struct_of(expression_from(a_float(typed), vec![counts()])),
                 vec![largest()],
             )
         }),
@@ -1930,10 +1933,11 @@ fn the_counts_of_an_open_number_are_told_as_an_open_number_in_a_key() {
     for (what, key) in [
         (
             "the largest of the counts of a float",
-            (|typed| chain(a_float(typed), vec![counts(), largest()])) as fn(bool) -> Value,
+            (|typed| expression_from(a_float(typed), vec![counts(), largest()]))
+                as fn(bool) -> Value,
         ),
         ("the largest of the counts of a whole number", |typed| {
-            chain(an_integer(typed), vec![counts(), largest()])
+            expression_from(an_integer(typed), vec![counts(), largest()])
         }),
     ] {
         let found = join_of(key(false), key(true));
@@ -1946,7 +1950,7 @@ fn a_field_read_from_the_counts_of_an_open_number_is_open_as_a_key() {
     // The field that holds the values is as open as the number it holds, and so is any call that
     // goes on from it, whose dtype the tables do not hold.
     let key = |typed: bool| {
-        chain(
+        expression_from(
             a_float(typed),
             vec![counts(), the_field("literal"), largest()],
         )
@@ -1970,8 +1974,11 @@ fn a_struct_made_of_a_field_of_the_counts_of_an_open_number_is_as_open_as_the_nu
     // A field read from what `value_counts` writes of an open number is open, and so is the
     // struct that is made of it, whose field's dtype the walk does not hold.
     let key = |typed: bool| {
-        chain(
-            struct_of(chain(a_float(typed), vec![counts(), the_field("literal")])),
+        expression_from(
+            struct_of(expression_from(
+                a_float(typed),
+                vec![counts(), the_field("literal")],
+            )),
             vec![largest()],
         )
     };
@@ -1995,28 +2002,28 @@ fn an_unnest_inside_a_condition_of_a_join_key_is_named_by_its_field_and_the_repe
     // The condition is named by the field of the unnest that its values are, `v`, as the other key is, and
     // Polars refuses the join for the repeated names ("joining with repeated key names"), as the walk does.
     let unnested = || {
-        chain(
+        expression_from(
             call(
                 "polars.struct",
-                json!({ "exprs": many(vec![chain(col_call("s_one"), vec![the_field("v")])]) }),
+                json!({ "exprs": many(vec![expression_from(col_call("s_one"), vec![the_field("v")])]) }),
             ),
             vec![unnest()],
         )
     };
-    let condition = chain(
+    let condition = expression_from(
         call(
             "polars.when",
-            json!({ "predicates": many(vec![chain(call("polars.lit", json!({ "value": { "integer": 1 } })), vec![call("Expr.is_null", json!({}))])]) }),
+            json!({ "predicates": many(vec![expression_from(call("polars.lit", json!({ "value": { "integer": 1 } })), vec![call("Expr.is_null", json!({}))])]) }),
         ),
         vec![
             call("When.then", json!({ "statement": unnested() })),
             call("Then.otherwise", json!({ "statement": unnested() })),
         ],
     );
-    let plain = chain(
+    let plain = expression_from(
         call(
             "polars.struct",
-            json!({ "exprs": many(vec![chain(col_call("s_one"), vec![the_field("v")])]) }),
+            json!({ "exprs": many(vec![expression_from(col_call("s_one"), vec![the_field("v")])]) }),
         ),
         vec![],
     );
@@ -2046,11 +2053,11 @@ fn an_unnest_inside_a_condition_of_a_join_key_is_named_by_its_field_and_the_repe
 /// A condition whose two values are what `value` makes, where it is the first call of an
 /// expression.
 fn condition_of(value: impl Fn() -> Value) -> Value {
-    let boolean = chain(
+    let boolean = expression_from(
         call("polars.lit", json!({ "value": { "boolean": true } })),
         vec![],
     );
-    chain(
+    expression_from(
         call("polars.when", json!({ "predicates": many(vec![boolean]) })),
         vec![
             call("When.then", json!({ "statement": value() })),
@@ -2084,22 +2091,22 @@ fn a_number_that_a_call_keeps_open_is_not_told_as_a_join_key() {
     type Key = fn(bool) -> Value;
     let cases: Vec<(&str, Key)> = vec![
         ("the absolute value of a float", |typed| {
-            chain(a_float(typed), vec![absolute()])
+            expression_from(a_float(typed), vec![absolute()])
         }),
         ("the negation of a float", |typed| {
-            chain(a_float(typed), vec![negated()])
+            expression_from(a_float(typed), vec![negated()])
         }),
         ("the absolute value of a whole number", |typed| {
-            chain(an_integer(typed), vec![absolute()])
+            expression_from(an_integer(typed), vec![absolute()])
         }),
         ("the negation of a whole number", |typed| {
-            chain(an_integer(typed), vec![negated()])
+            expression_from(an_integer(typed), vec![negated()])
         }),
         ("the largest of the absolute value of a float", |typed| {
-            chain(a_float(typed), vec![absolute(), largest()])
+            expression_from(a_float(typed), vec![absolute(), largest()])
         }),
         ("the sum of the absolute value of a whole number", |typed| {
-            chain(
+            expression_from(
                 an_integer(typed),
                 vec![absolute(), call("Expr.sum", json!({}))],
             )
@@ -2107,7 +2114,7 @@ fn a_number_that_a_call_keeps_open_is_not_told_as_a_join_key() {
         (
             "the first of the absolute value of a whole number",
             |typed| {
-                chain(
+                expression_from(
                     an_integer(typed),
                     vec![absolute(), call("Expr.first", json!({}))],
                 )
@@ -2115,33 +2122,42 @@ fn a_number_that_a_call_keeps_open_is_not_told_as_a_join_key() {
         ),
         (
             "the absolute value of the largest of the absolute value of a float",
-            |typed| chain(a_float(typed), vec![absolute(), largest(), absolute()]),
+            |typed| expression_from(a_float(typed), vec![absolute(), largest(), absolute()]),
         ),
         (
             "the absolute value of the absolute value of a float",
-            |typed| chain(a_float(typed), vec![absolute(), absolute()]),
+            |typed| expression_from(a_float(typed), vec![absolute(), absolute()]),
         ),
         (
             "the largest of the counts of the absolute value of a float",
-            |typed| chain(a_float(typed), vec![absolute(), counts(), largest()]),
+            |typed| expression_from(a_float(typed), vec![absolute(), counts(), largest()]),
         ),
         ("the largest of a repeated float", |typed| {
-            chain(repeated(chain(a_float(typed), vec![])), vec![largest()])
+            expression_from(
+                repeated(expression_from(a_float(typed), vec![])),
+                vec![largest()],
+            )
         }),
         ("the largest of a struct of a repeated float", |typed| {
-            chain(
-                struct_of(chain(repeated(chain(a_float(typed), vec![])), vec![])),
+            expression_from(
+                struct_of(expression_from(
+                    repeated(expression_from(a_float(typed), vec![])),
+                    vec![],
+                )),
                 vec![largest()],
             )
         }),
         ("a struct of the absolute value of a float", |typed| {
-            chain(struct_of(chain(a_float(typed), vec![absolute()])), vec![])
+            expression_from(
+                struct_of(expression_from(a_float(typed), vec![absolute()])),
+                vec![],
+            )
         }),
         (
             "the largest of a condition whose values are the counts of a float",
             |typed| {
-                let mut key = condition_of(|| chain(a_float(typed), vec![counts()]));
-                key["expression"]["then"]
+                let mut key = condition_of(|| expression_from(a_float(typed), vec![counts()]));
+                key["expression"]["methods"]
                     .as_array_mut()
                     .expect("the links of an expression")
                     .push(largest());
@@ -2151,9 +2167,10 @@ fn a_number_that_a_call_keeps_open_is_not_told_as_a_join_key() {
         (
             "the largest of a condition whose values are structs of a float",
             |typed| {
-                let mut key =
-                    condition_of(|| chain(struct_of(chain(a_float(typed), vec![])), vec![]));
-                key["expression"]["then"]
+                let mut key = condition_of(|| {
+                    expression_from(struct_of(expression_from(a_float(typed), vec![])), vec![])
+                });
+                key["expression"]["methods"]
                     .as_array_mut()
                     .expect("the links of an expression")
                     .push(largest());
@@ -2190,22 +2207,24 @@ fn a_number_that_stands_alone_or_is_settled_by_what_it_meets_is_told_as_a_join_k
     // so none of them is open.
     type Key = fn(bool) -> Value;
     let cases: Vec<(&str, Key)> = vec![
-        ("a float alone", |typed| chain(a_float(typed), vec![])),
+        ("a float alone", |typed| {
+            expression_from(a_float(typed), vec![])
+        }),
         ("the largest of a float", |typed| {
-            chain(a_float(typed), vec![largest()])
+            expression_from(a_float(typed), vec![largest()])
         }),
         ("the sum of a whole number", |typed| {
-            chain(an_integer(typed), vec![call("Expr.sum", json!({}))])
+            expression_from(an_integer(typed), vec![call("Expr.sum", json!({}))])
         }),
         ("the absolute value of a float, as a Boolean is", |typed| {
-            chain(a_float(typed), vec![call("Expr.is_nan", json!({}))])
+            expression_from(a_float(typed), vec![call("Expr.is_nan", json!({}))])
         }),
         ("a float added to a typed one", |typed| {
-            chain(
+            expression_from(
                 a_float(typed),
                 vec![call(
                     "Expr.add",
-                    json!({ "other": chain(a_float(true), vec![]) }),
+                    json!({ "other": expression_from(a_float(true), vec![]) }),
                 )],
             )
         }),

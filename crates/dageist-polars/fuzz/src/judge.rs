@@ -876,7 +876,7 @@ fn judge_case(case: &Case, question: &Question) -> (Judged<Outcome>, bool) {
 /// cannot tell, or for a location either gives no dtype of or gives a dtype with a part it does not
 /// know.
 #[must_use]
-pub fn exact_start_dtype_difference(case: &Case) -> Option<String> {
+pub fn exact_root_dtype_difference(case: &Case) -> Option<String> {
     let step = &case.document.steps()[0];
     let inputs = case.connections.inputs();
     let walk = with_engine(|context| {
@@ -917,7 +917,7 @@ pub fn exact_start_dtype_difference(case: &Case) -> Option<String> {
         .traces
         .iter()
         .find(|trace| trace.location == *expression.location())?;
-    match &trace.start {
+    match &trace.root {
         ask::Said::Dtype(_, said, _) if *said != claimed => {
             Some(format!("the walk gives {claimed}, Polars plans {said}"))
         }
@@ -986,7 +986,7 @@ pub fn end_dtype_difference(claimed: &str, trace: &ask::Traced) -> Option<String
 /// first call where no method follows it.
 #[must_use]
 pub fn planned_end(trace: &ask::Traced) -> &ask::Said {
-    trace.links.last().unwrap_or(&trace.start)
+    trace.methods.last().unwrap_or(&trace.root)
 }
 
 /// Where the dtype the walk gives for what the `link`th method after the first call of a step's
@@ -994,7 +994,7 @@ pub fn planned_end(trace: &ask::Traced) -> &ask::Said {
 /// dtype Polars resolves after that call, as the tables write it: the words of how. No difference
 /// is reported for a case the walk refuses or cannot tell, or for a call either gives no dtype of.
 #[must_use]
-pub fn exact_link_dtype_difference(case: &Case, link: usize) -> Option<String> {
+pub fn exact_method_dtype_difference(case: &Case, method: usize) -> Option<String> {
     let step = &case.document.steps()[0];
     let inputs = case.connections.inputs();
     let walk = with_engine(|context| {
@@ -1016,7 +1016,7 @@ pub fn exact_link_dtype_difference(case: &Case, link: usize) -> Option<String> {
     // The first of the calls begins the expression, and its methods follow it.
     let claimed = expression
         .calls()
-        .get(link + 1)?
+        .get(method + 1)?
         .verdict()?
         .allowance()?
         .result()?
@@ -1030,7 +1030,7 @@ pub fn exact_link_dtype_difference(case: &Case, link: usize) -> Option<String> {
         .traces
         .iter()
         .find(|trace| trace.location == *expression.location())?;
-    match trace.links.get(link)? {
+    match trace.methods.get(method)? {
         ask::Said::Dtype(_, said, _) => exact_dtype_difference(&claimed, said),
         _ => None,
     }
@@ -1100,9 +1100,9 @@ fn item_plans_no_column(
         .find(|trace| trace.location == *item.location())
         .is_some_and(|trace| {
             trace
-                .link_names
+                .method_output_names
                 .last()
-                .unwrap_or(&trace.start_names)
+                .unwrap_or(&trace.root_output_names)
                 .as_ref()
                 .is_some_and(Vec::is_empty)
         })
@@ -1138,7 +1138,7 @@ fn names_difference(
         else {
             continue;
         };
-        let said = std::iter::once(&trace.start_names).chain(&trace.link_names);
+        let said = std::iter::once(&trace.root_output_names).chain(&trace.method_output_names);
         for (at, (walked, said)) in expression.names().iter().zip(said).enumerate() {
             let (Some(walked), Some(said)) = (walked, said) else {
                 continue;
@@ -1178,9 +1178,9 @@ fn names_difference(
                     .find(|trace| trace.location == *expression.location())
                     .is_some_and(|trace| {
                         trace
-                            .link_names
+                            .method_output_names
                             .last()
-                            .unwrap_or(&trace.start_names)
+                            .unwrap_or(&trace.root_output_names)
                             .is_some()
                     }) =>
         {
@@ -1224,14 +1224,14 @@ fn dtype_difference(
                 _ => None,
             }
         };
-        let (start, links) = ask::claimed_classes(step, expression);
-        if let Some(difference) = differs("at the start".to_owned(), start, &trace.start) {
+        let (root, methods) = ask::claimed_classes(step, expression);
+        if let Some(difference) = differs("at the start".to_owned(), root, &trace.root) {
             return Some(difference);
         }
-        for (at, said) in trace.links.iter().enumerate() {
+        for (at, said) in trace.methods.iter().enumerate() {
             if let Some(difference) = differs(
                 format!("after link {}", at + 1),
-                links.get(at).copied().flatten(),
+                methods.get(at).copied().flatten(),
                 said,
             ) {
                 return Some(difference);

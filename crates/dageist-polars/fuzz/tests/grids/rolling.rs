@@ -54,7 +54,7 @@ use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Scale, Verdicts}
 use dageist_polars::polars_types::from_polars_dtype;
 use dageist_polars_fuzz::axes;
 use dageist_polars_fuzz::contexts;
-use dageist_polars_fuzz::doc::{call, chain, column, column_call, many, then};
+use dageist_polars_fuzz::doc::{call, column, column_call, expression_from, many, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals;
 use dageist_polars_fuzz::world::{Column, KIND_OF_COLUMN, World};
@@ -327,7 +327,7 @@ impl Form {
         )
     }
 
-    pub(super) fn links(self) -> Vec<Value> {
+    pub(super) fn methods(self) -> Vec<Value> {
         match self {
             Self::Column | Self::Literal | Self::TypedNull | Self::OpenNumber => Vec::new(),
             Self::OneValue => vec![call("Expr.first", json!({}))],
@@ -431,7 +431,7 @@ pub(super) fn given(
     expression_context: ExpressionContext,
     what: &str,
 ) -> Result<(Value, Vec<Value>), String> {
-    let start = match form {
+    let root = match form {
         Form::Literal => {
             let class = column
                 .class
@@ -456,7 +456,7 @@ pub(super) fn given(
         }
         _ => column_call(&column.name),
     };
-    Ok((start, form.links()))
+    Ok((root, form.methods()))
 }
 
 /// The string a window is written as, which the key reads: a count of rows for an integer of 32 or
@@ -471,7 +471,7 @@ fn window_of(key: &Column) -> String {
 
 /// The expression the cell asks.
 fn expression(spec: &Spec) -> Result<Value, String> {
-    let (start, mut links) = given(
+    let (root, mut methods) = given(
         &spec.receiver,
         spec.form,
         spec.expression_context,
@@ -479,7 +479,8 @@ fn expression(spec: &Spec) -> Result<Value, String> {
     )?;
     let mut arguments = spec.call.arguments.clone();
     if let Some((key, form)) = &spec.by {
-        let (key_start, mut key_links) = given(key, *form, spec.expression_context, "as the key")?;
+        let (key_start, mut key_methods) =
+            given(key, *form, spec.expression_context, "as the key")?;
         if spec.expression_context == ExpressionContext::PivotAggregate {
             // The group's values are all a pivot's aggregate reads, so its key is those values, cast
             // to the dtype of the key.
@@ -490,17 +491,17 @@ fn expression(spec: &Spec) -> Result<Value, String> {
             .map_err(|error| {
                 format!("a document holds no dtype word for {}: {error}", key.label)
             })?;
-            key_links.push(call(
+            key_methods.push(call(
                 "Expr.cast",
                 json!({ "dtype": dageist_polars_fuzz::doc::dtype(&word.to_string()) }),
             ));
         }
-        arguments.insert("by".to_owned(), chain(key_start, key_links));
+        arguments.insert("by".to_owned(), expression_from(key_start, key_methods));
         let text = spec.window.clone().unwrap_or_else(|| window_of(key));
         arguments.insert("window_size".to_owned(), json!({ "duration": text }));
     }
-    links.push(call(spec.call.method.id(), Value::Object(arguments)));
-    Ok(chain(start, links))
+    methods.push(call(spec.call.method.id(), Value::Object(arguments)));
+    Ok(expression_from(root, methods))
 }
 
 /// The case of the cell: the expression in its context, on a table of the columns the cell holds.

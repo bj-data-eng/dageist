@@ -9,7 +9,7 @@ mod tests;
 
 pub(crate) use comparison::comparison_phrase;
 pub use starting::{
-    LinkStart, Setting, StepFrame, StepStart, default_setting, start_link, start_step,
+    MethodStart, Setting, StepEntry, StepFrame, default_setting, start_method, step_entry,
 };
 pub(crate) use starting::{start_setting, starts_left_out};
 pub use words::{SummaryPhrase, SummaryWord, Words, WordsError, english};

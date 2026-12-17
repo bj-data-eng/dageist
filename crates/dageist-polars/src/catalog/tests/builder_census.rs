@@ -326,13 +326,13 @@ fn group(frames: &Frames) -> LazyGroupBy {
 }
 
 fn condition_before(id: &str) -> Conditional {
-    let start = when(boolean(true));
+    let root = when(boolean(true));
     match id {
-        "When.then" => Conditional::When(start),
-        "Then.when" | "Then.otherwise" => Conditional::Then(start.then(integer(1))),
-        "ChainedWhen.then" => Conditional::ChainedWhen(start.then(integer(1)).when(boolean(false))),
+        "When.then" => Conditional::When(root),
+        "Then.when" | "Then.otherwise" => Conditional::Then(root.then(integer(1))),
+        "ChainedWhen.then" => Conditional::ChainedWhen(root.then(integer(1)).when(boolean(false))),
         "ChainedThen.when" | "ChainedThen.otherwise" => {
-            Conditional::ChainedThen(start.then(integer(1)).when(boolean(false)).then(integer(2)))
+            Conditional::ChainedThen(root.then(integer(1)).when(boolean(false)).then(integer(2)))
         }
         _ => panic!("choose the predecessor of {id}"),
     }

@@ -2,7 +2,7 @@
 //! rules and the widths that follow from it, each as the probes of Python Polars 2.2.0 gave it.
 
 use dageist_engine_contract::{
-    Call, DocumentDtype, Dtype, Expression, Given, Start, TimeZonePolicy, Value,
+    Call, DocumentDtype, Dtype, Expression, NamedArgument, Root, TimeZonePolicy, Value,
 };
 
 use crate::allowed::{forbids_an_array_cut_of, forbids_constants, width_of_an_array_cut};
@@ -11,33 +11,39 @@ use crate::entry;
 use dageist_engine_contract::Rule;
 
 fn literal(number: i64, dtype: Option<Dtype>) -> Expression {
-    let mut given = vec![Given::new("value", Value::Integer(number))];
+    let mut given = vec![NamedArgument::new("value", Value::Integer(number))];
     if let Some(dtype) = dtype {
         let dtype = DocumentDtype::new(dtype, TimeZonePolicy::Validate).expect("a dtype");
-        given.push(Given::new("dtype", Value::Dtype(dtype)));
+        given.push(NamedArgument::new("dtype", Value::Dtype(dtype)));
     }
-    Expression::from_parts(Start::Call(Call::from_parts("polars.lit", given)), vec![])
+    Expression::from_parts(Root::Call(Call::from_parts("polars.lit", given)), vec![])
 }
 
-fn then(expression: Expression, link: Call) -> Expression {
-    let (start, mut links) = (expression.start().clone(), expression.links().to_vec());
-    links.push(link);
-    Expression::from_parts(start, links)
+fn then(expression: Expression, method: Call) -> Expression {
+    let (root, mut methods) = (expression.root().clone(), expression.methods().to_vec());
+    methods.push(method);
+    Expression::from_parts(root, methods)
 }
 
 fn method(id: &'static str, parameter: &'static str, other: Expression) -> Call {
-    Call::from_parts(id, vec![Given::new(parameter, Value::Expression(other))])
+    Call::from_parts(
+        id,
+        vec![NamedArgument::new(parameter, Value::Expression(other))],
+    )
 }
 
 fn cast(dtype: Dtype) -> Call {
     let dtype = DocumentDtype::new(dtype, TimeZonePolicy::Validate).expect("a dtype");
-    Call::from_parts("Expr.cast", vec![Given::new("dtype", Value::Dtype(dtype))])
+    Call::from_parts(
+        "Expr.cast",
+        vec![NamedArgument::new("dtype", Value::Dtype(dtype))],
+    )
 }
 
 fn read(expression: Expression) -> Constant {
     let call = Call::from_parts(
         "Expr.arr.head",
-        vec![Given::new("n", Value::Expression(expression))],
+        vec![NamedArgument::new("n", Value::Expression(expression))],
     );
     constants(&call, entry("Expr.arr.head").expect("an entry"))[0].1
 }
@@ -117,8 +123,7 @@ fn what_is_no_constant_integer_is_refused_and_not_a_panic() {
         read(then(literal(2, None), Call::from_parts("Expr.abs", vec![]))),
         Constant::NotConstant
     );
-    let column =
-        Expression::from_parts(Start::Call(Call::from_parts("polars.col", vec![])), vec![]);
+    let column = Expression::from_parts(Root::Call(Call::from_parts("polars.col", vec![])), vec![]);
     assert_eq!(read(column.clone()), Constant::NotConstant);
     // A column on the left of a difference is refused before the right side is read.
     assert_eq!(
@@ -138,7 +143,10 @@ fn a_difference_out_of_the_integer_range_is_no_constant_and_polars_panics_on_it(
         );
         assert_eq!(read(difference), Constant::NotConstant, "{left} - {right}");
     }
-    let typed_in = Call::from_parts("Expr.sub", vec![Given::new("other", Value::Integer(1))]);
+    let typed_in = Call::from_parts(
+        "Expr.sub",
+        vec![NamedArgument::new("other", Value::Integer(1))],
+    );
     assert_eq!(
         read(then(literal(i64::MIN, None), typed_in)),
         Constant::NotConstant
@@ -267,11 +275,11 @@ fn an_array_sliced_as_an_array_is_given_constants_and_a_literal_index_is_within_
 fn typed(value: Value, dtype: Dtype) -> Expression {
     let dtype = DocumentDtype::new(dtype, TimeZonePolicy::Validate).expect("a dtype");
     Expression::from_parts(
-        Start::Call(Call::from_parts(
+        Root::Call(Call::from_parts(
             "polars.lit",
             vec![
-                Given::new("value", value),
-                Given::new("dtype", Value::Dtype(dtype)),
+                NamedArgument::new("value", value),
+                NamedArgument::new("dtype", Value::Dtype(dtype)),
             ],
         )),
         vec![],

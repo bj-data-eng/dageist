@@ -29,11 +29,11 @@
           },
           "aggregate_function": {
             "expression": {
-              "start": {
+              "root": {
                 "entry": "polars.element",
                 "arguments": {}
               },
-              "then": [
+              "methods": [
                 {
                   "entry": "Expr.sum",
                   "arguments": {}

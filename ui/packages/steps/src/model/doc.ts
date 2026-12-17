@@ -11,10 +11,10 @@ import type {
   DocumentStepView,
   EditLocation,
   SegmentView,
-  StartView,
+  RootView,
 } from '@dageist/host';
 
-import { CONDITION_TESTS } from './catalogue';
+import { CONDITION_PREDICATES } from './catalogue';
 import { shownOf } from './values';
 
 /** The way from a step to a thing inside it, outermost first. */
@@ -44,11 +44,11 @@ export function valueSegment(index: number): SegmentView {
 }
 
 /** The segment that is what an expression begins with. */
-export const START_SEGMENT: SegmentView = { kind: 'start' };
+export const ROOT_SEGMENT: SegmentView = { kind: 'root' };
 
 /** The segment that is the method at `index` of an expression. */
-export function linkSegment(index: number): SegmentView {
-  return { kind: 'link', index };
+export function methodSegment(index: number): SegmentView {
+  return { kind: 'method', index };
 }
 
 /** Returns `path` followed by `segments`. */
@@ -64,10 +64,10 @@ function word(segment: SegmentView): string {
     case 'item':
     case 'key':
     case 'value':
-    case 'link':
+    case 'method':
       return `${segment.kind}:${String(segment.index)}`;
-    case 'start':
-      return 'start';
+    case 'root':
+      return 'root';
     default:
       return segment satisfies never;
   }
@@ -82,7 +82,7 @@ export function pathKey(path: Path): string {
 export function isWithin(path: Path, prefix: Path): boolean {
   return (
     prefix.length <= path.length &&
-    prefix.every((segment, at) => word(segment) === word(path[at] ?? START_SEGMENT))
+    prefix.every((segment, at) => word(segment) === word(path[at] ?? ROOT_SEGMENT))
   );
 }
 
@@ -98,8 +98,8 @@ export function locationOf(step: StepAt, path: Path): EditLocation {
 }
 
 /** Returns the argument given for `parameter` of `call`, or `undefined` when it is not given. */
-export function givenOf(call: CallView, parameter: string): ArgumentView | undefined {
-  return call.arguments.find((given) => given.parameter === parameter)?.value;
+export function namedArgumentOf(call: CallView, parameter: string): ArgumentView | undefined {
+  return call.arguments.find((named) => named.parameter === parameter)?.value;
 }
 
 /** Returns the step of `steps` called `id`, with its index in the list. */
@@ -121,28 +121,28 @@ type Reached =
 function reach(from: Reached, segment: SegmentView): Reached | null {
   if (from.kind === 'call') {
     if (segment.kind !== 'parameter') return null;
-    const argument = givenOf(from.call, segment.name);
+    const argument = namedArgumentOf(from.call, segment.name);
     return argument === undefined ? null : { kind: 'argument', argument };
   }
   const { argument } = from;
   switch (segment.kind) {
     case 'item': {
-      const item = argument.kind === 'many' ? argument.items[segment.index] : undefined;
+      const item = argument.kind === 'list' ? argument.items[segment.index] : undefined;
       return item === undefined ? null : { kind: 'argument', argument: item };
     }
     case 'key':
     case 'value': {
-      const entry = argument.kind === 'pairs' ? argument.entries[segment.index] : undefined;
+      const entry = argument.kind === 'pairs' ? argument.pairs[segment.index] : undefined;
       if (entry === undefined) return null;
       return { kind: 'argument', argument: segment.kind === 'key' ? entry.key : entry.value };
     }
-    case 'start': {
-      const call = argument.kind === 'expression' ? startCall(argument.start) : null;
+    case 'root': {
+      const call = argument.kind === 'expression' ? rootCall(argument.root) : null;
       return call === null ? null : { kind: 'call', call };
     }
-    case 'link': {
-      const link = argument.kind === 'expression' ? argument.links[segment.index] : undefined;
-      return link === undefined ? null : { kind: 'call', call: link };
+    case 'method': {
+      const method = argument.kind === 'expression' ? argument.methods[segment.index] : undefined;
+      return method === undefined ? null : { kind: 'call', call: method };
     }
     case 'parameter':
       return null;
@@ -165,7 +165,7 @@ export function callAt(from: CallView, path: Path): CallView | null {
 }
 
 /** The calls of a step: the call it makes, and the calls on a group by that follow it. */
-export type StepCalls = Pick<DocumentStepView, 'call' | 'links'>;
+export type StepCalls = Pick<DocumentStepView, 'call' | 'methods'>;
 
 /**
  * Returns the call that the way `path` from the step `step` reaches: where the way begins with a
@@ -174,9 +174,9 @@ export type StepCalls = Pick<DocumentStepView, 'call' | 'links'>;
  */
 export function callInStep(step: StepCalls, path: Path): CallView | null {
   const [first, ...rest] = path;
-  if (first?.kind !== 'link') return callAt(step.call, path);
-  const link = step.links[first.index];
-  return link === undefined ? null : callAt(link, rest);
+  if (first?.kind !== 'method') return callAt(step.call, path);
+  const method = step.methods[first.index];
+  return method === undefined ? null : callAt(method, rest);
 }
 
 /** An expression, as the document holds it. */
@@ -201,7 +201,7 @@ export type Shape =
   /** A connected input alone. */
   | { readonly kind: 'input'; readonly name: string }
   /** Anything else, which is drawn as the expression written out. */
-  | { readonly kind: 'chain' };
+  | { readonly kind: 'expression' };
 
 /** The identifier of the function that reads a column. */
 export const FIELD_ID = 'polars.col';
@@ -236,7 +236,7 @@ export function typedOf(call: CallView): Typed | null {
     case 'float':
     case 'string':
     case 'boolean':
-    case 'many':
+    case 'list':
       return { kind: 'literal', ...shown };
     default:
       return null;
@@ -249,33 +249,33 @@ export function typedOf(call: CallView): Typed | null {
  * argument is no list the editor shows a word for.
  */
 export function listedOf(argument: ArgumentView | undefined): Typed | null {
-  if (argument?.kind !== 'many') return null;
+  if (argument?.kind !== 'list') return null;
   const shown = shownOf(argument);
   return shown === null ? null : { kind: 'literal', ...shown };
 }
 
 /** Returns what an expression is, in the editor's terms. */
 export function shapeOf(expression: ExpressionView): Shape {
-  if (expression.links.length > 0) return { kind: 'chain' };
-  const { start } = expression;
-  switch (start.kind) {
+  if (expression.methods.length > 0) return { kind: 'expression' };
+  const { root } = expression;
+  switch (root.kind) {
     case 'hole':
       return { kind: 'unset' };
     case 'input':
-      return { kind: 'input', name: start.name };
+      return { kind: 'input', name: root.name };
     case 'call': {
-      const name = fieldNameOf(start.call);
+      const name = fieldNameOf(root.call);
       if (name !== null) return { kind: 'column', name };
-      return typedOf(start.call) ?? { kind: 'chain' };
+      return typedOf(root.call) ?? { kind: 'expression' };
     }
     default:
-      return start satisfies never;
+      return root satisfies never;
   }
 }
 
 /** The calls that stand where an expression begins. */
-export function startCall(start: StartView): CallView | null {
-  return start.kind === 'call' ? start.call : null;
+export function rootCall(root: RootView): CallView | null {
+  return root.kind === 'call' ? root.call : null;
 }
 
 /** The method of a condition that gives the value of the first case. */
@@ -296,7 +296,7 @@ export interface WhenCase {
    * The index among the methods of the one that holds the test, or `null` for the first case, whose
    * test the `when` call holds.
    */
-  readonly test: number | null;
+  readonly whenIndex: number | null;
   /** The index among the methods of the one that holds the value. */
   readonly value: number;
 }
@@ -321,21 +321,21 @@ export interface WhenLayout {
  * its `otherwise`, which is drawn as the methods it is made of.
  */
 export function whenOf(expression: ExpressionView): WhenLayout | null {
-  const call = startCall(expression.start);
+  const call = rootCall(expression.root);
   if (call?.entry !== 'polars.when') return null;
-  const { links } = expression;
-  if (links[0]?.entry !== THEN) return null;
-  const cases: WhenCase[] = [{ test: null, value: 0 }];
+  const { methods } = expression;
+  if (methods[0]?.entry !== THEN) return null;
+  const cases: WhenCase[] = [{ whenIndex: null, value: 0 }];
   let at = 1;
-  while (FURTHER_WHENS.has(links[at]?.entry ?? '')) {
-    if (links[at + 1]?.entry !== FURTHER_THEN) return null;
-    cases.push({ test: at, value: at + 1 });
+  while (FURTHER_WHENS.has(methods[at]?.entry ?? '')) {
+    if (methods[at + 1]?.entry !== FURTHER_THEN) return null;
+    cases.push({ whenIndex: at, value: at + 1 });
     at += 2;
   }
-  if (!OTHERWISES.has(links[at]?.entry ?? '')) return null;
+  if (!OTHERWISES.has(methods[at]?.entry ?? '')) return null;
   return {
     call,
-    predicates: givenOf(call, CONDITION_TESTS),
+    predicates: namedArgumentOf(call, CONDITION_PREDICATES),
     cases,
     otherwise: at,
     before: at + 1,
@@ -348,7 +348,7 @@ export function isElement(call: CallView): boolean {
 }
 
 /** What a comparison of a test is made of. */
-export interface TestView {
+export interface ComparisonLine {
   /** The column it reads, or `null` where it is still to be picked. */
   readonly column: string | null;
   /** The call that compares: its entry is one of the comparisons the catalogue lists. */
@@ -361,18 +361,18 @@ export interface TestView {
  * Returns the test an expression is, when it is a column and one comparison of the entries
  * `comparisons`, as a filter's lines are; `null` for any other expression.
  */
-export function testOf(
+export function comparisonLineOf(
   expression: ExpressionView,
   comparisons: ReadonlySet<string>,
-): TestView | null {
-  const [comparison, ...rest] = expression.links;
+): ComparisonLine | null {
+  const [comparison, ...rest] = expression.methods;
   if (comparison === undefined || rest.length > 0 || !comparisons.has(comparison.entry)) {
     return null;
   }
-  if (comparison.arguments.some((given) => given.parameter !== 'other')) return null;
-  const { start } = expression;
-  if (start.kind === 'input') return null;
-  const column = start.kind === 'hole' ? null : fieldNameOf(start.call);
-  if (start.kind === 'call' && column === null) return null;
-  return { column, comparison, other: givenOf(comparison, 'other') };
+  if (comparison.arguments.some((named) => named.parameter !== 'other')) return null;
+  const { root } = expression;
+  if (root.kind === 'input') return null;
+  const column = root.kind === 'hole' ? null : fieldNameOf(root.call);
+  if (root.kind === 'call' && column === null) return null;
+  return { column, comparison, other: namedArgumentOf(comparison, 'other') };
 }

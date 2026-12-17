@@ -18,7 +18,7 @@ use dageist_catalog::{Applies, Counting, Dtypes, Entry, Kind, Parameter};
 use dageist_editor::document::{Document, Step};
 use dageist_editor::document::{checked_call, checked_expression};
 use dageist_engine_contract::DocumentDtype;
-use dageist_engine_contract::{Call, Expression, Inputs, Start, StepId, TimeZonePolicy, Value};
+use dageist_engine_contract::{Call, Expression, Inputs, Root, StepId, TimeZonePolicy, Value};
 use dageist_engine_contract::{RefusalSource, Rule};
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern};
 use dageist_polars::polars_types::{from_polars_dtype, from_polars_schema};
@@ -88,29 +88,32 @@ fn number(value: i64) -> Call {
     call("polars.lit", vec![("value", Value::Integer(value))])
 }
 
-fn chain(start: Call, links: Vec<Call>) -> Expression {
-    checked_expression(Start::Call(start), links).expect("a chain")
+fn expression_from(root: Call, methods: Vec<Call>) -> Expression {
+    checked_expression(Root::Call(root), methods).expect("an expression")
 }
 
 /// One value that stands for a value of a dtype: the first value of a column, or a number.
 fn one_value(column_name: Option<&str>) -> Expression {
     match column_name {
-        Some(name) => chain(column(name), vec![call("Expr.first", Vec::new())]),
-        None => chain(number(1), Vec::new()),
+        Some(name) => expression_from(column(name), vec![call("Expr.first", Vec::new())]),
+        None => expression_from(number(1), Vec::new()),
     }
 }
 
 /// `expression` with one value taken of it: its first value, by `head(1)`.
 fn taken(expression: &Expression) -> Expression {
-    let Start::Call(start) = expression.start() else {
+    let Root::Call(root) = expression.root() else {
         panic!("a start")
     };
-    let mut links = expression.links().to_vec();
-    links.push(call(
+    let mut methods = expression.methods().to_vec();
+    methods.push(call(
         "Expr.head",
-        vec![("n", Value::Expression(chain(number(1), Vec::new())))],
+        vec![(
+            "n",
+            Value::Expression(expression_from(number(1), Vec::new())),
+        )],
     ));
-    checked_expression(Start::Call(start.clone()), links).expect("a chain")
+    checked_expression(Root::Call(root.clone()), methods).expect("an expression")
 }
 
 /// The window over `k` that ends the expression, whose values are a value for each row of a group
@@ -118,7 +121,10 @@ fn taken(expression: &Expression) -> Expression {
 fn over(strategy: Option<&str>) -> Call {
     let mut arguments = vec![(
         "partition_by",
-        Value::Many(vec![Value::Expression(chain(column("k"), Vec::new()))]),
+        Value::List(vec![Value::Expression(expression_from(
+            column("k"),
+            Vec::new(),
+        ))]),
     )];
     if let Some(word) = strategy {
         arguments.push(("mapping_strategy", Value::Choice(word.to_owned())));
@@ -175,7 +181,7 @@ fn arguments(
             plain(parameter, receiver_dtype)?
         };
         let value = if parameter.shape() == dageist_catalog::Shape::Many {
-            Value::Many(vec![value])
+            Value::List(vec![value])
         } else {
             value
         };
@@ -188,7 +194,7 @@ fn arguments(
 fn document_of(expression: Expression) -> Document {
     let select = call(
         "LazyFrame.select",
-        vec![("exprs", Value::Many(vec![Value::Expression(expression)]))],
+        vec![("exprs", Value::List(vec![Value::Expression(expression)]))],
     );
     let step = Step::new(StepId::new("s").expect("an id"), select).expect("a step");
     Document::new(vec![step]).expect("a document")
@@ -320,9 +326,9 @@ fn check(
             fill: Found::Unbuildable(why),
         };
     }
-    let is_a_start = entry.applies() == Applies::Function;
+    let is_a_root = entry.applies() == Applies::Function;
     let mut why = String::from("no receiver and filler gave a call that Polars runs");
-    let receivers: Vec<Option<&str>> = if is_a_start {
+    let receivers: Vec<Option<&str>> = if is_a_root {
         vec![None]
     } else {
         receivers_of(entry).into_iter().map(Some).collect()
@@ -362,39 +368,42 @@ fn check(
                 // The rows of the receiver, which a sort ranks by the key, in the window where the
                 // cell asks for them; the fill of a shift is one value, and so is the receiver of
                 // the call that is its fill.
-                let mut links = if is_a_start || (windowed && rows) {
+                let mut methods = if is_a_root || (windowed && rows) {
                     Vec::new()
                 } else {
                     vec![call("Expr.first", Vec::new())]
                 };
-                let start = if is_a_start {
-                    Start::Call(called)
+                let root = if is_a_root {
+                    Root::Call(called)
                 } else {
-                    links.push(called);
-                    Start::Call(column(receiver?))
+                    methods.push(called);
+                    Root::Call(column(receiver?))
                 };
                 if windowed {
-                    links.push(over(strategy));
+                    methods.push(over(strategy));
                 }
-                checked_expression(start, links).ok()
+                checked_expression(root, methods).ok()
             };
             let build =
                 |given: &Expression| -> Option<Document> { make(given, true).map(document_of) };
             // The call of one value, with the call given `given` as the fill of its own shift.
             let as_a_fill = |given: &Expression| -> Option<Document> {
                 let control = make(&filler, false)?;
-                let mut links = control.links().to_vec();
-                links.push(
+                let mut methods = control.methods().to_vec();
+                methods.push(
                     checked_call(
                         function("Expr.shift"),
                         vec![
-                            ("n", Value::Expression(chain(number(1), Vec::new()))),
+                            (
+                                "n",
+                                Value::Expression(expression_from(number(1), Vec::new())),
+                            ),
                             ("fill_value", Value::Expression(make(given, false)?)),
                         ],
                     )
                     .ok()?,
                 );
-                checked_expression(control.start().clone(), links)
+                checked_expression(control.root().clone(), methods)
                     .ok()
                     .map(document_of)
             };
@@ -602,7 +611,7 @@ fn parameters() -> Choices<Param> {
         .keep_unless(|_, param| left_out_as_nested(param))
         .keep_unless(|_, param| left_out_as_a_list_of_strings(param));
     let functions = axes::entries("function", Applies::Function);
-    let starts = functions.iter().flat_map(|(_, &entry)| {
+    let roots = functions.iter().flat_map(|(_, &entry)| {
         entry
             .parameters()
             .iter()
@@ -610,7 +619,7 @@ fn parameters() -> Choices<Param> {
             .map(|parameter| Param { entry, parameter })
             .map(|param| (param.label(), param))
     });
-    methods.and(Choices::of("parameter", starts))
+    methods.and(Choices::of("parameter", roots))
 }
 
 fn eligible_parameters() -> Choices<Param> {
@@ -1064,14 +1073,17 @@ impl ArgumentForm {
         match self {
             Self::One => one_value(Some(name)),
             Self::Taken => taken(&one_value(Some(name))),
-            Self::Count => chain(
+            Self::Count => expression_from(
                 column(name),
                 vec![call(
                     "Expr.head",
-                    vec![("n", Value::Expression(chain(number(2), Vec::new())))],
+                    vec![(
+                        "n",
+                        Value::Expression(expression_from(number(2), Vec::new())),
+                    )],
                 )],
             ),
-            Self::Rows => chain(column(name), Vec::new()),
+            Self::Rows => expression_from(column(name), Vec::new()),
         }
     }
 }
@@ -1088,28 +1100,37 @@ fn scalar_verdict(point: &ScalarPoint, frame: &DataFrame) -> Verdict {
     let form = point.form.expect("an argument form");
     let name = if param.name() == "quantile" { "q" } else { "a" };
     let given = form.expression(name);
-    let mut links = vec![call("Expr.first", Vec::new())];
+    let mut methods = vec![call("Expr.first", Vec::new())];
     let mut arguments = vec![(param.name(), Value::Expression(given))];
     if param.method() == "Expr.slice" && param.name() == "length" {
-        arguments.push(("offset", Value::Expression(chain(number(0), Vec::new()))));
+        arguments.push((
+            "offset",
+            Value::Expression(expression_from(number(0), Vec::new())),
+        ));
     }
     // The key that ranks the values of `top_k_by` and `bottom_k_by`, whose count is tested.
     if matches!(param.method(), "Expr.top_k_by" | "Expr.bottom_k_by") && param.name() == "k" {
         arguments.push((
             "by",
-            Value::Many(vec![Value::Expression(chain(column("a"), Vec::new()))]),
+            Value::List(vec![Value::Expression(expression_from(
+                column("a"),
+                Vec::new(),
+            ))]),
         ));
     }
     // The other of the two parameters `extend_constant` needs: the value, or how many times.
     if param.method() == "Expr.extend_constant" {
         let other = if param.name() == "n" { "value" } else { "n" };
-        arguments.push((other, Value::Expression(chain(number(1), Vec::new()))));
+        arguments.push((
+            other,
+            Value::Expression(expression_from(number(1), Vec::new())),
+        ));
     }
-    links.push(checked_call(param.entry, arguments).expect("the call"));
+    methods.push(checked_call(param.entry, arguments).expect("the call"));
     if point.windowed {
-        links.push(over(None));
+        methods.push(over(None));
     }
-    let document = document_of(chain(column("a"), links));
+    let document = document_of(expression_from(column("a"), methods));
     let (polars, walk) = (polars_says(&document, frame), walk_says(&document, frame));
     // These calls themselves take a count. A window refuses them even given a scalar.
     let takes_a_count = matches!(

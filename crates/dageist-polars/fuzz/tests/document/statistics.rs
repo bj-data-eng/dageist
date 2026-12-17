@@ -13,12 +13,13 @@ use serde_json::{Value, json};
 use crate::documents::{documents, inputs};
 use crate::order::{after, boolean, cells, dtype_of, method, selecting, strings, with_gaps, word};
 use crate::support::{
-    RequestContext, call, chain, engine_context, field, field_then, integer_literal, working_rows,
+    RequestContext, call, col_then, engine_context, expression_from, field, integer_literal,
+    working_rows,
 };
 
 /// The expression argument `polars.lit(number)` of a float.
 fn float(number: f64) -> Value {
-    chain(
+    expression_from(
         call("polars.lit", json!({ "value": { "float": number } })),
         vec![],
     )
@@ -39,7 +40,7 @@ fn days_plus_one() -> Value {
 
 /// `row_days` equal to 2: `false, true, true, false, true, true, false`.
 fn is_two() -> Value {
-    field_then(
+    col_then(
         "row_days",
         vec![call("Expr.eq", json!({ "other": integer_literal(2) }))],
     )

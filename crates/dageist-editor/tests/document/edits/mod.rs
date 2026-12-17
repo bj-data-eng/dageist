@@ -3,8 +3,8 @@
 //! with the JSON the document format says that edit makes.
 
 mod arguments;
-mod chains;
 mod conditions;
+mod expressions;
 mod groups;
 mod refusals;
 mod round_trip;
@@ -64,7 +64,7 @@ pub fn select(id: &str, names: &[&str]) -> Value {
     step(
         id,
         "LazyFrame.select",
-        json!({ "exprs": { "many": names.iter().map(|name| field(name)).collect::<Vec<_>>() } }),
+        json!({ "exprs": { "list": names.iter().map(|name| field(name)).collect::<Vec<_>>() } }),
     )
 }
 

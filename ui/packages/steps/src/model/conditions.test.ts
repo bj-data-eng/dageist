@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { ArgumentView, CallView } from '@dageist/host';
 
-import { bare, calls, chain, col } from '../../test-support/expressions';
+import { bare, calls, expressionFrom, col } from '../../test-support/expressions';
 import {
   GROUP_WORDS,
   conditionLayoutOf,
@@ -18,21 +18,21 @@ import {
   linesPath,
   removalOf,
 } from './conditions';
-import { START_SEGMENT, itemSegment, parameterSegment } from './doc';
+import { ROOT_SEGMENT, itemSegment, parameterSegment } from './doc';
 import type { ExpressionView } from './doc';
 
 /** A test of the column `name` against no value. */
 function test(name: string): ExpressionView {
-  return chain(calls(col(name)), [bare('Expr.eq')]);
+  return expressionFrom(calls(col(name)), [bare('Expr.eq')]);
 }
 
 /** A group of `entry` holding `lines`. */
 function group(entry: string, lines: readonly ExpressionView[]): ExpressionView {
   const call: CallView = {
     entry,
-    arguments: [{ parameter: 'exprs', value: { kind: 'many', items: lines } }],
+    arguments: [{ parameter: 'exprs', value: { kind: 'list', items: lines } }],
   };
-  return chain(calls(call));
+  return expressionFrom(calls(call));
 }
 
 const ANY = 'polars.any_horizontal';
@@ -40,7 +40,7 @@ const ALL = 'polars.all_horizontal';
 
 /** A list of conditions holding `items`. */
 function list(...items: readonly ExpressionView[]): ArgumentView {
-  return { kind: 'many', items };
+  return { kind: 'list', items };
 }
 
 describe('the groups of a condition', () => {
@@ -73,16 +73,16 @@ describe('the groups of a condition', () => {
   });
 
   it('are not a group with a method after it, a call of another function, or a column', () => {
-    expect(groupOf({ ...group(ANY, [test('a')]), links: [bare('Expr.not_')] })).toBeNull();
+    expect(groupOf({ ...group(ANY, [test('a')]), methods: [bare('Expr.not_')] })).toBeNull();
     expect(groupOf(group('polars.max_horizontal', [test('a')]))).toBeNull();
     expect(groupOf(test('a'))).toBeNull();
-    expect(groupOf(chain({ kind: 'hole' }))).toBeNull();
+    expect(groupOf(expressionFrom({ kind: 'hole' }))).toBeNull();
   });
 
   it('keep their lines at the parameter exprs of their call, under the first call', () => {
     expect(linesPath([itemSegment(2)])).toEqual([
       itemSegment(2),
-      START_SEGMENT,
+      ROOT_SEGMENT,
       parameterSegment('exprs'),
     ]);
     expect(itemsOf(undefined)).toEqual([]);
@@ -109,7 +109,7 @@ describe('how a condition is laid out', () => {
     expect(layout).toEqual({
       word: 'any',
       held: 'group',
-      within: [itemSegment(0), START_SEGMENT, parameterSegment('exprs')],
+      within: [itemSegment(0), ROOT_SEGMENT, parameterSegment('exprs')],
       lines,
     });
     expect(conditionLayoutOf(list(group(ALL, [test('a')]))).word).toBe('all');
@@ -153,7 +153,12 @@ describe('what picking a word for a condition asks of the engine', () => {
 
 describe('what the list that adds a line offers', () => {
   it('is a comparison, a group of each kind and an expression, in that order', () => {
-    expect(lineChoices().map((choice) => choice.kind)).toEqual(['test', 'all', 'any', 'chain']);
+    expect(lineChoices().map((choice) => choice.kind)).toEqual([
+      'comparison',
+      'all',
+      'any',
+      'expression',
+    ]);
   });
 
   it('says of each group what it asks of its predicates', () => {
@@ -166,8 +171,8 @@ describe('what the list that adds a line offers', () => {
   it('makes a group of a line of kind all or any, and no group of a comparison or an expression', () => {
     expect(groupOfKind('all')).toBe('all');
     expect(groupOfKind('any')).toBe('any');
-    expect(groupOfKind('test')).toBeNull();
-    expect(groupOfKind('chain')).toBeNull();
+    expect(groupOfKind('comparison')).toBeNull();
+    expect(groupOfKind('expression')).toBeNull();
   });
 });
 

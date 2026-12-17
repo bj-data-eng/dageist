@@ -16,7 +16,7 @@ import type {
 } from '@dageist/host';
 
 /** What an expression that has no value yet has: a call would begin it. */
-export const START: AfterView = { kind: 'start' };
+export const AT_ROOT: AfterView = { kind: 'root' };
 
 /** No position: where nothing is known of the way down from a step. */
 export const NO_POSITIONS: readonly PositionView[] = [];
@@ -41,6 +41,6 @@ export function insertionPointRequest(insertionPoint: InsertionPointView): Inser
 }
 
 /** Returns the request for where a call would begin an expression held at `positions`. */
-export function startRequest(positions: readonly PositionView[]): InsertionPointRequest {
-  return { positions, after: START };
+export function rootRequest(positions: readonly PositionView[]): InsertionPointRequest {
+  return { positions, after: AT_ROOT };
 }

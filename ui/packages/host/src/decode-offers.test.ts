@@ -6,16 +6,16 @@ import {
   decodeOffers,
   decodeOptions,
   decodeReadings,
-  decodeStepStarts,
+  decodeStepEntries,
   decodeWraps,
 } from './decode-offers';
 import fitsArgumentFixture from '../fixtures/fits-argument.json';
-import fitsStartFixture from '../fixtures/fits-start.json';
+import fitsRootFixture from '../fixtures/fits-root.json';
 import offersConditionFixture from '../fixtures/offers-condition.json';
-import offersStartFixture from '../fixtures/offers-start.json';
+import offersRootFixture from '../fixtures/offers-root.json';
 import offersValueFixture from '../fixtures/offers-value.json';
 import optionsFixture from '../fixtures/options.json';
-import stepStartsFixture from '../fixtures/step-starts.json';
+import stepEntriesFixture from '../fixtures/step-entries.json';
 import typedDateFixture from '../fixtures/typed-date.json';
 import typedExpressionFixture from '../fixtures/typed-expression.json';
 import typedBooleanFixture from '../fixtures/typed-boolean.json';
@@ -23,19 +23,19 @@ import typedListUnreadFixture from '../fixtures/typed-list-unread.json';
 import typedListFixture from '../fixtures/typed-list.json';
 import typedUnreadFixture from '../fixtures/typed-unread.json';
 import typedIntegerFixture from '../fixtures/typed-integer.json';
-import wrapsStartFixture from '../fixtures/wraps-start.json';
+import wrapsRootFixture from '../fixtures/wraps-root.json';
 import wrapsValueFixture from '../fixtures/wraps-value.json';
 import { replaced, withField, without } from '../test-support/tamper';
 
 // The fixtures are written from Rust by the host's snapshot test. They are read as `unknown`,
 // as the host's answer is, and the decoder is what says what they are.
-const offersStart: unknown = offersStartFixture;
+const offersRoot: unknown = offersRootFixture;
 const offersValue: unknown = offersValueFixture;
 const offersCondition: unknown = offersConditionFixture;
-const fitsStart: unknown = fitsStartFixture;
+const fitsRoot: unknown = fitsRootFixture;
 const fitsArgument: unknown = fitsArgumentFixture;
 const options: unknown = optionsFixture;
-const stepStarts: unknown = stepStartsFixture;
+const stepEntries: unknown = stepEntriesFixture;
 const typedExpression: unknown = typedExpressionFixture;
 const typedInteger: unknown = typedIntegerFixture;
 const typedDate: unknown = typedDateFixture;
@@ -44,7 +44,7 @@ const typedBoolean: unknown = typedBooleanFixture;
 const typedList: unknown = typedListFixture;
 const typedListUnread: unknown = typedListUnreadFixture;
 const wrapsValue: unknown = wrapsValueFixture;
-const wrapsStart: unknown = wrapsStartFixture;
+const wrapsRoot: unknown = wrapsRootFixture;
 
 /** What decoding `value` with `decode` was refused with. */
 function refusal(decode: (value: unknown) => unknown, value: unknown): DecodeError {
@@ -70,7 +70,7 @@ describe('the functions that may hold an expression', () => {
       context: { outer: 'select', nested: null },
       after: { kind: 'value', dtype: 'Int64', shape: 'many' },
     });
-    expect(decodeWraps(wrapsStart).insertionPoint.after).toEqual({ kind: 'start' });
+    expect(decodeWraps(wrapsRoot).insertionPoint.after).toEqual({ kind: 'root' });
   });
 
   it('are every function an expression begins with, and no method', () => {
@@ -96,7 +96,7 @@ describe('the functions that may hold an expression', () => {
   });
 
   it('are all refused where the expression has no value yet', () => {
-    const entries = decodeWraps(wrapsStart).entries;
+    const entries = decodeWraps(wrapsRoot).entries;
     expect(entries.length).toBeGreaterThan(0);
     expect(entries.every((entry) => entry.verdict.kind === 'refused')).toBe(true);
   });
@@ -113,7 +113,7 @@ describe('the offers at a position', () => {
       context: { outer: 'select', nested: null },
       after: { kind: 'value', dtype: 'Datetime(us)', shape: 'many' },
     });
-    expect(decodeOffers(offersStart).insertionPoint.after).toEqual({ kind: 'start' });
+    expect(decodeOffers(offersRoot).insertionPoint.after).toEqual({ kind: 'root' });
   });
 
   it('offer every entry that stands in an expression, and no step', () => {
@@ -148,7 +148,7 @@ describe('the offers at a position', () => {
     expect(sum?.verdict.kind === 'refused' ? sum.verdict.refusal.reason : null).toContain(
       'datetime',
     );
-    const element = decodeOffers(offersStart).entries.find(
+    const element = decodeOffers(offersRoot).entries.find(
       (entry) => entry.entry === 'polars.element',
     );
     expect(element?.verdict).toMatchObject({
@@ -215,7 +215,7 @@ describe('the offers at a position', () => {
 
 describe('the fits of candidates for a slot', () => {
   it('say the dtype the engine gave each candidate and whether it fits', () => {
-    const fits = decodeFits(fitsStart).fits;
+    const fits = decodeFits(fitsRoot).fits;
     expect(fits).toHaveLength(5);
     // Candidates are asked about in the order they were sent: a Boolean column, an integer column,
     // a Boolean value, a list of dates, and a dtype the tables cover no class of.
@@ -224,7 +224,7 @@ describe('the fits of candidates for a slot', () => {
   });
 
   it('say whether a candidate may end where it stands', () => {
-    const [boolean, number] = decodeFits(fitsStart).fits;
+    const [boolean, number] = decodeFits(fitsRoot).fits;
     expect(boolean).toMatchObject({
       kind: 'judged',
       verdict: { kind: 'allowed', ending: { kind: 'allowed' } },
@@ -242,7 +242,7 @@ describe('the fits of candidates for a slot', () => {
   });
 
   it('say that a candidate the tables cover no class of is not judged', () => {
-    expect(decodeFits(fitsStart).fits[4]).toEqual({
+    expect(decodeFits(fitsRoot).fits[4]).toEqual({
       kind: 'unjudged',
       reason: 'the tables cover no class of the dtype Categorical',
     });
@@ -258,10 +258,10 @@ describe('the fits of candidates for a slot', () => {
   });
 
   it('are refused with the path of what is wrong', () => {
-    expect(refusal(decodeFits, replaced(fitsStart, ['fits', 0, 'kind'], 'maybe')).message).toBe(
+    expect(refusal(decodeFits, replaced(fitsRoot, ['fits', 0, 'kind'], 'maybe')).message).toBe(
       '$.fits[0].kind: must be one of "judged", "unjudged", not "maybe"',
     );
-    expect(refusal(decodeFits, without(fitsStart, ['fits', 4], 'reason')).message).toBe(
+    expect(refusal(decodeFits, without(fitsRoot, ['fits', 4], 'reason')).message).toBe(
       '$.fits[4]: is missing the key "reason"',
     );
   });
@@ -447,10 +447,10 @@ describe('the options of an entry', () => {
 });
 
 describe('which steps can be added', () => {
-  const starts = decodeStepStarts(stepStarts).starts;
+  const entries = decodeStepEntries(stepEntries).entries;
 
   it('has one for each step of the list that can be, ordered by identifier', () => {
-    expect(starts.map((start) => start.entry)).toEqual([
+    expect(entries.map((entry) => entry.entry)).toEqual([
       'LazyFrame.bottom_k',
       'LazyFrame.cast',
       'LazyFrame.clear',
@@ -500,17 +500,17 @@ describe('which steps can be added', () => {
   });
 
   it('is refused with the path of what is wrong', () => {
-    expect(refusal(decodeStepStarts, replaced(stepStarts, ['starts'], {})).message).toBe(
-      '$.starts: must be an array, not an object',
-    );
-    expect(refusal(decodeStepStarts, replaced(stepStarts, ['starts', 0, 'entry'], 1)).message).toBe(
-      '$.starts[0].entry: must be a string, not a number',
+    expect(refusal(decodeStepEntries, replaced(stepEntries, ['entries'], {})).message).toBe(
+      '$.entries: must be an array, not an object',
     );
     expect(
-      refusal(decodeStepStarts, withField(stepStarts, ['starts', 0], 'extra', 1)).message,
-    ).toBe('$.starts[0]: has the key "extra", which the contract lacks');
+      refusal(decodeStepEntries, replaced(stepEntries, ['entries', 0, 'entry'], 1)).message,
+    ).toBe('$.entries[0].entry: must be a string, not a number');
     expect(
-      refusal(decodeStepStarts, withField(stepStarts, ['starts', 0], 'arguments', [])).message,
-    ).toBe('$.starts[0]: has the key "arguments", which the contract lacks');
+      refusal(decodeStepEntries, withField(stepEntries, ['entries', 0], 'extra', 1)).message,
+    ).toBe('$.entries[0]: has the key "extra", which the contract lacks');
+    expect(
+      refusal(decodeStepEntries, withField(stepEntries, ['entries', 0], 'arguments', [])).message,
+    ).toBe('$.entries[0]: has the key "arguments", which the contract lacks');
   });
 });

@@ -17,7 +17,9 @@ use dageist_engine_contract::{LiteralValue, RequestContext, TimeUnit};
 use dageist_fuzz::grid::{
     Choices, Judged, Kind as GridKind, Known, Outcome as GridOutcome, Pattern, Verdicts,
 };
-use dageist_polars_fuzz::doc::{call, chain, column, float_literal, integer_literal, many};
+use dageist_polars_fuzz::doc::{
+    call, column, expression_from, float_literal, integer_literal, many,
+};
 use dageist_polars_fuzz::fixture_engine;
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::parity;
@@ -215,7 +217,7 @@ fn made_datetime(point: &Point) -> Value {
     if let Some(zone) = point.zone.filter(|zone| !zone.is_empty()) {
         map.insert("time_zone".to_owned(), json!({ "time_zone": zone }));
     }
-    chain(call("polars.datetime", arguments), Vec::new())
+    expression_from(call("polars.datetime", arguments), Vec::new())
 }
 
 fn working() -> DataFrame {
@@ -233,7 +235,7 @@ fn case(point: &Point) -> Result<Case, String> {
     let made = made_datetime(point);
     let expression = match point.usage.expect("a context") {
         Usage::Alone => made,
-        Usage::BothBoundsOfARange => chain(
+        Usage::BothBoundsOfARange => expression_from(
             call(
                 "polars.datetime_range",
                 json!({ "start": made, "end": made, "interval": { "duration": "1d" } }),

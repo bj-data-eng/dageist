@@ -21,7 +21,7 @@ import { Block } from './Block';
 import { HintContext } from './Hint';
 import type { ListAction, OfferGroup } from './OfferList';
 import { OfferList } from './OfferList';
-import { PieceContext } from './Piece';
+import { SyntaxUnitContext } from './SyntaxUnit';
 import { Popover } from './Popover';
 
 /** What every slot needs to open its list. */
@@ -95,7 +95,7 @@ export function Slot({
   }, [open]);
   const [button, setButton] = useState<HTMLButtonElement | null>(null);
   const note = useContext(HintContext);
-  const piece = useContext(PieceContext);
+  const syntaxUnit = useContext(SyntaxUnitContext);
   const keepButton = useCallback(
     (element: HTMLButtonElement | null) => {
       setButton(element);
@@ -108,7 +108,7 @@ export function Slot({
   }, []);
   const actions: ListAction[] = [];
   if (names && button !== null) {
-    for (const action of [piece.add, ...piece.moves, piece.remove]) {
+    for (const action of [syntaxUnit.add, ...syntaxUnit.moves, syntaxUnit.remove]) {
       if (action === null) continue;
       actions.push({
         label: action.label,

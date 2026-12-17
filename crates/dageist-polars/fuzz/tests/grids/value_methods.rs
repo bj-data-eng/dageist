@@ -51,7 +51,7 @@ use dageist_catalog::Entry;
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Scale, Verdicts};
 use dageist_polars_fuzz::axes;
 use dageist_polars_fuzz::contexts;
-use dageist_polars_fuzz::doc::{self, call, chain, column, many, then};
+use dageist_polars_fuzz::doc::{self, call, column, expression_from, many, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals::{self, Written};
 use dageist_polars_fuzz::world::{Column, World};
@@ -251,7 +251,7 @@ struct Spec {
 
 /// The expression the cell asks.
 fn expression(spec: &Spec) -> Result<Value, String> {
-    let (start, mut links) = given(
+    let (root, mut methods) = given(
         &spec.receiver,
         spec.form,
         spec.expression_context,
@@ -261,16 +261,16 @@ fn expression(spec: &Spec) -> Result<Value, String> {
     if let (Some(name), Some(operand)) = (spec.which.operand(), &spec.operand) {
         let held = match operand {
             Operand::Column(column, form) => {
-                let (start, links) =
+                let (root, methods) =
                     given(column, *form, spec.expression_context, "as the operand")?;
-                chain(start, links)
+                expression_from(root, methods)
             }
             Operand::Literal(written, word) => written.expression(word.as_deref()),
         };
         arguments.insert(name.to_owned(), held);
     }
-    links.push(call(spec.which.id(), Value::Object(arguments)));
-    Ok(chain(start, links))
+    methods.push(call(spec.which.id(), Value::Object(arguments)));
+    Ok(expression_from(root, methods))
 }
 
 /// The case of the cell: the expression in its context, on a table of the columns the cell holds.
@@ -403,13 +403,13 @@ impl Point {
 /// both allow the step.
 pub(super) fn dtype_polars_gives(case: &Case) -> Option<String> {
     let step = &case.document.steps()[0];
-    let dageist_engine_contract::Value::Many(items) = step.call().argument("exprs")? else {
+    let dageist_engine_contract::Value::List(items) = step.call().argument("exprs")? else {
         return None;
     };
     let dageist_engine_contract::Value::Expression(expression) = items.first()? else {
         return None;
     };
-    let made = expression.links().last()?;
+    let made = expression.methods().last()?;
     let claimed = dageist_catalog::call::read_as(made, dageist_polars_fuzz::entry_of(made))?;
     let no_tables = |_: &str| None;
     let planned = dageist_polars_fuzz::panics::watch(|| {
@@ -421,7 +421,8 @@ pub(super) fn dtype_polars_gives(case: &Case) -> Option<String> {
         )
     })
     .ok()??;
-    let dageist_polars_fuzz::ask::Said::Dtype(_, said, _) = planned.traces.last()?.links.last()?
+    let dageist_polars_fuzz::ask::Said::Dtype(_, said, _) =
+        planned.traces.last()?.methods.last()?
     else {
         return None;
     };

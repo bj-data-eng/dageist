@@ -4,8 +4,8 @@
 //! to the `Location` is made again with its constructor, so that what an edit
 //! builds is checked as it is built. A `Location` is followed one segment at a
 //! time. A parameter segment goes from a call to the argument it was given; an
-//! item, key or value segment goes into a list or pairs; the `Segment::Start`
-//! and `Segment::Link` segments go from an expression to a call of it.
+//! item, key or value segment goes into a list or pairs; the `Segment::Root`
+//! and `Segment::Method` segments go from an expression to a call of it.
 
 use super::super::defaults::{items_of, key_offset};
 use super::super::error::{DocumentRefusal, Location, Segment};
@@ -13,7 +13,7 @@ use super::super::model::{admitted_entry, checked_call, checked_expression};
 use super::error::{EditError, EditProblem, Thing, Wanted};
 use super::starting::default_value;
 use dageist_catalog::Shape;
-use dageist_engine_contract::{Call, Start, Value};
+use dageist_engine_contract::{Call, Root, Value};
 
 /// An edit that could not be made, before it is given the `Location` it was made
 /// at.
@@ -97,7 +97,7 @@ pub(super) enum Leaf<'a> {
 }
 
 /// `call` with the argument for `parameter` set to `value`, or taken away when
-/// that is `None`, as [`with_given_alone`] does, and the values that a parameter holds
+/// that is `None`, as [`with_named_argument_alone`] does, and the values that a parameter holds
 /// for each key kept with their keys when this changes how many keys `parameter` holds.
 ///
 /// An integer list literal as `polars.lit` alone, given to a parameter that takes
@@ -115,13 +115,13 @@ pub(super) enum Leaf<'a> {
 /// the stretch of the keys that changed is taken as far as the list goes, and what lies
 /// beyond it stays, a stray value included. A list that ends before the stretch begins is
 /// left as it is, and no value is made up for it.
-pub(super) fn with_given(
+pub(super) fn with_named_argument(
     call: &Call,
     parameter: &str,
     value: Option<Value>,
 ) -> Result<Call, Fault> {
     let value = value.map(|value| held_as_the_list(call, parameter, value));
-    let mut made = with_given_alone(call, parameter, value)?;
+    let mut made = with_named_argument_alone(call, parameter, value)?;
     let entry = admitted_entry(call);
     for follower in entry.parameters() {
         let Shape::PerItem(of) = follower.shape() else {
@@ -134,7 +134,7 @@ pub(super) fn with_given(
         if was == now {
             continue;
         }
-        let Some(Value::Many(values)) = made.argument(follower.name()) else {
+        let Some(Value::List(values)) = made.argument(follower.name()) else {
             continue;
         };
         let Some(default) = default_value(follower) else {
@@ -147,7 +147,7 @@ pub(super) fn with_given(
         let mut spliced = values[..start].to_vec();
         spliced.extend(own);
         spliced.extend_from_slice(&values[end..]);
-        made = with_given_alone(&made, follower.name(), Some(Value::Many(spliced)))?;
+        made = with_named_argument_alone(&made, follower.name(), Some(Value::List(spliced)))?;
     }
     Ok(made)
 }
@@ -155,7 +155,7 @@ pub(super) fn with_given(
 /// `call` with the argument for `parameter` set to `value`, or taken away when
 /// that is `None`. A new argument goes where the entry's parameters put it,
 /// among the ones already given. No other argument changes.
-pub(super) fn with_given_alone(
+pub(super) fn with_named_argument_alone(
     call: &Call,
     parameter: &str,
     value: Option<Value>,
@@ -219,7 +219,7 @@ pub(super) fn rebuild_call(
         return Err(Fault::beyond(1, EditProblem::Nothing).shifted(at));
     };
     let value = rebuild_value(given, rest, at + 1, leaf)?;
-    with_given(call, name, Some(value)).map_err(|fault| fault.shifted(at))
+    with_named_argument(call, name, Some(value)).map_err(|fault| fault.shifted(at))
 }
 
 /// `value` made again with `leaf` applied where `path` ends. `at` is how many
@@ -251,14 +251,14 @@ pub(super) fn rebuild_value(
     };
     let nothing = || Fault::beyond(1, EditProblem::Nothing).shifted(at);
     match (segment, value) {
-        (Segment::Item(index), Value::Many(items)) => {
+        (Segment::Item(index), Value::List(items)) => {
             let item = items.get(*index).ok_or_else(nothing)?;
             let item = rebuild_value(item, rest, at + 1, leaf)?;
             let mut items = items.clone();
             if let Some(slot) = items.get_mut(*index) {
                 *slot = item;
             }
-            Ok(Value::Many(items))
+            Ok(Value::List(items))
         }
         (Segment::Key(index) | Segment::Value(index), Value::Pairs(pairs)) => {
             let (key, entry) = pairs.get(*index).ok_or_else(nothing)?;
@@ -273,8 +273,8 @@ pub(super) fn rebuild_value(
             }
             Ok(Value::Pairs(pairs))
         }
-        (Segment::Start, Value::Expression(expression)) => {
-            let Start::Call(start) = expression.start() else {
+        (Segment::Root, Value::Expression(expression)) => {
+            let Root::Call(root) = expression.root() else {
                 return Err(Fault::beyond(
                     1,
                     EditProblem::DoesNotFit {
@@ -283,19 +283,19 @@ pub(super) fn rebuild_value(
                 )
                 .shifted(at));
             };
-            let start = rebuild_call(start, rest, at + 1, leaf)?;
-            checked_expression(Start::Call(start), expression.links().to_vec())
+            let root = rebuild_call(root, rest, at + 1, leaf)?;
+            checked_expression(Root::Call(root), expression.methods().to_vec())
                 .map(Value::Expression)
                 .map_err(|refusal| Fault::refused(refusal).shifted(at))
         }
-        (Segment::Link(index), Value::Expression(expression)) => {
-            let link = expression.links().get(*index).ok_or_else(nothing)?;
-            let link = rebuild_call(link, rest, at + 1, leaf)?;
-            let mut links = expression.links().to_vec();
-            if let Some(slot) = links.get_mut(*index) {
-                *slot = link;
+        (Segment::Method(index), Value::Expression(expression)) => {
+            let method = expression.methods().get(*index).ok_or_else(nothing)?;
+            let method = rebuild_call(method, rest, at + 1, leaf)?;
+            let mut methods = expression.methods().to_vec();
+            if let Some(slot) = methods.get_mut(*index) {
+                *slot = method;
             }
-            checked_expression(expression.start().clone(), links)
+            checked_expression(expression.root().clone(), methods)
                 .map(Value::Expression)
                 .map_err(|refusal| Fault::refused(refusal).shifted(at))
         }
@@ -314,15 +314,15 @@ fn held_as_the_list(call: &Call, parameter: &str, value: Value) -> Value {
         return value;
     }
     if let Value::Expression(expression) = &value
-        && expression.links().is_empty()
-        && let Start::Call(start) = expression.start()
-        && start.entry_id() == "polars.lit"
-        && start.argument("dtype").is_none()
-        && let Some(Value::Many(items)) = start.argument("value")
+        && expression.methods().is_empty()
+        && let Root::Call(root) = expression.root()
+        && root.entry_id() == "polars.lit"
+        && root.argument("dtype").is_none()
+        && let Some(Value::List(items)) = root.argument("value")
         && !items.is_empty()
         && items.iter().all(|item| matches!(item, Value::Integer(_)))
     {
-        return Value::Many(items.clone());
+        return Value::List(items.clone());
     }
     value
 }

@@ -13,32 +13,32 @@ mod tests {
     #[test]
     fn the_editor_retains_a_walk_but_reports_a_hole_before_its_refusal() {
         let bad_pattern = json!({"expression": {
-            "start": {"entry": "polars.lit", "arguments": {"value": {"string": "("}}},
-            "then": []
+            "root": {"entry": "polars.lit", "arguments": {"value": {"string": "("}}},
+            "methods": []
         }});
         let text = json!({"version": 1, "steps": [
             {"id": "index", "call": {"entry": "LazyFrame.with_row_index", "arguments": {}}},
             {"id": "project", "call": {"entry": "LazyFrame.select", "arguments": {
-                "exprs": {"many": [
+                "exprs": {"list": [
                     {"expression": {
-                        "start": {"entry": "polars.col", "arguments": {"name": {"columns": ["index"]}}},
-                        "then": []
+                        "root": {"entry": "polars.col", "arguments": {"name": {"columns": ["index"]}}},
+                        "methods": []
                     }},
                     {"expression": {
-                        "start": {"entry": "polars.col", "arguments": {"name": {"columns": ["a"]}}},
-                        "then": []
+                        "root": {"entry": "polars.col", "arguments": {"name": {"columns": ["a"]}}},
+                        "methods": []
                     }}
                 ]}
             }}},
             {"id": "select", "call": {"entry": "LazyFrame.select", "arguments": {
-                "exprs": {"many": [
+                "exprs": {"list": [
                     {"expression": {
-                        "start": {"entry": "polars.col", "arguments": {"name": {"columns": ["a"]}}},
-                        "then": [{"entry": "Expr.str.split", "arguments": {
+                        "root": {"entry": "polars.col", "arguments": {"name": {"columns": ["a"]}}},
+                        "methods": [{"entry": "Expr.str.split", "arguments": {
                             "by": bad_pattern, "literal": {"boolean": false}
                         }}]
                     }},
-                    {"expression": {"start": {"hole": null}, "then": []}}
+                    {"expression": {"root": {"hole": null}, "methods": []}}
                 ]}
             }}},
             {"id": "blocked", "call": {"entry": "LazyFrame.head", "arguments": {}}}

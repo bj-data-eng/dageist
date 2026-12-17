@@ -6,7 +6,9 @@ use dageist_editor::document::{Document, Walk};
 use dageist_engine_contract::{Dtype, Inputs, RefusalSource, Schema, TimeZonePolicy};
 use serde_json::{Value, json};
 
-use crate::support::{RequestContext, call, chain, document, engine_context, schema, step};
+use crate::support::{
+    RequestContext, call, document, engine_context, expression_from, schema, step,
+};
 
 const EXACTLY_ONE: &str = "reinterpret-takes-signed-or-a-dtype";
 const OPEN_NUMBER: &str = "open-number-is-not-reinterpreted";
@@ -26,16 +28,16 @@ fn walked(written: &str, columns: Schema) -> Walk {
         .expect("the scripted editor questions are answered")
 }
 
-/// The walk of `select(start.reinterpret(arguments))`, the methods in `links` between `start` and
+/// The walk of `select(root.reinterpret(arguments))`, the methods in `methods` between `root` and
 /// the call.
-fn reinterpreted(start: Value, links: Vec<Value>, arguments: Value) -> Walk {
-    let mut then = links;
+fn reinterpreted(root: Value, methods: Vec<Value>, arguments: Value) -> Walk {
+    let mut then = methods;
     then.push(call("Expr.reinterpret", arguments));
     walked(
         &document(vec![step(
             "s",
             "LazyFrame.select",
-            json!({ "exprs": { "many": [chain(start, then)] } }),
+            json!({ "exprs": { "list": [expression_from(root, then)] } }),
         )]),
         schema([("n", Dtype::Int64), ("f", Dtype::Float64)]),
     )
@@ -139,11 +141,11 @@ fn a_call_given_signed_or_a_dtype_alone_is_taken_of_a_number() {
 #[test]
 fn a_numeric_literal_without_an_explicit_dtype_is_refused_by_the_rule_of_the_open_numbers() {
     for arguments in [signed(true), signed(false), dtype("Int32"), dtype("UInt64")] {
-        for start in [
+        for root in [
             number(json!({ "integer": 1 }), None),
             number(json!({ "float": 1.5 }), None),
         ] {
-            let walk = reinterpreted(start, Vec::new(), arguments.clone());
+            let walk = reinterpreted(root, Vec::new(), arguments.clone());
             assert_eq!(the_rule_of(&walk).0, OPEN_NUMBER, "{arguments}");
         }
     }
@@ -209,7 +211,7 @@ fn a_column_that_is_no_number_is_refused_by_the_tables_and_no_rule() {
         &document(vec![step(
             "s",
             "LazyFrame.select",
-            json!({ "exprs": { "many": [chain(
+            json!({ "exprs": { "list": [expression_from(
                 column("s"),
                 vec![call("Expr.reinterpret", signed(true))],
             )] } }),

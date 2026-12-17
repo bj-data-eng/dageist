@@ -3,8 +3,8 @@
 //! 2026: the expected cells are worked out by hand from them, and the reasons are Polars' own.
 
 use crate::support::{
-    RequestContext, call, chain, document, engine_context, field_then, named, step, string_literal,
-    working_rows,
+    RequestContext, call, col_then, document, engine_context, expression_from, named, step,
+    string_literal, working_rows,
 };
 use dageist_catalog::allowed::Representative;
 use dageist_editor::document::{Document, Outcome, Report};
@@ -37,7 +37,7 @@ fn report_of(text: &str) -> Report {
 
 /// The `Datetime` values with one method of the `dt` namespace after them.
 fn datetimes_then(id: &str, arguments: Value) -> Value {
-    field_then("timestamp", vec![call(id, arguments)])
+    col_then("timestamp", vec![call(id, arguments)])
 }
 
 fn cells(written: &str) -> Vec<Option<String>> {
@@ -128,7 +128,7 @@ fn a_duration_literal_that_is_no_duration_is_refused_at_its_method_with_polars_w
             [
                 Segment::Parameter("named_exprs".to_owned()),
                 Segment::Value(0),
-                Segment::Link(0),
+                Segment::Method(0),
             ],
             "{id}"
         );
@@ -212,7 +212,7 @@ fn localized(zone: &str, ambiguous: &str, non_existent: &str) -> Value {
 
 /// The `Datetime` `microseconds` after the Unix epoch, with `then` after it.
 fn datetime_then(microseconds: i64, then: Vec<Value>) -> Value {
-    chain(
+    expression_from(
         call(
             "polars.lit",
             json!({
@@ -262,7 +262,7 @@ fn the_wall_time_of_a_datetime_is_kept_by_a_replaced_time_zone_its_instant_by_a_
 }
 
 fn datetimes_then_all(then: Vec<Value>) -> Value {
-    field_then("timestamp", then)
+    col_then("timestamp", then)
 }
 
 #[test]
@@ -338,7 +338,7 @@ fn an_unknown_time_zone_is_refused_at_its_method_with_polars_words() {
         assert_eq!(refusal.location(), walked.location(), "{id}");
         assert_eq!(
             refusal.location().path().last(),
-            Some(&Segment::Link(0)),
+            Some(&Segment::Method(0)),
             "{id}"
         );
         assert!(

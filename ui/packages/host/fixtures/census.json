@@ -1,26 +1,26 @@
 {
-  "starts": [
+  "roots": [
     {
-      "kind": "field"
+      "kind": "column"
     },
     {
-      "kind": "typed",
+      "kind": "literal",
       "literal": "integer"
     },
     {
-      "kind": "typed",
+      "kind": "literal",
       "literal": "float"
     },
     {
-      "kind": "typed",
+      "kind": "literal",
       "literal": "string"
     },
     {
-      "kind": "typed",
+      "kind": "literal",
       "literal": "boolean"
     },
     {
-      "kind": "typed",
+      "kind": "literal",
       "literal": "list"
     },
     {
@@ -711,7 +711,7 @@
     "Array(Decimal(10, 2), 2)"
   ],
   "valueShapes": ["one", "many", "counted"],
-  "afterKinds": ["start", "value", "condition"],
+  "afterKinds": ["root", "value", "condition"],
   "conditionStates": ["when", "then", "chainedWhen", "chainedThen"],
   "resolutions": ["dtype", "several", "unfinished", "noContext", "refused"],
   "causes": ["unknownTable", "unknownInput", "build", "notAllowed", "polars"],
@@ -1267,8 +1267,8 @@
     "noDefault",
     "outOfRange",
     "unknownEntry",
-    "noStart",
-    "takesNoChain",
+    "notAStep",
+    "takesNoExpression",
     "notAGroup",
     "notACondition",
     "cannotAdd",
@@ -1281,9 +1281,9 @@
     "parameter",
     "item",
     "key",
-    "entryValue",
-    "start",
-    "link",
+    "pairValue",
+    "root",
+    "method",
     "expressionWithoutCall",
     "value"
   ],
@@ -1310,8 +1310,8 @@
     "argument",
     "parameter",
     "item",
-    "entryPart",
-    "link",
+    "pairPart",
+    "method",
     "groupCall",
     "expression",
     "list",

@@ -11,7 +11,7 @@ import {
   routeOf,
   wordsAt,
 } from '../../test-support/insertionPoints';
-import { HOLE_START, bare, calls, chain, col, input } from '../../test-support/expressions';
+import { HOLE_ROOT, bare, calls, expressionFrom, col, input } from '../../test-support/expressions';
 import { indexCatalogue } from './catalogue';
 import { controlOf } from './controls';
 import { valueDrawing } from './words';
@@ -33,20 +33,20 @@ function entryOf(id: string): EntryView {
  * condition.
  */
 const SELECT: ContextView = { outer: 'select', nested: null };
-const START = { context: SELECT, after: { kind: 'start' } } as const;
+const AT_ROOT = { context: SELECT, after: { kind: 'root' } } as const;
 const VALUE = { context: SELECT, after: { kind: 'value', dtype: 'Int64', shape: 'many' } } as const;
 const CONDITION = { context: SELECT, after: { kind: 'condition', state: 'then' } } as const;
 
 /** Whether an argument stands where an expression begins at the context `outer` and `nested`. */
 function holds(outer: ContextView['outer'], nested: ContextView['nested']): boolean {
-  return wordsAt(catalogue, { outer, nested }, 'start').some((word) => word.word === 'argument');
+  return wordsAt(catalogue, { outer, nested }, 'root').some((word) => word.word === 'argument');
 }
 
 describe('the words that stand at a position', () => {
   it('are a value slot, the word an expression begins with and an argument where an expression begins', () => {
-    expect(wordsAt(catalogue, SELECT, 'start')).toEqual([
+    expect(wordsAt(catalogue, SELECT, 'root')).toEqual([
       { word: 'value', fromPath: true },
-      { word: 'chainStart' },
+      { word: 'root' },
       { word: 'argument' },
     ]);
   });
@@ -64,7 +64,7 @@ describe('the words that stand at a position', () => {
 
   it('are those of a nested position that an option draws, as the value slot of a window’s key', () => {
     const window: ContextView = { outer: 'sort', nested: 'over.partition_by' };
-    expect(wordsAt(catalogue, window, 'start')).toContainEqual({ word: 'value', fromPath: true });
+    expect(wordsAt(catalogue, window, 'root')).toContainEqual({ word: 'value', fromPath: true });
   });
 
   it('are none where no parameter of a step’s head stands at the outer position', () => {
@@ -73,8 +73,8 @@ describe('the words that stand at a position', () => {
       ...catalogue,
       entries: new Map([...catalogue.entries].filter(([id]) => id !== 'LazyFrame.filter')),
     };
-    expect(wordsAt(without, { outer: 'filter', nested: null }, 'start')).toEqual([]);
-    expect(wordsAt(without, SELECT, 'start')).not.toEqual([]);
+    expect(wordsAt(without, { outer: 'filter', nested: null }, 'root')).toEqual([]);
+    expect(wordsAt(without, SELECT, 'root')).not.toEqual([]);
   });
 
   it('are none where no entry sets a parameter at the nested position', () => {
@@ -83,7 +83,7 @@ describe('the words that stand at a position', () => {
       ...catalogue,
       entries: new Map([...catalogue.entries].filter(([id]) => id !== 'Expr.over')),
     };
-    expect(wordsAt(without, { outer: 'select', nested: 'over.order_by' }, 'start')).toEqual([]);
+    expect(wordsAt(without, { outer: 'select', nested: 'over.order_by' }, 'root')).toEqual([]);
   });
 
   it('give the argument only where the position that holds the expression is held by an argument', () => {
@@ -135,10 +135,7 @@ describe('the words that stand at a position', () => {
         reorder('LazyFrame.unique'),
       ]),
     };
-    expect(wordsAt(reordered, SELECT, 'start').map((word) => word.word)).toEqual([
-      'value',
-      'chainStart',
-    ]);
+    expect(wordsAt(reordered, SELECT, 'root').map((word) => word.word)).toEqual(['value', 'root']);
   });
 });
 
@@ -191,24 +188,24 @@ describe('how an entry is picked', () => {
 describe('whether an entry can be picked at a position', () => {
   it('is so for a method after a value, and not at the beginning of an expression', () => {
     expect(canPick(catalogue, entryOf('Expr.abs'), VALUE)).toBe(true);
-    expect(canPick(catalogue, entryOf('Expr.abs'), START)).toBe(false);
+    expect(canPick(catalogue, entryOf('Expr.abs'), AT_ROOT)).toBe(false);
   });
 
   it('is so for a column, a literal and `when` at the beginning of an expression', () => {
     for (const id of ['polars.col', 'polars.lit', 'polars.when']) {
-      expect(canPick(catalogue, entryOf(id), START), id).toBe(true);
+      expect(canPick(catalogue, entryOf(id), AT_ROOT), id).toBe(true);
     }
     expect(canPick(catalogue, entryOf('polars.col'), VALUE)).toBe(false);
   });
 
   it('is so for the methods of a condition, which come with `when`, inside a condition and nowhere else', () => {
     expect(canPick(catalogue, entryOf('When.then'), CONDITION)).toBe(true);
-    expect(canPick(catalogue, entryOf('When.then'), START)).toBe(false);
+    expect(canPick(catalogue, entryOf('When.then'), AT_ROOT)).toBe(false);
     expect(canPick(catalogue, entryOf('Then.when'), CONDITION)).toBe(true);
-    expect(canPick(catalogue, entryOf('Then.when'), START)).toBe(false);
+    expect(canPick(catalogue, entryOf('Then.when'), AT_ROOT)).toBe(false);
     // A function an expression begins with is picked where an expression begins, and nowhere after
     // a value.
-    expect(canPick(catalogue, entryOf('polars.int_range'), START)).toBe(true);
+    expect(canPick(catalogue, entryOf('polars.int_range'), AT_ROOT)).toBe(true);
     expect(canPick(catalogue, entryOf('polars.int_range'), VALUE)).toBe(false);
   });
 
@@ -240,26 +237,28 @@ describe('whether an entry can be picked at a position', () => {
 
 describe('what can be done to the part a slot draws', () => {
   it('is adding and taking away for an expression, which a column is drawn as', () => {
-    expect(actionsOfSlot(valueDrawing(chain(calls(col('document_id'))), true))).toEqual({
+    expect(actionsOfSlot(valueDrawing(expressionFrom(calls(col('document_id'))), true))).toEqual({
       add: true,
       remove: true,
     });
   });
 
   it('is adding after it and taking it away, where the word is one of several, for a connected input, and taking away only for no value picked', () => {
-    expect(actionsOfSlot(valueDrawing(chain(input('as_of')), true), true)).toEqual({
+    expect(actionsOfSlot(valueDrawing(expressionFrom(input('as_of')), true), true)).toEqual({
       add: true,
       remove: true,
     });
-    expect(actionsOfSlot(valueDrawing(chain(input('as_of')), true), false)).toEqual({
+    expect(actionsOfSlot(valueDrawing(expressionFrom(input('as_of')), true), false)).toEqual({
       add: true,
       remove: false,
     });
-    expect(actionsOfSlot(valueDrawing(chain(HOLE_START), true), false)).toEqual({
+    expect(actionsOfSlot(valueDrawing(expressionFrom(HOLE_ROOT), true), false)).toEqual({
       add: false,
       remove: false,
     });
-    expect(actionsOfSlot(valueDrawing(chain(calls(bare('polars.int_range'))), true))).toEqual({
+    expect(
+      actionsOfSlot(valueDrawing(expressionFrom(calls(bare('polars.int_range'))), true)),
+    ).toEqual({
       add: true,
       remove: true,
     });

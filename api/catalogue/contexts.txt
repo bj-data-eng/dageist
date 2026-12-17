@@ -11,13 +11,13 @@
 #     --test tables allowed::tests::artifacts
 # See docs/how-to.md, "Refresh The Tables Of Allowed Combinations".
 #
-# Each line is: entry | context | chain | receiver | argument | rules | outcome.
+# Each line is: entry | context | expression_end | receiver | argument | rules | outcome.
 #
 # An entry that is not a step stands in a context: a position of a step that holds an
 # expression, such as `select`, or such a position inside another expression, such as
-# `select > over.order_by`. Each entry in each context has two lines, one for each chain:
+# `select > over.order_by`. Each entry in each context has two lines, one for each `expression_end`:
 #
-#   continues: the chain goes on from the entry, with the neutral continuation the context
+#   continues: the expression goes on from the entry, with the neutral continuation the context
 #     needs, and the line says whether the entry may stand there at all. The continuation
 #     is `.is_not_null()` where a `Boolean` is required (a filter's predicate, what a
 #     condition gives in a filter, a condition's predicate), a cast to the dtype of the
@@ -26,13 +26,13 @@
 #     whole expression in a `having`. Where the context needs nothing,
 #     nothing follows. Polars refusing the entry however it goes on, as it refuses a window
 #     in a join key, makes the entry unable to stand.
-#   ends: the chain ends at the entry as it is, and the line says whether the entry may end
-#     an expression there. A `Boolean` is required of a chain that ends in a filter, so an
+#   ends: the expression ends at the entry as it is, and the line says whether the entry may end
+#     an expression there. A `Boolean` is required of an expression that ends in a filter, so an
 #     entry that gives something else may stand there, followed by what makes a `Boolean`,
-#     though it may not end the chain.
+#     though it may not end the expression.
 #
 # A method is measured on the receiver and argument dtypes that fit it best, the first
-# that runs in the dtype table (`Int64` first), and, where the chain ends in a context that
+# that runs in the dtype table (`Int64` first), and, where the expression ends in a context that
 # needs a `Boolean`, one that gives a `Boolean` if there is one. A method that takes an
 # option in place of a parameter, as a fill takes a strategy in place of a value, has the
 # lines of each word of it besides, the entry written with the form, such as
@@ -43,9 +43,9 @@
 # or a fraction of it stands alike in every place.
 # `drop_nulls` and `drop_nans` are measured on a column with no null, for
 # how many values a column that holds one gives is for the rows to say. The result of an allowed
-# method is what it gives on its own. `col` and `lit` are measured, where the chain ends and
+# method is what it gives on its own. `col` and `lit` are measured, where the expression ends and
 # a `Boolean` is needed, on a `Boolean` column and literal, and on a column of whole numbers
-# and the literal `1` otherwise. Where the chain ends in a join key, the other table's key
+# and the literal `1` otherwise. Where the expression ends in a join key, the other table's key
 # has the dtype the key has. `join_right` is evaluated against the other table, whose
 # columns are named differently from the left table's; `pivot_aggregate` starts from
 # `element()`, and a method's arguments there are nulls of their dtype. `group_key`,

@@ -127,11 +127,11 @@ fn group_call_cases() -> Vec<Case> {
             (made, 0)
         } else {
             let made = base
-                .swap_group_call(&step.clone().then(Segment::Link(0)), id)
+                .swap_group_call(&step.clone().then(Segment::Method(0)), id)
                 .unwrap_or_else(|error| panic!("{id} is not swapped in: {error}"));
             (made, 0)
         };
-        let location = step.clone().then(Segment::Link(at));
+        let location = step.clone().then(Segment::Method(at));
         cases.push(Case {
             name: format!("{id} as it is put into a group by"),
             document: filled(&document),

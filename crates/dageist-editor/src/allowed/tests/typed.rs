@@ -497,7 +497,7 @@ fn a_boolean_and_a_list_make_the_literal_a_document_holds_and_a_list_of_lists_is
 
     let held = |literal: &Literal| {
         let made = literal_expression(literal).expect("a literal the catalogue takes");
-        let dageist_engine_contract::Start::Call(call) = made.start() else {
+        let dageist_engine_contract::Root::Call(call) = made.root() else {
             panic!("a call starts it");
         };
         call.argument("value").cloned()
@@ -511,7 +511,7 @@ fn a_boolean_and_a_list_make_the_literal_a_document_holds_and_a_list_of_lists_is
             Literal::Integer(1),
             Literal::String("a".to_owned())
         ])),
-        Some(Value::Many(vec![
+        Some(Value::List(vec![
             Value::Integer(1),
             Value::String("a".to_owned())
         ]))

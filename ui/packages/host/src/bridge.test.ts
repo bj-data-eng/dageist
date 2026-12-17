@@ -9,7 +9,7 @@ import optionsFixture from '../fixtures/options.json';
 import typedFixture from '../fixtures/typed-expression.json';
 import documentFixture from '../fixtures/node-document.json';
 import editedFixture from '../fixtures/edit-edited.json';
-import startsFixture from '../fixtures/step-starts.json';
+import stepEntriesFixture from '../fixtures/step-entries.json';
 import rowsFixture from '../fixtures/step-rows.json';
 import blockFixture from '../fixtures/table-block-window.json';
 import windowFixture from '../fixtures/table-window.json';
@@ -153,7 +153,7 @@ describe('the host that calls the bridge', () => {
     const request = {
       start: null,
       argument: { entry: 'Expr.dt.offset_by', parameter: 'by', insertionPoint },
-      candidates: [{ kind: 'field', dtype: 'String' }],
+      candidates: [{ kind: 'column', dtype: 'String' }],
     } as const;
     const fits = await bridgeHost().candidateFits(request);
     const fitsSent = [...sent];
@@ -188,13 +188,13 @@ describe('the host that calls the bridge', () => {
   });
 
   it('sends the columns and the tables a new step is added on, and decodes the entries of the steps that can be added', async () => {
-    bridgeAnswers(() => jsonResponse(startsFixture));
+    bridgeAnswers(() => jsonResponse(stepEntriesFixture));
     const request = { columns: ['document_id', 'owner'], tables: ['step_names'] };
 
-    const found = await bridgeHost().stepStarts(request);
+    const found = await bridgeHost().stepEntries(request);
 
-    expect(found.starts.map((start) => start.entry)).toContain('LazyFrame.join');
-    expect(sent[0]).toMatchObject({ path: '/bridge/step_starts', body: request });
+    expect(found.entries.map((entry) => entry.entry)).toContain('LazyFrame.join');
+    expect(sent[0]).toMatchObject({ path: '/bridge/step_entries', body: request });
   });
 
   it('sends a typed string with what it is typed into and the slot it stands in', async () => {
@@ -223,7 +223,7 @@ describe('the host that calls the bridge', () => {
     bridgeAnswers(() => jsonResponse(offersFixture));
     const insertionPoint = {
       positions: [{ kind: 'outer', name: 'select' }],
-      after: { kind: 'start' },
+      after: { kind: 'root' },
     } as const;
     await bridgeHost().offersAt(insertionPoint);
 

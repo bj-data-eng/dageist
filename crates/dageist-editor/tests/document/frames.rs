@@ -6,7 +6,9 @@ use dageist_engine_contract::{
 };
 use serde_json::{Value, json};
 
-use crate::support::{RequestContext, call, chain, document, engine_context, field, schema, step};
+use crate::support::{
+    RequestContext, call, document, engine_context, expression_from, field, schema, step,
+};
 
 fn columns(names: &[&str]) -> Value {
     json!({ "columns": names })
@@ -85,7 +87,7 @@ fn the_walk_refuses_a_column_drop_nans_looks_at_where_a_test_for_a_nan_is_refuse
 }
 
 fn share(literal: Value) -> Value {
-    chain(call("polars.lit", json!({ "value": literal })), vec![])
+    expression_from(call("polars.lit", json!({ "value": literal })), vec![])
 }
 
 fn quantile(share: Value) -> String {
@@ -166,7 +168,7 @@ fn literal(value: Value, word: Option<&str>) -> Value {
     if let Some(word) = word {
         arguments["dtype"] = json!({ "dtype": word });
     }
-    chain(call("polars.lit", arguments), vec![])
+    expression_from(call("polars.lit", arguments), vec![])
 }
 
 /// Whether the walk of `LazyFrame.fill_null` of `value`, with `matches_supertype` as given, asks the
@@ -308,7 +310,7 @@ fn a_fill_null_is_given_a_value_or_a_strategy_and_a_limit_only_beside_a_directio
     let selected = |method: Value| {
         rule_of(&walked(&one(
             "LazyFrame.select",
-            json!({ "exprs": { "many": [chain(call("polars.col", json!({ "name": columns(&["a"]) })), vec![method])] } }),
+            json!({ "exprs": { "list": [expression_from(call("polars.col", json!({ "name": columns(&["a"]) })), vec![method])] } }),
         )))
         .map(|found| found.0)
     };
@@ -424,7 +426,7 @@ fn a_unique_is_refused_a_list_of_no_key_and_nothing_else() {
     let keyed = |keys: Value| {
         walked(&one(
             "LazyFrame.unique",
-            json!({ "subset": { "many": keys } }),
+            json!({ "subset": { "list": keys } }),
         ))
     };
     let walk = keyed(json!([]));
@@ -451,7 +453,7 @@ fn a_unique_is_refused_a_key_that_is_a_number_or_a_boolean_written_alone() {
     let keyed = |key: Value| {
         walked(&one(
             "LazyFrame.unique",
-            json!({ "subset": { "many": [key] } }),
+            json!({ "subset": { "list": [key] } }),
         ))
     };
     for (value, kind) in [
@@ -697,7 +699,7 @@ fn an_explode_is_refused_a_column_that_is_no_list_or_array() {
     // The columns that follow are held to it as the first is, at their own parameter.
     assert_eq!(
         explode(
-            json!({ "columns": { "columns": ["l"] }, "more_columns": { "many": [{ "columns": ["t"] }] } })
+            json!({ "columns": { "columns": ["l"] }, "more_columns": { "list": [{ "columns": ["t"] }] } })
         ),
         Some((
             "explode-takes-lists-and-arrays".to_owned(),
@@ -739,7 +741,7 @@ fn an_unnest_is_refused_a_column_that_is_no_struct_and_a_name_it_makes_twice() {
         Some("unnest-fields-meet-no-column".to_owned())
     );
     assert_eq!(
-        unnest(json!({ "columns": { "columns": ["t"] }, "more_columns": { "many": [{ "columns": ["s"] }] } }))
+        unnest(json!({ "columns": { "columns": ["t"] }, "more_columns": { "list": [{ "columns": ["s"] }] } }))
             .map(|found| found.0),
         Some("unnest-fields-meet-no-column".to_owned())
     );
@@ -902,14 +904,14 @@ fn an_explode_is_refused_no_column_and_reads_a_name_written_twice_as_one() {
     );
     assert_eq!(
         explode(
-            json!({ "columns": columns(&[]), "more_columns": { "many": [{ "columns": [] }] } })
+            json!({ "columns": columns(&[]), "more_columns": { "list": [{ "columns": [] }] } })
         )
         .map(|found| found.0),
         Some("explode-takes-a-column".to_owned())
     );
     assert_eq!(
         explode(
-            json!({ "columns": columns(&[]), "more_columns": { "many": [{ "columns": ["l"] }] } })
+            json!({ "columns": columns(&[]), "more_columns": { "list": [{ "columns": ["l"] }] } })
         ),
         None
     );
@@ -948,7 +950,7 @@ fn an_unnest_reads_a_name_written_twice_as_one_and_a_list_of_none_as_none() {
     assert_eq!(unnest(json!({ "columns": columns(&["s", "s"]) })), None);
     assert_eq!(
         unnest(
-            json!({ "columns": columns(&["s"]), "more_columns": { "many": [{ "columns": ["s"] }] } })
+            json!({ "columns": columns(&["s"]), "more_columns": { "list": [{ "columns": ["s"] }] } })
         ),
         None
     );
@@ -960,13 +962,13 @@ fn an_unnest_reads_a_name_written_twice_as_one_and_a_list_of_none_as_none() {
     );
     // Two structs whose fields meet are refused wherever each is written.
     assert_eq!(
-        unnest(json!({ "columns": columns(&["s"]), "more_columns": { "many": [{ "columns": ["t"] }] } }))
+        unnest(json!({ "columns": columns(&["s"]), "more_columns": { "list": [{ "columns": ["t"] }] } }))
             .map(|found| found.0),
         Some("unnest-fields-meet-no-column".to_owned())
     );
     assert_eq!(
         unnest(
-            json!({ "columns": columns(&[]), "more_columns": { "many": [{ "columns": ["t"] }] } })
+            json!({ "columns": columns(&[]), "more_columns": { "list": [{ "columns": ["t"] }] } })
         ),
         None
     );
@@ -1258,7 +1260,7 @@ fn a_gather_is_refused_indices_that_are_no_integer() {
     }
     assert_eq!(gather(crate::support::integer_literal(1)), None);
     assert_eq!(
-        gather(json!({ "many": [{ "integer": 0 }, { "integer": 2 }] })),
+        gather(json!({ "list": [{ "integer": 0 }, { "integer": 2 }] })),
         None
     );
     for other in ["fl", "t", "b", "d", "l"] {
@@ -1274,7 +1276,7 @@ fn a_gather_is_refused_indices_that_are_no_integer() {
     // A float literal is a float, which Polars takes no more than a column
     // of one.
     assert_eq!(
-        gather(chain(
+        gather(expression_from(
             call("polars.lit", json!({ "value": { "float": 1.5 } })),
             Vec::new()
         ))

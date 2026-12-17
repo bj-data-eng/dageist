@@ -8,7 +8,7 @@
 //! `sort(descending=False)`, and the other `how` words in the order Python lists them.
 
 use crate::catalog::{
-    self, Setting, StepFrame, default_setting, start_setting, start_step, starts_left_out,
+    self, Setting, StepFrame, default_setting, start_setting, starts_left_out, step_entry,
 };
 use dageist_catalog::Entry;
 
@@ -146,7 +146,7 @@ fn names(names: &[&str]) -> Vec<String> {
 /// What the step `id` is added with on `columns`, with `tables` connected, by parameter.
 fn started(id: &str, columns: &[&str], tables: &[&str]) -> Vec<(&'static str, Setting)> {
     let (columns, tables) = (names(columns), names(tables));
-    start_step(
+    step_entry(
         entry(id),
         &StepFrame {
             columns: &columns,
@@ -341,7 +341,7 @@ fn the_word_a_join_is_added_with_is_a_word_of_how_that_differs_from_its_default(
 
 #[test]
 fn every_step_of_the_catalogue_can_be_added() {
-    // A `StepStart` that cannot be built, such as one for a parameter the entry lacks, is not
+    // A `StepEntry` that cannot be built, such as one for a parameter the entry lacks, is not
     // given: the steps the catalogue has must each be given one.
     let columns = names(&["a"]);
     let tables = names(&["t"]);
@@ -375,7 +375,7 @@ fn every_step_of_the_catalogue_can_be_added() {
         "LazyFrame.with_columns_seq",
         "LazyFrame.with_row_index",
     ] {
-        assert!(start_step(entry(id), &frame).is_some(), "{id} has no start");
+        assert!(step_entry(entry(id), &frame).is_some(), "{id} has no start");
     }
 }
 
@@ -386,7 +386,7 @@ fn what_is_not_a_step_cannot_be_added_as_one() {
         tables: &[],
     };
     for id in ["Expr.shift", "polars.col", "When.then"] {
-        assert_eq!(start_step(entry(id), &frame), None, "{id}");
+        assert_eq!(step_entry(entry(id), &frame), None, "{id}");
     }
 }
 
@@ -398,13 +398,13 @@ fn a_new_group_by_is_added_with_the_call_that_finishes_it_and_every_group_by_cal
         tables: &[],
     };
     let entry = dageist_catalog::entry("LazyFrame.group_by").expect("an entry");
-    let start = start_step(entry, &frame).expect("a step that starts");
+    let added = step_entry(entry, &frame).expect("a step that starts");
     // One key still to be given, and an aggregation of one new column still to be given.
     assert_eq!(
-        start.arguments(),
+        added.arguments(),
         [("by", Setting::List(vec![Setting::ToGive]))]
     );
-    let [finishing] = start.links() else {
+    let [finishing] = added.methods() else {
         panic!("one call that finishes the grouping")
     };
     assert_eq!(finishing.entry(), "LazyGroupBy.agg");
@@ -421,15 +421,15 @@ fn a_new_group_by_is_added_with_the_call_that_finishes_it_and_every_group_by_cal
     // Any other step is added with no call after its own.
     for other in dageist_catalog::entries() {
         if other.id().as_str() != "LazyFrame.group_by"
-            && let Some(start) = start_step(other, &frame)
+            && let Some(added) = step_entry(other, &frame)
         {
-            assert!(start.links().is_empty(), "{}", other.id().as_str());
+            assert!(added.methods().is_empty(), "{}", other.id().as_str());
         }
     }
     // Every call of a group by is added with parameters it has, and no other entry has a
-    // `LinkStart`.
+    // `MethodStart`.
     for entry in dageist_catalog::entries() {
-        let started = catalog::start_link(entry);
+        let started = catalog::start_method(entry);
         assert_eq!(
             started.is_some(),
             entry.applies() == dageist_catalog::Applies::Grouped,
@@ -449,7 +449,7 @@ fn a_new_group_by_is_added_with_the_call_that_finishes_it_and_every_group_by_cal
     }
     // A quantile is added with the median, as it cannot be built without a `quantile` to take.
     let quantile =
-        catalog::start_link(dageist_catalog::entry("LazyGroupBy.quantile").expect("an entry"))
+        catalog::start_method(dageist_catalog::entry("LazyGroupBy.quantile").expect("an entry"))
             .expect("a call that starts");
     assert_eq!(quantile.arguments(), [("quantile", Setting::Float(0.5))]);
 }
@@ -464,12 +464,12 @@ fn every_argument_a_new_step_is_added_with_is_a_parameter_of_its_entry() {
     };
     let steps: Vec<_> = dageist_catalog::entries()
         .iter()
-        .filter_map(|entry| start_step(entry, &frame).map(|start| (entry, start)))
+        .filter_map(|entry| step_entry(entry, &frame).map(|added| (entry, added)))
         .collect();
     // The forty-five steps of the catalogue.
     assert_eq!(steps.len(), 45);
-    for (entry, start) in steps {
-        for (name, _) in start.arguments() {
+    for (entry, added) in steps {
+        for (name, _) in added.arguments() {
             assert!(
                 entry
                     .parameters()
@@ -480,7 +480,7 @@ fn every_argument_a_new_step_is_added_with_is_a_parameter_of_its_entry() {
             );
         }
         // The method the pivot's cells hold is an entry that stands in an expression.
-        if let Some(Setting::Element(method)) = start.argument("aggregate_function") {
+        if let Some(Setting::Element(method)) = added.argument("aggregate_function") {
             assert!(dageist_catalog::entry(&format!("Expr.{method}")).is_some());
         }
     }

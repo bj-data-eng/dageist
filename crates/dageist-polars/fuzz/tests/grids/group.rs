@@ -29,8 +29,8 @@ use dageist_fuzz::grid::{Choices, Grid, Known, Pattern, Scale, Verdicts};
 use dageist_polars::polars_types::from_polars_dtype;
 use dageist_polars_fuzz::axes;
 use dageist_polars_fuzz::doc::{
-    call, chain, column, column_then, float_literal, integer, integer_literal, many, named,
-    string_literal, then,
+    call, column, column_then, expression_from, float_literal, integer, integer_literal, many,
+    named, string_literal, then,
 };
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals::{self, Written};
@@ -820,7 +820,7 @@ struct Listing {
 fn listed_case(point: &Listing) -> Result<Case, String> {
     let held = point.column.as_ref().ok_or("no column")?;
     let first = || call("Expr.first", json!({}));
-    let links = match point.then.as_ref().ok_or("no links")? {
+    let methods = match point.then.as_ref().ok_or("no methods")? {
         Listed::TheColumn => Vec::new(),
         Listed::Alone(entry) => vec![called(entry, held)?],
         Listed::FirstThen(entry) => vec![first(), called(entry, held)?],
@@ -839,7 +839,7 @@ fn listed_case(point: &Listing) -> Result<Case, String> {
         by(vec![column("n")]),
         vec![call(
             "LazyGroupBy.agg",
-            json!({ "named_aggs": named(vec![("out", column_then(&held.name, links))]) }),
+            json!({ "named_aggs": named(vec![("out", column_then(&held.name, methods))]) }),
         )],
         World::get().frame().clone(),
         Connections::new(),
@@ -1064,7 +1064,7 @@ fn every_finishing_call_with_every_option_over_every_class_is_what_polars_says()
 
 /// A predicate of a group: the expression it begins with, and the call that follows.
 #[derive(Clone)]
-enum Start {
+enum Receiver {
     TheColumn,
     TheFirst,
     Null(Representative),
@@ -1073,7 +1073,7 @@ enum Start {
 
 #[derive(Clone)]
 struct DerivedPredicate {
-    start: Start,
+    receiver: Receiver,
     then: Option<&'static Entry>,
 }
 
@@ -1087,35 +1087,35 @@ enum Predicate {
 
 fn derived_predicates() -> Choices<DerivedPredicate> {
     let calls = axes::entries("predicate", Applies::Expression);
-    let mut starts = vec![
-        ("the values".to_owned(), Start::TheColumn),
-        ("the first".to_owned(), Start::TheFirst),
+    let mut receivers = vec![
+        ("the values".to_owned(), Receiver::TheColumn),
+        ("the first".to_owned(), Receiver::TheFirst),
     ];
     for class in Representative::MEASURED {
         if literals::null_of(class).is_some() {
-            starts.push((format!("a null of {}", class.name()), Start::Null(class)));
+            receivers.push((format!("a null of {}", class.name()), Receiver::Null(class)));
         }
         if literals::one_of(class).is_some() {
-            starts.push((
+            receivers.push((
                 format!("a literal of {}", class.name()),
-                Start::Literal(class),
+                Receiver::Literal(class),
             ));
         }
     }
     let mut axis = Choices::new("predicate");
-    for (start_label, start) in starts {
+    for (receiver_label, receiver) in receivers {
         axis = axis.with(
-            start_label.clone(),
+            receiver_label.clone(),
             DerivedPredicate {
-                start: start.clone(),
+                receiver: receiver.clone(),
                 then: None,
             },
         );
         for (label, entry) in calls.iter() {
             axis = axis.with(
-                format!("{start_label}, {label}"),
+                format!("{receiver_label}, {label}"),
                 DerivedPredicate {
-                    start: start.clone(),
+                    receiver: receiver.clone(),
                     then: Some(entry),
                 },
             );
@@ -1125,16 +1125,16 @@ fn derived_predicates() -> Choices<DerivedPredicate> {
 }
 
 fn condition(predicate: Value, statement: Value, otherwise: Option<Value>) -> Value {
-    let mut links = vec![call("When.then", json!({ "statement": statement }))];
+    let mut methods = vec![call("When.then", json!({ "statement": statement }))];
     if let Some(statement) = otherwise {
-        links.push(call("Then.otherwise", json!({ "statement": statement })));
+        methods.push(call("Then.otherwise", json!({ "statement": statement })));
     }
-    chain(
+    expression_from(
         call(
             "polars.when",
             json!({ "predicates": many(vec![predicate]) }),
         ),
-        links,
+        methods,
     )
 }
 
@@ -1234,7 +1234,7 @@ fn predicates() -> Choices<Predicate> {
             condition(predicate, null_list(), Some(null_list()))
         }),
         ("a date made with a null day, Expr.max", |_| {
-            chain(
+            expression_from(
                 call(
                     "polars.date",
                     json!({ "year": integer_literal(2000), "month": integer_literal(1), "day": Written::Null.expression(None) }),
@@ -1256,13 +1256,13 @@ fn predicates() -> Choices<Predicate> {
         |label, predicate| match predicate {
             Predicate::Named(_) => Err(label.to_owned()),
             Predicate::Derived(predicate) => {
-                let start = match predicate.start {
-                    Start::TheColumn => ("the values", ""),
-                    Start::TheFirst => ("the first", ""),
-                    Start::Null(class) => ("null", axes::kind_of_run(class)),
-                    Start::Literal(class) => ("literal", axes::kind_of_run(class)),
+                let receiver = match predicate.receiver {
+                    Receiver::TheColumn => ("the values", ""),
+                    Receiver::TheFirst => ("the first", ""),
+                    Receiver::Null(class) => ("null", axes::kind_of_run(class)),
+                    Receiver::Literal(class) => ("literal", axes::kind_of_run(class)),
                 };
-                Ok((start, predicate.then.map(axes::behaviour)))
+                Ok((receiver, predicate.then.map(axes::behaviour)))
             }
         },
     )
@@ -1278,23 +1278,23 @@ struct Predicated {
 fn derived_predicate_value(held: &Column, predicate: &DerivedPredicate) -> Result<Value, String> {
     // Polars looks a null of no dtype up in what it is given for ever.
     if matches!(
-        predicate.start,
-        Start::Null(Representative::Null) | Start::Literal(Representative::Null)
+        predicate.receiver,
+        Receiver::Null(Representative::Null) | Receiver::Literal(Representative::Null)
     ) && predicate
         .then
         .is_some_and(|entry| entry.id().as_str() == "Expr.is_in")
     {
         return Err("Polars never ends on a null of no dtype looked up in a value".to_owned());
     }
-    let start = match &predicate.start {
-        Start::TheColumn => column(&held.name),
-        Start::TheFirst => column_then(&held.name, vec![call("Expr.first", json!({}))]),
-        Start::Null(class) => literals::null_of(*class).ok_or("no null")?.expression(),
-        Start::Literal(class) => literals::one_of(*class).ok_or("no literal")?.expression(),
+    let receiver = match &predicate.receiver {
+        Receiver::TheColumn => column(&held.name),
+        Receiver::TheFirst => column_then(&held.name, vec![call("Expr.first", json!({}))]),
+        Receiver::Null(class) => literals::null_of(*class).ok_or("no null")?.expression(),
+        Receiver::Literal(class) => literals::one_of(*class).ok_or("no literal")?.expression(),
     };
     Ok(match predicate.then {
-        Some(entry) => then(start, [called(entry, held)?]),
-        None => start,
+        Some(entry) => then(receiver, [called(entry, held)?]),
+        None => receiver,
     })
 }
 
@@ -1729,7 +1729,7 @@ fn a_group_by_whose_calls_do_not_end_in_one_finishing_call_is_refused_before_pol
             json!({ "predicates": many(vec![Written::Boolean(true).expression(None)]) }),
         )
     };
-    let chains = Choices::of(
+    let call_sequences = Choices::of(
         "calls",
         [
             ("len", vec![len()]),
@@ -1751,8 +1751,8 @@ fn a_group_by_whose_calls_do_not_end_in_one_finishing_call_is_refused_before_pol
         ],
     );
     let question = Question::any_refusal();
-    let verdicts = Grid::<Option<Vec<Value>>>::new("group-chains")
-        .axis(chains, |point, calls| *point = Some(calls.clone()))
+    let verdicts = Grid::<Option<Vec<Value>>>::new("group-call-sequences")
+        .axis(call_sequences, |point, calls| *point = Some(calls.clone()))
         .judge(|point| {
             question.judge(Case::of_grouping(
                 by(vec![column("n")]),
@@ -1832,9 +1832,9 @@ fn a_column_that_is_not_aggregated_is_a_list_of_its_dtype_for_each_group_and_an_
         assert_eq!(schema.get("all"), Some(&listed), "{label}");
         assert_eq!(schema.get("one"), Some(&dtype), "{label}");
         // The report says the same of the column alone and of its first, where they stand.
-        let trace = |at: usize, links: usize| {
+        let trace = |at: usize, methods: usize| {
             let location = Location::of_step(0, Some(StepId::new("g").expect("an id")))
-                .then(Segment::Link(0))
+                .then(Segment::Method(0))
                 .then(Segment::Parameter("named_aggs".to_owned()))
                 .then(Segment::Value(at));
             let expression = step
@@ -1842,10 +1842,10 @@ fn a_column_that_is_not_aggregated_is_a_list_of_its_dtype_for_each_group_and_an_
                 .iter()
                 .find(|expression| expression.location() == &location)
                 .unwrap_or_else(|| panic!("{label}: no expression at {location}"));
-            match if links == 0 {
-                expression.start()
+            match if methods == 0 {
+                expression.root()
             } else {
-                &expression.links()[links - 1]
+                &expression.methods()[methods - 1]
             } {
                 Resolution::Dtype(dtype) => dtype.clone(),
                 other => panic!("{label}: {other:?}"),

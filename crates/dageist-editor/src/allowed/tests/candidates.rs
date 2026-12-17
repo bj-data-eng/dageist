@@ -395,10 +395,10 @@ fn a_candidate_that_stands_and_is_an_argument_has_the_verdict_of_the_argument_wh
     let candidate = Candidate::Literal(Literal::Float(1.0));
     let verdict_in = |slot: Slot<'_>| fit(&candidate, &slot).expect("a class").verdict().clone();
     let argument_only = verdict_in(Slot::new(None, Some(as_argument)).expect("a slot"));
-    let start_only = verdict_in(Slot::new(Some(select()), None).expect("a slot"));
+    let root_only = verdict_in(Slot::new(Some(select()), None).expect("a slot"));
     let both = verdict_in(Slot::new(Some(select()), Some(as_argument)).expect("a slot"));
     assert_eq!(
-        start_only.allowance().expect("it may stand").shape(),
+        root_only.allowance().expect("it may stand").shape(),
         Shape::One
     );
     assert_eq!(
@@ -406,7 +406,7 @@ fn a_candidate_that_stands_and_is_an_argument_has_the_verdict_of_the_argument_wh
         Shape::Many
     );
     assert_eq!(both, argument_only);
-    assert_ne!(both, start_only);
+    assert_ne!(both, root_only);
 }
 
 #[test]
@@ -451,11 +451,11 @@ fn a_candidate_that_stands_and_is_an_argument_may_end_as_the_expression_it_begin
     };
     let filter = Some(Context::step(Outer::Filter));
     let argument_only = allowance_in(Slot::new(None, Some(as_argument)).expect("a slot"));
-    let start_only = allowance_in(Slot::new(filter, None).expect("a slot"));
+    let root_only = allowance_in(Slot::new(filter, None).expect("a slot"));
     let both = allowance_in(Slot::new(filter, Some(as_argument)).expect("a slot"));
     // The call may end an expression, and the number may not end a predicate.
     assert!(argument_only.can_end().is_allowed());
-    let refusal = start_only
+    let refusal = root_only
         .can_end()
         .refusal()
         .expect("a number ends no predicate");
@@ -467,7 +467,7 @@ fn a_candidate_that_stands_and_is_an_argument_may_end_as_the_expression_it_begin
     // expression's.
     assert_eq!(both.shape(), argument_only.shape());
     assert_eq!(both.result(), argument_only.result());
-    assert_eq!(both.can_end(), start_only.can_end());
+    assert_eq!(both.can_end(), root_only.can_end());
 }
 
 #[test]

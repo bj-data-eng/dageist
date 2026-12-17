@@ -168,7 +168,9 @@ mod tests {
     use polars::prelude::df;
 
     use super::*;
-    use crate::doc::{call, chain, column, column_call, dtype, integer_literal, named, string};
+    use crate::doc::{
+        call, column, column_call, dtype, expression_from, integer_literal, named, string,
+    };
 
     /// `a.extend_constant(value, n = count)` in a `select`.
     fn extended(value: Value, count: Value) -> Value {
@@ -178,16 +180,16 @@ mod tests {
         )
     }
 
-    fn selecting(link: Value) -> String {
+    fn selecting(method: Value) -> String {
         doc::document(vec![step(
             "s",
             "LazyFrame.select",
-            json!({ "exprs": many(vec![chain(column_call("a"), vec![link])]) }),
+            json!({ "exprs": many(vec![expression_from(column_call("a"), vec![method])]) }),
         )])
     }
 
     /// The same, in the aggregate of a group by the column `n`.
-    fn grouping(link: Value) -> String {
+    fn grouping(method: Value) -> String {
         doc::document(vec![doc::grouping(
             "s",
             json!({ "by": many(vec![column("n")]) }),
@@ -195,7 +197,7 @@ mod tests {
                 "LazyGroupBy.agg",
                 json!({ "named_aggs": named(vec![(
                     "out",
-                    chain(column_call("a"), vec![link]),
+                    expression_from(column_call("a"), vec![method]),
                 )]) }),
             )],
         )])
@@ -203,7 +205,7 @@ mod tests {
 
     /// `number` cast to `Int64`, times `by`: a count that calculates.
     fn product(number: i64, by: i64) -> Value {
-        chain(
+        expression_from(
             call("polars.lit", json!({ "value": { "integer": number } })),
             vec![
                 call("Expr.cast", json!({ "dtype": dtype("Int64") })),
@@ -214,7 +216,7 @@ mod tests {
 
     /// `1` cast to `Int64`, the value that a call of `extend_constant` adds.
     fn one() -> Value {
-        chain(
+        expression_from(
             call("polars.lit", json!({ "value": { "integer": 1 } })),
             vec![call("Expr.cast", json!({ "dtype": dtype("Int64") }))],
         )
@@ -223,7 +225,7 @@ mod tests {
     /// `((a - 2) * by).sum()`: `0` in a plain `select` of the table below, whose `a` is 1, 2 and 3,
     /// and `-by`, `0` and `by` in the three groups of a group by its `n`.
     fn sum_of_the_difference(by: i64) -> Value {
-        chain(
+        expression_from(
             column_call("a"),
             vec![
                 call("Expr.sub", json!({ "other": integer_literal(2) })),
@@ -267,7 +269,7 @@ mod tests {
         // A count that calculates a string of digits, which Polars reads as a count: "6" padded
         // with zeros to eight characters is "60000000", and no number written in it is past the
         // bound.
-        let digits = chain(
+        let digits = expression_from(
             call("polars.lit", json!({ "value": { "string": "6" } })),
             vec![call(
                 "Expr.str.pad_end",
@@ -320,7 +322,7 @@ mod tests {
         // count is held back.
         let by_a_key_that_extends = doc::document(vec![doc::grouping(
             "s",
-            json!({ "by": many(vec![chain(
+            json!({ "by": many(vec![expression_from(
                 column_call("n"),
                 vec![extended(one(), integer_literal(2))],
             )]) }),
@@ -328,7 +330,7 @@ mod tests {
                 "LazyGroupBy.agg",
                 json!({ "named_aggs": named(vec![(
                     "out",
-                    chain(column_call("a"), vec![extended(one(), square_of_the_sum())]),
+                    expression_from(column_call("a"), vec![extended(one(), square_of_the_sum())]),
                 )]) }),
             )],
         )]);
@@ -337,7 +339,7 @@ mod tests {
         let over = doc::document(vec![doc::step(
             "s",
             "LazyFrame.select",
-            json!({ "exprs": many(vec![chain(
+            json!({ "exprs": many(vec![expression_from(
                 column_call("a"),
                 vec![
                     extended(one(), square_of_the_sum()),
@@ -375,7 +377,7 @@ mod tests {
             doc::step(
                 "s",
                 "LazyFrame.select",
-                json!({ "exprs": many(vec![chain(column_call("a"), vec![extended(one(), count)])]) }),
+                json!({ "exprs": many(vec![expression_from(column_call("a"), vec![extended(one(), count)])]) }),
             )
         };
         let after_a_filter = |count: Value| doc::document(vec![keeping.clone(), selected(count)]);
@@ -424,11 +426,11 @@ mod tests {
         // The count of the outer call is the last value of a column that the inner call extends,
         // and the inner call extends it by 90,000: that is the count that is past what is asked, and
         // the outer count, which is 80,000,000, is never worked out.
-        let inner = chain(
+        let inner = expression_from(
             column_call("a"),
             vec![
                 extended(
-                    chain(
+                    expression_from(
                         call("polars.lit", json!({ "value": { "integer": 80_000_000 } })),
                         Vec::new(),
                     ),
@@ -443,7 +445,7 @@ mod tests {
         );
         // An inner call that is asked, and an outer count that its value makes past what is asked,
         // which the count calculates and no number written in it says.
-        let inner = chain(
+        let inner = expression_from(
             column_call("a"),
             vec![
                 extended(product(300, 400), integer_literal(3)),
@@ -481,7 +483,7 @@ mod tests {
                     "LazyGroupBy.agg",
                     json!({ "named_aggs": named(vec![(
                         "out",
-                        chain(column_call("a"), vec![extended(one(), count)]),
+                        expression_from(column_call("a"), vec![extended(one(), count)]),
                     )]) }),
                 )],
                 table(),

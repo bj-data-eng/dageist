@@ -81,12 +81,12 @@ fn duration_document() -> Document {
             "steps": [{
                 "id": "truncate_moment",
                 "call": {"entry": "LazyFrame.select", "arguments": {
-                    "exprs": {"many": [{"expression": {
-                        "start": {"entry": "polars.col", "arguments": {"name": {"columns": ["moment"]}}},
-                        "then": [{"entry": "Expr.dt.truncate", "arguments": {
+                    "exprs": {"list": [{"expression": {
+                        "root": {"entry": "polars.col", "arguments": {"name": {"columns": ["moment"]}}},
+                        "methods": [{"entry": "Expr.dt.truncate", "arguments": {
                             "every": {"expression": {
-                                "start": {"entry": "polars.lit", "arguments": {"value": {"string": "2d12h"}}},
-                                "then": []
+                                "root": {"entry": "polars.lit", "arguments": {"value": {"string": "2d12h"}}},
+                                "methods": []
                             }}
                         }}]
                     }}]}

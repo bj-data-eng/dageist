@@ -67,7 +67,7 @@ fn document_starts_and_gate_messages_have_explicit_shapes() {
 fn document_gate_allow_stop_and_engine_failure_are_distinct() {
     let id = StepId::new("middle").expect("step identifier");
     let call = Call::from_parts("select", vec![]);
-    let links = [
+    let methods = [
         Call::from_parts("first_link", vec![]),
         Call::from_parts("second_link", vec![]),
     ];
@@ -76,7 +76,7 @@ fn document_gate_allow_stop_and_engine_failure_are_distinct() {
         id: &id,
         ordinal: 2,
         call: &call,
-        links: &links,
+        methods: &methods,
         unjudged: true,
     })))
     .expect("encode the gate admission");
@@ -89,19 +89,19 @@ fn document_gate_allow_stop_and_engine_failure_are_distinct() {
     let decoded: WireDecision = serde_json::from_value(json).expect("decode gate admission");
     let policy = TimeZonePolicy::default();
     decoded.validate(policy).expect("validate gate admission");
-    let WireDecision::Allow { call, links, .. } = decoded else {
+    let WireDecision::Allow { call, methods, .. } = decoded else {
         panic!("admission became a different decision");
     };
     assert_eq!(
         call.into_model(policy).expect("starting call").entry_id(),
         "select"
     );
-    let links = links
+    let methods = methods
         .into_iter()
-        .map(|link| link.into_model(policy).expect("linked call"))
+        .map(|method| method.into_model(policy).expect("linked call"))
         .collect::<Vec<_>>();
     assert_eq!(
-        links.iter().map(Call::entry_id).collect::<Vec<_>>(),
+        methods.iter().map(Call::entry_id).collect::<Vec<_>>(),
         ["first_link", "second_link"],
     );
 
@@ -261,11 +261,11 @@ fn native_observations_preserve_order_counts_nulls_and_refusal_causes() {
                     &Location::of_step(3, None)
                 );
                 assert!(matches!(
-                    recovered.expressions[0].start(),
+                    recovered.expressions[0].root(),
                     Resolution::Several(dtypes) if dtypes == &[Dtype::UInt32, Dtype::String],
                 ));
                 assert!(matches!(
-                    recovered.expressions[0].links(),
+                    recovered.expressions[0].methods(),
                     [Resolution::Unfinished, Resolution::NoContext],
                 ));
                 let StepRows::Counted(counts) = &recovered.rows else {
@@ -287,7 +287,7 @@ fn native_observations_preserve_order_counts_nulls_and_refusal_causes() {
                     RunCause::UnknownTable(name) if name == "table across the wire",
                 ));
                 assert!(matches!(
-                    recovered.expressions[0].links(),
+                    recovered.expressions[0].methods(),
                     [Resolution::Refused(error)] if error.to_string() == "link failed",
                 ));
                 assert!(

@@ -165,7 +165,7 @@ enum NodeFile {
     Transform {
         name: String,
         #[serde(deserialize_with = "written")]
-        start: Option<ReferenceFile>,
+        table: Option<ReferenceFile>,
         #[serde(deserialize_with = "unique")]
         inputs: BTreeMap<String, InputFile>,
     },
@@ -362,9 +362,9 @@ fn node_file(
             name,
             file: file_of(file)?,
         },
-        Body::Transform { start, inputs } => NodeFile::Transform {
+        Body::Transform { table, inputs } => NodeFile::Transform {
             name,
-            start: start.as_ref().map(reference_file),
+            table: table.as_ref().map(reference_file),
             inputs: inputs
                 .iter()
                 .map(|(input, Input { kind, from })| {
@@ -564,10 +564,10 @@ impl Plan {
                     ));
                 }
             }
-            NodeFile::Transform { start, inputs, .. } => {
-                if let Some(start) = start {
+            NodeFile::Transform { table, inputs, .. } => {
+                if let Some(table) = table {
                     self.connects
-                        .push((at(), connect(Slot::Start, reference(path, start)?)));
+                        .push((at(), connect(Slot::Table, reference(path, table)?)));
                 }
                 for (input, InputFile { takes, from }) in inputs {
                     let input = InputName::new(input).map_err(|error| refused(path, error))?;
@@ -881,7 +881,7 @@ mod tests {
         let missing = with(
             &node(TRANSFORM),
             &format!(
-                r#"{{ "kind": "transform", "name": "Timing", "start": {{ "kind": "table", "node": "{}" }}, "inputs": {{}} }}"#,
+                r#"{{ "kind": "transform", "name": "Timing", "table": {{ "kind": "table", "node": "{}" }}, "inputs": {{}} }}"#,
                 "0197a3c3-0b19-7c88-a4e2-5d7f3b9c1e02"
             ),
         );
@@ -890,7 +890,7 @@ mod tests {
         assert!(message.contains("there is no node"), "{message}");
         let same_name = with(
             &node(TRANSFORM),
-            r#"{ "kind": "transform", "name": "documents", "start": null, "inputs": {} }"#,
+            r#"{ "kind": "transform", "name": "documents", "table": null, "inputs": {} }"#,
         );
         assert!(refusal(&same_name).1.contains("another node is named"));
         let spaced = with(
@@ -1048,7 +1048,7 @@ mod tests {
     fn a_key_written_twice_is_refused() {
         let inputs = with(
             &node(TRANSFORM),
-            r#"{ "kind": "transform", "name": "Timing", "start": null, "inputs": {
+            r#"{ "kind": "transform", "name": "Timing", "table": null, "inputs": {
                 "a": { "takes": "table", "from": null },
                 "a": { "takes": "list", "from": null } } }"#,
         );

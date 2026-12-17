@@ -9,7 +9,7 @@
 
 use dageist_catalog::allowed::Representative;
 use dageist_editor::document::{checked_call, checked_expression};
-use dageist_engine_contract::{Call, Expression, Location, Segment, Start, Value};
+use dageist_engine_contract::{Call, Expression, Location, Root, Segment, Value};
 
 use super::frames::stand_in_column;
 use super::observe::{Observed, Seen};
@@ -20,26 +20,26 @@ fn is(call: &Call, id: &str) -> bool {
 
 /// Whether `expression` begins with a literal, or with a condition whose values are literals, which
 /// the tables did not measure as a first call.
-pub fn starts_from_a_literal(expression: &Expression) -> bool {
-    match expression.start() {
-        Start::Call(start) if is(start, "polars.lit") => true,
-        Start::Call(start) if is(start, "polars.when") => {
+pub fn root_is_a_literal(expression: &Expression) -> bool {
+    match expression.root() {
+        Root::Call(root) if is(root, "polars.lit") => true,
+        Root::Call(root) if is(root, "polars.when") => {
             let values: Vec<&Expression> = expression
-                .links()
+                .methods()
                 .iter()
-                .filter(|link| is_a_value_link(link))
-                .filter_map(|link| match link.argument("statement") {
+                .filter(|method| is_a_value_method(method))
+                .filter_map(|method| match method.argument("statement") {
                     Some(Value::Expression(value)) => Some(value),
                     _ => None,
                 })
                 .collect();
-            !values.is_empty() && values.iter().all(|value| starts_from_a_literal(value))
+            !values.is_empty() && values.iter().all(|value| root_is_a_literal(value))
         }
         _ => false,
     }
 }
 
-fn is_a_value_link(call: &Call) -> bool {
+fn is_a_value_method(call: &Call) -> bool {
     matches!(
         call.entry_id(),
         "When.then" | "Then.otherwise" | "ChainedWhen.then" | "ChainedThen.otherwise"
@@ -65,7 +65,7 @@ pub fn located_operands<'a>(
     ) {
         match value {
             Value::Expression(expression) => found.push((parameter, location, expression)),
-            Value::Many(items) => items.iter().enumerate().for_each(|(item, inside)| {
+            Value::List(items) => items.iter().enumerate().for_each(|(item, inside)| {
                 collect(
                     parameter,
                     inside,
@@ -129,26 +129,26 @@ fn causes_inside<'a>(
     pivot: bool,
     found: &mut Vec<LiteralCause<'a>>,
 ) {
-    let belonging = if starts_from_a_literal(expression) {
+    let belonging = if root_is_a_literal(expression) {
         found.push(LiteralCause {
             location: location.clone(),
             expression,
         });
-        links_of_the_literal(expression)
+        methods_of_the_literal(expression)
     } else {
-        if let Start::Call(start) = expression.start() {
+        if let Root::Call(root) = expression.root() {
             found.extend(operand_causes(
-                start,
-                &location.clone().then(Segment::Start),
+                root,
+                &location.clone().then(Segment::Root),
                 pivot,
             ));
         }
         0
     };
-    for (at, link) in expression.links().iter().enumerate().skip(belonging) {
+    for (at, method) in expression.methods().iter().enumerate().skip(belonging) {
         found.extend(operand_causes(
-            link,
-            &location.clone().then(Segment::Link(at)),
+            method,
+            &location.clone().then(Segment::Method(at)),
             pivot,
         ));
     }
@@ -156,13 +156,15 @@ fn causes_inside<'a>(
 
 /// How many methods of an expression that begins with a literal belong to what stands for the
 /// literal: zero for a literal, and for a condition its values and the predicates between them.
-pub fn links_of_the_literal(expression: &Expression) -> usize {
-    match expression.start() {
-        Start::Call(start) if is(start, "polars.when") => expression
-            .links()
+pub fn methods_of_the_literal(expression: &Expression) -> usize {
+    match expression.root() {
+        Root::Call(root) if is(root, "polars.when") => expression
+            .methods()
             .iter()
-            .take_while(|link| {
-                is_a_value_link(link) || is(link, "Then.when") || is(link, "ChainedThen.when")
+            .take_while(|method| {
+                is_a_value_method(method)
+                    || is(method, "Then.when")
+                    || is(method, "ChainedThen.when")
             })
             .count(),
         _ => 0,
@@ -176,9 +178,9 @@ pub fn class_of(cause: &LiteralCause<'_>, observed: &Observed) -> Option<Represe
         .expressions
         .iter()
         .find(|seen| seen.location == cause.location)?;
-    let found = match links_of_the_literal(cause.expression).checked_sub(1) {
-        None => &seen.start,
-        Some(last) => seen.links.get(last)?,
+    let found = match methods_of_the_literal(cause.expression).checked_sub(1) {
+        None => &seen.root,
+        Some(last) => seen.methods.get(last)?,
     };
     match found {
         Seen::Dtype(_, _, Some(class)) => Some(*class),
@@ -208,7 +210,7 @@ fn value_with_columns(value: &Value, standing: &[&Expression], first: usize) -> 
         Value::Expression(expression) => {
             Value::Expression(expression_with_columns(expression, standing, first)?)
         }
-        Value::Many(items) => Value::Many(
+        Value::List(items) => Value::List(
             items
                 .iter()
                 .map(|item| value_with_columns(item, standing, first))
@@ -238,7 +240,7 @@ pub fn expression_with_columns(
     let replaced = standing
         .iter()
         .position(|stands| std::ptr::eq(*stands, expression));
-    let (start, links) = match replaced {
+    let (root, methods) = match replaced {
         Some(at) => {
             let column = checked_call(
                 dageist_catalog::entry("polars.col")?,
@@ -246,23 +248,23 @@ pub fn expression_with_columns(
             )
             .ok()?;
             (
-                Start::Call(column),
-                &expression.links()[links_of_the_literal(expression)..],
+                Root::Call(column),
+                &expression.methods()[methods_of_the_literal(expression)..],
             )
         }
         None => (
-            match expression.start() {
-                Start::Call(call) => Start::Call(call_with_columns(call, standing, first)?),
+            match expression.root() {
+                Root::Call(call) => Root::Call(call_with_columns(call, standing, first)?),
                 other => other.clone(),
             },
-            expression.links(),
+            expression.methods(),
         ),
     };
-    let links = links
+    let methods = methods
         .iter()
-        .map(|link| call_with_columns(link, standing, first))
+        .map(|method| call_with_columns(method, standing, first))
         .collect::<Option<Vec<_>>>()?;
-    checked_expression(start, links).ok()
+    checked_expression(root, methods).ok()
 }
 
 #[cfg(test)]
@@ -275,8 +277,8 @@ mod tests {
         checked_call(dageist_catalog::entry(id).expect("an entry"), given).expect("a call")
     }
 
-    fn chain(start: Call, links: Vec<Call>) -> Expression {
-        checked_expression(Start::Call(start), links).expect("a chain")
+    fn expression_from(root: Call, methods: Vec<Call>) -> Expression {
+        checked_expression(Root::Call(root), methods).expect("a chain")
     }
 
     fn column(name: &str) -> Call {
@@ -298,21 +300,31 @@ mod tests {
     fn a_condition_of_literals_stands_for_a_column_whatever_the_number_of_its_branches() {
         // `when(f).then(null).when(f).then(null).when(f).then(null)`: the methods of the condition,
         // chained ones included, all go, and the column has no methods.
-        let predicates =
-            |name: &str| Value::Many(vec![Value::Expression(chain(column(name), Vec::new()))]);
+        let predicates = |name: &str| {
+            Value::List(vec![Value::Expression(expression_from(
+                column(name),
+                Vec::new(),
+            ))])
+        };
         let then = || {
             call(
                 "When.then",
-                vec![("statement", Value::Expression(chain(null(), Vec::new())))],
+                vec![(
+                    "statement",
+                    Value::Expression(expression_from(null(), Vec::new())),
+                )],
             )
         };
         let chained_then = || {
             call(
                 "ChainedWhen.then",
-                vec![("statement", Value::Expression(chain(null(), Vec::new())))],
+                vec![(
+                    "statement",
+                    Value::Expression(expression_from(null(), Vec::new())),
+                )],
             )
         };
-        let condition = chain(
+        let condition = expression_from(
             call("polars.when", vec![("predicates", predicates("f"))]),
             vec![
                 then(),
@@ -322,25 +334,25 @@ mod tests {
                 chained_then(),
             ],
         );
-        assert!(starts_from_a_literal(&condition));
-        assert_eq!(links_of_the_literal(&condition), 5);
+        assert!(root_is_a_literal(&condition));
+        assert_eq!(methods_of_the_literal(&condition), 5);
         let replaced = expression_with_columns(&condition, &[&condition], 0)
             .expect("the condition stands for a column");
-        assert!(replaced.links().is_empty());
+        assert!(replaced.methods().is_empty());
     }
 
     #[test]
     fn the_literals_inside_an_operand_are_causes_at_any_depth_and_the_measured_ones_are_not() {
         // `a <= b / null`: the null is given to a call of the operand, not the first call of it.
-        let operand = chain(
+        let operand = expression_from(
             column("b"),
-            vec![given("Expr.truediv", chain(null(), Vec::new()))],
+            vec![given("Expr.truediv", expression_from(null(), Vec::new()))],
         );
         let refused = given("Expr.le", operand);
         let at = Location::default();
         let causes = operand_causes(&refused, &at, false);
         assert_eq!(causes.len(), 1);
-        assert!(starts_from_a_literal(causes[0].expression));
+        assert!(root_is_a_literal(causes[0].expression));
         // In a pivot's aggregate every argument was measured.
         assert!(operand_causes(&refused, &at, true).is_empty());
         // A fill value of a shift was measured as a literal, and what it holds goes with it.
@@ -348,9 +360,9 @@ mod tests {
             "Expr.shift",
             vec![(
                 "fill_value",
-                Value::Expression(chain(
+                Value::Expression(expression_from(
                     column("b"),
-                    vec![given("Expr.add", chain(null(), Vec::new()))],
+                    vec![given("Expr.add", expression_from(null(), Vec::new()))],
                 )),
             )],
         );
@@ -358,9 +370,9 @@ mod tests {
         // No literal, no cause.
         let plain = given(
             "Expr.le",
-            chain(
+            expression_from(
                 column("b"),
-                vec![given("Expr.add", chain(column("a"), Vec::new()))],
+                vec![given("Expr.add", expression_from(column("a"), Vec::new()))],
             ),
         );
         assert!(operand_causes(&plain, &at, false).is_empty());

@@ -10,7 +10,7 @@ import polars as pl
 
 
 def column(expression):
-    start = expression["start"]
+    start = expression["root"]
     assert start["entry"] == "polars.col" and set(start["arguments"]) == {"name"}
     name, = start["arguments"]["name"]["columns"]
     return pl.col(name)
@@ -18,7 +18,7 @@ def column(expression):
 
 def operand(argument):
     expression = argument["expression"]
-    assert not expression["then"]
+    assert not expression["methods"]
     return column(expression)
 
 
@@ -54,8 +54,8 @@ def orders(fixture, spec):
         spec["step"], "LazyFrame.join", "maintain_order")
     assert set(join_args) == {"other", "left_on", "right_on", "how", "maintain_order"}
     assert join_args["how"] == {"choice": "left"}
-    left, = join_args["left_on"]["many"]
-    right, = join_args["right_on"]["many"]
+    left, = join_args["left_on"]["list"]
+    right, = join_args["right_on"]["list"]
 
     def scan(reference):
         assert reference["kind"] == "table"
@@ -67,7 +67,7 @@ def orders(fixture, spec):
 
     table = transform["inputs"][join_args["other"]["table"]]
     assert table["takes"] == "table"
-    source = scan(transform["start"])
+    source = scan(transform["table"])
     joined = source.join(scan(table["from"]), how="left", maintain_order="none",
                          left_on=operand(left), right_on=operand(right))
 
@@ -75,18 +75,18 @@ def orders(fixture, spec):
     pair, = multiply["call"]["arguments"]["named_exprs"]["pairs"]
     name, = pair[0]["columns"]
     expression = pair[1]["expression"]
-    operation, = expression["then"]
+    operation, = expression["methods"]
     assert operation["entry"] == "Expr.mul"
     multiplied = joined.with_columns((column(expression) * operand(operation["arguments"]["other"])).alias(name))
 
     assert filter_["call"]["entry"] == "LazyFrame.filter"
-    predicate, = filter_["call"]["arguments"]["predicates"]["many"]
+    predicate, = filter_["call"]["arguments"]["predicates"]["list"]
     expression = predicate["expression"]
-    operation, = expression["then"]
+    operation, = expression["methods"]
     assert operation["entry"] == "Expr.ge"
     parameter = operation["arguments"]["other"]["expression"]
-    assert not parameter["then"]
-    connected = transform["inputs"][parameter["start"]["input"]]
+    assert not parameter["methods"]
+    connected = transform["inputs"][parameter["root"]["input"]]
     assert connected["takes"] == "value" and connected["from"]["kind"] == "parameter"
     value = records[connected["from"]["node"]]["values"][connected["from"]["name"]]
     assert value["dtype"] == "Int64"

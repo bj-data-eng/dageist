@@ -46,8 +46,8 @@ impl core::fmt::Display for dageist::SavedError
 pub fn dageist::SavedError::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct dageist::Bindings
 pub dageist::Bindings::inputs: dageist_engine_contract::inputs::Inputs
-pub dageist::Bindings::start: dageist_engine_contract::handles::Frame
-pub dageist::Bindings::start_name: alloc::string::String
+pub dageist::Bindings::table: dageist_engine_contract::handles::Frame
+pub dageist::Bindings::table_name: alloc::string::String
 pub struct dageist::CheckedSeed
 impl dageist::CheckedSeed
 pub fn dageist::CheckedSeed::publish(self, preparations: &dageist::Preparations, session: &std::sync::poison::mutex::MutexGuard<'_, dageist::Session>)

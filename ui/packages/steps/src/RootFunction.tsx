@@ -4,7 +4,7 @@
  * them, one expression to a line, with a faint word waiting to add one; a function whose values
  * are named parameters shows each by its Polars name with an expression of its own; its other
  * options follow its name as a method's options follow the method's. Which parameter is drawn how
- * is decided in `model/starts.ts`, and this only draws what that says.
+ * is decided in `model/rootFunctions.ts`, and this only draws what that says.
  */
 
 import { useContext } from 'react';
@@ -19,9 +19,9 @@ import { usePositions } from './positions';
 import { ValueSlot } from './Values';
 import type { Path } from './model/doc';
 import {
-  START_SEGMENT,
+  ROOT_SEGMENT,
   expressionOf,
-  givenOf,
+  namedArgumentOf,
   itemSegment,
   parameterSegment,
   pathKey,
@@ -30,17 +30,17 @@ import {
 import type { Frame } from './model/frame';
 import { within } from './model/insertionPoint';
 import { HOLE, listArgument } from './model/requests';
-import type { Opening, ValueList } from './model/starts';
+import type { Opening, ValueList } from './model/rootFunctions';
 import {
   hasLines,
   inlineOptions,
   lineOptions,
   openingAfterWrap,
   openingOf,
-  startLayoutOf,
+  rootFunctionLayoutOf,
   valueLabels,
   valuesOf,
-} from './model/starts';
+} from './model/rootFunctions';
 
 /**
  * Marks what opens as soon as the function `entry` has been made what the expression at `path` of
@@ -76,7 +76,7 @@ export function markOpeningAfterWrap(
 function mark(fresh: Fresh, stepId: string, path: Path, opening: Opening): void {
   switch (opening.kind) {
     case 'part': {
-      const part = under(path, START_SEGMENT, parameterSegment(opening.parameter));
+      const part = under(path, ROOT_SEGMENT, parameterSegment(opening.parameter));
       fresh.mark(
         freshKey(stepId, opening.item === null ? part : under(part, itemSegment(opening.item))),
       );
@@ -122,16 +122,16 @@ function ValueLines({ list, call, callPath, frame }: ValueLinesProps): React.JSX
   const outer = usePositions();
   const { rest } = list;
   const restPath = under(callPath, parameterSegment(rest.name));
-  const held = givenOf(call, rest.name);
-  const count = held?.kind === 'many' ? held.items.length : 0;
+  const held = namedArgumentOf(call, rest.name);
+  const count = held?.kind === 'list' ? held.items.length : 0;
   return (
     <>
       {valuesOf(list, call).map(({ parameter, item }) => {
         const parameterPath = under(callPath, parameterSegment(parameter.name));
         const path = item === null ? parameterPath : under(parameterPath, itemSegment(item));
-        const given = givenOf(call, parameter.name);
+        const given = namedArgumentOf(call, parameter.name);
         const value =
-          item === null ? given : given?.kind === 'many' ? given.items[item] : undefined;
+          item === null ? given : given?.kind === 'list' ? given.items[item] : undefined;
         // The values stand where the expression stands, unless the catalogue names a position for
         // them.
         const positionsOfParameter = within(outer, parameter.position);
@@ -179,7 +179,7 @@ function ValueLines({ list, call, callPath, frame }: ValueLinesProps): React.JSX
 }
 
 /** What a function an expression begins with shows and reports. */
-export interface FunctionStartProps {
+export interface RootFunctionProps {
   /** The function's entry, or `null` where the catalogue lacks it. */
   readonly entry: EntryView | null;
   /** The call the expression begins with. */
@@ -198,15 +198,15 @@ export interface FunctionStartProps {
  * after it, then what it is given on lines of its own beneath, and the methods that carry on from
  * it on a last line. A function that is given nothing on lines of its own is drawn on one line.
  */
-export function FunctionStart({
+export function RootFunction({
   entry,
   call,
   callPath,
   frame,
   name,
   methods,
-}: FunctionStartProps): React.JSX.Element {
-  const layout = startLayoutOf(entry);
+}: RootFunctionProps): React.JSX.Element {
+  const layout = rootFunctionLayoutOf(entry);
   const around = { frame, items: (of: string) => valueLabels(entry, call, of) };
   const options = (
     <OptionRows

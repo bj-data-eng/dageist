@@ -1,7 +1,7 @@
 //! Native reports for identical condition branches and the actual cast schema.
 
 use crate::support::{
-    RequestContext, call, document, engine_context, field, field_then, fixture_engine,
+    RequestContext, call, col_then, document, engine_context, field, fixture_engine,
     integer_literal, many, native_dtype, step, working_rows,
 };
 use dageist_editor::document::{Document, Outcome, Report, Walk};
@@ -92,12 +92,12 @@ fn a_method_that_follows_a_condition_of_identical_values_beside_many_predicates_
     // that gives one value of any, so what is not counted is still not counted after it: Polars
     // allows the strict replacement with a default of three that it would refuse beside one value.
     let one = || {
-        json!({ "expression": { "start": call("polars.lit", json!({
-            "value": { "integer": 1 }, "dtype": dtype("Int32") })), "then": [] } })
+        json!({ "expression": { "root": call("polars.lit", json!({
+            "value": { "integer": 1 }, "dtype": dtype("Int32") })), "methods": [] } })
     };
     let condition = json!({ "expression": {
-        "start": call("polars.when", json!({ "predicates": many(vec![field("f")]) })),
-        "then": [
+        "root": call("polars.when", json!({ "predicates": many(vec![field("f")]) })),
+        "methods": [
             call("When.then", json!({ "statement": one() })),
             call("Then.otherwise", json!({ "statement": one() })),
             call("Expr.mod", json!({ "other": integer_literal(1) })),
@@ -114,7 +114,7 @@ fn a_method_that_follows_a_condition_of_identical_values_beside_many_predicates_
 fn a_cast_to_int32_reports_its_actual_schema() {
     let only = report_of(
         "LazyFrame.select",
-        select(vec![field_then(
+        select(vec![col_then(
             "a",
             vec![call("Expr.cast", json!({ "dtype": dtype("Int32") }))],
         )]),

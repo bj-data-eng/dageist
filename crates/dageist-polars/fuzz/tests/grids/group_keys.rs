@@ -26,7 +26,7 @@ use dageist_catalog::{Counting, Entry};
 use dageist_editor::document::Document;
 use dageist_fuzz::grid::{Choices, Judged, Known, Pattern};
 use dageist_polars_fuzz::doc::{
-    call, chain, choice, column, column_then, document, dtype, float_literal, grouping,
+    call, choice, column, column_then, document, dtype, expression_from, float_literal, grouping,
     integer_literal, many, named, pattern, string_literal,
 };
 use polars::prelude::{Expr, IntoLazy, col, len, lit};
@@ -116,7 +116,7 @@ fn rows() -> Choices<usize> {
 
 /// A date literal of the year 2000, as the document says it.
 fn date(day: i64) -> Value {
-    chain(
+    expression_from(
         call(
             "polars.date",
             json!({ "year": integer_literal(2000), "month": integer_literal(1), "day": integer_literal(day) }),
@@ -127,7 +127,7 @@ fn date(day: i64) -> Value {
 
 /// A datetime of the first of January 2000, a number of microseconds after its midnight.
 fn datetime(microseconds: i64) -> Value {
-    chain(
+    expression_from(
         call(
             "polars.datetime",
             json!({
@@ -143,7 +143,7 @@ fn datetime(microseconds: i64) -> Value {
 
 /// A time, a number of microseconds after midnight.
 fn time_of_day(microseconds: i64) -> Value {
-    chain(
+    expression_from(
         call(
             "polars.time",
             json!({ "microsecond": integer_literal(microseconds) }),
@@ -158,7 +158,7 @@ fn interval(text: &str) -> Value {
 
 /// The call of `entry` that makes three values, as the document says it.
 pub(super) fn made(entry: &Entry) -> Result<Value, String> {
-    let calls = |id: &str, arguments: Value| chain(call(id, arguments), vec![]);
+    let calls = |id: &str, arguments: Value| expression_from(call(id, arguments), vec![]);
     Ok(match entry.id().as_str() {
         "polars.int_range" => calls(
             "polars.int_range",
@@ -200,13 +200,13 @@ pub(super) fn made(entry: &Entry) -> Result<Value, String> {
 }
 
 /// The expression `expression` followed by the call `entry` given `arguments`.
-pub(super) fn with_link(expression: &Value, entry: &str, arguments: Value) -> Value {
-    let mut links = expression["expression"]["then"]
+pub(super) fn with_method(expression: &Value, entry: &str, arguments: Value) -> Value {
+    let mut methods = expression["expression"]["methods"]
         .as_array()
         .cloned()
         .unwrap_or_default();
-    links.push(call(entry, arguments));
-    chain(expression["expression"]["start"].clone(), links)
+    methods.push(call(entry, arguments));
+    expression_from(expression["expression"]["root"].clone(), methods)
 }
 
 /// The literal 1.
@@ -216,12 +216,12 @@ fn one() -> Value {
 
 /// The literal 1, followed by the call `entry` given `arguments`.
 fn on_literal(entry: &str, arguments: Value) -> Value {
-    with_link(&one(), entry, arguments)
+    with_method(&one(), entry, arguments)
 }
 
 /// The condition of `predicate`, which gives `then` where it holds and `otherwise` where it does not.
 fn when_json(predicate: Value, then: Value, otherwise: Value) -> Value {
-    chain(
+    expression_from(
         call(
             "polars.when",
             json!({ "predicates": many(vec![predicate]) }),
@@ -234,7 +234,7 @@ fn when_json(predicate: Value, then: Value, otherwise: Value) -> Value {
 }
 
 fn boolean(boolean: bool) -> Value {
-    chain(
+    expression_from(
         call("polars.lit", json!({ "value": { "boolean": boolean } })),
         vec![],
     )
@@ -242,12 +242,12 @@ fn boolean(boolean: bool) -> Value {
 
 /// The connected list `items`.
 fn list() -> Value {
-    chain(json!({ "input": "items" }), vec![])
+    expression_from(json!({ "input": "items" }), vec![])
 }
 
 /// The struct of `expression` named `x`, and its field `x`.
 fn field_of_struct(expression: Value) -> Value {
-    chain(
+    expression_from(
         call(
             "polars.struct",
             json!({ "named_exprs": named(vec![("x", expression)]) }),
@@ -277,7 +277,7 @@ fn shapes() -> Vec<Shape> {
             build,
         });
     };
-    let sum = |expression: &Value| with_link(expression, "Expr.sum", json!({}));
+    let sum = |expression: &Value| with_method(expression, "Expr.sum", json!({}));
     add("the call alone", Box::new(|c| alone(c.clone())));
     add(
         "a literal and the call",
@@ -302,7 +302,7 @@ fn shapes() -> Vec<Shape> {
     add(
         "the call, a literal added to it",
         Box::new(|c| {
-            alone(with_link(
+            alone(with_method(
                 c,
                 "Expr.add",
                 json!({ "other": integer_literal(1) }),
@@ -360,7 +360,7 @@ fn shapes() -> Vec<Shape> {
     add(
         "the head of the call",
         Box::new(|c| {
-            alone(with_link(
+            alone(with_method(
                 c,
                 "Expr.head",
                 json!({ "n": integer_literal(1) }),
@@ -370,21 +370,21 @@ fn shapes() -> Vec<Shape> {
     add("the sum of the call", Box::new(move |c| alone(sum(c))));
     add(
         "the first of the call",
-        Box::new(|c| alone(with_link(c, "Expr.first", json!({})))),
+        Box::new(|c| alone(with_method(c, "Expr.first", json!({})))),
     );
     add(
         "a literal added to the sum of the call",
         Box::new(|c| {
             alone(on_literal(
                 "Expr.add",
-                json!({ "other": with_link(c, "Expr.sum", json!({})) }),
+                json!({ "other": with_method(c, "Expr.sum", json!({})) }),
             ))
         }),
     );
     add(
         "a column added to the call",
         Box::new(|c| {
-            alone(chain(
+            alone(expression_from(
                 call("polars.col", json!({ "name": { "columns": ["n"] } })),
                 vec![call("Expr.add", json!({ "other": c }))],
             ))
@@ -403,13 +403,14 @@ fn shapes() -> Vec<Shape> {
         add(
             label,
             Box::new(move |c| {
-                let cast_to_string = with_link(c, "Expr.cast", json!({ "dtype": dtype("String") }));
-                let split = with_link(
+                let cast_to_string =
+                    with_method(c, "Expr.cast", json!({ "dtype": dtype("String") }));
+                let split = with_method(
                     &cast_to_string,
                     "Expr.str.split",
                     json!({ "by": string_literal(" ") }),
                 );
-                alone(with_link(&split, last, json!({})))
+                alone(with_method(&split, last, json!({})))
             }),
         );
     }
@@ -417,7 +418,7 @@ fn shapes() -> Vec<Shape> {
         "a condition the call is compared in",
         Box::new(|c| {
             alone(when_json(
-                with_link(c, "Expr.gt", json!({ "other": integer_literal(1) })),
+                with_method(c, "Expr.gt", json!({ "other": integer_literal(1) })),
                 integer_literal(1),
                 integer_literal(2),
             ))
@@ -435,8 +436,8 @@ fn shapes() -> Vec<Shape> {
         "a condition the sum of the call is compared in",
         Box::new(|c| {
             alone(when_json(
-                with_link(
-                    &with_link(c, "Expr.sum", json!({})),
+                with_method(
+                    &with_method(c, "Expr.sum", json!({})),
                     "Expr.gt",
                     json!({ "other": integer_literal(1) }),
                 ),
@@ -450,7 +451,7 @@ fn shapes() -> Vec<Shape> {
         Box::new(|c| {
             alone(when_json(
                 boolean(true),
-                with_link(c, "Expr.sum", json!({})),
+                with_method(c, "Expr.sum", json!({})),
                 integer_literal(2),
             ))
         }),
@@ -461,15 +462,15 @@ fn shapes() -> Vec<Shape> {
             alone(when_json(
                 boolean(true),
                 integer_literal(1),
-                with_link(c, "Expr.sum", json!({})),
+                with_method(c, "Expr.sum", json!({})),
             ))
         }),
     );
     add(
         "the absolute value of the sum of the call",
         Box::new(|c| {
-            alone(with_link(
-                &with_link(c, "Expr.sum", json!({})),
+            alone(with_method(
+                &with_method(c, "Expr.sum", json!({})),
                 "Expr.abs",
                 json!({}),
             ))
@@ -478,8 +479,8 @@ fn shapes() -> Vec<Shape> {
     add(
         "the sum of the call and a literal",
         Box::new(|c| {
-            alone(with_link(
-                &with_link(c, "Expr.sum", json!({})),
+            alone(with_method(
+                &with_method(c, "Expr.sum", json!({})),
                 "Expr.add",
                 json!({ "other": integer_literal(1) }),
             ))
@@ -488,8 +489,8 @@ fn shapes() -> Vec<Shape> {
     add(
         "the largest of the call and a literal",
         Box::new(|c| {
-            alone(with_link(
-                &with_link(c, "Expr.max", json!({})),
+            alone(with_method(
+                &with_method(c, "Expr.max", json!({})),
                 "Expr.add",
                 json!({ "other": integer_literal(1) }),
             ))
@@ -498,8 +499,8 @@ fn shapes() -> Vec<Shape> {
     add(
         "the first of the call and a literal",
         Box::new(|c| {
-            alone(with_link(
-                &with_link(c, "Expr.first", json!({})),
+            alone(with_method(
+                &with_method(c, "Expr.first", json!({})),
                 "Expr.add",
                 json!({ "other": integer_literal(1) }),
             ))
@@ -508,18 +509,18 @@ fn shapes() -> Vec<Shape> {
     add(
         "the sum of the call and the sum of the call",
         Box::new(|c| {
-            alone(with_link(
-                &with_link(c, "Expr.sum", json!({})),
+            alone(with_method(
+                &with_method(c, "Expr.sum", json!({})),
                 "Expr.add",
-                json!({ "other": with_link(c, "Expr.sum", json!({})) }),
+                json!({ "other": with_method(c, "Expr.sum", json!({})) }),
             ))
         }),
     );
     add(
         "the sum of the call and the call",
         Box::new(|c| {
-            alone(with_link(
-                &with_link(c, "Expr.sum", json!({})),
+            alone(with_method(
+                &with_method(c, "Expr.sum", json!({})),
                 "Expr.add",
                 json!({ "other": c }),
             ))
@@ -532,14 +533,14 @@ fn shapes() -> Vec<Shape> {
     add(
         "a literal looked up in the call imploded",
         Box::new(|c| {
-            alone(chain(
+            alone(expression_from(
                 call(
                     "polars.lit",
                     json!({ "value": { "integer": 1 }, "dtype": dtype("Int64") }),
                 ),
                 vec![call(
                     "Expr.is_in",
-                    json!({ "other": with_link(c, "Expr.implode", json!({})) }),
+                    json!({ "other": with_method(c, "Expr.implode", json!({})) }),
                 )],
             ))
         }),
@@ -550,22 +551,22 @@ fn shapes() -> Vec<Shape> {
     );
     // The keys that unnest a struct into columns, which Polars can resolve only against a table.
     let unnested = |expression: &Value| KeySet {
-        positional: vec![with_link(expression, "Expr.struct.unnest", json!({}))],
+        positional: vec![with_method(expression, "Expr.struct.unnest", json!({}))],
         named: vec![],
         native: None,
     };
     add(
         "the unnested value counts of a literal",
-        Box::new(move |_| unnested(&with_link(&one(), "Expr.value_counts", json!({})))),
+        Box::new(move |_| unnested(&with_method(&one(), "Expr.value_counts", json!({})))),
     );
     add(
         "the unnested value counts of the call",
-        Box::new(move |c| unnested(&with_link(c, "Expr.value_counts", json!({})))),
+        Box::new(move |c| unnested(&with_method(c, "Expr.value_counts", json!({})))),
     );
     add(
         "the unnested groups of the text of a literal",
         Box::new(move |_| {
-            unnested(&with_link(
+            unnested(&with_method(
                 &string_literal("ab"),
                 "Expr.str.extract_groups",
                 json!({ "pattern": pattern("(a)(b)") }),
@@ -575,8 +576,8 @@ fn shapes() -> Vec<Shape> {
     add(
         "the unnested groups of the call's text",
         Box::new(move |c| {
-            let cast_to_string = with_link(c, "Expr.cast", json!({ "dtype": dtype("String") }));
-            unnested(&with_link(
+            let cast_to_string = with_method(c, "Expr.cast", json!({ "dtype": dtype("String") }));
+            unnested(&with_method(
                 &cast_to_string,
                 "Expr.str.extract_groups",
                 json!({ "pattern": pattern("(.)") }),
@@ -585,8 +586,9 @@ fn shapes() -> Vec<Shape> {
     );
     // The keys that stand in a window, which Polars resolves as it resolves the input they are
     // given.
-    let over =
-        |expression: &Value, arguments: Value| alone(with_link(expression, "Expr.over", arguments));
+    let over = |expression: &Value, arguments: Value| {
+        alone(with_method(expression, "Expr.over", arguments))
+    };
     add(
         "a literal over a literal",
         Box::new(move |_| {
@@ -604,7 +606,7 @@ fn shapes() -> Vec<Shape> {
         "the sum of a literal over the call",
         Box::new(move |c| {
             over(
-                &with_link(&one(), "Expr.sum", json!({})),
+                &with_method(&one(), "Expr.sum", json!({})),
                 json!({ "partition_by": many(vec![c.clone()]) }),
             )
         }),
@@ -613,7 +615,7 @@ fn shapes() -> Vec<Shape> {
         RUNNING_SUM_OVER_LITERAL,
         Box::new(move |_| {
             over(
-                &with_link(&one(), "Expr.cum_sum", json!({})),
+                &with_method(&one(), "Expr.cum_sum", json!({})),
                 json!({ "partition_by": many(vec![integer_literal(2)]) }),
             )
         }),
@@ -622,7 +624,7 @@ fn shapes() -> Vec<Shape> {
         "the head of a literal over a literal",
         Box::new(move |_| {
             over(
-                &with_link(&one(), "Expr.head", json!({ "n": integer_literal(1) })),
+                &with_method(&one(), "Expr.head", json!({ "n": integer_literal(1) })),
                 json!({ "partition_by": many(vec![integer_literal(2)]) }),
             )
         }),
@@ -700,7 +702,7 @@ fn shapes() -> Vec<Shape> {
         add(
             &format!("the sum of a literal's {label}"),
             Box::new(move |_| {
-                alone(with_link(
+                alone(with_method(
                     &on_literal(entry, arguments.clone()),
                     "Expr.sum",
                     json!({}),
@@ -773,13 +775,13 @@ fn shapes() -> Vec<Shape> {
         let (receiver_alone, arguments_alone) = (receiver.clone(), arguments.clone());
         add(
             label,
-            Box::new(move |_| alone(with_link(&receiver_alone, entry, arguments_alone.clone()))),
+            Box::new(move |_| alone(with_method(&receiver_alone, entry, arguments_alone.clone()))),
         );
         add(
             &format!("the sum of {label}"),
             Box::new(move |_| {
-                alone(with_link(
-                    &with_link(&receiver, entry, arguments.clone()),
+                alone(with_method(
+                    &with_method(&receiver, entry, arguments.clone()),
                     "Expr.sum",
                     json!({}),
                 ))
@@ -792,7 +794,7 @@ fn shapes() -> Vec<Shape> {
     );
     add(
         "the sum of the field of a struct of a literal",
-        Box::new(|_| alone(with_link(&field_of_struct(one()), "Expr.sum", json!({})))),
+        Box::new(|_| alone(with_method(&field_of_struct(one()), "Expr.sum", json!({})))),
     );
     add(
         "a condition of literals",
@@ -807,7 +809,7 @@ fn shapes() -> Vec<Shape> {
     add(
         "the sum of a condition of literals",
         Box::new(|_| {
-            alone(with_link(
+            alone(with_method(
                 &when_json(boolean(true), integer_literal(1), integer_literal(2)),
                 "Expr.sum",
                 json!({}),
@@ -830,7 +832,7 @@ fn shapes() -> Vec<Shape> {
             positional: vec![],
             named: vec![(
                 "made",
-                with_link(&list(), "Expr.head", json!({ "n": integer_literal(1) })),
+                with_method(&list(), "Expr.head", json!({ "n": integer_literal(1) })),
             )],
             native: Some(vec![items_expr().head(Some(1)).alias("made")]),
         }),
@@ -839,7 +841,7 @@ fn shapes() -> Vec<Shape> {
         "the sum of a connected list",
         Box::new(move |_| KeySet {
             positional: vec![],
-            named: vec![("made", with_link(&list(), "Expr.sum", json!({})))],
+            named: vec![("made", with_method(&list(), "Expr.sum", json!({})))],
             native: Some(vec![items_expr().sum().alias("made")]),
         }),
     );

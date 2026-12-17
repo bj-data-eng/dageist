@@ -9,7 +9,7 @@ use dageist_engine_contract::{
 use serde_json::{Value, json};
 
 use crate::support::{
-    FixtureEngine, RequestContext, call, chain, document, field_then, named, schema, step,
+    FixtureEngine, RequestContext, call, col_then, document, expression_from, named, schema, step,
 };
 
 fn typed_literal(value: &LiteralValue, dtype: &DocumentDtype) -> Result<Scalar, LiteralError> {
@@ -65,12 +65,12 @@ fn in_zone(id: &str, zone: Option<&str>) -> Value {
 
 /// A call whose arguments are `time_zone` and the words `ambiguous` and `non_existent`.
 fn datetimes_then_all(then: Vec<Value>) -> Value {
-    field_then("timestamp", then)
+    col_then("timestamp", then)
 }
 
 /// The date 1970-01-02, a value of one row, with `then` after it.
 fn a_date_then(then: Vec<Value>) -> Value {
-    chain(
+    expression_from(
         call(
             "polars.lit",
             json!({
@@ -153,9 +153,9 @@ fn datetimes_in_different_zones_are_no_operands_of_a_comparison_a_difference_or_
         ("Expr.sub", "other"),
         ("Expr.fill_null", "value"),
     ] {
-        let mut links = berlin();
-        links.push(call(id, json!({ parameter: utc() })));
-        let walk = walked(&selecting(datetimes_then_all(links)));
+        let mut methods = berlin();
+        methods.push(call(id, json!({ parameter: utc() })));
+        let walk = walked(&selecting(datetimes_then_all(methods)));
         let walked = walk
             .refusal()
             .unwrap_or_else(|| panic!("{id}: the walk refuses it"));
@@ -172,18 +172,18 @@ fn datetimes_in_different_zones_are_no_operands_of_a_comparison_a_difference_or_
         );
     }
     // The same zone is the same dtype, however the `Datetime` came to be in it.
-    let mut links = berlin();
-    links.push(call(
+    let mut methods = berlin();
+    methods.push(call(
         "Expr.le",
         json!({ "other": datetimes_then_all(berlin()) }),
     ));
-    let walk = walked(&selecting(datetimes_then_all(links)));
+    let walk = walked(&selecting(datetimes_then_all(methods)));
     assert_eq!(walk.refusal(), None);
 }
 
 /// The `Datetime` 1 microsecond after the Unix epoch in `zone`, a literal that has the zone.
 fn datetime_in(zone: &str) -> Value {
-    chain(
+    expression_from(
         call(
             "polars.lit",
             json!({
@@ -224,12 +224,12 @@ fn a_replacement_is_judged_by_its_new_values_and_its_default_and_not_by_the_valu
     // values in Berlin, whatever zone the value it follows is in; its default is cast to a
     // supertype with the new values and must share their zone.
     let replace = |new: Value, default: Value| {
-        let mut links = in_utc();
-        links.push(call(
+        let mut methods = in_utc();
+        methods.push(call(
             "Expr.replace_strict",
             json!({ "old": datetime_in("UTC"), "new": new, "default": default }),
         ));
-        selecting(datetimes_then_all(links))
+        selecting(datetimes_then_all(methods))
     };
     let same = replace(datetime_in("Europe/Berlin"), datetime_in("Europe/Berlin"));
     assert_eq!(walked(&same).refusal(), None);
@@ -240,16 +240,16 @@ fn a_replacement_is_judged_by_its_new_values_and_its_default_and_not_by_the_valu
 #[test]
 fn the_values_of_a_condition_and_a_fill_value_are_datetimes_in_one_zone() {
     let berlin = || {
-        let mut links = in_utc();
-        links.push(in_zone("Expr.dt.convert_time_zone", Some("Europe/Berlin")));
-        datetimes_then_all(links)
+        let mut methods = in_utc();
+        methods.push(in_zone("Expr.dt.convert_time_zone", Some("Europe/Berlin")));
+        datetimes_then_all(methods)
     };
     let utc = || datetimes_then_all(in_utc());
     let condition = |then: Value, otherwise: Value| {
-        selecting(chain(
+        selecting(expression_from(
             call(
                 "polars.when",
-                json!({ "predicates": crate::support::many(vec![field_then(
+                json!({ "predicates": crate::support::many(vec![col_then(
                     "owner",
                     vec![call("Expr.is_null", json!({}))],
                 )]) }),
@@ -265,12 +265,12 @@ fn the_values_of_a_condition_and_a_fill_value_are_datetimes_in_one_zone() {
     assert_eq!(walked(&condition(utc(), utc())).refusal(), None);
     // A fill of a shift is one of the values, and Polars cannot place a `Datetime` of another zone
     // in it.
-    let mut links = berlin_links();
-    links.push(call(
+    let mut methods = berlin_methods();
+    methods.push(call(
         "Expr.shift",
         json!({ "fill_value": datetime_in("UTC") }),
     ));
-    let walk = walked(&selecting(datetimes_then_all(links)));
+    let walk = walked(&selecting(datetimes_then_all(methods)));
     refused_for_the_zones(&walk, "shift", &["Europe/Berlin", "UTC"]);
 }
 
@@ -280,20 +280,20 @@ fn the_values_of_a_chained_condition_are_datetimes_in_one_zone_with_or_without_a
     // of an expression that has another zone than the values before it is refused, with an
     // `otherwise` after it or not.
     let berlin = || {
-        let mut links = in_utc();
-        links.push(in_zone("Expr.dt.convert_time_zone", Some("Europe/Berlin")));
-        datetimes_then_all(links)
+        let mut methods = in_utc();
+        methods.push(in_zone("Expr.dt.convert_time_zone", Some("Europe/Berlin")));
+        datetimes_then_all(methods)
     };
     let utc = || datetimes_then_all(in_utc());
     let predicate = || {
-        crate::support::many(vec![field_then(
+        crate::support::many(vec![col_then(
             "owner",
             vec![call("Expr.is_null", json!({}))],
         )])
     };
     let chained = |values: Vec<Value>, otherwise: Option<Value>| {
         let mut values = values.into_iter();
-        let mut links = vec![call(
+        let mut methods = vec![call(
             "When.then",
             json!({ "statement": values.next().expect("a first value") }),
         )];
@@ -303,20 +303,20 @@ fn the_values_of_a_chained_condition_are_datetimes_in_one_zone_with_or_without_a
             } else {
                 "ChainedThen.when"
             };
-            links.push(call(when, json!({ "predicates": predicate() })));
-            links.push(call("ChainedWhen.then", json!({ "statement": value })));
+            methods.push(call(when, json!({ "predicates": predicate() })));
+            methods.push(call("ChainedWhen.then", json!({ "statement": value })));
         }
         if let Some(value) = otherwise {
-            let id = if links.len() > 1 {
+            let id = if methods.len() > 1 {
                 "ChainedThen.otherwise"
             } else {
                 "Then.otherwise"
             };
-            links.push(call(id, json!({ "statement": value })));
+            methods.push(call(id, json!({ "statement": value })));
         }
-        selecting(chain(
+        selecting(expression_from(
             call("polars.when", json!({ "predicates": predicate() })),
-            links,
+            methods,
         ))
     };
     // The second value, and a later one, and with an `otherwise` that agrees.
@@ -339,8 +339,8 @@ fn the_values_of_a_chained_condition_are_datetimes_in_one_zone_with_or_without_a
     }
 }
 
-fn berlin_links() -> Vec<Value> {
-    let mut links = in_utc();
-    links.push(in_zone("Expr.dt.convert_time_zone", Some("Europe/Berlin")));
-    links
+fn berlin_methods() -> Vec<Value> {
+    let mut methods = in_utc();
+    methods.push(in_zone("Expr.dt.convert_time_zone", Some("Europe/Berlin")));
+    methods
 }

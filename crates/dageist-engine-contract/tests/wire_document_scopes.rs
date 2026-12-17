@@ -146,7 +146,7 @@ fn allow_ordinal_cannot_disagree_with_its_continuation() {
         id: WireStepId::from_model(&StepId::new("same-step").unwrap()),
         ordinal: 2,
         call: WireCall::from_model(&Call::from_parts("select", Vec::new())).unwrap(),
-        links: Vec::new(),
+        methods: Vec::new(),
         unjudged: false,
     };
     assert!(matches!(

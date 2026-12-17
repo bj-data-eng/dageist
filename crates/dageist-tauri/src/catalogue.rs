@@ -892,10 +892,10 @@ mod tests {
         assert_eq!(statement["default"], json!({ "kind": "required" }));
         assert_eq!(statement["kind"], json!({ "kind": "expression" }));
         assert_eq!(entry(&view, "Then.otherwise")["applies"], "condition");
-        // `polars.element()` is a function of the `start` family, with no parameter.
+        // `polars.element()` is a function of the `functions` family, with no parameter.
         let element = entry(&view, "polars.element");
         assert_eq!(element["applies"], "function");
-        assert_eq!(element["family"], "start");
+        assert_eq!(element["family"], "functions");
         assert_eq!(element["parameters"], json!([]));
     }
 
@@ -1046,7 +1046,7 @@ mod tests {
         // carries it.
         assert!(
             parameter(&view, "LazyFrame.join", "how")
-                .get("start")
+                .get("functions")
                 .is_none()
         );
     }
@@ -1076,7 +1076,7 @@ mod tests {
                 "temporal",
                 "structs",
                 "strings",
-                "pieces",
+                "substrings",
                 "search",
                 "window",
                 "grouped",
@@ -1086,7 +1086,7 @@ mod tests {
                 "nulls",
                 "conversion",
                 "names",
-                "start",
+                "functions",
                 "condition"
             ]
         );

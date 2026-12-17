@@ -328,7 +328,7 @@ pub fn method_given(
         return Err("Polars never ends: it pads a text to the length it is given".to_owned());
     }
     Ok(if literal_first {
-        doc::chain(
+        doc::expression_from(
             literal.call(),
             vec![doc::call(
                 param.method(),

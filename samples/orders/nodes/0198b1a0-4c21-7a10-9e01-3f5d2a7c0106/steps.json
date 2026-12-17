@@ -10,10 +10,10 @@
             "table": "products"
           },
           "left_on": {
-            "many": [
+            "list": [
               {
                 "expression": {
-                  "start": {
+                  "root": {
                     "entry": "polars.col",
                     "arguments": {
                       "name": {
@@ -23,16 +23,16 @@
                       }
                     }
                   },
-                  "then": []
+                  "methods": []
                 }
               }
             ]
           },
           "right_on": {
-            "many": [
+            "list": [
               {
                 "expression": {
-                  "start": {
+                  "root": {
                     "entry": "polars.col",
                     "arguments": {
                       "name": {
@@ -42,7 +42,7 @@
                       }
                     }
                   },
-                  "then": []
+                  "methods": []
                 }
               }
             ]
@@ -71,7 +71,7 @@
                 },
                 {
                   "expression": {
-                    "start": {
+                    "root": {
                       "entry": "polars.col",
                       "arguments": {
                         "name": {
@@ -81,13 +81,13 @@
                         }
                       }
                     },
-                    "then": [
+                    "methods": [
                       {
                         "entry": "Expr.mul",
                         "arguments": {
                           "other": {
                             "expression": {
-                              "start": {
+                              "root": {
                                 "entry": "polars.col",
                                 "arguments": {
                                   "name": {
@@ -97,7 +97,7 @@
                                   }
                                 }
                               },
-                              "then": []
+                              "methods": []
                             }
                           }
                         }
@@ -117,10 +117,10 @@
         "entry": "LazyFrame.filter",
         "arguments": {
           "predicates": {
-            "many": [
+            "list": [
               {
                 "expression": {
-                  "start": {
+                  "root": {
                     "entry": "polars.col",
                     "arguments": {
                       "name": {
@@ -130,16 +130,16 @@
                       }
                     }
                   },
-                  "then": [
+                  "methods": [
                     {
                       "entry": "Expr.ge",
                       "arguments": {
                         "other": {
                           "expression": {
-                            "start": {
+                            "root": {
                               "input": "min_quantity"
                             },
-                            "then": []
+                            "methods": []
                           }
                         }
                       }

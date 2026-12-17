@@ -7,8 +7,8 @@ use dageist_engine_contract::{Dtype, DtypeError, Inputs, RefusalSource, TimeUnit
 use serde_json::{Value, json};
 
 use crate::support::{
-    FixtureEngine, RequestContext, call, chain, document, field, field_then, integer_literal,
-    named, schema, step,
+    FixtureEngine, RequestContext, call, col_then, document, expression_from, field,
+    integer_literal, named, schema, step,
 };
 
 const UNKNOWN: &str = "Not/AZone";
@@ -62,7 +62,7 @@ fn refused_by(walk: &Walk) -> Option<&'static str> {
 
 #[test]
 fn a_zone_outside_the_database_is_refused_under_validation_and_kept_under_the_bypass() {
-    let replaced = selecting(field_then(
+    let replaced = selecting(col_then(
         "timestamp",
         vec![call(
             "Expr.dt.replace_time_zone",
@@ -84,11 +84,11 @@ fn a_datetime_made_in_a_zone_outside_the_database_has_that_zone_only_under_the_b
     // Two `Datetime` values in two zones are no operands of a comparison. The walk knows the zone a
     // `Datetime` is made in only where it resolves it, so the clash is found where the bypass keeps
     // the name, and the name is refused where validation does.
-    let compared = selecting(chain(
+    let compared = selecting(expression_from(
         datetime_in(UNKNOWN),
         vec![call(
             "Expr.eq",
-            json!({ "other": chain(datetime_in("UTC"), vec![]) }),
+            json!({ "other": expression_from(datetime_in("UTC"), vec![]) }),
         )],
     ));
     let validated = walked_under(TimeZonePolicy::Validate, &compared);
@@ -101,11 +101,11 @@ fn a_datetime_made_in_a_zone_outside_the_database_has_that_zone_only_under_the_b
 
 #[test]
 fn a_zone_the_database_names_is_read_alike_under_both_policies() {
-    let compared = selecting(chain(
+    let compared = selecting(expression_from(
         datetime_in("Europe/Berlin"),
         vec![call(
             "Expr.eq",
-            json!({ "other": chain(datetime_in("UTC"), vec![]) }),
+            json!({ "other": expression_from(datetime_in("UTC"), vec![]) }),
         )],
     ));
     for policy in [TimeZonePolicy::Validate, TimeZonePolicy::Bypass] {
@@ -124,7 +124,7 @@ fn a_zone_the_database_names_is_read_alike_under_both_policies() {
 
 #[test]
 fn a_dtype_in_a_zone_outside_the_database_is_read_under_the_bypass_only() {
-    let literal = selecting(chain(
+    let literal = selecting(expression_from(
         call(
             "polars.lit",
             json!({

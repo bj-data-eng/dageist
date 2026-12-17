@@ -79,7 +79,9 @@ use dageist_catalog::choices::FILL_STRATEGY;
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Scale, Verdicts};
 use dageist_polars_fuzz::ask::{self, Connected};
 use dageist_polars_fuzz::axes;
-use dageist_polars_fuzz::doc::{boolean, call, chain, choice, column, column_then, integer, many};
+use dageist_polars_fuzz::doc::{
+    boolean, call, choice, column, column_then, expression_from, integer, many,
+};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::lists;
 use dageist_polars_fuzz::literals::{self, Written};
@@ -346,8 +348,8 @@ fn arguments_of(point: &Point) -> Result<Value, String> {
             for key in keys {
                 items.push(match key {
                     Key::Held(form) => {
-                        let (start, links) = given(held_column, *form, select(), "as a key")?;
-                        chain(start, links)
+                        let (root, methods) = given(held_column, *form, select(), "as a key")?;
+                        expression_from(root, methods)
                     }
                     Key::BooleanWithoutDtype => Written::Boolean(true).expression(None),
                     Key::Helper => column("n"),
@@ -398,8 +400,8 @@ fn number(number: i64) -> Value {
 fn expression_of(operand: &Operand) -> Result<Value, String> {
     match operand {
         Operand::Column(held, form) => {
-            let (start, links) = given(held, *form, select(), "as an argument")?;
-            Ok(chain(start, links))
+            let (root, methods) = given(held, *form, select(), "as an argument")?;
+            Ok(expression_from(root, methods))
         }
         Operand::Literal(written, word) => Ok(written.expression(word.as_deref())),
     }

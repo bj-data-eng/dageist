@@ -37,9 +37,9 @@ import {
   Hint,
   Line,
   Lines,
-  Link,
+  Method,
   OfferList,
-  Piece,
+  SyntaxUnit,
   Popover,
   Seam,
   Slot,
@@ -56,20 +56,20 @@ import {
   inputGroup,
   listedGroups,
   methodGroups,
-  startFunctions,
+  rootFunctions,
   valueGroup,
   wrapFunctions,
 } from './engineLists';
 import { OptionRows, freshKey, optionOffers, useOptionToggle } from './Parameters';
-import { FunctionStart, markOpening, markOpeningAfterWrap } from './Starts';
+import { RootFunction, markOpening, markOpeningAfterWrap } from './RootFunction';
 import { useListState, usePositions } from './positions';
-import type { ChainBlocksProps, MethodInsertionProps } from './chainDrawing';
+import type { ExpressionBlocksProps, MethodInsertionProps } from './expressionDrawing';
 import { ConditionBlocks, ValueSlot, useIsWrongAt } from './Values';
 import { matches, offer, titled } from './offers';
 import { useFieldHint } from './origins';
 import type { Catalogue, ConditionWord } from './model/catalogue';
 import {
-  CONDITION_TESTS,
+  CONDITION_PREDICATES,
   argumentRule,
   conditionEntry,
   conditionId,
@@ -78,16 +78,16 @@ import {
   methodNameOf,
   positionOfParameter,
 } from './model/catalogue';
-import { addedCase, casesOf, testsPathOf } from './model/cases';
+import { addedCase, casesOf, predicatesPathOf } from './model/cases';
 import { methodOptionParameters } from './model/controls';
 import type { ExpressionView } from './model/doc';
 import {
-  START_SEGMENT,
+  ROOT_SEGMENT,
   expressionOf,
   fieldNameOf,
-  givenOf,
+  namedArgumentOf,
   itemSegment,
-  linkSegment,
+  methodSegment,
   parameterSegment,
   pathKey,
   shapeOf,
@@ -99,21 +99,21 @@ import { assertNever, findColumn } from './model/frame';
 import { findInput, inputLines } from './model/inputs';
 import type { PreparedOffer } from './model/offers';
 import { chosenOptions } from './model/offers';
-import { insertionPointRequest, startRequest, within } from './model/insertionPoint';
-import type { ChainDtypes } from './model/report';
-import { linkHint } from './model/report';
+import { insertionPointRequest, rootRequest, within } from './model/insertionPoint';
+import type { ExpressionDtypes } from './model/report';
+import { methodHint } from './model/report';
 import {
   fieldArgument,
   inputArgument,
   listArgument,
   literalExpression,
-  literalStart,
+  literalRoot,
 } from './model/requests';
-import { START_TONE, startLayoutOf } from './model/starts';
+import { ROOT_FUNCTION_TONE, rootFunctionLayoutOf } from './model/rootFunctions';
 import { movesOf } from './model/moves';
 import type { MoveOffer } from './model/moves';
 import { holdsValue, wrapPathOf, wrapRequest } from './model/wraps';
-import { OFFERED_INPUTS, actionsOf, chainBodyOf, startWordOf } from './model/words';
+import { OFFERED_INPUTS, actionsOf, expressionBodyOf, rootWordOf } from './model/words';
 
 /** How every drag-and-drop area in the editor is set up. */
 export interface DragSettings {
@@ -219,7 +219,7 @@ function shownArgument(
         look: shape.isString ? 'quoted' : 'plain',
         wrong: false,
       };
-    case 'chain':
+    case 'expression':
       return { label: '…', tone: 'function', look: 'plain', wrong: false };
     default:
       return assertNever(shape);
@@ -261,10 +261,10 @@ function ArgumentSlot({
   const step = useStepAt();
   const { parameter } = rule;
   const parameterPath = under(callPath, parameterSegment(parameter.name));
-  const given = givenOf(call, parameter.name);
+  const given = namedArgumentOf(call, parameter.name);
   const many = parameter.shape.shape === 'many';
   // The expression the argument is: a list of them holds the one the editor draws first.
-  const held = many ? (given?.kind === 'many' ? given.items[0] : undefined) : given;
+  const held = many ? (given?.kind === 'list' ? given.items[0] : undefined) : given;
   const expression = expressionOf(held);
   const argumentPath = many ? under(parameterPath, itemSegment(0)) : parameterPath;
   const shown = shownArgument(expression, given !== undefined, parameter.shown);
@@ -300,7 +300,7 @@ function ArgumentSlot({
   const set = (request: ValueRequest): void => {
     if (given === undefined) {
       void edits.setArgument(parameterPath, many ? listArgument([request]) : request);
-    } else if (many && given.kind === 'many' && given.items.length === 0) {
+    } else if (many && given.kind === 'list' && given.items.length === 0) {
       void edits.insertItem(parameterPath, 0, request);
     } else {
       void edits.setArgument(argumentPath, request);
@@ -351,7 +351,7 @@ function ArgumentSlot({
   );
 }
 
-interface MethodLinkProps {
+interface MethodBlockProps {
   /** The way to the call of the method in the step. */
   readonly path: Path;
   /** Where the method is among the methods of its expression. */
@@ -361,10 +361,10 @@ interface MethodLinkProps {
    * The dtypes after what the expression begins with and after each of its methods, when the engine
    * has reported them.
    */
-  readonly dtypes: ChainDtypes | undefined;
+  readonly dtypes: ExpressionDtypes | undefined;
   readonly frame: Frame;
   /** Opens the list of methods to put one after this one. */
-  readonly onAddAfter: (piece: HTMLElement) => void;
+  readonly onAddAfter: (syntaxUnit: HTMLElement) => void;
   /** The group the method may be dragged within. */
   readonly group: string;
   /**
@@ -374,7 +374,7 @@ interface MethodLinkProps {
 }
 
 /** Draws one method of an expression as a word behind its caret. */
-function MethodLink({
+function MethodBlock({
   path,
   index,
   call,
@@ -383,7 +383,7 @@ function MethodLink({
   onAddAfter,
   group,
   moves,
-}: MethodLinkProps): React.JSX.Element {
+}: MethodBlockProps): React.JSX.Element {
   const catalogue = useCatalogue();
   const edits = useStepEdits();
   const wrongAt = useIsWrongAt();
@@ -392,7 +392,7 @@ function MethodLink({
   const rule = argumentRule(entry);
   // What the catalogue calls the method; a method it lacks keeps its Polars name.
   const shown = entry?.name ?? methodNameOf(call.entry) ?? call.entry;
-  const dtypeHint = linkHint(dtypes, index);
+  const dtypeHint = methodHint(dtypes, index);
   // Where the method stands, as the engine reported it: what may follow what comes before it.
   const insertionPoint = dtypes?.insertionPoints[index] ?? null;
   const wrong = wrongAt(path);
@@ -422,7 +422,7 @@ function MethodLink({
       // The method's word stays where it is while the methods around it change indices, so focus
       // is put on the word now at the index the method moved to once the edit is made, and
       // stays where it is when the edit was refused or did not go through.
-      void edits.moveLink(path, move.to).then((sent) => {
+      void edits.moveMethod(path, move.to).then((sent) => {
         if (sent.status !== 'edited') return;
         requestAnimationFrame(() => {
           PART_BUTTONS.get(`${group}:${String(move.to)}`)?.focus();
@@ -437,15 +437,15 @@ function MethodLink({
     else PART_BUTTONS.set(key, element);
   };
   const swap = (picked: PreparedOffer): void => {
-    void edits.swapLink(path, picked.id, insertionPointRequestOf(insertionPoint));
+    void edits.swapMethod(path, picked.id, insertionPointRequestOf(insertionPoint));
   };
   const parameters = methodOptionParameters(entry);
   const given = new Set(call.arguments.map((held) => held.parameter));
   const actions = actionsOf('method');
   return (
-    <Link ref={ref}>
+    <Method ref={ref}>
       <Seam />
-      <Piece
+      <SyntaxUnit
         dragged={isDragSource}
         moves={moveActions}
         remove={
@@ -453,7 +453,7 @@ function MethodLink({
             ? {
                 label: `Remove ${shown}`,
                 onPress: () => {
-                  void edits.removeLink(path);
+                  void edits.removeMethod(path);
                 },
               }
             : null
@@ -531,8 +531,8 @@ function MethodLink({
         {entry === null && (
           <span className="font-sans text-xs text-wrong">{`not in the catalogue as ${methodId(shown)}`}</span>
         )}
-      </Piece>
-    </Link>
+      </SyntaxUnit>
+    </Method>
   );
 }
 
@@ -559,7 +559,7 @@ export function MethodInsertion({
   const fresh = useContext(FreshContext);
   const edits = useStepEdits();
   const step = useStepAt();
-  const dtypes = usePreparedStep()?.chains.get(pathKey(path));
+  const dtypes = usePreparedStep()?.expressionDtypes.get(pathKey(path));
   // What may stand where a method would be added, as the engine says of the position it reported.
   const insertionPoint = dtypes?.insertionPoints[at] ?? null;
   const inserting = useOffers(
@@ -583,8 +583,8 @@ export function MethodInsertion({
                   insertionPoint !== null,
                   typed,
                   (_name, picked) => {
-                    fresh.mark(freshKey(step.id, under(path, linkSegment(at))));
-                    void edits.insertLink(
+                    fresh.mark(freshKey(step.id, under(path, methodSegment(at))));
+                    void edits.insertMethod(
                       path,
                       at,
                       picked.id,
@@ -595,7 +595,7 @@ export function MethodInsertion({
               wraps: () =>
                 wrapFunctions(catalogue, wrapping, insertionPoint !== null, typed, (id) => {
                   markOpeningAfterWrap(fresh, step.id, path, catalogue.entries.get(id) ?? null);
-                  void edits.wrapChain(wrapPathOf(path, at), id);
+                  void edits.wrapExpression(wrapPathOf(path, at), id);
                 }),
             },
           )
@@ -625,12 +625,12 @@ function wordOfCondition(
  * Draws `expression` as what it begins with and its methods. The parts sit directly in their row,
  * so a long expression breaks before a caret and never drops to a new line as a whole.
  */
-export function ChainBlocks({
+export function ExpressionBlocks({
   expression,
   path,
   frame,
   onRemove,
-}: ChainBlocksProps): React.JSX.Element {
+}: ExpressionBlocksProps): React.JSX.Element {
   const settings = useContext(DragSettingsContext);
   const partSettings = useMemo(() => pointerOnly(settings), [settings]);
   const catalogue = useCatalogue();
@@ -642,7 +642,7 @@ export function ChainBlocks({
   const step = useStepAt();
   const wrongAt = useIsWrongAt();
   const positions = usePositions();
-  const dtypes = prepared?.chains.get(pathKey(path));
+  const dtypes = prepared?.expressionDtypes.get(pathKey(path));
   const [insertion, setInsertion] = useState<Insertion | null>(null);
   // An expression made by carrying a column on opens its list of methods as soon as it is shown.
   const [opensMethods, setOpensMethods] = useState(
@@ -652,54 +652,54 @@ export function ChainBlocks({
     setInsertion(null);
     setOpensMethods(false);
   }, []);
-  const { start, links } = expression;
-  const chainBody = chainBodyOf(expression);
-  const when = chainBody.body === 'when' ? chainBody.layout : null;
+  const { root, methods: allMethods } = expression;
+  const expressionBody = expressionBodyOf(expression);
+  const when = expressionBody.body === 'when' ? expressionBody.layout : null;
   // The methods of the condition (its `then`, further `when`/`then` pairs and `otherwise`) come
   // first, and the other methods after them.
   const before = when?.before ?? 0;
-  const methods = links.slice(before);
-  const startPath = under(path, START_SEGMENT);
-  const startsWrong = wrongAt(startPath);
-  const startCall = start.kind === 'call' ? start.call : null;
-  const name = startCall === null ? null : fieldNameOf(startCall);
-  const startName = name ?? (start.kind === 'input' ? start.name : '');
-  const unset = start.kind === 'hole';
-  const startInput = start.kind === 'input' ? findInput(node, start.name) : null;
+  const methods = allMethods.slice(before);
+  const rootPath = under(path, ROOT_SEGMENT);
+  const rootWrong = wrongAt(rootPath);
+  const rootCall = root.kind === 'call' ? root.call : null;
+  const name = rootCall === null ? null : fieldNameOf(rootCall);
+  const rootName = name ?? (root.kind === 'input' ? root.name : '');
+  const unset = root.kind === 'hole';
+  const rootInput = root.kind === 'input' ? findInput(node, root.name) : null;
   const column = name === null ? null : findColumn(frame, name);
   // The word the expression begins with, which that first list of methods opens against.
-  const [startWord, setStartWord] = useState<HTMLElement | null>(null);
+  const [rootWord, setRootWord] = useState<HTMLElement | null>(null);
   const adding: Insertion | null =
     insertion ??
-    (opensMethods && startWord !== null ? { at: links.length, anchor: startWord } : null);
+    (opensMethods && rootWord !== null ? { at: methods.length, anchor: rootWord } : null);
   // What the expression may begin with: the functions, the connected inputs and the columns the
   // engine allows.
-  const startList = useListState();
-  const startKnown = positions.length > 0;
+  const rootList = useListState();
+  const rootKnown = positions.length > 0;
   // A function the expression begins with has options, which are set from the word it is named by.
-  const startEntry = startCall === null ? null : (catalogue.entries.get(startCall.entry) ?? null);
-  const startLayout = startLayoutOf(startEntry);
-  const toggleStartOption = useOptionToggle(startPath);
-  const startOptionsAsked = useOptions(
-    startList.open && chainBody.body === 'function' && startEntry !== null && startCall !== null
-      ? { entry: startEntry.id, chosen: chosenOptions(startEntry, startCall.arguments) }
+  const rootEntry = rootCall === null ? null : (catalogue.entries.get(rootCall.entry) ?? null);
+  const rootFunctionLayout = rootFunctionLayoutOf(rootEntry);
+  const toggleRootOption = useOptionToggle(rootPath);
+  const rootOptionsAsked = useOptions(
+    rootList.open && expressionBody.body === 'function' && rootEntry !== null && rootCall !== null
+      ? { entry: rootEntry.id, chosen: chosenOptions(rootEntry, rootCall.arguments) }
       : null,
   );
-  const startOffers = useOffers(startList.open && startKnown ? startRequest(positions) : null);
-  const startFits = useCandidateFits(
-    startKnown ? { start: positions, argument: null } : null,
-    startList.open,
+  const rootOffers = useOffers(rootList.open && rootKnown ? rootRequest(positions) : null);
+  const rootFits = useCandidateFits(
+    rootKnown ? { start: positions, argument: null } : null,
+    rootList.open,
     frame,
     node,
   );
   // What is typed into the list of a literal the expression begins with is parsed as the literal
   // it is retyped as.
-  const startReadings = useReadTyped(
-    startList.open && chainBody.body === 'typed'
+  const rootReadings = useReadTyped(
+    rootList.open && expressionBody.body === 'typed'
       ? {
-          text: startList.typed,
+          text: rootList.typed,
           typed: { kind: 'expression' },
-          slot: startKnown ? { start: positions, argument: null } : null,
+          slot: rootKnown ? { start: positions, argument: null } : null,
         }
       : null,
   );
@@ -710,51 +710,51 @@ export function ChainBlocks({
     };
   };
   // An expression is taken away by the word it begins with, and a method is added after it.
-  const chainActions = actionsOf('chainStart');
-  const removeChain = chainActions.remove
+  const expressionActions = actionsOf('root');
+  const removeExpression = expressionActions.remove
     ? { label: 'Remove the expression', onPress: onRemove }
     : null;
   const addAfter = (
     label: string,
     at: number,
   ): { label: string; onPress: (anchor: HTMLElement) => void } | null =>
-    chainActions.add ? { label, onPress: addAt(at) } : null;
-  const startOffer = (typed: string): OfferGroup[] => {
+    expressionActions.add ? { label, onPress: addAt(at) } : null;
+  const rootOffer = (typed: string): OfferGroup[] => {
     const rows = {
       frame,
       node,
       typed,
-      fits: startFits,
-      readings: startReadings,
+      fits: rootFits,
+      readings: rootReadings,
       inputs: OFFERED_INPUTS,
       onLiteral: (picked: LiteralView) => {
-        void edits.setStart(path, literalStart(picked));
+        void edits.setRoot(path, literalRoot(picked));
       },
       onInput: (picked: string) => {
-        void edits.setStart(path, { kind: 'input', name: picked });
+        void edits.setRoot(path, { kind: 'input', name: picked });
       },
       onField: (picked: string) => {
-        void edits.setStart(path, { kind: 'field', name: picked });
+        void edits.setRoot(path, { kind: 'column', name: picked });
       },
     };
-    return listedGroups(startWordOf(chainBody, startLayout.options.length > 0), {
+    return listedGroups(rootWordOf(expressionBody, rootFunctionLayout.options.length > 0), {
       options: () =>
-        startCall === null
+        rootCall === null
           ? []
           : [
               optionOffers(
-                startLayout.options,
-                new Set(startCall.arguments.map((held) => held.parameter)),
+                rootFunctionLayout.options,
+                new Set(rootCall.arguments.map((held) => held.parameter)),
                 typed,
-                toggleStartOption,
-                startOptionsAsked,
+                toggleRootOption,
+                rootOptionsAsked,
               ),
             ],
       values: () => [valueGroup(rows)],
       functions: () =>
-        startFunctions(catalogue, startOffers, startKnown, typed, (id) => {
+        rootFunctions(catalogue, rootOffers, rootKnown, typed, (id) => {
           markOpening(fresh, step.id, path, catalogue.entries.get(id) ?? null);
-          void edits.startWith(path, id);
+          void edits.setRootFunction(path, id);
         }),
       inputs: () => [inputGroup(rows)],
       fields: () => [fieldGroup(rows)],
@@ -762,7 +762,7 @@ export function ChainBlocks({
   };
 
   // Each expression sorts its own methods, so a method cannot leave its expression.
-  const group = `chain:${step.id}:${pathKey(path)}`;
+  const group = `expression:${step.id}:${pathKey(path)}`;
   const names = methodNames(catalogue, methods);
   const methodsDrawn = (
     <DragDropProvider
@@ -771,16 +771,16 @@ export function ChainBlocks({
         const dragged = event.operation.source;
         if (event.canceled || !isSortable(dragged)) return;
         if (dragged.index !== dragged.initialIndex) {
-          void edits.moveLink(under(path, linkSegment(dragged.initialIndex)), dragged.index);
+          void edits.moveMethod(under(path, methodSegment(dragged.initialIndex)), dragged.index);
         }
       }}
     >
       {methods.map((call, at) => {
         const index = before + at;
         return (
-          <MethodLink
+          <MethodBlock
             key={index}
-            path={under(path, linkSegment(index))}
+            path={under(path, methodSegment(index))}
             index={index}
             call={call}
             dtypes={dtypes}
@@ -795,12 +795,14 @@ export function ChainBlocks({
   );
   // What a condition holds stands in a position inside the expression: its predicates in one, its
   // values in another.
-  const given = (link: number, label: string): React.JSX.Element => {
-    const call = links[link];
-    const valuePath = under(path, linkSegment(link), parameterSegment('statement'));
+  const given = (method: number, label: string): React.JSX.Element => {
+    const call = methods[method];
+    const valuePath = under(path, methodSegment(method), parameterSegment('statement'));
     return (
       <ValueSlot
-        expression={expressionOf(call === undefined ? undefined : givenOf(call, 'statement'))}
+        expression={expressionOf(
+          call === undefined ? undefined : namedArgumentOf(call, 'statement'),
+        )}
         path={valuePath}
         frame={frame}
         label={label}
@@ -819,9 +821,9 @@ export function ChainBlocks({
     );
   };
   // The word `element` comes from the catalogue; one it lacks keeps its Polars name and says so.
-  const elementStart = elementEntry(catalogue);
-  const elementWord = elementStart?.name ?? 'element';
-  const elementHint = elementStart?.hint ?? 'not in the catalogue';
+  const elementRoot = elementEntry(catalogue);
+  const elementWord = elementRoot?.name ?? 'element';
+  const elementHint = elementRoot?.hint ?? 'not in the catalogue';
   const [whenWord, thenWord, otherwiseWord] = [
     wordOfCondition(catalogue, 'when'),
     wordOfCondition(catalogue, 'then'),
@@ -830,15 +832,15 @@ export function ChainBlocks({
   const lacking = (['when', 'then', 'otherwise'] as const)
     .filter((which) => conditionEntry(catalogue, which) === null)
     .map((which) => conditionId(which));
-  const startSlot = (
+  const rootSlot = (
     label: string,
     tone: Tone,
     look: Look,
     lines: string[],
     describedAs: string,
   ): React.JSX.Element => (
-    <Piece
-      remove={removeChain}
+    <SyntaxUnit
+      remove={removeExpression}
       add={addAfter(
         unset ? 'Add a method after the column' : `Add a method after ${label}`,
         before,
@@ -849,18 +851,18 @@ export function ChainBlocks({
           label={label}
           tone={tone}
           look={look}
-          wrong={startsWrong}
+          wrong={rootWrong}
           names
           openNow={fresh.id === freshKey(step.id, path)}
-          buttonRef={setStartWord}
+          buttonRef={setRootWord}
           describedAs={describedAs}
           placeholder="Search the functions, inputs and columns"
-          offers={startOffer}
-          onOpenChange={startList.onOpenChange}
-          onType={startList.onType}
+          offers={rootOffer}
+          onOpenChange={rootList.onOpenChange}
+          onType={rootList.onType}
         />
       </Hint>
-    </Piece>
+    </SyntaxUnit>
   );
 
   let body: React.JSX.Element;
@@ -871,23 +873,23 @@ export function ChainBlocks({
     body = (
       <Lines>
         {casesOf(when).map((held, caseIndex) => {
-          const whenCall = held.whenLink === null ? when.call : links[held.whenLink];
+          const whenCall = held.whenIndex === null ? when.call : methods[held.whenIndex];
           const entry =
             whenCall === undefined ? null : (catalogue.entries.get(whenCall.entry) ?? null);
           const text = entry?.name ?? whenWord.text;
           const hint = entry?.hint ?? whenWord.hint;
           const first = held.further === null;
           const caseAt = held.further;
-          const testsPath = testsPathOf(path, held);
+          const predicatesPath = predicatesPathOf(path, held);
           // Each when/then is named by its index, counted from 1.
           const pair = `${whenWord.text}/${thenWord.text} ${String(caseIndex + 1)}`;
           return (
-            <Fragment key={held.thenLink}>
+            <Fragment key={held.thenIndex}>
               <Line>
-                <Piece
+                <SyntaxUnit
                   remove={
                     first
-                      ? removeChain
+                      ? removeExpression
                       : caseAt === null
                         ? null
                         : {
@@ -905,7 +907,7 @@ export function ChainBlocks({
                       tone="function"
                       look="plain"
                       names
-                      buttonRef={first ? setStartWord : keepNothing}
+                      buttonRef={first ? setRootWord : keepNothing}
                       describedAs={
                         first
                           ? `Function ${text}, which the expression begins with`
@@ -922,24 +924,24 @@ export function ChainBlocks({
                       ]}
                     />
                   </Hint>
-                </Piece>
+                </SyntaxUnit>
                 <ConditionBlocks
-                  path={testsPath}
+                  path={predicatesPath}
                   argument={
                     first
                       ? when.predicates
                       : whenCall === undefined
                         ? undefined
-                        : givenOf(whenCall, CONDITION_TESTS)
+                        : namedArgumentOf(whenCall, CONDITION_PREDICATES)
                   }
                   frame={frame}
-                  positions={within(positions, positionOfParameter(entry, CONDITION_TESTS))}
+                  positions={within(positions, positionOfParameter(entry, CONDITION_PREDICATES))}
                   tone="function"
                 />
               </Line>
               <Line>
                 <Word title={thenWord.hint}>{thenWord.text}</Word>
-                {given(held.thenLink, `Value of ${pair}, where its condition is true`)}
+                {given(held.thenIndex, `Value of ${pair}, where its condition is true`)}
               </Line>
             </Fragment>
           );
@@ -956,8 +958,8 @@ export function ChainBlocks({
                 `${step.id}:${pathKey(
                   under(
                     path,
-                    linkSegment(added.whenLink),
-                    parameterSegment(CONDITION_TESTS),
+                    methodSegment(added.whenIndex),
+                    parameterSegment(CONDITION_PREDICATES),
                     itemSegment(0),
                   ),
                 )}`,
@@ -978,18 +980,21 @@ export function ChainBlocks({
         {methods.length > 0 && <Line>{methodsDrawn}</Line>}
       </Lines>
     );
-  } else if (chainBody.body === 'element') {
+  } else if (expressionBody.body === 'element') {
     body = (
       <>
-        <Piece remove={removeChain} add={addAfter(`Add a method after ${elementWord}`, 0)}>
+        <SyntaxUnit
+          remove={removeExpression}
+          add={addAfter(`Add a method after ${elementWord}`, 0)}
+        >
           <Hint lines={[`${elementWord} · ${elementHint}`]} code={false}>
             <Slot
               label={elementWord}
               tone="function"
               look="plain"
-              wrong={startsWrong || elementStart === null}
+              wrong={rootWrong || elementRoot === null}
               names
-              buttonRef={setStartWord}
+              buttonRef={setRootWord}
               describedAs={`Function ${elementWord}, which the expression begins with`}
               placeholder="Search the functions"
               offers={(typed) => [
@@ -1002,40 +1007,38 @@ export function ChainBlocks({
               ]}
             />
           </Hint>
-        </Piece>
+        </SyntaxUnit>
         {methodsDrawn}
       </>
     );
-  } else if (chainBody.body === 'function' && startCall !== null) {
+  } else if (expressionBody.body === 'function' && rootCall !== null) {
     // A function the editor has no word of its own for is drawn as its name, with what it was given.
     body = (
-      <FunctionStart
-        entry={startEntry}
-        call={startCall}
-        callPath={startPath}
+      <RootFunction
+        entry={rootEntry}
+        call={rootCall}
+        callPath={rootPath}
         frame={frame}
-        name={startSlot(
-          startEntry?.name ?? startCall.entry,
-          START_TONE,
+        name={rootSlot(
+          rootEntry?.name ?? rootCall.entry,
+          ROOT_FUNCTION_TONE,
           'plain',
-          [
-            `${startEntry?.name ?? startCall.entry} · ${startEntry?.hint ?? 'not in the catalogue'}`,
-          ],
-          `Function ${startEntry?.name ?? startCall.entry}, which the expression begins with`,
+          [`${rootEntry?.name ?? rootCall.entry} · ${rootEntry?.hint ?? 'not in the catalogue'}`],
+          `Function ${rootEntry?.name ?? rootCall.entry}, which the expression begins with`,
         )}
         methods={methods.length > 0 ? methodsDrawn : null}
       />
     );
-  } else if (chainBody.body === 'typed') {
+  } else if (expressionBody.body === 'typed') {
     // A literal is drawn as the word it is shown by, with its methods after it.
     body = (
       <>
-        {startSlot(
-          chainBody.shown,
+        {rootSlot(
+          expressionBody.shown,
           'value',
-          chainBody.isString ? 'quoted' : 'plain',
+          expressionBody.isString ? 'quoted' : 'plain',
           [],
-          `Literal ${chainBody.shown}, which the expression begins with`,
+          `Literal ${expressionBody.shown}, which the expression begins with`,
         )}
         {methodsDrawn}
       </>
@@ -1043,14 +1046,14 @@ export function ChainBlocks({
   } else {
     body = (
       <>
-        {startSlot(
-          unset ? 'column' : startName,
-          unset ? 'value' : start.kind === 'input' ? 'input' : 'column',
+        {rootSlot(
+          unset ? 'column' : rootName,
+          unset ? 'value' : root.kind === 'input' ? 'input' : 'column',
           unset ? 'none' : 'plain',
-          startInput === null ? fieldHint(column) : inputLines(startInput),
+          rootInput === null ? fieldHint(column) : inputLines(rootInput),
           unset
             ? 'The column, input or function the expression begins with, not set'
-            : `${start.kind === 'input' ? 'Input' : 'Column'} ${startName}, which the expression begins with`,
+            : `${root.kind === 'input' ? 'Input' : 'Column'} ${rootName}, which the expression begins with`,
         )}
         {methodsDrawn}
       </>
@@ -1069,6 +1072,6 @@ export function ChainBlocks({
 
 /** Returns the argument of a call as an expression, which the `when` layout draws, or `null`. */
 export function argumentExpression(call: CallView, parameter: string): ExpressionView | null {
-  const held: ArgumentView | undefined = givenOf(call, parameter);
+  const held: ArgumentView | undefined = namedArgumentOf(call, parameter);
   return expressionOf(held);
 }

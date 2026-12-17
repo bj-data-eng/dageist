@@ -338,9 +338,16 @@ fn a_fill_character_is_one_character_as_python_takes_it() {
 #[test]
 fn a_split_gives_a_list_of_strings_and_keeps_the_separator_only_when_asked() {
     let words = df!("t" => [Some("foo bar"), Some("foo_bar"), Some("foo_bar_baz"), None]).unwrap();
-    let split = |arguments: &Arguments| pieces(&words, arguments);
+    let split = |arguments: &Arguments| substrings(&words, arguments);
     let by = || given("by", expression_arg(lit("_")));
-    let list = |pieces: &[&str]| Some(pieces.iter().map(|piece| (*piece).to_owned()).collect());
+    let list = |substrings: &[&str]| {
+        Some(
+            substrings
+                .iter()
+                .map(|substring| (*substring).to_owned())
+                .collect(),
+        )
+    };
     assert_eq!(
         split(&by()),
         [
@@ -366,7 +373,7 @@ fn a_split_gives_a_list_of_strings_and_keeps_the_separator_only_when_asked() {
 }
 
 /// The substrings `Expr.str.split` makes of each row of `words`, a null row as `None`.
-fn pieces(words: &DataFrame, arguments: &Arguments) -> Vec<Option<Vec<String>>> {
+fn substrings(words: &DataFrame, arguments: &Arguments) -> Vec<Option<Vec<String>>> {
     let expr = method("Expr.str.split", col("t"), arguments).expect("the method builds");
     let out = run(words.clone().lazy().select([expr.alias("out")]));
     let lists = out
@@ -381,7 +388,7 @@ fn pieces(words: &DataFrame, arguments: &Arguments) -> Vec<Option<Vec<String>>> 
                 row.str()
                     .expect("text")
                     .iter()
-                    .map(|piece| piece.expect("a piece").to_owned())
+                    .map(|substring| substring.expect("a piece").to_owned())
                     .collect()
             })
         })
@@ -394,9 +401,16 @@ fn a_split_by_a_pattern_splits_where_the_pattern_matches_as_the_documentation_sh
     // before it where it is asked to.
     let words = df!("t" => [Some("foo1bar"), Some("foo99bar"), Some("foo1bar2baz"), None]).unwrap();
     let by = || given("by", expression_arg(lit(r"\d+"))).with("literal", boolean(false));
-    let list = |pieces: &[&str]| Some(pieces.iter().map(|piece| (*piece).to_owned()).collect());
+    let list = |substrings: &[&str]| {
+        Some(
+            substrings
+                .iter()
+                .map(|substring| (*substring).to_owned())
+                .collect(),
+        )
+    };
     assert_eq!(
-        pieces(&words, &by()),
+        substrings(&words, &by()),
         [
             list(&["foo", "bar"]),
             list(&["foo", "bar"]),
@@ -405,7 +419,7 @@ fn a_split_by_a_pattern_splits_where_the_pattern_matches_as_the_documentation_sh
         ]
     );
     assert_eq!(
-        pieces(&words, &by().with("inclusive", boolean(true))),
+        substrings(&words, &by().with("inclusive", boolean(true))),
         [
             list(&["foo1", "bar"]),
             list(&["foo99", "bar"]),
@@ -426,18 +440,25 @@ fn a_split_treats_its_separator_as_a_literal_string_when_literal_and_ignores_str
     // character as a pattern and only a dot as a literal string.
     let words = df!("t" => ["a.b"]).unwrap();
     let by = || given("by", expression_arg(lit(".")));
-    let list = |pieces: &[&str]| Some(pieces.iter().map(|piece| (*piece).to_owned()).collect());
+    let list = |substrings: &[&str]| {
+        Some(
+            substrings
+                .iter()
+                .map(|substring| (*substring).to_owned())
+                .collect(),
+        )
+    };
     assert_eq!(
-        pieces(&words, &by().with("literal", boolean(true))),
+        substrings(&words, &by().with("literal", boolean(true))),
         [list(&["a", "b"])]
     );
     assert_eq!(
-        pieces(&words, &by().with("literal", boolean(false))),
+        substrings(&words, &by().with("literal", boolean(false))),
         [list(&["", "", "", ""])]
     );
     // `strict` is for a pattern, so beside a literal split it changes nothing, as in Python.
     assert_eq!(
-        pieces(&words, &by().with("strict", boolean(false))),
+        substrings(&words, &by().with("strict", boolean(false))),
         [list(&["a", "b"])]
     );
 }
@@ -458,7 +479,7 @@ fn a_split_by_a_pattern_that_is_not_one_is_refused_when_strict_and_gives_null_wh
             .to_string()
             .contains("regex"),
     );
-    assert_eq!(pieces(&words, &broken(false)), [None]);
+    assert_eq!(substrings(&words, &broken(false)), [None]);
 }
 
 #[test]
@@ -867,7 +888,7 @@ fn a_group_is_extracted_by_its_number_and_every_match_by_the_pattern() {
                         row.str()
                             .expect("text")
                             .iter()
-                            .map(|piece| piece.expect("a match").to_owned())
+                            .map(|substring| substring.expect("a match").to_owned())
                             .collect::<Vec<_>>()
                     })
                 })

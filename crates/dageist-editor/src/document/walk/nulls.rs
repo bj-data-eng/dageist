@@ -5,40 +5,40 @@ use super::counts::{is_counting, is_one_value, operands, wholly_single};
 use super::integers::{holds_a_replacement_of_columns, is_a_negative_integer};
 use crate::document::model::{admitted_entry, checked_call, checked_expression};
 use dageist_catalog::Comparison;
-use dageist_engine_contract::{Call, Dtype, Expression, Schema, Start, Value};
+use dageist_engine_contract::{Call, Dtype, Expression, Root, Schema, Value};
 
-/// Whether `link` is a comparison, which with a null literal gives a null. `is_between` is two: the
+/// Whether `method` is a comparison, which with a null literal gives a null. `is_between` is two: the
 /// value compared with each of its bounds, so a bound that is a null literal with no dtype is a
 /// comparison with one. A null bound of a dtype is one Polars folds for some dtypes of what it
 /// bounds and not for others, which the document does not decide, so it is left to a limit.
 /// `eq_missing` and `ne_missing` are not comparisons: they take a null as a value.
-fn is_a_comparison(link: &Call) -> bool {
-    is_a_comparison_of_its_receiver(link)
-        || (link.entry_id() == "Expr.is_between"
-            && operands(link).into_iter().any(is_an_untyped_null))
+fn is_a_comparison(method: &Call) -> bool {
+    is_a_comparison_of_its_receiver(method)
+        || (method.entry_id() == "Expr.is_between"
+            && operands(method).into_iter().any(is_an_untyped_null))
 }
 
 /// Whether an expression is a null literal and no more, which is given no dtype.
 pub(super) fn is_an_untyped_null(expression: &Expression) -> bool {
     is_a_null(expression)
-        && matches!(expression.start(), Start::Call(start) if start.argument("dtype").is_none())
+        && matches!(expression.root(), Root::Call(root) if root.argument("dtype").is_none())
 }
 
-/// Whether `link` compares what it follows with what it is given, so that a null literal it
+/// Whether `method` compares what it follows with what it is given, so that a null literal it
 /// follows, and not only one it is given, gives a null: the six comparisons do, and `is_between`,
 /// which compares each of its bounds with what it follows, does not.
-fn is_a_comparison_of_its_receiver(link: &Call) -> bool {
-    Comparison::of_entry(link.entry_id()).is_some()
+fn is_a_comparison_of_its_receiver(method: &Call) -> bool {
+    Comparison::of_entry(method.entry_id()).is_some()
 }
 
-/// Whether `link` is the expression it follows, as `and_` and `or_` are where they are given no
+/// Whether `method` is the expression it follows, as `and_` and `or_` are where they are given no
 /// operand: Polars does not make a node of the call, so what comes after it meets what comes
 /// before it.
-fn is_the_expression_it_follows(link: &Call) -> bool {
-    matches!(link.entry_id(), "Expr.and_" | "Expr.or_")
-        && match link.argument("others") {
+fn is_the_expression_it_follows(method: &Call) -> bool {
+    matches!(method.entry_id(), "Expr.and_" | "Expr.or_")
+        && match method.argument("others") {
             None => true,
-            Some(Value::Many(items)) => items.is_empty(),
+            Some(Value::List(items)) => items.is_empty(),
             Some(_) => false,
         }
 }
@@ -46,12 +46,12 @@ fn is_the_expression_it_follows(link: &Call) -> bool {
 /// Whether the calls of `expression` before the method `at` leave its first call as it was, for
 /// Polars does not make a node of a call that is the expression it follows, and simplifies a not of
 /// a not away: the method `at` is then the first it meets after the first call.
-pub(super) fn follows_the_start(expression: &Expression, at: usize) -> bool {
+pub(super) fn follows_the_root(expression: &Expression, at: usize) -> bool {
     let mut nots = 0_usize;
-    for link in &expression.links()[..at] {
-        if link.entry_id() == "Expr.not_" {
+    for method in &expression.methods()[..at] {
+        if method.entry_id() == "Expr.not_" {
             nots += 1;
-        } else if !is_the_expression_it_follows(link) {
+        } else if !is_the_expression_it_follows(method) {
             return false;
         }
     }
@@ -60,33 +60,33 @@ pub(super) fn follows_the_start(expression: &Expression, at: usize) -> bool {
 
 /// The calls of an expression: its first call, then its methods.
 fn calls_of(expression: &Expression) -> impl Iterator<Item = &Call> {
-    std::iter::once(expression.start())
-        .filter_map(|start| match start {
-            Start::Call(call) => Some(call),
-            Start::Input(_) | Start::Hole => None,
+    std::iter::once(expression.root())
+        .filter_map(|root| match root {
+            Root::Call(call) => Some(call),
+            Root::Input(_) | Root::Hole => None,
         })
-        .chain(expression.links())
+        .chain(expression.methods())
 }
 
 /// Whether an expression holds, at any depth, a comparison with a null literal:
 /// one given it, or one that follows it at the first call. Polars folds it into a
 /// null.
 fn folds_a_null(expression: &Expression) -> bool {
-    let from_a_null = starts_from_a_null(expression);
-    expression.links().iter().enumerate().any(|(at, link)| {
-        (is_a_comparison_of_its_receiver(link) && from_a_null && follows_the_start(expression, at))
-            || (is_a_comparison(link) && operands(link).into_iter().any(is_a_null))
+    let from_a_null = root_is_a_null(expression);
+    expression.methods().iter().enumerate().any(|(at, method)| {
+        (is_a_comparison_of_its_receiver(method) && from_a_null && follows_the_root(expression, at))
+            || (is_a_comparison(method) && operands(method).into_iter().any(is_a_null))
     }) || calls_of(expression).any(|call| operands(call).into_iter().any(folds_a_null))
 }
 
 /// Whether a null fold is in the first `upto` calls of an expression, or in what
 /// they are given.
 fn folds_a_null_before(expression: &Expression, upto: usize) -> bool {
-    let from_a_null = starts_from_a_null(expression);
-    let links = &expression.links()[..upto];
-    links.iter().enumerate().any(|(at, link)| {
-        (is_a_comparison_of_its_receiver(link) && from_a_null && follows_the_start(expression, at))
-            || (is_a_comparison(link) && operands(link).into_iter().any(is_a_null))
+    let from_a_null = root_is_a_null(expression);
+    let methods = &expression.methods()[..upto];
+    methods.iter().enumerate().any(|(at, method)| {
+        (is_a_comparison_of_its_receiver(method) && from_a_null && follows_the_root(expression, at))
+            || (is_a_comparison(method) && operands(method).into_iter().any(is_a_null))
     }) || calls_of(expression)
         .take(upto + 1)
         .any(|call| operands(call).into_iter().any(folds_a_null))
@@ -97,20 +97,20 @@ fn folds_a_null_before(expression: &Expression, upto: usize) -> bool {
 /// folds into one, follows a fold, or begins with a null. What Polars folds
 /// depends on dtypes, so any fold that can reach a comparison counts.
 fn is_reached_by_a_null(expression: &Expression, at: usize) -> bool {
-    is_a_comparison(&expression.links()[at])
-        && (operands(&expression.links()[at])
+    is_a_comparison(&expression.methods()[at])
+        && (operands(&expression.methods()[at])
             .into_iter()
             .any(|operand| is_a_null(operand) || folds_a_null(operand))
-            || (is_a_comparison_of_its_receiver(&expression.links()[at])
-                && starts_from_a_null(expression)
-                && follows_the_start(expression, at))
+            || (is_a_comparison_of_its_receiver(&expression.methods()[at])
+                && root_is_a_null(expression)
+                && follows_the_root(expression, at))
             || folds_a_null_before(expression, at))
 }
 
-/// Whether `link` gives the least or the greatest value a dtype holds, which Polars resolves to a
+/// Whether `method` gives the least or the greatest value a dtype holds, which Polars resolves to a
 /// literal of that dtype at schema resolution: the value it follows is read for its dtype alone.
-fn is_a_bound(link: &Call) -> bool {
-    matches!(link.entry_id(), "Expr.lower_bound" | "Expr.upper_bound")
+fn is_a_bound(method: &Call) -> bool {
+    matches!(method.entry_id(), "Expr.lower_bound" | "Expr.upper_bound")
 }
 
 /// Whether an expression holds an aggregate that Polars evaluates. See
@@ -135,14 +135,17 @@ pub(super) fn holds_what_polars_evaluates(
     // where it stands: `a.is_in(lit(1).implode())` is elementwise, as is a literal gathered again
     // and one that is cast first. It does not fold what another method made of the literal first,
     // as `lit(1).abs().implode()`, which is one.
-    let folded: Vec<&Call> = match expression.start() {
-        Start::Call(start) if start.entry_id() == "polars.lit" => {
+    let folded: Vec<&Call> = match expression.root() {
+        Root::Call(root) if root.entry_id() == "polars.lit" => {
             let leading: Vec<&Call> = expression
-                .links()
+                .methods()
                 .iter()
-                .take_while(|link| matches!(link.entry_id(), "Expr.cast" | "Expr.implode"))
+                .take_while(|method| matches!(method.entry_id(), "Expr.cast" | "Expr.implode"))
                 .collect();
-            if leading.iter().any(|link| link.entry_id() == "Expr.implode") {
+            if leading
+                .iter()
+                .any(|method| method.entry_id() == "Expr.implode")
+            {
                 leading
             } else {
                 Vec::new()
@@ -156,48 +159,48 @@ pub(super) fn holds_what_polars_evaluates(
                 .into_iter()
                 .any(|operand| holds_what_polars_evaluates(operand, is_held))
     };
-    let start = match expression.start() {
-        Start::Call(call) => Some(call),
-        Start::Input(_) | Start::Hole => None,
+    let root = match expression.root() {
+        Root::Call(call) => Some(call),
+        Root::Input(_) | Root::Hole => None,
     };
-    let links = expression.links();
-    let Some(first) = (0..links.len()).find(|at| is_reached_by_a_null(expression, *at)) else {
+    let methods = expression.methods();
+    let Some(first) = (0..methods.len()).find(|at| is_reached_by_a_null(expression, *at)) else {
         // What gives the least or the greatest value of a dtype is a literal at schema resolution,
         // and drops what it follows: it is no aggregate, and no call before it is evaluated.
-        return match links.iter().rposition(is_a_bound) {
-            Some(bound) => links[bound + 1..].iter().any(evaluated),
-            None => start.into_iter().chain(links).any(evaluated),
+        return match methods.iter().rposition(is_a_bound) {
+            Some(bound) => methods[bound + 1..].iter().any(evaluated),
+            None => root.into_iter().chain(methods).any(evaluated),
         };
     };
     // A comparison that is given a null drops what it follows where that is one
     // value or literals alone, as the first fold does, so what a later one drops
     // is not evaluated either: the last of them that does is where the key is
     // judged from.
-    let first = (first..links.len())
+    let first = (first..methods.len())
         .rev()
         .find(|at| {
-            is_a_comparison(&links[*at])
-                && operands(&links[*at]).into_iter().any(is_a_null)
+            is_a_comparison(&methods[*at])
+                && operands(&methods[*at]).into_iter().any(is_a_null)
                 && wholly_single(expression, *at, true)
         })
         .unwrap_or(first);
     // What the first comparison follows is the first call and the methods before it,
     // dropped as a whole where they are one value or literals alone.
     let followed = !wholly_single(expression, first, true)
-        && start.into_iter().chain(&links[..first]).any(evaluated);
+        && root.into_iter().chain(&methods[..first]).any(evaluated);
     // What a comparison that a null reaches is given is dropped where it is one
     // value or literals alone, and what is not reached is evaluated.
-    let after = links[first..].iter().enumerate().any(|(at, link)| {
+    let after = methods[first..].iter().enumerate().any(|(at, method)| {
         if is_reached_by_a_null(expression, first + at) {
             // An interval with a null bound is folded whole, so what its other bound holds is
             // not met, where a comparison evaluates what it is given that is more than one value.
-            link.entry_id() != "Expr.is_between"
-                && operands(link).into_iter().any(|operand| {
-                    !wholly_single(operand, operand.links().len(), true)
+            method.entry_id() != "Expr.is_between"
+                && operands(method).into_iter().any(|operand| {
+                    !wholly_single(operand, operand.methods().len(), true)
                         && holds_what_polars_evaluates(operand, is_held)
                 })
         } else {
-            evaluated(link)
+            evaluated(method)
         }
     });
     followed || after
@@ -206,15 +209,15 @@ pub(super) fn holds_what_polars_evaluates(
 /// Whether an expression reads a column: it begins with one, or a call in it is
 /// given an expression that does.
 pub(super) fn reads_a_column(expression: &Expression) -> bool {
-    let calls = std::iter::once(expression.start())
-        .filter_map(|start| match start {
-            Start::Call(call) => Some(call),
-            Start::Input(_) | Start::Hole => None,
+    let calls = std::iter::once(expression.root())
+        .filter_map(|root| match root {
+            Root::Call(call) => Some(call),
+            Root::Input(_) | Root::Hole => None,
         })
-        .chain(expression.links());
+        .chain(expression.methods());
     matches!(
-        expression.start(),
-        Start::Call(start) if start.entry_id() == "polars.col"
+        expression.root(),
+        Root::Call(root) if root.entry_id() == "polars.col"
     ) || calls
         .into_iter()
         .any(|call| operands(call).into_iter().any(reads_a_column))
@@ -224,14 +227,14 @@ pub(super) fn reads_a_column(expression: &Expression) -> bool {
 /// as it was come after it: calls that are the expression they follow, and nots that undo each
 /// other.
 pub(super) fn is_a_null(expression: &Expression) -> bool {
-    follows_the_start(expression, expression.links().len()) && starts_from_a_null(expression)
+    follows_the_root(expression, expression.methods().len()) && root_is_a_null(expression)
 }
 
 /// Whether a call gives a null where it follows one: it takes one of the values, or all of them in
 /// order.
-pub(super) fn keeps_a_null(link: &Call) -> bool {
+pub(super) fn keeps_a_null(method: &Call) -> bool {
     matches!(
-        link.entry_id(),
+        method.entry_id(),
         "Expr.first"
             | "Expr.last"
             | "Expr.max"
@@ -256,20 +259,20 @@ pub(super) fn keeps_a_null(link: &Call) -> bool {
 /// parts, one of which is a null literal: the value is a null.
 pub(super) fn root_is_a_temporal_with_a_null_part(expression: &Expression) -> bool {
     matches!(
-        expression.start(),
-        Start::Call(start)
-            if matches!(start.entry_id(), "polars.date" | "polars.datetime" | "polars.time")
-                && operands(start).into_iter().any(is_a_null)
+        expression.root(),
+        Root::Call(root)
+            if matches!(root.entry_id(), "polars.date" | "polars.datetime" | "polars.time")
+                && operands(root).into_iter().any(is_a_null)
     )
 }
 
 /// Whether an expression begins with a null literal.
-pub(super) fn starts_from_a_null(expression: &Expression) -> bool {
+pub(super) fn root_is_a_null(expression: &Expression) -> bool {
     matches!(
-        expression.start(),
-        Start::Call(start)
-            if start.entry_id() == "polars.lit"
-                && matches!(start.argument("value"), Some(Value::Boolean(None)))
+        expression.root(),
+        Root::Call(root)
+            if root.entry_id() == "polars.lit"
+                && matches!(root.argument("value"), Some(Value::Boolean(None)))
     )
 }
 
@@ -280,80 +283,81 @@ pub(super) fn starts_from_a_null(expression: &Expression) -> bool {
 /// comparison with what an earlier one decided is left to a limit: what Polars does with it
 /// depends on dtypes that the document does not decide.
 fn holds_a_null_comparison(expression: &Expression) -> bool {
-    let start = match expression.start() {
-        Start::Call(call) => Some(call),
-        Start::Input(_) | Start::Hole => None,
+    let root = match expression.root() {
+        Root::Call(call) => Some(call),
+        Root::Input(_) | Root::Hole => None,
     };
     let mut reads = matches!(
-        start,
-        Some(start) if start.entry_id() == "polars.col"
-    ) || start.is_some_and(|start| operands(start).into_iter().any(reads_a_column));
+        root,
+        Some(root) if root.entry_id() == "polars.col"
+    ) || root.is_some_and(|root| operands(root).into_iter().any(reads_a_column));
     // A comparison with a null that follows one value or literals alone folds into a null and
     // drops what it follows, the calls before it and what they are given, unevaluated: a
     // comparison of a column with a null among them is not one Polars meets.
     let dropped = expression
-        .links()
+        .methods()
         .iter()
         .enumerate()
-        .filter(|(at, link)| {
-            is_a_comparison(link)
-                && (operands(link).into_iter().any(is_a_null)
-                    || (is_a_comparison_of_its_receiver(link)
-                        && starts_from_a_null(expression)
-                        && follows_the_start(expression, *at)))
+        .filter(|(at, method)| {
+            is_a_comparison(method)
+                && (operands(method).into_iter().any(is_a_null)
+                    || (is_a_comparison_of_its_receiver(method)
+                        && root_is_a_null(expression)
+                        && follows_the_root(expression, *at)))
                 && wholly_single(expression, *at, true)
         })
-        .map(|(at, _)| at + usize::from(start.is_some()))
+        .map(|(at, _)| at + usize::from(root.is_some()))
         .max()
         .unwrap_or(0);
-    for (at, link) in expression.links().iter().enumerate() {
+    for (at, method) in expression.methods().iter().enumerate() {
         // What a later fold drops is not met, so the comparisons before the last of them, which
         // are among the calls it drops, are not asked about.
-        if at + usize::from(start.is_some()) < dropped {
-            reads |= operands(link).into_iter().any(reads_a_column);
+        if at + usize::from(root.is_some()) < dropped {
+            reads |= operands(method).into_iter().any(reads_a_column);
             continue;
         }
-        if is_a_comparison(link) {
-            let given = operands(link);
+        if is_a_comparison(method) {
+            let given = operands(method);
             let null_given = given.iter().any(|operand| is_a_null(operand));
             let column_given = given.iter().any(|operand| {
-                reads_a_column(operand) && !wholly_single(operand, operand.links().len(), true)
+                reads_a_column(operand) && !wholly_single(operand, operand.methods().len(), true)
             });
             let column_before = reads && !wholly_single(expression, at, true);
-            let null_start = is_a_comparison_of_its_receiver(link)
-                && follows_the_start(expression, at)
-                && starts_from_a_null(expression);
-            if (null_given && column_before) || (null_start && column_given) {
+            let null_root = is_a_comparison_of_its_receiver(method)
+                && follows_the_root(expression, at)
+                && root_is_a_null(expression);
+            if (null_given && column_before) || (null_root && column_given) {
                 return true;
             }
         }
-        reads |= operands(link).into_iter().any(reads_a_column);
+        reads |= operands(method).into_iter().any(reads_a_column);
     }
     // A comparison with a null is a null whatever it is given, so what it is given that is one
     // value or literals alone is not evaluated either, and a comparison of a column with a null
     // in it is not one Polars meets.
-    let folds = |at: usize, link: &Call| {
-        is_a_comparison(link)
-            && (operands(link).into_iter().any(is_a_null)
-                || (is_a_comparison_of_its_receiver(link)
-                    && starts_from_a_null(expression)
-                    && follows_the_start(expression, at)))
+    let folds = |at: usize, method: &Call| {
+        is_a_comparison(method)
+            && (operands(method).into_iter().any(is_a_null)
+                || (is_a_comparison_of_its_receiver(method)
+                    && root_is_a_null(expression)
+                    && follows_the_root(expression, at)))
     };
-    start
-        .into_iter()
+    root.into_iter()
         .map(|call| (call, false))
         .chain(
             expression
-                .links()
+                .methods()
                 .iter()
                 .enumerate()
-                .map(|(at, link)| (link, folds(at, link))),
+                .map(|(at, method)| (method, folds(at, method))),
         )
         .skip(dropped)
         .any(|(call, folded)| {
             operands(call)
                 .into_iter()
-                .filter(|operand| !(folded && wholly_single(operand, operand.links().len(), true)))
+                .filter(|operand| {
+                    !(folded && wholly_single(operand, operand.methods().len(), true))
+                })
                 .any(holds_a_null_comparison)
         })
 }
@@ -380,7 +384,7 @@ pub(super) fn is_not_elementwise(
     with_nulls_for_null_columns: &Expression,
     comparisons: Comparisons,
 ) -> bool {
-    !wholly_single(key, key.links().len(), true)
+    !wholly_single(key, key.methods().len(), true)
         && !holds_a_comparison_that_polars_may_fold(key)
         && comparisons == Comparisons::AllJudged
         && (holds_an_aggregate(key)
@@ -400,7 +404,7 @@ pub(super) fn with_null_columns_as_literals(
     fn value_of(value: &Value, schema: &Schema, changed: &mut bool) -> Option<Value> {
         Some(match value {
             Value::Expression(inside) => Value::Expression(expression_of(inside, schema, changed)?),
-            Value::Many(items) => Value::Many(
+            Value::List(items) => Value::List(
                 items
                     .iter()
                     .map(|item| value_of(item, schema, changed))
@@ -447,16 +451,16 @@ pub(super) fn with_null_columns_as_literals(
         schema: &Schema,
         changed: &mut bool,
     ) -> Option<Expression> {
-        let start = match expression.start() {
-            Start::Call(call) => Start::Call(call_of(call, schema, changed)?),
+        let root = match expression.root() {
+            Root::Call(call) => Root::Call(call_of(call, schema, changed)?),
             other => other.clone(),
         };
-        let links = expression
-            .links()
+        let methods = expression
+            .methods()
             .iter()
-            .map(|link| call_of(link, schema, changed))
+            .map(|method| call_of(method, schema, changed))
             .collect::<Option<Vec<_>>>()?;
-        checked_expression(start, links).ok()
+        checked_expression(root, methods).ok()
     }
     let mut changed = false;
     let rebuilt = expression_of(expression, schema, &mut changed)?;
@@ -475,20 +479,18 @@ pub(super) fn with_null_columns_as_literals(
 /// is compared.
 fn holds_a_comparison_that_polars_may_fold(expression: &Expression) -> bool {
     calls_of(expression).any(|call| {
-        (call.entry_id() == "Expr.is_between"
-            && operands(call).into_iter().any(|operand| {
-                (is_a_null(operand)
-                    && matches!(operand.start(), Start::Call(start) if start.argument("dtype").is_some()))
-                    || is_a_negative_integer(operand)
-            }))
-            || operands(call)
-                .into_iter()
-                .any(holds_a_comparison_that_polars_may_fold)
+        (call.entry_id() == "Expr.is_between" && operands(call).into_iter().any(|operand| {
+            (is_a_null(operand)
+                && matches!(operand.root(), Root::Call(root) if root.argument("dtype").is_some()))
+                || is_a_negative_integer(operand)
+        })) || operands(call)
+            .into_iter()
+            .any(holds_a_comparison_that_polars_may_fold)
     })
 }
 
-/// Whether `link` is an `eq_missing` or an `ne_missing`, which compare a missing value as a
+/// Whether `method` is an `eq_missing` or an `ne_missing`, which compare a missing value as a
 /// value.
-pub(super) fn is_a_comparison_of_missing_values(link: &Call) -> bool {
-    matches!(link.entry_id(), "Expr.eq_missing" | "Expr.ne_missing")
+pub(super) fn is_a_comparison_of_missing_values(method: &Call) -> bool {
+    matches!(method.entry_id(), "Expr.eq_missing" | "Expr.ne_missing")
 }

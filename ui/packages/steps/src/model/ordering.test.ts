@@ -45,7 +45,7 @@ describe('the edit a drop makes', () => {
 
   it('moves an entry of pairs by the way to its key', () => {
     expect(reorderingOf('entries', MAPPING, 0, 1)).toEqual({
-      kind: 'moveEntry',
+      kind: 'movePair',
       entry: [parameterSegment('mapping'), keySegment(0)],
       to: 1,
     });

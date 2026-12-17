@@ -14,12 +14,12 @@ import type { ArgumentView, CallView } from '@dageist/host';
 
 import type { ExpressionView, Path } from './doc';
 import {
-  START_SEGMENT,
+  ROOT_SEGMENT,
   expressionOf,
-  givenOf,
+  namedArgumentOf,
   itemSegment,
   parameterSegment,
-  startCall,
+  rootCall,
 } from './doc';
 
 /** What a group asks of its lines. */
@@ -66,20 +66,20 @@ export interface ConditionGroup {
  * else: a group with a method after it is drawn as the expression it is.
  */
 export function groupOf(expression: ExpressionView): ConditionGroup | null {
-  const call = startCall(expression.start);
-  if (call === null || expression.links.length > 0) return null;
+  const call = rootCall(expression.root);
+  if (call === null || expression.methods.length > 0) return null;
   const word = groupWordOf(call.entry);
-  return word === null ? null : { word, call, lines: givenOf(call, GROUP_LINES) };
+  return word === null ? null : { word, call, lines: namedArgumentOf(call, GROUP_LINES) };
 }
 
 /** Returns the way from a group to the list of its lines. */
 export function linesPath(group: Path): Path {
-  return [...group, START_SEGMENT, parameterSegment(GROUP_LINES)];
+  return [...group, ROOT_SEGMENT, parameterSegment(GROUP_LINES)];
 }
 
 /** Returns the items of a list of lines, or none where it is not given or is not a list. */
 export function itemsOf(lines: ArgumentView | undefined): readonly ArgumentView[] {
-  return lines?.kind === 'many' ? lines.items : [];
+  return lines?.kind === 'list' ? lines.items : [];
 }
 
 /** How a condition is laid out: the word over its lines, and the list the lines are in. */
@@ -106,7 +106,7 @@ export function conditionLayoutOf(list: ArgumentView | undefined): ConditionLayo
   return {
     word: group.word,
     held: 'group',
-    within: [itemSegment(0), START_SEGMENT, parameterSegment(GROUP_LINES)],
+    within: [itemSegment(0), ROOT_SEGMENT, parameterSegment(GROUP_LINES)],
     lines: group.lines,
   };
 }
@@ -143,7 +143,7 @@ export function groupChange(group: GroupWord, picked: GroupWord): GroupChange {
 }
 
 /** What a line that is added can be. */
-export type LineKind = 'test' | 'any' | 'all' | 'chain';
+export type LineKind = 'comparison' | 'any' | 'all' | 'expression';
 
 /** One thing the list that adds a line offers. */
 export interface LineChoice {
@@ -157,13 +157,13 @@ export interface LineChoice {
  */
 export function lineChoices(): readonly LineChoice[] {
   return [
-    { kind: 'test', label: 'column == value', note: 'a comparison' },
+    { kind: 'comparison', label: 'column == value', note: 'a comparison' },
     ...GROUP_WORDS.map((word): LineChoice => ({
       kind: word,
       label: groupWording(word).text,
       note: `a group of predicates of its own where ${groupWording(word).hint}`,
     })),
-    { kind: 'chain', label: '…', note: 'an expression of its own, ending in a comparison' },
+    { kind: 'expression', label: '…', note: 'an expression of its own, ending in a comparison' },
   ];
 }
 

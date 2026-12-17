@@ -5,8 +5,8 @@
 //! engine-fuzz grids hold the same calls to Polars cell by cell.
 
 use crate::support::{
-    RequestContext, call, chain, document, engine_context, field, field_then, integer_literal,
-    many, schema, step,
+    RequestContext, call, col_then, document, engine_context, expression_from, field,
+    integer_literal, many, schema, step,
 };
 use dageist_catalog::allowed::{Count, Representative, Shape};
 use dageist_editor::allowed::{After, Ending};
@@ -88,7 +88,7 @@ fn select_of(items: Vec<Value>) -> Walk {
 
 /// The walk of a select of the one function `function` given `arguments`.
 fn selecting(function: &str, arguments: Value) -> Walk {
-    select_of(vec![chain(call(function, arguments), vec![])])
+    select_of(vec![expression_from(call(function, arguments), vec![])])
 }
 
 /// The arguments of a function that takes a first expression and more.
@@ -179,14 +179,14 @@ fn the_indices_where_a_condition_holds_are_a_count_of_the_index_dtype() {
 
     let two = selecting(
         "polars.arg_where",
-        json!({ "condition": field_then("f", vec![call("Expr.head", json!({ "n": integer_literal(2) }))]) }),
+        json!({ "condition": col_then("f", vec![call("Expr.head", json!({ "n": integer_literal(2) }))]) }),
     );
     assert_eq!(two.refusal(), None);
     assert_eq!(item(&two, 0).count(), Some(Count::AtMost(2)));
 
     let one = selecting(
         "polars.arg_where",
-        json!({ "condition": field_then("f", vec![call("Expr.any", json!({}))]) }),
+        json!({ "condition": col_then("f", vec![call("Expr.any", json!({}))]) }),
     );
     assert_eq!(one.refusal(), None);
     assert_eq!(item(&one, 0).count(), Some(Count::AtMost(1)));
@@ -201,7 +201,7 @@ fn an_index_of_the_rows_is_a_value_for_each_row_whatever_the_keys_are() {
     // A key of a count of the values is not as many as the rows, and the select refuses it.
     let counted = selecting(
         "polars.arg_sort_by",
-        first_and_more(vec![field_then(
+        first_and_more(vec![col_then(
             "a",
             vec![call("Expr.head", json!({ "n": integer_literal(2) }))],
         )]),
@@ -298,8 +298,9 @@ fn a_list_gathered_has_the_supertype_of_its_expressions_as_its_inner_dtype() {
 #[test]
 fn a_list_gathered_of_list_literals_holds_what_they_hold() {
     // Python Polars 2.2.0: `pl.concat_list(pl.lit([1, 2]), pl.lit([3]))` is `List(Int64)`.
-    let typed =
-        |values: Vec<Value>| chain(call("polars.lit", json!({ "value": many(values) })), vec![]);
+    let typed = |values: Vec<Value>| {
+        expression_from(call("polars.lit", json!({ "value": many(values) })), vec![])
+    };
     let walk = selecting(
         "polars.concat_list",
         first_and_more(vec![
@@ -434,14 +435,14 @@ fn a_template_is_read_where_the_call_is_built() {
 
 /// The field `name` of the struct column `s`, which writes that name, then the calls `then`.
 fn field_of(name: &str, then: Vec<Value>) -> Value {
-    let mut links = vec![call(
+    let mut methods = vec![call(
         "Expr.struct.field",
         json!({ "name": { "field": name } }),
     )];
-    links.extend(then);
-    chain(
+    methods.extend(then);
+    expression_from(
         call("polars.col", json!({ "name": { "columns": ["s"] } })),
-        links,
+        methods,
     )
 }
 
@@ -452,7 +453,7 @@ fn the_functions_name_their_column_as_python_does() {
     // gathering of expressions and the order of the rows for the first of them. A select that
     // writes one name twice is refused where a field read writes it, which is where the walk asks.
     let format_of = |template: &str, columns: &[&str]| {
-        chain(
+        expression_from(
             call(
                 "polars.format",
                 json!({
@@ -463,12 +464,13 @@ fn the_functions_name_their_column_as_python_does() {
             vec![],
         )
     };
-    let start = |function: &str, arguments: Value| chain(call(function, arguments), vec![]);
+    let root =
+        |function: &str, arguments: Value| expression_from(call(function, arguments), vec![]);
     // The indices of a condition are a count, which stands beside one value and not beside the
     // rows.
     let sum = || vec![call("Expr.sum", json!({}))];
     let cases: Vec<(&str, Value, &str, Vec<Value>)> = vec![
-        ("len", start("polars.len", json!({})), "len", vec![]),
+        ("len", root("polars.len", json!({})), "len", vec![]),
         ("the first of a text", format_of("{}", &["a"]), "a", vec![]),
         (
             "a text of no expression",
@@ -478,13 +480,13 @@ fn the_functions_name_their_column_as_python_does() {
         ),
         (
             "the condition",
-            start("polars.arg_where", json!({ "condition": field("f") })),
+            root("polars.arg_where", json!({ "condition": field("f") })),
             "f",
             sum(),
         ),
         (
             "the first of a list",
-            start(
+            root(
                 "polars.concat_list",
                 first_and_more(vec![field("a"), field("x")]),
             ),
@@ -493,7 +495,7 @@ fn the_functions_name_their_column_as_python_does() {
         ),
         (
             "the first of an array",
-            start(
+            root(
                 "polars.concat_arr",
                 first_and_more(vec![field("a"), field("a")]),
             ),
@@ -502,7 +504,7 @@ fn the_functions_name_their_column_as_python_does() {
         ),
         (
             "the first of the keys",
-            start(
+            root(
                 "polars.arg_sort_by",
                 first_and_more(vec![field("a"), field("x")]),
             ),
@@ -531,22 +533,22 @@ fn a_window_refuses_the_ranking_of_its_rows_by_one_value_a_method_took_of_one_va
     // call and wherever it is the key; the key `a.sum()` is one value of each group, which it takes.
     let sum = || call("Expr.sum", json!({}));
     let taken = || {
-        field_then(
+        col_then(
             "a",
             vec![sum(), call("Expr.head", json!({ "n": integer_literal(1) }))],
         )
     };
-    let whole_group = || field_then("a", vec![sum()]);
+    let whole_group = || col_then("a", vec![sum()]);
     let windowed = |key: Value, strategy: Option<&str>, then: Vec<Value>| {
         let mut over = json!({ "partition_by": many(vec![field("b")]) });
         if let Some(word) = strategy {
             over["mapping_strategy"] = json!({ "choice": word });
         }
-        let mut links = then;
-        links.push(call("Expr.over", over));
-        select_of(vec![chain(
+        let mut methods = then;
+        methods.push(call("Expr.over", over));
+        select_of(vec![expression_from(
             call("polars.arg_sort_by", first_and_more(vec![key])),
-            links,
+            methods,
         )])
     };
     for strategy in [None, Some("join"), Some("explode")] {
@@ -580,7 +582,7 @@ fn a_window_refuses_the_sort_of_its_rows_by_one_value_a_method_took_of_one_value
     // among the keys that follow; the key `a.first()` is one value and `a.sum()` one value of each
     // group, which the window takes.
     let taken = || {
-        field_then(
+        col_then(
             "a",
             vec![
                 call("Expr.first", json!({})),
@@ -593,12 +595,12 @@ fn a_window_refuses_the_sort_of_its_rows_by_one_value_a_method_took_of_one_value
         if let Some(word) = strategy {
             over["mapping_strategy"] = json!({ "choice": word });
         }
-        select_of(vec![field_then(
+        select_of(vec![col_then(
             "x",
             vec![call("Expr.sort_by", keys), call("Expr.over", over)],
         )])
     };
-    let whole_group = || field_then("a", vec![call("Expr.sum", json!({}))]);
+    let whole_group = || col_then("a", vec![call("Expr.sum", json!({}))]);
     for strategy in [None, Some("join"), Some("explode")] {
         for keys in [
             json!({ "by": many(vec![taken()]) }),

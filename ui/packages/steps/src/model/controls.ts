@@ -9,7 +9,7 @@
 
 import type { ChoiceView, EntryView, KindView, NoneView, ParameterView } from '@dageist/host';
 
-import { CONDITION_TESTS, argumentOf } from './catalogue';
+import { CONDITION_PREDICATES, argumentOf } from './catalogue';
 
 /**
  * What is typed into a literal: an integer or a float of a stated dtype, a string, a duration, a
@@ -167,9 +167,9 @@ const SET_BY_THE_ENTRY: Readonly<Record<string, readonly string[]>> = {
   // A numeric or string literal is typed; a literal of a given dtype is not drawn.
   'polars.lit': ['value'],
   // A condition is its predicates; keyword constraints are not drawn.
-  'polars.when': [CONDITION_TESTS],
-  'Then.when': [CONDITION_TESTS],
-  'ChainedThen.when': [CONDITION_TESTS],
+  'polars.when': [CONDITION_PREDICATES],
+  'Then.when': [CONDITION_PREDICATES],
+  'ChainedThen.when': [CONDITION_PREDICATES],
 };
 
 /** How the editor gives one parameter of an entry its value. */

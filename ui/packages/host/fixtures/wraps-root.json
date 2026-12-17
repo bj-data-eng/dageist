@@ -5,7 +5,7 @@
       "nested": null
     },
     "after": {
-      "kind": "start"
+      "kind": "root"
     }
   },
   "entries": [

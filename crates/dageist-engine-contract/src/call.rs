@@ -8,7 +8,7 @@ use crate::{DocumentDtype, LiteralValue};
 #[derive(Debug, Clone, PartialEq)]
 pub struct Call {
     entry_id: Cow<'static, str>,
-    arguments: Vec<Given>,
+    arguments: Vec<NamedArgument>,
 }
 
 impl Call {
@@ -17,7 +17,10 @@ impl Call {
     /// Omitted arguments stay omitted. Catalogue admission checks the entry, arguments
     /// and position before the call is executed.
     #[must_use]
-    pub fn from_parts(entry_id: impl Into<Cow<'static, str>>, arguments: Vec<Given>) -> Self {
+    pub fn from_parts(
+        entry_id: impl Into<Cow<'static, str>>,
+        arguments: Vec<NamedArgument>,
+    ) -> Self {
         Self {
             entry_id: entry_id.into(),
             arguments,
@@ -32,7 +35,7 @@ impl Call {
 
     /// The arguments in their supplied order.
     #[must_use]
-    pub fn arguments(&self) -> &[Given] {
+    pub fn arguments(&self) -> &[NamedArgument] {
         &self.arguments
     }
 
@@ -41,19 +44,19 @@ impl Call {
     pub fn argument(&self, parameter: &str) -> Option<&Value> {
         self.arguments
             .iter()
-            .find(|given| given.parameter == parameter)
-            .map(Given::value)
+            .find(|named_argument| named_argument.parameter == parameter)
+            .map(NamedArgument::value)
     }
 }
 
 /// A supplied argument of a call.
 #[derive(Debug, Clone, PartialEq)]
-pub struct Given {
+pub struct NamedArgument {
     parameter: String,
     value: Value,
 }
 
-impl Given {
+impl NamedArgument {
     /// Holds an argument with its exact parameter name.
     #[must_use]
     pub fn new(parameter: impl Into<String>, value: Value) -> Self {
@@ -110,7 +113,7 @@ pub enum Value {
     /// Ordered key and value entries.
     Pairs(Vec<(Value, Value)>),
     /// An ordered list.
-    Many(Vec<Value>),
+    List(Vec<Value>),
 }
 
 impl Value {
@@ -130,7 +133,7 @@ impl Value {
 
 /// What an expression or condition begins with.
 #[derive(Debug, Clone, PartialEq)]
-pub enum Start {
+pub enum Root {
     /// An entry that begins the expression or condition.
     Call(Call),
     /// A connected single value or list, by name.
@@ -142,39 +145,39 @@ pub enum Start {
 /// What an expression begins with, and its methods in order.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Expression {
-    start: Start,
-    links: Vec<Call>,
+    root: Root,
+    methods: Vec<Call>,
 }
 
 impl Expression {
     /// Holds what the expression begins with and its methods, for the caller's stage validation.
     #[must_use]
-    pub const fn from_parts(start: Start, links: Vec<Call>) -> Self {
-        Self { start, links }
+    pub const fn from_parts(root: Root, methods: Vec<Call>) -> Self {
+        Self { root, methods }
     }
 
     /// An expression that begins with a hole and has no methods.
     #[must_use]
     pub const fn hole() -> Self {
-        Self::from_parts(Start::Hole, Vec::new())
+        Self::from_parts(Root::Hole, Vec::new())
     }
 
     /// An expression starting from one named input, with no methods.
     #[must_use]
     pub fn input(name: impl Into<String>) -> Self {
-        Self::from_parts(Start::Input(name.into()), Vec::new())
+        Self::from_parts(Root::Input(name.into()), Vec::new())
     }
 
     /// What the expression begins with.
     #[must_use]
-    pub const fn start(&self) -> &Start {
-        &self.start
+    pub const fn root(&self) -> &Root {
+        &self.root
     }
 
     /// The methods that follow it, in order.
     #[must_use]
-    pub fn links(&self) -> &[Call] {
-        &self.links
+    pub fn methods(&self) -> &[Call] {
+        &self.methods
     }
 }
 
@@ -185,8 +188,8 @@ mod tests {
     #[test]
     fn a_call_keeps_givens_in_order_and_distinguishes_omission_from_null() {
         let arguments = vec![
-            Given::new("allow_object", Value::Boolean(Some(false))),
-            Given::new("value", Value::Boolean(None)),
+            NamedArgument::new("allow_object", Value::Boolean(Some(false))),
+            NamedArgument::new("value", Value::Boolean(None)),
         ];
         let call = Call::from_parts("polars.lit", arguments.clone());
         assert_eq!(call.entry_id(), "polars.lit");
@@ -204,42 +207,41 @@ mod tests {
 
     #[test]
     fn nested_arguments_keep_holes_inputs_and_method_order() {
-        let links = vec![
+        let methods = vec![
             Call::from_parts("When.then", Vec::new()),
             Call::from_parts("Then.otherwise", Vec::new()),
         ];
         let expression = Expression::from_parts(
-            Start::Call(Call::from_parts("polars.when", Vec::new())),
-            links.clone(),
+            Root::Call(Call::from_parts("polars.when", Vec::new())),
+            methods.clone(),
         );
         let values = Value::Pairs(vec![
             (Value::Field("a".to_owned()), Value::Expression(expression)),
             (
                 Value::Field("b".to_owned()),
-                Value::Many(vec![
+                Value::List(vec![
                     Value::Expression(Expression::hole()),
                     Value::Expression(Expression::input("other")),
                 ]),
             ),
         ]);
-        let call = Call::from_parts("polars.struct", vec![Given::new("named_exprs", values)]);
+        let call = Call::from_parts(
+            "polars.struct",
+            vec![NamedArgument::new("named_exprs", values)],
+        );
         let Some(Value::Pairs(pairs)) = call.argument("named_exprs") else {
             panic!("a list of pairs");
         };
         let Value::Expression(expression) = &pairs[0].1 else {
             panic!("a condition");
         };
-        assert_eq!(expression.links(), links);
-        assert!(
-            matches!(expression.start(), Start::Call(call) if call.entry_id() == "polars.when")
-        );
-        let Value::Many(items) = &pairs[1].1 else {
+        assert_eq!(expression.methods(), methods);
+        assert!(matches!(expression.root(), Root::Call(call) if call.entry_id() == "polars.when"));
+        let Value::List(items) = &pairs[1].1 else {
             panic!("a list of expressions");
         };
-        assert!(
-            matches!(&items[0], Value::Expression(hole) if matches!(hole.start(), Start::Hole))
-        );
+        assert!(matches!(&items[0], Value::Expression(hole) if matches!(hole.root(), Root::Hole)));
         assert!(matches!(&items[1], Value::Expression(input)
-            if matches!(input.start(), Start::Input(name) if name == "other")));
+            if matches!(input.root(), Root::Input(name) if name == "other")));
     }
 }

@@ -13,7 +13,7 @@ use dageist_fuzz::grid::{Choices, Kind as _, Outcome as _};
 use dageist_polars_fuzz::axes::{self, Effect};
 use dageist_polars_fuzz::contexts;
 use dageist_polars_fuzz::doc::{
-    call, chain, column_then, float_literal, integer_literal, many, then,
+    call, column_then, expression_from, float_literal, integer_literal, many, then,
 };
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Outcome, Question};
 use dageist_polars_fuzz::literals::{self, Written};
@@ -241,7 +241,7 @@ fn one_cell_grid() -> dageist_fuzz::grid::Grid<()> {
 #[test]
 fn an_item_the_walk_gives_no_expression_is_held_to_what_polars_resolves_for_it() {
     let nothing = || {
-        chain(
+        expression_from(
             call("polars.nth", json!({ "indices": many(Vec::new()) })),
             vec![],
         )
@@ -259,7 +259,7 @@ fn an_item_the_walk_gives_no_expression_is_held_to_what_polars_resolves_for_it()
     // A column plus what picks no column gives no expression, which Polars resolves as no column:
     // the walk cannot tell the item, and where the question holds it to Polars the two agree.
     let none = || {
-        chain(
+        expression_from(
             call("polars.col", json!({ "name": { "columns": ["n"] } })),
             vec![call("Expr.add", json!({ "other": nothing() }))],
         )
@@ -276,7 +276,7 @@ fn an_item_the_walk_gives_no_expression_is_held_to_what_polars_resolves_for_it()
     // The keys of a window's order that leave one out and stand: the walk gives the window no
     // expression and Polars resolves a column, so the cell is one the walk cannot tell, held or
     // not.
-    let window = chain(
+    let window = expression_from(
         call("polars.col", json!({ "name": { "columns": ["n"] } })),
         vec![
             call("Expr.cum_sum", json!({})),
@@ -295,7 +295,7 @@ fn an_item_the_walk_gives_no_expression_is_held_to_what_polars_resolves_for_it()
 #[test]
 fn the_other_names_of_a_step_are_held_where_an_item_gives_no_expression_and_polars_resolves_none() {
     let nothing = || {
-        chain(
+        expression_from(
             call("polars.nth", json!({ "indices": many(Vec::new()) })),
             vec![],
         )
@@ -329,7 +329,7 @@ fn the_other_names_of_a_step_are_held_where_an_item_gives_no_expression_and_pola
     let two = Case::of_step(
         "LazyFrame.select",
         json!({ "exprs": many(vec![
-            chain(
+            expression_from(
                 call("polars.col", json!({ "name": { "columns": ["n"] } })),
                 vec![call("Expr.add", json!({ "other": nothing() }))],
             ),
@@ -782,7 +782,7 @@ fn the_dtype_the_walk_claims_for_a_first_call_alone_is_held_to_what_polars_resol
     // resolves it.
     let index = Case::of_step(
         "LazyFrame.select",
-        json!({ "exprs": many(vec![chain(call("polars.row_index", json!({})), Vec::new())]) }),
+        json!({ "exprs": many(vec![expression_from(call("polars.row_index", json!({})), Vec::new())]) }),
         World::get().of(&["Int64"]),
         Connections::new(),
     )
@@ -799,10 +799,10 @@ fn the_dtype_the_walk_claims_for_a_first_call_alone_is_held_to_what_polars_resol
     let nanoseconds = dtype(DataType::Datetime(TimeUnit::Nanoseconds, None));
     let mut trace = Traced {
         location: Location::of_step(0, None),
-        start: nanoseconds.clone(),
-        links: Vec::new(),
-        start_names: None,
-        link_names: Vec::new(),
+        root: nanoseconds.clone(),
+        methods: Vec::new(),
+        root_output_names: None,
+        method_output_names: Vec::new(),
     };
     // A first call alone: the example of the class is not what Polars resolves, and the dtype in
     // full is.
@@ -812,13 +812,13 @@ fn the_dtype_the_walk_claims_for_a_first_call_alone_is_held_to_what_polars_resol
     );
     assert_eq!(end_dtype_difference("Datetime(ns)", &trace), None);
     // The same claim after a method is held to the method, not to the first call.
-    trace.links.push(microseconds);
+    trace.methods.push(microseconds);
     assert_eq!(end_dtype_difference("Datetime(us)", &trace), None);
     assert_eq!(
         end_dtype_difference("Datetime(ns)", &trace).as_deref(),
         Some("the walk gives Datetime(ns), Polars plans Datetime(us)")
     );
-    assert_eq!(planned_end(&trace), &trace.links[0]);
+    assert_eq!(planned_end(&trace), &trace.methods[0]);
 }
 
 #[test]

@@ -2640,8 +2640,8 @@ fn native_worker_matches_document_modes_and_zero_row_observations() {
     use dageist_engine_contract::wire::WireNativeStep;
     use dageist_engine_contract::{
         AllowedStep, Call, Change, ColumnChange, DocumentExecution, DocumentGate, DocumentMode,
-        Expression, Field, Given, NativeOutcome, Preview, Resolution, Schema, Segment, Start,
-        StepDecision, StepId, StepRows, Value, WalkTurn,
+        Expression, Field, NamedArgument, NativeOutcome, Preview, Resolution, Root, Schema,
+        Segment, StepDecision, StepId, StepRows, Value, WalkTurn,
     };
 
     struct Gate<'doc> {
@@ -2699,7 +2699,7 @@ fn native_worker_matches_document_modes_and_zero_row_observations() {
                 id: &self.ids[index],
                 ordinal: index,
                 call: &self.calls[index],
-                links: &[],
+                methods: &[],
                 unjudged: false,
             }))
         }
@@ -2715,13 +2715,16 @@ fn native_worker_matches_document_modes_and_zero_row_observations() {
         .unwrap()
     }
 
-    fn col(name: &str, links: Vec<Call>) -> Value {
+    fn col(name: &str, methods: Vec<Call>) -> Value {
         Value::Expression(Expression::from_parts(
-            Start::Call(Call::from_parts(
+            Root::Call(Call::from_parts(
                 "polars.col",
-                vec![Given::new("name", Value::Columns(vec![name.to_owned()]))],
+                vec![NamedArgument::new(
+                    "name",
+                    Value::Columns(vec![name.to_owned()]),
+                )],
             )),
-            links,
+            methods,
         ))
     }
 
@@ -2787,8 +2790,8 @@ fn native_worker_matches_document_modes_and_zero_row_observations() {
                     ]
             })
             .expect("the filled expression's exact location");
-        assert!(matches!(trace.start(), Resolution::Dtype(Dtype::Int64)));
-        assert!(matches!(trace.links(), [Resolution::Dtype(Dtype::Int64)]));
+        assert!(matches!(trace.root(), Resolution::Dtype(Dtype::Int64)));
+        assert!(matches!(trace.methods(), [Resolution::Dtype(Dtype::Int64)]));
         let observations = steps
             .iter()
             .map(|step| WireNativeStep::from_model(step).unwrap())
@@ -2826,7 +2829,7 @@ fn native_worker_matches_document_modes_and_zero_row_observations() {
     let calls = [
         Call::from_parts(
             "LazyFrame.with_columns",
-            vec![Given::new(
+            vec![NamedArgument::new(
                 "named_exprs",
                 Value::Pairs(vec![(
                     Value::Columns(vec!["filled".to_owned()]),
@@ -2834,12 +2837,12 @@ fn native_worker_matches_document_modes_and_zero_row_observations() {
                         "value",
                         vec![Call::from_parts(
                             "Expr.fill_null",
-                            vec![Given::new(
+                            vec![NamedArgument::new(
                                 "value",
                                 Value::Expression(Expression::from_parts(
-                                    Start::Call(Call::from_parts(
+                                    Root::Call(Call::from_parts(
                                         "polars.lit",
-                                        vec![Given::new("value", Value::Integer(0))],
+                                        vec![NamedArgument::new("value", Value::Integer(0))],
                                     )),
                                     vec![],
                                 )),
@@ -2852,11 +2855,11 @@ fn native_worker_matches_document_modes_and_zero_row_observations() {
         Call::from_parts(
             "LazyFrame.join",
             vec![
-                Given::new("other", Value::Table("lookup".to_owned())),
-                Given::new("on", Value::Many(vec![col("key", Vec::new())])),
-                Given::new("how", Value::Choice("left".to_owned())),
-                Given::new("maintain_order", Value::Choice("left".to_owned())),
-                Given::new("coalesce", Value::Boolean(Some(true))),
+                NamedArgument::new("other", Value::Table("lookup".to_owned())),
+                NamedArgument::new("on", Value::List(vec![col("key", Vec::new())])),
+                NamedArgument::new("how", Value::Choice("left".to_owned())),
+                NamedArgument::new("maintain_order", Value::Choice("left".to_owned())),
+                NamedArgument::new("coalesce", Value::Boolean(Some(true))),
             ],
         ),
     ];
@@ -3061,7 +3064,7 @@ fn native_worker_reaps_a_cancelled_admitted_document_and_replaces_its_leases() {
                 ordinal: 0,
                 id: self.step,
                 call: self.call,
-                links: &[],
+                methods: &[],
                 unjudged: false,
             }))
         }

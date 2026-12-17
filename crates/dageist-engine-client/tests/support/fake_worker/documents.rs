@@ -365,14 +365,14 @@ pub(crate) fn serve_document_plan_fixture(
                 id: allowed,
                 ordinal: continued,
                 call,
-                links,
+                methods,
                 unjudged,
             } = decide.decision
             else {
                 panic!("expected the exact admitted Plan turn");
             };
             assert_eq!((index, allowed, continued), (ordinal, id.clone(), ordinal));
-            assert!(links.is_empty() && !unjudged);
+            assert!(methods.is_empty() && !unjudged);
             let call = call.into_model(TimeZonePolicy::Validate).unwrap();
             if ordinal == 0 {
                 assert_eq!(call.entry_id(), "LazyFrame.head");
@@ -624,14 +624,14 @@ pub(crate) fn serve_document_child_fixture(
         id,
         ordinal,
         call,
-        links,
+        methods,
         unjudged,
     } = decide.decision
     else {
         panic!("the gate admits the head step after both hosted answers");
     };
     assert_eq!((index, id, ordinal), (0, step.clone(), 0));
-    assert!(links.is_empty() && !unjudged);
+    assert!(methods.is_empty() && !unjudged);
     let call = call.into_model(TimeZonePolicy::Validate).unwrap();
     assert_eq!(call.entry_id(), "LazyFrame.head");
     assert_eq!(call.arguments().len(), 1);
@@ -982,7 +982,7 @@ pub(crate) fn serve_multipart_terminal_fixture(
             id,
             ordinal: allowed,
             call,
-            links,
+            methods,
             unjudged,
         } = decide.decision
         else {
@@ -996,7 +996,7 @@ pub(crate) fn serve_multipart_terminal_fixture(
             call.into_model(TimeZonePolicy::Validate).unwrap(),
             calls[index]
         );
-        assert!(links.is_empty() && !unjudged);
+        assert!(methods.is_empty() && !unjudged);
     }
 
     let output_handle = WireHandle::new(epoch, NonZeroU64::new(2).unwrap(), HandleKind::Frame);
@@ -1196,7 +1196,7 @@ pub(crate) fn serve_multipart_decide_fixture(
         id,
         ordinal,
         call,
-        links,
+        methods,
         unjudged,
     } = complete.decision
     else {
@@ -1206,7 +1206,7 @@ pub(crate) fn serve_multipart_decide_fixture(
         (index, id.into_model().unwrap(), ordinal),
         (0, step.clone(), 0)
     );
-    assert!(links.is_empty() && !unjudged);
+    assert!(methods.is_empty() && !unjudged);
     let call = call.into_model(TimeZonePolicy::Validate).unwrap();
     let expected = multipart_select_call(&name);
     assert!(
@@ -1362,14 +1362,14 @@ pub(crate) fn serve_multipart_lookup_fixture(
         id,
         ordinal,
         call,
-        links,
+        methods,
         unjudged,
     } = decide.decision
     else {
         panic!("the completed lookup permits the gate to Allow");
     };
     assert_eq!((index, id, ordinal), (0, step.clone(), 0));
-    assert!(links.is_empty() && !unjudged);
+    assert!(methods.is_empty() && !unjudged);
     let call = call.into_model(TimeZonePolicy::Validate).unwrap();
     assert_eq!(call.entry_id(), "LazyFrame.head");
     assert_eq!(call.arguments().len(), 1);
@@ -1601,14 +1601,14 @@ pub(crate) fn serve_multipart_typed_literal_fixture(
         id,
         ordinal,
         call,
-        links,
+        methods,
         unjudged,
     } = decision.decision
     else {
         panic!("the typed result reaches the borrowed gate and allows its step");
     };
     assert_eq!((index, id, ordinal), (0, step.clone(), 0));
-    assert!(links.is_empty() && !unjudged);
+    assert!(methods.is_empty() && !unjudged);
     let call = call.into_model(TimeZonePolicy::Validate).unwrap();
     assert_eq!(call.entry_id(), "LazyFrame.head");
     assert_eq!(call.arguments().len(), 1);
@@ -1754,14 +1754,14 @@ pub(crate) fn serve_working_document(
                 ordinal: continuation,
                 id: step,
                 call,
-                links,
+                methods,
                 unjudged,
             } = decide.decision
             else {
                 panic!("expected the application to Allow the observed prefix");
             };
             assert_eq!((decided, continuation, &step), (ordinal, ordinal, id));
-            assert!(!unjudged && links.is_empty());
+            assert!(!unjudged && methods.is_empty());
             assert_eq!(
                 call.into_model(TimeZonePolicy::Validate).unwrap(),
                 calls[index]

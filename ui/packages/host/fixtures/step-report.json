@@ -74,11 +74,11 @@
               }
             ]
           },
-          "start": {
+          "root": {
             "kind": "dtype",
             "dtype": "String"
           },
-          "links": []
+          "methods": []
         },
         {
           "location": {
@@ -95,11 +95,11 @@
               }
             ]
           },
-          "start": {
+          "root": {
             "kind": "dtype",
             "dtype": "Datetime(us)"
           },
-          "links": []
+          "methods": []
         }
       ],
       "walk": {
@@ -126,7 +126,7 @@
             "calls": [
               {
                 "follows": {
-                  "kind": "start"
+                  "kind": "root"
                 },
                 "verdict": {
                   "kind": "allowed",
@@ -178,7 +178,7 @@
             "calls": [
               {
                 "follows": {
-                  "kind": "start"
+                  "kind": "root"
                 },
                 "verdict": {
                   "kind": "allowed",
@@ -282,7 +282,7 @@
                 "index": 0
               },
               {
-                "kind": "link",
+                "kind": "method",
                 "index": 1
               },
               {
@@ -295,11 +295,11 @@
               }
             ]
           },
-          "start": {
+          "root": {
             "kind": "dtype",
             "dtype": "String"
           },
-          "links": []
+          "methods": []
         },
         {
           "location": {
@@ -316,11 +316,11 @@
               }
             ]
           },
-          "start": {
+          "root": {
             "kind": "dtype",
             "dtype": "String"
           },
-          "links": [
+          "methods": [
             {
               "kind": "dtype",
               "dtype": "UInt32"
@@ -348,7 +348,7 @@
                   "index": 0
                 },
                 {
-                  "kind": "link",
+                  "kind": "method",
                   "index": 1
                 },
                 {
@@ -368,7 +368,7 @@
             "calls": [
               {
                 "follows": {
-                  "kind": "start"
+                  "kind": "root"
                 },
                 "verdict": {
                   "kind": "allowed",
@@ -420,7 +420,7 @@
             "calls": [
               {
                 "follows": {
-                  "kind": "start"
+                  "kind": "root"
                 },
                 "verdict": {
                   "kind": "allowed",
@@ -580,7 +580,7 @@
                 "index": 0
               },
               {
-                "kind": "link",
+                "kind": "method",
                 "index": 0
               },
               {
@@ -589,11 +589,11 @@
               }
             ]
           },
-          "start": {
+          "root": {
             "kind": "dtype",
             "dtype": "Int32"
           },
-          "links": []
+          "methods": []
         },
         {
           "location": {
@@ -609,7 +609,7 @@
                 "index": 0
               },
               {
-                "kind": "link",
+                "kind": "method",
                 "index": 1
               },
               {
@@ -622,11 +622,11 @@
               }
             ]
           },
-          "start": {
+          "root": {
             "kind": "dtype",
             "dtype": "String"
           },
-          "links": []
+          "methods": []
         },
         {
           "location": {
@@ -643,11 +643,11 @@
               }
             ]
           },
-          "start": {
+          "root": {
             "kind": "dtype",
             "dtype": "Datetime(us)"
           },
-          "links": [
+          "methods": [
             {
               "kind": "dtype",
               "dtype": "Datetime(us)"
@@ -675,7 +675,7 @@
                   "index": 0
                 },
                 {
-                  "kind": "link",
+                  "kind": "method",
                   "index": 0
                 },
                 {
@@ -691,7 +691,7 @@
             "calls": [
               {
                 "follows": {
-                  "kind": "start"
+                  "kind": "root"
                 },
                 "verdict": {
                   "kind": "allowed",
@@ -733,7 +733,7 @@
                   "index": 0
                 },
                 {
-                  "kind": "link",
+                  "kind": "method",
                   "index": 1
                 },
                 {
@@ -753,7 +753,7 @@
             "calls": [
               {
                 "follows": {
-                  "kind": "start"
+                  "kind": "root"
                 },
                 "verdict": {
                   "kind": "allowed",
@@ -805,7 +805,7 @@
             "calls": [
               {
                 "follows": {
-                  "kind": "start"
+                  "kind": "root"
                 },
                 "verdict": {
                   "kind": "allowed",
@@ -905,7 +905,7 @@
               "index": 0
             },
             {
-              "kind": "link",
+              "kind": "method",
               "index": 0
             },
             {
@@ -998,11 +998,11 @@
               }
             ]
           },
-          "start": {
+          "root": {
             "kind": "dtype",
             "dtype": "Datetime(us)"
           },
-          "links": []
+          "methods": []
         }
       ],
       "walk": {
@@ -1029,7 +1029,7 @@
             "calls": [
               {
                 "follows": {
-                  "kind": "start"
+                  "kind": "root"
                 },
                 "verdict": {
                   "kind": "allowed",
@@ -1146,11 +1146,11 @@
               }
             ]
           },
-          "start": {
+          "root": {
             "kind": "dtype",
             "dtype": "Datetime(us)"
           },
-          "links": [
+          "methods": [
             {
               "kind": "dtype",
               "dtype": "Date"
@@ -1182,7 +1182,7 @@
             "calls": [
               {
                 "follows": {
-                  "kind": "start"
+                  "kind": "root"
                 },
                 "verdict": {
                   "kind": "allowed",
@@ -1328,7 +1328,7 @@
                 "index": 0
               },
               {
-                "kind": "link",
+                "kind": "method",
                 "index": 0
               },
               {
@@ -1337,11 +1337,11 @@
               }
             ]
           },
-          "start": {
+          "root": {
             "kind": "dtype",
             "dtype": "Datetime(us)"
           },
-          "links": []
+          "methods": []
         },
         {
           "location": {
@@ -1358,11 +1358,11 @@
               }
             ]
           },
-          "start": {
+          "root": {
             "kind": "dtype",
             "dtype": "Datetime(us)"
           },
-          "links": [
+          "methods": [
             {
               "kind": "dtype",
               "dtype": "Duration(us)"
@@ -1390,7 +1390,7 @@
                   "index": 0
                 },
                 {
-                  "kind": "link",
+                  "kind": "method",
                   "index": 0
                 },
                 {
@@ -1406,7 +1406,7 @@
             "calls": [
               {
                 "follows": {
-                  "kind": "start"
+                  "kind": "root"
                 },
                 "verdict": {
                   "kind": "allowed",
@@ -1456,7 +1456,7 @@
             "calls": [
               {
                 "follows": {
-                  "kind": "start"
+                  "kind": "root"
                 },
                 "verdict": {
                   "kind": "allowed",
@@ -1632,7 +1632,7 @@
                 "index": 0
               },
               {
-                "kind": "start"
+                "kind": "root"
               },
               {
                 "kind": "parameter",
@@ -1643,7 +1643,7 @@
                 "index": 0
               },
               {
-                "kind": "link",
+                "kind": "method",
                 "index": 0
               },
               {
@@ -1652,11 +1652,11 @@
               }
             ]
           },
-          "start": {
+          "root": {
             "kind": "dtype",
             "dtype": "String"
           },
-          "links": []
+          "methods": []
         },
         {
           "location": {
@@ -1672,7 +1672,7 @@
                 "index": 0
               },
               {
-                "kind": "start"
+                "kind": "root"
               },
               {
                 "kind": "parameter",
@@ -1684,11 +1684,11 @@
               }
             ]
           },
-          "start": {
+          "root": {
             "kind": "dtype",
             "dtype": "String"
           },
-          "links": [
+          "methods": [
             {
               "kind": "dtype",
               "dtype": "Boolean"
@@ -1709,7 +1709,7 @@
                 "index": 0
               },
               {
-                "kind": "link",
+                "kind": "method",
                 "index": 0
               },
               {
@@ -1718,11 +1718,11 @@
               }
             ]
           },
-          "start": {
+          "root": {
             "kind": "dtype",
             "dtype": "Int64"
           },
-          "links": []
+          "methods": []
         },
         {
           "location": {
@@ -1738,7 +1738,7 @@
                 "index": 0
               },
               {
-                "kind": "link",
+                "kind": "method",
                 "index": 1
               },
               {
@@ -1747,11 +1747,11 @@
               }
             ]
           },
-          "start": {
+          "root": {
             "kind": "dtype",
             "dtype": "Int32"
           },
-          "links": []
+          "methods": []
         },
         {
           "location": {
@@ -1767,7 +1767,7 @@
                 "index": 0
               },
               {
-                "kind": "link",
+                "kind": "method",
                 "index": 3
               },
               {
@@ -1780,11 +1780,11 @@
               }
             ]
           },
-          "start": {
+          "root": {
             "kind": "dtype",
             "dtype": "String"
           },
-          "links": []
+          "methods": []
         },
         {
           "location": {
@@ -1801,10 +1801,10 @@
               }
             ]
           },
-          "start": {
+          "root": {
             "kind": "unfinished"
           },
-          "links": [
+          "methods": [
             {
               "kind": "dtype",
               "dtype": "Int64"
@@ -1840,7 +1840,7 @@
                   "index": 0
                 },
                 {
-                  "kind": "start"
+                  "kind": "root"
                 },
                 {
                   "kind": "parameter",
@@ -1851,7 +1851,7 @@
                   "index": 0
                 },
                 {
-                  "kind": "link",
+                  "kind": "method",
                   "index": 0
                 },
                 {
@@ -1867,7 +1867,7 @@
             "calls": [
               {
                 "follows": {
-                  "kind": "start"
+                  "kind": "root"
                 },
                 "verdict": {
                   "kind": "allowed",
@@ -1919,7 +1919,7 @@
                   "index": 0
                 },
                 {
-                  "kind": "start"
+                  "kind": "root"
                 },
                 {
                   "kind": "parameter",
@@ -1938,7 +1938,7 @@
             "calls": [
               {
                 "follows": {
-                  "kind": "start"
+                  "kind": "root"
                 },
                 "verdict": {
                   "kind": "allowed",
@@ -2018,7 +2018,7 @@
                   "index": 0
                 },
                 {
-                  "kind": "link",
+                  "kind": "method",
                   "index": 0
                 },
                 {
@@ -2034,7 +2034,7 @@
             "calls": [
               {
                 "follows": {
-                  "kind": "start"
+                  "kind": "root"
                 },
                 "verdict": {
                   "kind": "allowed",
@@ -2078,7 +2078,7 @@
                   "index": 0
                 },
                 {
-                  "kind": "link",
+                  "kind": "method",
                   "index": 1
                 },
                 {
@@ -2094,7 +2094,7 @@
             "calls": [
               {
                 "follows": {
-                  "kind": "start"
+                  "kind": "root"
                 },
                 "verdict": {
                   "kind": "allowed",
@@ -2138,7 +2138,7 @@
                   "index": 0
                 },
                 {
-                  "kind": "link",
+                  "kind": "method",
                   "index": 3
                 },
                 {
@@ -2158,7 +2158,7 @@
             "calls": [
               {
                 "follows": {
-                  "kind": "start"
+                  "kind": "root"
                 },
                 "verdict": {
                   "kind": "allowed",
@@ -2210,7 +2210,7 @@
             "calls": [
               {
                 "follows": {
-                  "kind": "start"
+                  "kind": "root"
                 },
                 "verdict": {
                   "kind": "allowed",
@@ -2439,11 +2439,11 @@
               }
             ]
           },
-          "start": {
+          "root": {
             "kind": "dtype",
             "dtype": "String"
           },
-          "links": []
+          "methods": []
         },
         {
           "location": {
@@ -2460,11 +2460,11 @@
               }
             ]
           },
-          "start": {
+          "root": {
             "kind": "dtype",
             "dtype": "String"
           },
-          "links": []
+          "methods": []
         }
       ],
       "walk": {
@@ -2491,7 +2491,7 @@
             "calls": [
               {
                 "follows": {
-                  "kind": "start"
+                  "kind": "root"
                 },
                 "verdict": {
                   "kind": "allowed",
@@ -2543,7 +2543,7 @@
             "calls": [
               {
                 "follows": {
-                  "kind": "start"
+                  "kind": "root"
                 },
                 "verdict": {
                   "kind": "allowed",
@@ -2675,7 +2675,7 @@
                 "index": 0
               },
               {
-                "kind": "start"
+                "kind": "root"
               },
               {
                 "kind": "parameter",
@@ -2686,7 +2686,7 @@
                 "index": 0
               },
               {
-                "kind": "link",
+                "kind": "method",
                 "index": 0
               },
               {
@@ -2695,11 +2695,11 @@
               }
             ]
           },
-          "start": {
+          "root": {
             "kind": "dtype",
             "dtype": "Int64"
           },
-          "links": []
+          "methods": []
         },
         {
           "location": {
@@ -2715,7 +2715,7 @@
                 "index": 0
               },
               {
-                "kind": "start"
+                "kind": "root"
               },
               {
                 "kind": "parameter",
@@ -2727,11 +2727,11 @@
               }
             ]
           },
-          "start": {
+          "root": {
             "kind": "dtype",
             "dtype": "Int64"
           },
-          "links": [
+          "methods": [
             {
               "kind": "dtype",
               "dtype": "Boolean"
@@ -2752,7 +2752,7 @@
                 "index": 0
               },
               {
-                "kind": "link",
+                "kind": "method",
                 "index": 0
               },
               {
@@ -2761,11 +2761,11 @@
               }
             ]
           },
-          "start": {
+          "root": {
             "kind": "dtype",
             "dtype": "String"
           },
-          "links": []
+          "methods": []
         },
         {
           "location": {
@@ -2781,7 +2781,7 @@
                 "index": 0
               },
               {
-                "kind": "link",
+                "kind": "method",
                 "index": 1
               },
               {
@@ -2790,11 +2790,11 @@
               }
             ]
           },
-          "start": {
+          "root": {
             "kind": "dtype",
             "dtype": "String"
           },
-          "links": []
+          "methods": []
         },
         {
           "location": {
@@ -2811,10 +2811,10 @@
               }
             ]
           },
-          "start": {
+          "root": {
             "kind": "unfinished"
           },
-          "links": [
+          "methods": [
             {
               "kind": "dtype",
               "dtype": "String"
@@ -2842,7 +2842,7 @@
                   "index": 0
                 },
                 {
-                  "kind": "start"
+                  "kind": "root"
                 },
                 {
                   "kind": "parameter",
@@ -2853,7 +2853,7 @@
                   "index": 0
                 },
                 {
-                  "kind": "link",
+                  "kind": "method",
                   "index": 0
                 },
                 {
@@ -2869,7 +2869,7 @@
             "calls": [
               {
                 "follows": {
-                  "kind": "start"
+                  "kind": "root"
                 },
                 "verdict": {
                   "kind": "allowed",
@@ -2921,7 +2921,7 @@
                   "index": 0
                 },
                 {
-                  "kind": "start"
+                  "kind": "root"
                 },
                 {
                   "kind": "parameter",
@@ -2940,7 +2940,7 @@
             "calls": [
               {
                 "follows": {
-                  "kind": "start"
+                  "kind": "root"
                 },
                 "verdict": {
                   "kind": "allowed",
@@ -3020,7 +3020,7 @@
                   "index": 0
                 },
                 {
-                  "kind": "link",
+                  "kind": "method",
                   "index": 0
                 },
                 {
@@ -3036,7 +3036,7 @@
             "calls": [
               {
                 "follows": {
-                  "kind": "start"
+                  "kind": "root"
                 },
                 "verdict": {
                   "kind": "allowed",
@@ -3080,7 +3080,7 @@
                   "index": 0
                 },
                 {
-                  "kind": "link",
+                  "kind": "method",
                   "index": 1
                 },
                 {
@@ -3096,7 +3096,7 @@
             "calls": [
               {
                 "follows": {
-                  "kind": "start"
+                  "kind": "root"
                 },
                 "verdict": {
                   "kind": "allowed",
@@ -3148,7 +3148,7 @@
             "calls": [
               {
                 "follows": {
-                  "kind": "start"
+                  "kind": "root"
                 },
                 "verdict": {
                   "kind": "allowed",
@@ -3332,7 +3332,7 @@
                 "index": 0
               },
               {
-                "kind": "start"
+                "kind": "root"
               },
               {
                 "kind": "parameter",
@@ -3343,7 +3343,7 @@
                 "index": 0
               },
               {
-                "kind": "link",
+                "kind": "method",
                 "index": 1
               },
               {
@@ -3352,11 +3352,11 @@
               }
             ]
           },
-          "start": {
+          "root": {
             "kind": "dtype",
             "dtype": "Date"
           },
-          "links": []
+          "methods": []
         },
         {
           "location": {
@@ -3372,7 +3372,7 @@
                 "index": 0
               },
               {
-                "kind": "start"
+                "kind": "root"
               },
               {
                 "kind": "parameter",
@@ -3384,11 +3384,11 @@
               }
             ]
           },
-          "start": {
+          "root": {
             "kind": "dtype",
             "dtype": "Datetime(us)"
           },
-          "links": [
+          "methods": [
             {
               "kind": "dtype",
               "dtype": "Date"
@@ -3413,7 +3413,7 @@
                 "index": 0
               },
               {
-                "kind": "link",
+                "kind": "method",
                 "index": 0
               },
               {
@@ -3422,11 +3422,11 @@
               }
             ]
           },
-          "start": {
+          "root": {
             "kind": "dtype",
             "dtype": "String"
           },
-          "links": []
+          "methods": []
         },
         {
           "location": {
@@ -3442,7 +3442,7 @@
                 "index": 0
               },
               {
-                "kind": "link",
+                "kind": "method",
                 "index": 1
               },
               {
@@ -3450,7 +3450,7 @@
                 "name": "statement"
               },
               {
-                "kind": "start"
+                "kind": "root"
               },
               {
                 "kind": "parameter",
@@ -3461,7 +3461,7 @@
                 "index": 0
               },
               {
-                "kind": "link",
+                "kind": "method",
                 "index": 0
               },
               {
@@ -3470,11 +3470,11 @@
               }
             ]
           },
-          "start": {
+          "root": {
             "kind": "dtype",
             "dtype": "Int64"
           },
-          "links": []
+          "methods": []
         },
         {
           "location": {
@@ -3490,7 +3490,7 @@
                 "index": 0
               },
               {
-                "kind": "link",
+                "kind": "method",
                 "index": 1
               },
               {
@@ -3498,7 +3498,7 @@
                 "name": "statement"
               },
               {
-                "kind": "start"
+                "kind": "root"
               },
               {
                 "kind": "parameter",
@@ -3510,11 +3510,11 @@
               }
             ]
           },
-          "start": {
+          "root": {
             "kind": "dtype",
             "dtype": "Int64"
           },
-          "links": [
+          "methods": [
             {
               "kind": "dtype",
               "dtype": "Boolean"
@@ -3535,7 +3535,7 @@
                 "index": 0
               },
               {
-                "kind": "link",
+                "kind": "method",
                 "index": 1
               },
               {
@@ -3543,7 +3543,7 @@
                 "name": "statement"
               },
               {
-                "kind": "link",
+                "kind": "method",
                 "index": 0
               },
               {
@@ -3552,11 +3552,11 @@
               }
             ]
           },
-          "start": {
+          "root": {
             "kind": "dtype",
             "dtype": "String"
           },
-          "links": []
+          "methods": []
         },
         {
           "location": {
@@ -3572,7 +3572,7 @@
                 "index": 0
               },
               {
-                "kind": "link",
+                "kind": "method",
                 "index": 1
               },
               {
@@ -3580,7 +3580,7 @@
                 "name": "statement"
               },
               {
-                "kind": "link",
+                "kind": "method",
                 "index": 1
               },
               {
@@ -3589,11 +3589,11 @@
               }
             ]
           },
-          "start": {
+          "root": {
             "kind": "dtype",
             "dtype": "String"
           },
-          "links": []
+          "methods": []
         },
         {
           "location": {
@@ -3609,7 +3609,7 @@
                 "index": 0
               },
               {
-                "kind": "link",
+                "kind": "method",
                 "index": 1
               },
               {
@@ -3618,10 +3618,10 @@
               }
             ]
           },
-          "start": {
+          "root": {
             "kind": "unfinished"
           },
-          "links": [
+          "methods": [
             {
               "kind": "dtype",
               "dtype": "String"
@@ -3647,10 +3647,10 @@
               }
             ]
           },
-          "start": {
+          "root": {
             "kind": "unfinished"
           },
-          "links": [
+          "methods": [
             {
               "kind": "dtype",
               "dtype": "String"
@@ -3678,7 +3678,7 @@
                   "index": 0
                 },
                 {
-                  "kind": "start"
+                  "kind": "root"
                 },
                 {
                   "kind": "parameter",
@@ -3689,7 +3689,7 @@
                   "index": 0
                 },
                 {
-                  "kind": "link",
+                  "kind": "method",
                   "index": 1
                 },
                 {
@@ -3705,7 +3705,7 @@
             "calls": [
               {
                 "follows": {
-                  "kind": "start"
+                  "kind": "root"
                 },
                 "verdict": {
                   "kind": "allowed",
@@ -3757,7 +3757,7 @@
                   "index": 0
                 },
                 {
-                  "kind": "start"
+                  "kind": "root"
                 },
                 {
                   "kind": "parameter",
@@ -3776,7 +3776,7 @@
             "calls": [
               {
                 "follows": {
-                  "kind": "start"
+                  "kind": "root"
                 },
                 "verdict": {
                   "kind": "allowed",
@@ -3892,7 +3892,7 @@
                   "index": 0
                 },
                 {
-                  "kind": "link",
+                  "kind": "method",
                   "index": 0
                 },
                 {
@@ -3908,7 +3908,7 @@
             "calls": [
               {
                 "follows": {
-                  "kind": "start"
+                  "kind": "root"
                 },
                 "verdict": {
                   "kind": "allowed",
@@ -3952,7 +3952,7 @@
                   "index": 0
                 },
                 {
-                  "kind": "link",
+                  "kind": "method",
                   "index": 1
                 },
                 {
@@ -3960,7 +3960,7 @@
                   "name": "statement"
                 },
                 {
-                  "kind": "start"
+                  "kind": "root"
                 },
                 {
                   "kind": "parameter",
@@ -3971,7 +3971,7 @@
                   "index": 0
                 },
                 {
-                  "kind": "link",
+                  "kind": "method",
                   "index": 0
                 },
                 {
@@ -3987,7 +3987,7 @@
             "calls": [
               {
                 "follows": {
-                  "kind": "start"
+                  "kind": "root"
                 },
                 "verdict": {
                   "kind": "allowed",
@@ -4039,7 +4039,7 @@
                   "index": 0
                 },
                 {
-                  "kind": "link",
+                  "kind": "method",
                   "index": 1
                 },
                 {
@@ -4047,7 +4047,7 @@
                   "name": "statement"
                 },
                 {
-                  "kind": "start"
+                  "kind": "root"
                 },
                 {
                   "kind": "parameter",
@@ -4066,7 +4066,7 @@
             "calls": [
               {
                 "follows": {
-                  "kind": "start"
+                  "kind": "root"
                 },
                 "verdict": {
                   "kind": "allowed",
@@ -4146,7 +4146,7 @@
                   "index": 0
                 },
                 {
-                  "kind": "link",
+                  "kind": "method",
                   "index": 1
                 },
                 {
@@ -4154,7 +4154,7 @@
                   "name": "statement"
                 },
                 {
-                  "kind": "link",
+                  "kind": "method",
                   "index": 0
                 },
                 {
@@ -4170,7 +4170,7 @@
             "calls": [
               {
                 "follows": {
-                  "kind": "start"
+                  "kind": "root"
                 },
                 "verdict": {
                   "kind": "allowed",
@@ -4214,7 +4214,7 @@
                   "index": 0
                 },
                 {
-                  "kind": "link",
+                  "kind": "method",
                   "index": 1
                 },
                 {
@@ -4222,7 +4222,7 @@
                   "name": "statement"
                 },
                 {
-                  "kind": "link",
+                  "kind": "method",
                   "index": 1
                 },
                 {
@@ -4238,7 +4238,7 @@
             "calls": [
               {
                 "follows": {
-                  "kind": "start"
+                  "kind": "root"
                 },
                 "verdict": {
                   "kind": "allowed",
@@ -4282,7 +4282,7 @@
                   "index": 0
                 },
                 {
-                  "kind": "link",
+                  "kind": "method",
                   "index": 1
                 },
                 {
@@ -4298,7 +4298,7 @@
             "calls": [
               {
                 "follows": {
-                  "kind": "start"
+                  "kind": "root"
                 },
                 "verdict": {
                   "kind": "allowed",
@@ -4398,7 +4398,7 @@
             "calls": [
               {
                 "follows": {
-                  "kind": "start"
+                  "kind": "root"
                 },
                 "verdict": {
                   "kind": "allowed",
@@ -4587,11 +4587,11 @@
               }
             ]
           },
-          "start": {
+          "root": {
             "kind": "dtype",
             "dtype": "Date"
           },
-          "links": [
+          "methods": [
             {
               "kind": "dtype",
               "dtype": "UInt32"
@@ -4623,7 +4623,7 @@
             "calls": [
               {
                 "follows": {
-                  "kind": "start"
+                  "kind": "root"
                 },
                 "verdict": {
                   "kind": "allowed",
@@ -4779,10 +4779,10 @@
               }
             ]
           },
-          "start": {
+          "root": {
             "kind": "noContext"
           },
-          "links": [
+          "methods": [
             {
               "kind": "noContext"
             }
@@ -4809,7 +4809,7 @@
             "calls": [
               {
                 "follows": {
-                  "kind": "start"
+                  "kind": "root"
                 },
                 "verdict": {
                   "kind": "allowed",

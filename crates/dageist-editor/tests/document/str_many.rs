@@ -7,7 +7,8 @@ use dageist_engine_contract::{Dtype, Field, Inputs, RefusalSource, Schema, TimeZ
 use serde_json::{Value, json};
 
 use crate::support::{
-    RequestContext, call, chain, col_call, document, engine_context, integer_literal, many, step,
+    RequestContext, call, col_call, document, engine_context, expression_from, integer_literal,
+    many, step,
 };
 
 fn schema() -> Schema {
@@ -56,8 +57,8 @@ fn strings(items: &[Option<&str>]) -> Value {
             None => json!({ "boolean": null }),
         })
         .collect();
-    chain(
-        call("polars.lit", json!({ "value": { "many": items } })),
+    expression_from(
+        call("polars.lit", json!({ "value": { "list": items } })),
         vec![],
     )
 }
@@ -66,13 +67,13 @@ fn strings(items: &[Option<&str>]) -> Value {
 /// of nulls alone is without it a list of `Null`, which Polars refuses; `None` is a null.
 fn listed(items: &[Option<&str>]) -> Value {
     let mut held = strings(items);
-    held["expression"]["start"]["arguments"]["dtype"] = json!({ "dtype": "List(String)" });
+    held["expression"]["root"]["arguments"]["dtype"] = json!({ "dtype": "List(String)" });
     held
 }
 
 /// `lit(None, dtype=List(String))`, the null list.
 fn null_list() -> Value {
-    chain(
+    expression_from(
         call(
             "polars.lit",
             json!({ "value": { "boolean": null }, "dtype": { "dtype": "List(String)" } }),
@@ -83,7 +84,7 @@ fn null_list() -> Value {
 
 /// A column of strings imploded into one list, which has the length and the nulls the rows decide.
 fn imploded() -> Value {
-    chain(col_call("t"), vec![call("Expr.implode", json!({}))])
+    expression_from(col_call("t"), vec![call("Expr.implode", json!({}))])
 }
 
 fn words(items: &[&str]) -> Value {
@@ -91,7 +92,7 @@ fn words(items: &[&str]) -> Value {
 }
 
 fn on(method: &str, arguments: Value) -> Value {
-    chain(col_call("t"), vec![call(method, arguments)])
+    expression_from(col_call("t"), vec![call(method, arguments)])
 }
 
 fn with_boolean_options(patterns: Value, overlapping: bool, leftmost: bool) -> Value {
@@ -275,7 +276,7 @@ fn a_null_list_literal_gives_nulls_whatever_the_other_list_holds() {
 /// which is no list literal, so that the rules do not read it (#258).
 fn given(list: Value) -> Value {
     let mut held = list;
-    held["expression"]["then"] = json!([call("Expr.first", json!({}))]);
+    held["expression"]["methods"] = json!([call("Expr.first", json!({}))]);
     held
 }
 
@@ -340,10 +341,10 @@ fn the_other_methods_take_a_null_among_their_patterns() {
 fn a_sliced_list_literal_is_no_list_literal_whose_length_is_read() {
     // Three strings truncated to two of them are as many as the two that replace them, which the
     // rule would refuse if it read the three.
-    let cut = chain(
+    let cut = expression_from(
         call(
             "polars.lit",
-            json!({ "value": { "many": [{ "string": "a" }, { "string": "b" }, { "string": "c" }] } }),
+            json!({ "value": { "list": [{ "string": "a" }, { "string": "b" }, { "string": "c" }] } }),
         ),
         vec![call("Expr.list.head", json!({ "n": integer_literal(2) }))],
     );
@@ -355,10 +356,10 @@ fn a_sliced_list_literal_is_no_list_literal_whose_length_is_read() {
 
 #[test]
 fn a_list_literal_of_numbers_is_refused_for_that_and_not_for_its_length() {
-    let numbers = chain(
+    let numbers = expression_from(
         call(
             "polars.lit",
-            json!({ "value": { "many": [{ "integer": 1 }, { "integer": 2 }, { "integer": 3 }] } }),
+            json!({ "value": { "list": [{ "integer": 1 }, { "integer": 2 }, { "integer": 3 }] } }),
         ),
         vec![],
     );
@@ -372,7 +373,7 @@ fn a_list_literal_of_numbers_is_refused_for_that_and_not_for_its_length() {
 fn a_string_literal_as_a_list_is_no_list_whose_length_is_read() {
     // A string where a list is wanted is refused for its dtype, and the number of the replacements
     // is no reason: the rule reads list literals only.
-    let string = chain(
+    let string = expression_from(
         call("polars.lit", json!({ "value": { "string": "a" } })),
         vec![],
     );

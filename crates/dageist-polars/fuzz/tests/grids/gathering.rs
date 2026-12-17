@@ -79,7 +79,7 @@
 
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
 use dageist_polars_fuzz::contexts;
-use dageist_polars_fuzz::doc::{self, call, chain, column, many, then};
+use dageist_polars_fuzz::doc::{self, call, column, expression_from, many, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals;
 use dageist_polars_fuzz::world::{Column, World};
@@ -253,8 +253,8 @@ fn operand_expression(
 ) -> Result<Value, String> {
     match operand {
         Operand::Column(column, form) => {
-            let (start, links) = given(column, *form, expression_context, "as an expression")?;
-            Ok(chain(start, links))
+            let (root, methods) = given(column, *form, expression_context, "as an expression")?;
+            Ok(expression_from(root, methods))
         }
         Operand::Literal(written, word) => Ok(written.expression(word.as_deref())),
     }
@@ -278,15 +278,15 @@ fn gathered(held: Vec<Value>) -> Value {
 /// The expression a part is, as an argument of the call at `expression_context`.
 fn part_expression(part: &Part, expression_context: ExpressionContext) -> Result<Value, String> {
     match part {
-        Part::Of(operand, links) => {
+        Part::Of(operand, methods) => {
             let held = operand_expression(operand, expression_context)?;
-            Ok(if links.is_empty() {
+            Ok(if methods.is_empty() {
                 held
             } else {
-                then(held, links.clone())
+                then(held, methods.clone())
             })
         }
-        Part::Len => Ok(chain(call("polars.len", json!({})), Vec::new())),
+        Part::Len => Ok(expression_from(call("polars.len", json!({})), Vec::new())),
         Part::Nested(held, wraps) => {
             let mut held = operand_expression(
                 &Operand::Column(held.clone(), Form::Column),
@@ -294,10 +294,11 @@ fn part_expression(part: &Part, expression_context: ExpressionContext) -> Result
             )?;
             for wrap in wraps {
                 held = match wrap {
-                    Wrap::List => {
-                        chain(call("polars.concat_list", gathered(vec![held])), Vec::new())
-                    }
-                    Wrap::Array => chain(
+                    Wrap::List => expression_from(
+                        call("polars.concat_list", gathered(vec![held])),
+                        Vec::new(),
+                    ),
+                    Wrap::Array => expression_from(
                         call("polars.concat_arr", gathered(vec![held.clone(), held])),
                         Vec::new(),
                     ),
@@ -313,7 +314,7 @@ fn part_expression(part: &Part, expression_context: ExpressionContext) -> Result
                     expression_context,
                 )?);
             }
-            Ok(chain(
+            Ok(expression_from(
                 call("polars.concat_arr", gathered(items)),
                 Vec::new(),
             ))
@@ -382,7 +383,10 @@ fn expression(spec: &Spec) -> Result<Value, String> {
             }
         }
     }
-    Ok(chain(call(spec.which.id(), arguments), Vec::new()))
+    Ok(expression_from(
+        call(spec.which.id(), arguments),
+        Vec::new(),
+    ))
 }
 
 /// The context of an item of `select`.
@@ -554,7 +558,7 @@ fn judged(point: &Point, question: &Question) -> Judged<Outcome> {
         .as_ref()
         .ok()
         .filter(|_| held)
-        .map(dageist_polars_fuzz::judge::exact_start_dtype_difference);
+        .map(dageist_polars_fuzz::judge::exact_root_dtype_difference);
     let judged = question.judge(case);
     match (judged.outcome(), held_to_polars.flatten()) {
         (Outcome::BothAllow, Some(difference)) => Judged::new(Outcome::DtypeDiffers(difference)),
@@ -1218,8 +1222,8 @@ fn template_classes_grid() -> Verdicts<Outcome> {
 /// How many values an expression is, with the count of the rows beside them.
 fn counted(name: &'static str) -> Choices<Part> {
     let mut axis = Choices::new(name);
-    for (label, (operand, links)) in counts(name).iter() {
-        axis = axis.with(label.to_owned(), Part::Of(operand.clone(), links.clone()));
+    for (label, (operand, methods)) in counts(name).iter() {
+        axis = axis.with(label.to_owned(), Part::Of(operand.clone(), methods.clone()));
     }
     axis.with("the count of the rows", Part::Len)
 }
@@ -1263,7 +1267,8 @@ fn counts_grid() -> Verdicts<Outcome> {
 /// one value that a call gives, a literal and a null.
 fn counted_conditions(name: &'static str) -> Choices<Part> {
     let booleans = || World::get().column("Boolean").clone();
-    let held = |form: Form, links: Vec<Value>| Part::Of(Operand::Column(booleans(), form), links);
+    let held =
+        |form: Form, methods: Vec<Value>| Part::Of(Operand::Column(booleans(), form), methods);
     Choices::new(name)
         .with("a column", held(Form::Column, Vec::new()))
         .with("one value", held(Form::OneValue, Vec::new()))
@@ -1426,7 +1431,7 @@ impl Names {
             (Which::ArgWhere, _) => json!({ "condition": held }),
             _ => gathered(vec![held, column(&integer.name)]),
         };
-        let mut selected = vec![chain(call(which.id(), arguments), Vec::new())];
+        let mut selected = vec![expression_from(call(which.id(), arguments), Vec::new())];
         match self.beside.unwrap_or(Named::Nothing) {
             Named::Nothing => {}
             Named::TheField => selected.push(field("x")),

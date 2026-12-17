@@ -2,8 +2,8 @@
 //! The independent Polars plan for these cases is in the engine-fuzz join-key grid.
 
 use crate::support::{
-    RequestContext, call, chain, document, engine_context, field, field_then, fixture_engine,
-    integer_literal, many, schema, step,
+    RequestContext, call, col_then, document, engine_context, expression_from, field,
+    fixture_engine, integer_literal, many, schema, step,
 };
 use dageist_catalog::allowed::{Context, Outer};
 use dageist_editor::allowed::Ending;
@@ -66,7 +66,7 @@ fn keys(left_on: Vec<Value>, right_on: Vec<Value>) -> Value {
 }
 
 fn first(name: &str) -> Value {
-    field_then(name, vec![call("Expr.first", json!({}))])
+    col_then(name, vec![call("Expr.first", json!({}))])
 }
 
 fn item(parameter: &str, at: usize) -> Vec<Segment> {
@@ -132,17 +132,20 @@ fn a_name_repeated_on_one_side_only_is_not_refused() {
 fn a_key_is_named_by_the_column_its_expression_begins_with_whatever_follows_it() {
     // Each expression below is named `k` on the left and `rk` on the right, as Polars
     // names it, so pairing it with the plain column makes the same pair twice.
-    let chains = [
-        field_then("k", vec![call("Expr.is_null", json!({}))]),
-        field_then("k", vec![call("Expr.sum", json!({}))]),
-        field_then("k", vec![call("Expr.sub", json!({ "other": field("a") }))]),
+    let expressions = [
+        col_then("k", vec![call("Expr.is_null", json!({}))]),
+        col_then("k", vec![call("Expr.sum", json!({}))]),
+        col_then("k", vec![call("Expr.sub", json!({ "other": field("a") }))]),
     ];
-    for (at, chained) in chains.into_iter().enumerate() {
-        let right_chained = renamed(&chained);
+    for (at, expression) in expressions.into_iter().enumerate() {
+        let right_expression = renamed(&expression);
         let walked = join_of(
             left(),
             right(),
-            keys(vec![field("k"), chained], vec![field("rk"), right_chained]),
+            keys(
+                vec![field("k"), expression],
+                vec![field("rk"), right_expression],
+            ),
         );
         let (location, source) =
             refused(&walked).unwrap_or_else(|| panic!("chain {at} is refused"));
@@ -183,7 +186,7 @@ fn a_literal_is_named_literal_and_a_condition_by_its_first_value() {
     // A condition takes the name of its first value, the column `a`, not of its
     // `otherwise`, `k`: left of `a` and `a`, paired with `rk` and `rk`.
     let when = |then: Value, otherwise: Value| {
-        chain(
+        expression_from(
             call(
                 "polars.when",
                 json!({ "predicates": many(vec![field("f")]) }),
@@ -244,7 +247,7 @@ fn on_is_judged_against_the_other_table_too() {
     let walked = join_of(
         left,
         other,
-        json!({ "on": many(vec![field_then("x", vec![call("Expr.sum", json!({}))])]) }),
+        json!({ "on": many(vec![col_then("x", vec![call("Expr.sum", json!({}))])]) }),
     );
     let (location, source) =
         refused(&walked).expect("the tables refuse it against the other table");
@@ -253,7 +256,7 @@ fn on_is_judged_against_the_other_table_too() {
         vec![
             Segment::Parameter("on".to_owned()),
             Segment::Item(0),
-            Segment::Link(0)
+            Segment::Method(0)
         ]
     );
     assert!(matches!(source, RefusalSource::Polars(_)), "{source:?}");
@@ -322,7 +325,7 @@ fn wide_right() -> Schema {
 
 /// A `col` that names several columns, which Polars expands to a key for each.
 fn columns(names: &[&str]) -> Value {
-    chain(
+    expression_from(
         call("polars.col", json!({ "name": { "columns": names } })),
         vec![],
     )
@@ -330,7 +333,7 @@ fn columns(names: &[&str]) -> Value {
 
 /// An expression that begins with what the editor has not picked yet.
 fn hole() -> Value {
-    chain(json!({ "hole": null }), vec![])
+    expression_from(json!({ "hole": null }), vec![])
 }
 
 #[test]
@@ -401,7 +404,7 @@ fn a_key_refused_for_another_reason_keeps_its_refusal_when_it_repeats_a_pair() {
     // `k.sum() > a` holds an aggregate beside a column, which a join's key may not,
     // and is named `k` as the first key is: it makes the same pair again. The key
     // keeps the refusal that it is not elementwise, which came first.
-    let mixed = field_then(
+    let mixed = col_then(
         "k",
         vec![
             call("Expr.sum", json!({})),
@@ -415,7 +418,7 @@ fn a_key_refused_for_another_reason_keeps_its_refusal_when_it_repeats_a_pair() {
             vec![field("k"), mixed.clone()],
             vec![
                 field("rk"),
-                field_then(
+                col_then(
                     "rk",
                     vec![
                         call("Expr.sum", json!({})),
@@ -449,7 +452,7 @@ fn with_lists() -> Schema {
 }
 
 fn is_in(receiver: &str, other: Value) -> Value {
-    field_then(
+    col_then(
         receiver,
         vec![call("Expr.is_in", json!({ "other": other }))],
     )
@@ -466,7 +469,7 @@ fn a_key_that_tests_membership_in_a_list_is_elementwise_as_polars_takes_it() {
         ("an array column", keyed(is_in("a", field("arr"))), true),
         (
             "a list column and a test of the result",
-            keyed(field_then(
+            keyed(col_then(
                 "a",
                 vec![
                     call("Expr.is_in", json!({ "other": field("l") })),
@@ -482,7 +485,7 @@ fn a_key_that_tests_membership_in_a_list_is_elementwise_as_polars_takes_it() {
             "a literal imploded",
             keyed(is_in(
                 "a",
-                chain(
+                expression_from(
                     call(
                         "polars.lit",
                         json!({ "value": { "integer": 1 }, "dtype": { "dtype": "Int64" } }),
@@ -497,7 +500,7 @@ fn a_key_that_tests_membership_in_a_list_is_elementwise_as_polars_takes_it() {
             "a literal made by a method, imploded",
             keyed(is_in(
                 "a",
-                chain(
+                expression_from(
                     call(
                         "polars.lit",
                         json!({ "value": { "integer": 1 }, "dtype": { "dtype": "Int64" } }),
@@ -511,14 +514,14 @@ fn a_key_that_tests_membership_in_a_list_is_elementwise_as_polars_takes_it() {
             "a column imploded",
             keyed(is_in(
                 "a",
-                field_then("a", vec![call("Expr.implode", json!({}))]),
+                col_then("a", vec![call("Expr.implode", json!({}))]),
             )),
             false,
         ),
         ("the first list", keyed(is_in("a", first("l"))), false),
         (
             "a list column of an aggregate",
-            keyed(field_then(
+            keyed(col_then(
                 "a",
                 vec![
                     call("Expr.sum", json!({})),
@@ -549,7 +552,7 @@ fn a_literal_imploded_twice_beside_a_column_is_no_aggregate_of_a_key_as_polars_t
     // Python Polars 2.2.0 folds each gathering of a literal into a literal, so a key that holds one
     // beside a column is judged elementwise, and refused only for what it gives, a list of lists,
     // where it is paired with a column of another dtype.
-    let literal = chain(
+    let literal = expression_from(
         call(
             "polars.lit",
             json!({ "value": { "integer": 1 }, "dtype": { "dtype": "Int64" } }),
@@ -559,10 +562,10 @@ fn a_literal_imploded_twice_beside_a_column_is_no_aggregate_of_a_key_as_polars_t
             call("Expr.implode", json!({})),
         ],
     );
-    let key = chain(
+    let key = expression_from(
         call(
             "polars.when",
-            json!({ "predicates": many(vec![field_then(
+            json!({ "predicates": many(vec![col_then(
                 "a",
                 vec![call("Expr.gt", json!({ "other": field("a") }))],
             )]) }),
@@ -580,10 +583,10 @@ fn a_literal_imploded_twice_beside_a_column_is_no_aggregate_of_a_key_as_polars_t
 
 /// A key `when(a > a).then(<value>)`, which holds a column and the value beside it.
 fn key_that_gives(value: Value) -> Value {
-    chain(
+    expression_from(
         call(
             "polars.when",
-            json!({ "predicates": many(vec![field_then(
+            json!({ "predicates": many(vec![col_then(
                 "a",
                 vec![call("Expr.gt", json!({ "other": field("a") }))],
             )]) }),
@@ -599,8 +602,8 @@ fn the_bound_of_a_dtype_beside_a_column_is_no_aggregate_of_a_key_at_schema_resol
     // where an aggregate that another call gives, as `min_by`, is not elementwise.
     for bound in ["Expr.lower_bound", "Expr.upper_bound"] {
         for follows in [
-            field_then("a", vec![call(bound, json!({}))]),
-            field_then(
+            col_then("a", vec![call(bound, json!({}))]),
+            col_then(
                 "a",
                 vec![call("Expr.first", json!({})), call(bound, json!({}))],
             ),
@@ -628,7 +631,7 @@ fn min_by_of_a_column_beside_a_column_is_an_aggregate_of_a_key_as_polars_takes_i
         left(),
         right(),
         keys(
-            vec![key_that_gives(field_then(
+            vec![key_that_gives(col_then(
                 "a",
                 vec![call("Expr.min_by", json!({ "by": by }))],
             ))],
@@ -647,7 +650,7 @@ fn a_key_that_is_a_sum_is_named_by_the_first_of_its_columns() {
     // Polars names the sum of `k` and `a` `k`, so pairing it with the plain column `k` makes the
     // pair of `k` and `rk` twice, as `k.first()` does.
     let sum = |first: &str, second: &str| {
-        chain(
+        expression_from(
             call(
                 "polars.sum_horizontal",
                 json!({ "exprs": many(vec![field(first), field(second)]) }),
@@ -689,20 +692,20 @@ fn a_key_of_on_is_named_on_each_table_for_what_it_gives_there() {
     // side for what the key gives on that table, and does not refuse the join for a pair of names
     // that the two tables do not make.
     let key = || {
-        chain(
+        expression_from(
             call(
                 "polars.coalesce",
                 json!({
                     "exprs": {
                         "expression": {
-                            "start": {
+                            "root": {
                                 "entry": "polars.nth",
                                 "arguments": {
                                     "indices": many(vec![json!({ "integer": 5 })]),
                                     "strict": { "boolean": false },
                                 },
                             },
-                            "then": [],
+                            "methods": [],
                         },
                     },
                     "more_exprs": many(vec![field("n")]),
@@ -740,7 +743,7 @@ fn a_key_of_on_is_named_on_each_table_for_what_it_gives_there() {
 /// a condition.
 fn condition_in_a_condition(first: Value) -> Value {
     let when = |value: Value| {
-        chain(
+        expression_from(
             call(
                 "polars.when",
                 json!({ "predicates": many(vec![field("f")]) }),
@@ -755,7 +758,7 @@ fn condition_in_a_condition(first: Value) -> Value {
 }
 
 fn coalesce_of(first: Value) -> Value {
-    chain(
+    expression_from(
         call(
             "polars.coalesce",
             json!({ "exprs": first, "more_exprs": many(vec![field("m")]) }),
@@ -774,7 +777,7 @@ fn a_condition_that_is_the_first_value_of_a_condition_is_named_for_it_on_each_ta
     // resolves to `m` on the left and `n` on the right, and the join on that key beside `m` is
     // taken.
     let nothing = |at: i64| {
-        chain(
+        expression_from(
             call(
                 "polars.nth",
                 json!({ "indices": many(vec![json!({ "integer": at })]), "strict": { "boolean": false } }),
@@ -782,11 +785,11 @@ fn a_condition_that_is_the_first_value_of_a_condition_is_named_for_it_on_each_ta
             vec![],
         )
     };
-    let filled = chain(
+    let filled = expression_from(
         call("polars.col", json!({ "name": { "columns": ["n"] } })),
         vec![call(
             "Expr.fill_null",
-            json!({ "value": chain(call("polars.nth", json!({ "indices": many(Vec::new()) })), vec![]) }),
+            json!({ "value": expression_from(call("polars.nth", json!({ "indices": many(Vec::new()) })), vec![]) }),
         )],
     );
     let both = schema([
@@ -800,7 +803,7 @@ fn a_condition_that_is_the_first_value_of_a_condition_is_named_for_it_on_each_ta
         json!({ "on": many(vec![condition_in_a_condition(coalesce_of(filled)), field("n")]) }),
     );
     assert_eq!(refused(&walked), None);
-    let plus_none = chain(
+    let plus_none = expression_from(
         call("polars.col", json!({ "name": { "columns": ["n"] } })),
         vec![call("Expr.add", json!({ "other": nothing(5) }))],
     );
@@ -845,7 +848,7 @@ fn a_condition_with_no_otherwise_that_is_the_first_value_of_a_condition_is_named
     // `n + nth(5, strict=False)` resolves to `m` on a table of `n`, `m` and `f` and `n` on one that
     // has a sixth column.
     let nothing = |at: i64| {
-        chain(
+        expression_from(
             call(
                 "polars.nth",
                 json!({ "indices": many(vec![json!({ "integer": at })]), "strict": { "boolean": false } }),
@@ -854,7 +857,7 @@ fn a_condition_with_no_otherwise_that_is_the_first_value_of_a_condition_is_named
         )
     };
     let key = |first: Value| {
-        chain(
+        expression_from(
             call(
                 "polars.when",
                 json!({ "predicates": many(vec![field("f")]) }),
@@ -862,7 +865,7 @@ fn a_condition_with_no_otherwise_that_is_the_first_value_of_a_condition_is_named
             vec![
                 call(
                     "When.then",
-                    json!({ "statement": chain(
+                    json!({ "statement": expression_from(
                         call("polars.when", json!({ "predicates": many(vec![field("f")]) })),
                         vec![call("When.then", json!({ "statement": coalesce_of(first) }))],
                     ) }),
@@ -871,7 +874,7 @@ fn a_condition_with_no_otherwise_that_is_the_first_value_of_a_condition_is_named
             ],
         )
     };
-    let plus_none = chain(
+    let plus_none = expression_from(
         call("polars.col", json!({ "name": { "columns": ["n"] } })),
         vec![call("Expr.add", json!({ "other": nothing(5) }))],
     );

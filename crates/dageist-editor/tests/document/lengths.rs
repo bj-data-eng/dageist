@@ -13,8 +13,8 @@ use dageist_engine_contract::{
 use serde_json::{Value, json};
 
 use crate::support::{
-    FixtureEngine, RequestContext, call, chain, document, field, integer_literal, many, schema,
-    step, string_literal,
+    FixtureEngine, RequestContext, call, document, expression_from, field, integer_literal, many,
+    schema, step, string_literal,
 };
 
 fn columns() -> Schema {
@@ -116,28 +116,28 @@ fn gives(dtype: Representative, shape: Shape) -> Option<InsertionPoint> {
 }
 
 /// The function `entry` given the arguments `named`, each of them the column its name says.
-fn starting(entry: &str, named: &[(&str, &str)], more: Value) -> Value {
+fn function_root(entry: &str, named: &[(&str, &str)], more: Value) -> Value {
     let mut arguments = more;
     for (parameter, column) in named {
         arguments[*parameter] = field(column);
     }
-    chain(call(entry, arguments), vec![])
+    expression_from(call(entry, arguments), vec![])
 }
 
 /// The column `name` followed by the one method `entry` given `arguments`.
 fn method(name: &str, entry: &str, arguments: Value) -> Value {
-    crate::support::field_then(name, vec![call(entry, arguments)])
+    crate::support::col_then(name, vec![call(entry, arguments)])
 }
 
 fn number(value: f64) -> Value {
-    chain(
+    expression_from(
         call("polars.lit", json!({ "value": { "float": value } })),
         vec![],
     )
 }
 
 fn typed(value: Value, dtype: &str) -> Value {
-    chain(
+    expression_from(
         call(
             "polars.lit",
             json!({ "value": value, "dtype": { "dtype": dtype } }),
@@ -149,7 +149,7 @@ fn typed(value: Value, dtype: &str) -> Value {
 #[test]
 fn a_correlation_and_a_covariance_of_two_columns_are_one_float() {
     for entry in ["polars.corr", "polars.cov"] {
-        let (gave, refused) = walked(starting(entry, &[("a", "a"), ("b", "k")], json!({})));
+        let (gave, refused) = walked(function_root(entry, &[("a", "a"), ("b", "k")], json!({})));
         assert_eq!(refused, None, "{entry}");
         assert_eq!(gave, gives(Representative::Float64, Shape::One), "{entry}");
     }
@@ -167,7 +167,11 @@ fn a_correlation_refuses_a_string_and_two_booleans_but_takes_a_boolean_beside_a_
             ("s", "a", false),
             ("f", "f", false),
         ] {
-            let (_, refused) = walked(starting(entry, &[("a", first), ("b", second)], json!({})));
+            let (_, refused) = walked(function_root(
+                entry,
+                &[("a", first), ("b", second)],
+                json!({}),
+            ));
             assert_eq!(refused.is_none(), taken, "{entry} of {first} and {second}");
         }
     }
@@ -176,7 +180,7 @@ fn a_correlation_refuses_a_string_and_two_booleans_but_takes_a_boolean_beside_a_
 #[test]
 fn a_rolling_statistic_of_two_columns_is_a_float_for_each_row() {
     for entry in ["polars.rolling_corr", "polars.rolling_cov"] {
-        let (gave, refused) = walked(starting(
+        let (gave, refused) = walked(function_root(
             entry,
             &[("a", "a"), ("b", "k")],
             json!({ "window_size": { "integer": 3 } }),
@@ -189,7 +193,11 @@ fn a_rolling_statistic_of_two_columns_is_a_float_for_each_row() {
 #[test]
 fn the_angle_of_two_numbers_is_a_float_for_each_row() {
     for (y, x) in [("a", "k"), ("g", "a"), ("a", "g")] {
-        let (gave, refused) = walked(starting("polars.arctan2", &[("y", y), ("x", x)], json!({})));
+        let (gave, refused) = walked(function_root(
+            "polars.arctan2",
+            &[("y", y), ("x", x)],
+            json!({}),
+        ));
         assert_eq!(refused, None, "{y} over {x}");
         assert_eq!(gave, gives(Representative::Float64, Shape::Many));
     }
@@ -198,7 +206,11 @@ fn the_angle_of_two_numbers_is_a_float_for_each_row() {
 #[test]
 fn the_angle_of_a_struct_is_refused_as_the_height_and_as_the_distance() {
     for (y, x) in [("o", "a"), ("a", "o"), ("o", "o")] {
-        let (_, refused) = walked(starting("polars.arctan2", &[("y", y), ("x", x)], json!({})));
+        let (_, refused) = walked(function_root(
+            "polars.arctan2",
+            &[("y", y), ("x", x)],
+            json!({}),
+        ));
         assert_eq!(
             refused,
             Some(Rule::AngleIsNotOfAStruct.name()),
@@ -209,7 +221,7 @@ fn the_angle_of_a_struct_is_refused_as_the_height_and_as_the_distance() {
 
 /// The field `x` of the struct column `o`.
 fn the_field() -> Value {
-    chain(
+    expression_from(
         call("polars.col", json!({ "name": { "columns": ["o"] } })),
         vec![call(
             "Expr.struct.field",
@@ -226,7 +238,7 @@ fn each_function_of_two_expressions_is_named_after_the_first_of_them() {
         let mut arguments = more;
         arguments[first] = the_field();
         arguments[second] = field("a");
-        chain(call(entry, arguments), vec![])
+        expression_from(call(entry, arguments), vec![])
     };
     let window = json!({ "window_size": { "integer": 2 } });
     let named_x = [
@@ -369,7 +381,7 @@ fn extend_constant_reads_its_count_as_an_unsigned_integer() {
     assert_eq!(counted(string_literal("-1")), rule);
     assert_eq!(counted(string_literal("abc")), rule);
     assert_eq!(counted(typed(json!({ "boolean": null }), "Int64")), rule);
-    let null = chain(
+    let null = expression_from(
         call("polars.lit", json!({ "value": { "boolean": null } })),
         vec![],
     );
@@ -429,7 +441,7 @@ fn the_indices_of_the_true_values_of_a_boolean_are_a_count_the_data_decide() {
 fn two_counted_expressions_that_are_not_as_many_are_refused_where_one_is_one_value() {
     // The rows of `a` beside the rows of `k` are as many; one value beside a column is met by each row.
     let beside = |first: Value, second: Value| {
-        walked(chain(
+        walked(expression_from(
             call("polars.arctan2", json!({ "y": first, "x": second })),
             vec![],
         ))

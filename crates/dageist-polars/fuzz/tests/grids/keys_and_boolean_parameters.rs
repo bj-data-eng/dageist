@@ -72,7 +72,7 @@
 
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Scale, Verdicts};
 use dageist_polars_fuzz::contexts;
-use dageist_polars_fuzz::doc::{self, call, chain, column, many, then};
+use dageist_polars_fuzz::doc::{self, call, column, expression_from, many, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals::{self, Written};
 use dageist_polars_fuzz::timezones;
@@ -212,11 +212,11 @@ fn settings(name: &'static str, keys: usize) -> Choices<Setting> {
         .with("one flag, true", Setting::One(true))
         .with("one flag, false", Setting::One(false));
     for length in 0..=keys + 1 {
-        for start in [true, false] {
+        for root in [true, false] {
             let items: Vec<Option<bool>> =
-                (0..length).map(|at| Some((at % 2 == 0) == start)).collect();
+                (0..length).map(|at| Some((at % 2 == 0) == root)).collect();
             axis = axis.with(
-                format!("a list of {length} from {start}"),
+                format!("a list of {length} from {root}"),
                 Setting::Listed(items),
             );
         }
@@ -313,8 +313,8 @@ fn key_expression(
 ) -> Result<Value, String> {
     match operand {
         Operand::Column(column, form) => {
-            let (start, links) = given(column, *form, expression_context, "as a key")?;
-            Ok(chain(start, links))
+            let (root, methods) = given(column, *form, expression_context, "as a key")?;
+            Ok(expression_from(root, methods))
         }
         Operand::Literal(written, word) => Ok(written.expression(word.as_deref())),
     }
@@ -382,16 +382,16 @@ fn expression(spec: &Spec) -> Result<Value, String> {
     let arguments = Value::Object(arguments(spec)?);
     let held = match &spec.receiver {
         Some(Receiver::Column(held, form)) => {
-            let (start, mut links) =
+            let (root, mut methods) =
                 given(held, *form, spec.expression_context, "as the receiver")?;
-            links.push(call(spec.which.id(), arguments));
-            chain(start, links)
+            methods.push(call(spec.which.id(), arguments));
+            expression_from(root, methods)
         }
-        Some(Receiver::List(held)) => chain(
+        Some(Receiver::List(held)) => expression_from(
             call("polars.concat_list", json!({ "exprs": column(&held.name) })),
             vec![call(spec.which.id(), arguments)],
         ),
-        Some(Receiver::Array(held)) => chain(
+        Some(Receiver::Array(held)) => expression_from(
             call(
                 "polars.concat_arr",
                 json!({ "exprs": column(&held.name), "more_exprs": many(vec![column(&held.name)]) }),
@@ -399,20 +399,20 @@ fn expression(spec: &Spec) -> Result<Value, String> {
             vec![call(spec.which.id(), arguments)],
         ),
         Some(Receiver::Zoned(held, zone)) => {
-            let (start, mut links) = given(
+            let (root, mut methods) = given(
                 held,
                 Form::Column,
                 spec.expression_context,
                 "as the receiver",
             )?;
-            links.push(call(
+            methods.push(call(
                 "Expr.dt.convert_time_zone",
                 json!({ "time_zone": { "time_zone": zone } }),
             ));
-            links.push(call(spec.which.id(), arguments));
-            chain(start, links)
+            methods.push(call(spec.which.id(), arguments));
+            expression_from(root, methods)
         }
-        None => chain(call(spec.which.id(), arguments), Vec::new()),
+        None => expression_from(call(spec.which.id(), arguments), Vec::new()),
     };
     Ok(then(held, spec.after.clone()))
 }
@@ -574,11 +574,9 @@ fn judged(point: &Point, question: &Question) -> Judged<Outcome> {
         .filter(|_| held)
         .and_then(|case| match point.which {
             Some(Which::TopKBy | Which::BottomKBy) => {
-                dageist_polars_fuzz::judge::exact_link_dtype_difference(case, before)
+                dageist_polars_fuzz::judge::exact_method_dtype_difference(case, before)
             }
-            Some(Which::ArgSortBy) => {
-                dageist_polars_fuzz::judge::exact_start_dtype_difference(case)
-            }
+            Some(Which::ArgSortBy) => dageist_polars_fuzz::judge::exact_root_dtype_difference(case),
             _ => None,
         });
     let judged = question.judge(case);

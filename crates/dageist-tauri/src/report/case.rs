@@ -24,7 +24,7 @@ use dageist_catalog::allowed::{Representative, ResultDtype, dtype_name};
 use dageist_editor::allowed::After;
 use dageist_editor::document::{Document, Step, StepReport, WalkRefusal};
 use dageist_engine_contract::{
-    Call, ColumnDescription, Expression, Location, Resolution, Segment, Start, Value,
+    Call, ColumnDescription, Expression, Location, Resolution, Root, Segment, Value,
 };
 use serde::Serialize;
 
@@ -53,7 +53,7 @@ enum Held<'a> {
 struct Inside<'a> {
     expression: &'a Expression,
     location: Location,
-    link: Option<usize>,
+    method: Option<usize>,
     /// How many segments of the way come before the one that went into it.
     depth: usize,
 }
@@ -85,12 +85,12 @@ fn follow<'a>(
                 parameter = Some(name.as_str());
                 Held::Value(given(step.call(), name)?)
             }
-            (Held::Step(step), Segment::Link(link)) => Held::Call(step.links().get(*link)?),
+            (Held::Step(step), Segment::Method(method)) => Held::Call(step.methods().get(*method)?),
             (Held::Call(call), Segment::Parameter(name)) => {
                 parameter = Some(name.as_str());
                 Held::Value(given(call, name)?)
             }
-            (Held::Value(Value::Many(items)), Segment::Item(item)) => {
+            (Held::Value(Value::List(items)), Segment::Item(item)) => {
                 Held::Value(items.get(*item)?)
             }
             (Held::Value(Value::Columns(names)), Segment::Item(item)) => {
@@ -102,26 +102,26 @@ fn follow<'a>(
             (Held::Value(Value::Pairs(pairs)), Segment::Value(entry)) => {
                 Held::Value(&pairs.get(*entry)?.1)
             }
-            (Held::Value(Value::Expression(expression)), Segment::Start) => {
+            (Held::Value(Value::Expression(expression)), Segment::Root) => {
                 inside = Some(Inside {
                     expression,
                     location: at.clone(),
-                    link: None,
+                    method: None,
                     depth,
                 });
-                match expression.start() {
-                    Start::Call(call) => Held::Call(call),
-                    Start::Hole | Start::Input(_) => Held::Nothing,
+                match expression.root() {
+                    Root::Call(call) => Held::Call(call),
+                    Root::Hole | Root::Input(_) => Held::Nothing,
                 }
             }
-            (Held::Value(Value::Expression(expression)), Segment::Link(link)) => {
+            (Held::Value(Value::Expression(expression)), Segment::Method(method)) => {
                 inside = Some(Inside {
                     expression,
                     location: at.clone(),
-                    link: Some(*link),
+                    method: Some(*method),
                     depth,
                 });
-                Held::Call(expression.links().get(*link)?)
+                Held::Call(expression.methods().get(*method)?)
             }
             _ => return None,
         };
@@ -172,23 +172,23 @@ pub(crate) fn case_of(
         .as_ref()
         .is_some_and(|inside| inside.depth + 1 == location.path().len());
     match inside {
-        Some(inside) if at_the_call => match inside.link {
+        Some(inside) if at_the_call => match inside.method {
             _ if at_end => whole(step, inside.expression, &inside.location),
             None => {
-                let start = Expression::from_parts(inside.expression.start().clone(), Vec::new());
+                let root = Expression::from_parts(inside.expression.root().clone(), Vec::new());
                 Some(CaseView {
-                    text: dageist_text::write_expression(&start, &inside.location).ok()?,
+                    text: dageist_text::write_expression(&root, &inside.location).ok()?,
                     dtype: None,
                 })
             }
-            Some(link) => {
+            Some(method) => {
                 let before = Expression::from_parts(
-                    inside.expression.start().clone(),
-                    inside.expression.links().get(..link)?.to_vec(),
+                    inside.expression.root().clone(),
+                    inside.expression.methods().get(..method)?.to_vec(),
                 );
                 Some(CaseView {
                     text: dageist_text::write_expression(&before, &inside.location).ok()?,
-                    dtype: dtype_after(step, &inside.location, link),
+                    dtype: dtype_after(step, &inside.location, method),
                 })
             }
         },
@@ -214,7 +214,7 @@ fn column(name: &str, received: &[ColumnDescription]) -> CaseView {
 fn whole(step: &StepReport, expression: &Expression, location: &Location) -> Option<CaseView> {
     Some(CaseView {
         text: dageist_text::write_expression(expression, location).ok()?,
-        dtype: dtype_after(step, location, expression.links().len()),
+        dtype: dtype_after(step, location, expression.methods().len()),
     })
 }
 
@@ -227,8 +227,8 @@ fn dtype_after(step: &StepReport, location: &Location, methods: usize) -> Option
         .iter()
         .find(|expression| expression.location() == location)
         .and_then(|expression| match methods {
-            0 => Some(expression.start()),
-            _ => expression.links().get(methods - 1),
+            0 => Some(expression.root()),
+            _ => expression.methods().get(methods - 1),
         })
         .and_then(|resolution| match resolution {
             Resolution::Dtype(dtype) => Some(dtype_name(dtype)),
@@ -258,7 +258,7 @@ fn dtype_after(step: &StepReport, location: &Location, methods: usize) -> Option
                     ),
             ),
             After::Value { dtype, .. } => Some(dtype.name().to_owned()),
-            After::Start | After::Condition(_) => None,
+            After::Root | After::Condition(_) => None,
         }
     })
 }
@@ -304,10 +304,10 @@ mod tests {
     }
 
     fn column(name: &str, then: &[Json]) -> Json {
-        json!({ "expression": { "start": {
+        json!({ "expression": { "root": {
             "entry": "polars.col",
             "arguments": { "name": { "columns": [name] } }
-        }, "then": then } })
+        }, "methods": then } })
     }
 
     fn method(entry: &str) -> Json {
@@ -438,7 +438,7 @@ mod tests {
         // A filter's predicate is Boolean; an integer column may not end it.
         let refused = document(&json!({ "id": "adds", "call": {
             "entry": "LazyFrame.filter",
-            "arguments": { "predicates": { "many": [column("amount", &[method("Expr.abs")])] } }
+            "arguments": { "predicates": { "list": [column("amount", &[method("Expr.abs")])] } }
         } }));
         let expected = json!({ "text": "pl.col(\"amount\").abs()", "dtype": "Int64" });
         assert_eq!(cases(&refused), (expected.clone(), expected));
@@ -449,7 +449,7 @@ mod tests {
         // `pl.element()` stands only in a pivot's aggregate, and nothing comes before it.
         let refused = document(&adds(
             "each",
-            &json!({ "expression": { "start": method("polars.element"), "then": [] } }),
+            &json!({ "expression": { "root": method("polars.element"), "methods": [] } }),
         ));
         let expected = json!({ "text": "pl.element()", "dtype": null });
         assert_eq!(cases(&refused), (expected.clone(), expected));
@@ -558,14 +558,14 @@ mod tests {
                 "{location}"
             );
         };
-        let start = vec![
+        let root = vec![
             Segment::Parameter("named_exprs".to_owned()),
             Segment::Value(0),
-            Segment::Start,
+            Segment::Root,
             Segment::Parameter("name".to_owned()),
         ];
-        named("name", at(start.clone()));
-        named("name", at([start, vec![Segment::Item(0)]].concat()));
+        named("name", at(root.clone()));
+        named("name", at([root, vec![Segment::Item(0)]].concat()));
         named(
             "named_exprs",
             at(vec![
@@ -594,7 +594,7 @@ mod tests {
             at(vec![
                 Segment::Parameter("named_exprs".to_owned()),
                 Segment::Value(0),
-                Segment::Link(4),
+                Segment::Method(4),
             ]),
             at(vec![
                 Segment::Parameter("named_exprs".to_owned()),
@@ -623,7 +623,7 @@ mod tests {
         let location = at(vec![
             Segment::Parameter("named_exprs".to_owned()),
             Segment::Value(0),
-            Segment::Link(1),
+            Segment::Method(1),
         ]);
         assert_eq!(
             case_of(&adding, &report.steps()[0], &source(), &location, false),

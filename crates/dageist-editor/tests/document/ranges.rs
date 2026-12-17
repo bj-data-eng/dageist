@@ -12,7 +12,8 @@ use dageist_engine_contract::{Dtype, Inputs, LiteralValue, TimeUnit, TimeZonePol
 use serde_json::{Value, json};
 
 use crate::support::{
-    FixtureEngine, RequestContext, call, chain, document, field, integer_literal, schema, step,
+    FixtureEngine, RequestContext, call, document, expression_from, field, integer_literal, schema,
+    step,
 };
 
 /// The requests the walk of `select(expression)` asks of an engine that counts every range as
@@ -24,7 +25,7 @@ fn asked(expression: Value) -> Vec<RangeRequest> {
     let written = document(vec![step(
         "s",
         "LazyFrame.select",
-        json!({ "exprs": { "many": [expression] } }),
+        json!({ "exprs": { "list": [expression] } }),
     )]);
     Document::read(&written, TimeZonePolicy::Validate)
         .expect("a document")
@@ -39,8 +40,8 @@ fn asked(expression: Value) -> Vec<RangeRequest> {
     engine.range_requests()
 }
 
-fn start(entry: &str, arguments: Value) -> Value {
-    chain(call(entry, arguments), vec![])
+fn expression_of(entry: &str, arguments: Value) -> Value {
+    expression_from(call(entry, arguments), vec![])
 }
 
 /// An integer literal, as the engine is asked of it.
@@ -58,7 +59,7 @@ fn part(number: i64) -> Box<TemporalConstant> {
 }
 
 fn date_of(year: i64, month: i64, day: i64) -> Value {
-    start(
+    expression_of(
         "polars.date",
         json!({ "year": integer_literal(year), "month": integer_literal(month), "day": integer_literal(day) }),
     )
@@ -73,7 +74,7 @@ fn date_parts(year: i64, month: i64, day: i64) -> DateParts {
 }
 
 fn datetime_of(year: i64, month: i64, day: i64, hour: i64) -> Value {
-    start(
+    expression_of(
         "polars.datetime",
         json!({
             "year": integer_literal(year), "month": integer_literal(month), "day": integer_literal(day), "hour": integer_literal(hour),
@@ -100,7 +101,7 @@ fn datetime_in(year: i64, month: i64, day: i64, hour: i64) -> Box<TemporalConsta
 
 #[test]
 fn an_integer_range_asks_the_bounds_the_step_and_the_dtype_that_are_literals() {
-    let range = start(
+    let range = expression_of(
         "polars.int_range",
         json!({
             "start": integer_literal(1),
@@ -123,7 +124,7 @@ fn an_integer_range_asks_the_bounds_the_step_and_the_dtype_that_are_literals() {
 #[test]
 fn an_integer_range_asks_a_bound_the_call_leaves_out_as_omitted_and_one_a_column_gives_as_dynamic()
 {
-    let only_an_end = start("polars.int_range", json!({ "end": integer_literal(4) }));
+    let only_an_end = expression_of("polars.int_range", json!({ "end": integer_literal(4) }));
     assert_eq!(
         asked(only_an_end),
         [RangeRequest::Integer {
@@ -133,7 +134,7 @@ fn an_integer_range_asks_a_bound_the_call_leaves_out_as_omitted_and_one_a_column
             dtype: None,
         }]
     );
-    let by_a_column = start(
+    let by_a_column = expression_of(
         "polars.int_range",
         json!({ "start": integer_literal(0), "end": field("a") }),
     );
@@ -150,20 +151,20 @@ fn an_integer_range_asks_a_bound_the_call_leaves_out_as_omitted_and_one_a_column
 
 #[test]
 fn an_integer_that_is_cast_or_followed_by_a_method_is_dynamic_and_not_a_literal() {
-    let cast = chain(
+    let cast = expression_from(
         call(
             "polars.lit",
             json!({ "value": { "integer": 5 }, "dtype": { "dtype": "Int8" } }),
         ),
         vec![],
     );
-    let followed = chain(
+    let followed = expression_from(
         call("polars.lit", json!({ "value": { "integer": 5 } })),
         vec![call("Expr.abs", json!({}))],
     );
     for (probe, bound) in [("a cast", cast), ("a method after it", followed)] {
         assert_eq!(
-            asked(start(
+            asked(expression_of(
                 "polars.int_range",
                 json!({ "start": integer_literal(0), "end": bound })
             )),
@@ -180,7 +181,7 @@ fn an_integer_that_is_cast_or_followed_by_a_method_is_dynamic_and_not_a_literal(
 
 #[test]
 fn a_linear_space_asks_its_number_of_samples_and_a_repeat_its_count_and_so_do_ones_and_zeros() {
-    let space = start(
+    let space = expression_of(
         "polars.linear_space",
         json!({ "start": integer_literal(0), "end": integer_literal(1), "num_samples": integer_literal(5) }),
     );
@@ -188,7 +189,7 @@ fn a_linear_space_asks_its_number_of_samples_and_a_repeat_its_count_and_so_do_on
         asked(space),
         [RangeRequest::LinearSpace { samples: typed(5) }]
     );
-    let by_the_rows = start(
+    let by_the_rows = expression_of(
         "polars.linear_space",
         json!({ "start": integer_literal(0), "end": integer_literal(1), "num_samples": field("a") }),
     );
@@ -198,20 +199,20 @@ fn a_linear_space_asks_its_number_of_samples_and_a_repeat_its_count_and_so_do_on
             samples: RangeBound::Dynamic
         }]
     );
-    let repeat = start(
+    let repeat = expression_of(
         "polars.repeat",
         json!({ "value": integer_literal(7), "n": integer_literal(4) }),
     );
     assert_eq!(asked(repeat), [RangeRequest::Repeat { count: typed(4) }]);
     // The ones and the zeros are a repeat of one value, and ask the same of their count.
     for entry in ["polars.ones", "polars.zeros"] {
-        let made = start(entry, json!({ "n": integer_literal(4) }));
+        let made = expression_of(entry, json!({ "n": integer_literal(4) }));
         assert_eq!(
             asked(made),
             [RangeRequest::Repeat { count: typed(4) }],
             "{entry}"
         );
-        let by_the_rows = start(entry, json!({ "n": field("a") }));
+        let by_the_rows = expression_of(entry, json!({ "n": field("a") }));
         assert_eq!(
             asked(by_the_rows),
             [RangeRequest::Repeat {
@@ -224,7 +225,7 @@ fn a_linear_space_asks_its_number_of_samples_and_a_repeat_its_count_and_so_do_on
 
 #[test]
 fn a_date_range_asks_its_dates_interval_and_closure_as_authored() {
-    let range = start(
+    let range = expression_of(
         "polars.date_range",
         json!({
             "start": date_of(2024, 1, 1),
@@ -248,7 +249,7 @@ fn a_date_range_asks_its_dates_interval_and_closure_as_authored() {
 
 #[test]
 fn a_datetime_range_asks_its_datetimes_and_its_tick_unit_as_authored() {
-    let range = start(
+    let range = expression_of(
         "polars.datetime_range",
         json!({
             "start": datetime_of(2024, 3, 1, 9),
@@ -276,8 +277,8 @@ fn a_datetime_range_asks_its_datetimes_and_its_tick_unit_as_authored() {
 
 #[test]
 fn a_time_range_asks_its_times_and_one_bound_of_a_column_is_dynamic() {
-    let time = |hour| start("polars.time", json!({ "hour": integer_literal(hour) }));
-    let range = start(
+    let time = |hour| expression_of("polars.time", json!({ "hour": integer_literal(hour) }));
+    let range = expression_of(
         "polars.time_range",
         json!({ "start": time(8), "end": field("a"), "interval": { "duration": "30m" } }),
     );
@@ -295,7 +296,7 @@ fn a_time_range_asks_its_times_and_one_bound_of_a_column_is_dynamic() {
 
 #[test]
 fn a_call_that_is_not_a_range_asks_no_range_question() {
-    let literal = start("polars.lit", json!({ "value": { "integer": 5 } }));
+    let literal = expression_of("polars.lit", json!({ "value": { "integer": 5 } }));
     assert_eq!(asked(literal), []);
 }
 
@@ -305,7 +306,7 @@ fn datetime_made_of(parts: Value) -> Value {
     for (name, value) in parts.as_object().expect("a map of arguments") {
         arguments[name] = value.clone();
     }
-    start("polars.datetime", arguments)
+    expression_of("polars.datetime", arguments)
 }
 
 /// The `Datetime` of 2024-03-01 as the request holds it, with what the author said of it.
@@ -339,7 +340,7 @@ fn a_datetime_asks_its_tick_unit_zone_and_ambiguity_as_authored() {
         ("ms", TimeUnit::Milliseconds),
     ] {
         let datetime = datetime_made_of(json!({ "time_unit": { "choice": word } }));
-        let range = start(
+        let range = expression_of(
             "polars.datetime_range",
             json!({ "start": datetime, "end": datetime_of(2024, 3, 2, 0) }),
         );
@@ -361,7 +362,7 @@ fn a_datetime_asks_its_tick_unit_zone_and_ambiguity_as_authored() {
             "time_zone": { "time_zone": "UTC" },
             "ambiguous": { "choice": word },
         }));
-        let range = start(
+        let range = expression_of(
             "polars.datetime_range",
             json!({ "start": datetime, "end": datetime_of(2024, 3, 2, 0) }),
         );
@@ -380,11 +381,12 @@ fn a_datetime_range_asks_the_zone_it_names_and_none_when_it_names_none() {
     let bounds = json!({ "start": datetime_of(2024, 3, 1, 9), "end": datetime_of(2024, 3, 1, 17) });
     let mut named = bounds.clone();
     named["time_zone"] = json!({ "time_zone": "Asia/Tokyo" });
-    let zone_of =
-        |arguments: Value| match asked(start("polars.datetime_range", arguments)).remove(0) {
-            RangeRequest::Datetime { time_zone, .. } => time_zone,
-            other => panic!("a datetime range was asked, not {other:?}"),
-        };
+    let zone_of = |arguments: Value| match asked(expression_of("polars.datetime_range", arguments))
+        .remove(0)
+    {
+        RangeRequest::Datetime { time_zone, .. } => time_zone,
+        other => panic!("a datetime range was asked, not {other:?}"),
+    };
     assert_eq!(zone_of(named), Some("Asia/Tokyo".to_owned()));
     assert_eq!(zone_of(bounds), None);
 }
@@ -398,7 +400,7 @@ fn a_range_asks_each_closure_as_authored_and_whether_it_runs_eagerly() {
         ("none", RangeClosed::None),
     ] {
         for eager in [true, false] {
-            let range = start(
+            let range = expression_of(
                 "polars.date_range",
                 json!({
                     "start": date_of(2024, 1, 1),
@@ -431,7 +433,7 @@ fn a_literal_bound_asks_its_dtype_and_whether_it_allows_objects_as_authored() {
         if let Some(allowed) = allow_object {
             arguments["allow_object"] = json!({ "boolean": allowed });
         }
-        chain(call("polars.lit", arguments), vec![])
+        expression_from(call("polars.lit", arguments), vec![])
     };
     let constant = |allow_object| {
         RangeBound::Constant(Box::new(TemporalConstant::Literal {
@@ -441,7 +443,7 @@ fn a_literal_bound_asks_its_dtype_and_whether_it_allows_objects_as_authored() {
         }))
     };
     for (given, allow_object) in [(Some(true), true), (Some(false), false), (None, false)] {
-        let range = start(
+        let range = expression_of(
             "polars.date_range",
             json!({ "start": literal(given), "end": literal(Some(true)) }),
         );

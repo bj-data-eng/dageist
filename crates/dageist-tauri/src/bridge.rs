@@ -49,7 +49,7 @@ use crate::identity::identity_view;
 use crate::node::{node_view, rows_view};
 use crate::offers::{
     AfterRequest, ArgumentRequest, CandidateRequest, ChosenOptionRequest, PositionRequest,
-    TypedRequest, fits_answer, offers_answer, options_view, readings_answer, step_starts_view,
+    TypedRequest, fits_answer, offers_answer, options_view, readings_answer, step_entries_view,
     wraps_answer,
 };
 use crate::sample_table::open_table::OpenTable;
@@ -190,7 +190,7 @@ struct OptionsArguments {
 
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
-struct StartsArguments {
+struct StepEntriesArguments {
     columns: Vec<String>,
     tables: Vec<String>,
 }
@@ -265,7 +265,7 @@ enum Command {
     CandidateFits,
     ReadTyped,
     OptionOffers,
-    StepStarts,
+    StepEntries,
     OpenSampleWindow,
     OpenSampleResult,
     TableBlock,
@@ -293,7 +293,7 @@ impl Command {
         Self::CandidateFits,
         Self::ReadTyped,
         Self::OptionOffers,
-        Self::StepStarts,
+        Self::StepEntries,
         Self::OpenSampleWindow,
         Self::OpenSampleResult,
         Self::TableBlock,
@@ -321,7 +321,7 @@ impl Command {
             Self::CandidateFits => "candidate_fits",
             Self::ReadTyped => "read_typed",
             Self::OptionOffers => "option_offers",
-            Self::StepStarts => "step_starts",
+            Self::StepEntries => "step_entries",
             Self::OpenSampleWindow => "open_sample_window",
             Self::OpenSampleResult => "open_sample_result",
             Self::TableBlock => "table_block",
@@ -457,9 +457,9 @@ impl Command {
                 let OptionsArguments { entry, chosen } = arguments(body)?;
                 json(&options_view(&entry, &chosen)?)
             }
-            Self::StepStarts => {
-                let StartsArguments { columns, tables } = arguments(body)?;
-                json(&step_starts_view(&columns, &tables))
+            Self::StepEntries => {
+                let StepEntriesArguments { columns, tables } = arguments(body)?;
+                json(&step_entries_view(&columns, &tables))
             }
             Self::OpenSampleWindow => {
                 let WindowArguments { keys } = arguments(body)?;

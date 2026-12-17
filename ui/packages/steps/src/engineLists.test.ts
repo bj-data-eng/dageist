@@ -33,7 +33,7 @@ function titles(groups: readonly OfferGroup[]): Array<string | null> {
 describe('the groups a list is made of', () => {
   it('are those the model lists for the word, in its order, each made by its own function', () => {
     const groups = listedGroups(
-      { word: 'chainStart' },
+      { word: 'root' },
       { fields: made('fields'), functions: made('functions'), inputs: made('inputs') },
     );
 
@@ -49,13 +49,13 @@ describe('the groups a list is made of', () => {
       inputs: made('inputs'),
     };
 
-    expect(titles(listedGroups({ word: 'functionStart', options: true }, makers))).toEqual([
+    expect(titles(listedGroups({ word: 'rootFunction', options: true }, makers))).toEqual([
       'options',
       'functions',
       'inputs',
       'fields',
     ]);
-    expect(titles(listedGroups({ word: 'functionStart', options: false }, makers))).toEqual([
+    expect(titles(listedGroups({ word: 'rootFunction', options: false }, makers))).toEqual([
       'functions',
       'inputs',
       'fields',
@@ -86,7 +86,7 @@ describe('the groups a list is made of', () => {
     const groups = listedGroups(
       { word: 'value', fromPath: true },
       {
-        chain: made('chain'),
+        expression: made('expression'),
         values: made('values'),
         inputs: made('inputs'),
         fields: made('fields'),
@@ -94,15 +94,15 @@ describe('the groups a list is made of', () => {
       },
     );
 
-    expect(titles(groups)).toEqual(['chain', 'values', 'inputs', 'fields']);
+    expect(titles(groups)).toEqual(['expression', 'values', 'inputs', 'fields']);
   });
 
   it('are not made where the drawing gives no function for a group the word may list, which does not compile', () => {
     // A drawing that lacks the function for a group is refused by the type, so it cannot fail while it draws.
-    const lacking: Accepts<'chainStart', { readonly inputs: Maker }> = false;
+    const lacking: Accepts<'root', { readonly inputs: Maker }> = false;
     const lackingSome: Accepts<'newStep', { readonly fields: Maker }> = false;
     const complete: Accepts<
-      'chainStart',
+      'root',
       { readonly functions: Maker; readonly inputs: Maker; readonly fields: Maker }
     > = true;
     expect([lacking, lackingSome, complete]).toEqual([false, false, true]);

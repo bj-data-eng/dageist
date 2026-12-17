@@ -8,8 +8,8 @@
 //! from the document where the test says Polars allows it.
 
 use crate::support::{
-    RequestContext, call, chain, document, engine_context, field, field_then, fixture_engine, many,
-    step, working_rows,
+    RequestContext, call, col_then, document, engine_context, expression_from, field,
+    fixture_engine, many, step, working_rows,
 };
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
@@ -172,7 +172,7 @@ fn assert_refused_and_not_collected(step: Value, working: &DataFrame) -> WalkRef
 /// The sort key `when(b).then(g).min()`: the predicate is a date, which the rule of a condition's
 /// predicate refuses, and Polars drops a sort key of one value without looking at it.
 fn a_date_as_the_predicate_of_a_sort_key() -> Value {
-    let key = chain(
+    let key = expression_from(
         call(
             "polars.when",
             json!({ "predicates": many(vec![field("b")]) }),
@@ -189,24 +189,24 @@ fn a_date_as_the_predicate_of_a_sort_key() -> Value {
 /// compared with a date, which the tables record Polars refusing, and Polars drops a sort key of
 /// one value without evaluating it.
 fn a_boolean_compared_with_a_date_in_a_sort_key() -> Value {
-    let predicate = field_then(
+    let predicate = col_then(
         "f",
         vec![
             call("Expr.last", json!({})),
             call(
                 "Expr.lt",
-                json!({ "other": field_then("a", vec![call("Expr.first", json!({}))]) }),
+                json!({ "other": col_then("a", vec![call("Expr.first", json!({}))]) }),
             ),
         ],
     );
-    let key = chain(
+    let key = expression_from(
         call(
             "polars.when",
             json!({ "predicates": many(vec![predicate]) }),
         ),
         vec![call(
             "When.then",
-            json!({ "statement": field_then("f", vec![call("Expr.sum", json!({}))]) }),
+            json!({ "statement": col_then("f", vec![call("Expr.sum", json!({}))]) }),
         )],
     );
     step("s", "LazyFrame.sort", json!({ "by": many(vec![key]) }))
@@ -280,7 +280,7 @@ fn a_join(left_on: Vec<Value>, right_on: Vec<Value>, options: Value) -> Value {
 fn a_bitwise_and_of_integers_and_strings_in_a_join_key_is_not_run_into_a_panic() {
     // Polars resolves its schema and panics where it joins the rows, in the thread of its own that
     // builds the table of keys. The tables record the panic.
-    let key = field_then(
+    let key = col_then(
         "rk",
         vec![call(
             "Expr.and_",
@@ -305,7 +305,7 @@ fn a_bitwise_and_of_integers_and_strings_in_a_join_key_is_not_run_into_a_panic()
 #[test]
 fn a_bitwise_and_of_a_count_and_a_string_in_a_sort_key_is_not_run_into_a_panic() {
     // Polars resolves its schema and panics in its top-k node, in a thread of its own.
-    let key = field_then(
+    let key = col_then(
         "f",
         vec![
             call("Expr.arg_max", json!({})),
@@ -321,13 +321,13 @@ fn a_bitwise_and_of_a_count_and_a_string_in_a_sort_key_is_not_run_into_a_panic()
 #[test]
 fn a_datetime_made_of_a_quotient_in_a_join_key_is_not_run_into_a_panic() {
     // Polars resolves its schema and panics in its time code where the rows are joined.
-    let datetime = chain(
+    let datetime = expression_from(
         call(
             "polars.datetime",
             json!({
                 "year": field("u"),
                 "month": field("u"),
-                "day": field_then(
+                "day": col_then(
                     "u",
                     vec![call("Expr.truediv", json!({ "other": field("u") }))],
                 ),
@@ -357,13 +357,13 @@ fn a_datetime_made_of_a_quotient_in_a_join_key_is_not_run_into_a_panic() {
 fn a_comparison_with_the_sum_of_a_null_and_a_list_is_not_run_into_a_panic() {
     // `a.list.std(0) != null + a` of lists of booleans: Polars resolves its schema and panics in
     // its arithmetic of lists where the rows are filtered.
-    let predicate = field_then(
+    let predicate = col_then(
         "a",
         vec![
             call("Expr.list.std", json!({ "ddof": { "integer": 0 } })),
             call(
                 "Expr.ne",
-                json!({ "other": chain(
+                json!({ "other": expression_from(
                     call("polars.lit", json!({ "value": { "boolean": null } })),
                     vec![call("Expr.add", json!({ "other": field("a") }))],
                 ) }),
@@ -384,7 +384,7 @@ fn a_comparison_with_the_sum_of_a_null_and_a_list_is_not_run_into_a_panic() {
 fn a_running_sum_of_the_first_of_an_array_in_a_pivot_is_not_run_into_a_panic() {
     // The schema of the aggregate says integers and the rows give wider ones, so that Polars panics
     // where it builds the lists of a group: the tables record the difference.
-    let aggregate = chain(
+    let aggregate = expression_from(
         call("polars.element", json!({})),
         vec![
             call("Expr.arr.first", json!({})),

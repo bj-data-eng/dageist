@@ -6,7 +6,7 @@ import catalogueFixture from '../../../host/fixtures/catalogue.json';
 import stepsFile from '../../../host/fixtures/corpus-steps.json?raw';
 import { decodeCorpusPart } from '../../../host/test-support/corpus';
 import { finishingEntries, groupedRoleOf, havingEntry, indexCatalogue, verbOf } from './catalogue';
-import { callInStep, linkSegment, parameterSegment } from './doc';
+import { callInStep, methodSegment, parameterSegment } from './doc';
 import { groupLayoutOf } from './group';
 import { outputDtypeOf, prepareRun, rowEndOf } from './report';
 
@@ -56,7 +56,7 @@ describe('the layout of a step that groups', () => {
 
   it('is empty for a step with no methods, which the engine does not hold of a group by', () => {
     const step = groupedStep('LazyFrame.group_by as it is added');
-    const bare = groupLayoutOf(catalogue, { ...step, links: [] });
+    const bare = groupLayoutOf(catalogue, { ...step, methods: [] });
     expect(bare).toEqual({ having: null, finishing: null });
   });
 });
@@ -64,12 +64,12 @@ describe('the layout of a step that groups', () => {
 describe('the call a way through a step reaches', () => {
   it('is a call after `group_by` where the way begins with a method, and one inside its own call otherwise', () => {
     const step = groupedStep('LazyGroupBy.having as it is put into a group by');
-    expect(callInStep(step, [linkSegment(0)])?.entry).toBe('LazyGroupBy.having');
-    expect(callInStep(step, [linkSegment(1)])?.entry).toBe(step.links[1]?.entry);
-    expect(callInStep(step, [linkSegment(9)])).toBeNull();
+    expect(callInStep(step, [methodSegment(0)])?.entry).toBe('LazyGroupBy.having');
+    expect(callInStep(step, [methodSegment(1)])?.entry).toBe(step.methods[1]?.entry);
+    expect(callInStep(step, [methodSegment(9)])).toBeNull();
     expect(callInStep(step, [])?.entry).toBe('LazyFrame.group_by');
     // An argument is no call.
-    expect(callInStep(step, [linkSegment(0), parameterSegment('predicates')])).toBeNull();
+    expect(callInStep(step, [methodSegment(0), parameterSegment('predicates')])).toBeNull();
   });
 });
 

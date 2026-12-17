@@ -20,9 +20,9 @@
 import type { EntryView } from '@dageist/host';
 
 /** The kinds of what an expression begins with, for a gap in what can follow it. */
-export type StartKind =
+export type RootKind =
   /** A column of the rows. */
-  | 'field'
+  | 'column'
   /** A connected single value. */
   | 'connectedValue'
   /** A connected list. */
@@ -53,7 +53,7 @@ export type Cover =
    * What an expression begins with, after which the editor cannot add a method that the engine
    * allows.
    */
-  | { readonly kind: 'start'; readonly start: StartKind }
+  | { readonly kind: 'root'; readonly root: RootKind }
   /** A parameter of an entry that its drawing does not set. */
   | { readonly kind: 'parameter'; readonly entry: string; readonly parameter: string }
   /** A kind of parameter that has no drawing, by the shape and kind that make it up. */
@@ -79,7 +79,7 @@ export type Cover =
 export const FOUND_BY = {
   entry: 'grid',
   context: 'grid',
-  start: 'grid',
+  root: 'grid',
   parameter: 'grid',
   parameterKind: 'grid',
   noContext: 'corpus',
@@ -102,8 +102,8 @@ export function coverKey(cover: Cover): string {
       return `entry ${cover.entry}`;
     case 'context':
       return `context ${cover.outer} ${cover.nested ?? 'alone'}`;
-    case 'start':
-      return `start ${cover.start}`;
+    case 'root':
+      return `root ${cover.root}`;
     case 'parameter':
       return `parameter ${cover.entry} ${cover.parameter}`;
     case 'parameterKind':

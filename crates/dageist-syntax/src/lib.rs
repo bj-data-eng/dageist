@@ -16,7 +16,7 @@
 //! conditional expression. This crate does not know what the names mean; `dageist-text` reads a
 //! tree as a step document, against the catalogue.
 //!
-//! [`parse`] parses source text as a [`Source`], or refuses it with a [`SyntaxError`] that says
+//! [`parse`] parses source text as a [`SyntaxTree`], or refuses it with a [`SyntaxError`] that says
 //! where and why. [`print()`] writes an [`Expr`] as source text that parses back to the same
 //! tree, laid out within [`WIDTH`] characters a line where it can be.
 
@@ -34,7 +34,7 @@ pub use parse::{KEYWORDS, parse};
 pub use print::{WIDTH, print, print_line};
 pub use span::{Position, Span};
 pub use tree::{
-    Argument, ArgumentKind, Chain, Comment, Expr, ExprKind, Link, Literal, LiteralValue, Source,
+    Argument, ArgumentKind, Chain, Comment, Expr, ExprKind, Link, Literal, LiteralValue, SyntaxTree,
 };
 
 #[cfg(test)]

@@ -1,6 +1,6 @@
 //! Adding, swapping, removing and moving steps.
 
-use crate::support::{call, chain, field, many, named, step};
+use crate::support::{call, expression_from, field, many, named, step};
 use dageist_editor::catalog::StepFrame;
 use dageist_editor::document::{Document, EditProblem};
 use serde_json::{Value, json};
@@ -42,7 +42,7 @@ fn a_sort_is_added_with_one_key_still_to_be_picked() {
 
 #[test]
 fn a_filter_is_added_with_an_equality_of_a_column_and_a_value_still_to_be_picked() {
-    let equality = chain(
+    let equality = expression_from(
         json!({ "hole": null }),
         vec![call("Expr.eq", json!({ "other": hole() }))],
     );
@@ -235,7 +235,7 @@ fn an_added_step_holds_its_first_hole_where_something_is_still_to_be_picked() {
         Some(vec![
             parameter("predicates"),
             dageist_engine_contract::Segment::Item(0),
-            dageist_engine_contract::Segment::Start,
+            dageist_engine_contract::Segment::Root,
         ])
     );
 }
@@ -247,7 +247,7 @@ fn an_entry_that_is_no_step_is_refused_and_so_is_one_the_catalogue_lacks() {
     let not_a_step = refused(empty().add_step(0, "Expr.abs", &frame));
     assert!(matches!(
         not_a_step.problem(),
-        EditProblem::NoStart { entry: "Expr.abs" }
+        EditProblem::NotAStep { entry: "Expr.abs" }
     ));
     let unknown = refused(empty().add_step(0, "LazyFrame.fly", &frame));
     assert!(matches!(unknown.problem(), EditProblem::UnknownEntry(id) if id == "LazyFrame.fly"));

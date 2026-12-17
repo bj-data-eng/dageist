@@ -10,14 +10,14 @@ import {
   hasLines,
   inlineOptions,
   lineOptions,
-  START_TONE,
+  ROOT_FUNCTION_TONE,
   openingAfterWrap,
   openingOf,
   parameterLayoutOf,
-  startLayoutOf,
+  rootFunctionLayoutOf,
   valueLabels,
   valuesOf,
-} from './starts';
+} from './rootFunctions';
 
 // What each function an expression begins with is laid out as, written from what the catalogue
 // says of its parameters and from how Polars names them, not from what the functions print.
@@ -32,7 +32,7 @@ function entryOf(id: string) {
 
 /** The layout of the function called `id`, with the names of its parameters in place of the parameters. */
 function layoutOf(id: string) {
-  const layout = startLayoutOf(entryOf(id));
+  const layout = rootFunctionLayoutOf(entryOf(id));
   return {
     lists: layout.lists.map((list) => [list.head?.name ?? null, list.rest.name]),
     required: layout.required.map((parameter) => parameter.name),
@@ -49,7 +49,7 @@ function call(entry: string, given: CallView['arguments'] = []): CallView {
 
 /** An expression that reads the column `name`, as an argument. */
 function field(name: string) {
-  return { kind: 'expression', start: { kind: 'call', call: col(name) }, links: [] } as const;
+  return { kind: 'expression', root: { kind: 'call', call: col(name) }, methods: [] } as const;
 }
 
 describe('a function that takes several values', () => {
@@ -172,7 +172,7 @@ describe('a function that is given nothing on lines of its own', () => {
         inline: [],
         lines: [],
       });
-      expect(hasLines(startLayoutOf(entryOf(id)), call(id)), id).toBe(false);
+      expect(hasLines(rootFunctionLayoutOf(entryOf(id)), call(id)), id).toBe(false);
     }
     expect(layoutOf('polars.row_index').inline).toEqual(['name']);
   });
@@ -181,7 +181,7 @@ describe('a function that is given nothing on lines of its own', () => {
     // `eager` of `coalesce`, `schema` of `struct`, the columns of `first` and `multithreaded` of
     // `arg_sort_by` are in Python’s signature and change nothing here.
     for (const id of ['polars.coalesce', 'polars.struct', 'polars.first', 'polars.arg_sort_by']) {
-      const layout = startLayoutOf(entryOf(id));
+      const layout = rootFunctionLayoutOf(entryOf(id));
       const drawn = [
         ...layout.lists.flatMap((list) => [list.head, list.rest]),
         ...layout.required,
@@ -197,9 +197,9 @@ describe('a function that is given nothing on lines of its own', () => {
   });
 
   it('is drawn on lines as soon as it has a part, a list, or an option that is an expression given', () => {
-    const date = startLayoutOf(entryOf('polars.date'));
+    const date = rootFunctionLayoutOf(entryOf('polars.date'));
     expect(hasLines(date, call('polars.date'))).toBe(true);
-    const duration = startLayoutOf(entryOf('polars.duration'));
+    const duration = rootFunctionLayoutOf(entryOf('polars.duration'));
     expect(hasLines(duration, call('polars.duration'))).toBe(false);
     expect(
       hasLines(duration, call('polars.duration', [{ parameter: 'hours', value: field('h') }])),
@@ -214,12 +214,15 @@ describe('a function that is given nothing on lines of its own', () => {
       ),
     ).toBe(false);
     expect(
-      hasLines(startLayoutOf(entryOf('polars.sum_horizontal')), call('polars.sum_horizontal')),
+      hasLines(
+        rootFunctionLayoutOf(entryOf('polars.sum_horizontal')),
+        call('polars.sum_horizontal'),
+      ),
     ).toBe(true);
   });
 
   it('is drawn by nothing where the catalogue lacks the function', () => {
-    expect(startLayoutOf(null)).toEqual({ lists: [], required: [], options: [] });
+    expect(rootFunctionLayoutOf(null)).toEqual({ lists: [], required: [], options: [] });
   });
 });
 
@@ -243,7 +246,7 @@ describe('where a part that is given is drawn', () => {
 });
 
 describe('the values of a list', () => {
-  const coalesce = startLayoutOf(entryOf('polars.coalesce')).lists[0];
+  const coalesce = rootFunctionLayoutOf(entryOf('polars.coalesce')).lists[0];
   if (coalesce === undefined) throw new Error('no list');
 
   it('are the first, drawn waiting where it is not given, then each of the others in order', () => {
@@ -255,7 +258,7 @@ describe('the values of a list', () => {
     ).toEqual([['exprs', null]]);
     const given = call('polars.coalesce', [
       { parameter: 'exprs', value: field('a') },
-      { parameter: 'more_exprs', value: { kind: 'many', items: [field('b'), field('c')] } },
+      { parameter: 'more_exprs', value: { kind: 'list', items: [field('b'), field('c')] } },
     ]);
     expect(valuesOf(coalesce, given).map(({ parameter, item }) => [parameter.name, item])).toEqual([
       ['exprs', null],
@@ -265,11 +268,11 @@ describe('the values of a list', () => {
   });
 
   it('are none for a list with no first value until one is added', () => {
-    const horizontal = startLayoutOf(entryOf('polars.sum_horizontal')).lists[0];
+    const horizontal = rootFunctionLayoutOf(entryOf('polars.sum_horizontal')).lists[0];
     if (horizontal === undefined) throw new Error('no list');
     expect(valuesOf(horizontal, call('polars.sum_horizontal'))).toEqual([]);
     const given = call('polars.sum_horizontal', [
-      { parameter: 'exprs', value: { kind: 'many', items: [field('a')] } },
+      { parameter: 'exprs', value: { kind: 'list', items: [field('a')] } },
     ]);
     expect(valuesOf(horizontal, given).map(({ item }) => item)).toEqual([0]);
   });
@@ -278,12 +281,12 @@ describe('the values of a list', () => {
     const entry = entryOf('polars.arg_sort_by');
     const chained = {
       kind: 'expression',
-      start: { kind: 'call', call: col('x') },
-      links: [{ entry: 'Expr.abs', arguments: [] }],
+      root: { kind: 'call', call: col('x') },
+      methods: [{ entry: 'Expr.abs', arguments: [] }],
     } as const;
     const given = call('polars.arg_sort_by', [
       { parameter: 'exprs', value: field('a') },
-      { parameter: 'more_exprs', value: { kind: 'many', items: [chained] } },
+      { parameter: 'more_exprs', value: { kind: 'list', items: [chained] } },
     ]);
     expect(valueLabels(entry, given, 'exprs')).toEqual(['a', 'value 2']);
     // A value with no pick is not a key yet.
@@ -291,7 +294,10 @@ describe('the values of a list', () => {
       valueLabels(
         entry,
         call('polars.arg_sort_by', [
-          { parameter: 'exprs', value: { kind: 'expression', start: { kind: 'hole' }, links: [] } },
+          {
+            parameter: 'exprs',
+            value: { kind: 'expression', root: { kind: 'hole' }, methods: [] },
+          },
         ]),
         'exprs',
       ),
@@ -384,9 +390,9 @@ describe('what opens once an expression has been put inside a function as its fi
 
 describe('the colour of a function an expression begins with', () => {
   it('is a call’s own, which is none of those of a column, a value, an input or a method', () => {
-    expect(START_TONE).toBe('call');
+    expect(ROOT_FUNCTION_TONE).toBe('call');
     for (const other of ['column', 'value', 'input', 'table', 'function', 'ink']) {
-      expect(START_TONE).not.toBe(other);
+      expect(ROOT_FUNCTION_TONE).not.toBe(other);
     }
   });
 });

@@ -20,7 +20,7 @@ export {
   GRIP,
   GivenSelect,
   Ground,
-  Link,
+  Method,
   PartName,
   PartValue,
   Parts,
@@ -33,8 +33,8 @@ export { Panel } from './Panel';
 export type { PanelProps } from './Panel';
 export { Peek } from './Peek';
 export type { PeekProps } from './Peek';
-export { Piece } from './Piece';
-export type { PieceActions, PieceProps, SideAction } from './Piece';
+export { SyntaxUnit } from './SyntaxUnit';
+export type { SyntaxUnitActions, SyntaxUnitProps, SideAction } from './SyntaxUnit';
 export { Popover } from './Popover';
 export type { PopoverProps } from './Popover';
 export { ManySlot, Slot, entriesInView } from './Slot';

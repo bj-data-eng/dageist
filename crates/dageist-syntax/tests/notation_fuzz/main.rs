@@ -24,7 +24,7 @@ const FIXED: &str = "dageist-syntax::printing-is-a-fixed-point";
 
 /// Fragments inserted into source text to break it: the notation's tokens, some of Python's that
 /// it refuses, and lines and comments.
-const PIECES: [&str; 32] = [
+const FRAGMENTS: [&str; 32] = [
     ".",
     "(",
     ")",
@@ -197,12 +197,12 @@ fn generate(entropy: &[u8]) -> String {
         text.push_str("\n)");
     }
     if draw.next().is_multiple_of(4) {
-        let piece = draw.pick(&PIECES);
+        let fragment = draw.pick(&FRAGMENTS);
         let mut at = draw.next() * 256 % (text.len() + 1);
         while !text.is_char_boundary(at) {
             at -= 1;
         }
-        text.insert_str(at, piece);
+        text.insert_str(at, fragment);
     }
     text
 }

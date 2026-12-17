@@ -7,10 +7,10 @@
         "entry": "LazyFrame.select",
         "arguments": {
           "exprs": {
-            "many": [
+            "list": [
               {
                 "expression": {
-                  "start": {
+                  "root": {
                     "entry": "polars.col",
                     "arguments": {
                       "name": {
@@ -20,7 +20,7 @@
                       }
                     }
                   },
-                  "then": []
+                  "methods": []
                 }
               }
             ]

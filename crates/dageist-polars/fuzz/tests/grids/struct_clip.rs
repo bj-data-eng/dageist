@@ -11,7 +11,7 @@
 use dageist_catalog::allowed::Representative;
 use dageist_fuzz::grid::{Choices, Grid, Known};
 use dageist_polars_fuzz::doc::{
-    call, chain, column, column_call, float_literal, integer_literal, named,
+    call, column, column_call, expression_from, float_literal, integer_literal, named,
 };
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Question};
 use dageist_polars_fuzz::literals::{self, Written};
@@ -131,12 +131,12 @@ fn clip(point: &Point) -> Result<Value, String> {
     let bound = point.bound.ok_or("no bound")?;
     let by = column(held);
     Ok(if point.literal_first.ok_or("no order")? {
-        chain(
-            literal["expression"]["start"].clone(),
+        expression_from(
+            literal["expression"]["root"].clone(),
             vec![call("Expr.clip", json!({ bound: by }))],
         )
     } else {
-        chain(
+        expression_from(
             column_call(held),
             vec![call("Expr.clip", json!({ bound: literal }))],
         )
@@ -154,7 +154,7 @@ fn case(point: &Point) -> Result<Case, String> {
             Connections::new(),
         ),
         Context::Aggregate => Case::of_grouping(
-            json!({ "by": json!({ "many": [column("n")] }) }),
+            json!({ "by": json!({ "list": [column("n")] }) }),
             vec![call(
                 "LazyGroupBy.agg",
                 json!({ "named_aggs": named(vec![("out", item)]) }),

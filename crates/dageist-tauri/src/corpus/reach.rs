@@ -18,11 +18,11 @@ pub(super) struct Plan {
     /// The class of the column the expression begins with, or of the values of the pivot's group.
     pub root: Representative,
     /// The methods, in order, each with what it follows.
-    pub links: Vec<(&'static str, After)>,
+    pub methods: Vec<(&'static str, After)>,
 }
 
 /// The function that begins an expression in `outer`: `polars.col`, or `polars.element` in a pivot.
-pub(super) const fn starting_entry(outer: Outer) -> &'static str {
+pub(super) const fn root_entry(outer: Outer) -> &'static str {
     match outer {
         Outer::PivotAggregate => "polars.element",
         _ => "polars.col",
@@ -33,8 +33,8 @@ pub(super) const fn starting_entry(outer: Outer) -> &'static str {
 /// offers lead from its first call, shortest first and, among equals, in the catalogue's order.
 pub(super) fn reach(grid: &Grid, context: Context) -> HashMap<(Representative, Shape), Plan> {
     let at = grid.context_at(context);
-    let start = grid.after_at(After::Start);
-    let source = grid.entry_at(starting_entry(context.outer()));
+    let root = grid.after_at(After::Root);
+    let source = grid.entry_at(root_entry(context.outer()));
     // A way is made of the methods that need the least given first, so that a prefix is not made
     // of calls whose arguments are the matter of the expression.
     let mut order: Vec<usize> = (0..grid.entries.len())
@@ -51,13 +51,13 @@ pub(super) fn reach(grid: &Grid, context: Context) -> HashMap<(Representative, S
     });
     let mut found: HashMap<(Representative, Shape), Plan> = HashMap::new();
     let mut queue: VecDeque<(Representative, Shape)> = VecDeque::new();
-    if matches!(grid.cell(at, start, source), Cell::Allowed { .. }) {
+    if matches!(grid.cell(at, root, source), Cell::Allowed { .. }) {
         for class in Representative::ALL {
             found.insert(
                 (class, Shape::Many),
                 Plan {
                     root: class,
-                    links: Vec::new(),
+                    methods: Vec::new(),
                 },
             );
             queue.push_back((class, Shape::Many));
@@ -83,13 +83,13 @@ pub(super) fn reach(grid: &Grid, context: Context) -> HashMap<(Representative, S
             if found.contains_key(&(next, gives)) {
                 continue;
             }
-            let mut links = plan.links.clone();
-            links.push((entry.id().as_str(), after));
+            let mut methods = plan.methods.clone();
+            methods.push((entry.id().as_str(), after));
             found.insert(
                 (next, gives),
                 Plan {
                     root: plan.root,
-                    links,
+                    methods,
                 },
             );
             queue.push_back((next, gives));

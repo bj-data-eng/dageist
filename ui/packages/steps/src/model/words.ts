@@ -10,14 +10,22 @@
 
 import type { ConditionGroup } from './conditions';
 import { groupOf } from './conditions';
-import type { ExpressionView, Shape, TestView, WhenLayout } from './doc';
+import type { ExpressionView, Shape, ComparisonLine, WhenLayout } from './doc';
 import type { Typed } from './doc';
-import { fieldNameOf, isElement, shapeOf, startCall, testOf, typedOf, whenOf } from './doc';
+import {
+  fieldNameOf,
+  isElement,
+  shapeOf,
+  rootCall,
+  comparisonLineOf,
+  typedOf,
+  whenOf,
+} from './doc';
 
 /** A group of offers, as a list holds it. */
 export type Group =
   /** The row that begins an expression of its own where a value is picked. */
-  | 'chain'
+  | 'expression'
   /** A numeric or string literal, as the engine parses it. */
   | 'values'
   /** The connected values and lists. */
@@ -41,17 +49,17 @@ export const OFFERED_INPUTS = ['value', 'list'] as const;
 /** A word of the editor that opens a list. */
 export type ListedWord =
   /** The word an expression begins with, which swaps what it begins with. */
-  | { readonly word: 'chainStart' }
+  | { readonly word: 'root' }
   /**
    * The word an expression begins with where it begins with a function, which also sets the
    * function's options.
    */
-  | { readonly word: 'functionStart'; readonly options: boolean }
+  | { readonly word: 'rootFunction'; readonly options: boolean }
   /**
    * The word an expression begins with where it begins with a numeric or string literal, which also
    * retypes it.
    */
-  | { readonly word: 'typedStart' }
+  | { readonly word: 'typedRoot' }
   /** The name of a method, which swaps the method and sets its options. */
   | { readonly word: 'method'; readonly options: boolean }
   /**
@@ -73,12 +81,12 @@ export type ListedWord =
 
 /** What each kind of word may list, in the order it shows it: the groups its components make. */
 export const GROUPS_OF_WORD = {
-  chainStart: ['functions', 'inputs', 'fields'],
-  functionStart: ['options', 'functions', 'inputs', 'fields'],
-  typedStart: ['values', 'functions', 'inputs', 'fields'],
+  root: ['functions', 'inputs', 'fields'],
+  rootFunction: ['options', 'functions', 'inputs', 'fields'],
+  typedRoot: ['values', 'functions', 'inputs', 'fields'],
   method: ['options', 'methods'],
   insertion: ['methods', 'wraps'],
-  value: ['chain', 'values', 'inputs', 'fields', 'functions'],
+  value: ['expression', 'values', 'inputs', 'fields', 'functions'],
   argument: ['values', 'inputs', 'fields'],
   step: ['options', 'steps'],
   newStep: ['steps'],
@@ -97,14 +105,14 @@ export function listsOf(word: ListedWord): readonly Group[] {
   switch (word.word) {
     case 'method':
     case 'step':
-    case 'functionStart':
+    case 'rootFunction':
       return word.options ? groups : groups.filter((group) => group !== 'options');
     case 'value':
       return word.fromPath ? groups : groups.filter((group) => group !== 'functions');
     case 'insertion':
       return word.wraps ? groups : groups.filter((group) => group !== 'wraps');
-    case 'chainStart':
-    case 'typedStart':
+    case 'root':
+    case 'typedRoot':
     case 'argument':
     case 'newStep':
       return groups;
@@ -117,28 +125,28 @@ export function listsOf(word: ListedWord): readonly Group[] {
  * Whether the row that begins an expression of its own is shown, which it is while nothing is
  * typed.
  */
-export function listsChainRow(typed: string): boolean {
+export function listsExpressionRow(typed: string): boolean {
   return typed === '';
 }
 
 /** What a value slot draws when it holds one word and not an expression. */
-export type WordShape = Exclude<Shape, { readonly kind: 'chain' }>;
+export type WordShape = Exclude<Shape, { readonly kind: 'expression' }>;
 
 /**
  * What a value in the document is when it is a connected input or a numeric or string literal,
  * alone.
  */
-export type StartShape = Extract<Shape, { readonly kind: 'input' | 'literal' }>;
+export type RootShape = Extract<Shape, { readonly kind: 'input' | 'literal' }>;
 
 /** How a slot draws the value it holds. */
 export type ValueDrawing =
   /** As the expression it is, which begins with a column or a function and has methods. */
-  | { readonly drawn: 'chain' }
+  | { readonly drawn: 'expression' }
   /**
    * As one word that a method can be added after: a connected input or a numeric or string literal,
    * in the document.
    */
-  | { readonly drawn: 'start'; readonly shape: StartShape }
+  | { readonly drawn: 'root'; readonly shape: RootShape }
   /**
    * As one word, after which nothing can be added: no pick, or a value that is not in the document.
    */
@@ -155,20 +163,20 @@ const UNSET: WordShape = { kind: 'unset' };
  */
 export function valueDrawing(expression: ExpressionView | null, inDocument: boolean): ValueDrawing {
   const shape = expression === null ? UNSET : shapeOf(expression);
-  if (shape.kind === 'chain') {
-    return inDocument ? { drawn: 'chain' } : { drawn: 'word', shape: UNSET };
+  if (shape.kind === 'expression') {
+    return inDocument ? { drawn: 'expression' } : { drawn: 'word', shape: UNSET };
   }
-  if (shape.kind === 'column' && inDocument && expression !== null) return { drawn: 'chain' };
+  if (shape.kind === 'column' && inDocument && expression !== null) return { drawn: 'expression' };
   // A method is added at a location of the document, so a value that is not in it has nothing to
   // add to.
   if ((shape.kind === 'input' || shape.kind === 'literal') && inDocument) {
-    return { drawn: 'start', shape };
+    return { drawn: 'root', shape };
   }
   return { drawn: 'word', shape };
 }
 
 /** How an expression is laid out, by what it begins with. */
-export type ChainBody =
+export type ExpressionBody =
   /** A `when`, with its condition, its `then` and its `otherwise` on lines of their own. */
   | { readonly body: 'when'; readonly layout: WhenLayout }
   /** `element`, which stands for the values of one cell of a pivot. */
@@ -178,18 +186,18 @@ export type ChainBody =
   /** A function with no word of its own, drawn as its name with what it was given. */
   | { readonly body: 'function' }
   /** A column, a connected input or no value yet, drawn as one word. */
-  | { readonly body: 'start' };
+  | { readonly body: 'root' };
 
 /** Returns how the expression `expression` is laid out. */
-export function chainBodyOf(expression: ExpressionView): ChainBody {
+export function expressionBodyOf(expression: ExpressionView): ExpressionBody {
   const layout = whenOf(expression);
   if (layout !== null) return { body: 'when', layout };
-  const call = startCall(expression.start);
+  const call = rootCall(expression.root);
   if (call !== null && isElement(call)) return { body: 'element' };
   const typed = call === null ? null : typedOf(call);
   if (typed !== null) return { body: 'typed', shown: typed.shown, isString: typed.isString };
   if (call !== null && fieldNameOf(call) === null) return { body: 'function' };
-  return { body: 'start' };
+  return { body: 'root' };
 }
 
 /**
@@ -198,22 +206,22 @@ export function chainBodyOf(expression: ExpressionView): ChainBody {
  * method that follows it stays; one that begins with a function lists the function's options
  * where it has `options` to set.
  */
-export function startWordOf(
-  body: ChainBody,
+export function rootWordOf(
+  body: ExpressionBody,
   options = false,
-): Extract<ListedWord, { readonly word: 'chainStart' | 'typedStart' | 'functionStart' }> {
-  if (body.body === 'typed') return { word: 'typedStart' };
-  return body.body === 'function' ? { word: 'functionStart', options } : { word: 'chainStart' };
+): Extract<ListedWord, { readonly word: 'root' | 'typedRoot' | 'rootFunction' }> {
+  if (body.body === 'typed') return { word: 'typedRoot' };
+  return body.body === 'function' ? { word: 'rootFunction', options } : { word: 'root' };
 }
 
 /** How a line of a condition is drawn. */
 export type LineDrawing =
   /** A column, a comparison and a value, as three words. */
-  | { readonly drawn: 'condition'; readonly test: TestView }
+  | { readonly drawn: 'condition'; readonly comparisonLine: ComparisonLine }
   /** A group of lines of its own, any of them or all of them. */
   | { readonly drawn: 'group'; readonly group: ConditionGroup }
   /** An expression of its own, which ends in a comparison. */
-  | { readonly drawn: 'chain' };
+  | { readonly drawn: 'expression' };
 
 /** Returns how the line `expression` of a condition is drawn, given the entries that compare. */
 export function lineDrawing(
@@ -222,8 +230,8 @@ export function lineDrawing(
 ): LineDrawing {
   const group = groupOf(expression);
   if (group !== null) return { drawn: 'group', group };
-  const test = testOf(expression, comparisons);
-  return test === null ? { drawn: 'chain' } : { drawn: 'condition', test };
+  const comparisonLine = comparisonLineOf(expression, comparisons);
+  return comparisonLine === null ? { drawn: 'expression' } : { drawn: 'condition', comparisonLine };
 }
 
 /** Where a method is added after the column of a comparison line, and what the list says of it. */
@@ -240,25 +248,27 @@ export interface FieldInsertion {
  * follow it. The method is added at index 0 among the methods, so that the comparison stays last,
  * and the line is then drawn as the expression it is.
  */
-export function fieldInsertion(test: TestView): FieldInsertion | null {
-  if (!actionsOf('chainStart').add) return null;
+export function fieldInsertion(comparisonLine: ComparisonLine): FieldInsertion | null {
+  if (!actionsOf('root').add) return null;
   return {
     label:
-      test.column === null ? 'Add a method after the column' : `Add a method after ${test.column}`,
+      comparisonLine.column === null
+        ? 'Add a method after the column'
+        : `Add a method after ${comparisonLine.column}`,
     at: 0,
   };
 }
 
 /** A part the editor draws with actions of its own. */
-export type PieceKind =
+export type ActionTarget =
   /** The word an expression begins with, which takes the whole expression away. */
-  | 'chainStart'
+  | 'root'
   /** The name of a method of an expression. */
   | 'method'
   /** A value drawn as one word. */
   | 'word'
   /** A connected input or a numeric or string literal, alone in the document, drawn as one word. */
-  | 'startWord'
+  | 'rootWord'
   /** The name of a step. */
   | 'step'
   /** The word `all of` or `any of`, which heads a condition or a group of lines. */
@@ -287,25 +297,25 @@ export interface Actions<Add extends boolean = boolean> {
  * this table says it has one.
  */
 const ADDS = {
-  chainStart: true,
+  root: true,
   method: true,
   step: true,
   conditionHead: true,
   conditionLine: true,
-  startWord: true,
+  rootWord: true,
   word: false,
   entry: false,
-} as const satisfies Readonly<Record<PieceKind, boolean>>;
+} as const satisfies Readonly<Record<ActionTarget, boolean>>;
 
 /**
  * Returns what can be done to a part of `kind`. A word that is one of several, with or without
  * a method to follow it, can be taken away where `removable`, and otherwise only be unset.
  */
-export function actionsOf<Kind extends PieceKind>(
+export function actionsOf<Kind extends ActionTarget>(
   kind: Kind,
   removable = true,
 ): Actions<(typeof ADDS)[Kind]> {
-  return { add: ADDS[kind], remove: kind === 'word' || kind === 'startWord' ? removable : true };
+  return { add: ADDS[kind], remove: kind === 'word' || kind === 'rootWord' ? removable : true };
 }
 
 /**

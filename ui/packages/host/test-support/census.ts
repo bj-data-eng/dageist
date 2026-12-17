@@ -35,13 +35,13 @@ export interface CensusForm {
 }
 
 /** What an expression begins with. */
-export type CensusStart =
-  | { readonly kind: 'field' }
+export type CensusRoot =
+  | { readonly kind: 'column' }
   | { readonly kind: 'connectedValue' }
   | { readonly kind: 'connectedList' }
   | { readonly kind: 'hole' }
   /** A numeric, string or Boolean literal, by the kind of literal. */
-  | { readonly kind: 'typed'; readonly literal: string }
+  | { readonly kind: 'literal'; readonly literal: string }
   /** A function an expression begins with, by its entry. */
   | { readonly kind: 'function'; readonly entry: string };
 
@@ -85,7 +85,7 @@ export interface CensusState {
 
 /** Every variant the step editor has to handle. */
 export interface Census {
-  readonly starts: readonly CensusStart[];
+  readonly roots: readonly CensusRoot[];
   readonly typedValues: readonly CensusTypedValue[];
   readonly typedReadings: readonly CensusReading[];
   readonly parameterKinds: readonly string[];
@@ -165,15 +165,15 @@ const readForm: Decode<CensusForm> = readRecord(['shape', 'kind'], (fields, path
   kind: readField(fields, path, 'kind', readKind),
 }));
 
-const readStart: Decode<CensusStart> = readTagged<CensusStart>('kind', {
-  field: { fields: [], read: () => ({ kind: 'field' }) },
+const readRoot: Decode<CensusRoot> = readTagged<CensusRoot>('kind', {
+  column: { fields: [], read: () => ({ kind: 'column' }) },
   connectedValue: { fields: [], read: () => ({ kind: 'connectedValue' }) },
   connectedList: { fields: [], read: () => ({ kind: 'connectedList' }) },
   hole: { fields: [], read: () => ({ kind: 'hole' }) },
-  typed: {
+  literal: {
     fields: ['literal'],
     read: (fields, path) => ({
-      kind: 'typed',
+      kind: 'literal',
       literal: readField(fields, path, 'literal', readString),
     }),
   },
@@ -251,7 +251,7 @@ const readState: Decode<CensusState> = readRecord(
 
 const readCensus: Decode<Census> = readRecord(
   [
-    'starts',
+    'roots',
     'typedValues',
     'typedReadings',
     'parameterKinds',
@@ -285,7 +285,7 @@ const readCensus: Decode<Census> = readRecord(
     'cells',
   ],
   (fields, path) => ({
-    starts: readField(fields, path, 'starts', readList(readStart)),
+    roots: readField(fields, path, 'roots', readList(readRoot)),
     typedValues: readField(fields, path, 'typedValues', readList(readTypedValue)),
     typedReadings: readField(fields, path, 'typedReadings', readList(readReading)),
     parameterKinds: readField(fields, path, 'parameterKinds', readWords),

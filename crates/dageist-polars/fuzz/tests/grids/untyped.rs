@@ -12,7 +12,7 @@ use dageist_engine_contract::Inputs;
 use dageist_fuzz::grid::{self, Choices, Grid, Judged};
 use dageist_polars::polars_types::{from_polars_dtype, from_polars_schema};
 use dageist_polars_fuzz::axes::{self, Param};
-use dageist_polars_fuzz::doc::{call, chain, column, column_call, many};
+use dageist_polars_fuzz::doc::{call, column, column_call, expression_from, many};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth};
 use dageist_polars_fuzz::literals::Written;
 use dageist_polars_fuzz::parity::{self, Difference};
@@ -219,7 +219,7 @@ fn judge(point: &Point, working: &DataFrame) -> (Claim, Option<Case>) {
         operation.param.method(),
         json!({ operation.param.name(): argument }),
     );
-    let item = chain(receiver, vec![method]);
+    let item = expression_from(receiver, vec![method]);
     let case = Case::of_step(
         "LazyFrame.select",
         json!({ "exprs": many(vec![item]) }),

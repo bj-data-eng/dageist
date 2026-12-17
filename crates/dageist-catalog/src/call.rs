@@ -3,7 +3,7 @@
 use dageist_engine_contract::limits::{Limit, LimitExceeded};
 use dageist_engine_contract::polars::DurationUse;
 use dageist_engine_contract::{
-    Call, Dtype, Expression, Given, Rule, Segment, Start, TimeUnit, Value,
+    Call, Dtype, Expression, NamedArgument, Root, Rule, Segment, TimeUnit, Value,
 };
 
 use crate::allowed::StringListLiteral;
@@ -21,9 +21,9 @@ pub enum CallPosition {
     /// The first call of a step.
     Step,
     /// The function an expression begins with.
-    Start,
+    Root,
     /// A method after the function an expression begins with.
-    Link,
+    Method,
     /// A call after a step begins with a `group_by`.
     Grouped,
 }
@@ -39,9 +39,9 @@ impl CallPosition {
                     Self::Grouped,
                     EntryKind::GroupedStep | EntryKind::GroupedEnd
                 )
-                | (Self::Start, EntryKind::Function | EntryKind::Condition)
+                | (Self::Root, EntryKind::Function | EntryKind::Condition)
                 | (
-                    Self::Link,
+                    Self::Method,
                     EntryKind::Expression | EntryKind::ConditionStep | EntryKind::ConditionEnd,
                 )
         )
@@ -52,8 +52,8 @@ impl CallPosition {
     pub const fn name(self) -> &'static str {
         match self {
             Self::Step => "a step",
-            Self::Start => "the function an expression starts with",
-            Self::Link => "a method of an expression",
+            Self::Root => "the function an expression starts with",
+            Self::Method => "a method of an expression",
             Self::Grouped => "a method after `group_by`",
         }
     }
@@ -82,7 +82,7 @@ pub enum ConditionNeed {
     /// A regular expression method must wait for `then`.
     Then,
     /// The condition call has no known transition.
-    KnownLink,
+    KnownConditionMethod,
 }
 
 impl ConditionNeed {
@@ -92,7 +92,7 @@ impl ConditionNeed {
         match self {
             Self::Stage(stage) => stage.name(),
             Self::Then => "`then`",
-            Self::KnownLink => "`when` or `then`",
+            Self::KnownConditionMethod => "`when` or `then`",
         }
     }
 }
@@ -100,7 +100,7 @@ impl ConditionNeed {
 impl ConditionStage {
     /// The stage set by a function or condition call, a connected input, or a hole.
     #[must_use]
-    pub fn from_start(entry: Option<&Entry>) -> Self {
+    pub fn from_root(entry: Option<&Entry>) -> Self {
         if entry.is_some_and(|entry| entry.kind() == EntryKind::Condition) {
             Self::When
         } else {
@@ -126,7 +126,7 @@ impl ConditionStage {
         matches!(self, Self::When | Self::ChainedWhen)
     }
 
-    /// Advances through a method accepted by [`CallPosition::Link`].
+    /// Advances through a method accepted by [`CallPosition::Method`].
     ///
     /// # Errors
     ///
@@ -146,7 +146,7 @@ impl ConditionStage {
             "ChainedWhen.then" => (Self::ChainedWhen, Self::ChainedThen),
             "ChainedThen.when" => (Self::ChainedThen, Self::ChainedWhen),
             "ChainedThen.otherwise" => (Self::ChainedThen, Self::Value),
-            _ => return Err(ConditionNeed::KnownLink),
+            _ => return Err(ConditionNeed::KnownConditionMethod),
         };
         if needs == self {
             Ok(leaves)
@@ -172,7 +172,7 @@ pub enum GroupStage {
 impl GroupStage {
     /// The stage set by a call accepted by [`CallPosition::Step`].
     #[must_use]
-    pub fn from_start(entry: &Entry) -> Self {
+    pub fn from_step_call(entry: &Entry) -> Self {
         if entry.kind() == EntryKind::Grouping {
             Self::Grouped
         } else {
@@ -219,20 +219,29 @@ impl GroupStage {
 /// # Errors
 ///
 /// Returns the first structural fault and its argument path.
-pub fn validate_givens(entry: &Entry, given: &[Given]) -> Result<(), ArgumentError> {
+pub fn validate_named_arguments(
+    entry: &Entry,
+    named_arguments: &[NamedArgument],
+) -> Result<(), ArgumentError> {
     validate_argument_sequence(
         entry,
-        given.iter().map(|given| (given.parameter(), given.value())),
+        named_arguments
+            .iter()
+            .map(|named_argument| (named_argument.parameter(), named_argument.value())),
     )
 }
 
 /// Returns the path to the first nonfinite number in the arguments of this
 /// call. Nested expressions are checked as calls in their own turn.
 #[must_use]
-pub fn first_non_finite(given: &[Given]) -> Option<Vec<Segment>> {
-    given.iter().find_map(|given| {
-        non_finite(given.value())
-            .map(|path| prefixed(Segment::Parameter(given.parameter().to_owned()), path))
+pub fn first_non_finite(named_arguments: &[NamedArgument]) -> Option<Vec<Segment>> {
+    named_arguments.iter().find_map(|named_argument| {
+        non_finite(named_argument.value()).map(|path| {
+            prefixed(
+                Segment::Parameter(named_argument.parameter().to_owned()),
+                path,
+            )
+        })
     })
 }
 
@@ -240,7 +249,7 @@ pub fn first_non_finite(given: &[Given]) -> Option<Vec<Segment>> {
 fn non_finite(value: &Value) -> Option<Vec<Segment>> {
     match value {
         Value::Float(number) if !number.is_finite() => Some(Vec::new()),
-        Value::Many(items) => items.iter().enumerate().find_map(|(at, item)| {
+        Value::List(items) => items.iter().enumerate().find_map(|(at, item)| {
             non_finite(item).map(|inside| prefixed(Segment::Item(at), inside))
         }),
         Value::Pairs(pairs) => pairs.iter().enumerate().find_map(|(at, (key, entry))| {
@@ -275,7 +284,7 @@ impl ArgumentValue for Value {
             Self::Table(_) => ArgumentView::Table,
             Self::Path(_) => ArgumentView::Path,
             Self::Pairs(pairs) => ArgumentView::Pairs(pairs),
-            Self::Many(items) => ArgumentView::Many(items),
+            Self::List(items) => ArgumentView::Many(items),
         }
     }
 }
@@ -401,7 +410,7 @@ pub fn week_mask_refused(call: &Call, entry: &Entry) -> Option<(Rule, String)> {
         .parameters()
         .iter()
         .find(|parameter| parameter.kind() == Kind::Boolean && parameter.shape() == Shape::Many)?;
-    let Value::Many(items) = call.argument(parameter.name())? else {
+    let Value::List(items) = call.argument(parameter.name())? else {
         return None;
     };
     let mask: Vec<Option<bool>> = items
@@ -423,7 +432,7 @@ pub fn unique_keys_refused(call: &Call, entry: &Entry) -> Option<(&'static str, 
         return None;
     }
     match call.argument("subset")? {
-        Value::Many(items) => {
+        Value::List(items) => {
             if let Some((rule, said)) = crate::allowed::forbids_unique_keys(items.len()) {
                 return Some(("subset", rule, said));
             }
@@ -533,7 +542,7 @@ pub fn key_count(call: &Call, entry: &Entry, of: &str) -> usize {
 #[must_use]
 pub fn items_of(call: &Call, name: &str) -> usize {
     match call.argument(name) {
-        Some(Value::Many(items)) => items.len(),
+        Some(Value::List(items)) => items.len(),
         Some(_) => 1,
         None => 0,
     }
@@ -563,7 +572,7 @@ pub fn per_key_booleans_refused(
         let Shape::PerItem(of) = parameter.shape() else {
             return None;
         };
-        let Value::Many(items) = call.argument(parameter.name())? else {
+        let Value::List(items) = call.argument(parameter.name())? else {
             return None;
         };
         let booleans: Vec<Option<bool>> = items
@@ -598,15 +607,15 @@ pub fn replacement_lists_refused(call: &Call, entry: &Entry) -> Option<(Rule, St
         let Value::Expression(expression) = call.argument(name)? else {
             return None;
         };
-        if !expression.links().is_empty() {
+        if !expression.methods().is_empty() {
             return None;
         }
-        let Start::Call(lit) = expression.start() else {
+        let Root::Call(lit) = expression.root() else {
             return None;
         };
         let items = match lit.argument("value")? {
             Value::Boolean(None) => return Some(StringListLiteral::NullList),
-            Value::Many(items) => items,
+            Value::List(items) => items,
             _ => return None,
         };
         let mut null = false;
@@ -715,12 +724,12 @@ fn is_integer_dtype(value: &Value) -> bool {
 /// `Expr::extract_i64`: a literal, a cast of a constant to an integer dtype, and the difference
 /// of two constants; an operator it cannot subtract is unreachable code, and the rest is refused.
 fn constant_of(expression: &Expression) -> Constant {
-    read_constant(expression.start(), expression.links())
+    read_constant(expression.root(), expression.methods())
 }
 
-fn read_constant(start: &Start, links: &[Call]) -> Constant {
-    let Some((last, before)) = links.split_last() else {
-        let Start::Call(call) = start else {
+fn read_constant(root: &Root, methods: &[Call]) -> Constant {
+    let Some((last, before)) = methods.split_last() else {
+        let Root::Call(call) = root else {
             return Constant::NotConstant;
         };
         if call.entry_id() != "polars.lit" {
@@ -753,11 +762,11 @@ fn read_constant(start: &Start, links: &[Call]) -> Constant {
     };
     match last.entry_id() {
         "Expr.cast" if last.argument("dtype").is_some_and(is_integer_dtype) => {
-            read_constant(start, before).cast()
+            read_constant(root, before).cast()
         }
         "Expr.sub" => {
-            let Some(left) = read_constant(start, before).integer() else {
-                return read_constant(start, before);
+            let Some(left) = read_constant(root, before).integer() else {
+                return read_constant(root, before);
             };
             match last.argument("other") {
                 // A difference out of the integer range is no constant Polars reads: it subtracts
@@ -798,10 +807,10 @@ pub fn constants(call: &Call, entry: &Entry) -> Vec<(&'static str, Constant)> {
 /// The integer `expression` is when it is an integer literal and nothing more: a literal without
 /// an explicit dtype, which would cast it, and no methods after it.
 fn integer_literal(expression: &Expression) -> Option<i64> {
-    if !expression.links().is_empty() {
+    if !expression.methods().is_empty() {
         return None;
     }
-    let Start::Call(call) = expression.start() else {
+    let Root::Call(call) = expression.root() else {
         return None;
     };
     if call.arguments().len() != 1 {
@@ -816,10 +825,10 @@ fn integer_literal(expression: &Expression) -> Option<i64> {
 /// The number `expression` is when it is a numeric literal and nothing more: a literal without an
 /// explicit dtype and no methods after it.
 fn typed_number(expression: &Expression) -> Option<Part> {
-    if !expression.links().is_empty() {
+    if !expression.methods().is_empty() {
         return None;
     }
-    let Start::Call(call) = expression.start() else {
+    let Root::Call(call) = expression.root() else {
         return None;
     };
     if call.entry_id() != "polars.lit" || call.arguments().len() != 1 {
@@ -897,7 +906,7 @@ pub fn names<'a>(call: &'a Call, entry: &Entry) -> Vec<(&'static str, &'a str)> 
             continue;
         };
         let held = match (parameter.kind(), value) {
-            (Kind::Field | Kind::Value(ValueType::String), Value::Many(items)) => {
+            (Kind::Field | Kind::Value(ValueType::String), Value::List(items)) => {
                 items.iter().collect::<Vec<_>>()
             }
             (Kind::Field | Kind::Value(ValueType::String), one) => vec![one],
@@ -957,10 +966,10 @@ pub fn floats(call: &Call, entry: &Entry) -> Vec<(&'static str, f64)> {
 /// The string `expression` is when it is a string literal and nothing more: a literal without an
 /// explicit dtype and no methods after it.
 fn string_literal(expression: &Expression) -> Option<&String> {
-    if !expression.links().is_empty() {
+    if !expression.methods().is_empty() {
         return None;
     }
-    let Start::Call(call) = expression.start() else {
+    let Root::Call(call) = expression.root() else {
         return None;
     };
     if call.entry_id() != "polars.lit" || call.arguments().len() != 1 {

@@ -20,12 +20,12 @@ fn preview_of(frame: &DataFrame) -> Vec<(String, Vec<Option<String>>)> {
         .iter()
         .map(|name| {
             format!(
-                r#"{{"expression":{{"start":{{"entry":"polars.col","arguments":{{"name":{{"columns":["{name}"]}}}}}},"then":[]}}}}"#
+                r#"{{"expression":{{"root":{{"entry":"polars.col","arguments":{{"name":{{"columns":["{name}"]}}}}}},"methods":[]}}}}"#
             )
         })
         .collect();
     let text = format!(
-        r#"{{"version":1,"steps":[{{"id":"all","call":{{"entry":"LazyFrame.select","arguments":{{"exprs":{{"many":[{}]}}}}}}}}]}}"#,
+        r#"{{"version":1,"steps":[{{"id":"all","call":{{"entry":"LazyFrame.select","arguments":{{"exprs":{{"list":[{}]}}}}}}}}]}}"#,
         fields.join(",")
     );
     let preview = Document::read(&text, TimeZonePolicy::Validate)

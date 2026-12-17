@@ -218,28 +218,28 @@ impl Sizes {
             return None;
         }
         let expression = argument.get("expression")?;
-        if !has_only(expression, &["start", "then"]) {
+        if !has_only(expression, &["root", "methods"]) {
             return None;
         }
-        let start = expression.get("start")?;
-        if !has_only(start, &["entry", "arguments"]) {
+        let root = expression.get("root")?;
+        if !has_only(root, &["entry", "arguments"]) {
             return None;
         }
-        let links = expression.get("then")?.as_array()?;
-        let arguments = start.get("arguments")?;
-        match start.get("entry")?.as_str()? {
-            "polars.lit" if links.is_empty() => literal_size(arguments),
+        let methods = expression.get("methods")?.as_array()?;
+        let arguments = root.get("arguments")?;
+        match root.get("entry")?.as_str()? {
+            "polars.lit" if methods.is_empty() => literal_size(arguments),
             // Inside a list `len()` is the length of the list. If `Expr.list.eval` or
             // `LazyFrame.join_where` is ever catalogued, `len()` reads more there (the length of a
             // list the document makes, the rows of a cross product): read it again then.
-            "polars.len" if one_step && links.is_empty() && is_empty_object(arguments) => {
+            "polars.len" if one_step && methods.is_empty() && is_empty_object(arguments) => {
                 Some(self.elements as f64)
             }
-            "polars.col" if one_step && reads_one_column(arguments) => match links.as_slice() {
+            "polars.col" if one_step && reads_one_column(arguments) => match methods.as_slice() {
                 [] => Some(self.largest),
-                [link] if has_only(link, &["entry", "arguments"]) => {
-                    let entry = link.get("entry")?.as_str()?;
-                    (ENDS.contains(&entry) && is_empty_object(link.get("arguments")?))
+                [method] if has_only(method, &["entry", "arguments"]) => {
+                    let entry = method.get("entry")?.as_str()?;
+                    (ENDS.contains(&entry) && is_empty_object(method.get("arguments")?))
                         .then_some(self.largest)
                 }
                 _ => None,
@@ -418,7 +418,9 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::doc::{call, chain, column, column_call, document, integer_literal, many, step};
+    use crate::doc::{
+        call, column, column_call, document, expression_from, integer_literal, many, step,
+    };
 
     /// A table of three rows.
     fn three() -> DataFrame {
@@ -434,7 +436,7 @@ mod tests {
         step(
             "s",
             "LazyFrame.select",
-            json!({ "exprs": many(vec![chain(column_call("a"), vec![call(entry, arguments)])]) }),
+            json!({ "exprs": many(vec![expression_from(column_call("a"), vec![call(entry, arguments)])]) }),
         )
     }
 
@@ -457,7 +459,7 @@ mod tests {
 
     /// The expression argument `polars.lit(value, dtype)`.
     fn literal(value: Value, dtype: &str) -> Value {
-        chain(
+        expression_from(
             call(
                 "polars.lit",
                 json!({ "value": value, "dtype": doc::dtype(dtype) }),
@@ -475,7 +477,7 @@ mod tests {
     }
 
     fn length() -> Value {
-        chain(call("polars.len", json!({})), Vec::new())
+        expression_from(call("polars.len", json!({})), Vec::new())
     }
 
     #[test]
@@ -554,7 +556,7 @@ mod tests {
             let end_cast = doc::then(column("b"), [end("Expr.first"), cast("Float64")]);
             assert!(held(end_cast), "{entry}");
             // A cast of a fraction.
-            let fraction = chain(
+            let fraction = expression_from(
                 call("polars.lit", json!({ "value": doc::float(0.5) })),
                 vec![cast("Float32")],
             );
@@ -585,9 +587,9 @@ mod tests {
                 json!({ "value": doc::string("3") }),
                 json!({ "value": {"integer": 3}, "allow_object": doc::boolean(true) }),
                 json!({ "dtype": doc::dtype("Int64") }),
-                json!({ "value": {"many": [{"integer": 3}]} }),
+                json!({ "value": {"list": [{"integer": 3}]} }),
             ] {
-                let size = chain(call("polars.lit", arguments), Vec::new());
+                let size = expression_from(call("polars.lit", arguments), Vec::new());
                 assert!(held(size), "{entry}");
             }
         }
@@ -627,11 +629,11 @@ mod tests {
     fn a_null_and_a_boolean_are_the_size_1() {
         for entry in SAMPLES {
             for size in [
-                chain(
+                expression_from(
                     call("polars.lit", json!({ "value": { "boolean": null } })),
                     Vec::new(),
                 ),
-                chain(
+                expression_from(
                     call("polars.lit", json!({ "value": doc::boolean(true) })),
                     Vec::new(),
                 ),
@@ -645,13 +647,13 @@ mod tests {
         }
         // Three samples of the size 1 are held, being a third sample, and so is a product past 16.
         let samples = |count: usize, n: i64| {
-            let links = (0..count)
+            let methods = (0..count)
                 .map(|_| call("Expr.sample", replacing(json!({ "n": integer_literal(n) }))))
                 .collect();
             let text = document(vec![step(
                 "s",
                 "LazyFrame.select",
-                json!({ "exprs": many(vec![chain(column_call("a"), links)]) }),
+                json!({ "exprs": many(vec![expression_from(column_call("a"), methods)]) }),
             )]);
             held(&text, &three())
         };
@@ -668,7 +670,7 @@ mod tests {
                 &document(vec![step(
                     "s",
                     "LazyFrame.select",
-                    json!({ "exprs": many(vec![chain(column_call("a"), two)]) })
+                    json!({ "exprs": many(vec![expression_from(column_call("a"), two)]) })
                 )]),
                 &three()
             ))
@@ -682,7 +684,7 @@ mod tests {
                 &document(vec![step(
                     "s",
                     "LazyFrame.select",
-                    json!({ "exprs": many(vec![chain(column_call("a"), vec![
+                    json!({ "exprs": many(vec![expression_from(column_call("a"), vec![
                         call("Expr.sample", replacing(json!({ "n": integer_literal(first) }))),
                         call("Expr.list.sample", replacing(json!({ "n": integer_literal(second) }))),
                     ])]) }),
@@ -775,7 +777,7 @@ mod tests {
     fn a_column_of_many_names_and_a_selector_are_unread() {
         for entry in SAMPLES {
             let held = |name: Value| {
-                let size = chain(call("polars.col", name), Vec::new());
+                let size = expression_from(call("polars.col", name), Vec::new());
                 asked_with_replacement(entry, json!({ "n": size }))
             };
             assert!(!held(json!({ "name": doc::columns(&["b"]) })));
@@ -1007,7 +1009,7 @@ mod tests {
         let big = df!("k" => [1_i64, 3_000_000_000]).expect("a table");
         let small = df!("k" => [1_i64, 3]).expect("a table");
         let joined = |entry: &str| {
-            let key = chain(
+            let key = expression_from(
                 column_call("a"),
                 vec![call(entry, replacing(json!({ "n": column("k") })))],
             );
@@ -1017,7 +1019,7 @@ mod tests {
                 json!({
                     "other": { "table": "other" },
                     "left_on": many(vec![key]),
-                    "right_on": many(vec![chain(column_call("k"), Vec::new())]),
+                    "right_on": many(vec![expression_from(column_call("k"), Vec::new())]),
                 }),
             )]);
             Document::read(&text, crate::asked_policy()).expect("a document")
@@ -1068,7 +1070,7 @@ mod tests {
     #[test]
     fn a_with_replacement_given_as_an_expression_is_taken_as_set() {
         let boolean_as_literal = |set: bool| {
-            chain(
+            expression_from(
                 call("polars.lit", json!({ "value": doc::boolean(set) })),
                 Vec::new(),
             )
@@ -1093,7 +1095,7 @@ mod tests {
         let text = document(vec![step(
             "s",
             "LazyFrame.select",
-            json!({ "exprs": many(vec![chain(column_call("a"), vec![call("Expr.shuffle", json!({ "seed": doc::integer(1) }))])]) }),
+            json!({ "exprs": many(vec![expression_from(column_call("a"), vec![call("Expr.shuffle", json!({ "seed": doc::integer(1) }))])]) }),
         )]);
         let read = Document::read(&text, crate::asked_policy()).expect("a document");
         let once = &read.steps()[0];

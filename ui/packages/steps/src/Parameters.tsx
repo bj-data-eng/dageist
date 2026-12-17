@@ -42,7 +42,7 @@ import {
   ManySlot,
   PartName,
   PartValue,
-  Piece,
+  SyntaxUnit,
   Slot,
   Word,
 } from '@dageist/design';
@@ -883,7 +883,7 @@ function ManyDrawing({ parameter, argument, path, around }: ListProps): React.JS
   const step = useStepAt();
   const drafts = useDrafts();
   const { kind } = parameter;
-  const items = argument?.kind === 'many' ? argument.items : [];
+  const items = argument?.kind === 'list' ? argument.items : [];
   const draftAt = draftKey('item', step.id, pathKey(path));
   const drafting = drafts.get(draftAt) !== undefined;
   if (controlOf(parameter).shape === 'columns' && kind.kind === 'column') {
@@ -1077,7 +1077,7 @@ function PairsDrawing({ parameter, argument, path, around }: ListProps): React.J
   const step = useStepAt();
   const drafts = useDrafts();
   const { kind } = parameter;
-  const entries = argument?.kind === 'pairs' ? argument.entries : [];
+  const entries = argument?.kind === 'pairs' ? argument.pairs : [];
   const draftAt = draftKey('entry', step.id, pathKey(path));
   const draft = drafts.get(draftAt);
   // The entries begun and not finished, which the document does not hold yet.
@@ -1101,9 +1101,9 @@ function PairsDrawing({ parameter, argument, path, around }: ListProps): React.J
     argument === undefined
       ? edits.setArgument(path, {
           kind: 'pairs',
-          entries: [{ key: entry.key, value: entry.value }],
+          pairs: [{ key: entry.key, value: entry.value }],
         })
-      : edits.insertEntry(path, entries.length, entry.key, entry.value);
+      : edits.insertPair(path, entries.length, entry.key, entry.value);
   // An entry whose sides are both known is sent once it is drawn so, one at a time: it waits,
   // showing what it picked, until the engine answers, and an edit the engine refuses loses nothing.
   const next = nextToSend(waiting, hole);
@@ -1146,13 +1146,13 @@ function PairsDrawing({ parameter, argument, path, around }: ListProps): React.J
         const valuePath = under(path, valueSegment(at));
         return (
           <DraggableThing key={at} index={at}>
-            <Piece
+            <SyntaxUnit
               remove={
                 entryActions.remove
                   ? {
                       label: `Remove entry ${String(at + 1)} of ${parameter.shown}`,
                       onPress: () => {
-                        void edits.removeEntry(keyPath);
+                        void edits.removePair(keyPath);
                       },
                     }
                   : null
@@ -1184,14 +1184,14 @@ function PairsDrawing({ parameter, argument, path, around }: ListProps): React.J
                   void edits.setArgument(valuePath, request);
                 }}
               />
-            </Piece>
+            </SyntaxUnit>
           </DraggableThing>
         );
       })}
       {waiting.map((entry, at) => (
         // An entry with a side still to be picked is not in the document: it waits here, and
         // shows what has been picked on it.
-        <Piece
+        <SyntaxUnit
           key={`waiting-${entry.id}`}
           remove={
             // One sent stays until the engine answers, since the document may yet take it.
@@ -1231,7 +1231,7 @@ function PairsDrawing({ parameter, argument, path, around }: ListProps): React.J
               pick(entry.id, 'value', request);
             }}
           />
-        </Piece>
+        </SyntaxUnit>
       ))}
       <Block
         label="+"
@@ -1324,7 +1324,7 @@ function EachDrawing({ parameter, argument, path, around }: ListProps): React.JS
   const callPath = path.slice(0, -1);
   const fallback = defaultWordOf(parameter);
   const valueFor = (index: number): string => {
-    const own = argument?.kind === 'many' ? argument.items[index] : argument;
+    const own = argument?.kind === 'list' ? argument.items[index] : argument;
     const held = heldWord(own);
     return held === '' ? fallback : held;
   };

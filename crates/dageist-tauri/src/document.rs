@@ -24,12 +24,12 @@ use dageist_editor::allowed::{InsertionPoint, Literal};
 use dageist_editor::catalog::StepFrame;
 use dageist_editor::document::RunError;
 use dageist_editor::document::{
-    Document, EditError, EditProblem, Thing, ValueKind, Wanted, field_expression, field_start,
+    Document, EditError, EditProblem, Thing, ValueKind, Wanted, column_root, field_expression,
     literal_expression,
 };
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{
-    Call, DocumentDtype, EngineContext, Expression, GraphEngine, Inputs, Start, TimeZonePolicy,
+    Call, DocumentDtype, EngineContext, Expression, GraphEngine, Inputs, Root, TimeZonePolicy,
     Value,
 };
 use serde::{Deserialize, Serialize};
@@ -46,12 +46,12 @@ use crate::report::{EditLocation, LocationView, RunView, location_view};
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct CallView {
     entry: String,
-    arguments: Vec<GivenView>,
+    arguments: Vec<NamedArgumentView>,
 }
 
 /// The argument given for one parameter of a call.
 #[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct GivenView {
+pub struct NamedArgumentView {
     parameter: String,
     value: ArgumentView,
 }
@@ -59,7 +59,7 @@ pub struct GivenView {
 /// What an expression begins with.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
-pub enum StartView {
+pub enum RootView {
     /// A call of a function that makes an expression, or `polars.when`.
     Call { call: CallView },
     /// A connected value or list, by name.
@@ -70,7 +70,7 @@ pub enum StartView {
 
 /// One entry of pairs.
 #[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct EntryView {
+pub struct PairView {
     key: ArgumentView,
     value: ArgumentView,
 }
@@ -80,10 +80,10 @@ pub struct EntryView {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum ArgumentView {
-    /// An expression: what it begins with, then its methods, in `links`.
+    /// An expression: what it begins with, then its methods, in `methods`.
     Expression {
-        start: StartView,
-        links: Vec<CallView>,
+        root: RootView,
+        methods: Vec<CallView>,
     },
     /// Names of input columns.
     Columns { names: Vec<String> },
@@ -112,19 +112,19 @@ pub enum ArgumentView {
     /// A file, folder or cloud location.
     Path { text: String },
     /// Key and value entries.
-    Pairs { entries: Vec<EntryView> },
+    Pairs { pairs: Vec<PairView> },
     /// An ordered list.
-    Many { items: Vec<ArgumentView> },
+    List { items: Vec<ArgumentView> },
 }
 
 /// One step of the document: its call, and, for a step that groups, the calls on the group by that
-/// follow `group_by`, which an expression holds as its `links`. A step that does not group has
+/// follow `group_by`, which an expression holds as its `methods`. A step that does not group has
 /// none.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct StepView {
     id: String,
     call: CallView,
-    links: Vec<CallView>,
+    methods: Vec<CallView>,
 }
 
 /// The steps of a document, in the order they run.
@@ -139,9 +139,9 @@ fn call_view(call: &Call) -> CallView {
         arguments: call
             .arguments()
             .iter()
-            .map(|given| GivenView {
-                parameter: given.parameter().to_owned(),
-                value: argument_view(given.value()),
+            .map(|named_argument| NamedArgumentView {
+                parameter: named_argument.parameter().to_owned(),
+                value: argument_view(named_argument.value()),
             })
             .collect(),
     }
@@ -149,14 +149,14 @@ fn call_view(call: &Call) -> CallView {
 
 fn expression_view(expression: &Expression) -> ArgumentView {
     ArgumentView::Expression {
-        start: match expression.start() {
-            Start::Call(call) => StartView::Call {
+        root: match expression.root() {
+            Root::Call(call) => RootView::Call {
                 call: call_view(call),
             },
-            Start::Input(name) => StartView::Input { name: name.clone() },
-            Start::Hole => StartView::Hole,
+            Root::Input(name) => RootView::Input { name: name.clone() },
+            Root::Hole => RootView::Hole,
         },
-        links: expression.links().iter().map(call_view).collect(),
+        methods: expression.methods().iter().map(call_view).collect(),
     }
 }
 
@@ -187,15 +187,15 @@ fn argument_view(value: &Value) -> ArgumentView {
         Value::Table(name) => ArgumentView::Table { name: name.clone() },
         Value::Path(text) => ArgumentView::Path { text: text.clone() },
         Value::Pairs(pairs) => ArgumentView::Pairs {
-            entries: pairs
+            pairs: pairs
                 .iter()
-                .map(|(key, value)| EntryView {
+                .map(|(key, value)| PairView {
                     key: argument_view(key),
                     value: argument_view(value),
                 })
                 .collect(),
         },
-        Value::Many(items) => ArgumentView::Many {
+        Value::List(items) => ArgumentView::List {
             items: items.iter().map(argument_view).collect(),
         },
     }
@@ -210,7 +210,7 @@ pub fn document_view(document: &Document) -> DocumentView {
             .map(|step| StepView {
                 id: step.id().as_str().to_owned(),
                 call: call_view(step.call()),
-                links: step.links().iter().map(call_view).collect(),
+                methods: step.methods().iter().map(call_view).collect(),
             })
             .collect(),
     }
@@ -262,7 +262,7 @@ pub(crate) enum ExpressionRequest {
     /// An expression still to be picked.
     Hole,
     /// The column called `name`.
-    Field { name: String },
+    Column { name: String },
     /// The connected input called `name`.
     Input { name: String },
     /// A literal.
@@ -273,7 +273,7 @@ impl ExpressionRequest {
     fn expression(&self) -> Result<Expression, ErrorView> {
         match self {
             Self::Hole => Ok(Expression::hole()),
-            Self::Field { name } => field_expression(name.as_str()),
+            Self::Column { name } => field_expression(name.as_str()),
             Self::Input { name } => Ok(Expression::input(name.as_str())),
             Self::Literal { literal } => literal_expression(&literal.literal()),
         }
@@ -284,12 +284,12 @@ impl ExpressionRequest {
 /// What an expression begins with, for an edit that changes only that.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
-pub(crate) enum StartRequest {
+pub(crate) enum RootRequest {
     Hole,
     Input {
         name: String,
     },
-    Field {
+    Column {
         name: String,
     },
     /// A literal, which an expression that has methods is retyped by.
@@ -298,15 +298,15 @@ pub(crate) enum StartRequest {
     },
 }
 
-impl StartRequest {
-    fn start(&self) -> Result<Start, ErrorView> {
+impl RootRequest {
+    fn root(&self) -> Result<Root, ErrorView> {
         match self {
-            Self::Hole => Ok(Start::Hole),
-            Self::Input { name } => Ok(Start::Input(name.clone())),
-            Self::Field { name } => field_start(name.as_str())
+            Self::Hole => Ok(Root::Hole),
+            Self::Input { name } => Ok(Root::Input(name.clone())),
+            Self::Column { name } => column_root(name.as_str())
                 .map_err(|refusal| ErrorView::of(ErrorKind::Failed, refusal.to_string())),
             Self::Literal { literal } => literal_expression(&literal.literal())
-                .map(|made| made.start().clone())
+                .map(|made| made.root().clone())
                 .map_err(|refusal| ErrorView::of(ErrorKind::Failed, refusal.to_string())),
         }
     }
@@ -315,7 +315,7 @@ impl StartRequest {
 /// One entry of pairs in a request.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct EntryRequest {
+pub(crate) struct PairRequest {
     key: ValueRequest,
     value: ValueRequest,
 }
@@ -339,8 +339,8 @@ pub(crate) enum ValueRequest {
     TimeZone { zone: Option<String> },
     Table { name: String },
     Path { text: String },
-    Pairs { entries: Vec<EntryRequest> },
-    Many { items: Vec<ValueRequest> },
+    Pairs { pairs: Vec<PairRequest> },
+    List { items: Vec<ValueRequest> },
 }
 
 impl ValueRequest {
@@ -367,13 +367,13 @@ impl ValueRequest {
             Self::TimeZone { zone } => Value::TimeZone(zone.clone()),
             Self::Table { name } => Value::Table(name.clone()),
             Self::Path { text } => Value::Path(text.clone()),
-            Self::Pairs { entries } => Value::Pairs(
-                entries
+            Self::Pairs { pairs } => Value::Pairs(
+                pairs
                     .iter()
-                    .map(|entry| Ok((entry.key.value(policy)?, entry.value.value(policy)?)))
+                    .map(|pair| Ok((pair.key.value(policy)?, pair.value.value(policy)?)))
                     .collect::<Result<_, ErrorView>>()?,
             ),
-            Self::Many { items } => Value::Many(
+            Self::List { items } => Value::List(
                 items
                     .iter()
                     .map(|item| item.value(policy))
@@ -442,7 +442,7 @@ pub(crate) enum EditRequest {
     /// An item of a list moved to the position `to`.
     MoveItem { item: EditLocation, to: usize },
     /// A new test put into a list of conditions.
-    InsertTest { list: EditLocation, at: usize },
+    InsertPredicate { list: EditLocation, at: usize },
     /// A new group of a function that groups tests put into a list of conditions.
     InsertGroup {
         list: EditLocation,
@@ -460,34 +460,34 @@ pub(crate) enum EditRequest {
     /// A further case taken away from a condition that begins with `when`.
     RemoveCase { condition: EditLocation, at: usize },
     /// An entry put into pairs.
-    InsertEntry {
+    InsertPair {
         pairs: EditLocation,
         at: usize,
         key: ValueRequest,
         value: ValueRequest,
     },
     /// An entry taken out of pairs.
-    RemoveEntry { entry: EditLocation },
+    RemovePair { pair: EditLocation },
     /// An entry of pairs moved to the position `to`.
-    MoveEntry { entry: EditLocation, to: usize },
+    MovePair { pair: EditLocation, to: usize },
     /// What an expression begins with, changed.
-    SetStart {
+    SetRoot {
         expression: EditLocation,
-        start: StartRequest,
+        root: RootRequest,
     },
     /// An expression made to begin with a function.
-    StartWith {
+    SetRootFunction {
         expression: EditLocation,
         entry: String,
     },
     /// The expression up to a method, or its first call, made the first argument of a function that
     /// begins the expression instead.
-    WrapChain {
+    WrapExpression {
         location: EditLocation,
         entry: String,
     },
     /// A method put into an expression.
-    InsertLink {
+    InsertMethod {
         expression: EditLocation,
         at: usize,
         entry: String,
@@ -495,16 +495,16 @@ pub(crate) enum EditRequest {
         insertion_point: Option<InsertionPointRequest>,
     },
     /// A method swapped for another method.
-    SwapLink {
-        link: EditLocation,
+    SwapMethod {
+        method: EditLocation,
         entry: String,
         #[serde(rename = "insertionPoint")]
         insertion_point: Option<InsertionPointRequest>,
     },
     /// A method taken away.
-    RemoveLink { link: EditLocation },
+    RemoveMethod { method: EditLocation },
     /// A method moved to the position `to`.
-    MoveLink { link: EditLocation, to: usize },
+    MoveMethod { method: EditLocation, to: usize },
     /// A call of a group by, such as `having`, put into a step that groups.
     InsertGroupCall {
         step: EditLocation,
@@ -578,7 +578,7 @@ impl EditRequest {
             }
             Self::RemoveItem { item } => document.remove_item(&location(item)?),
             Self::MoveItem { item, to } => document.move_item(&location(item)?, *to),
-            Self::InsertTest { list, at } => document.insert_test(&location(list)?, *at),
+            Self::InsertPredicate { list, at } => document.insert_predicate(&location(list)?, *at),
             Self::InsertGroup { list, at, entry } => {
                 document.insert_group(&location(list)?, *at, entry)
             }
@@ -587,53 +587,53 @@ impl EditRequest {
             Self::SwapGroup { group, entry } => document.swap_group(&location(group)?, entry),
             Self::InsertCase { condition, at } => document.insert_case(&location(condition)?, *at),
             Self::RemoveCase { condition, at } => document.remove_case(&location(condition)?, *at),
-            Self::InsertEntry {
+            Self::InsertPair {
                 pairs,
                 at,
                 key,
                 value,
-            } => document.insert_entry(
+            } => document.insert_pair(
                 &location(pairs)?,
                 *at,
                 key.value(policy)?,
                 value.value(policy)?,
             ),
-            Self::RemoveEntry { entry } => document.remove_entry(&location(entry)?),
-            Self::MoveEntry { entry, to } => document.move_entry(&location(entry)?, *to),
-            Self::SetStart { expression, start } => {
-                document.set_start(&location(expression)?, start.start()?)
+            Self::RemovePair { pair } => document.remove_pair(&location(pair)?),
+            Self::MovePair { pair, to } => document.move_pair(&location(pair)?, *to),
+            Self::SetRoot { expression, root } => {
+                document.set_root(&location(expression)?, root.root()?)
             }
-            Self::StartWith { expression, entry } => {
-                document.start_with(&location(expression)?, entry)
+            Self::SetRootFunction { expression, entry } => {
+                document.set_root_function(&location(expression)?, entry)
             }
-            Self::WrapChain {
+            Self::WrapExpression {
                 location: at,
                 entry,
-            } => document.wrap_chain(&location(at)?, entry),
-            Self::InsertLink {
+            } => document.wrap_expression(&location(at)?, entry),
+            Self::InsertMethod {
                 expression,
                 at,
                 entry,
                 insertion_point: requested,
-            } => document.insert_link(
+            } => document.insert_method(
                 &location(expression)?,
                 *at,
                 entry,
                 insertion_point_of(requested)?.as_ref(),
                 questions,
             ),
-            Self::SwapLink {
-                link,
+            Self::SwapMethod {
+                method,
                 entry,
                 insertion_point: requested,
-            } => document.swap_link(
-                &location(link)?,
+            } => document.swap_method(
+                &location(method)?,
                 entry,
                 insertion_point_of(requested)?.as_ref(),
                 questions,
             ),
-            Self::RemoveLink { link } => document.remove_link(&location(link)?),
-            Self::MoveLink { link, to } => document.move_link(&location(link)?, *to),
+            Self::RemoveMethod { method } => document.remove_method(&location(method)?),
+            Self::MoveMethod { method, to } => document.move_method(&location(method)?, *to),
             Self::InsertGroupCall { step, at, entry } => {
                 document.insert_group_call(&location(step)?, *at, entry)
             }
@@ -722,9 +722,9 @@ pub(crate) enum ThingView {
     Parameter,
     Item,
     Key,
-    EntryValue,
-    Start,
-    Link,
+    PairValue,
+    Root,
+    Method,
     ExpressionWithoutCall,
     /// An argument of this kind.
     #[serde(rename_all = "camelCase")]
@@ -740,9 +740,9 @@ const fn thing_view(thing: Thing) -> ThingView {
         Thing::Parameter => ThingView::Parameter,
         Thing::Item => ThingView::Item,
         Thing::Key => ThingView::Key,
-        Thing::EntryValue => ThingView::EntryValue,
-        Thing::Start => ThingView::Start,
-        Thing::Link => ThingView::Link,
+        Thing::PairValue => ThingView::PairValue,
+        Thing::Root => ThingView::Root,
+        Thing::Method => ThingView::Method,
         Thing::ExpressionWithoutCall => ThingView::ExpressionWithoutCall,
         Thing::Value(kind) => ThingView::Value {
             of: value_kind_view(kind),
@@ -759,9 +759,9 @@ impl ThingView {
         "parameter",
         "item",
         "key",
-        "entryValue",
-        "start",
-        "link",
+        "pairValue",
+        "root",
+        "method",
         "expressionWithoutCall",
         "value",
     ];
@@ -775,8 +775,8 @@ pub(crate) enum WantedView {
     Argument,
     Parameter,
     Item,
-    EntryPart,
-    Link,
+    PairPart,
+    Method,
     GroupCall,
     Expression,
     List,
@@ -790,8 +790,8 @@ const fn wanted_view(wanted: Wanted) -> WantedView {
         Wanted::Argument => WantedView::Argument,
         Wanted::Parameter => WantedView::Parameter,
         Wanted::Item => WantedView::Item,
-        Wanted::EntryPart => WantedView::EntryPart,
-        Wanted::Link => WantedView::Link,
+        Wanted::PairPart => WantedView::PairPart,
+        Wanted::Method => WantedView::Method,
         Wanted::GroupCall => WantedView::GroupCall,
         Wanted::Expression => WantedView::Expression,
         Wanted::List => WantedView::List,
@@ -808,8 +808,8 @@ impl WantedView {
         Self::Argument,
         Self::Parameter,
         Self::Item,
-        Self::EntryPart,
-        Self::Link,
+        Self::PairPart,
+        Self::Method,
         Self::GroupCall,
         Self::Expression,
         Self::List,
@@ -841,9 +841,9 @@ pub(crate) enum ProblemView {
     /// An entry the catalogue lacks.
     UnknownEntry { entry: String },
     /// An entry that starts no step.
-    NoStart { entry: &'static str },
+    NotAStep { entry: &'static str },
     /// A function with no expression parameter that an expression could be the first argument of.
-    TakesNoChain { entry: &'static str },
+    TakesNoExpression { entry: &'static str },
     /// An expression or entry that is no group of conditions; `entry` is null for an expression
     /// that begins with no call.
     NotAGroup { entry: Option<&'static str> },
@@ -871,8 +871,8 @@ impl ProblemView {
         "noDefault",
         "outOfRange",
         "unknownEntry",
-        "noStart",
-        "takesNoChain",
+        "notAStep",
+        "takesNoExpression",
         "notAGroup",
         "notACondition",
         "cannotAdd",
@@ -905,8 +905,8 @@ fn problem_view(problem: &EditProblem) -> Result<ProblemView, ErrorView> {
         EditProblem::UnknownEntry(entry) => ProblemView::UnknownEntry {
             entry: entry.clone(),
         },
-        EditProblem::NoStart { entry } => ProblemView::NoStart { entry },
-        EditProblem::TakesNoChain { entry } => ProblemView::TakesNoChain { entry },
+        EditProblem::NotAStep { entry } => ProblemView::NotAStep { entry },
+        EditProblem::TakesNoExpression { entry } => ProblemView::TakesNoExpression { entry },
         EditProblem::NotAGroup { entry } => ProblemView::NotAGroup { entry: *entry },
         EditProblem::NotACondition { entry } => ProblemView::NotACondition { entry: *entry },
         EditProblem::CannotAdd(refusal) => ProblemView::CannotAdd {

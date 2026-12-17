@@ -5,17 +5,17 @@ use dageist_catalog::Applies;
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
 use dageist_editor::allowed::{After, InsertionPoint, Literal};
 use dageist_editor::document::{Document, Step};
-use dageist_editor::document::{checked_expression, field_start, literal_expression};
+use dageist_editor::document::{checked_expression, column_root, literal_expression};
 use dageist_engine_contract::{
-    Call, DocumentDtype, Given, Location, RefusalSource, Segment, Start, StepId, TimeZonePolicy,
-    Value,
+    Call, DocumentDtype, Location, NamedArgument, RefusalSource, Root, Segment, StepId,
+    TimeZonePolicy, Value,
 };
 
 use super::Case;
-use super::chains::Planner;
 use super::documents::{
-    StartPlan, call, field, filled, hole, host_in, one_step, with_link, with_start,
+    RootPlan, call, field, filled, hole, host_in, one_step, with_method, with_root,
 };
+use super::expressions::Planner;
 use super::grid::Cell;
 use super::source::{OTHER, column_of, right_column_of};
 
@@ -29,8 +29,8 @@ pub(super) fn cause_cases() -> Vec<Case> {
         "LazyFrame.join",
         vec![
             ("other", Value::Table("missing".to_owned())),
-            ("left_on", Value::Many(vec![field(&integer)])),
-            ("right_on", Value::Many(vec![field(&integer)])),
+            ("left_on", Value::List(vec![field(&integer)])),
+            ("right_on", Value::List(vec![field(&integer)])),
         ],
     );
     // The connected table is no value or list, so an expression cannot begin with it.
@@ -38,8 +38,8 @@ pub(super) fn cause_cases() -> Vec<Case> {
         "LazyFrame.select",
         vec![(
             "exprs",
-            Value::Many(vec![Value::Expression(
-                checked_expression(Start::Input(OTHER.to_owned()), vec![]).expect("a chain"),
+            Value::List(vec![Value::Expression(
+                checked_expression(Root::Input(OTHER.to_owned()), vec![]).expect("a chain"),
             )]),
         )],
     );
@@ -48,12 +48,12 @@ pub(super) fn cause_cases() -> Vec<Case> {
     // after it are not counted. A step that takes every 0th row is refused by a rule and is no such
     // step.
     let below_nothing = checked_expression(
-        Start::Call(call("polars.lit", vec![("value", Value::Integer(-1))])),
+        Root::Call(call("polars.lit", vec![("value", Value::Integer(-1))])),
         vec![],
     )
     .expect("a literal");
     let raised = checked_expression(
-        Start::Call(call(
+        Root::Call(call(
             "polars.col",
             vec![("name", Value::Columns(vec![integer.clone()]))],
         )),
@@ -65,14 +65,14 @@ pub(super) fn cause_cases() -> Vec<Case> {
     .expect("a chain");
     let failed_on_the_rows = one_step(
         "LazyFrame.select",
-        vec![("exprs", Value::Many(vec![Value::Expression(raised)]))],
+        vec![("exprs", Value::List(vec![Value::Expression(raised)]))],
     );
     let mut after_failure = failed_on_the_rows.steps().to_vec();
     after_failure.extend(one_step("LazyFrame.head", vec![]).steps().to_vec());
     let after_failure = Document::new(after_failure).expect("two steps");
     let still_to_pick = one_step(
         "LazyFrame.select",
-        vec![("exprs", Value::Many(vec![hole()]))],
+        vec![("exprs", Value::List(vec![hole()]))],
     );
     // A step is not run after one that was refused.
     let mut steps = unknown_table.steps().to_vec();
@@ -113,12 +113,12 @@ pub(super) fn cause_cases() -> Vec<Case> {
     cases
 }
 
-/// A document of one `select` of the expression `start`, followed by the methods `links`.
-fn selected(start: Call, links: Vec<Call>) -> Document {
-    let expression = checked_expression(Start::Call(start), links).expect("a chain");
+/// A document of one `select` of the expression `root`, followed by the methods `methods`.
+fn selected(root: Call, methods: Vec<Call>) -> Document {
+    let expression = checked_expression(Root::Call(root), methods).expect("a chain");
     one_step(
         "LazyFrame.select",
-        vec![("exprs", Value::Many(vec![Value::Expression(expression)]))],
+        vec![("exprs", Value::List(vec![Value::Expression(expression)]))],
     )
 }
 
@@ -128,10 +128,10 @@ fn selected(start: Call, links: Vec<Call>) -> Document {
 /// call is refused where it stands for the list, so the refusal is made by hand.
 fn typed_list_cases() -> Vec<Case> {
     let lit = |items: Vec<Value>, dtype: Option<&str>| {
-        let mut given = vec![Given::new("value", Value::Many(items))];
+        let mut given = vec![NamedArgument::new("value", Value::List(items))];
         if let Some(word) = dtype {
             let dtype = DocumentDtype::parse(word, TimeZonePolicy::Validate).expect("a dtype");
-            given.push(Given::new("dtype", Value::Dtype(dtype)));
+            given.push(NamedArgument::new("dtype", Value::Dtype(dtype)));
         }
         selected(Call::from_parts("polars.lit", given), vec![])
     };
@@ -163,17 +163,17 @@ fn typed_list_cases() -> Vec<Case> {
 /// tables measure the mask at its default.
 fn week_mask_cases() -> Vec<Case> {
     let date = column_of(Representative::Date);
-    let start = call("polars.col", vec![("name", Value::Columns(vec![date]))]);
+    let root = call("polars.col", vec![("name", Value::Columns(vec![date]))]);
     let all_off = Call::from_parts(
         "Expr.dt.is_business_day",
-        vec![Given::new(
+        vec![NamedArgument::new(
             "week_mask",
-            Value::Many(vec![Value::Boolean(Some(false)); 7]),
+            Value::List(vec![Value::Boolean(Some(false)); 7]),
         )],
     );
     vec![Case {
         name: "a week mask of seven days that are all off".to_owned(),
-        document: selected(start, vec![all_off]),
+        document: selected(root, vec![all_off]),
     }]
 }
 
@@ -185,7 +185,7 @@ fn key_cases() -> Vec<Case> {
     let key = || {
         Value::Expression(
             checked_expression(
-                Start::Call(call(
+                Root::Call(call(
                     "polars.col",
                     vec![("name", Value::Columns(vec![integer.clone()]))],
                 )),
@@ -195,28 +195,28 @@ fn key_cases() -> Vec<Case> {
         )
     };
     let booleans = |items: &[bool]| {
-        Value::Many(
+        Value::List(
             items
                 .iter()
                 .map(|boolean| Value::Boolean(Some(*boolean)))
                 .collect(),
         )
     };
-    let ranked = |given: Vec<Given>| {
+    let ranked = |named_arguments: Vec<NamedArgument>| {
         selected(
             call(
                 "polars.col",
                 vec![("name", Value::Columns(vec![integer.clone()]))],
             ),
-            vec![Call::from_parts("Expr.top_k_by", given)],
+            vec![Call::from_parts("Expr.top_k_by", named_arguments)],
         )
     };
     vec![
         Case {
             name: "a ranking given two flags for one key".to_owned(),
             document: ranked(vec![
-                Given::new("by", Value::Many(vec![key()])),
-                Given::new("reverse", booleans(&[true, false])),
+                NamedArgument::new("by", Value::List(vec![key()])),
+                NamedArgument::new("reverse", booleans(&[true, false])),
             ]),
         },
         Case {
@@ -226,7 +226,7 @@ fn key_cases() -> Vec<Case> {
                 "LazyFrame.top_k",
                 vec![
                     ("k", Value::Integer(1)),
-                    ("by", Value::Many(vec![key()])),
+                    ("by", Value::List(vec![key()])),
                     ("reverse", booleans(&[true, false])),
                 ],
             ),
@@ -244,24 +244,27 @@ fn unique_cases() -> Vec<Case> {
     let number = || {
         Value::Expression(
             checked_expression(
-                Start::Call(call("polars.lit", vec![("value", Value::Integer(1))])),
+                Root::Call(call("polars.lit", vec![("value", Value::Integer(1))])),
                 vec![],
             )
             .expect("a number"),
         )
     };
     let struct_column = column_of(Representative::Struct);
-    let shifted = Call::from_parts("Expr.shift", vec![Given::new("fill_value", number())]);
+    let shifted = Call::from_parts(
+        "Expr.shift",
+        vec![NamedArgument::new("fill_value", number())],
+    );
     vec![
         Case {
             name: "a step that keeps each different row once given a list of no key".to_owned(),
-            document: one_step("LazyFrame.unique", vec![("subset", Value::Many(vec![]))]),
+            document: one_step("LazyFrame.unique", vec![("subset", Value::List(vec![]))]),
         },
         Case {
             name: "a step that keeps each different row once given a number as its key".to_owned(),
             document: one_step(
                 "LazyFrame.unique",
-                vec![("subset", Value::Many(vec![number()]))],
+                vec![("subset", Value::List(vec![number()]))],
             ),
         },
         Case {
@@ -302,12 +305,12 @@ fn unique_cases() -> Vec<Case> {
                 vec![Call::from_parts(
                     "Expr.sample",
                     vec![
-                        Given::new("n", number()),
-                        Given::new(
+                        NamedArgument::new("n", number()),
+                        NamedArgument::new(
                             "fraction",
                             Value::Expression(
                                 checked_expression(
-                                    Start::Call(call(
+                                    Root::Call(call(
                                         "polars.lit",
                                         vec![("value", Value::Float(0.5))],
                                     )),
@@ -419,12 +422,12 @@ fn reshape_cases() -> Vec<Case> {
 /// default.
 fn holidays_cases() -> Vec<Case> {
     let date = column_of(Representative::Date);
-    let start = call(
+    let root = call(
         "polars.col",
         vec![("name", Value::Columns(vec![date.clone()]))],
     );
     let holidays = checked_expression(
-        Start::Call(call(
+        Root::Call(call(
             "polars.col",
             vec![("name", Value::Columns(vec![date]))],
         )),
@@ -433,11 +436,11 @@ fn holidays_cases() -> Vec<Case> {
     .expect("a chain");
     let given = Call::from_parts(
         "Expr.dt.is_business_day",
-        vec![Given::new("holidays", Value::Expression(holidays))],
+        vec![NamedArgument::new("holidays", Value::Expression(holidays))],
     );
     vec![Case {
         name: "holidays that are a date and not a list of dates".to_owned(),
-        document: selected(start, vec![given]),
+        document: selected(root, vec![given]),
     }]
 }
 
@@ -497,11 +500,11 @@ pub(super) fn call_cases(planner: &mut Planner<'_>) -> Vec<Case> {
         let found_context = grid.contexts[context];
         let id = grid.entries[number].id().as_str();
         let plan = planner.reach(context)[&(class, shape)].clone();
-        let (document, at) = planner.chain(found_context, &plan);
-        let document = with_link(
+        let (document, at) = planner.expression_from(found_context, &plan);
+        let document = with_method(
             &document,
             &at,
-            plan.links.len(),
+            plan.methods.len(),
             id,
             &InsertionPoint::new(
                 found_context,
@@ -513,7 +516,7 @@ pub(super) fn call_cases(planner: &mut Planner<'_>) -> Vec<Case> {
             class,
         );
         let document = super::documents::filled(&document);
-        if !refused_the_same(&document, plan.links.len() + 1, source) {
+        if !refused_the_same(&document, plan.methods.len() + 1, source) {
             continue;
         }
         done.push(source);
@@ -528,23 +531,23 @@ pub(super) fn call_cases(planner: &mut Planner<'_>) -> Vec<Case> {
             document,
         });
     }
-    cases.extend(start_cases(planner, &mut done));
+    cases.extend(root_cases(planner, &mut done));
     cases
 }
 
 /// The documents of the refusals the tables give a function that begins an expression: the first
 /// context, in the order of the grid, where the walk gives the function the same refusal, for each
 /// source not held yet.
-fn start_cases(planner: &Planner<'_>, done: &mut Vec<RefusalSource>) -> Vec<Case> {
+fn root_cases(planner: &Planner<'_>, done: &mut Vec<RefusalSource>) -> Vec<Case> {
     let grid = planner.grid;
-    let start = grid.after_at(After::Start);
+    let root = grid.after_at(After::Root);
     let mut cases = Vec::new();
     for context in 0..grid.contexts.len() {
         for (number, entry) in grid.entries.iter().enumerate() {
             if !matches!(entry.applies(), Applies::Function | Applies::Condition) {
                 continue;
             }
-            let Cell::Refused(source) = grid.cell(context, start, number) else {
+            let Cell::Refused(source) = grid.cell(context, root, number) else {
                 continue;
             };
             if done.contains(&source) || matches!(source, RefusalSource::Structure) {
@@ -553,10 +556,10 @@ fn start_cases(planner: &Planner<'_>, done: &mut Vec<RefusalSource>) -> Vec<Case
             let id = entry.id().as_str();
             let found = grid.contexts[context];
             let hosted = host_in(found, Representative::Int64);
-            let document = filled(&with_start(
+            let document = filled(&with_root(
                 &hosted.document,
                 &hosted.at,
-                &StartPlan::Function(id),
+                &RootPlan::Function(id),
             ));
             if !refused_the_same(&document, 0, source) {
                 continue;
@@ -605,7 +608,7 @@ fn refused_the_same(document: &Document, index: usize, source: RefusalSource) ->
 /// offers where it stands, refuses: the expression brought to a value of `class` and `shape`, then
 /// `id`, with each of `arguments` set on it. It gives the document, the expression's location and
 /// how many methods the expression has.
-fn method_chain(
+fn method_expression(
     planner: &mut Planner<'_>,
     class: Representative,
     shape: Shape,
@@ -615,11 +618,11 @@ fn method_chain(
     let grid = planner.grid;
     let context = grid.context_at(Context::step(Outer::Select));
     let plan = planner.reach(context)[&(class, shape)].clone();
-    let (document, at) = planner.chain(grid.contexts[context], &plan);
-    let mut document = with_link(
+    let (document, at) = planner.expression_from(grid.contexts[context], &plan);
+    let mut document = with_method(
         &document,
         &at,
-        plan.links.len(),
+        plan.methods.len(),
         id,
         &InsertionPoint::new(
             grid.contexts[context],
@@ -634,16 +637,16 @@ fn method_chain(
         document = document
             .set_argument(
                 &at.clone()
-                    .then(Segment::Link(plan.links.len()))
+                    .then(Segment::Method(plan.methods.len()))
                     .then(Segment::Parameter(parameter.to_owned())),
                 value,
             )
             .unwrap_or_else(|error| panic!("{id} is not given {parameter}: {error}"));
     }
-    (filled(&document), at, plan.links.len() + 1)
+    (filled(&document), at, plan.methods.len() + 1)
 }
 
-/// The document of [`method_chain`].
+/// The document of [`method_expression`].
 fn method_given(
     planner: &mut Planner<'_>,
     class: Representative,
@@ -651,7 +654,7 @@ fn method_given(
     id: &str,
     arguments: Vec<(&str, Value)>,
 ) -> Document {
-    method_chain(planner, class, shape, id, arguments).0
+    method_expression(planner, class, shape, id, arguments).0
 }
 
 /// The expression of a literal.
@@ -707,7 +710,7 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
                 "Expr.over",
                 vec![(
                     "partition_by",
-                    Value::Many(vec![field(&column_of(Representative::Int64))]),
+                    Value::List(vec![field(&column_of(Representative::Int64))]),
                 )],
             ),
         },
@@ -743,7 +746,7 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
 
     // A `Datetime` of one time zone beside one of another: a column of a zone, moved to another,
     // compared with the column of the first.
-    let (moved, at, methods) = method_chain(
+    let (moved, at, methods) = method_expression(
         planner,
         Representative::DatetimeZoned,
         Shape::Many,
@@ -752,7 +755,7 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
     );
     let grid = planner.grid;
     let select = grid.contexts[grid.context_at(Context::step(Outer::Select))];
-    let zoned = with_link(
+    let zoned = with_method(
         &moved,
         &at,
         methods,
@@ -768,7 +771,7 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
     );
     let zoned = zoned
         .set_argument(
-            &at.then(Segment::Link(methods))
+            &at.then(Segment::Method(methods))
                 .then(Segment::Parameter("other".to_owned())),
             field(&column_of(Representative::DatetimeZoned)),
         )
@@ -780,17 +783,17 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
 
     // A range with a step of zero cannot be made.
     let hosted = host_in(Context::step(Outer::Select), Representative::Int64);
-    let range = with_start(
+    let range = with_root(
         &hosted.document,
         &hosted.at,
-        &StartPlan::Function("polars.int_range"),
+        &RootPlan::Function("polars.int_range"),
     );
     let range = range
         .set_argument(
             &hosted
                 .at
                 .clone()
-                .then(Segment::Start)
+                .then(Segment::Root)
                 .then(Segment::Parameter("step".to_owned())),
             Value::Integer(0),
         )
@@ -815,12 +818,12 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
     // A key that holds an aggregate beside a column is not elementwise.
     let hosted = host_in(Context::step(Outer::JoinLeft), Representative::Int64);
     let sum = checked_expression(
-        field_start(integer.clone()).expect("a field"),
+        column_root(integer.clone()).expect("a field"),
         vec![call("Expr.sum", vec![])],
     )
     .expect("a chain");
     let key = checked_expression(
-        field_start(integer.clone()).expect("a field"),
+        column_root(integer.clone()).expect("a field"),
         vec![call("Expr.add", vec![("other", Value::Expression(sum))])],
     )
     .expect("a chain");
@@ -841,20 +844,20 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
     };
     let key = |name: &str| {
         format!(
-            r#"{{"entry":"LazyFrame.group_by","arguments":{{"by":{{"many":[{{"expression":{{"start":{{"entry":"polars.col","arguments":{{"name":{{"columns":["{name}"]}}}}}},"then":[]}}}}]}}}}}}"#
+            r#"{{"entry":"LazyFrame.group_by","arguments":{{"by":{{"list":[{{"expression":{{"root":{{"entry":"polars.col","arguments":{{"name":{{"columns":["{name}"]}}}}}},"methods":[]}}}}]}}}}}}"#
         )
     };
     let step = |call: &str, then: &str| {
-        format!(r#"{{"version":1,"steps":[{{"id":"group_by","call":{call},"then":[{then}]}}]}}"#)
+        format!(r#"{{"version":1,"steps":[{{"id":"group_by","call":{call},"methods":[{then}]}}]}}"#)
     };
     let having = |predicate: &str| {
         format!(
-            r#"{{"entry":"LazyGroupBy.having","arguments":{{"predicates":{{"many":[{predicate}]}}}}}}"#
+            r#"{{"entry":"LazyGroupBy.having","arguments":{{"predicates":{{"list":[{predicate}]}}}}}}"#
         )
     };
     let column = |name: &str, then: &str| {
         format!(
-            r#"{{"expression":{{"start":{{"entry":"polars.col","arguments":{{"name":{{"columns":["{name}"]}}}}}},"then":[{then}]}}}}"#
+            r#"{{"expression":{{"root":{{"entry":"polars.col","arguments":{{"name":{{"columns":["{name}"]}}}}}},"methods":[{then}]}}}}"#
         )
     };
     let len =
@@ -888,9 +891,9 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
 
     // Where the order of the groups is kept, a key that takes some of the values is no key of the
     // rows.
-    let head = r#"{"entry":"Expr.head","arguments":{"n":{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"integer":2}}},"then":[]}}}}"#;
+    let head = r#"{"entry":"Expr.head","arguments":{"n":{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"integer":2}}},"methods":[]}}}}"#;
     let ordered = format!(
-        r#"{{"entry":"LazyFrame.group_by","arguments":{{"by":{{"many":[{}]}},"maintain_order":{{"boolean":true}}}}}}"#,
+        r#"{{"entry":"LazyFrame.group_by","arguments":{{"by":{{"list":[{}]}},"maintain_order":{{"boolean":true}}}}}}"#,
         column(&integer, head)
     );
     cases.push(Case {
@@ -908,9 +911,9 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
                 ("other", Value::Table(OTHER.to_owned())),
                 (
                     "left_on",
-                    Value::Many(vec![field(&integer), field(&integer)]),
+                    Value::List(vec![field(&integer), field(&integer)]),
                 ),
-                ("right_on", Value::Many(vec![field(&right), field(&right)])),
+                ("right_on", Value::List(vec![field(&right), field(&right)])),
             ],
         ),
     });

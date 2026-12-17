@@ -343,14 +343,14 @@ Review the diff and never edit the files by hand.
 After a change to the tables of allowed combinations, the rules, the offers or
 the views of them, `offers::tests::the_snapshots_are_what_the_commands_return`
 fails and names the file that differs. Nineteen files in
-`ui/packages/host/fixtures/` are written by it: `offers-start.json`,
+`ui/packages/host/fixtures/` are written by it: `offers-root.json`,
 `offers-value.json` and `offers-condition.json` from `offers_at`,
-`fits-start.json` and `fits-argument.json` from `candidate_fits`,
-`typed-expression.json`, `typed-start-and-argument.json`, `typed-integer.json`,
+`fits-root.json` and `fits-argument.json` from `candidate_fits`,
+`typed-expression.json`, `typed-root-and-argument.json`, `typed-integer.json`,
 `typed-date.json`, `typed-unread.json`, `typed-boolean.json`, `typed-list.json`,
 `typed-list-unread.json` and `typed-sample-values.json` from `read_typed`,
-`options.json` from `option_offers`, `step-starts.json` from
-`step_starts`, `wraps-value.json` and `wraps-start.json` from `wraps_at`, the
+`options.json` from `option_offers`, `step-entries.json` from
+`step_entries`, `wraps-value.json` and `wraps-root.json` from `wraps_at`, the
 functions that can take the expression so far in a parameter, where it has a value and where
 it has none yet, and `offers-grid.json`, every call in every context, after every state
 of the expression so far,
@@ -708,14 +708,14 @@ A call that may give neither, as `sample` may give neither `n` nor a `fraction` 
 takes in place of the other with `given_in_place_of` alone: an expression stands in place of an expression, the
 generator gives it no line of its own, `axes::arguments` does not give the two together, and a named rule refuses both
 at the second.
-A new step of a table also needs what a new step starts with, in `start_step` in
+A new step of a table also needs what a new step starts with, in `step_entry` in
 `crates/dageist-editor/src/catalog/starting.rs`, and, where it has a Boolean or a choice parameter, what the generator
 of the option table gives it to run on, in `option_step` under `crates/dageist-polars/fuzz/tests/tables/`.
 A step that holds no expression is drawn for itself by the fuzz target, where it is listed among the
 `Plain` steps of `allowed_fuzz/generate.rs` with the arguments Polars takes of it.
 A call of a group by, which follows `group_by` in [a step that groups](explanation.md#the-step-that-groups),
 is built by `Build::GroupedStep`, which continues the group by, or `Build::GroupedEnd`, which finishes it in a
-table, and is in the family `Grouped`. What it starts with when the editor adds it is `start_link` in
+table, and is in the family `Grouped`. What it starts with when the editor adds it is `start_method` in
 `crates/dageist-editor/src/catalog/starting.rs`. A shortcut that aggregates every column that is not a key is
 asked of the tables for the method it stands for in `shortcut_columns` of
 `crates/dageist-editor/src/document/walk/steps.rs`, and `crates/dageist-polars/fuzz/tests/grids/group.rs` holds it to Polars.
@@ -817,7 +817,7 @@ under one line that names the dtypes, and the fields of a column that is a struc
 `"a_struct":[["k","Int64"],["n",[["p","Date"]]]]`, so a case is plain text:
 
 ```text
-{"a":"UInt32","b":"String","revision":2}
+{"a":"UInt32","b":"String","revision":5}
 {"version":1,"steps":[{"id":"s","call":{ … }}]}
 ```
 

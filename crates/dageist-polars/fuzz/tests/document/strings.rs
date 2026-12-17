@@ -13,8 +13,8 @@ use serde_json::{Value, json};
 
 use crate::documents::{documents, inputs};
 use crate::support::{
-    RequestContext, call, document, engine_context, field, field_then, integer_literal, named,
-    step, string_literal, working_rows,
+    RequestContext, call, col_then, document, engine_context, field, integer_literal, named, step,
+    string_literal, working_rows,
 };
 
 /// The one-step document that selects `expression` as the column `out`.
@@ -43,7 +43,7 @@ fn report_of(text: &str) -> dageist_editor::document::Report {
 fn an_expression_of_str_methods_runs_and_previews_what_is_left_of_each_owner() {
     // `Company A` and `Company B` in capitals, with every character of `COMPANY ` taken off both
     // ends: `A` goes entirely, and `B` stays, so the lengths are 0 and 1.
-    let kept = field_then(
+    let kept = col_then(
         "owner",
         vec![
             call("Expr.str.to_uppercase", json!({})),
@@ -130,7 +130,7 @@ fn an_expression_of_str_methods_runs_and_previews_what_is_left_of_each_owner() {
 
 #[test]
 fn a_str_method_after_integers_is_refused_at_its_method_as_polars_refuses_it() {
-    let upper = field_then("row_days", vec![call("Expr.str.to_uppercase", json!({}))]);
+    let upper = col_then("row_days", vec![call("Expr.str.to_uppercase", json!({}))]);
     let report = report_of(&selecting(upper));
     let step = &report.steps()[0];
     let refusal = step.walk().refusal().expect("the walk refuses it");
@@ -161,7 +161,7 @@ fn a_split_by_a_pattern_runs_and_one_by_a_literal_string_is_not_a_pattern() {
         if let Some(literal) = literal {
             arguments["literal"] = json!({ "boolean": literal });
         }
-        field_then("owner", vec![call("Expr.str.split", arguments)])
+        col_then("owner", vec![call("Expr.str.split", arguments)])
     };
     let first_cell = |by: &str, literal: Option<bool>| -> String {
         let written = selecting(split(by, literal));
@@ -206,7 +206,7 @@ fn walk_refusal(
 #[test]
 fn strings_joined_into_one_value_are_an_aggregate_beside_a_column_in_a_select() {
     // The two owners joined by a dash, beside the owner of each row: one value and seven.
-    let joined = field_then(
+    let joined = col_then(
         "owner",
         vec![call(
             "Expr.str.join",
@@ -254,7 +254,7 @@ fn strings_joined_into_one_value_are_an_aggregate_beside_a_column_in_a_select() 
 
 #[test]
 fn a_test_for_a_prefix_is_a_condition_a_filter_may_hold() {
-    let starts = field_then(
+    let starts = col_then(
         "owner",
         vec![call(
             "Expr.str.starts_with",
@@ -287,7 +287,7 @@ fn a_negative_length_given_as_an_integer_is_refused_by_polars_and_gives_the_walk
     // Polars casts a length to an unsigned integer at schema resolution, so a negative literal is
     // refused there, and the walk, which cannot say what it gives, claims no dtype after it. A
     // negative head is allowed, and gives a string.
-    let padded = field_then(
+    let padded = col_then(
         "owner",
         vec![call(
             "Expr.str.pad_start",
@@ -315,7 +315,7 @@ fn a_negative_length_given_as_an_integer_is_refused_by_polars_and_gives_the_walk
         .expect("the walk holds the chain");
     let last = expression.insertion_points().last().cloned().flatten();
     assert_eq!(last, None, "no dtype is claimed after the pad");
-    let headed = field_then(
+    let headed = col_then(
         "owner",
         vec![call("Expr.str.head", json!({ "n": integer_literal(-1) }))],
     );
@@ -327,7 +327,7 @@ fn a_negative_length_given_as_an_integer_is_refused_by_polars_and_gives_the_walk
 fn a_trim_that_is_given_no_characters_is_complete_and_trims_whitespace() {
     // The editor adds `strip_chars` with no argument for `characters`, which Python leaves out: the
     // step is complete, runs, and takes the whitespace off both ends.
-    let trimmed = field_then(
+    let trimmed = col_then(
         "owner",
         vec![
             call(
@@ -369,7 +369,7 @@ fn a_window_added_with_no_partition_is_refused_by_polars_until_it_is_given_one()
     // `over` is added without `partition_by`: Polars refuses a window that has neither it nor an
     // order, with its own reason, and runs it once either is given.
     let window =
-        |arguments: serde_json::Value| field_then("row_days", vec![call("Expr.over", arguments)]);
+        |arguments: serde_json::Value| col_then("row_days", vec![call("Expr.over", arguments)]);
     let bare = report_of(&selecting(window(json!({}))));
     let refused = &bare.steps()[0];
     let Outcome::Refused(refusal) = refused.outcome() else {

@@ -75,7 +75,7 @@
 use dageist_catalog::allowed::{Context, Outer, Representative};
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
 use dageist_polars_fuzz::contexts;
-use dageist_polars_fuzz::doc::{self, call, chain, column, many, then};
+use dageist_polars_fuzz::doc::{self, call, column, expression_from, many, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Kind, Outcome, Question};
 use dageist_polars_fuzz::lists::{self, Element, Listed};
 use dageist_polars_fuzz::literals::{self, Written};
@@ -303,7 +303,7 @@ impl From<Operand> for Held {
 /// `item` gathered into a list for each row, or into an array of that many of it.
 fn gathered(item: Value, wrap: Wrap) -> Value {
     match wrap {
-        Wrap::List => chain(
+        Wrap::List => expression_from(
             call("polars.concat_list", json!({ "exprs": item })),
             Vec::new(),
         ),
@@ -316,7 +316,7 @@ fn gathered(item: Value, wrap: Wrap) -> Value {
                     many(vec![item; width.saturating_sub(1)]),
                 );
             }
-            chain(
+            expression_from(
                 call("polars.concat_arr", Value::Object(arguments)),
                 Vec::new(),
             )
@@ -332,26 +332,26 @@ fn expression_of(
 ) -> Result<Value, String> {
     match held {
         Held::Column(column, form) => {
-            let (start, links) = given(column, *form, expression_context, what)?;
-            Ok(chain(start, links))
+            let (root, methods) = given(column, *form, expression_context, what)?;
+            Ok(expression_from(root, methods))
         }
         Held::Literal(written, word) => Ok(written.expression(word.as_deref())),
         Held::Typed(list, word) => Ok(list.expression(word.as_deref())),
         Held::Imploded(column, form, times) => {
-            let (start, mut links) = given(column, *form, expression_context, what)?;
+            let (root, mut methods) = given(column, *form, expression_context, what)?;
             for _ in 0..*times {
-                links.push(call("Expr.implode", json!({})));
+                methods.push(call("Expr.implode", json!({})));
             }
-            Ok(chain(start, links))
+            Ok(expression_from(root, methods))
         }
         Held::Gathered(column, wrap) => {
-            let (start, links) = given(column, Form::Column, expression_context, what)?;
-            Ok(gathered(chain(start, links), *wrap))
+            let (root, methods) = given(column, Form::Column, expression_context, what)?;
+            Ok(gathered(expression_from(root, methods), *wrap))
         }
         Held::GatheredHead(column, kept) => {
-            let (start, links) = given(column, Form::Column, expression_context, what)?;
+            let (root, methods) = given(column, Form::Column, expression_context, what)?;
             Ok(then(
-                gathered(chain(start, links), Wrap::List),
+                gathered(expression_from(root, methods), Wrap::List),
                 [call(
                     "Expr.head",
                     json!({ "n": doc::integer_literal(*kept) }),
@@ -359,13 +359,13 @@ fn expression_of(
             ))
         }
         Held::Emptied(column) => {
-            let (start, mut links) = given(column, Form::Column, expression_context, what)?;
-            links.push(call(
+            let (root, mut methods) = given(column, Form::Column, expression_context, what)?;
+            methods.push(call(
                 "Expr.filter",
                 json!({ "predicates": many(vec![Written::Boolean(false).expression(None)]) }),
             ));
-            links.push(call("Expr.implode", json!({})));
-            Ok(chain(start, links))
+            methods.push(call("Expr.implode", json!({})));
+            Ok(expression_from(root, methods))
         }
         Held::Given(inner) => Ok(then(
             expression_of(inner, expression_context, what)?,
@@ -409,7 +409,7 @@ struct Spec {
 
 /// The expression the cell asks.
 fn expression(spec: &Spec) -> Result<Value, String> {
-    let start = expression_of(&spec.receiver, spec.expression_context, "as the receiver")?;
+    let root = expression_of(&spec.receiver, spec.expression_context, "as the receiver")?;
     let mut arguments = Map::new();
     arguments.insert(
         "patterns".to_owned(),
@@ -438,7 +438,7 @@ fn expression(spec: &Spec) -> Result<Value, String> {
         }
     }
     Ok(then(
-        start,
+        root,
         [call(spec.which.id(), Value::Object(arguments))],
     ))
 }

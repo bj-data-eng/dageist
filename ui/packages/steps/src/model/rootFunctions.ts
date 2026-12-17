@@ -16,15 +16,15 @@
 import type { Tone } from '@dageist/design';
 import type { CallView, EntryView, ParameterView } from '@dageist/host';
 
-import { CONDITION_TESTS, conditionId } from './catalogue';
-import { expressionOf, givenOf, shapeOf } from './doc';
+import { CONDITION_PREDICATES, conditionId } from './catalogue';
+import { expressionOf, namedArgumentOf, shapeOf } from './doc';
 
 /**
  * The colour the name of a function an expression begins with is written in, a call's own: the
  * name of a method keeps the colour of a function, which is nearly the ink, and a column and a
  * literal have theirs, so a function an expression begins with reads as one.
  */
-export const START_TONE: Tone = 'call';
+export const ROOT_FUNCTION_TONE: Tone = 'call';
 
 /** A list of values: each is an expression on a line of its own, and a faint word adds another. */
 export interface ValueList {
@@ -35,7 +35,7 @@ export interface ValueList {
 }
 
 /** How the parameters of a function an expression begins with are drawn. */
-export interface StartLayout {
+export interface RootFunctionLayout {
   /** The lists of values, in the order the catalogue gives them. */
   readonly lists: readonly ValueList[];
   /**
@@ -79,7 +79,7 @@ function listsOfValues(parameters: readonly ParameterView[]): ValueList[] {
  * Returns how the parameters of the function `entry` are drawn. A function the catalogue lacks has
  * nothing to draw.
  */
-export function startLayoutOf(entry: EntryView | null): StartLayout {
+export function rootFunctionLayoutOf(entry: EntryView | null): RootFunctionLayout {
   if (entry === null) return { lists: [], required: [], options: [] };
   const offered = entry.parameters.filter((parameter) => parameter.offered);
   const lists = listsOfValues(offered);
@@ -111,12 +111,12 @@ export function parameterLayoutOf(parameter: ParameterView): ParameterLayout {
 }
 
 /** Returns the options that follow the function's name when they are given, in the catalogue's order. */
-export function inlineOptions(layout: StartLayout): readonly ParameterView[] {
+export function inlineOptions(layout: RootFunctionLayout): readonly ParameterView[] {
   return layout.options.filter((parameter) => parameterLayoutOf(parameter) === 'inline');
 }
 
 /** Returns the options that stand on a line of their own when they are given, in the catalogue's order. */
-export function lineOptions(layout: StartLayout): readonly ParameterView[] {
+export function lineOptions(layout: RootFunctionLayout): readonly ParameterView[] {
   return layout.options.filter((parameter) => parameterLayoutOf(parameter) === 'line');
 }
 
@@ -125,11 +125,11 @@ export function lineOptions(layout: StartLayout): readonly ParameterView[] {
  * of its own: a part it must be given, a list of values, or an option that is given and is an
  * expression. A function with none is drawn on one line, as a method is.
  */
-export function hasLines(layout: StartLayout, call: CallView): boolean {
+export function hasLines(layout: RootFunctionLayout, call: CallView): boolean {
   return (
     layout.required.length > 0 ||
     layout.lists.length > 0 ||
-    lineOptions(layout).some((parameter) => givenOf(call, parameter.name) !== undefined)
+    lineOptions(layout).some((parameter) => namedArgumentOf(call, parameter.name) !== undefined)
   );
 }
 
@@ -146,9 +146,9 @@ export interface ListedValue {
  */
 export function valuesOf(list: ValueList, call: CallView): readonly ListedValue[] {
   const first: ListedValue[] = list.head === null ? [] : [{ parameter: list.head, item: null }];
-  const held = givenOf(call, list.rest.name);
+  const held = namedArgumentOf(call, list.rest.name);
   const others =
-    held?.kind === 'many' ? held.items.map((_, item) => ({ parameter: list.rest, item })) : [];
+    held?.kind === 'list' ? held.items.map((_, item) => ({ parameter: list.rest, item })) : [];
   return [...first, ...others];
 }
 
@@ -162,14 +162,14 @@ export function valueLabels(
   call: CallView,
   of: string,
 ): readonly string[] {
-  const list = startLayoutOf(entry).lists.find(
+  const list = rootFunctionLayoutOf(entry).lists.find(
     (held) => held.rest.name === of || held.head?.name === of,
   );
   if (list === undefined) return [];
   return valuesOf(list, call).flatMap(({ parameter, item }, index) => {
-    const argument = givenOf(call, parameter.name);
+    const argument = namedArgumentOf(call, parameter.name);
     const held =
-      item === null ? argument : argument?.kind === 'many' ? argument.items[item] : undefined;
+      item === null ? argument : argument?.kind === 'list' ? argument.items[item] : undefined;
     const expression = expressionOf(held);
     const shape = expression === null ? null : shapeOf(expression);
     if (shape === null || shape.kind === 'unset') return [];
@@ -190,9 +190,9 @@ export type Opening =
 export function openingOf(entry: EntryView | null): Opening {
   // A condition begins with its first test, which is the one item of its predicates.
   if (entry?.id === conditionId('when')) {
-    return { kind: 'part', parameter: CONDITION_TESTS, item: 0 };
+    return { kind: 'part', parameter: CONDITION_PREDICATES, item: 0 };
   }
-  const layout = startLayoutOf(entry);
+  const layout = rootFunctionLayoutOf(entry);
   // The first of the parameters, in the catalogue's order, that the function must be given.
   const needed = new Set([
     ...layout.required,
@@ -211,7 +211,7 @@ export function openingOf(entry: EntryView | null): Opening {
  * already there to carry on from.
  */
 export function openingAfterWrap(entry: EntryView | null): Opening {
-  const layout = startLayoutOf(entry);
+  const layout = rootFunctionLayoutOf(entry);
   const needed = new Set([
     ...layout.required,
     ...layout.lists.flatMap((list) => (list.head === null ? [] : [list.head])),

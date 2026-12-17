@@ -137,7 +137,7 @@ pub fn wrapped_parameter(entry: &'static Entry) -> Option<&'static Parameter> {
 }
 
 /// Whether the function `entry` may begin an expression that holds, as its first argument, the
-/// expression so far, `chain`: the function stands where that expression begins and is given a
+/// expression so far, `expression`: the function stands where that expression begins and is given a
 /// value of what the expression gives so far, for the parameter [`wrapped_parameter`] names. Where
 /// the function holds that parameter in a position of its own, as `polars.when` holds its
 /// predicate, the expression is also judged as an expression that ends there.
@@ -147,10 +147,10 @@ pub fn wrapped_parameter(entry: &'static Entry) -> Option<&'static Parameter> {
 /// When the engine could not complete a question needed to judge the function.
 pub fn wrap(
     entry: &'static Entry,
-    chain: &InsertionPoint,
+    expression: &InsertionPoint,
     questions: QuestionContext<'_>,
 ) -> Result<Verdict, EngineError> {
-    let After::Value { dtype, shape } = chain.after() else {
+    let After::Value { dtype, shape } = expression.after() else {
         return Ok(Verdict::Refused(Refusal::structure(
             "no expression to pass to a function: write an expression first",
         )));
@@ -161,7 +161,7 @@ pub fn wrap(
             entry.id().as_str()
         ))));
     };
-    let insertion_point = InsertionPoint::new(chain.context(), After::Start);
+    let insertion_point = InsertionPoint::new(expression.context(), After::Root);
     let given = [(parameter.name(), dtype)];
     let verdict = offer(
         entry,
@@ -180,8 +180,8 @@ pub fn wrap(
     // The expression is all the parameter holds, so it ends there: a condition's predicate must
     // give a `Boolean`, which the tables say of a value of its dtype in that position.
     let inside = InsertionPoint::new(
-        Context::inside(chain.context().outer(), nested),
-        After::Start,
+        Context::inside(expression.context().outer(), nested),
+        After::Root,
     );
     let held = match shape {
         Shape::Many => match dageist_catalog::entry("polars.col") {
@@ -202,23 +202,23 @@ pub fn wrap(
 }
 
 /// Every function that begins an expression, offered or refused as the one that holds the
-/// expression so far, `chain`, as its first argument. A step and a method are not offered: they
+/// expression so far, `expression`, as its first argument. A step and a method are not offered: they
 /// stand elsewhere.
 ///
 /// # Errors
 ///
 /// When the engine could not complete a question needed to judge a function.
 pub fn wraps(
-    chain: &InsertionPoint,
+    expression: &InsertionPoint,
     questions: QuestionContext<'_>,
 ) -> Result<Vec<Offer>, EngineError> {
     dageist_catalog::entries()
         .iter()
-        .filter(|entry| CallPosition::Start.accepts(entry))
+        .filter(|entry| CallPosition::Root.accepts(entry))
         .map(|entry| {
             Ok(Offer {
                 entry,
-                verdict: wrap(entry, chain, questions)?,
+                verdict: wrap(entry, expression, questions)?,
             })
         })
         .collect()

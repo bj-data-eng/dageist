@@ -101,11 +101,11 @@ fn giving(id: &str, insertion_point: &InsertionPoint, dtype: Representative) -> 
 
 #[test]
 fn a_column_or_a_literal_given_its_dtype_gives_it() {
-    let start = InsertionPoint::new(Context::step(Outer::Select), After::Start);
-    let unknown = verdict("polars.col", &start, &[]);
+    let root = InsertionPoint::new(Context::step(Outer::Select), After::Root);
+    let unknown = verdict("polars.col", &root, &[]);
     assert_eq!(result_of(&unknown).as_deref(), None);
     for dtype in [Representative::Int64, Representative::Datetime] {
-        let given = giving("polars.col", &start, dtype);
+        let given = giving("polars.col", &root, dtype);
         assert_eq!(
             result_of(&given).as_deref(),
             Some(dtype.name()),
@@ -114,15 +114,15 @@ fn a_column_or_a_literal_given_its_dtype_gives_it() {
         assert_eq!(given.allowance().expect("offered").shape(), Shape::Many);
     }
     // A literal is one value.
-    let literal = giving("polars.lit", &start, Representative::Int8);
+    let literal = giving("polars.lit", &root, Representative::Int8);
     assert_eq!(result_of(&literal).as_deref(), Some("Int8"), "{literal:?}");
     assert_eq!(literal.allowance().expect("offered").shape(), Shape::One);
 }
 
 #[test]
 fn a_column_that_is_not_boolean_cannot_end_a_filters_predicate() {
-    let start = InsertionPoint::new(Context::step(Outer::Filter), After::Start);
-    let number = giving("polars.col", &start, Representative::Int64);
+    let root = InsertionPoint::new(Context::step(Outer::Filter), After::Root);
+    let number = giving("polars.col", &root, Representative::Int64);
     let refusal = number
         .allowance()
         .expect("offered, to be continued")
@@ -133,17 +133,17 @@ fn a_column_that_is_not_boolean_cannot_end_a_filters_predicate() {
         refusal.source(),
         RefusalSource::Rule(Rule::FilterPredicateIsBoolean)
     );
-    let boolean = giving("polars.col", &start, Representative::Boolean);
+    let boolean = giving("polars.col", &root, Representative::Boolean);
     assert!(boolean.allowance().expect("offered").can_end().is_allowed());
 }
 
 #[test]
 fn a_string_literal_cannot_end_a_conditions_predicate() {
-    let start = InsertionPoint::new(
+    let root = InsertionPoint::new(
         Context::inside(Outer::Select, Nested::ConditionPredicate),
-        After::Start,
+        After::Root,
     );
-    let string = giving("polars.lit", &start, Representative::String);
+    let string = giving("polars.lit", &root, Representative::String);
     let refusal = string
         .allowance()
         .expect("offered, to be continued")
@@ -182,20 +182,20 @@ fn the_values_of_a_condition_that_ends_in_otherwise_give_the_dtype_it_is_told() 
 fn a_function_whose_arguments_decide_whether_it_ends_is_not_known_until_its_dtype_is_given() {
     let ends = |verdict: &Verdict| verdict.allowance().expect("offered").can_end().clone();
     // A predicate needs a Boolean, which the column's dtype decides.
-    let filter = InsertionPoint::new(Context::step(Outer::Filter), After::Start);
+    let filter = InsertionPoint::new(Context::step(Outer::Filter), After::Root);
     assert_eq!(
         ends(&verdict("polars.col", &filter, &[])),
-        Ending::NotKnown(Unknown::TheStartsDtype)
+        Ending::NotKnown(Unknown::TheFunctionsDtype)
     );
     // A literal without an explicit dtype cannot end a join key's condition value, and one
     // with a dtype can: the table was measured with one without an explicit dtype.
     let key = InsertionPoint::new(
         Context::inside(Outer::JoinLeft, Nested::ConditionValue),
-        After::Start,
+        After::Root,
     );
     assert_eq!(
         ends(&verdict("polars.lit", &key, &[])),
-        Ending::NotKnown(Unknown::TheStartsDtype)
+        Ending::NotKnown(Unknown::TheFunctionsDtype)
     );
     assert_eq!(
         ends(&giving("polars.lit", &key, Representative::Int8)),
@@ -204,11 +204,11 @@ fn a_function_whose_arguments_decide_whether_it_ends_is_not_known_until_its_dtyp
     // In a pivot's aggregation, `element` stands for the values of a group.
     let predicate = InsertionPoint::new(
         Context::inside(Outer::PivotAggregate, Nested::ConditionPredicate),
-        After::Start,
+        After::Root,
     );
     assert_eq!(
         ends(&verdict("polars.element", &predicate, &[])),
-        Ending::NotKnown(Unknown::TheStartsDtype)
+        Ending::NotKnown(Unknown::TheFunctionsDtype)
     );
     assert_eq!(
         ends(&giving(
@@ -223,7 +223,7 @@ fn a_function_whose_arguments_decide_whether_it_ends_is_not_known_until_its_dtyp
 #[test]
 fn a_function_that_its_arguments_do_not_decide_ends_without_its_dtype() {
     // Any column ends a select's item.
-    let select = InsertionPoint::new(Context::step(Outer::Select), After::Start);
+    let select = InsertionPoint::new(Context::step(Outer::Select), After::Root);
     let offered = verdict("polars.col", &select, &[]);
     assert_eq!(
         offered.allowance().expect("offered").can_end(),
@@ -564,13 +564,12 @@ fn the_entries_an_insertion_point_offers_are_those_that_can_follow_what_it_has()
             .all(|offer| !offer.entry().id().as_str().starts_with("LazyFrame."))
     );
 
-    let start = offers(&InsertionPoint::new(
+    let root = offers(&InsertionPoint::new(
         Context::step(Outer::Select),
-        After::Start,
+        After::Root,
     ));
     let at_start = |id: &str| {
-        start
-            .iter()
+        root.iter()
             .find(|offer| offer.entry().id().as_str() == id)
             .expect("listed")
             .verdict()
@@ -583,8 +582,8 @@ fn the_entries_an_insertion_point_offers_are_those_that_can_follow_what_it_has()
 
 #[test]
 fn a_function_is_offered_to_wrap_an_expression_where_it_takes_a_value_of_what_that_gives() {
-    let chain = select_after(Representative::Int64);
-    let wrapping = wraps(&chain);
+    let expression = select_after(Representative::Int64);
+    let wrapping = wraps(&expression);
     let found = |id: &str| {
         wrapping
             .iter()
@@ -609,14 +608,14 @@ fn a_function_is_offered_to_wrap_an_expression_where_it_takes_a_value_of_what_th
 
 #[test]
 fn a_function_is_refused_where_the_expression_has_no_value_yet() {
-    for chain in [
-        InsertionPoint::new(Context::step(Outer::Select), After::Start),
+    for expression in [
+        InsertionPoint::new(Context::step(Outer::Select), After::Root),
         InsertionPoint::new(
             Context::step(Outer::Select),
             After::Condition(ConditionState::When),
         ),
     ] {
-        let wrapping = wraps(&chain);
+        let wrapping = wraps(&expression);
         assert!(!wrapping.is_empty());
         assert!(
             wrapping

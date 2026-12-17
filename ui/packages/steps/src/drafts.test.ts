@@ -5,7 +5,7 @@ import { decodeDocumentState } from '@dageist/host';
 import documentFixture from '../../host/fixtures/node-document.json';
 import type { Draft } from './drafts';
 import { stillWanted } from './drafts';
-import { itemSegment, linkSegment, parameterSegment, valueSegment } from './model/doc';
+import { itemSegment, methodSegment, parameterSegment, valueSegment } from './model/doc';
 
 const { document } = decodeDocumentState(documentFixture);
 
@@ -18,24 +18,24 @@ describe('a draft that is half done', () => {
   it('is wanted while the step and the call that would hold its parameter are there', () => {
     expect(stillWanted(document, item('sort', [parameterSegment('by')]))).toBe(true);
     // The parameter of a method deep in an expression: the call is the method.
-    const inChain = [
+    const inExpression = [
       parameterSegment('named_exprs'),
       valueSegment(0),
-      linkSegment(1),
+      methodSegment(1),
       parameterSegment('partition_by'),
     ];
-    expect(stillWanted(document, item('step_index', inChain))).toBe(true);
+    expect(stillWanted(document, item('step_index', inExpression))).toBe(true);
   });
 
   it('is not wanted once its step is gone, or the call that would hold it is', () => {
     expect(stillWanted(document, item('gone', [parameterSegment('by')]))).toBe(false);
-    const missingLink = [
+    const missingMethod = [
       parameterSegment('named_exprs'),
       valueSegment(0),
-      linkSegment(9),
+      methodSegment(9),
       parameterSegment('partition_by'),
     ];
-    expect(stillWanted(document, item('step_index', missingLink))).toBe(false);
+    expect(stillWanted(document, item('step_index', missingMethod))).toBe(false);
     // A way that does not end at a parameter is not the location of a draft.
     expect(stillWanted(document, item('sort', [parameterSegment('by'), itemSegment(0)]))).toBe(
       false,
@@ -46,7 +46,7 @@ describe('a draft that is half done', () => {
     // The location of a draft is the step by its name, so a step in front of it does not move it.
     const moved = {
       steps: [
-        { id: 'new', call: { entry: 'LazyFrame.head', arguments: [] }, links: [] },
+        { id: 'new', call: { entry: 'LazyFrame.head', arguments: [] }, methods: [] },
         ...document.steps,
       ],
     };

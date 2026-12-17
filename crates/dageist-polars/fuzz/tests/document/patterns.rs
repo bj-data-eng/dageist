@@ -12,8 +12,8 @@ use serde_json::{Value, json};
 
 use crate::documents::{documents, inputs};
 use crate::support::{
-    RequestContext, call, document, engine_context, field_then, named, pattern, step,
-    string_literal, working_rows,
+    RequestContext, call, col_then, document, engine_context, named, pattern, step, string_literal,
+    working_rows,
 };
 
 /// The one-step document that selects `expression` as the column `out`.
@@ -40,7 +40,7 @@ fn report_of(text: &str) -> Report {
 
 /// The owners with one method of a pattern after them.
 fn owner_then(id: &str, arguments: Value) -> Value {
-    field_then("owner", vec![call(id, arguments)])
+    col_then("owner", vec![call(id, arguments)])
 }
 
 fn cells(written: &str) -> Vec<Option<String>> {
@@ -102,7 +102,7 @@ fn a_pattern_that_is_no_regular_expression_is_refused_at_its_method_in_polars_wo
         [
             Segment::Parameter("named_exprs".to_owned()),
             Segment::Value(0),
-            Segment::Link(0),
+            Segment::Method(0),
         ]
     );
     let walked = step.walk().refusal().expect("the walk refuses it");
@@ -204,8 +204,8 @@ fn a_replacement_of_a_string_literal_by_many_values_runs_and_polars_refuses_it_f
     // rows too where it does not process them in chunks: the tables, which count a combination
     // refused when the empty table refuses it, measured a column beside it and not a literal.
     let written = selecting(json!({ "expression": {
-        "start": crate::support::string_lit_call("a_b"),
-        "then": [call(
+        "root": crate::support::string_lit_call("a_b"),
+        "methods": [call(
             "Expr.str.replace",
             json!({ "pattern": pattern("_"), "value": crate::support::field("owner") }),
         )],
@@ -239,8 +239,8 @@ fn a_replacement_of_an_aggregate_by_many_values_is_met_by_each_as_polars_meets_i
     // of each of the seven rows: Polars meets the one with each of the many, for the rows and for
     // a table with no rows, and the rule for the number of values of a replacement has no say.
     let written = selecting(json!({ "expression": {
-        "start": crate::support::col_call("owner"),
-        "then": [
+        "root": crate::support::col_call("owner"),
+        "methods": [
             call("Expr.first", json!({})),
             call(
                 "Expr.str.replace",
@@ -298,7 +298,7 @@ fn a_separator_given_as_a_pattern_is_refused_at_its_method_where_literal_is_fals
         [
             Segment::Parameter("named_exprs".to_owned()),
             Segment::Value(0),
-            Segment::Link(0),
+            Segment::Method(0),
         ]
     );
     assert!(

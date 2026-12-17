@@ -2,7 +2,8 @@
 
 use dageist_engine_contract::wire::{ModelError, WireCall, WireLocation, WireStepId};
 use dageist_engine_contract::{
-    Call, DocumentDtype, Expression, Given, Location, Segment, Start, StepId, TimeZonePolicy, Value,
+    Call, DocumentDtype, Expression, Location, NamedArgument, Root, Segment, StepId,
+    TimeZonePolicy, Value,
 };
 use serde_json::{Value as Json, json};
 
@@ -21,25 +22,25 @@ fn authored_call_nodes_keep_duplicate_arguments_and_unset_in_order() {
     let call = Call::from_parts(
         "test.unknown",
         vec![
-            Given::new("same", Value::Boolean(None)),
-            Given::new("same", Value::Integer(i64::MIN)),
-            Given::new(
+            NamedArgument::new("same", Value::Boolean(None)),
+            NamedArgument::new("same", Value::Integer(i64::MIN)),
+            NamedArgument::new(
                 "",
                 Value::TimeZone(Some("raw/not-a-canonical-zone".to_owned())),
             ),
-            Given::new("expr", Value::Expression(Expression::hole())),
+            NamedArgument::new("expr", Value::Expression(Expression::hole())),
         ],
     );
     let expected = json!({"nodes": [
         {"boolean":{"value":null}},
-        {"given":{"parameter":"same"}},
+        {"named_argument":{"parameter":"same"}},
         {"integer":{"value":"-9223372036854775808"}},
-        {"given":{"parameter":"same"}},
+        {"named_argument":{"parameter":"same"}},
         {"time_zone":{"value":"raw/not-a-canonical-zone"}},
-        {"given":{"parameter":""}},
-        {"start_hole":{}},
-        {"expression":{"links":0}},
-        {"given":{"parameter":"expr"}},
+        {"named_argument":{"parameter":""}},
+        {"root_hole":{}},
+        {"expression":{"methods":0}},
+        {"named_argument":{"parameter":"expr"}},
         {"call":{"entry_id":"test.unknown","arguments":4}}
     ]});
     assert_eq!(encoded(&call), expected);
@@ -52,9 +53,12 @@ fn authored_call_nodes_keep_duplicate_arguments_and_unset_in_order() {
 #[test]
 fn every_raw_value_variant_round_trips_and_methods_and_pairs_stay_in_order() {
     let inner = Expression::from_parts(
-        Start::Call(Call::from_parts("start", vec![])),
+        Root::Call(Call::from_parts("start", vec![])),
         vec![
-            Call::from_parts("z", vec![Given::new("p", Value::Boolean(Some(false)))]),
+            Call::from_parts(
+                "z",
+                vec![NamedArgument::new("p", Value::Boolean(Some(false)))],
+            ),
             Call::from_parts("a", vec![]),
         ],
     );
@@ -65,9 +69,9 @@ fn every_raw_value_variant_round_trips_and_methods_and_pairs_stay_in_order() {
     ];
     let raw = Call::from_parts(
         "",
-        vec![Given::new(
+        vec![NamedArgument::new(
             "many",
-            Value::Many(vec![
+            Value::List(vec![
                 Value::Columns(vec!["z".into(), "a".into(), "z".into()]),
                 Value::Field("member".into()),
                 Value::Float(1.25),
@@ -101,11 +105,14 @@ fn authored_float_bits_keep_negative_zero_and_nonfinite_payloads() {
     ] {
         let call = Call::from_parts(
             "literal",
-            vec![Given::new("value", Value::Float(f64::from_bits(bits)))],
+            vec![NamedArgument::new(
+                "value",
+                Value::Float(f64::from_bits(bits)),
+            )],
         );
         let expected = json!({"nodes": [
             {"float":{"bits":spelling}},
-            {"given":{"parameter":"value"}},
+            {"named_argument":{"parameter":"value"}},
             {"call":{"entry_id":"literal","arguments":1}},
         ]});
         assert_eq!(encoded(&call), expected);
@@ -128,7 +135,7 @@ fn node_records_are_closed_and_nullable_leaves_require_their_field() {
         r#"{"nodes":[{"time_zone":{}}]}"#,
         r#"{"nodes":[{"boolean":{"value":null,"extra":0}}]}"#,
         r#"{"nodes":[{"boolean":{"value":false,"value":null}}]}"#,
-        r#"{"nodes":[{"start_hole":{"extra":0}}]}"#,
+        r#"{"nodes":[{"root_hole":{"extra":0}}]}"#,
         r#"{"nodes":[{"integer":{"value":1}}]}"#,
         r#"{"nodes":[{"call":{"entry_id":"name"}}]}"#,
     ] {
@@ -147,21 +154,21 @@ fn decoding_checks_child_counts_types_and_root() {
         vec![],
         vec![leaf.clone()],
         vec![leaf.clone(), root.clone()],
-        vec![json!({"given":{"parameter":"p"}})],
+        vec![json!({"named_argument":{"parameter":"p"}})],
         vec![
             leaf.clone(),
             json!({"call":{"entry_id":"root","arguments":1}}),
         ],
-        vec![leaf.clone(), json!({"start_call":{}})],
-        vec![root.clone(), json!({"expression":{"links":0}})],
+        vec![leaf.clone(), json!({"root_call":{}})],
+        vec![root.clone(), json!({"expression":{"methods":0}})],
         vec![
-            json!({"start_input":{"name":"input"}}),
+            json!({"root_input":{"name":"input"}}),
             leaf.clone(),
-            json!({"expression":{"links":1}}),
+            json!({"expression":{"methods":1}}),
         ],
-        vec![root.clone(), json!({"many":{"items":1}})],
+        vec![root.clone(), json!({"list":{"items":1}})],
         vec![leaf.clone(), root, json!({"pairs":{"entries":1}})],
-        vec![leaf, json!({"many":{"items":u64::MAX}})],
+        vec![leaf, json!({"list":{"items":u64::MAX}})],
     ] {
         assert!(
             matches!(
@@ -201,8 +208,8 @@ fn decoding_rejects_noncanonical_numeric_strings() {
 #[test]
 fn call_model_depth_is_128_and_does_not_depend_on_json_nesting() {
     fn nested(wrappers: usize) -> Call {
-        let value = (0..wrappers).fold(Value::Integer(1), |value, _| Value::Many(vec![value]));
-        Call::from_parts("root", vec![Given::new("p", value)])
+        let value = (0..wrappers).fold(Value::Integer(1), |value, _| Value::List(vec![value]));
+        Call::from_parts("root", vec![NamedArgument::new("p", value)])
     }
     let at_limit = nested(125);
     let json = serde_json::to_string(&WireCall::from_model(&at_limit).expect("128 model nodes"))
@@ -218,8 +225,8 @@ fn call_model_depth_is_128_and_does_not_depend_on_json_nesting() {
     ));
 
     let mut nodes = vec![json!({"integer":{"value":"1"}})];
-    nodes.extend((0..126).map(|_| json!({"many":{"items":1}})));
-    nodes.push(json!({"given":{"parameter":"p"}}));
+    nodes.extend((0..126).map(|_| json!({"list":{"items":1}})));
+    nodes.push(json!({"named_argument":{"parameter":"p"}}));
     nodes.push(json!({"call":{"entry_id":"root","arguments":1}}));
     assert!(matches!(
         decoded(json!({"nodes":nodes})),
@@ -235,8 +242,8 @@ fn locations_keep_relative_and_indexed_anchors_and_every_path_segment() {
         .then(Segment::Item(3))
         .then(Segment::Key(1))
         .then(Segment::Value(2))
-        .then(Segment::Start)
-        .then(Segment::Link(4));
+        .then(Segment::Root)
+        .then(Segment::Method(4));
     let step_id_json = serde_json::to_value(WireStepId::from_model(&id)).expect("an ID serializes");
     assert_eq!(step_id_json, json!(" x😀 "));
     assert_eq!(
@@ -254,8 +261,8 @@ fn locations_keep_relative_and_indexed_anchors_and_every_path_segment() {
             {"item":{"index":3}},
             {"key":{"index":1}},
             {"value":{"index":2}},
-            {"start":{}},
-            {"link":{"index":4}}
+            {"root":{}},
+            {"method":{"index":4}}
         ]})
     );
     for location in [
@@ -287,8 +294,8 @@ fn locations_reject_missing_fields_empty_ids_and_ids_without_indexes() {
         r#"{"step_id":null,"path":[]}"#,
         r#"{"step_index":null,"path":[]}"#,
         r#"{"step_index":null,"step_id":null}"#,
-        r#"{"step_index":0,"step_id":null,"path":[{"start":{"unknown":0}}]}"#,
-        r#"{"step_index":0,"step_id":null,"path":[{"link":{"index":0,"index":1}}]}"#,
+        r#"{"step_index":0,"step_id":null,"path":[{"root":{"unknown":0}}]}"#,
+        r#"{"step_index":0,"step_id":null,"path":[{"method":{"index":0,"index":1}}]}"#,
     ] {
         assert!(
             serde_json::from_str::<WireLocation>(source).is_err(),
@@ -309,7 +316,7 @@ fn only_the_dtype_leaf_uses_the_supplied_timezone_policy() {
     let spelling = "Datetime(time_unit='us', time_zone='Unknown/Zone')";
     let json = json!({"nodes": [
         {"dtype":{"value":{"spelling":spelling,"unchecked_time_zone":true}}},
-        {"given":{"parameter":"dtype"}},
+        {"named_argument":{"parameter":"dtype"}},
         {"call":{"entry_id":"literal","arguments":1}}
     ]});
     let wire = serde_json::from_value::<WireCall>(json.clone()).expect("a typed wire leaf");
@@ -331,7 +338,10 @@ fn only_the_dtype_leaf_uses_the_supplied_timezone_policy() {
 #[test]
 fn a_large_utf8_argument_is_preserved_as_one_leaf() {
     let string = "résumé\n📄\0".repeat(24_000);
-    let call = Call::from_parts("literal", vec![Given::new("value", Value::String(string))]);
+    let call = Call::from_parts(
+        "literal",
+        vec![NamedArgument::new("value", Value::String(string))],
+    );
     let encoded = serde_json::to_vec(&WireCall::from_model(&call).expect("a shallow call"))
         .expect("wire JSON");
     assert!(encoded.len() > 256 * 1024);

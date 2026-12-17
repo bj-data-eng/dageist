@@ -7,7 +7,7 @@
 
 pub(super) use dageist_catalog::call::{items_of, key_count, starred_after};
 use dageist_catalog::{DefaultValue, Entry, Role, Shape};
-use dageist_engine_contract::{Call, Expression, Location, Segment, Start, Value};
+use dageist_engine_contract::{Call, Expression, Location, Root, Segment, Value};
 
 use super::model::{Step, admitted_entry};
 
@@ -45,11 +45,11 @@ fn is_default_for(call: &Call, entry: &Entry, parameter: &str) -> bool {
     };
     let default = found.default().value();
     match (value, found.shape()) {
-        (Value::Many(items), Shape::PerItem(of)) => {
+        (Value::List(items), Shape::PerItem(of)) => {
             items.len() == key_count(call, entry, of)
                 && items.iter().all(|item| equals(item, &default, Role::Plain))
         }
-        (Value::Many(items), _) => items.is_empty() && default == DefaultValue::Empty,
+        (Value::List(items), _) => items.is_empty() && default == DefaultValue::Empty,
         (Value::Pairs(pairs), _) => pairs.is_empty() && default == DefaultValue::Empty,
         (value, _) => equals(value, &default, found.role()),
     }
@@ -102,10 +102,10 @@ fn equals(value: &Value, default: &DefaultValue, role: Role) -> bool {
 /// The number or string an expression is made of when it is only a literal: a
 /// `polars.lit` with no methods and no other argument.
 fn alone_in(expression: &Expression) -> Option<&Value> {
-    if !expression.links().is_empty() {
+    if !expression.methods().is_empty() {
         return None;
     }
-    let Start::Call(call) = expression.start() else {
+    let Root::Call(call) = expression.root() else {
         return None;
     };
     if call.entry_id() != "polars.lit" || call.arguments().len() != 1 {
@@ -125,8 +125,8 @@ impl Step {
         let mut found = Vec::new();
         let base = Location::of_step(index, Some(self.id().clone()));
         in_call(self.call(), &base, &mut found);
-        for (at, link) in self.links().iter().enumerate() {
-            in_call(link, &base.clone().then(Segment::Link(at)), &mut found);
+        for (at, method) in self.methods().iter().enumerate() {
+            in_call(method, &base.clone().then(Segment::Method(at)), &mut found);
         }
         found
     }
@@ -148,14 +148,14 @@ fn in_call(call: &Call, at: &Location, found: &mut Vec<Location>) {
 fn in_value(value: &Value, at: &Location, found: &mut Vec<Location>) {
     match value {
         Value::Expression(expression) => {
-            if let Start::Call(start) = expression.start() {
-                in_call(start, &at.clone().then(Segment::Start), found);
+            if let Root::Call(root) = expression.root() {
+                in_call(root, &at.clone().then(Segment::Root), found);
             }
-            for (index, link) in expression.links().iter().enumerate() {
-                in_call(link, &at.clone().then(Segment::Link(index)), found);
+            for (index, method) in expression.methods().iter().enumerate() {
+                in_call(method, &at.clone().then(Segment::Method(index)), found);
             }
         }
-        Value::Many(items) => {
+        Value::List(items) => {
             for (index, item) in items.iter().enumerate() {
                 in_value(item, &at.clone().then(Segment::Item(index)), found);
             }

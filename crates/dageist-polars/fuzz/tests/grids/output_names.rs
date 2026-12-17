@@ -81,8 +81,8 @@ use dageist_engine_contract::{RefusalSource, Rule};
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
 use dageist_polars_fuzz::contexts;
 use dageist_polars_fuzz::doc::{
-    boolean, call, chain, column, column_call, column_then, columns, dtype, integer_literal, many,
-    named, pattern, string,
+    boolean, call, column, column_call, column_then, columns, dtype, expression_from,
+    integer_literal, many, named, pattern, string,
 };
 use dageist_polars_fuzz::judge::{Case, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::world::{Column, World, values_of};
@@ -389,7 +389,7 @@ fn engines() -> Choices<Engine> {
 
 /// The base expression of a cell.
 #[derive(Debug, Clone, PartialEq, Eq)]
-enum Start {
+enum Receiver {
     /// The column of the cell.
     Column,
     /// The column of the cell and the helper `k`, as two names.
@@ -505,10 +505,10 @@ impl ConcatShape {
         )
     }
 
-    fn start(self, held: &Column) -> (Value, Vec<Value>) {
+    fn receiver(self, held: &Column) -> (Value, Vec<Value>) {
         let (short, middle, long) = Self::names_of(held);
         let two = || {
-            chain(
+            expression_from(
                 call("polars.col", json!({ "name": columns(&[&short, &middle]) })),
                 Vec::new(),
             )
@@ -521,7 +521,7 @@ impl ConcatShape {
             ),
             Self::ArgumentOfTwo => (column_call(&long), vec![concat(two())]),
             Self::ListOfALiteral => (
-                typed_start(1),
+                typed_root(1),
                 vec![call("Expr.implode", json!({})), concat(two())],
             ),
             Self::ListOfACondition => (
@@ -560,7 +560,7 @@ enum Nest {
     Format,
 }
 
-impl Start {
+impl Receiver {
     const ALL: [(&'static str, Self); 48] = [
         ("a column", Self::Column),
         ("two names", Self::TwoNames),
@@ -655,7 +655,7 @@ impl Start {
     ];
 
     /// The base expression and the methods that follow it.
-    fn start(&self, held: &Column) -> (Value, Vec<Value>) {
+    fn receiver(&self, held: &Column) -> (Value, Vec<Value>) {
         let name = held.name.as_str();
         match self {
             Self::Column => (column_call(name), Vec::new()),
@@ -765,11 +765,11 @@ impl Start {
                 vec![then_of(typed(1)), otherwise_of(typed(2))],
             ),
             Self::NumberFilteredByConstraint => (
-                typed_start(1),
+                typed_root(1),
                 vec![filter_by(vec![true_literal()], vec![("m", typed(1))])],
             ),
             Self::LiteralFilteredByPredicateAndConstraint => (
-                typed_start(1),
+                typed_root(1),
                 vec![filter_by(vec![column("f")], vec![("m", typed(1))])],
             ),
             Self::ColumnFilteredByConstraint => (
@@ -781,7 +781,7 @@ impl Start {
                 vec![call("Expr.add", json!({ "other": column(name) }))],
             ),
             Self::ColumnAddedToANumber => (
-                typed_start(1),
+                typed_root(1),
                 vec![call("Expr.add", json!({ "other": column(name) }))],
             ),
             Self::CoalesceOutOfOrder => (
@@ -820,10 +820,10 @@ impl Start {
                 call("polars.col", json!({ "name": columns(&[name, "k", name]) })),
                 Vec::new(),
             ),
-            Self::Nested(nest) => nest.start(name),
-            Self::ConcatLists(shape) => shape.start(held),
+            Self::Nested(nest) => nest.receiver(name),
+            Self::ConcatLists(shape) => shape.receiver(held),
             Self::WindowOutOfOrder => (
-                typed_start(1),
+                typed_root(1),
                 vec![call(
                     "Expr.over",
                     json!({
@@ -850,9 +850,9 @@ impl Nest {
     }
 
     /// The call, given the column of the cell and its partner as the several columns of one `col`.
-    fn start(self, name: &str) -> (Value, Vec<Value>) {
+    fn receiver(self, name: &str) -> (Value, Vec<Value>) {
         let two = || {
-            chain(
+            expression_from(
                 call(
                     "polars.col",
                     json!({ "name": columns(&[name, self.partner()]) }),
@@ -881,7 +881,7 @@ impl Nest {
             Self::ConcatList => first("polars.concat_list"),
             Self::ConcatArr => first("polars.concat_arr"),
             Self::Add => (
-                typed_start(1),
+                typed_root(1),
                 vec![call("Expr.add", json!({ "other": two() }))],
             ),
             Self::Arctan2 => (
@@ -919,10 +919,10 @@ fn when_by(predicates: Vec<Value>, constraints: Vec<(&str, Value)>) -> Value {
 
 /// An `Int64` literal, whose dtype the walk knows.
 fn typed(number: i64) -> Value {
-    chain(typed_start(number), Vec::new())
+    expression_from(typed_root(number), Vec::new())
 }
 
-fn typed_start(number: i64) -> Value {
+fn typed_root(number: i64) -> Value {
     call(
         "polars.lit",
         json!({ "value": { "integer": number }, "dtype": dtype("Int64") }),
@@ -951,7 +951,7 @@ fn is_null(name: &str) -> Value {
 
 /// The Boolean literal `true`.
 fn true_literal() -> Value {
-    chain(
+    expression_from(
         call("polars.lit", json!({ "value": { "boolean": true } })),
         Vec::new(),
     )
@@ -969,8 +969,8 @@ fn regex_escape(name: &str) -> String {
         .collect()
 }
 
-fn starts() -> Choices<Start> {
-    Choices::of("start", Start::ALL.iter().cloned())
+fn receivers() -> Choices<Receiver> {
+    Choices::of("receiver", Receiver::ALL.iter().cloned())
 }
 
 /// What a cell holds besides the calls of a name.
@@ -979,7 +979,7 @@ struct Point {
     column: Option<Column>,
     /// The table before it is given its rows.
     base: Option<DataFrame>,
-    start: Option<Start>,
+    receiver: Option<Receiver>,
     calls: Vec<Naming>,
     /// What follows the calls, as a method of the catalogue's.
     after: Vec<Value>,
@@ -998,13 +998,13 @@ fn working_of(point: &Point) -> Result<DataFrame, String> {
 
 fn expression(point: &Point) -> Result<Value, String> {
     let held = point.column.as_ref().ok_or("no column")?;
-    let (start, mut links) = point.start.as_ref().map_or_else(
+    let (receiver, mut methods) = point.receiver.as_ref().map_or_else(
         || (column_call(&held.name), Vec::new()),
-        |start| start.start(held),
+        |receiver| receiver.receiver(held),
     );
-    links.extend(point.calls.iter().map(|naming| naming.call(&held.name)));
-    links.extend(point.after.iter().cloned());
-    Ok(chain(start, links))
+    methods.extend(point.calls.iter().map(|naming| naming.call(&held.name)));
+    methods.extend(point.after.iter().cloned());
+    Ok(expression_from(receiver, methods))
 }
 
 fn case(point: &Point) -> Result<Case, String> {
@@ -1217,7 +1217,7 @@ fn replace_of_a_pattern_and_a_value_is_what_polars_says() {
 // ---------------------------------------------------------------------------
 // the base expressions
 
-fn start_verdicts() -> Verdicts<Outcome> {
+fn receiver_verdicts() -> Verdicts<Outcome> {
     let calls = namings(
         &[StringArgument::StartOfName, StringArgument::NotInName],
         false,
@@ -1229,7 +1229,7 @@ fn start_verdicts() -> Verdicts<Outcome> {
         literal: None,
     }))
     .collect();
-    Grid::<Point>::new("output-names-starts")
+    Grid::<Point>::new("output-names-receivers")
         .axis(
             World::get()
                 .columns("column")
@@ -1241,7 +1241,7 @@ fn start_verdicts() -> Verdicts<Outcome> {
                 point.base = Some(with_a_struct(held));
             },
         )
-        .axis(starts(), |point, start| point.start = Some(start.clone()))
+        .axis(receivers(), |point, receiver| point.receiver = Some(receiver.clone()))
         .axis(calls_axis("call", calls), |point, naming| {
             point.calls = vec![naming.clone()];
         })
@@ -1257,19 +1257,19 @@ fn concat_calls() -> Vec<Naming> {
 /// A concatenation of lists, where the columns of the receiver or of the argument are several:
 /// Polars makes one column of them, named for the first, which `keep` goes back to.
 fn concat_verdicts() -> Verdicts<Outcome> {
-    Grid::<Point>::new("output-names-concat-links")
+    Grid::<Point>::new("output-names-concat-methods")
         .axis(list_classes(), |point, held| {
             point.column = Some(held.clone());
             point.base = Some(with_two_lists_beside(held));
         })
         .axis(
             Choices::of(
-                "start",
+                "receiver",
                 ConcatShape::ALL
                     .iter()
-                    .map(|(label, shape)| (*label, Start::ConcatLists(*shape))),
+                    .map(|(label, shape)| (*label, Receiver::ConcatLists(*shape))),
             ),
-            |point, start| point.start = Some(start.clone()),
+            |point, receiver| point.receiver = Some(receiver.clone()),
         )
         .axis(calls_axis("call", concat_calls()), |point, naming| {
             point.calls = vec![naming.clone()];
@@ -1280,7 +1280,7 @@ fn concat_verdicts() -> Verdicts<Outcome> {
 
 #[test]
 fn a_list_concatenation_of_several_columns_is_named_as_polars_names_it() {
-    concat_verdicts().assert_agree(&known_concat_links(), 100);
+    concat_verdicts().assert_agree(&known_concat_calls(), 100);
 }
 
 /// The lists and the arrays of the world, each of which stands for the columns of its dtype in a
@@ -1344,7 +1344,7 @@ fn with_a_struct(held: &Column) -> DataFrame {
 
 #[test]
 fn every_base_expression_is_named_as_polars_names_it() {
-    start_verdicts().assert_agree(&known_starts_without_a_dtype(), 400);
+    receiver_verdicts().assert_agree(&known_receivers_without_a_dtype(), 400);
 }
 
 // ---------------------------------------------------------------------------
@@ -1419,12 +1419,12 @@ fn goes_on() -> Choices<Vec<Value>> {
     )
 }
 
-fn chain_verdicts() -> Verdicts<Outcome> {
+fn expression_verdicts() -> Verdicts<Outcome> {
     let calls = namings(
         &[StringArgument::StartOfName, StringArgument::NotInName],
         false,
     );
-    Grid::<Point>::new("output-names-chains")
+    Grid::<Point>::new("output-names-expressions")
         .axis(
             numbers_and_a_struct(
                 "column",
@@ -1442,7 +1442,7 @@ fn chain_verdicts() -> Verdicts<Outcome> {
 
 #[test]
 fn a_call_after_a_name_method_is_named_as_polars_names_it() {
-    chain_verdicts().assert_agree(&known(), 400);
+    expression_verdicts().assert_agree(&known(), 400);
 }
 
 // ---------------------------------------------------------------------------
@@ -1559,7 +1559,7 @@ fn field_followers() -> Choices<Vec<Value>> {
                 "the fields renamed",
                 vec![call(
                     "Expr.struct.rename_fields",
-                    json!({ "names": { "many": [string("a")] } }),
+                    json!({ "names": { "list": [string("a")] } }),
                 )],
             ),
         ],
@@ -1594,7 +1594,7 @@ fn field_verdicts() -> Verdicts<Outcome> {
                 Ok(frame) => point.base = Some(frame),
                 Err(reason) => point.unbuildable = Some(reason),
             }
-            point.start = Some(Start::UnnestOfAStruct);
+            point.receiver = Some(Receiver::UnnestOfAStruct);
         })
         .axis(calls_axis("call", calls), |point, naming| {
             point.calls = vec![naming.clone()];
@@ -1610,7 +1610,7 @@ fn field_verdicts() -> Verdicts<Outcome> {
 /// stands for is left out, and a `name` method follows the column.
 fn judged_struct(point: &Point) -> Judged<Outcome> {
     let mut point = point.clone();
-    point.start = None;
+    point.receiver = None;
     let held = point.column.clone().expect("a column");
     let mut shaped = point.clone();
     shaped.column = Some(Column {
@@ -1679,9 +1679,9 @@ fn duplicate_verdicts() -> Verdicts<Outcome> {
             let point = &pair.point;
             let held = point.column.clone().expect("a column");
             let item = |name: &str, more: Option<Naming>| {
-                let mut links: Vec<Value> = point.calls.iter().map(|n| n.call(name)).collect();
-                links.extend(more.map(|naming| naming.call(name)));
-                chain(column_call(name), links)
+                let mut methods: Vec<Value> = point.calls.iter().map(|n| n.call(name)).collect();
+                methods.extend(more.map(|naming| naming.call(name)));
+                expression_from(column_call(name), methods)
             };
             let first = item(&held.name, None);
             let second = match pair.second.expect("a second item") {
@@ -1711,12 +1711,12 @@ fn two_items_that_write_one_name_are_what_polars_says() {
 
 /// A call a key of a join holds, after its base expression.
 #[derive(Debug, Clone, PartialEq, Eq)]
-enum Link {
+enum Method {
     Name(Naming),
     Plain(Value),
 }
 
-impl Link {
+impl Method {
     fn call(&self, name: &str) -> Value {
         match self {
             Self::Name(naming) => naming.call(name),
@@ -1731,11 +1731,11 @@ impl Link {
 
 /// The calls a key holds after its base expression.
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct KeyShape(Vec<Link>);
+struct KeyShape(Vec<Method>);
 
 impl KeyShape {
     fn has_an_alias(&self) -> bool {
-        self.0.iter().any(Link::is_an_alias)
+        self.0.iter().any(Method::is_an_alias)
     }
 }
 
@@ -1765,9 +1765,9 @@ fn key_parameters() -> Choices<Keys> {
 }
 
 fn key_shapes() -> Choices<KeyShape> {
-    let named = Link::Name;
-    let plain = |entry: &str| Link::Plain(call(entry, json!({})));
-    let shapes: [(&str, Vec<Link>); 11] = [
+    let named = Method::Name;
+    let plain = |entry: &str| Method::Plain(call(entry, json!({})));
+    let shapes: [(&str, Vec<Method>); 11] = [
         (
             "alias",
             vec![named(Naming::Alias(StringArgument::NotInName))],
@@ -1833,7 +1833,7 @@ fn key_shapes() -> Choices<KeyShape> {
         "key",
         shapes
             .into_iter()
-            .map(|(label, links)| (label, KeyShape(links))),
+            .map(|(label, methods)| (label, KeyShape(methods))),
     )
 }
 
@@ -1845,16 +1845,20 @@ struct JoinPoint {
     shape: Option<KeyShape>,
     keys: Option<Keys>,
     /// The base expression of the second key of a pair, where the cell holds two.
-    start: Option<Start>,
+    receiver: Option<Receiver>,
     /// What follows the second key's base expression.
-    after: Vec<Link>,
+    after: Vec<Method>,
 }
 
 /// The column of the cell and its shape as a key.
 fn key_of(held: &Column, shape: &KeyShape) -> Value {
-    chain(
+    expression_from(
         column_call(&held.name),
-        shape.0.iter().map(|link| link.call(&held.name)).collect(),
+        shape
+            .0
+            .iter()
+            .map(|method| method.call(&held.name))
+            .collect(),
     )
 }
 
@@ -1972,7 +1976,7 @@ fn join_pair_verdicts() -> Verdicts<Outcome> {
             },
         )
         .axis(
-            starts().keep_unless(|label, _| {
+            receivers().keep_unless(|label, _| {
                 (label == "a text typed in").then(|| {
                     "its key is a string where the key it is paired with is an integer, which \
                      Polars refuses as a join of two dtypes whatever the names, and this grid \
@@ -1980,16 +1984,16 @@ fn join_pair_verdicts() -> Verdicts<Outcome> {
                         .to_owned()
                 })
             }),
-            |point, start| point.start = Some(start.clone()),
+            |point, receiver| point.receiver = Some(receiver.clone()),
         )
         .axis(
             Choices::of(
                 "then",
                 [
-                    ("name.keep", vec![Link::Name(Naming::Keep)]),
+                    ("name.keep", vec![Method::Name(Naming::Keep)]),
                     (
                         "name.prefix of no text",
-                        vec![Link::Name(Naming::Prefix(StringArgument::Empty))],
+                        vec![Method::Name(Naming::Prefix(StringArgument::Empty))],
                     ),
                 ],
             ),
@@ -2003,15 +2007,15 @@ fn join_pair_verdicts() -> Verdicts<Outcome> {
 fn join_pair_case(point: &JoinPoint) -> Result<Case, String> {
     let held = point.column.clone().ok_or("no column")?;
     let base = point.base.as_ref().ok_or("no table")?;
-    let start = point.start.as_ref().ok_or("no start")?;
-    let (first, mut links) = start.start(&held);
-    links.extend(point.after.iter().map(|link| link.call(&held.name)));
+    let receiver = point.receiver.as_ref().ok_or("no receiver")?;
+    let (first, mut methods) = receiver.receiver(&held);
+    methods.extend(point.after.iter().map(|method| method.call(&held.name)));
     // The first pair is the column and the column; the second pair repeats it where the key that
     // follows is named for the same column, and Polars refuses a pair made twice.
     let mut arguments = serde_json::Map::new();
     arguments.insert(
         "left_on".to_owned(),
-        many(vec![column(&held.name), chain(first, links)]),
+        many(vec![column(&held.name), expression_from(first, methods)]),
     );
     arguments.insert(
         "right_on".to_owned(),
@@ -2097,7 +2101,7 @@ fn known_several_columns() -> Vec<Known<Kind>> {
         Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new().one_of(
-                "start",
+                "receiver",
                 [
                     "two names",
                     "a name and more names",
@@ -2116,7 +2120,7 @@ fn known_several_columns() -> Vec<Known<Kind>> {
         Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new().one_of(
-                "start",
+                "receiver",
                 [
                     "a coalesce of two names",
                     "a list joined of two names",
@@ -2150,13 +2154,13 @@ fn known_several_columns() -> Vec<Known<Kind>> {
 }
 
 /// The base expressions that give no dtype to a method that follows them.
-fn known_starts_without_a_dtype() -> Vec<Known<Kind>> {
+fn known_receivers_without_a_dtype() -> Vec<Known<Kind>> {
     let mut known = known_several_columns();
     known.push(
         Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new().one_of(
-                "start",
+                "receiver",
                 [
                     "a pattern that picks no column",
                     "a pattern that picks one column",
@@ -2174,7 +2178,7 @@ fn known_starts_without_a_dtype() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().one_of(
-                "start",
+                "receiver",
                 [
                     "a number filtered by a constraint",
                     "a number filtered by a flag and a constraint",
@@ -2190,7 +2194,7 @@ fn known_starts_without_a_dtype() -> Vec<Known<Kind>> {
     known.push(
         Known::new(
             Kind::WalkRefusesOnly,
-            Pattern::new().is("start", "a struct whose field is named"),
+            Pattern::new().is("receiver", "a struct whose field is named"),
             "the tables hold no line for `polars.struct` given named inputs, so the walk refuses \
              the base expression by its structure, where Polars allows it (#211)",
         )
@@ -2200,12 +2204,15 @@ fn known_starts_without_a_dtype() -> Vec<Known<Kind>> {
 }
 
 /// The concatenations of lists whose receiver, argument or condition names several columns.
-fn known_concat_links() -> Vec<Known<Kind>> {
+fn known_concat_calls() -> Vec<Known<Kind>> {
     let mut known = known();
     known.push(
         Known::new(
             Kind::CannotTellPolarsAllows,
-            Pattern::new().is("start", "a list concatenation whose receiver is two names"),
+            Pattern::new().is(
+                "receiver",
+                "a list concatenation whose receiver is two names",
+            ),
             "the walk names what the concatenation gives, which the grid holds to the names Polars \
              resolves, and has no dtype before `Expr.list.concat` for a receiver of several \
              columns, so it asks no question of the methods after it, where Polars makes the \
@@ -2218,7 +2225,7 @@ fn known_concat_links() -> Vec<Known<Kind>> {
         Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new().one_of(
-                "start",
+                "receiver",
                 [
                     "a list concatenation whose argument is two names",
                     "a list concatenation of a literal and two names",
@@ -2240,7 +2247,7 @@ fn known_concat_links() -> Vec<Known<Kind>> {
         Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new().is(
-                "start",
+                "receiver",
                 "a list concatenation after a condition of two names",
             ),
             "a value of a condition that names several columns has no dtype in the walk, which \

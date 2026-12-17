@@ -13,7 +13,7 @@ import type {
   EndingView,
   EntryView,
   FitsView,
-  GivenView,
+  NamedArgumentView,
   LiteralView,
   OffersView,
   OptionsView,
@@ -148,7 +148,7 @@ export function methodFamilies(catalogue: Catalogue, view: OffersView): Prepared
  * a column and a literal, which have lists of their own: `when`, which begins a condition, and
  * every function the catalogue gives to begin an expression. The view keeps no list of which.
  */
-function startsChain(catalogue: Catalogue, id: string): boolean {
+function isRootFunction(catalogue: Catalogue, id: string): boolean {
   if (id === FIELD_ID || id === LITERAL_ID) return false;
   const entry = catalogue.entries.get(id);
   return entry !== undefined && (entry.applies === 'function' || id === conditionId('when'));
@@ -158,7 +158,7 @@ function startsChain(catalogue: Catalogue, id: string): boolean {
  * Returns the offers of the functions ordered for a list: `when` first, which begins most
  * expressions that are more than a value, then the others by the words the catalogue shows them by.
  */
-export function orderedStarts(offers: readonly PreparedOffer[]): PreparedOffer[] {
+export function orderedRoots(offers: readonly PreparedOffer[]): PreparedOffer[] {
   const rank = (offered: PreparedOffer): number => (offered.id === conditionId('when') ? 0 : 1);
   const ordered = offers.slice();
   ordered.sort((left, right) => {
@@ -172,25 +172,25 @@ export function orderedStarts(offers: readonly PreparedOffer[]): PreparedOffer[]
 /**
  * Prepares the functions of `view` that the editor begins an expression with besides a column, an
  * input and a literal, which the engine allows or refuses at the position, each with the engine's
- * reason where it refuses, in the order `orderedStarts` gives.
+ * reason where it refuses, in the order `orderedRoots` gives.
  */
-export function startOffers(catalogue: Catalogue, view: OffersView): PreparedOffer[] {
-  return orderedStarts(
+export function rootOffers(catalogue: Catalogue, view: OffersView): PreparedOffer[] {
+  return orderedRoots(
     prepareOffers(catalogue, view, ['function', 'condition'])
       .flatMap((family) => family.offers)
-      .filter((offered) => startsChain(catalogue, offered.id)),
+      .filter((offered) => isRootFunction(catalogue, offered.id)),
   );
 }
 
 /**
  * Prepares the functions of `view` that the editor begins an expression with, which the engine
  * allows or refuses as the one that holds the expression so far as its first value, each with the
- * engine's reason where it refuses, in the order `orderedStarts` gives. A row says where an
+ * engine's reason where it refuses, in the order `orderedRoots` gives. A row says where an
  * expression may not end, as the rows of the list where an expression begins do: it is the function
  * alone that ends there, where no method follows it.
  */
 export function wrapOffers(catalogue: Catalogue, view: WrapsView): PreparedOffer[] {
-  return startOffers(catalogue, {
+  return rootOffers(catalogue, {
     insertionPoint: view.insertionPoint,
     entries: view.entries.map((held) => ({
       entry: held.entry,
@@ -321,13 +321,16 @@ export function prepareOptions(view: OptionsView): ReadonlyMap<string, PreparedO
 }
 
 /**
- * Returns the options of `entry` that `given` sets to a word the engine's option table knows: a
+ * Returns the options of `entry` that `namedArguments` sets to a word the engine's option table knows: a
  * Boolean, or a choice. The others are not words of that table, and the table is asked only of
  * these.
  */
-export function chosenOptions(entry: EntryView, given: readonly GivenView[]): ChosenOption[] {
+export function chosenOptions(
+  entry: EntryView,
+  namedArguments: readonly NamedArgumentView[],
+): ChosenOption[] {
   return entry.parameters.flatMap((parameter) => {
-    const held = given.find((candidate) => candidate.parameter === parameter.name)?.value;
+    const held = namedArguments.find((candidate) => candidate.parameter === parameter.name)?.value;
     if (held === undefined) return [];
     if (parameter.kind.kind === 'boolean' && held.kind === 'boolean' && held.value !== null) {
       return [{ parameter: parameter.name, word: String(held.value) }];

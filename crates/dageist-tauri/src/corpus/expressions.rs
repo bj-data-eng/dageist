@@ -1,17 +1,17 @@
 //! The documents of expressions: each entry that stands in an expression, in each context and
 //! after each kind of value it stands after, and each way an expression begins.
 
-use dageist_editor::document::{checked_expression, field_start};
+use dageist_editor::document::{checked_expression, column_root};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use dageist_catalog::Applies;
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
 use dageist_editor::allowed::{self, After, InsertionPoint};
 use dageist_editor::document::Document;
-use dageist_engine_contract::{Expression, Location, Segment, Start, Value};
+use dageist_engine_contract::{Expression, Location, Root, Segment, Value};
 
 use super::Case;
-use super::documents::{StartPlan, call, field, filled, host_in, source_of, with_link, with_start};
+use super::documents::{RootPlan, call, field, filled, host_in, root_of, with_method, with_root};
 use super::grid::{Cell, Grid};
 use super::parameters::{given_parameters, with_all_parameters};
 use super::reach::{Plan, reach};
@@ -21,7 +21,7 @@ use super::source::{LIST, VALUE, column_of};
 fn class_of(after: After) -> Representative {
     match after {
         After::Value { dtype, .. } => dtype,
-        After::Start | After::Condition(_) => Representative::Int64,
+        After::Root | After::Condition(_) => Representative::Int64,
     }
 }
 
@@ -49,12 +49,12 @@ impl<'a> Planner<'a> {
     }
 
     /// The document that holds the expression of `plan` in `context`, and its location.
-    pub(super) fn chain(&self, context: Context, plan: &Plan) -> (Document, Location) {
+    pub(super) fn expression_from(&self, context: Context, plan: &Plan) -> (Document, Location) {
         let hosted = host_in(context, plan.root);
-        let start = source_of(context.outer(), plan.root);
-        let mut document = with_start(&hosted.document, &hosted.at, &start);
-        for (at, (id, follows)) in plan.links.iter().enumerate() {
-            document = with_link(
+        let root = root_of(context.outer(), plan.root);
+        let mut document = with_root(&hosted.document, &hosted.at, &root);
+        for (at, (id, follows)) in plan.methods.iter().enumerate() {
+            document = with_method(
                 &document,
                 &hosted.at,
                 at,
@@ -106,10 +106,10 @@ fn context_words(context: Context) -> String {
 }
 
 /// The document where the function `id` begins the expression in the `context`th context.
-fn function_starts(planner: &Planner<'_>, id: &'static str, context: usize) -> Case {
+fn function_root_case(planner: &Planner<'_>, id: &'static str, context: usize) -> Case {
     let found = planner.grid.contexts[context];
     let hosted = host_in(found, Representative::Int64);
-    let document = with_start(&hosted.document, &hosted.at, &StartPlan::Function(id));
+    let document = with_root(&hosted.document, &hosted.at, &RootPlan::Function(id));
     Case {
         name: format!("{id} starts a chain in {}", context_words(found)),
         document: filled(&document),
@@ -117,10 +117,10 @@ fn function_starts(planner: &Planner<'_>, id: &'static str, context: usize) -> C
 }
 
 /// The first context in which the engine allows the entry numbered `entry` to begin an expression.
-fn first_start(grid: &Grid, entry: usize) -> Option<usize> {
-    let start = grid.after_at(After::Start);
+fn first_root_context(grid: &Grid, entry: usize) -> Option<usize> {
+    let root = grid.after_at(After::Root);
     (0..grid.contexts.len())
-        .find(|context| matches!(grid.cell(*context, start, entry), Cell::Allowed { .. }))
+        .find(|context| matches!(grid.cell(*context, root, entry), Cell::Allowed { .. }))
 }
 
 /// How many contexts and classes a method is tried in, of each of the two kinds, before the walk
@@ -128,14 +128,14 @@ fn first_start(grid: &Grid, entry: usize) -> Option<usize> {
 const INSERTION_POINTS_TRIED: usize = 8;
 
 /// How many methods an expression of the corpus has at most besides the one it is made for.
-const MOST_LINKS: usize = 7;
+const MOST_METHODS: usize = 7;
 
 /// What an expression of methods was made of: its context, the class of the column it begins
 /// from, and each method with what it follows.
 struct Made {
     context: usize,
     root: Representative,
-    links: Vec<(&'static str, After)>,
+    methods: Vec<(&'static str, After)>,
 }
 
 /// Which methods the walk says may stand where an expression puts them, by the entry and the
@@ -161,14 +161,14 @@ fn needs_arguments(entry: &dageist_catalog::Entry) -> bool {
 fn shape_of(after: After) -> Option<Shape> {
     match after {
         After::Value { shape, .. } => Some(shape),
-        After::Start | After::Condition(_) => None,
+        After::Root | After::Condition(_) => None,
     }
 }
 
 /// The expression that holds the method `target` after a value of `class` and `shape` in the
 /// `context`th context, and as many methods after it as the engine allows and no expression has
-/// held yet, up to [`MOST_LINKS`].
-fn long_chain(
+/// held yet, up to [`MOST_METHODS`].
+fn long_expression(
     planner: &mut Planner<'_>,
     covered: &Covered,
     target: usize,
@@ -177,7 +177,7 @@ fn long_chain(
     shape: Shape,
 ) -> Made {
     let plan = planner.reach(context)[&(class, shape)].clone();
-    let mut links = plan.links.clone();
+    let mut methods = plan.methods.clone();
     let mut after = After::Value {
         dtype: class,
         shape,
@@ -187,7 +187,7 @@ fn long_chain(
     let mut tried: HashSet<usize> = HashSet::new();
     while let Some(entry) = next.take() {
         let id = planner.grid.entries[entry].id().as_str();
-        links.push((id, after));
+        methods.push((id, after));
         added += 1;
         tried.insert(entry);
         let here = planner.grid.after_at(after);
@@ -203,7 +203,7 @@ fn long_chain(
             dtype: gives_class,
             shape: gives_shape,
         };
-        if added > MOST_LINKS {
+        if added > MOST_METHODS {
             break;
         }
         // The values of a column that holds the lists of a `list.diff` are not read by Polars'
@@ -211,7 +211,9 @@ fn long_chain(
         // the corpus runs on, though the walk allows it: any reduction of them panics at the check
         // of the dtype of its values, or at an `Option::unwrap` (a Polars bug candidate, #292). The
         // expression ends at that method.
-        if links.iter().any(|(link, _)| *link == "Expr.list.diff")
+        if methods
+            .iter()
+            .any(|(method, _)| *method == "Expr.list.diff")
             && !gives_class.name().starts_with("List")
             && !gives_class.name().starts_with("Array")
         {
@@ -234,18 +236,18 @@ fn long_chain(
     Made {
         context,
         root: plan.root,
-        links,
+        methods,
     }
 }
 
 /// The document of `made`.
 fn made_document(planner: &Planner<'_>, made: &Made) -> (Document, Location) {
     let context = planner.grid.contexts[made.context];
-    planner.chain(
+    planner.expression_from(
         context,
         &Plan {
             root: made.root,
-            links: made.links.clone(),
+            methods: made.methods.clone(),
         },
     )
 }
@@ -278,19 +280,23 @@ pub(super) fn entry_cases(
                     for (context, class) in
                         planner.insertion_points(number, shape, INSERTION_POINTS_TRIED)
                     {
-                        let made =
-                            long_chain(planner, &coverage.methods, number, context, class, shape);
+                        let made = long_expression(
+                            planner,
+                            &coverage.methods,
+                            number,
+                            context,
+                            class,
+                            shape,
+                        );
                         let (document, at) = made_document(planner, &made);
                         let document = filled(&document);
                         let held = walked_calls(&document, &made);
                         // The method the expression is for stands where the walk says it does.
-                        let allows =
-                            made.links
-                                .iter()
-                                .zip(&held)
-                                .any(|((link, _), (follows, allowed))| {
-                                    *link == id && *follows == Some(shape) && *allowed
-                                });
+                        let allows = made.methods.iter().zip(&held).any(
+                            |((method, _), (follows, allowed))| {
+                                *method == id && *follows == Some(shape) && *allowed
+                            },
+                        );
                         let first = chosen.is_none();
                         if allows || first {
                             chosen = Some((made, document, at, held, context, class));
@@ -315,11 +321,11 @@ pub(super) fn entry_cases(
                     );
                     // What a parameter given to a method does to what follows it is the walk's to
                     // say, so what the expression holds is read from the finished document.
-                    for ((link, _), (follows, allowed)) in
-                        made.links.iter().zip(walked_calls(&document, &made))
+                    for ((method, _), (follows, allowed)) in
+                        made.methods.iter().zip(walked_calls(&document, &made))
                     {
                         if let (true, Some(follows)) = (allowed, follows) {
-                            coverage.methods.insert((link, follows));
+                            coverage.methods.insert((method, follows));
                         }
                     }
                     cases.push(Case {
@@ -334,17 +340,17 @@ pub(super) fn entry_cases(
                 }
             }
             Applies::Function => {
-                if let Some(context) = first_start(planner.grid, number)
+                if let Some(context) = first_root_context(planner.grid, number)
                     && !["polars.col", "polars.lit"].contains(&id)
                 {
-                    functions.push(function_starts(planner, id, context));
+                    functions.push(function_root_case(planner, id, context));
                 }
             }
             Applies::Condition => {
                 if id == "polars.when"
-                    && let Some(context) = first_start(planner.grid, number)
+                    && let Some(context) = first_root_context(planner.grid, number)
                 {
-                    functions.push(function_starts(planner, id, context));
+                    functions.push(function_root_case(planner, id, context));
                 }
             }
             Applies::Frame | Applies::Grouped => {}
@@ -364,14 +370,15 @@ fn fold_parameters(
     given: &mut HashSet<(&'static str, &'static str)>,
 ) -> Document {
     let outcome = outcome_word(&document);
-    for (index, (id, _)) in made.links.iter().enumerate() {
-        let link = at
+    for (index, (id, _)) in made.methods.iter().enumerate() {
+        let method = at
             .clone()
-            .then(dageist_engine_contract::Segment::Link(index));
-        let candidate = with_all_parameters(&document, &link, outer);
-        if allowed_links(&candidate, made) == allowed_before && outcome_word(&candidate) == outcome
+            .then(dageist_engine_contract::Segment::Method(index));
+        let candidate = with_all_parameters(&document, &method, outer);
+        if allowed_methods(&candidate, made) == allowed_before
+            && outcome_word(&candidate) == outcome
         {
-            for parameter in given_parameters(&candidate, &link) {
+            for parameter in given_parameters(&candidate, &method) {
                 given.insert((id, parameter));
             }
             document = candidate;
@@ -403,7 +410,7 @@ pub(super) fn outcome_word(document: &Document) -> String {
 fn walked_calls(document: &Document, made: &Made) -> Vec<(Option<Shape>, bool)> {
     let reported = super::source::report(document);
     let Some(step) = reported.steps().first() else {
-        return vec![(None, false); made.links.len()];
+        return vec![(None, false); made.methods.len()];
     };
     // The expression made is the one whose walk has the most calls: its arguments are walked too.
     let walked = step
@@ -411,7 +418,7 @@ fn walked_calls(document: &Document, made: &Made) -> Vec<(Option<Shape>, bool)> 
         .expressions()
         .iter()
         .max_by_key(|walked| walked.calls().len());
-    (0..made.links.len())
+    (0..made.methods.len())
         .map(|at| {
             let walked_call = walked.and_then(|walked| walked.calls().get(at + 1));
             (
@@ -427,7 +434,7 @@ fn walked_calls(document: &Document, made: &Made) -> Vec<(Option<Shape>, bool)> 
 }
 
 /// Whether the walk allows each method of `made` where `document` puts it.
-fn allowed_links(document: &Document, made: &Made) -> Vec<bool> {
+fn allowed_methods(document: &Document, made: &Made) -> Vec<bool> {
     walked_calls(document, made)
         .into_iter()
         .map(|(_, allowed)| allowed)
@@ -437,7 +444,7 @@ fn allowed_links(document: &Document, made: &Made) -> Vec<bool> {
 /// The documents of the ways an expression begins besides a function: a column, a connected value
 /// or list, an integer, float, string or Boolean literal, and an expression still to be picked;
 /// each alone, and with a method after it where the engine allows one.
-pub(super) fn start_cases(planner: &mut Planner<'_>) -> Vec<Case> {
+pub(super) fn root_cases(planner: &mut Planner<'_>) -> Vec<Case> {
     let select = Context::step(Outer::Select);
     let context = planner.grid.context_at(select);
     let mut cases = Vec::new();
@@ -461,10 +468,10 @@ pub(super) fn start_cases(planner: &mut Planner<'_>) -> Vec<Case> {
             .map(|(_, entry)| entry.id().as_str())
     };
 
-    let starts: Vec<(&str, Start, After)> = vec![
+    let roots: Vec<(&str, Root, After)> = vec![
         (
             "a field",
-            field_start(super::source::column_of(Representative::Int64)).expect("a field"),
+            column_root(super::source::column_of(Representative::Int64)).expect("a field"),
             After::Value {
                 dtype: Representative::Int64,
                 shape: Shape::Many,
@@ -472,7 +479,7 @@ pub(super) fn start_cases(planner: &mut Planner<'_>) -> Vec<Case> {
         ),
         (
             "a connected value",
-            Start::Input(VALUE.to_owned()),
+            Root::Input(VALUE.to_owned()),
             After::Value {
                 dtype: Representative::Int64,
                 shape: Shape::One,
@@ -480,7 +487,7 @@ pub(super) fn start_cases(planner: &mut Planner<'_>) -> Vec<Case> {
         ),
         (
             "a connected list",
-            Start::Input(LIST.to_owned()),
+            Root::Input(LIST.to_owned()),
             After::Value {
                 dtype: Representative::String,
                 shape: Shape::Many,
@@ -519,17 +526,17 @@ pub(super) fn start_cases(planner: &mut Planner<'_>) -> Vec<Case> {
             },
         ),
     ];
-    for (name, start, after) in starts {
+    for (name, root, after) in roots {
         let alone = hosted
             .document
-            .set_start(&hosted.at, start)
+            .set_root(&hosted.at, root)
             .unwrap_or_else(|error| panic!("{name} does not start the chain: {error}"));
         cases.push(Case {
             name: format!("{name} alone"),
             document: filled(&alone),
         });
         if let Some(method) = first_method(after) {
-            let followed = with_link(
+            let followed = with_method(
                 &alone,
                 &hosted.at,
                 0,
@@ -552,8 +559,8 @@ pub(super) fn start_cases(planner: &mut Planner<'_>) -> Vec<Case> {
 }
 
 /// The first call `polars.lit` of an expression, holding the literal `value`.
-fn typed(value: Value) -> Start {
-    Start::Call(call("polars.lit", vec![("value", value)]))
+fn typed(value: Value) -> Root {
+    Root::Call(call("polars.lit", vec![("value", value)]))
 }
 
 /// The documents of conditions: a `when` with every call of a condition the catalogue has, in
@@ -563,11 +570,11 @@ pub(super) fn condition_cases(planner: &Planner<'_>) -> Vec<Case> {
     let hosted = host_in(select, Representative::Int64);
     let boolean = column_of(Representative::Boolean);
     let integer = column_of(Representative::Int64);
-    let tests = || Value::Many(vec![field(&boolean)]);
+    let tests = || Value::List(vec![field(&boolean)]);
     let when = |id: &str| call(id, vec![("predicates", tests())]);
     let value = |id: &str| call(id, vec![("statement", field(&integer))]);
     let long = checked_expression(
-        Start::Call(when("polars.when")),
+        Root::Call(when("polars.when")),
         vec![
             value("When.then"),
             when("Then.when"),
@@ -579,7 +586,7 @@ pub(super) fn condition_cases(planner: &Planner<'_>) -> Vec<Case> {
     )
     .expect("a condition with every link");
     let short = checked_expression(
-        Start::Call(when("polars.when")),
+        Root::Call(when("polars.when")),
         vec![value("When.then"), value("Then.otherwise")],
     )
     .expect("a condition");
@@ -593,14 +600,14 @@ pub(super) fn condition_cases(planner: &Planner<'_>) -> Vec<Case> {
     let every_parameter = |document: Document| {
         let mut document = with_all_parameters(
             &document,
-            &hosted.at.clone().then(Segment::Start),
+            &hosted.at.clone().then(Segment::Root),
             Outer::Select,
         );
-        for (at, link) in long.links().iter().enumerate() {
-            if link.entry_id().ends_with(".when") {
+        for (at, method) in long.methods().iter().enumerate() {
+            if method.entry_id().ends_with(".when") {
                 document = with_all_parameters(
                     &document,
-                    &hosted.at.clone().then(Segment::Link(at)),
+                    &hosted.at.clone().then(Segment::Method(at)),
                     Outer::Select,
                 );
             }
@@ -614,10 +621,10 @@ pub(super) fn condition_cases(planner: &Planner<'_>) -> Vec<Case> {
     let method = first_method(planner.grid, select, after);
     let mut ended = put(short.clone());
     if let Some(method) = method {
-        ended = with_link(
+        ended = with_method(
             &ended,
             &hosted.at,
-            short.links().len(),
+            short.methods().len(),
             method,
             &InsertionPoint::new(select, after),
             Representative::Int64,
@@ -659,8 +666,8 @@ pub(super) fn context_cases(planner: &Planner<'_>) -> Vec<Case> {
         .iter()
         .map(|context| {
             let hosted = host_in(*context, Representative::Int64);
-            let start = source_of(context.outer(), Representative::Int64);
-            let document = with_start(&hosted.document, &hosted.at, &start);
+            let root = root_of(context.outer(), Representative::Int64);
+            let document = with_root(&hosted.document, &hosted.at, &root);
             Case {
                 name: format!("a chain starts in {}", context.name()),
                 document: filled(&document),
@@ -705,7 +712,7 @@ pub(super) fn context_method_cases(planner: &mut Planner<'_>) -> Vec<Case> {
         for (number, class, shape) in candidates {
             let id = grid.entries[number].id().as_str();
             let mut plan = planner.reach(context)[&(class, shape)].clone();
-            plan.links.push((
+            plan.methods.push((
                 id,
                 After::Value {
                     dtype: class,
@@ -715,7 +722,7 @@ pub(super) fn context_method_cases(planner: &mut Planner<'_>) -> Vec<Case> {
             let made = Made {
                 context,
                 root: plan.root,
-                links: plan.links,
+                methods: plan.methods,
             };
             let (document, _) = made_document(planner, &made);
             let document = filled(&document);
@@ -764,7 +771,7 @@ pub(super) fn parameter_cases(planner: &mut Planner<'_>, coverage: &mut Coverage
                 }) else {
                     continue;
                 };
-                let made = long_chain(
+                let made = long_expression(
                     planner,
                     &Coverage::default().methods,
                     number,
@@ -775,10 +782,10 @@ pub(super) fn parameter_cases(planner: &mut Planner<'_>, coverage: &mut Coverage
                 // Only the method itself: what follows it in a long expression is not what is
                 // asked.
                 let made = Made {
-                    links: made
-                        .links
+                    methods: made
+                        .methods
                         .into_iter()
-                        .take_while(|(link, _)| *link != id)
+                        .take_while(|(method, _)| *method != id)
                         .chain([(
                             id,
                             After::Value {
@@ -790,23 +797,23 @@ pub(super) fn parameter_cases(planner: &mut Planner<'_>, coverage: &mut Coverage
                     ..made
                 };
                 let (document, at) = made_document(planner, &made);
-                let call = at.then(Segment::Link(made.links.len() - 1));
+                let call = at.then(Segment::Method(made.methods.len() - 1));
                 let outer = planner.grid.contexts[context].outer();
                 with_all_parameters(&filled(&document), &call, outer)
             }
             Applies::Function | Applies::Condition => {
                 let hosted = host_in(Context::step(Outer::Select), Representative::Int64);
-                let start = match id {
-                    "polars.col" => field_start(column_of(Representative::Int64)).expect("a field"),
+                let root = match id {
+                    "polars.col" => column_root(column_of(Representative::Int64)).expect("a field"),
                     "polars.lit" => typed(Value::Integer(12)),
                     _ => {
-                        let Some(context) = first_start(planner.grid, number) else {
+                        let Some(context) = first_root_context(planner.grid, number) else {
                             continue;
                         };
                         let hosted = host_in(planner.grid.contexts[context], Representative::Int64);
                         let document =
-                            with_start(&hosted.document, &hosted.at, &StartPlan::Function(id));
-                        let call = hosted.at.then(Segment::Start);
+                            with_root(&hosted.document, &hosted.at, &RootPlan::Function(id));
+                        let call = hosted.at.then(Segment::Root);
                         let outer = planner.grid.contexts[context].outer();
                         let document = with_all_parameters(&filled(&document), &call, outer);
                         for parameter in given_parameters(&document, &call) {
@@ -821,9 +828,9 @@ pub(super) fn parameter_cases(planner: &mut Planner<'_>, coverage: &mut Coverage
                 };
                 let document = hosted
                     .document
-                    .set_start(&hosted.at, start)
+                    .set_root(&hosted.at, root)
                     .expect("the start is put in the step");
-                let call = hosted.at.then(Segment::Start);
+                let call = hosted.at.then(Segment::Root);
                 with_all_parameters(&filled(&document), &call, Outer::Select)
             }
             Applies::Frame | Applies::Grouped => continue,

@@ -605,10 +605,10 @@ fn every_case_a_focused_campaign_makes_holds_a_method_in_focus() {
 #[test]
 fn a_case_of_another_revision_or_not_written_canonically_is_refused() {
     let target = AllowedTarget::new();
-    let kept = br#"{"a":"Int64","b":"Int64","revision":2}
-{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"then":[]}}]}}}}]}"#;
+    let kept = br#"{"a":"Int64","b":"Int64","revision":5}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"list":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"methods":[]}}]}}}}]}"#;
     assert!(target.decode(kept).is_ok());
-    let other_revision = String::from_utf8_lossy(kept).replace("\"revision\":2", "\"revision\":3");
+    let other_revision = String::from_utf8_lossy(kept).replace("\"revision\":5", "\"revision\":6");
     assert!(target.decode(other_revision.as_bytes()).is_err());
     let spaced = String::from_utf8_lossy(kept).replace("\"a\":\"Int64\",", "\"a\": \"Int64\",");
     assert!(target.decode(spaced.as_bytes()).is_err());

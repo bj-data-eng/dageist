@@ -8,8 +8,8 @@ use serde_json::json;
 
 use crate::documents::{documents, inputs, storyboard_text};
 use crate::support::{
-    RequestContext, call, chain, document, engine_context, field, field_then, integer_literal,
-    many, named, step, working_rows,
+    RequestContext, call, col_then, document, engine_context, expression_from, field,
+    integer_literal, many, named, step, working_rows,
 };
 
 fn preview_through(text: &str, id: &str, limit: usize) -> Result<Preview, RowsError> {
@@ -57,11 +57,11 @@ fn gaps() -> String {
             json!({ "named_exprs": named(vec![
                 (
                     "gap",
-                    field_then(
+                    col_then(
                         "timestamp",
                         vec![call(
                             "Expr.sub",
-                            json!({ "other": field_then(
+                            json!({ "other": col_then(
                                 "timestamp",
                                 vec![call("Expr.shift", json!({ "n": integer_literal(1) }))],
                             ) }),
@@ -70,7 +70,7 @@ fn gaps() -> String {
                 ),
                 (
                     "slow",
-                    field_then("row_days", vec![call("Expr.gt", json!({ "other": integer_literal(1) }))]),
+                    col_then("row_days", vec![call("Expr.gt", json!({ "other": integer_literal(1) }))]),
                 ),
             ]) }),
         ),
@@ -206,11 +206,11 @@ fn the_connected_holidays_are_the_third_and_the_fifth_of_march() {
         json!({ "named_exprs": named(vec![
             (
                 "first_holiday",
-                chain(json!({ "input": "holidays" }), vec![call("Expr.first", json!({}))]),
+                expression_from(json!({ "input": "holidays" }), vec![call("Expr.first", json!({}))]),
             ),
             (
                 "last_holiday",
-                chain(json!({ "input": "holidays" }), vec![call("Expr.last", json!({}))]),
+                expression_from(json!({ "input": "holidays" }), vec![call("Expr.last", json!({}))]),
             ),
         ]) }),
     )]);

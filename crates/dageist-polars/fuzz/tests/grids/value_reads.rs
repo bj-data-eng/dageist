@@ -63,7 +63,7 @@
 
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
 use dageist_polars_fuzz::contexts;
-use dageist_polars_fuzz::doc::{self, call, chain, column, column_then, many, then};
+use dageist_polars_fuzz::doc::{self, call, column, column_then, expression_from, many, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals::Written;
 use dageist_polars_fuzz::world::{Column, World};
@@ -200,7 +200,7 @@ impl Made {
         match self {
             Self::FirstOfFirst => column_then("n", vec![first(), first()]),
             Self::FirstPlusOne => column_then("n", vec![first(), plus_one()]),
-            Self::LenLessOne => chain(
+            Self::LenLessOne => expression_from(
                 call("polars.len", json!({})),
                 vec![call(
                     "Expr.sub",
@@ -276,7 +276,7 @@ fn boolean_argument(how: Option<bool>) -> Value {
 struct After {
     which: Which,
     label: &'static str,
-    links: Vec<Value>,
+    methods: Vec<Value>,
 }
 
 /// The calls after each method, each as an axis choice labelled with both. The calls read what the
@@ -285,11 +285,11 @@ fn afters() -> Choices<After> {
     let plain = |id: &str| call(id, json!({}));
     let typed_one = || Written::Integer(1).expression(Some("Int64"));
     let mut listed: Vec<After> = Vec::new();
-    let mut add = |which: Which, label: &'static str, links: Vec<Value>| {
+    let mut add = |which: Which, label: &'static str, methods: Vec<Value>| {
         listed.push(After {
             which,
             label,
-            links,
+            methods,
         });
     };
     for which in Which::ALL {
@@ -468,7 +468,7 @@ struct Spec {
 
 /// The expression the cell asks.
 fn expression(spec: &Spec) -> Result<Value, String> {
-    let (mut start, mut links) = given(
+    let (mut root, mut methods) = given(
         &spec.receiver,
         spec.form,
         spec.expression_context,
@@ -479,25 +479,26 @@ fn expression(spec: &Spec) -> Result<Value, String> {
         Wrap::Struct => 1,
         Wrap::StructOfStruct => 2,
     } {
-        let made = chain(start, links);
-        start = call("polars.struct", json!({ "exprs": many(vec![made]) }));
-        links = Vec::new();
+        let made = expression_from(root, methods);
+        root = call("polars.struct", json!({ "exprs": many(vec![made]) }));
+        methods = Vec::new();
     }
     let mut arguments = spec.arguments.clone();
     if let Some(index) = &spec.index {
         let held = match index {
             Index::Given(Operand::Column(column, form)) => {
-                let (start, links) = given(column, *form, spec.expression_context, "as the index")?;
-                chain(start, links)
+                let (root, methods) =
+                    given(column, *form, spec.expression_context, "as the index")?;
+                expression_from(root, methods)
             }
             Index::Given(Operand::Literal(written, word)) => written.expression(word.as_deref()),
             Index::Made(made) => made.expression(),
         };
         arguments.insert("index".to_owned(), held);
     }
-    links.push(call(spec.which.id(), Value::Object(arguments)));
-    links.extend(spec.after.iter().cloned());
-    Ok(chain(start, links))
+    methods.push(call(spec.which.id(), Value::Object(arguments)));
+    methods.extend(spec.after.iter().cloned());
+    Ok(expression_from(root, methods))
 }
 
 /// The case of the cell: the expression in its context, on a table of the columns the cell holds.
@@ -671,7 +672,7 @@ fn planned_dtype(case: &Case) -> Option<String> {
         )
     })
     .ok()??;
-    match planned.traces.last()?.links.last()? {
+    match planned.traces.last()?.methods.last()? {
         dageist_polars_fuzz::ask::Said::Dtype(_, said, _) => Some(said.clone()),
         _ => None,
     }
@@ -733,9 +734,9 @@ fn judged(point: &Point, question: &Question) -> Judged<dageist_polars_fuzz::jud
             .and_then(|(spec, case)| {
                 // The dtype in full the walk gives after the method and at the end of the
                 // expression, and the dtype the rows give, held to the schema.
-                dageist_polars_fuzz::judge::exact_link_dtype_difference(
+                dageist_polars_fuzz::judge::exact_method_dtype_difference(
                     &case,
-                    spec.form.links().len(),
+                    spec.form.methods().len(),
                 )
                 .or_else(|| dageist_polars_fuzz::judge::exact_end_dtype_difference(&case))
                 .or_else(|| rows_dtype_differ_from_the_plan(&case, question.engine))
@@ -811,7 +812,7 @@ fn after_grid() -> Verdicts<Outcome> {
         )
         .axis(afters(), |point, after| {
             point.call(after.which);
-            point.after.clone_from(&after.links);
+            point.after.clone_from(&after.methods);
         })
         .axis(own_receivers(), |point, receiver| {
             point.receiver = Some(receiver.clone());
@@ -834,7 +835,7 @@ fn after_grid() -> Verdicts<Outcome> {
 struct Stored {
     receiver: Column,
     wrap: Wrap,
-    links: Vec<Value>,
+    methods: Vec<Value>,
 }
 
 /// The reads of the elements and fields `to_physical` stores as another dtype: the elements of a
@@ -846,7 +847,7 @@ fn stored_elements() -> Choices<Stored> {
     let get_at_index = |id: &str| call(id, json!({ "index": doc::integer_literal(0) }));
     let mut axis = Choices::new("read");
     for label in ["List(Date)", "List(Datetime(us))"] {
-        for (read, link) in [
+        for (read, method) in [
             ("list.sum", plain("Expr.list.sum")),
             ("list.first", plain("Expr.list.first")),
             ("list.max", plain("Expr.list.max")),
@@ -857,13 +858,13 @@ fn stored_elements() -> Choices<Stored> {
                 Stored {
                     receiver: world.column(label).clone(),
                     wrap: Wrap::Nothing,
-                    links: vec![link],
+                    methods: vec![method],
                 },
             );
         }
     }
     for label in ["Array(Date, 2)", "Array(Datetime(us), 2)"] {
-        for (read, link) in [
+        for (read, method) in [
             ("arr.sum", plain("Expr.arr.sum")),
             ("arr.first", plain("Expr.arr.first")),
             ("arr.max", plain("Expr.arr.max")),
@@ -874,7 +875,7 @@ fn stored_elements() -> Choices<Stored> {
                 Stored {
                     receiver: world.column(label).clone(),
                     wrap: Wrap::Nothing,
-                    links: vec![link],
+                    methods: vec![method],
                 },
             );
         }
@@ -895,7 +896,7 @@ fn stored_elements() -> Choices<Stored> {
             Stored {
                 receiver: column.clone(),
                 wrap: Wrap::Struct,
-                links: vec![
+                methods: vec![
                     call(
                         "Expr.struct.field",
                         json!({ "name": { "field": column.name } }),
@@ -1001,7 +1002,7 @@ fn stored_grid() -> Verdicts<Outcome> {
         .axis(stored_elements(), |point, stored| {
             point.receiver = Some(stored.receiver.clone());
             point.wrap = Some(stored.wrap);
-            point.after.clone_from(&stored.links);
+            point.after.clone_from(&stored.methods);
         })
         .axis(
             Choices::of("form", [("a column", Form::Column)]).leave_out(

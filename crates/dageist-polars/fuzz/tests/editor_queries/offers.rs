@@ -354,10 +354,10 @@ fn a_pivot_aggregate_must_give_one_value_although_polars_lets_it_give_more() {
 
 #[test]
 fn element_is_in_a_pivot_aggregate_and_nowhere_else() {
-    let start = |context| InsertionPoint::new(context, After::Start);
+    let root = |context| InsertionPoint::new(context, After::Root);
     let in_pivot = verdict(
         "polars.element",
-        &start(Context::step(Outer::PivotAggregate)),
+        &root(Context::step(Outer::PivotAggregate)),
         &[],
     );
     assert!(in_pivot.is_allowed(), "{in_pivot:?}");
@@ -368,7 +368,7 @@ fn element_is_in_a_pivot_aggregate_and_nowhere_else() {
         Outer::JoinLeft,
         Outer::JoinRight,
     ] {
-        let outside = verdict("polars.element", &start(Context::step(outer)), &[]);
+        let outside = verdict("polars.element", &root(Context::step(outer)), &[]);
         let refusal = outside
             .refusal()
             .unwrap_or_else(|| panic!("{outer:?}: {outside:?}"));

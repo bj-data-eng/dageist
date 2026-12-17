@@ -10,10 +10,10 @@
             "table": "customers"
           },
           "left_on": {
-            "many": [
+            "list": [
               {
                 "expression": {
-                  "start": {
+                  "root": {
                     "entry": "polars.col",
                     "arguments": {
                       "name": {
@@ -23,16 +23,16 @@
                       }
                     }
                   },
-                  "then": []
+                  "methods": []
                 }
               }
             ]
           },
           "right_on": {
-            "many": [
+            "list": [
               {
                 "expression": {
-                  "start": {
+                  "root": {
                     "entry": "polars.col",
                     "arguments": {
                       "name": {
@@ -42,7 +42,7 @@
                       }
                     }
                   },
-                  "then": []
+                  "methods": []
                 }
               }
             ]
@@ -62,10 +62,10 @@
         "entry": "LazyFrame.sort",
         "arguments": {
           "by": {
-            "many": [
+            "list": [
               {
                 "expression": {
-                  "start": {
+                  "root": {
                     "entry": "polars.col",
                     "arguments": {
                       "name": {
@@ -75,12 +75,12 @@
                       }
                     }
                   },
-                  "then": []
+                  "methods": []
                 }
               },
               {
                 "expression": {
-                  "start": {
+                  "root": {
                     "entry": "polars.col",
                     "arguments": {
                       "name": {
@@ -90,7 +90,7 @@
                       }
                     }
                   },
-                  "then": []
+                  "methods": []
                 }
               }
             ]

@@ -189,7 +189,7 @@ function takesShort(takes: Takes): string {
 /** What a slot's pin is called: the table it takes, or the input and what it takes. */
 function slotTitle(slot: BoxSlot): string {
   switch (slot.slot.kind) {
-    case 'start':
+    case 'table':
       return 'Table the steps start from';
     case 'input':
       return `Input ${slot.label}, which takes ${takesWords(slot.takes)}`;
@@ -203,7 +203,7 @@ function slotTitle(slot: BoxSlot): string {
 /** What a slot is called as the object of an action on it, such as disconnecting it. */
 function slotObject(slot: BoxSlot): string {
   switch (slot.slot.kind) {
-    case 'start':
+    case 'table':
       return 'the table the steps start from';
     case 'input':
       return `the input ${slot.label}`;

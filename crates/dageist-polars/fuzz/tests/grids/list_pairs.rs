@@ -72,7 +72,7 @@
 use dageist_catalog::allowed::{Context, Outer, Representative};
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
 use dageist_polars_fuzz::contexts;
-use dageist_polars_fuzz::doc::{self, call, chain, column, many, then};
+use dageist_polars_fuzz::doc::{self, call, column, expression_from, many, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Kind, Outcome, Question};
 use dageist_polars_fuzz::lists::{self, Listed};
 use dageist_polars_fuzz::literals::Written;
@@ -204,8 +204,8 @@ impl From<Operand> for Held {
 fn expression_of(held: &Held, expression_context: ExpressionContext) -> Result<Value, String> {
     match held {
         Held::Column(column, form) => {
-            let (start, links) = given(column, *form, expression_context, "as an expression")?;
-            Ok(chain(start, links))
+            let (root, methods) = given(column, *form, expression_context, "as an expression")?;
+            Ok(expression_from(root, methods))
         }
         Held::Literal(written, word) => Ok(written.expression(word.as_deref())),
         Held::Typed(list, word) => Ok(list.expression(word.as_deref())),
@@ -217,17 +217,17 @@ fn expression_of(held: &Held, expression_context: ExpressionContext) -> Result<V
             )],
         )),
         Held::Built(column, wrap) => {
-            let (start, links) =
+            let (root, methods) =
                 given(column, Form::Column, expression_context, "as an expression")?;
-            Ok(gathered(chain(start, links), *wrap))
+            Ok(gathered(expression_from(root, methods), *wrap))
         }
         Held::Structed(column, wrap) => {
-            let (start, links) =
+            let (root, methods) =
                 given(column, Form::Column, expression_context, "as an expression")?;
-            let record = chain(
+            let record = expression_from(
                 call(
                     "polars.struct",
-                    json!({ "exprs": many(vec![chain(start, links)]) }),
+                    json!({ "exprs": many(vec![expression_from(root, methods)]) }),
                 ),
                 Vec::new(),
             );
@@ -239,7 +239,7 @@ fn expression_of(held: &Held, expression_context: ExpressionContext) -> Result<V
 /// `item` gathered into a list, or into an array of that many of it, by the function that makes one.
 fn gathered(item: Value, wrap: Wrap) -> Value {
     match wrap {
-        Wrap::List => chain(
+        Wrap::List => expression_from(
             call("polars.concat_list", json!({ "exprs": item })),
             Vec::new(),
         ),
@@ -252,7 +252,7 @@ fn gathered(item: Value, wrap: Wrap) -> Value {
                     many(vec![item; width.saturating_sub(1)]),
                 );
             }
-            chain(
+            expression_from(
                 call("polars.concat_arr", Value::Object(arguments)),
                 Vec::new(),
             )
@@ -281,7 +281,7 @@ struct Spec {
 
 /// The expression the cell asks.
 fn expression(spec: &Spec) -> Result<Value, String> {
-    let start = expression_of(&spec.receiver, spec.expression_context)?;
+    let root = expression_of(&spec.receiver, spec.expression_context)?;
     let mut held = Vec::new();
     for other in &spec.others {
         held.push(expression_of(other, spec.expression_context)?);
@@ -296,7 +296,7 @@ fn expression(spec: &Spec) -> Result<Value, String> {
         arguments.insert("null_on_oob".to_owned(), doc::boolean(set));
     }
     Ok(then(
-        start,
+        root,
         [call(spec.which.id(), Value::Object(arguments))],
     ))
 }

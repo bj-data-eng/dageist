@@ -4,13 +4,13 @@
 use super::counts::operands;
 use super::literals::cast_literal;
 use super::nulls::{
-    follows_the_start, holds_what_polars_evaluates, is_a_comparison_of_missing_values,
+    follows_the_root, holds_what_polars_evaluates, is_a_comparison_of_missing_values,
     reads_a_column,
 };
 use super::{Cur, Operand};
 use dageist_catalog::allowed::{Representative, Shape};
 use dageist_engine_contract::polars::QuestionContext;
-use dageist_engine_contract::{Call, Dtype, EngineError, Expression, ScalarValue, Start, Value};
+use dageist_engine_contract::{Call, Dtype, EngineError, Expression, Root, ScalarValue, Value};
 
 /// The whole-number dtypes a column may have, which a comparison of missing values with a literal
 /// is decided for or kept by their own bounds.
@@ -216,8 +216,8 @@ pub(super) fn fold_of_a_missing_comparison(
     arguments: &[(String, Operand)],
     questions: QuestionContext<'_>,
 ) -> Result<Fold, EngineError> {
-    let link = &expression.links()[at];
-    if !is_a_comparison_of_missing_values(link) {
+    let method = &expression.methods()[at];
+    if !is_a_comparison_of_missing_values(method) {
         return Ok(Fold::Kept);
     }
     // What is compared, and the literals it is compared with: the value the expression has come to
@@ -225,19 +225,19 @@ pub(super) fn fold_of_a_missing_comparison(
     // it is given with the first call.
     let mut compared: Vec<(Option<Representative>, Shape, Vec<Typed>)> = Vec::new();
     if let Cur::Value { dtype, shape, .. } = receiver {
-        let literals = operands(link)
+        let literals = operands(method)
             .into_iter()
-            .filter(|operand| operand.links().is_empty())
-            .filter_map(|operand| match operand.start() {
-                Start::Call(call) => literal_of(call, questions).transpose(),
-                Start::Input(_) | Start::Hole => None,
+            .filter(|operand| operand.methods().is_empty())
+            .filter_map(|operand| match operand.root() {
+                Root::Call(call) => literal_of(call, questions).transpose(),
+                Root::Input(_) | Root::Hole => None,
             })
             .collect::<Result<Vec<_>, _>>()?;
         compared.push((*dtype, *shape, literals));
     }
     if at == 0
-        && let Start::Call(start) = expression.start()
-        && let Some(literal) = literal_of(start, questions)?
+        && let Root::Call(root) = expression.root()
+        && let Some(literal) = literal_of(root, questions)?
         && let Some((_, other)) = arguments.iter().find(|(name, _)| name == "other")
     {
         compared.push((other.dtype, other.shape, vec![literal]));
@@ -266,9 +266,9 @@ pub(super) fn fold_of_a_missing_comparison(
     // compared with it is not the first operand, and the dtype of it is not asked.
     if fold == Fold::Kept
         && at > 0
-        && matches!(expression.start(), Start::Call(start)
-            if literal_of(start, questions)?.is_some_and(is_decided_for_some_dtype))
-        && follows_the_start(expression, at)
+        && matches!(expression.root(), Root::Call(root)
+            if literal_of(root, questions)?.is_some_and(is_decided_for_some_dtype))
+        && follows_the_root(expression, at)
     {
         fold = Fold::Undecided;
     }
@@ -304,10 +304,10 @@ const fn is_an_integer(dtype: Representative) -> bool {
 
 /// Whether an expression is a negative integer and no more.
 pub(super) fn is_a_negative_integer(expression: &Expression) -> bool {
-    expression.links().is_empty()
-        && matches!(expression.start(), Start::Call(start)
-            if start.entry_id() == "polars.lit"
-                && matches!(start.argument("value"), Some(Value::Integer(number)) if *number < 0))
+    expression.methods().is_empty()
+        && matches!(expression.root(), Root::Call(root)
+            if root.entry_id() == "polars.lit"
+                && matches!(root.argument("value"), Some(Value::Integer(number)) if *number < 0))
 }
 
 /// Whether `call` is a replacement of values.

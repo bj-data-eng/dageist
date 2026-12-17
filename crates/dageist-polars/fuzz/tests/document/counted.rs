@@ -1,7 +1,7 @@
 //! The taken-array window control on the pinned native fixture.
 
 use crate::support::{
-    RequestContext, call, document, engine_context, field, field_then, fixture_engine,
+    RequestContext, call, col_then, document, engine_context, field, fixture_engine,
     integer_literal, many, step,
 };
 use dageist_editor::document::{Document, Walk};
@@ -76,7 +76,7 @@ fn head(n: i64) -> Value {
 }
 
 fn on(name: &str, calls: Vec<Value>) -> Value {
-    field_then(name, calls)
+    col_then(name, calls)
 }
 
 fn refusal_source(walk: &Walk) -> RefusalSource {

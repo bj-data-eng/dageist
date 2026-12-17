@@ -2,8 +2,8 @@
 //! engine fuzz test package. Keep this frame's distinct four-, two-, and one-row groups.
 
 use crate::support::{
-    RequestContext, call, chain, document, engine_context, field, field_then, fixture_engine,
-    integer_literal, many, step, working_rows,
+    RequestContext, call, col_then, document, engine_context, expression_from, field,
+    fixture_engine, integer_literal, many, step, working_rows,
 };
 use dageist_catalog::Applies;
 use dageist_catalog::allowed::Count;
@@ -181,7 +181,7 @@ fn walk_says(ran: &Report) -> Said {
 }
 
 fn lit(arguments: Value) -> Value {
-    chain(call("polars.lit", arguments), vec![])
+    expression_from(call("polars.lit", arguments), vec![])
 }
 
 fn parts_of(text: &str) -> Vec<(&'static str, i64)> {
@@ -218,7 +218,7 @@ fn made_of(id: &str, text: &str, only: &[&str]) -> Value {
         .filter(|(name, _)| only.contains(name))
         .map(|(name, number)| (name, integer_literal(number)))
         .collect();
-    start_of(id, arguments)
+    root_of(id, arguments)
 }
 
 fn date(text: &str) -> Value {
@@ -253,52 +253,52 @@ fn interval(text: &str) -> Value {
     json!({ "duration": text })
 }
 
-fn start_of(id: &str, arguments: Vec<(&str, Value)>) -> Value {
+fn root_of(id: &str, arguments: Vec<(&str, Value)>) -> Value {
     let arguments: serde_json::Map<String, Value> = arguments
         .into_iter()
         .map(|(name, value)| (name.to_owned(), value))
         .collect();
-    chain(call(id, Value::Object(arguments)), vec![])
+    expression_from(call(id, Value::Object(arguments)), vec![])
 }
 
 fn int_range(arguments: Vec<(&str, Value)>) -> Value {
-    start_of("polars.int_range", arguments)
+    root_of("polars.int_range", arguments)
 }
 
 fn date_range(arguments: Vec<(&str, Value)>) -> Value {
-    start_of("polars.date_range", arguments)
+    root_of("polars.date_range", arguments)
 }
 
 fn datetime_range(arguments: Vec<(&str, Value)>) -> Value {
-    start_of("polars.datetime_range", arguments)
+    root_of("polars.datetime_range", arguments)
 }
 
 fn time_range(arguments: Vec<(&str, Value)>) -> Value {
-    start_of("polars.time_range", arguments)
+    root_of("polars.time_range", arguments)
 }
 
 fn linear_space(arguments: Vec<(&str, Value)>) -> Value {
-    start_of("polars.linear_space", arguments)
+    root_of("polars.linear_space", arguments)
 }
 
 fn repeat(arguments: Vec<(&str, Value)>) -> Value {
-    start_of("polars.repeat", arguments)
+    root_of("polars.repeat", arguments)
 }
 
-fn on_column(column: &str, links: Vec<Value>) -> Value {
-    field_then(column, links)
+fn on_column(column: &str, methods: Vec<Value>) -> Value {
+    col_then(column, methods)
 }
 
 fn head(count: i64) -> Value {
     call("Expr.head", json!({ "n": integer_literal(count) }))
 }
 
-fn start_call(expression: &Value) -> Value {
-    expression["expression"]["start"].clone()
+fn root_call(expression: &Value) -> Value {
+    expression["expression"]["root"].clone()
 }
 
-fn on_start(expression: &Value, links: Vec<Value>) -> Value {
-    chain(start_call(expression), links)
+fn on_root(expression: &Value, methods: Vec<Value>) -> Value {
+    expression_from(root_call(expression), methods)
 }
 
 fn refused_by(report: &Report, rule: &str) -> bool {
@@ -363,7 +363,7 @@ fn a_count_of_exactly_one_beside_the_rows_is_refused_though_the_engine_that_runs
 #[test]
 fn a_range_whose_arguments_are_not_literals_has_a_count_that_is_not_known() {
     // A column's first value is one value, whose number is the data's: `n` holds the number 3.
-    let first = |name: &str| field_then(name, vec![call("Expr.first", json!({}))]);
+    let first = |name: &str| col_then(name, vec![call("Expr.first", json!({}))]);
     let cases: Vec<(&str, Value)> = vec![
         (
             "int_range of a column's end",
@@ -376,10 +376,7 @@ fn a_range_whose_arguments_are_not_literals_has_a_count_that_is_not_known() {
         (
             "date_range of a column's start",
             date_range(vec![
-                (
-                    "start",
-                    field_then("d", vec![call("Expr.first", json!({}))]),
-                ),
+                ("start", col_then("d", vec![call("Expr.first", json!({}))])),
                 ("end", date("2024-01-10")),
             ]),
         ),
@@ -387,14 +384,14 @@ fn a_range_whose_arguments_are_not_literals_has_a_count_that_is_not_known() {
             "datetime_range of a column's end",
             datetime_range(vec![
                 ("start", datetime("2024-01-01 00:00:00")),
-                ("end", field_then("dt", vec![call("Expr.max", json!({}))])),
+                ("end", col_then("dt", vec![call("Expr.max", json!({}))])),
             ]),
         ),
         (
             "time_range of a column's start",
             time_range(vec![(
                 "start",
-                field_then("tm", vec![call("Expr.min", json!({}))]),
+                col_then("tm", vec![call("Expr.min", json!({}))]),
             )]),
         ),
         (
@@ -564,8 +561,8 @@ fn a_join_pairs_the_output_names_of_two_ranges_as_polars_names_them() {
     // where that is a numeric literal or none is given, and what `repeat` gives by its value. A
     // join refuses a pair of names made twice: "joining with repeated key names". A key of a count
     // is not elementwise, so each key goes on to an aggregate of the values, which is one value.
-    let minimum = |start: &Value| on_start(start, vec![call("Expr.arg_min", json!({}))]);
-    let first = |name: &str| field_then(name, vec![call("Expr.first", json!({}))]);
+    let minimum = |start: &Value| on_root(start, vec![call("Expr.arg_min", json!({}))]);
+    let first = |name: &str| col_then(name, vec![call("Expr.first", json!({}))]);
     let cases = [
         ("int_range of nothing", int_range(vec![])),
         (
@@ -692,7 +689,7 @@ fn a_range_is_always_lazy_and_never_offers_eager() {
         ));
     }
     for (id, arguments) in arguments {
-        let report = select_of(vec![start_of(id, arguments)]);
+        let report = select_of(vec![root_of(id, arguments)]);
         let Outcome::Refused(refusal) = report.steps()[0].outcome() else {
             panic!(
                 "a step of {id} given `eager` is refused: {:?}",
@@ -819,7 +816,7 @@ fn a_count_of_exactly_one_is_refused_as_every_argument_that_polars_broadcasts_it
     let cases = [
         (
             "an operand",
-            on_start(&four(), vec![call("Expr.add", json!({ "other": one() }))]),
+            on_root(&four(), vec![call("Expr.add", json!({ "other": one() }))]),
         ),
         (
             "a fill",
@@ -858,7 +855,7 @@ fn a_condition_of_identical_branches_drops_its_predicate_only_where_they_are_one
     // as many refuses it with "shapes of `self`, `mask` and `other` are not suitable for
     // `zip_with`" or "zip node received non-equal length inputs".
     let when = |predicate: Value, branch: Value| {
-        chain(
+        expression_from(
             call(
                 "polars.when",
                 json!({ "predicates": many(vec![predicate]) }),
@@ -881,7 +878,7 @@ fn a_condition_of_identical_branches_drops_its_predicate_only_where_they_are_one
         (
             "a count as the predicate",
             when(
-                on_start(
+                on_root(
                     &four(),
                     vec![call("Expr.gt", json!({ "other": integer_literal(1) }))],
                 ),

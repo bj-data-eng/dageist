@@ -59,7 +59,7 @@ fn add(graph: &Graph, kind: Kind, follows: Option<&str>) -> (Graph, NodeId) {
 
 /// A source, a transform following it, and an output following the
 /// transform.
-fn chain() -> Graph {
+fn linear_graph() -> Graph {
     let (graph, _) = add(&Graph::new(), Kind::Source, None);
     let (graph, _) = add(&graph, Kind::Transform, Some("source"));
     let (graph, _) = add(&graph, Kind::Output, Some("transform"));
@@ -76,12 +76,12 @@ fn added_nodes_are_named_after_their_kind_and_numbered_apart() {
 
 #[test]
 fn a_following_node_reads_the_table_of_the_node_it_follows() {
-    let graph = chain();
+    let graph = linear_graph();
     let transform = graph.node(&id("transform")).unwrap();
     assert_eq!(
         transform.body(),
         &Body::Transform {
-            start: Some(table("source")),
+            table: Some(table("source")),
             inputs: Default::default(),
         }
     );
@@ -127,13 +127,13 @@ fn only_a_transform_or_an_output_can_follow_and_only_a_node_that_gives_a_table()
 
 #[test]
 fn a_refused_edit_leaves_the_graph_as_it_was() {
-    let graph = chain();
+    let graph = linear_graph();
     let before = graph.clone();
     assert!(
         graph
             .edit(&Edit::Connect {
                 node: id("source"),
-                slot: Slot::Start,
+                slot: Slot::Table,
                 from: table("output"),
             })
             .is_err()
@@ -143,7 +143,7 @@ fn a_refused_edit_leaves_the_graph_as_it_was() {
 
 #[test]
 fn renaming_keeps_the_id_and_refuses_a_name_another_node_has_in_any_case() {
-    let graph = chain();
+    let graph = linear_graph();
     let (renamed, _) = edited(
         &graph,
         Edit::Rename {
@@ -175,7 +175,7 @@ fn renaming_keeps_the_id_and_refuses_a_name_another_node_has_in_any_case() {
 
 #[test]
 fn connecting_refuses_a_slot_of_another_kind_than_the_reference_gives() {
-    let (graph, _) = add(&chain(), Kind::Parameters, None);
+    let (graph, _) = add(&linear_graph(), Kind::Parameters, None);
     let cutoff = ParameterName::new("cutoff").unwrap();
     let (graph, _) = edited(
         &graph,
@@ -191,7 +191,7 @@ fn connecting_refuses_a_slot_of_another_kind_than_the_reference_gives() {
     assert_eq!(
         graph.edit(&Edit::Connect {
             node: id("transform"),
-            slot: Slot::Start,
+            slot: Slot::Table,
             from: Reference::Parameter {
                 node: id("parameters"),
                 name: cutoff,
@@ -206,12 +206,12 @@ fn connecting_refuses_a_slot_of_another_kind_than_the_reference_gives() {
 
 #[test]
 fn connecting_refuses_a_cycle_and_reading_itself() {
-    let graph = chain();
+    let graph = linear_graph();
     let (graph, _) = add(&graph, Kind::Transform, Some("transform"));
     assert_eq!(
         graph.edit(&Edit::Connect {
             node: id("transform"),
-            slot: Slot::Start,
+            slot: Slot::Table,
             from: table("transform-2"),
         }),
         Err(EditError::Cycle {
@@ -222,7 +222,7 @@ fn connecting_refuses_a_cycle_and_reading_itself() {
     assert_eq!(
         graph.edit(&Edit::Connect {
             node: id("transform"),
-            slot: Slot::Start,
+            slot: Slot::Table,
             from: table("transform"),
         }),
         Err(EditError::Cycle {
@@ -234,22 +234,22 @@ fn connecting_refuses_a_cycle_and_reading_itself() {
 
 #[test]
 fn connecting_refuses_a_slot_the_node_lacks_and_an_output_its_node_lacks() {
-    let graph = chain();
+    let graph = linear_graph();
     assert_eq!(
         graph.edit(&Edit::Connect {
             node: id("source"),
-            slot: Slot::Start,
+            slot: Slot::Table,
             from: table("transform"),
         }),
         Err(EditError::NoSuchSlot {
             node: id("source"),
-            slot: Slot::Start,
+            slot: Slot::Table,
         })
     );
     assert_eq!(
         graph.edit(&Edit::Connect {
             node: id("transform"),
-            slot: Slot::Start,
+            slot: Slot::Table,
             from: table("output"),
         }),
         Err(EditError::NoSuchOutput(table("output")))
@@ -269,7 +269,7 @@ fn connecting_refuses_a_slot_the_node_lacks_and_an_output_its_node_lacks() {
 
 #[test]
 fn a_new_input_is_named_after_what_feeds_it_and_numbered_apart() {
-    let (graph, _) = add(&chain(), Kind::Source, None);
+    let (graph, _) = add(&linear_graph(), Kind::Source, None);
     let (graph, _) = edited(
         &graph,
         Edit::Rename {
@@ -304,7 +304,7 @@ fn a_new_input_is_named_after_what_feeds_it_and_numbered_apart() {
     assert_eq!(
         names,
         vec![
-            (Slot::Start, InputKind::Table),
+            (Slot::Table, InputKind::Table),
             (
                 Slot::Input(InputName::new("sla_by_step").unwrap()),
                 InputKind::Table
@@ -320,7 +320,7 @@ fn a_new_input_is_named_after_what_feeds_it_and_numbered_apart() {
 #[test]
 fn a_column_reference_needs_a_column_name() {
     assert_eq!(
-        chain().edit(&Edit::ConnectNew {
+        linear_graph().edit(&Edit::ConnectNew {
             node: id("transform"),
             from: Reference::Column {
                 node: id("source"),
@@ -334,7 +334,7 @@ fn a_column_reference_needs_a_column_name() {
 #[test]
 fn removing_a_node_clears_the_references_to_it_and_frees_its_name() {
     let (graph, _) = edited(
-        &chain(),
+        &linear_graph(),
         Edit::Remove {
             node: id("transform"),
         },
@@ -361,7 +361,7 @@ fn removing_a_node_clears_the_references_to_it_and_frees_its_name() {
 
 #[test]
 fn removing_a_parameter_clears_the_inputs_that_read_it() {
-    let (graph, _) = add(&chain(), Kind::Parameters, None);
+    let (graph, _) = add(&linear_graph(), Kind::Parameters, None);
     let cutoff = ParameterName::new("cutoff").unwrap();
     let (graph, _) = edited(
         &graph,
@@ -406,7 +406,7 @@ fn files_belong_to_sources_and_outputs_only() {
         format: Format::Parquet,
     };
     let (graph, _) = edited(
-        &chain(),
+        &linear_graph(),
         Edit::SetFile {
             node: id("source"),
             file: Some(file.clone()),
@@ -443,7 +443,7 @@ fn the_order_puts_every_node_after_the_nodes_it_reads() {
         &graph,
         Edit::Connect {
             node: id("transform"),
-            slot: Slot::Start,
+            slot: Slot::Table,
             from: table("source"),
         },
     );
@@ -455,7 +455,7 @@ fn the_order_puts_every_node_after_the_nodes_it_reads() {
 
 #[test]
 fn what_fits_a_slot_leaves_out_the_nodes_that_read_it() {
-    let (graph, _) = add(&chain(), Kind::Transform, Some("transform"));
+    let (graph, _) = add(&linear_graph(), Kind::Transform, Some("transform"));
     let (graph, _) = add(&graph, Kind::Parameters, None);
     let (graph, _) = edited(
         &graph,
@@ -488,16 +488,16 @@ fn what_fits_a_slot_leaves_out_the_nodes_that_read_it() {
 
 #[test]
 fn readers_name_the_slot_they_read_through() {
-    let graph = chain();
+    let graph = linear_graph();
     assert_eq!(
         graph.readers(&id("source")),
-        vec![(&id("transform"), Slot::Start)]
+        vec![(&id("transform"), Slot::Table)]
     );
 }
 
 #[test]
 fn a_layout_sets_bounds_only_for_nodes_of_its_graph_and_drops_removed_ones() {
-    let graph = chain();
+    let graph = linear_graph();
     let mut layout = Layout::new();
     let bounds = NodeBounds {
         position: CanvasPosition { x: 40, y: -20 },
@@ -523,7 +523,7 @@ fn an_input_added_by_name_waits_unconnected_and_its_name_is_not_given_twice() {
         name: holidays.clone(),
         kind: InputKind::List,
     };
-    let (graph, _) = edited(&chain(), add.clone());
+    let (graph, _) = edited(&linear_graph(), add.clone());
     assert_eq!(
         graph.gaps(&id("transform")),
         vec![Gap::Unconnected(Slot::Input(holidays.clone()))]

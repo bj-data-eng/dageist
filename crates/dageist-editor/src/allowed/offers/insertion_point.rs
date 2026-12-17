@@ -7,7 +7,7 @@ use dageist_catalog::allowed::{Context, Representative};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum After {
     /// No call yet: the entry would begin an expression.
-    Start,
+    Root,
     /// A value of a dtype, and of a shape: an expression method follows it.
     Value {
         /// The dtype of the value. It is the dtype of the column an

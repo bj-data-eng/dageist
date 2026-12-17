@@ -244,10 +244,10 @@ fn the_offers_commands_answer_the_views_the_application_answers() {
     let reply = call(
         &bridge,
         "offers_at",
-        &json!({ "positions": select, "after": { "kind": "start" } }),
+        &json!({ "positions": select, "after": { "kind": "root" } }),
     );
     assert_eq!(reply.status, 200);
-    assert_eq!(reply.json(), fixture("offers-start.json"));
+    assert_eq!(reply.json(), fixture("offers-root.json"));
 
     let reply = call(
         &bridge,
@@ -274,8 +274,8 @@ fn the_offers_commands_answer_the_views_the_application_answers() {
                 }
             },
             "candidates": [
-                { "kind": "field", "dtype": "String" },
-                { "kind": "field", "dtype": "Int64" },
+                { "kind": "column", "dtype": "String" },
+                { "kind": "column", "dtype": "Int64" },
                 { "kind": "input", "dtype": "String", "list": false }
             ]
         }),
@@ -338,14 +338,14 @@ fn the_offers_commands_answer_the_views_the_application_answers() {
 
     let reply = call(
         &bridge,
-        "step_starts",
+        "step_entries",
         &json!({
             "columns": ["document_id", "timestamp", "step_to", "owner", "row_days"],
             "tables": ["step_names", "step_sla"]
         }),
     );
     assert_eq!(reply.status, 200);
-    assert_eq!(reply.json(), fixture("step-starts.json"));
+    assert_eq!(reply.json(), fixture("step-entries.json"));
 }
 
 #[test]
@@ -397,7 +397,7 @@ fn an_unknown_name_in_an_offers_request_is_refused_with_its_kind() {
                 "parameter": "n",
                 "insertionPoint": {
                     "positions": [{ "kind": "outer", "name": "select" }],
-                    "after": { "kind": "start" }
+                    "after": { "kind": "root" }
                 }
             }
         }),
@@ -411,7 +411,7 @@ fn an_unknown_name_in_an_offers_request_is_refused_with_its_kind() {
         "offers_at",
         &json!({
             "positions": [{ "kind": "outer", "name": "selects" }],
-            "after": { "kind": "start" }
+            "after": { "kind": "root" }
         }),
     );
     assert_eq!(reply.status, 400);

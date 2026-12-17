@@ -5,16 +5,16 @@ use dageist_catalog::entry;
 use dageist_editor::document::{
     Cause, Document, ReadError, Step, SyntaxProblem, checked_call, checked_expression,
 };
-use dageist_engine_contract::{Start, StepId, TimeZonePolicy, Value};
+use dageist_engine_contract::{Root, StepId, TimeZonePolicy, Value};
 
 /// A document with one step, `LazyFrame.select(polars.lit(value))`.
 fn with_literal(value: Value) -> Document {
     let literal =
         checked_call(entry("polars.lit").expect("an entry"), [("value", value)]).expect("a call");
-    let expression = checked_expression(Start::Call(literal), vec![]).expect("an expression");
+    let expression = checked_expression(Root::Call(literal), vec![]).expect("an expression");
     let select = checked_call(
         entry("LazyFrame.select").expect("an entry"),
-        [("exprs", Value::Many(vec![Value::Expression(expression)]))],
+        [("exprs", Value::List(vec![Value::Expression(expression)]))],
     )
     .expect("a call");
     let step = Step::new(StepId::new("only").expect("an id"), select).expect("a step");
@@ -23,16 +23,16 @@ fn with_literal(value: Value) -> Document {
 
 /// The literal of the only step of a document made by `with_literal`.
 fn literal(document: &Document) -> &Value {
-    let Some(Value::Many(items)) = document.steps()[0].call().argument("exprs") else {
+    let Some(Value::List(items)) = document.steps()[0].call().argument("exprs") else {
         panic!("the step's exprs are a list");
     };
     let [Value::Expression(expression)] = items.as_slice() else {
         panic!("one expression");
     };
-    let Start::Call(start) = expression.start() else {
+    let Root::Call(root) = expression.root() else {
         panic!("a call starts it");
     };
-    start.argument("value").expect("a value")
+    root.argument("value").expect("a value")
 }
 
 fn float_of(document: &Document) -> f64 {
@@ -45,7 +45,7 @@ fn float_of(document: &Document) -> f64 {
 /// A document of one step, `LazyFrame.select(polars.lit(<argument>))`, where the
 /// argument is `{"<kind>": <number>}` as written.
 fn text_with(kind: &str, number: &str) -> String {
-    r#"{"version":1,"steps":[{"id":"a","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"many":[{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"KIND":NUMBER}}},"then":[]}}]}}}}]}"#
+    r#"{"version":1,"steps":[{"id":"a","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"list":[{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"KIND":NUMBER}}},"methods":[]}}]}}}}]}"#
         .replace("KIND", kind)
         .replace("NUMBER", number)
 }

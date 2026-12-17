@@ -34,7 +34,7 @@ pub(super) fn by_structure(
             )));
         }
         (Applies::Expression, After::Value { .. }) => {}
-        (Applies::Expression, After::Start) => {
+        (Applies::Expression, After::Root) => {
             return Some(Refusal::structure(format!(
                 "`{id}` is a method: write an expression before it"
             )));
@@ -53,14 +53,14 @@ pub(super) fn by_structure(
                 state.name()
             )));
         }
-        (Applies::Function, After::Start) => {}
+        (Applies::Function, After::Root) => {}
         (Applies::Function, _) => {
             return Some(Refusal::structure(format!(
                 "`{id}` starts an expression and cannot follow one"
             )));
         }
         (Applies::Condition, after) => match (ConditionState::needed_by(id), after) {
-            (None, After::Start) => {}
+            (None, After::Root) => {}
             (None, _) => {
                 return Some(Refusal::structure(format!(
                     "`{id}` starts an expression and cannot follow one"

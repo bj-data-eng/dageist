@@ -11,7 +11,7 @@ use std::fmt::Write as _;
 
 use dageist_engine_contract::Dtype;
 
-use dageist_engine_contract::{Expression, Start, Value};
+use dageist_engine_contract::{Expression, Root, Value};
 
 /// `value` as Python writes it where it is not made of other values or an
 /// expression, or `None` where it is. A table is its own name.
@@ -44,25 +44,25 @@ pub fn value_python(value: &Value) -> Option<String> {
         // A dtype of a document is one `dtype_python` writes.
         Value::Dtype(dtype) => dtype_python(dtype.as_dtype()).unwrap_or_default(),
         Value::Table(name) => name.clone(),
-        Value::Expression(_) | Value::Pairs(_) | Value::Many(_) => return None,
+        Value::Expression(_) | Value::Pairs(_) | Value::List(_) => return None,
     })
 }
 
 /// The name of the column `expression` is, when it is a column alone.
 pub(super) fn field_alone(expression: &Expression) -> Option<&str> {
-    let Start::Call(start) = expression.start() else {
+    let Root::Call(root) = expression.root() else {
         return None;
     };
-    if start.entry_id() != "polars.col" || !expression.links().is_empty() {
+    if root.entry_id() != "polars.col" || !expression.methods().is_empty() {
         return None;
     }
-    let Some(Value::Columns(names)) = start.argument("name") else {
+    let Some(Value::Columns(names)) = root.argument("name") else {
         return None;
     };
     // `more_names` makes it several columns.
-    match (names.as_slice(), start.argument("more_names")) {
+    match (names.as_slice(), root.argument("more_names")) {
         ([only], None) => Some(only),
-        ([only], Some(Value::Many(more))) if more.is_empty() => Some(only),
+        ([only], Some(Value::List(more))) if more.is_empty() => Some(only),
         _ => None,
     }
 }

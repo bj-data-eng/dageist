@@ -21,7 +21,7 @@ use dageist_fuzz::grid::{Choices, Grid, Known, Pattern};
 use dageist_polars::polars_types::from_polars_dtype;
 use dageist_polars_fuzz::axes::{self, Effect};
 use dageist_polars_fuzz::contexts;
-use dageist_polars_fuzz::doc::{boolean, call, chain, column, column_then, many, then};
+use dageist_polars_fuzz::doc::{boolean, call, column, column_then, expression_from, many, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Question};
 use dageist_polars_fuzz::lists;
 use dageist_polars_fuzz::literals;
@@ -105,7 +105,7 @@ fn forms() -> Choices<Form> {
                     )
                     .with(
                         labelled(&gathered(&dtype), &format!("a literal of {class} imploded")),
-                        Form::of(chain(literal.call(), vec![implode()])),
+                        Form::of(expression_from(literal.call(), vec![implode()])),
                     );
             }
             None => {
@@ -134,7 +134,7 @@ fn forms() -> Choices<Form> {
                 axis = axis.with(
                     labelled(&gathered(&dtype), &format!("a connected list of {class}")),
                     Form {
-                        other: chain(json!({ "input": name }), Vec::new()),
+                        other: expression_from(json!({ "input": name }), Vec::new()),
                         list: Some((name, list)),
                         literal_call: None,
                     },
@@ -174,7 +174,7 @@ fn forms() -> Choices<Form> {
                 ),
                 Form {
                     literal_call: Some(entry),
-                    ..Form::of(chain(integer.call(), vec![called, implode()]))
+                    ..Form::of(expression_from(integer.call(), vec![called, implode()]))
                 },
             );
         }
@@ -205,7 +205,7 @@ fn forms() -> Choices<Form> {
     let axis = axis
         .with(
             labelled(&DataType::Null, "a null"),
-            Form::of(chain(
+            Form::of(expression_from(
                 call("polars.lit", json!({ "value": { "boolean": null } })),
                 Vec::new(),
             )),
@@ -228,11 +228,11 @@ fn original_forms() -> Choices<Form> {
         ("empty lists", column(&empty.name)),
         (
             "a literal cast twice, imploded",
-            chain(integer.call(), vec![cast(), cast(), implode()]),
+            expression_from(integer.call(), vec![cast(), cast(), implode()]),
         ),
         (
             "a literal added to a literal, imploded",
-            chain(
+            expression_from(
                 integer.call(),
                 vec![
                     call("Expr.add", json!({ "other": integer.expression() })),
@@ -496,11 +496,11 @@ fn implode_is_refused_where_polars_refuses_it_and_gives_the_dtype_polars_gives()
     grid.judge(|point| {
         question.judge((|| {
             let receiver = point.receiver.as_ref().ok_or("no receiver")?;
-            let link = match point.order {
+            let method = match point.order {
                 None => implode(),
                 Some(keep) => call("Expr.implode", json!({ "maintain_order": boolean(keep) })),
             };
-            let expression = then(column(&receiver.name), vec![link; point.times]);
+            let expression = then(column(&receiver.name), vec![method; point.times]);
             Case::of_step(
                 "LazyFrame.select",
                 json!({ "exprs": many(vec![expression]) }),

@@ -7,10 +7,10 @@
         "entry": "LazyFrame.sort",
         "arguments": {
           "by": {
-            "many": [
+            "list": [
               {
                 "expression": {
-                  "start": {
+                  "root": {
                     "entry": "polars.col",
                     "arguments": {
                       "name": {
@@ -20,12 +20,12 @@
                       }
                     }
                   },
-                  "then": []
+                  "methods": []
                 }
               },
               {
                 "expression": {
-                  "start": {
+                  "root": {
                     "entry": "polars.col",
                     "arguments": {
                       "name": {
@@ -35,7 +35,7 @@
                       }
                     }
                   },
-                  "then": []
+                  "methods": []
                 }
               }
             ]
@@ -58,7 +58,7 @@
                 },
                 {
                   "expression": {
-                    "start": {
+                    "root": {
                       "entry": "polars.col",
                       "arguments": {
                         "name": {
@@ -68,7 +68,7 @@
                         }
                       }
                     },
-                    "then": [
+                    "methods": [
                       {
                         "entry": "Expr.cum_count",
                         "arguments": {}
@@ -77,10 +77,10 @@
                         "entry": "Expr.over",
                         "arguments": {
                           "partition_by": {
-                            "many": [
+                            "list": [
                               {
                                 "expression": {
-                                  "start": {
+                                  "root": {
                                     "entry": "polars.col",
                                     "arguments": {
                                       "name": {
@@ -90,7 +90,7 @@
                                       }
                                     }
                                   },
-                                  "then": []
+                                  "methods": []
                                 }
                               }
                             ]
@@ -121,7 +121,7 @@
                 },
                 {
                   "expression": {
-                    "start": {
+                    "root": {
                       "entry": "polars.col",
                       "arguments": {
                         "name": {
@@ -131,13 +131,13 @@
                         }
                       }
                     },
-                    "then": [
+                    "methods": [
                       {
                         "entry": "Expr.shift",
                         "arguments": {
                           "n": {
                             "expression": {
-                              "start": {
+                              "root": {
                                 "entry": "polars.lit",
                                 "arguments": {
                                   "value": {
@@ -145,7 +145,7 @@
                                   }
                                 }
                               },
-                              "then": []
+                              "methods": []
                             }
                           }
                         }
@@ -154,10 +154,10 @@
                         "entry": "Expr.over",
                         "arguments": {
                           "partition_by": {
-                            "many": [
+                            "list": [
                               {
                                 "expression": {
-                                  "start": {
+                                  "root": {
                                     "entry": "polars.col",
                                     "arguments": {
                                       "name": {
@@ -167,7 +167,7 @@
                                       }
                                     }
                                   },
-                                  "then": []
+                                  "methods": []
                                 }
                               }
                             ]
@@ -198,7 +198,7 @@
                 },
                 {
                   "expression": {
-                    "start": {
+                    "root": {
                       "entry": "polars.col",
                       "arguments": {
                         "name": {
@@ -208,7 +208,7 @@
                         }
                       }
                     },
-                    "then": []
+                    "methods": []
                   }
                 }
               ]
@@ -232,7 +232,7 @@
                 },
                 {
                   "expression": {
-                    "start": {
+                    "root": {
                       "entry": "polars.col",
                       "arguments": {
                         "name": {
@@ -242,7 +242,7 @@
                         }
                       }
                     },
-                    "then": [
+                    "methods": [
                       {
                         "entry": "Expr.dt.date",
                         "arguments": {}
@@ -271,7 +271,7 @@
                 },
                 {
                   "expression": {
-                    "start": {
+                    "root": {
                       "entry": "polars.col",
                       "arguments": {
                         "name": {
@@ -281,13 +281,13 @@
                         }
                       }
                     },
-                    "then": [
+                    "methods": [
                       {
                         "entry": "Expr.sub",
                         "arguments": {
                           "other": {
                             "expression": {
-                              "start": {
+                              "root": {
                                 "entry": "polars.col",
                                 "arguments": {
                                   "name": {
@@ -297,7 +297,7 @@
                                   }
                                 }
                               },
-                              "then": []
+                              "methods": []
                             }
                           }
                         }
@@ -330,14 +330,14 @@
                 },
                 {
                   "expression": {
-                    "start": {
+                    "root": {
                       "entry": "polars.when",
                       "arguments": {
                         "predicates": {
-                          "many": [
+                          "list": [
                             {
                               "expression": {
-                                "start": {
+                                "root": {
                                   "entry": "polars.col",
                                   "arguments": {
                                     "name": {
@@ -347,13 +347,13 @@
                                     }
                                   }
                                 },
-                                "then": [
+                                "methods": [
                                   {
                                     "entry": "Expr.eq",
                                     "arguments": {
                                       "other": {
                                         "expression": {
-                                          "start": {
+                                          "root": {
                                             "entry": "polars.lit",
                                             "arguments": {
                                               "value": {
@@ -361,7 +361,7 @@
                                               }
                                             }
                                           },
-                                          "then": []
+                                          "methods": []
                                         }
                                       }
                                     }
@@ -373,13 +373,13 @@
                         }
                       }
                     },
-                    "then": [
+                    "methods": [
                       {
                         "entry": "When.then",
                         "arguments": {
                           "statement": {
                             "expression": {
-                              "start": {
+                              "root": {
                                 "entry": "polars.col",
                                 "arguments": {
                                   "name": {
@@ -389,7 +389,7 @@
                                   }
                                 }
                               },
-                              "then": []
+                              "methods": []
                             }
                           }
                         }
@@ -399,7 +399,7 @@
                         "arguments": {
                           "statement": {
                             "expression": {
-                              "start": {
+                              "root": {
                                 "entry": "polars.lit",
                                 "arguments": {
                                   "value": {
@@ -407,7 +407,7 @@
                                   }
                                 }
                               },
-                              "then": []
+                              "methods": []
                             }
                           }
                         }
@@ -420,10 +420,10 @@
                         "entry": "Expr.over",
                         "arguments": {
                           "partition_by": {
-                            "many": [
+                            "list": [
                               {
                                 "expression": {
-                                  "start": {
+                                  "root": {
                                     "entry": "polars.col",
                                     "arguments": {
                                       "name": {
@@ -433,7 +433,7 @@
                                       }
                                     }
                                   },
-                                  "then": []
+                                  "methods": []
                                 }
                               }
                             ]
@@ -458,10 +458,10 @@
             "table": "step_sla"
           },
           "left_on": {
-            "many": [
+            "list": [
               {
                 "expression": {
-                  "start": {
+                  "root": {
                     "entry": "polars.col",
                     "arguments": {
                       "name": {
@@ -471,16 +471,16 @@
                       }
                     }
                   },
-                  "then": []
+                  "methods": []
                 }
               }
             ]
           },
           "right_on": {
-            "many": [
+            "list": [
               {
                 "expression": {
-                  "start": {
+                  "root": {
                     "entry": "polars.col",
                     "arguments": {
                       "name": {
@@ -490,7 +490,7 @@
                       }
                     }
                   },
-                  "then": []
+                  "methods": []
                 }
               }
             ]
@@ -519,14 +519,14 @@
                 },
                 {
                   "expression": {
-                    "start": {
+                    "root": {
                       "entry": "polars.when",
                       "arguments": {
                         "predicates": {
-                          "many": [
+                          "list": [
                             {
                               "expression": {
-                                "start": {
+                                "root": {
                                   "entry": "polars.col",
                                   "arguments": {
                                     "name": {
@@ -536,13 +536,13 @@
                                     }
                                   }
                                 },
-                                "then": [
+                                "methods": [
                                   {
                                     "entry": "Expr.le",
                                     "arguments": {
                                       "other": {
                                         "expression": {
-                                          "start": {
+                                          "root": {
                                             "entry": "polars.col",
                                             "arguments": {
                                               "name": {
@@ -552,7 +552,7 @@
                                               }
                                             }
                                           },
-                                          "then": []
+                                          "methods": []
                                         }
                                       }
                                     }
@@ -564,13 +564,13 @@
                         }
                       }
                     },
-                    "then": [
+                    "methods": [
                       {
                         "entry": "When.then",
                         "arguments": {
                           "statement": {
                             "expression": {
-                              "start": {
+                              "root": {
                                 "entry": "polars.lit",
                                 "arguments": {
                                   "value": {
@@ -578,7 +578,7 @@
                                   }
                                 }
                               },
-                              "then": []
+                              "methods": []
                             }
                           }
                         }
@@ -588,7 +588,7 @@
                         "arguments": {
                           "statement": {
                             "expression": {
-                              "start": {
+                              "root": {
                                 "entry": "polars.lit",
                                 "arguments": {
                                   "value": {
@@ -596,7 +596,7 @@
                                   }
                                 }
                               },
-                              "then": []
+                              "methods": []
                             }
                           }
                         }
@@ -625,14 +625,14 @@
                 },
                 {
                   "expression": {
-                    "start": {
+                    "root": {
                       "entry": "polars.when",
                       "arguments": {
                         "predicates": {
-                          "many": [
+                          "list": [
                             {
                               "expression": {
-                                "start": {
+                                "root": {
                                   "entry": "polars.col",
                                   "arguments": {
                                     "name": {
@@ -642,7 +642,7 @@
                                     }
                                   }
                                 },
-                                "then": [
+                                "methods": [
                                   {
                                     "entry": "Expr.dt.date",
                                     "arguments": {}
@@ -652,10 +652,10 @@
                                     "arguments": {
                                       "other": {
                                         "expression": {
-                                          "start": {
+                                          "root": {
                                             "input": "as_of"
                                           },
-                                          "then": []
+                                          "methods": []
                                         }
                                       }
                                     }
@@ -667,13 +667,13 @@
                         }
                       }
                     },
-                    "then": [
+                    "methods": [
                       {
                         "entry": "When.then",
                         "arguments": {
                           "statement": {
                             "expression": {
-                              "start": {
+                              "root": {
                                 "entry": "polars.lit",
                                 "arguments": {
                                   "value": {
@@ -681,7 +681,7 @@
                                   }
                                 }
                               },
-                              "then": []
+                              "methods": []
                             }
                           }
                         }
@@ -691,14 +691,14 @@
                         "arguments": {
                           "statement": {
                             "expression": {
-                              "start": {
+                              "root": {
                                 "entry": "polars.when",
                                 "arguments": {
                                   "predicates": {
-                                    "many": [
+                                    "list": [
                                       {
                                         "expression": {
-                                          "start": {
+                                          "root": {
                                             "entry": "polars.col",
                                             "arguments": {
                                               "name": {
@@ -708,16 +708,16 @@
                                               }
                                             }
                                           },
-                                          "then": [
+                                          "methods": [
                                             {
                                               "entry": "Expr.gt",
                                               "arguments": {
                                                 "other": {
                                                   "expression": {
-                                                    "start": {
+                                                    "root": {
                                                       "input": "sla_cutoff"
                                                     },
-                                                    "then": []
+                                                    "methods": []
                                                   }
                                                 }
                                               }
@@ -729,13 +729,13 @@
                                   }
                                 }
                               },
-                              "then": [
+                              "methods": [
                                 {
                                   "entry": "When.then",
                                   "arguments": {
                                     "statement": {
                                       "expression": {
-                                        "start": {
+                                        "root": {
                                           "entry": "polars.lit",
                                           "arguments": {
                                             "value": {
@@ -743,7 +743,7 @@
                                             }
                                           }
                                         },
-                                        "then": []
+                                        "methods": []
                                       }
                                     }
                                   }
@@ -753,7 +753,7 @@
                                   "arguments": {
                                     "statement": {
                                       "expression": {
-                                        "start": {
+                                        "root": {
                                           "entry": "polars.lit",
                                           "arguments": {
                                             "value": {
@@ -761,7 +761,7 @@
                                             }
                                           }
                                         },
-                                        "then": []
+                                        "methods": []
                                       }
                                     }
                                   }
@@ -795,10 +795,10 @@
                 },
                 {
                   "expression": {
-                    "start": {
+                    "root": {
                       "input": "holidays"
                     },
-                    "then": [
+                    "methods": [
                       {
                         "entry": "Expr.len",
                         "arguments": {}
@@ -840,11 +840,11 @@
           },
           "aggregate_function": {
             "expression": {
-              "start": {
+              "root": {
                 "entry": "polars.element",
                 "arguments": {}
               },
-              "then": [
+              "methods": [
                 {
                   "entry": "Expr.first",
                   "arguments": {}

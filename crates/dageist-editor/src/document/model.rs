@@ -8,7 +8,9 @@
 //! known with tables, such as whether a column exists, is left to the schema
 //! resolution of the document.
 
-use dageist_catalog::call::{ConditionStage, GroupStage, first_non_finite, validate_givens};
+use dageist_catalog::call::{
+    ConditionStage, GroupStage, first_non_finite, validate_named_arguments,
+};
 use dageist_catalog::{ArgumentError, ArgumentPart, Entry, Kind, ValueType};
 
 use crate::allowed::Literal;
@@ -16,7 +18,7 @@ use crate::allowed::Literal;
 use super::error::{CallPosition, Cause, DocumentRefusal, Location, Segment};
 use super::{MAX_NESTING, write};
 
-use dageist_engine_contract::{Call, Expression, Given, Start, StepId, Value};
+use dageist_engine_contract::{Call, Expression, NamedArgument, Root, StepId, Value};
 
 /// A use of `entry` with arguments given by parameter name.
 ///
@@ -33,7 +35,7 @@ pub fn checked_call<'a>(
         entry.id().as_str(),
         arguments
             .into_iter()
-            .map(|(name, value)| Given::new(name, value))
+            .map(|(name, value)| NamedArgument::new(name, value))
             .collect(),
     );
     check_call(&call, entry)?;
@@ -47,7 +49,7 @@ fn checked_entry(call: &Call) -> Result<&'static Entry, DocumentRefusal> {
 }
 
 fn check_call(call: &Call, entry: &Entry) -> Result<(), DocumentRefusal> {
-    validate_givens(entry, call.arguments()).map_err(refused_argument)?;
+    validate_named_arguments(entry, call.arguments()).map_err(refused_argument)?;
     if let Some(path) = first_non_finite(call.arguments()) {
         return Err(DocumentRefusal::new(Cause::NotFinite).under_all(path));
     }
@@ -75,8 +77,8 @@ fn refused_argument(error: ArgumentError) -> DocumentRefusal {
 
 fn check_nested_expressions(value: &Value) -> Result<(), DocumentRefusal> {
     match value {
-        Value::Expression(expression) => check_expression(expression.start(), expression.links())?,
-        Value::Many(items) => {
+        Value::Expression(expression) => check_expression(expression.root(), expression.methods())?,
+        Value::List(items) => {
             for (at, item) in items.iter().enumerate() {
                 check_nested_expressions(item).map_err(|error| error.under(Segment::Item(at)))?;
             }
@@ -119,9 +121,9 @@ impl Step {
         if hole_in_call(self.call(), &mut path) {
             return Some(path);
         }
-        for (at, link) in self.links().iter().enumerate() {
-            path.push(Segment::Link(at));
-            if hole_in_call(link, &mut path) {
+        for (at, method) in self.methods().iter().enumerate() {
+            path.push(Segment::Method(at));
+            if hole_in_call(method, &mut path) {
                 return Some(path);
             }
             path.pop();
@@ -144,7 +146,7 @@ fn hole_in_call(call: &Call, path: &mut Vec<Segment>) -> bool {
 fn hole_in_value(value: &Value, path: &mut Vec<Segment>) -> bool {
     match value {
         Value::Expression(expression) => hole_in_expression(expression, path),
-        Value::Many(items) => items.iter().enumerate().any(|(at, item)| {
+        Value::List(items) => items.iter().enumerate().any(|(at, item)| {
             path.push(Segment::Item(at));
             hole_in_value(item, path) || {
                 path.pop();
@@ -168,16 +170,16 @@ fn hole_in_value(value: &Value, path: &mut Vec<Segment>) -> bool {
 }
 
 fn hole_in_expression(expression: &Expression, path: &mut Vec<Segment>) -> bool {
-    path.push(Segment::Start);
-    match expression.start() {
-        Start::Hole => return true,
-        Start::Call(start) if hole_in_call(start, path) => return true,
-        Start::Call(_) | Start::Input(_) => {}
+    path.push(Segment::Root);
+    match expression.root() {
+        Root::Hole => return true,
+        Root::Call(root) if hole_in_call(root, path) => return true,
+        Root::Call(_) | Root::Input(_) => {}
     }
     path.pop();
-    for (at, link) in expression.links().iter().enumerate() {
-        path.push(Segment::Link(at));
-        if hole_in_call(link, path) {
+    for (at, method) in expression.methods().iter().enumerate() {
+        path.push(Segment::Method(at));
+        if hole_in_call(method, path) {
             return true;
         }
         path.pop();
@@ -185,33 +187,33 @@ fn hole_in_expression(expression: &Expression, path: &mut Vec<Segment>) -> bool 
     false
 }
 
-/// The expression that begins with `start` and continues with the methods in `links`.
+/// The expression that begins with `root` and continues with the methods in `methods`.
 ///
 /// # Errors
 ///
 /// When a call or its arguments are refused, a method of a `pl.when` expression does not
 /// follow what comes before it, or the expression ends in a condition that
-/// still lacks its `then`. The `Location` is `start` or the method.
-pub fn checked_expression(start: Start, links: Vec<Call>) -> Result<Expression, DocumentRefusal> {
-    check_expression(&start, &links)?;
-    Ok(Expression::from_parts(start, links))
+/// still lacks its `then`. The `Location` is `root` or the method.
+pub fn checked_expression(root: Root, methods: Vec<Call>) -> Result<Expression, DocumentRefusal> {
+    check_expression(&root, &methods)?;
+    Ok(Expression::from_parts(root, methods))
 }
 
-fn check_expression(start: &Start, links: &[Call]) -> Result<(), DocumentRefusal> {
-    let start_entry = match start {
-        Start::Input(_) | Start::Hole => None,
-        Start::Call(call) => {
-            let entry = checked_entry(call).map_err(|error| error.under(Segment::Start))?;
-            check_position(CallPosition::Start, entry)
-                .map_err(|cause| DocumentRefusal::new(cause).under(Segment::Start))?;
+fn check_expression(root: &Root, methods: &[Call]) -> Result<(), DocumentRefusal> {
+    let root_entry = match root {
+        Root::Input(_) | Root::Hole => None,
+        Root::Call(call) => {
+            let entry = checked_entry(call).map_err(|error| error.under(Segment::Root))?;
+            check_position(CallPosition::Root, entry)
+                .map_err(|cause| DocumentRefusal::new(cause).under(Segment::Root))?;
             Some(entry)
         }
     };
-    let mut stage = ConditionStage::from_start(start_entry);
-    for (at, link) in links.iter().enumerate() {
-        let refused = |cause| DocumentRefusal::new(cause).under(Segment::Link(at));
-        let entry = checked_entry(link).map_err(|error| error.under(Segment::Link(at)))?;
-        check_position(CallPosition::Link, entry).map_err(refused)?;
+    let mut stage = ConditionStage::from_root(root_entry);
+    for (at, method) in methods.iter().enumerate() {
+        let refused = |cause| DocumentRefusal::new(cause).under(Segment::Method(at));
+        let entry = checked_entry(method).map_err(|error| error.under(Segment::Method(at)))?;
+        check_position(CallPosition::Method, entry).map_err(refused)?;
         stage = stage.after(entry).map_err(|need| {
             refused(Cause::OutOfOrder {
                 entry: entry.id().as_str(),
@@ -221,10 +223,10 @@ fn check_expression(start: &Start, links: &[Call]) -> Result<(), DocumentRefusal
         })?;
     }
     if stage.needs_then() {
-        let last = links
+        let last = methods
             .len()
             .checked_sub(1)
-            .map_or(Segment::Start, Segment::Link);
+            .map_or(Segment::Root, Segment::Method);
         return Err(DocumentRefusal::new(Cause::UnfinishedCondition { needs: "then" }).under(last));
     }
     Ok(())
@@ -238,7 +240,7 @@ fn check_expression(start: &Start, links: &[Call]) -> Result<(), DocumentRefusal
 pub struct Step {
     id: StepId,
     call: Call,
-    links: Vec<Call>,
+    methods: Vec<Call>,
 }
 
 impl Step {
@@ -247,28 +249,32 @@ impl Step {
     /// # Errors
     ///
     /// When the call's entry is not a method of a lazy frame, or it is `group_by`, which needs
-    /// the calls that finish it: see [`chain`](Self::chain).
+    /// the calls that finish it: see [`with_methods`](Self::with_methods).
     pub fn new(id: StepId, call: Call) -> Result<Self, DocumentRefusal> {
-        Self::chain(id, call, Vec::new())
+        Self::with_methods(id, call, Vec::new())
     }
 
-    /// The step `id` that makes `call` and the calls in `links` after it, which are calls on a
+    /// The step `id` that makes `call` and the calls in `methods` after it, which are calls on a
     /// group by, which only `group_by` gives: no call follows another method of a lazy frame.
     ///
     /// # Errors
     ///
-    /// When the call's entry is not a method of a lazy frame, a call in `links` is not a call of a
+    /// When the call's entry is not a method of a lazy frame, a call in `methods` is not a call of a
     /// group by, those calls do not follow one another as Python's calls do, with at most one
     /// `having` and then exactly one call that finishes the grouping, or `group_by` is not
     /// finished. The `Location` is that call, or the last call when the step stops before it is
     /// finished.
-    pub fn chain(id: StepId, call: Call, links: Vec<Call>) -> Result<Self, DocumentRefusal> {
+    pub fn with_methods(
+        id: StepId,
+        call: Call,
+        methods: Vec<Call>,
+    ) -> Result<Self, DocumentRefusal> {
         let entry = checked_entry(&call)?;
         check_position(CallPosition::Step, entry).map_err(DocumentRefusal::new)?;
-        let mut stage = GroupStage::from_start(entry);
-        for (at, link) in links.iter().enumerate() {
-            let refused = |cause| DocumentRefusal::new(cause).under(Segment::Link(at));
-            let entry = checked_entry(link).map_err(|error| error.under(Segment::Link(at)))?;
+        let mut stage = GroupStage::from_step_call(entry);
+        for (at, method) in methods.iter().enumerate() {
+            let refused = |cause| DocumentRefusal::new(cause).under(Segment::Method(at));
+            let entry = checked_entry(method).map_err(|error| error.under(Segment::Method(at)))?;
             check_position(CallPosition::Grouped, entry).map_err(refused)?;
             stage = stage.after(entry).map_err(|needed| {
                 refused(Cause::OutOfOrder {
@@ -279,16 +285,16 @@ impl Step {
             })?;
         }
         if stage.is_unfinished() {
-            let last = links
+            let last = methods
                 .len()
                 .checked_sub(1)
-                .map_or_else(Vec::new, |at| vec![Segment::Link(at)]);
+                .map_or_else(Vec::new, |at| vec![Segment::Method(at)]);
             return Err(DocumentRefusal::new(Cause::UnfinishedGrouping {
                 found: stage.name(),
             })
             .under_all(last));
         }
-        Ok(Self { id, call, links })
+        Ok(Self { id, call, methods })
     }
 
     /// The step's name.
@@ -306,14 +312,14 @@ impl Step {
     /// The calls on a group by that follow the call of a step that groups, in order, and no call
     /// for any other step.
     #[must_use]
-    pub fn links(&self) -> &[Call] {
-        &self.links
+    pub fn methods(&self) -> &[Call] {
+        &self.methods
     }
 
     /// The calls of the step, in the order they are made: the call that begins it and then the
     /// calls on its group by.
     pub fn calls(&self) -> impl Iterator<Item = &Call> {
-        std::iter::once(&self.call).chain(&self.links)
+        std::iter::once(&self.call).chain(&self.methods)
     }
 }
 
@@ -358,17 +364,17 @@ impl Document {
     }
 }
 
-/// The `Start` that reads the column called `name`: the call `polars.col(name)`.
+/// The `Root` that reads the column called `name`: the call `polars.col(name)`.
 ///
 /// # Errors
 ///
 /// When the catalogue has no `polars.col`, or refuses its argument.
-pub fn field_start(name: impl Into<String>) -> Result<Start, DocumentRefusal> {
+pub fn column_root(name: impl Into<String>) -> Result<Root, DocumentRefusal> {
     let call = checked_call(
         function("polars.col")?,
         [("name", Value::Columns(vec![name.into()]))],
     )?;
-    Ok(Start::Call(call))
+    Ok(Root::Call(call))
 }
 
 /// An expression that reads the column called `name`: `polars.col(name)`.
@@ -377,7 +383,7 @@ pub fn field_start(name: impl Into<String>) -> Result<Start, DocumentRefusal> {
 ///
 /// When the catalogue has no `polars.col`, or refuses its argument.
 pub fn field_expression(name: impl Into<String>) -> Result<Expression, DocumentRefusal> {
-    checked_expression(field_start(name)?, Vec::new())
+    checked_expression(column_root(name)?, Vec::new())
 }
 
 /// An expression that is `literal`, the same on every row: `polars.lit`,
@@ -395,7 +401,7 @@ pub fn literal_expression(literal: &Literal) -> Result<Expression, DocumentRefus
             value_from_literal(literal, Kind::Value(ValueType::Any)),
         )],
     )?;
-    checked_expression(Start::Call(call), Vec::new())
+    checked_expression(Root::Call(call), Vec::new())
 }
 
 /// The argument for a parameter of `kind` that holds `literal`, as that
@@ -428,7 +434,7 @@ pub fn value_from_literal(literal: &Literal, kind: Kind) -> Value {
         (Literal::String(string), _) => Value::String(string.clone()),
         (Literal::Boolean(boolean), _) => Value::Boolean(Some(*boolean)),
         // A list holds numbers, strings and Booleans, each as a value of any type holds it.
-        (Literal::List(items), _) => Value::Many(
+        (Literal::List(items), _) => Value::List(
             items
                 .iter()
                 .map(|item| value_from_literal(item, Kind::Value(ValueType::Any)))
@@ -458,12 +464,12 @@ mod tests {
         );
         assert!(root.location().path().is_empty());
 
-        let expression = Expression::from_parts(Start::Call(unknown()), Vec::new());
+        let expression = Expression::from_parts(Root::Call(unknown()), Vec::new());
         let select = Call::from_parts(
             "LazyFrame.select",
-            vec![Given::new(
+            vec![NamedArgument::new(
                 "exprs",
-                Value::Many(vec![Value::Expression(expression)]),
+                Value::List(vec![Value::Expression(expression)]),
             )],
         );
         let nested = Step::new(step(), select).expect_err("unknown nested call is refused");
@@ -475,7 +481,7 @@ mod tests {
             &[
                 Segment::Parameter("exprs".to_owned()),
                 Segment::Item(0),
-                Segment::Start,
+                Segment::Root,
             ],
         );
     }

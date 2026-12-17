@@ -9,27 +9,27 @@ use dageist_engine_contract::{
 use serde_json::{Value, json};
 
 use crate::support::{
-    RequestContext, call, document, engine_context, field, field_then, fixture_engine, many,
-    schema, step,
+    RequestContext, call, col_then, document, engine_context, field, fixture_engine, many, schema,
+    step,
 };
 
 /// The column `name` followed by the one method `entry` given `arguments`.
 pub(crate) fn method(name: &str, entry: &str, arguments: Value) -> Value {
-    field_then(name, vec![call(entry, arguments)])
+    col_then(name, vec![call(entry, arguments)])
 }
 
 pub(crate) fn word(choice: &str) -> Value {
     json!({ "choice": choice })
 }
 
-/// Appends `then` after the expression `start` gives.
-pub(crate) fn after(start: &Value, then: Vec<Value>) -> Value {
-    let mut chained = start.clone();
-    chained["expression"]["then"]
+/// Appends `then` after the expression `root` gives.
+pub(crate) fn after(root: &Value, then: Vec<Value>) -> Value {
+    let mut with_methods = root.clone();
+    with_methods["expression"]["methods"]
         .as_array_mut()
-        .expect("links")
+        .expect("methods")
         .extend(then);
-    chained
+    with_methods
 }
 
 fn source() -> Schema {
@@ -144,7 +144,7 @@ fn a_sort_by_of_one_value_by_a_column_is_a_value_for_each_row_as_polars_gives() 
     let by_the_sum = method(
         "a",
         "Expr.sort_by",
-        json!({ "by": many(vec![field_then("k", vec![call("Expr.sum", json!({}))])]) }),
+        json!({ "by": many(vec![col_then("k", vec![call("Expr.sum", json!({}))])]) }),
     );
     assert_eq!(
         gives(&select_walk(by_the_sum)),
@@ -156,7 +156,7 @@ fn a_sort_by_of_one_value_by_a_column_is_a_value_for_each_row_as_polars_gives() 
             call("Expr.sum", json!({})),
             call(
                 "Expr.sort_by",
-                json!({ "by": many(vec![field_then("k", vec![call("Expr.sum", json!({}))])]) }),
+                json!({ "by": many(vec![col_then("k", vec![call("Expr.sum", json!({}))])]) }),
             ),
         ],
     );
@@ -228,7 +228,7 @@ fn a_count_beside_a_column_is_refused_in_a_join_key_as_any_aggregate_is() {
     // The count of the distinct values of `a` is one value, which a join's key may not hold beside
     // the column `k`.
     for entry in ["Expr.n_unique", "Expr.count"] {
-        let key = field_then(
+        let key = col_then(
             "a",
             vec![
                 call(entry, json!({})),

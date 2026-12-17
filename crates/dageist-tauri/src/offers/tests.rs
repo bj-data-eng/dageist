@@ -19,7 +19,7 @@ use tauri::{WebviewWindow, WebviewWindowBuilder};
 use super::{
     AfterRequest, ArgumentRequest, CandidateRequest, ChosenOptionRequest, InsertionPointRequest,
     PositionRequest, TypedRequest, ValueTypeRequest, fits_view, offers_view, options_view,
-    read_view, step_starts_view, wraps_view,
+    read_view, step_entries_view, wraps_view,
 };
 use crate::failure::ErrorView;
 use crate::graph::workspace::Workspace;
@@ -43,7 +43,7 @@ fn window() -> WebviewWindow<MockRuntime> {
             super::candidate_fits,
             super::read_typed,
             super::option_offers,
-            super::step_starts,
+            super::step_entries,
         ])
         .build(mock_context(noop_assets()))
         .expect("the mock application builds");
@@ -230,7 +230,7 @@ fn a_function_is_offered_to_hold_an_expression_as_polars_takes_a_value_of_what_i
         let id = entry["entry"].as_str().expect("an id");
         let found = dageist_catalog::entry(id).expect("a catalogue entry");
         assert!(
-            dageist_catalog::call::CallPosition::Start.accepts(found),
+            dageist_catalog::call::CallPosition::Root.accepts(found),
             "{id}"
         );
     }
@@ -239,7 +239,7 @@ fn a_function_is_offered_to_hold_an_expression_as_polars_takes_a_value_of_what_i
 #[test]
 fn no_function_holds_an_expression_where_there_is_no_value_yet() {
     for after in [
-        json!({ "kind": "start" }),
+        json!({ "kind": "root" }),
         json!({ "kind": "condition", "state": "then" }),
     ] {
         let answer = invoke(
@@ -358,7 +358,7 @@ fn what_may_begin_an_expression_depends_on_its_context() {
             "offers_at",
             json!({
                 "positions": [{ "kind": "outer", "name": outer_name }],
-                "after": { "kind": "start" }
+                "after": { "kind": "root" }
             }),
         )
         .expect("offers")
@@ -494,7 +494,7 @@ fn a_condition_that_is_not_finished_is_continued_by_the_methods_that_follow_it()
 fn an_expression_is_found_by_a_position_of_a_step_first() {
     let refused = invoke(
         "offers_at",
-        json!({ "positions": [], "after": { "kind": "start" } }),
+        json!({ "positions": [], "after": { "kind": "root" } }),
     )
     .expect_err("no position");
     assert_eq!(refused["kind"], "unknownName");
@@ -502,7 +502,7 @@ fn an_expression_is_found_by_a_position_of_a_step_first() {
         "offers_at",
         json!({
             "positions": [{ "kind": "nested", "name": "over.partition_by" }],
-            "after": { "kind": "start" }
+            "after": { "kind": "root" }
         }),
     )
     .expect_err("a nested position cannot be first");
@@ -522,7 +522,7 @@ fn an_expression_is_found_by_a_position_of_a_step_first() {
                 name: Nested::ConditionValue,
             },
         ],
-        AfterRequest::Start,
+        AfterRequest::Root,
         questions,
     )
     .expect("offers");
@@ -553,7 +553,7 @@ fn an_expired_date_read_returns_the_engine_command_error() {
 #[test]
 fn a_position_or_dtype_that_the_engine_does_not_name_is_refused_as_an_argument() {
     for arguments in [
-        json!({ "positions": [{ "kind": "outer", "name": "selects" }], "after": { "kind": "start" } }),
+        json!({ "positions": [{ "kind": "outer", "name": "selects" }], "after": { "kind": "root" } }),
         json!({
             "positions": [{ "kind": "outer", "name": "select" }],
             "after": { "kind": "value", "dtype": "Categorical", "shape": "many" }
@@ -594,8 +594,8 @@ fn a_column_and_an_input_begin_a_predicate_by_their_dtype() {
             "start": [{ "kind": "outer", "name": "filter" }],
             "argument": null,
             "candidates": [
-                { "kind": "field", "dtype": "Boolean" },
-                { "kind": "field", "dtype": "Int64" },
+                { "kind": "column", "dtype": "Boolean" },
+                { "kind": "column", "dtype": "Int64" },
                 { "kind": "input", "dtype": "Boolean", "list": false },
                 { "kind": "input", "dtype": "Date", "list": true },
             ]
@@ -634,12 +634,12 @@ fn a_struct_column_is_a_candidate_whatever_dtypes_its_fields_have() {
             "start": [{ "kind": "outer", "name": "select" }],
             "argument": null,
             "candidates": [
-                { "kind": "field", "dtype": "Struct(a: Categorical)" },
-                { "kind": "field", "dtype": "Struct(a: Binary, b: Int64)" },
-                { "kind": "field", "dtype": "Struct(a: ?)" },
+                { "kind": "column", "dtype": "Struct(a: Categorical)" },
+                { "kind": "column", "dtype": "Struct(a: Binary, b: Int64)" },
+                { "kind": "column", "dtype": "Struct(a: ?)" },
                 { "kind": "input", "dtype": "Struct(a: Object)", "list": false },
-                { "kind": "field", "dtype": "List(Binary)" },
-                { "kind": "field", "dtype": "Categorical" },
+                { "kind": "column", "dtype": "List(Binary)" },
+                { "kind": "column", "dtype": "Categorical" },
             ]
         }),
     )
@@ -673,9 +673,9 @@ fn an_argument_is_judged_by_what_the_method_takes() {
                 }
             },
             "candidates": [
-                { "kind": "field", "dtype": "String" },
-                { "kind": "field", "dtype": "Int64" },
-                { "kind": "field", "dtype": "Categorical" },
+                { "kind": "column", "dtype": "String" },
+                { "kind": "column", "dtype": "Int64" },
+                { "kind": "column", "dtype": "Categorical" },
             ]
         }),
     )
@@ -1088,7 +1088,7 @@ fn names(names: &[&str]) -> Vec<String> {
 #[test]
 fn every_step_of_the_list_that_can_be_added_is_named() {
     let answer = invoke(
-        "step_starts",
+        "step_entries",
         json!({ "columns": ["document_id", "owner"], "tables": ["step_names", "step_sla"] }),
     )
     .expect("the starts");
@@ -1149,19 +1149,16 @@ fn every_step_of_the_list_that_can_be_added_is_named() {
         .collect();
     assert_eq!(
         answer,
-        json!({ "starts": named.iter().map(|entry| json!({ "entry": entry })).collect::<Vec<_>>() })
+        json!({ "entries": named.iter().map(|entry| json!({ "entry": entry })).collect::<Vec<_>>() })
     );
 }
 
 #[test]
 fn a_join_and_a_pivot_with_no_connected_table_can_still_be_added() {
-    let view = json_of(&step_starts_view(&names(&["a"]), &[]));
-    let starts = view["starts"].as_array().expect("starts");
+    let view = json_of(&step_entries_view(&names(&["a"]), &[]));
+    let entries = view["entries"].as_array().expect("entries");
     for entry in ["LazyFrame.join", "LazyFrame.pivot"] {
-        assert!(
-            starts.iter().any(|start| start["entry"] == entry),
-            "{entry}"
-        );
+        assert!(entries.iter().any(|root| root["entry"] == entry), "{entry}");
     }
 }
 
@@ -1204,7 +1201,7 @@ fn contexts() -> Vec<(Context, Vec<PositionRequest>)> {
 /// no value yet, a value of each class of dtype and each shape, and a condition at
 /// each state it comes to.
 fn afters() -> Vec<After> {
-    let mut afters = vec![After::Start];
+    let mut afters = vec![After::Root];
     for dtype in Representative::ALL {
         for shape in Shape::ALL {
             afters.push(After::Value { dtype, shape });
@@ -1216,7 +1213,7 @@ fn afters() -> Vec<After> {
 
 fn after_request(after: After) -> AfterRequest {
     match after {
-        After::Start => AfterRequest::Start,
+        After::Root => AfterRequest::Root,
         After::Value { dtype, shape } => AfterRequest::Value {
             dtype,
             shape: match shape {
@@ -1310,7 +1307,7 @@ fn the_grid_holds_a_cell_for_every_context_and_value_and_a_bit_for_every_entry_t
             .position(|entry| entry == id)
             .expect("an entry")
     };
-    let starts = [
+    let roots = [
         at("polars.all_horizontal"),
         at("polars.any_horizontal"),
         at("polars.arctan2"),
@@ -1357,7 +1354,7 @@ fn the_grid_holds_a_cell_for_every_context_and_value_and_a_bit_for_every_entry_t
     let select_start = rows[0][0].as_array().expect("words of a mask");
     assert_eq!(select_start.len(), entries.len().div_ceil(32));
     for (word, held) in select_start.iter().enumerate() {
-        let expected = starts
+        let expected = roots
             .iter()
             .filter(|bit| **bit / 32 == word)
             .fold(0_u64, |mask, bit| mask | (1 << (bit % 32)));
@@ -1375,8 +1372,8 @@ fn the_snapshots_are_what_the_commands_return() {
     let select = outer(Outer::Select);
     let snapshots = [
         (
-            "offers-start.json",
-            json_of(&offers_view(&select, AfterRequest::Start, questions).expect("offers")),
+            "offers-root.json",
+            json_of(&offers_view(&select, AfterRequest::Root, questions).expect("offers")),
         ),
         (
             "offers-value.json",
@@ -1414,20 +1411,20 @@ fn the_snapshots_are_what_the_commands_return() {
             ),
         ),
         (
-            "wraps-start.json",
-            json_of(&wraps_view(&select, AfterRequest::Start, questions).expect("wraps")),
+            "wraps-root.json",
+            json_of(&wraps_view(&select, AfterRequest::Root, questions).expect("wraps")),
         ),
         (
-            "fits-start.json",
+            "fits-root.json",
             json_of(
                 &fits_view(
                     Some(&outer(Outer::Filter)),
                     None,
                     &[
-                        CandidateRequest::Field {
+                        CandidateRequest::Column {
                             dtype: "Boolean".to_owned(),
                         },
-                        CandidateRequest::Field {
+                        CandidateRequest::Column {
                             dtype: "Int64".to_owned(),
                         },
                         CandidateRequest::Input {
@@ -1438,7 +1435,7 @@ fn the_snapshots_are_what_the_commands_return() {
                             dtype: "Date".to_owned(),
                             list: true,
                         },
-                        CandidateRequest::Field {
+                        CandidateRequest::Column {
                             dtype: "Categorical".to_owned(),
                         },
                     ],
@@ -1461,10 +1458,10 @@ fn the_snapshots_are_what_the_commands_return() {
                         },
                     }),
                     &[
-                        CandidateRequest::Field {
+                        CandidateRequest::Column {
                             dtype: "String".to_owned(),
                         },
-                        CandidateRequest::Field {
+                        CandidateRequest::Column {
                             dtype: "Int64".to_owned(),
                         },
                         CandidateRequest::Input {
@@ -1498,7 +1495,7 @@ fn the_snapshots_are_what_the_commands_return() {
             ),
         ),
         (
-            "typed-start-and-argument.json",
+            "typed-root-and-argument.json",
             json_of(
                 &read_view(
                     "1.5",
@@ -1640,9 +1637,9 @@ fn the_snapshots_are_what_the_commands_return() {
             ),
         ),
         (
-            "step-starts.json",
+            "step-entries.json",
             // The columns and the tables the sample node is connected to.
-            json_of(&step_starts_view(
+            json_of(&step_entries_view(
                 &names(&["document_id", "timestamp", "step_to", "owner", "row_days"]),
                 &names(&["step_names", "step_sla"]),
             )),

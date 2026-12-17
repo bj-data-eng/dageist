@@ -135,7 +135,7 @@ pub struct Parameter {
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Slot {
     /// The table a transform's steps start from.
-    Start,
+    Table,
     /// A named input of a transform.
     Input(InputName),
     /// The table an output writes.
@@ -155,7 +155,7 @@ pub enum Body {
     Transform {
         /// The table the steps start from, or `None` while it is not
         /// connected.
-        start: Option<Reference>,
+        table: Option<Reference>,
         /// The other inputs, by the names the steps use.
         inputs: BTreeMap<InputName, Input>,
     },
@@ -180,7 +180,7 @@ impl Body {
         match kind {
             Kind::Source => Self::Source { file: None },
             Kind::Transform => Self::Transform {
-                start: None,
+                table: None,
                 inputs: BTreeMap::new(),
             },
             Kind::Output => Self::Output {
@@ -237,8 +237,8 @@ impl Node {
     #[must_use]
     pub fn slots(&self) -> Vec<(Slot, InputKind, Option<&Reference>)> {
         match &self.body {
-            Body::Transform { start, inputs } => {
-                let mut slots = vec![(Slot::Start, InputKind::Table, start.as_ref())];
+            Body::Transform { table, inputs } => {
+                let mut slots = vec![(Slot::Table, InputKind::Table, table.as_ref())];
                 slots.extend(inputs.iter().map(|(name, input)| {
                     (Slot::Input(name.clone()), input.kind, input.from.as_ref())
                 }));
@@ -255,7 +255,7 @@ impl Node {
     #[must_use]
     pub fn slot_kind(&self, slot: &Slot) -> Option<InputKind> {
         match (&self.body, slot) {
-            (Body::Transform { .. }, Slot::Start) | (Body::Output { .. }, Slot::Written) => {
+            (Body::Transform { .. }, Slot::Table) | (Body::Output { .. }, Slot::Written) => {
                 Some(InputKind::Table)
             }
             (Body::Transform { inputs, .. }, Slot::Input(name)) => {
@@ -269,7 +269,7 @@ impl Node {
     pub fn references(&self) -> impl Iterator<Item = &Reference> {
         let (one, many): (Option<&Reference>, Option<&BTreeMap<InputName, Input>>) =
             match &self.body {
-                Body::Transform { start, inputs } => (start.as_ref(), Some(inputs)),
+                Body::Transform { table, inputs } => (table.as_ref(), Some(inputs)),
                 Body::Output { written, .. } => (written.as_ref(), None),
                 Body::Source { .. } | Body::Parameters { .. } => (None, None),
             };
@@ -298,8 +298,8 @@ impl Node {
             }
         };
         match &mut self.body {
-            Body::Transform { start, inputs } => {
-                clear(start);
+            Body::Transform { table, inputs } => {
+                clear(table);
                 for input in inputs.values_mut() {
                     clear(&mut input.from);
                 }

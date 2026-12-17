@@ -97,7 +97,7 @@ fn ordered_grouping(source: &DataFrame) -> Fixture {
 }
 
 fn complete_condition(source: &DataFrame) -> Fixture {
-    let branch = doc::chain(
+    let branch = doc::expression_from(
         doc::call(
             "polars.when",
             json!({ "predicates": doc::many(vec![doc::column("f")]) }),

@@ -156,20 +156,20 @@ pub(super) fn step(
 pub(super) fn grouped(
     frame: LazyFrame,
     given: Vec<(&'static str, Argument)>,
-    links: Vec<(&str, Vec<(&'static str, Argument)>)>,
+    methods: Vec<(&str, Vec<(&'static str, Argument)>)>,
     finish: (&str, Vec<(&'static str, Argument)>),
 ) -> Result<LazyFrame, BuildError> {
-    let start = entry("LazyFrame.group_by");
-    let Build::Grouping(start_build) = builder_for(start) else {
+    let root = entry("LazyFrame.group_by");
+    let Build::Grouping(start_build) = builder_for(root) else {
         panic!("group_by starts a chain");
     };
-    let mut group = start_build(frame, &arguments(start, given)?)?;
-    for (id, given) in links {
-        let link = entry(id);
-        let Build::GroupedStep(build) = builder_for(link) else {
+    let mut group = start_build(frame, &arguments(root, given)?)?;
+    for (id, given) in methods {
+        let method = entry(id);
+        let Build::GroupedStep(build) = builder_for(method) else {
             panic!("{id} does not continue a chain");
         };
-        group = build(group, &arguments(link, given)?)?;
+        group = build(group, &arguments(method, given)?)?;
     }
     let (id, given) = finish;
     let end = entry(id);
@@ -287,13 +287,13 @@ const CONDITIONS: [&[&str]; 3] = [
 /// The shortest complete condition that has the method `id` in it, every predicate and value
 /// `true`.
 pub(super) fn condition_with(id: &str) -> Result<Expr, BuildError> {
-    let links = CONDITIONS
+    let methods = CONDITIONS
         .iter()
-        .find(|links| links.contains(&id))
+        .find(|methods| methods.contains(&id))
         .unwrap_or_else(|| panic!("no condition holds {id}"));
     let mut state: Option<Conditional> = None;
-    for link in *links {
-        let entry = entry(link);
+    for method in *methods {
+        let entry = entry(method);
         let given = if entry.parameters().iter().any(|p| p.name() == "statement") {
             vec![("statement", expression(boolean(true)))]
         } else {
@@ -304,7 +304,7 @@ pub(super) fn condition_with(id: &str) -> Result<Expr, BuildError> {
             (Build::Condition(build), None) => state = Some(build(&arguments)?),
             (Build::ConditionStep(build), Some(after)) => state = Some(build(after, &arguments)?),
             (Build::ConditionEnd(build), Some(after)) => return build(after, &arguments),
-            _ => panic!("{link} cannot follow the links before it"),
+            _ => panic!("{method} cannot follow the links before it"),
         }
     }
     panic!("a condition has an end")

@@ -5,7 +5,7 @@
 //! of the dtype Null; any other `value`, a literal given a dtype among them, is an expression, and
 //! with every strategy it fills every column.
 
-use dageist_engine_contract::{Call, Expression, Start, Value};
+use dageist_engine_contract::{Call, Expression, Root, Value};
 
 use crate::allowed::Representative;
 
@@ -36,10 +36,10 @@ pub fn scalar_of(call: &Call) -> Option<Scalar> {
 /// bare.
 #[must_use]
 pub fn bare_scalar(expression: &Expression) -> Option<Scalar> {
-    let Start::Call(literal) = expression.start() else {
+    let Root::Call(literal) = expression.root() else {
         return None;
     };
-    if !expression.links().is_empty()
+    if !expression.methods().is_empty()
         || literal.entry_id() != "polars.lit"
         || literal.arguments().len() != 1
     {

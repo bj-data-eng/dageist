@@ -169,7 +169,7 @@ fn the_chain_of_transforms_gives_each_regions_totals_by_category() {
     // The summary starts from the customer lines, which start from the order lines: the rows
     // reaching it are the orders of two or more, each with its customer's region, by region.
     let lines = engine()
-        .working_rows(&editor_request, &bindings.start, 100, &|| false)
+        .working_rows(&editor_request, &bindings.table, 100, &|| false)
         .expect("the lines")
         .expect("the read completes");
     assert_eq!(engine().working_rows_native(&lines).unwrap().height(), 9);

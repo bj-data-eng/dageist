@@ -28,8 +28,8 @@ export function handlingOf(problem: ProblemView): Handling {
     case 'noDefault':
     case 'outOfRange':
     case 'unknownEntry':
-    case 'noStart':
-    case 'takesNoChain':
+    case 'notAStep':
+    case 'takesNoExpression':
     case 'notAGroup':
     case 'notACondition':
     case 'cannotAdd':

@@ -12,7 +12,7 @@
 use dageist_catalog::allowed::Representative;
 use dageist_fuzz::grid::{Choices, Grid, Known, Pattern};
 use dageist_polars_fuzz::doc::{
-    call, chain, column, column_call, float_literal, integer_literal, named, then,
+    call, column, column_call, expression_from, float_literal, integer_literal, named, then,
 };
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Question};
 use dageist_polars_fuzz::literals;
@@ -79,9 +79,9 @@ pub(super) fn fills() -> Choices<Value> {
         ("an open whole number", integer_literal(1)),
         ("an open number with a fraction", float_literal(0.5)),
     ] {
-        for (calls, links) in open::calls()
+        for (calls, methods) in open::calls()
             .into_iter()
-            .filter(|(label, links)| links.len() <= 1 && !label.contains(", "))
+            .filter(|(label, methods)| methods.len() <= 1 && !label.contains(", "))
         {
             let label = format!("{label}, {calls}");
             if label.starts_with("an open number with a fraction")
@@ -105,7 +105,7 @@ pub(super) fn fills() -> Choices<Value> {
                 );
                 continue;
             }
-            axis = axis.with(label, then(number.clone(), links));
+            axis = axis.with(label, then(number.clone(), methods));
         }
     }
     for (label, value) in [
@@ -148,7 +148,7 @@ fn case(point: &Point) -> Result<Case, String> {
     if let Some(count) = point.count.ok_or("no count")? {
         arguments["n"] = integer_literal(count);
     }
-    let shifted = chain(column_call(&held.name), vec![call("Expr.shift", arguments)]);
+    let shifted = expression_from(column_call(&held.name), vec![call("Expr.shift", arguments)]);
     let working = World::get().of(&[&held.label]);
     match context {
         Context::Select => Case::of_step(
@@ -158,7 +158,7 @@ fn case(point: &Point) -> Result<Case, String> {
             Connections::new(),
         ),
         Context::Aggregate => Case::of_grouping(
-            json!({ "by": json!({ "many": [column("n")] }) }),
+            json!({ "by": json!({ "list": [column("n")] }) }),
             vec![call(
                 "LazyGroupBy.agg",
                 json!({ "named_aggs": named(vec![("out", shifted)]) }),

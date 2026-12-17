@@ -5,8 +5,8 @@
 //! they are held.
 
 use crate::support::{
-    RequestContext, call, chain, document, engine_context, field, field_then, fixture_engine,
-    integer_literal, many, named, native_rows, step, working_rows,
+    RequestContext, call, col_then, document, engine_context, expression_from, field,
+    fixture_engine, integer_literal, many, named, native_rows, step, working_rows,
 };
 use dageist_editor::document::{Document, Outcome, Report};
 use dageist_engine_contract::{Change, ColumnChange, Counted, StepRows, TimeZonePolicy};
@@ -87,7 +87,7 @@ fn with_columns(id: &str, entries: Vec<(&str, serde_json::Value)>) -> serde_json
 
 /// `row_days > 1`, which is true for the rows that waited more than a day.
 fn slow() -> serde_json::Value {
-    field_then(
+    col_then(
         "row_days",
         vec![call("Expr.gt", json!({ "other": integer_literal(1) }))],
     )
@@ -118,9 +118,9 @@ fn a_step_is_given_the_rows_the_step_before_kept() {
         step(
             "late",
             "LazyFrame.filter",
-            json!({ "predicates": many(vec![chain(
+            json!({ "predicates": many(vec![expression_from(
                 call("polars.col", json!({ "name": { "columns": ["document_id"] } })),
-                vec![call("Expr.eq", json!({ "other": chain(
+                vec![call("Expr.eq", json!({ "other": expression_from(
                     call("polars.lit", json!({ "value": { "string": "A-1001" } })),
                     vec![],
                 ) }))],
@@ -167,7 +167,7 @@ fn a_null_among_the_first_values_has_no_string() {
         "earlier",
         vec![(
             "earlier_days",
-            field_then(
+            col_then(
                 "row_days",
                 vec![call("Expr.shift", json!({ "n": integer_literal(1) }))],
             ),
@@ -362,7 +362,7 @@ fn a_step_polars_refuses_is_not_counted_and_nor_are_the_steps_after_it() {
             "total",
             vec![(
                 "total",
-                field_then("document_id", vec![call("Expr.sum", json!({}))]),
+                col_then("document_id", vec![call("Expr.sum", json!({}))]),
             )],
         ),
         with_columns("after", vec![("days", field("row_days"))]),
@@ -388,7 +388,7 @@ fn a_step_polars_resolves_but_cannot_execute_fails_and_the_steps_after_it_name_i
             "date",
             vec![(
                 "day",
-                field_then(
+                col_then(
                     "timestamp",
                     vec![call(
                         "Expr.dt.offset_by",
@@ -421,7 +421,7 @@ fn a_step_after_a_failure_that_is_refused_says_why_it_is_refused_and_is_not_coun
             "date",
             vec![(
                 "day",
-                field_then(
+                col_then(
                     "timestamp",
                     vec![call(
                         "Expr.dt.offset_by",
@@ -434,7 +434,7 @@ fn a_step_after_a_failure_that_is_refused_says_why_it_is_refused_and_is_not_coun
             "total",
             vec![(
                 "total",
-                field_then("document_id", vec![call("Expr.sum", json!({}))]),
+                col_then("document_id", vec![call("Expr.sum", json!({}))]),
             )],
         ),
     ]));
@@ -460,7 +460,7 @@ fn writing(
 fn a_column_a_step_computes_is_replaced_by_with_columns_and_by_select_alike() {
     // `row_days` shifted is an integer again, so only what the step writes says it changed.
     let shifted = || {
-        field_then(
+        col_then(
             "row_days",
             vec![call("Expr.shift", json!({ "n": integer_literal(1) }))],
         )
@@ -501,7 +501,7 @@ fn several_columns_chosen_by_name_are_passed_on_by_neither() {
     let report = run_on(&document(vec![step(
         "pick",
         "LazyFrame.with_columns",
-        json!({ "exprs": many(vec![chain(
+        json!({ "exprs": many(vec![expression_from(
             call("polars.col", json!({ "name": { "columns": ["owner", "document_id"] } })),
             vec![],
         )]) }),
@@ -512,7 +512,7 @@ fn several_columns_chosen_by_name_are_passed_on_by_neither() {
 #[test]
 fn a_name_written_twice_is_refused_by_polars_for_both_steps_before_any_name_is_resolved() {
     let shifted = || {
-        field_then(
+        col_then(
             "row_days",
             vec![call("Expr.shift", json!({ "n": integer_literal(1) }))],
         )

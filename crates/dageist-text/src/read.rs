@@ -8,7 +8,7 @@ use dageist_editor::document::{
     Document, DocumentRefusal, Step, checked_call, checked_expression, value_from_literal,
 };
 use dageist_engine_contract::{
-    Call, DocumentDtype, Expression, Segment, Start, StepId, TimeZonePolicy, Value,
+    Call, DocumentDtype, Expression, Root, Segment, StepId, TimeZonePolicy, Value,
 };
 use dageist_syntax::{
     Argument, ArgumentKind, Chain, Comment, Expr, ExprKind, Link, Literal, LiteralValue, Span,
@@ -77,18 +77,18 @@ pub fn read(text: &str, policy: TimeZonePolicy) -> Result<Document, ReadError> {
                 };
                 next.no_step_name()?;
                 let (arguments, _) = next.called()?;
-                let (link, _) = bind(called, arguments, next.name_span(), policy)?;
-                linked.push(link);
+                let (method, _) = bind(called, arguments, next.name_span(), policy)?;
+                linked.push(method);
                 at += 1;
                 if matches!(called.kind(), EntryKind::GroupedEnd) {
                     break;
                 }
             }
         }
-        let step = Step::chain(placeholder, call, linked).map_err(|refusal| {
+        let step = Step::with_methods(placeholder, call, linked).map_err(|refusal| {
             let span = match refusal.location().path().first() {
-                Some(Segment::Link(link)) => groups
-                    .get(first + 1 + link)
+                Some(Segment::Method(method)) => groups
+                    .get(first + 1 + method)
                     .map_or_else(|| group.name_span(), Group::name_span),
                 _ => group.name_span(),
             };
@@ -110,7 +110,7 @@ pub fn read(text: &str, policy: TimeZonePolicy) -> Result<Document, ReadError> {
     for ((step, _, _), name) in made.iter().zip(chosen) {
         let id = StepId::new(name)
             .map_err(|_| ReadError::new(Span::default(), Problem::EmptyStepName))?;
-        let step = Step::chain(id, step.call().clone(), step.links().to_vec())
+        let step = Step::with_methods(id, step.call().clone(), step.methods().to_vec())
             .map_err(|refusal| refused(Span::default(), refusal))?;
         steps.push(step);
     }
@@ -183,8 +183,8 @@ impl<'a> Group<'a> {
 fn groups(links: &[Link]) -> Result<Vec<Group<'_>>, ReadError> {
     let mut groups = Vec::new();
     let mut current: Option<Group<'_>> = None;
-    for link in links {
-        match link {
+    for method in links {
+        match method {
             Link::Attribute {
                 name,
                 name_span,
@@ -446,7 +446,7 @@ fn bind(
     if let (Some(parameter), Some(gathered), Some(at)) = (star, items, star_at) {
         bound[at] = Some(Bound {
             name: parameter.name(),
-            value: Value::Many(gathered.values),
+            value: Value::List(gathered.values),
             spans: ValueSpans {
                 span: gathered.span,
                 parts: Parts::Items(gathered.spans),
@@ -511,7 +511,7 @@ fn read_bound(
         (Shape::Many, _) => {
             let (value, spans) = read_kind(parameter.kind(), written, policy)?;
             (
-                Value::Many(vec![value]),
+                Value::List(vec![value]),
                 ValueSpans {
                     span: written.span,
                     parts: Parts::Items(vec![spans]),
@@ -635,7 +635,7 @@ fn read_list(
         spans.push(item_spans);
     }
     Ok((
-        Value::Many(values),
+        Value::List(values),
         ValueSpans {
             span,
             parts: Parts::Items(spans),
@@ -807,8 +807,8 @@ fn read_expression(
         Ok((
             expression,
             ExpressionSpans {
-                start: spans::Start::Word(written.span),
-                links: Vec::new(),
+                root: spans::Root::Word(written.span),
+                methods: Vec::new(),
             },
         ))
     };
@@ -823,7 +823,7 @@ fn read_expression(
         ExprKind::Ellipsis => word(Expression::hole()),
         ExprKind::Name(name) => word(Expression::input(free(name, written.span)?)),
         ExprKind::List(_) | ExprKind::Dict(_) => Err(form(Kind::Expression(&[]), written)),
-        ExprKind::Chain(chain) => chain_expression(chain, policy),
+        ExprKind::Chain(chain) => primary_expression(chain, policy),
     }
 }
 
@@ -838,27 +838,27 @@ fn literal_expression(
     let value = literal_value(Kind::Value(ValueType::Any), value, written)?;
     let call = checked_call(entry, [("value", value)])
         .map_err(|refusal| refused(written.span, refusal))?;
-    let expression = checked_expression(Start::Call(call), Vec::new())
+    let expression = checked_expression(Root::Call(call), Vec::new())
         .map_err(|refusal| refused(written.span, refusal))?;
     Ok((
         expression,
         ExpressionSpans {
-            start: spans::Start::Call(CallSpans {
+            root: spans::Root::Call(CallSpans {
                 name: written.span,
                 parameters: vec![("value", ValueSpans::leaf(written.span))],
             }),
-            links: Vec::new(),
+            methods: Vec::new(),
         },
     ))
 }
 
-fn chain_expression(
-    chain: &Chain,
+fn primary_expression(
+    expression: &Chain,
     policy: TimeZonePolicy,
 ) -> Result<(Expression, ExpressionSpans), ReadError> {
-    let groups = groups(&chain.links)?;
-    let head = &chain.head;
-    let (start, start_spans, rest, mut class) = match &head.kind {
+    let groups = groups(&expression.links)?;
+    let head = &expression.head;
+    let (root, start_spans, rest, mut class) = match &head.kind {
         ExprKind::Name(name) if name == POLARS || name == DAGEIST => {
             let first = groups
                 .first()
@@ -869,21 +869,21 @@ fn chain_expression(
             let entry = resolve(Owner::Function(module), first)?;
             let (call, spans) = bind(entry, arguments, first.name_span(), policy)?;
             (
-                Start::Call(call),
-                spans::Start::Call(spans),
+                Root::Call(call),
+                spans::Root::Call(spans),
                 &groups[1..],
                 names::class_given(entry),
             )
         }
         ExprKind::Name(name) => (
-            Start::Input(free(name, head.span)?),
-            spans::Start::Word(head.span),
+            Root::Input(free(name, head.span)?),
+            spans::Root::Word(head.span),
             &groups[..],
             "Expr",
         ),
         ExprKind::Ellipsis => (
-            Start::Hole,
-            spans::Start::Word(head.span),
+            Root::Hole,
+            spans::Root::Word(head.span),
             &groups[..],
             "Expr",
         ),
@@ -892,7 +892,7 @@ fn chain_expression(
         }
         _ => return Err(form(Kind::Expression(&[]), head)),
     };
-    let mut links = Vec::with_capacity(rest.len());
+    let mut methods = Vec::with_capacity(rest.len());
     let mut link_spans = Vec::with_capacity(rest.len());
     for group in rest {
         group.no_step_name()?;
@@ -900,14 +900,14 @@ fn chain_expression(
         let entry = resolve(Owner::Method(class), group)?;
         let (call, spans) = bind(entry, arguments, group.name_span(), policy)?;
         class = names::class_given(entry);
-        links.push(call);
+        methods.push(call);
         link_spans.push(spans);
     }
     let spans = ExpressionSpans {
-        start: start_spans,
-        links: link_spans,
+        root: start_spans,
+        methods: link_spans,
     };
-    match checked_expression(start, links) {
+    match checked_expression(root, methods) {
         Ok(expression) => Ok((expression, spans)),
         Err(refusal) => Err(refused(spans.locate(refusal.location().path()), refusal)),
     }

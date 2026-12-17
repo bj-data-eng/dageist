@@ -3,8 +3,8 @@
 //! it are not run.
 
 use crate::support::{
-    RequestContext, call, chain, document, engine_context, field, fixture_engine, many, step,
-    working_rows,
+    RequestContext, call, document, engine_context, expression_from, field, fixture_engine, many,
+    step, working_rows,
 };
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
 use dageist_editor::allowed::{After, InsertionPoint};
@@ -19,11 +19,11 @@ fn source() -> DataFrame {
 
 /// The expression argument that begins with no call picked and continues with `then`.
 fn hole(then: Vec<Value>) -> Value {
-    chain(json!({ "hole": null }), then)
+    expression_from(json!({ "hole": null }), then)
 }
 
 fn shift_by_a_hole() -> Value {
-    chain(
+    expression_from(
         call("polars.col", json!({ "name": { "columns": ["a"] } })),
         vec![call("Expr.shift", json!({ "n": hole(vec![]) }))],
     )
@@ -67,9 +67,9 @@ fn a_step_with_a_hole_is_incomplete_at_the_hole_and_walked_up_to_it() {
         [
             parameter("exprs"),
             Segment::Item(0),
-            Segment::Link(0),
+            Segment::Method(0),
             parameter("n"),
-            Segment::Start
+            Segment::Root
         ]
     );
     assert_eq!(location.step_id().map(|id| id.as_str()), Some("first"));

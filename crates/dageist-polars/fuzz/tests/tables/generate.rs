@@ -13,9 +13,9 @@ use polars::prelude::{DataType, Expr, IntoLazy, LazyFrame};
 
 use dageist_catalog::allowed::default_word;
 use dageist_catalog::allowed::table::{
-    Chain, ContextLine, CountLine, DtypeKey, DtypeLine, OptionLine, OptionValue, Outcome, Produces,
-    Reason, Shape, TABLE_NAME_BEFORE_CLAUSE, later_expressions_of, measured_classes, meets,
-    subject_of,
+    ContextLine, CountLine, DtypeKey, DtypeLine, ExpressionEnd, OptionLine, OptionValue, Outcome,
+    Produces, Reason, Shape, TABLE_NAME_BEFORE_CLAUSE, later_expressions_of, measured_classes,
+    meets, subject_of,
 };
 use dageist_catalog::allowed::{
     Context, Nested, Outer, forbids_argument_of_classes, forbids_conversion, forbids_receiver,
@@ -341,7 +341,7 @@ fn companions(
     receiver: Representative,
     argument: Representative,
 ) -> Vec<(&'static str, Argument)> {
-    let own = || expression(scope.start());
+    let own = || expression(scope.root());
     let stands_in = |name: &'static str| argument_expression(entry, name, argument, scope);
     // The value that stands for what replaces the dtype of the receiver, or for its default.
     let value = || {
@@ -439,10 +439,10 @@ fn companions(
         // The format that every dtype of a date or a time takes.
         ("Expr.dt.strftime", _) => vec![("format", Argument::String("iso".to_owned()))],
         // The keys that a sort by must be given, beside the further keys that are tested.
-        ("Expr.sort_by", Some("more_by")) => vec![("by", expressions(vec![scope.start()]))],
+        ("Expr.sort_by", Some("more_by")) => vec![("by", expressions(vec![scope.root()]))],
         // The keys that a top or a bottom by must be given, beside the count that is tested.
         ("Expr.top_k_by" | "Expr.bottom_k_by", Some("k")) => {
-            vec![("by", expressions(vec![scope.start()]))]
+            vec![("by", expressions(vec![scope.root()]))]
         }
         // An index out of bounds is a null, where Polars refuses it as the data decide: a table of
         // no rows has no index at all, so a call that refuses one is executed on none of them.
@@ -519,7 +519,7 @@ fn companions(
             let days = || {
                 method(
                     super::build::entry("Expr.cast"),
-                    scope.start(),
+                    scope.root(),
                     vec![("dtype", Argument::Dtype(DataType::Date))],
                 )
                 .ok()
@@ -534,7 +534,7 @@ fn companions(
         // template of one placeholder beside the one value that is tested, which writes it, as the
         // template of no value is none.
         ("polars.arg_sort_by", Some("more_exprs")) => {
-            vec![("exprs", expression(scope.start()))]
+            vec![("exprs", expression(scope.root()))]
         }
         ("polars.format", Some("args")) => vec![("f_string", Argument::String("{}".to_owned()))],
         ("polars.format", None) => vec![("f_string", Argument::String(String::new()))],
@@ -1075,7 +1075,7 @@ const GROUP: Scope = Scope {
 };
 
 impl Scope {
-    fn start(&self) -> Expr {
+    fn root(&self) -> Expr {
         if self.group {
             element()
         } else {
@@ -1122,7 +1122,7 @@ fn method_on(
         let value = argument_expression(id, parameter, *dtype, scope)?;
         given.push((parameter, argument_for(entry, parameter, value)));
     }
-    method(entry, scope.start(), given)
+    method(entry, scope.root(), given)
 }
 
 /// The function `entry` with its subject a column of the dtype of the receiver, and `extra`.
@@ -1142,7 +1142,7 @@ fn function_on(
     let held = if SCALAR_ONLY.contains(&(id, subject)) {
         argument_expression(id, subject, receiver, scope)?
     } else {
-        scope.start()
+        scope.root()
     };
     given.push((subject, argument_for(entry, subject, held)));
     function(id, given)
@@ -1357,7 +1357,7 @@ type Subject<'a> = &'a (dyn Fn(Scope) -> Result<Expr, BuildError> + Sync);
 /// it, or going on from it.
 fn context_plan(
     context: Context,
-    chain: Chain,
+    expression_end: ExpressionEnd,
     subject: Subject<'_>,
     aggregated: bool,
     frames: &Frames,
@@ -1365,13 +1365,13 @@ fn context_plan(
 ) -> Result<LazyFrame, BuildError> {
     let scope = scope_of(context.outer());
     let mut held = subject(scope)?;
-    if chain == Chain::Continues {
+    if expression_end == ExpressionEnd::Continues {
         held = continued_subject(context, held, aggregated)?;
     }
     if let Some(nested) = context.nested() {
         held = wrap(nested, held, scope)?;
     }
-    if chain == Chain::Continues {
+    if expression_end == ExpressionEnd::Continues {
         held = continued_held(context.outer(), held)?;
     }
     host(context.outer(), held, frames, empty)
@@ -1547,10 +1547,10 @@ fn context_lines(
             Vec::new()
         };
         for context in Context::all() {
-            for chain in Chain::ALL {
-                jobs.push((entry, None, context, chain));
+            for expression_end in ExpressionEnd::ALL {
+                jobs.push((entry, None, context, expression_end));
                 for form in &forms {
-                    jobs.push((entry, Some(*form), context, chain));
+                    jobs.push((entry, Some(*form), context, expression_end));
                 }
             }
         }
@@ -1572,12 +1572,12 @@ fn context_lines(
             })
         })
         .collect();
-    in_parallel(&jobs, |(entry, form, context, chain)| {
+    in_parallel(&jobs, |(entry, form, context, expression_end)| {
         context_line(
             entry,
             *form,
             *context,
-            *chain,
+            *expression_end,
             &candidates,
             &form_candidates,
             &counts,
@@ -1589,7 +1589,7 @@ fn context_line(
     entry: &'static Entry,
     form: Option<Form>,
     context: Context,
-    chain: Chain,
+    expression_end: ExpressionEnd,
     candidates: &HashMap<&'static str, Vec<Candidate>>,
     form_candidates: &HashMap<(&'static str, Form), Vec<Candidate>>,
     counts: &HashMap<(Context, Shape), Outcome>,
@@ -1615,7 +1615,7 @@ fn context_line(
             // Where the expression ends, a context that needs a `Boolean` is given a method that
             // gives one. Where it goes on, a test for a value follows, so the method that fits best
             // is measured.
-            let chosen = if chain == Chain::Ends && needs_boolean(context) {
+            let chosen = if expression_end == ExpressionEnd::Ends && needs_boolean(context) {
                 all.iter()
                     .find(|candidate| {
                         candidate.produces.as_ref().is_some_and(|produces| {
@@ -1631,7 +1631,7 @@ fn context_line(
                     entry: id,
                     form: form_options,
                     context,
-                    chain,
+                    expression_end,
                     receiver: None,
                     argument: None,
                     rules,
@@ -1666,11 +1666,13 @@ fn context_line(
         Applies::Function => (
             None,
             Box::new(move |scope| match id {
-                "polars.col" if chain == Chain::Ends && needs_boolean(context) => {
+                "polars.col" if expression_end == ExpressionEnd::Ends && needs_boolean(context) => {
                     Ok(column(scope.boolean))
                 }
                 "polars.col" => Ok(column(scope.receiver)),
-                "polars.lit" if chain == Chain::Ends && needs_boolean(context) => Ok(boolean(true)),
+                "polars.lit" if expression_end == ExpressionEnd::Ends && needs_boolean(context) => {
+                    Ok(boolean(true))
+                }
                 "polars.lit" => Ok(integer(1)),
                 "polars.element" => Ok(element()),
                 // A function that makes a `Datetime` is measured on the column, or the values of a
@@ -1680,12 +1682,12 @@ fn context_line(
                     vec![
                         ("year", expression(integer(2026))),
                         ("month", expression(integer(1))),
-                        ("day", expression(scope.start())),
+                        ("day", expression(scope.root())),
                     ],
                 ),
-                "polars.time" => function(id, vec![("hour", expression(scope.start()))]),
-                "polars.duration" => function(id, vec![("days", expression(scope.start()))]),
-                "polars.from_epoch" => function(id, vec![("column", expression(scope.start()))]),
+                "polars.time" => function(id, vec![("hour", expression(scope.root()))]),
+                "polars.duration" => function(id, vec![("days", expression(scope.root()))]),
+                "polars.from_epoch" => function(id, vec![("column", expression(scope.root()))]),
                 // A struct of the column, or of the values of a group, which names its one field,
                 // and the running sums of it, which are one.
                 "polars.struct"
@@ -1696,26 +1698,26 @@ fn context_line(
                 | "polars.mean_horizontal"
                 | "polars.min_horizontal"
                 | "polars.sum_horizontal" => {
-                    function(id, vec![("exprs", expressions(vec![scope.start()]))])
+                    function(id, vec![("exprs", expressions(vec![scope.root()]))])
                 }
                 // A function that takes a first expression of its own, of the column.
                 "polars.coalesce" | "polars.concat_str" | "polars.concat_list"
                 | "polars.concat_arr" | "polars.arg_sort_by" => {
-                    function(id, vec![("exprs", expression(scope.start()))])
+                    function(id, vec![("exprs", expression(scope.root()))])
                 }
                 // A string formatted of the column, from a template of one placeholder.
                 "polars.format" => function(
                     id,
                     vec![
                         ("f_string", Argument::String("{}".to_owned())),
-                        ("args", expressions(vec![scope.start()])),
+                        ("args", expressions(vec![scope.root()])),
                     ],
                 ),
                 // The indices where a condition holds, which stands where a count may: the
                 // condition is whether the column, or the values of a group, hold a value.
                 "polars.arg_where" => function(
                     id,
-                    vec![("condition", expression(scope.start().is_not_null()))],
+                    vec![("condition", expression(scope.root().is_not_null()))],
                 ),
                 // The number of rows, which takes nothing.
                 "polars.len" => function(id, Vec::new()),
@@ -1733,7 +1735,7 @@ fn context_line(
                     let dates = || {
                         method(
                             super::build::entry("Expr.cast"),
-                            scope.start(),
+                            scope.root(),
                             vec![("dtype", Argument::Dtype(DataType::Date))],
                         )
                     };
@@ -1748,22 +1750,22 @@ fn context_line(
                 "polars.arctan2" => function(
                     id,
                     vec![
-                        ("y", expression(scope.start())),
-                        ("x", expression(scope.start())),
+                        ("y", expression(scope.root())),
+                        ("x", expression(scope.root())),
                     ],
                 ),
                 "polars.corr" | "polars.cov" => function(
                     id,
                     vec![
-                        ("a", expression(scope.start())),
-                        ("b", expression(scope.start())),
+                        ("a", expression(scope.root())),
+                        ("b", expression(scope.root())),
                     ],
                 ),
                 "polars.rolling_corr" | "polars.rolling_cov" => function(
                     id,
                     vec![
-                        ("a", expression(scope.start())),
-                        ("b", expression(scope.start())),
+                        ("a", expression(scope.root())),
+                        ("b", expression(scope.root())),
                         ("window_size", Argument::Integer(2)),
                     ],
                 ),
@@ -1842,13 +1844,17 @@ fn context_line(
     let in_a_join_key = matches!(context.outer(), Outer::JoinLeft | Outer::JoinRight);
     let held = in_a_join_key.then(|| held_dtype(context, &*subject, &probe));
     let measured = match &held {
-        Some(dtype) if chain == Chain::Continues && !counted && cannot_be_cast_to_a_key(dtype) => {
-            Chain::Ends
+        Some(dtype)
+            if expression_end == ExpressionEnd::Continues
+                && !counted
+                && cannot_be_cast_to_a_key(dtype) =>
+        {
+            ExpressionEnd::Ends
         }
-        _ => chain,
+        _ => expression_end,
     };
     let key = match &held {
-        Some(dtype) if measured == Chain::Ends => dtype.clone(),
+        Some(dtype) if measured == ExpressionEnd::Ends => dtype.clone(),
         _ => KEY,
     };
     let frames = Frames::new(receiver_dtype, argument_dtype, &key);
@@ -1856,7 +1862,7 @@ fn context_line(
         context_plan(context, measured, &*subject, counted, frames, empty)
     };
     let outcome = match (
-        counted && chain == Chain::Ends,
+        counted && expression_end == ExpressionEnd::Ends,
         counts.get(&(context, Shape::Counted)),
     ) {
         // Where an expression that ends is a count, the table of counts says what Polars does.
@@ -1886,7 +1892,7 @@ fn context_line(
         entry: id,
         form: form_options,
         context,
-        chain,
+        expression_end,
         receiver,
         argument,
         rules,
@@ -1918,8 +1924,8 @@ fn counted_subject(shape: Shape, boolean: bool, scope: Scope) -> Result<Expr, Bu
     let values = match (boolean, scope.group) {
         (true, false) => column(scope.boolean),
         // The values of a group are of the column it reads, which a test of each makes `Boolean`.
-        (true, true) => method(entry("Expr.is_not_null"), scope.start(), Vec::new())?,
-        (false, _) => scope.start(),
+        (true, true) => method(entry("Expr.is_not_null"), scope.root(), Vec::new())?,
+        (false, _) => scope.root(),
     };
     match shape {
         Shape::Many => Ok(values),
@@ -1964,7 +1970,14 @@ fn count_line(context: Context, shape: Shape) -> CountLine {
     };
     let frames = Frames::new(Representative::Int64, Representative::Int64, &key);
     let plan = |frames: &Frames, empty: bool| {
-        context_plan(context, Chain::Ends, &*subject, false, frames, empty)
+        context_plan(
+            context,
+            ExpressionEnd::Ends,
+            &*subject,
+            false,
+            frames,
+            empty,
+        )
     };
     let outcome = match measure(&plan, &frames) {
         Ok(_) => Outcome::Allowed(None),

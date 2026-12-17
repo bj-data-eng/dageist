@@ -117,7 +117,7 @@ fn half_a_surrogate_pair_is_refused_at_its_escape() {
 
 #[test]
 fn escapes_and_surrogate_pairs_read_as_the_characters_they_name() {
-    let text = r#"{"version":1,"steps":[{"id":"a\u00e9\ud83d\ude00\n\/\"\\\b\f\r\t\u0000\uD83D\uDE00","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"many":[]}}}}]}"#;
+    let text = r#"{"version":1,"steps":[{"id":"a\u00e9\ud83d\ude00\n\/\"\\\b\f\r\t\u0000\uD83D\uDE00","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"list":[]}}}}]}"#;
     let document = Document::read(text, TimeZonePolicy::Validate).expect("a document");
     assert_eq!(
         document.steps()[0].id().as_str(),

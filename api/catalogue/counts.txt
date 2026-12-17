@@ -13,9 +13,9 @@
 #
 # Each line is: context | count | outcome.
 #
-# The context table measures each entry as it gives its values. How many values a chain
+# The context table measures each entry as it gives its values. How many values an expression
 # gives is not an entry's alone, for a method that follows a count keeps it, so this table
-# measures the counts: a chain that ends in a context and gives one value, as many values
+# measures the counts: an expression that ends in a context and gives one value, as many values
 # as the table has rows, or another number of them, which the data or the arguments
 # decide. The columns hold three rows, and the other number is the first two of them.
 # Where the place needs a `Boolean`, the values are those of a `Boolean` column; in a

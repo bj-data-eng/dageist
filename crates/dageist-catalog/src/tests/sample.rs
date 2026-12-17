@@ -1,4 +1,4 @@
-use dageist_engine_contract::{Call, Given, Rule, Value};
+use dageist_engine_contract::{Call, NamedArgument, Rule, Value};
 
 use crate::allowed::{SampleGiven, forbids_sample_given};
 use crate::call::sample_given_refused;
@@ -23,8 +23,8 @@ fn sample_given_both_is_refused_with_pythons_words_and_one_or_neither_is_taken()
     }
 }
 
-fn given_a_number(parameter: &'static str) -> Given {
-    Given::new(parameter, Value::Integer(1))
+fn given_a_number(parameter: &'static str) -> NamedArgument {
+    NamedArgument::new(parameter, Value::Integer(1))
 }
 
 /// The refusal is at the `fraction` in either entry, a null literal counts as given, and no other
@@ -32,7 +32,7 @@ fn given_a_number(parameter: &'static str) -> Given {
 #[test]
 fn sample_is_refused_at_the_fraction_for_both_in_either_entry_and_no_other_entry_is() {
     for id in ["Expr.sample", "Expr.list.sample"] {
-        let refused = |arguments: Vec<Given>| {
+        let refused = |arguments: Vec<NamedArgument>| {
             sample_given_refused(
                 &Call::from_parts(id, arguments),
                 entry(id).expect("an entry"),
@@ -44,7 +44,7 @@ fn sample_is_refused_at_the_fraction_for_both_in_either_entry_and_no_other_entry
             (at, rule),
             (Some("fraction"), Rule::SampleTakesNOrAFraction)
         );
-        let null = Given::new("n", Value::Boolean(None));
+        let null = NamedArgument::new("n", Value::Boolean(None));
         assert!(refused(vec![null, given_a_number("fraction")]).is_some());
         assert!(refused(vec![given_a_number("n")]).is_none());
         assert!(refused(vec![given_a_number("fraction")]).is_none());

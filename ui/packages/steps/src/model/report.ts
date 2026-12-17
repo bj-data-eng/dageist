@@ -27,7 +27,7 @@ import { HostError } from '@dageist/host';
 
 import { HEAD } from './catalogue';
 import type { Path } from './doc';
-import { givenOf, pathKey } from './doc';
+import { namedArgumentOf, pathKey } from './doc';
 import type { Frame } from './frame';
 import { findColumn } from './frame';
 import type { Outcome } from './latest';
@@ -37,11 +37,11 @@ import { valuesLine } from './values';
  * The dtype after what an expression begins with and after each of its methods, and where each
  * method stands; `null` where the engine gives none.
  */
-export interface ChainDtypes {
+export interface ExpressionDtypes {
   /** The dtype after what the expression begins with. */
-  readonly source: string | null;
+  readonly root: string | null;
   /** The dtype after each method, in order. */
-  readonly links: ReadonlyArray<string | null>;
+  readonly methods: ReadonlyArray<string | null>;
   /**
    * The position of each method of the expression, then the position a method added at the end
    * would have, as the engine's walk reports them: what each follows. `null` where the engine could
@@ -105,7 +105,7 @@ export interface PreparedStep {
   /** Where in the step the matter is, as a way from the step, or `null` where it is the whole step. */
   readonly problemAt: Path | null;
   /** The dtypes of each expression of the step, by the key of the way to it. */
-  readonly chains: ReadonlyMap<string, ChainDtypes>;
+  readonly expressionDtypes: ReadonlyMap<string, ExpressionDtypes>;
   /**
    * The ways to the arguments of the step and of the calls inside it that are set to what Polars
    * holds when they are not given, as the engine says, by key.
@@ -136,12 +136,12 @@ function pathOf(location: LocationView): Path {
  * built, and the positions its walk reported for the methods, which a step it could not build, as
  * one with a hole, still has.
  */
-function chainsOf(report: StepReportView): ReadonlyMap<string, ChainDtypes> {
-  const found = new Map<string, ChainDtypes>();
+function expressionDtypesOf(report: StepReportView): ReadonlyMap<string, ExpressionDtypes> {
+  const found = new Map<string, ExpressionDtypes>();
   for (const expression of report.expressions) {
     found.set(pathKey(pathOf(expression.location)), {
-      source: dtypeOf(expression.start),
-      links: expression.links.map(dtypeOf),
+      root: dtypeOf(expression.root),
+      methods: expression.methods.map(dtypeOf),
       insertionPoints: [],
       fields: [],
     });
@@ -155,8 +155,8 @@ function chainsOf(report: StepReportView): ReadonlyMap<string, ChainDtypes> {
     walked.add(key);
     const held = found.get(key);
     found.set(key, {
-      source: held?.source ?? null,
-      links: held?.links ?? [],
+      root: held?.root ?? null,
+      methods: held?.methods ?? [],
       insertionPoints: expression.insertionPoints,
       fields: expression.fields,
     });
@@ -170,10 +170,10 @@ function chainsOf(report: StepReportView): ReadonlyMap<string, ChainDtypes> {
  * refused, which is not planned, the class of the value the walk says the method follows. `null`
  * where the engine gives neither.
  */
-export function linkHint(dtypes: ChainDtypes | undefined, index: number): string | null {
+export function methodHint(dtypes: ExpressionDtypes | undefined, index: number): string | null {
   if (dtypes === undefined) return null;
-  const input = index === 0 ? dtypes.source : (dtypes.links[index - 1] ?? null);
-  if (input !== null) return `${input} → ${dtypes.links[index] ?? 'does not fit'}`;
+  const input = index === 0 ? dtypes.root : (dtypes.methods[index - 1] ?? null);
+  if (input !== null) return `${input} → ${dtypes.methods[index] ?? 'does not fit'}`;
   const after = dtypes.insertionPoints[index]?.after;
   if (after?.kind !== 'value') return null;
   // The tables measure one struct of two fields, so the dtype of a struct is the one the engine
@@ -325,7 +325,7 @@ export function prepareRun(steps: readonly DocumentStepView[], run: RunView): Pr
       before,
       summary: report.summary,
       lazy: report.lazy,
-      chains: chainsOf(report),
+      expressionDtypes: expressionDtypesOf(report),
       atDefault: new Set(report.atDefault.map((location) => pathKey(pathOf(location)))),
       ...countOf(report.count, steps.slice(0, index)),
     };
@@ -449,8 +449,8 @@ export type RowEnd =
 
 /** Returns the name of the column an `Add column` step adds. */
 function addedAlias(call: CallView): string | null {
-  const named = givenOf(call, HEAD.with_columns.named);
-  const key = named?.kind === 'pairs' ? named.entries[0]?.key : undefined;
+  const named = namedArgumentOf(call, HEAD.with_columns.named);
+  const key = named?.kind === 'pairs' ? named.pairs[0]?.key : undefined;
   return key?.kind === 'columns' ? (key.names[0] ?? null) : null;
 }
 

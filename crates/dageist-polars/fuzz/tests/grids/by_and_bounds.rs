@@ -59,7 +59,7 @@
 use dageist_catalog::allowed::{Context, Outer};
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Scale, Verdicts};
 use dageist_polars_fuzz::contexts;
-use dageist_polars_fuzz::doc::{self, call, chain, column, many, then};
+use dageist_polars_fuzz::doc::{self, call, column, expression_from, many, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals::{self, Written};
 use dageist_polars_fuzz::world::{Column, World};
@@ -209,8 +209,8 @@ struct Spec {
 fn operand_expression(spec: &Spec, given_as: &Given) -> Result<Value, String> {
     match given_as {
         Given::Operand(Operand::Column(column, form)) => {
-            let (start, links) = given(column, *form, spec.expression_context, "as the operand")?;
-            Ok(chain(start, links))
+            let (root, methods) = given(column, *form, spec.expression_context, "as the operand")?;
+            Ok(expression_from(root, methods))
         }
         Given::Operand(Operand::Literal(written, word)) => Ok(written.expression(word.as_deref())),
         Given::OfReceiver => {
@@ -221,13 +221,13 @@ fn operand_expression(spec: &Spec, given_as: &Given) -> Result<Value, String> {
             match own {
                 Some(literal) => Ok(literal.expression()),
                 None => {
-                    let (start, links) = given(
+                    let (root, methods) = given(
                         &spec.receiver,
                         Form::OneValue,
                         spec.expression_context,
                         "as the element",
                     )?;
-                    Ok(chain(start, links))
+                    Ok(expression_from(root, methods))
                 }
             }
         }
@@ -236,13 +236,13 @@ fn operand_expression(spec: &Spec, given_as: &Given) -> Result<Value, String> {
 
 /// The expression the cell asks.
 fn expression(spec: &Spec) -> Result<Value, String> {
-    let (start, mut links) = given(
+    let (root, mut methods) = given(
         &spec.receiver,
         spec.form,
         spec.expression_context,
         "as the receiver",
     )?;
-    links.extend(spec.before.iter().cloned());
+    methods.extend(spec.before.iter().cloned());
     let mut arguments = spec.arguments.clone();
     for (name, given_as) in &spec.operands {
         let held = operand_expression(spec, given_as)?;
@@ -255,8 +255,8 @@ fn expression(spec: &Spec) -> Result<Value, String> {
         };
         arguments.insert((*name).to_owned(), held);
     }
-    links.push(call(spec.which.id(), Value::Object(arguments)));
-    Ok(chain(start, links))
+    methods.push(call(spec.which.id(), Value::Object(arguments)));
+    Ok(expression_from(root, methods))
 }
 
 /// The case of the cell: the expression in its context, on a table of the columns the cell holds.
@@ -463,7 +463,7 @@ enum Between {
 }
 
 impl Between {
-    fn links(self) -> Vec<Value> {
+    fn methods(self) -> Vec<Value> {
         match self {
             Self::Nothing => Vec::new(),
             Self::Absolute => vec![call("Expr.abs", json!({}))],
@@ -622,9 +622,9 @@ fn untyped_grid() -> Verdicts<Outcome> {
                 Written::Float(_) => "Float64",
                 _ => "Int64",
             });
-            let mut links = between.links();
-            links.push(call(which.id(), json!({})));
-            let held = chain(number.call(word), links);
+            let mut methods = between.methods();
+            methods.push(call(which.id(), json!({})));
+            let held = expression_from(number.call(word), methods);
             let case = contexts::at(context, held, World::get().of(&["Int64"]));
             let in_a_select = context == Context::step(Outer::Select);
             let held_to_polars = case
@@ -646,9 +646,9 @@ fn untyped_grid() -> Verdicts<Outcome> {
 /// method or an aggregation between them, in every context. In the query plan, Polars replaces the
 /// last bound with a literal and drops every expression before it, so that what stands between the
 /// two is not evaluated, in whatever context the expression stands.
-fn chained_grid() -> Verdicts<Outcome> {
+fn bound_of_a_bound_grid() -> Verdicts<Outcome> {
     let question = question();
-    Grid::<Point>::new("by-and-bounds-chained")
+    Grid::<Point>::new("by-and-bounds-bound-of-a-bound")
         .axis(
             ExpressionContext::axis("context"),
             |point, expression_context| {
@@ -672,7 +672,7 @@ fn chained_grid() -> Verdicts<Outcome> {
             |point, which| point.before = vec![call(which.id(), json!({}))],
         )
         .axis(betweens_of_a_bound(), |point, between| {
-            point.before.extend(between.links());
+            point.before.extend(between.methods());
         })
         .axis(own_receivers(), |point, receiver| {
             point.receiver = Some(receiver.clone());
@@ -1255,7 +1255,7 @@ fn every_form_of_a_key_and_an_other_is_what_polars_says() {
 
 #[test]
 fn a_bound_of_a_bound_is_what_polars_says_in_every_context() {
-    chained_grid().assert_agree(&known(), 1_000);
+    bound_of_a_bound_grid().assert_agree(&known(), 1_000);
 }
 
 #[test]

@@ -10,8 +10,8 @@ use polars::prelude::{DataFrame, DataType, IntoLazy, NamedFrom, Series};
 use serde_json::{Value, json};
 
 use crate::support::{
-    RequestContext, call, chain, document, engine_context, field_then, many, native_dtype, step,
-    working_rows,
+    RequestContext, call, col_then, document, engine_context, expression_from, many, native_dtype,
+    step, working_rows,
 };
 
 fn table() -> DataFrame {
@@ -530,7 +530,7 @@ fn the_aggregates_of_a_table_without_columns_give_the_one_row_python_gives() {
     // Python builds each of the ten aggregates of a frame beside a column of its own that it drops,
     // so a table with no column gives the table of one row and no column, `(1, 0)` in the in-memory
     // and the streaming engine, where the native method gives it as many rows as it had, or none.
-    let half = chain(
+    let half = expression_from(
         call("polars.lit", json!({ "value": { "float": 0.5 } })),
         vec![],
     );
@@ -571,7 +571,7 @@ fn a_step_after_an_aggregate_is_judged_on_the_dtypes_the_aggregate_resolves() {
             step(
                 "s",
                 "LazyFrame.select",
-                json!({ "exprs": many(vec![field_then("s", vec![call("Expr.abs", json!({}))])]) }),
+                json!({ "exprs": many(vec![col_then("s", vec![call("Expr.abs", json!({}))])]) }),
             ),
         ])
     };

@@ -111,13 +111,13 @@ pub enum EditProblem {
     UnknownEntry(String),
     /// An entry that is a method of a lazy frame but cannot be added as a step:
     /// the engine holds no initial settings for a new step of it.
-    NoStart {
+    NotAStep {
         /// The entry's identifier.
         entry: &'static str,
     },
     /// A function that takes no expression that another expression could be the first value of:
     /// it cannot wrap an expression.
-    TakesNoChain {
+    TakesNoExpression {
         /// The entry's identifier.
         entry: &'static str,
     },
@@ -189,8 +189,8 @@ impl fmt::Display for EditProblem {
                 write!(formatter, "index {index} is out of bounds for length {len}")
             }
             Self::UnknownEntry(entry) => write!(formatter, "the catalogue has no entry `{entry}`"),
-            Self::NoStart { entry } => write!(formatter, "`{entry}` cannot start a step"),
-            Self::TakesNoChain { entry } => {
+            Self::NotAStep { entry } => write!(formatter, "`{entry}` cannot start a step"),
+            Self::TakesNoExpression { entry } => {
                 write!(
                     formatter,
                     "`{entry}` takes no expression to pass the expression to"
@@ -300,7 +300,7 @@ impl ValueKind {
             Value::Table(_) => Self::Table,
             Value::Path(_) => Self::Path,
             Value::Pairs(_) => Self::Pairs,
-            Value::Many(_) => Self::List,
+            Value::List(_) => Self::List,
         }
     }
 
@@ -341,11 +341,11 @@ pub enum Thing {
     /// The key of an entry of pairs.
     Key,
     /// The value of an entry of pairs.
-    EntryValue,
+    PairValue,
     /// The first call of an expression.
-    Start,
+    Root,
     /// A method of an expression, or a call after `group_by` in a step that groups.
-    Link,
+    Method,
     /// An expression that begins with no call: a hole, or a connected input.
     ExpressionWithoutCall,
     /// An argument, or a part of one, of this type.
@@ -360,9 +360,9 @@ impl Thing {
             Segment::Parameter(_) => Self::Parameter,
             Segment::Item(_) => Self::Item,
             Segment::Key(_) => Self::Key,
-            Segment::Value(_) => Self::EntryValue,
-            Segment::Start => Self::Start,
-            Segment::Link(_) => Self::Link,
+            Segment::Value(_) => Self::PairValue,
+            Segment::Root => Self::Root,
+            Segment::Method(_) => Self::Method,
         }
     }
 
@@ -380,9 +380,9 @@ impl fmt::Display for Thing {
             Self::Parameter => "a parameter",
             Self::Item => "an item of a list",
             Self::Key => "a key of a dict",
-            Self::EntryValue => "a value of a dict",
-            Self::Start => "the function an expression starts with",
-            Self::Link => "a method of an expression",
+            Self::PairValue => "a value of a dict",
+            Self::Root => "the function an expression starts with",
+            Self::Method => "a method of an expression",
             Self::ExpressionWithoutCall => "an expression that starts with no function",
             Self::Value(kind) => kind.words(),
         })
@@ -402,9 +402,9 @@ pub enum Wanted {
     /// An item of a list.
     Item,
     /// The key or the value of an entry of pairs.
-    EntryPart,
+    PairPart,
     /// A method of an expression.
-    Link,
+    Method,
     /// A call after `group_by` in a step that groups.
     GroupCall,
     /// An expression.
@@ -424,8 +424,8 @@ impl fmt::Display for Wanted {
             Self::Argument => "an argument, or an item, key or value of one",
             Self::Parameter => "a parameter",
             Self::Item => "an item of a list",
-            Self::EntryPart => "a key or value of a dict",
-            Self::Link => "a method of an expression",
+            Self::PairPart => "a key or value of a dict",
+            Self::Method => "a method of an expression",
             Self::GroupCall => "a method after `group_by`",
             Self::Expression => KindName::Expression.name(),
             Self::List => KindName::List.name(),

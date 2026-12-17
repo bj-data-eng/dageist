@@ -59,7 +59,7 @@
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
 use dageist_polars_fuzz::ask::{self, Connected};
 use dageist_polars_fuzz::doc::{
-    call, chain, column, column_then, integer, integer_literal, many, named,
+    call, column, column_then, expression_from, integer, integer_literal, many, named,
 };
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals::{self, Written};
@@ -310,11 +310,11 @@ fn helpers() -> DataFrame {
 
 /// The expression a column is given as, as the document writes it.
 fn expression_of(column: &Column, form: Form) -> Result<Value, String> {
-    let (start, links) = given(column, form, select(), "as the expression")?;
-    Ok(chain(start, links))
+    let (root, methods) = given(column, form, select(), "as the expression")?;
+    Ok(expression_from(root, methods))
 }
 
-fn at_the_start(held: &Column, form: Form) -> Expr {
+fn native_expression_of(held: &Column, form: Form) -> Expr {
     let read = col(held.name.as_str());
     match form {
         Form::OneValue => read.first(),
@@ -325,7 +325,8 @@ fn at_the_start(held: &Column, form: Form) -> Expr {
 
 /// Polars' own expression of a form that reads the column and no literal, where there is one.
 fn own_expression(held: &Column, form: Form) -> Option<Expr> {
-    matches!(form, Form::Column | Form::OneValue | Form::FirstRow).then(|| at_the_start(held, form))
+    matches!(form, Form::Column | Form::OneValue | Form::FirstRow)
+        .then(|| native_expression_of(held, form))
 }
 
 // ---------------------------------------------------------------------------
@@ -414,7 +415,7 @@ struct Several {
 }
 
 fn boolean_literal(value: bool) -> Value {
-    chain(
+    expression_from(
         call("polars.lit", json!({ "value": { "boolean": value } })),
         Vec::new(),
     )
@@ -627,7 +628,7 @@ fn remove_pair_verdicts() -> Verdicts<Outcome> {
             if let Some(items) = point
                 .arguments
                 .get_mut("predicates")
-                .and_then(|predicates| predicates.get_mut("many"))
+                .and_then(|predicates| predicates.get_mut("list"))
                 .and_then(Value::as_array_mut)
             {
                 if *before {
@@ -719,7 +720,7 @@ enum Indices {
 impl Indices {
     fn written(&self) -> Value {
         match self {
-            Self::Number(number) => chain(
+            Self::Number(number) => expression_from(
                 call("polars.lit", json!({ "value": { "integer": number } })),
                 Vec::new(),
             ),
@@ -857,7 +858,7 @@ fn index_expressions() -> Vec<(&'static str, Value, Option<Expr>)> {
         ),
         (
             "n and m, two columns",
-            chain(
+            expression_from(
                 call("polars.col", json!({ "name": { "columns": ["n", "m"] } })),
                 Vec::new(),
             ),

@@ -9,7 +9,7 @@ use dageist_engine_contract::{Dtype, Field, Inputs, Schema, Segment, TimeZonePol
 use serde_json::{Value, json};
 
 use crate::support::{
-    RequestContext, call, chain, col_call, document, engine_context, field, many, step,
+    RequestContext, call, col_call, document, engine_context, expression_from, field, many, step,
 };
 
 /// The name of the column that holds lists or arrays of `class`.
@@ -94,15 +94,15 @@ fn the_walk_claims_an_array_only_when_the_arrays_have_the_same_width() {
         Field::new(three, Dtype::Array(Box::new(Dtype::Int64), 3)),
     ])
     .expect("distinct column names");
-    let on = |column: &str, links: Vec<Value>| chain(col_call(column), links);
+    let on = |column: &str, methods: Vec<Value>| expression_from(col_call(column), methods);
     let true_literal = || {
-        chain(
+        expression_from(
             call("polars.lit", json!({ "value": { "boolean": true } })),
             vec![],
         )
     };
     let condition = |then: &str, otherwise: &str| {
-        chain(
+        expression_from(
             call(
                 "polars.when",
                 json!({ "predicates": many(vec![true_literal()]) }),

@@ -62,7 +62,7 @@
 
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
 use dageist_polars_fuzz::contexts;
-use dageist_polars_fuzz::doc::{self, call, chain, column, many, then};
+use dageist_polars_fuzz::doc::{self, call, column, expression_from, many, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals;
 use dageist_polars_fuzz::world::{Column, World};
@@ -189,8 +189,8 @@ fn operand_expression(
 ) -> Result<Value, String> {
     match operand {
         Operand::Column(column, form) => {
-            let (start, links) = given(column, *form, expression_context, "as an expression")?;
-            Ok(chain(start, links))
+            let (root, methods) = given(column, *form, expression_context, "as an expression")?;
+            Ok(expression_from(root, methods))
         }
         Operand::Literal(written, word) => Ok(written.expression(word.as_deref())),
     }
@@ -232,7 +232,7 @@ fn expression(spec: &Spec) -> Result<Value, String> {
     if let Some(separator) = &spec.separator {
         arguments.insert("separator".to_owned(), doc::string(separator));
     }
-    Ok(chain(
+    Ok(expression_from(
         call(spec.which.id(), Value::Object(arguments)),
         Vec::new(),
     ))
@@ -345,7 +345,7 @@ fn judged(point: &Point, question: &Question) -> Judged<Outcome> {
         .as_ref()
         .ok()
         .filter(|_| held)
-        .map(dageist_polars_fuzz::judge::exact_start_dtype_difference);
+        .map(dageist_polars_fuzz::judge::exact_root_dtype_difference);
     let judged = question.judge(case);
     match (judged.outcome(), held_to_polars.flatten()) {
         (Outcome::BothAllow, Some(difference)) => Judged::new(Outcome::DtypeDiffers(difference)),
@@ -622,7 +622,7 @@ impl Named {
         } else {
             arguments.insert("exprs".to_owned(), many(items));
         }
-        let held = chain(call(which.id(), Value::Object(arguments)), Vec::new());
+        let held = expression_from(call(which.id(), Value::Object(arguments)), Vec::new());
         let mut selected = vec![held];
         match self.beside {
             Some(Beside::TheField) => selected.push(field("x")),

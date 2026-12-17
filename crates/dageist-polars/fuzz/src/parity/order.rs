@@ -143,7 +143,7 @@ impl Freedom {
 
     fn of_step(step: &Value) -> Self {
         let call = &step["call"];
-        let thens = step["then"].as_array().map_or(&[][..], Vec::as_slice);
+        let thens = step["methods"].as_array().map_or(&[][..], Vec::as_slice);
         let rows = rows_of(call);
         let mut values = Columns::none();
         // The calls of the step that name the columns they make: the step's own, or the ones that
@@ -184,12 +184,12 @@ fn sort_keys(arguments: &Value) -> Option<Vec<String>> {
         let Some(held) = arguments.get(parameter) else {
             continue;
         };
-        let items = held["many"].as_array()?;
+        let items = held["list"].as_array()?;
         for item in items {
-            let chain = &item["expression"];
-            let plain = chain["then"].as_array().is_some_and(Vec::is_empty)
-                && chain["start"]["entry"] == "polars.col";
-            let names = chain["start"]["arguments"]["name"]["columns"].as_array()?;
+            let expression = &item["expression"];
+            let plain = expression["methods"].as_array().is_some_and(Vec::is_empty)
+                && expression["root"]["entry"] == "polars.col";
+            let names = expression["root"]["arguments"]["name"]["columns"].as_array()?;
             if !plain {
                 return None;
             }
@@ -251,7 +251,7 @@ fn named_columns(arguments: &Value) -> Columns {
                     columns.add(names_of(&pair[0]["columns"], column_of(&pair[1])));
                 }
             }
-        } else if let Some(items) = value["many"].as_array() {
+        } else if let Some(items) = value["list"].as_array() {
             for item in items.iter().filter(|item| holds_free_call(item)) {
                 columns.add(column_of(item));
             }
@@ -284,22 +284,24 @@ fn names_of(columns: &Value, made: Columns) -> Columns {
 /// for the methods of the expression: where the free call is its last, the values it makes are the
 /// ones it gives.
 fn column_of(expression: &Value) -> Columns {
-    let chain = &expression["expression"];
-    let start = &chain["start"];
-    let links = chain["then"].as_array().map_or(&[][..], Vec::as_slice);
-    let (last, before) = links
+    let expression = &expression["expression"];
+    let root = &expression["root"];
+    let methods = expression["methods"]
+        .as_array()
+        .map_or(&[][..], Vec::as_slice);
+    let (last, before) = methods
         .split_last()
         .map_or((None, &[][..]), |(last, before)| (Some(last), before));
-    let last_is_free = last.is_some_and(|link| is_free(link, &UNORDERED_VALUES));
-    let elsewhere = holds_free_call(start) || before.iter().any(holds_free_call);
-    let last_is_drawn = last.is_some_and(|link| {
-        link["entry"]
+    let last_is_free = last.is_some_and(|method| is_free(method, &UNORDERED_VALUES));
+    let elsewhere = holds_free_call(root) || before.iter().any(holds_free_call);
+    let last_is_drawn = last.is_some_and(|method| {
+        method["entry"]
             .as_str()
             .is_some_and(|entry| DRAWN_VALUES.contains(&entry))
     });
     let followed = !(last_is_free && !elsewhere) || last_is_drawn;
-    if start["entry"] == "polars.col"
-        && let Some(names) = start["arguments"]["name"]["columns"].as_array()
+    if root["entry"] == "polars.col"
+        && let Some(names) = root["arguments"]["name"]["columns"].as_array()
         && names.iter().all(Value::is_string)
     {
         return Columns::Named(

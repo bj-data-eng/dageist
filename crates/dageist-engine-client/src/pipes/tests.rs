@@ -1186,7 +1186,7 @@ fn document_advance_requires_the_current_decide_first_claim() {
                 ordinal: 0,
                 call: WireCall::from_model(&Call::from_parts("LazyFrame.reverse", Vec::new()))
                     .unwrap(),
-                links: vec![],
+                methods: vec![],
                 unjudged: false,
             },
         })
@@ -1352,7 +1352,7 @@ fn report_refusal_location(index: usize, id: &str) -> dageist_engine_contract::L
     use dageist_engine_contract::{Location, Segment, StepId};
     Location::of_step(index, Some(StepId::new(id).unwrap()))
         .then(Segment::Parameter("exprs".to_owned()))
-        .then(Segment::Start)
+        .then(Segment::Root)
 }
 
 #[test]

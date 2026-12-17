@@ -16,7 +16,7 @@ use dageist_engine_contract::{
 };
 
 use dageist_engine_contract::{
-    AllowedStep, Call, DocumentExecution, DocumentGate, DocumentMode, Given, Location,
+    AllowedStep, Call, DocumentExecution, DocumentGate, DocumentMode, Location, NamedArgument,
     NativeOutcome, StepDecision, StepId, StepRows, Value, WalkTurn,
 };
 
@@ -214,7 +214,7 @@ impl<'doc> DocumentGate<'doc> for MultipartTerminalGate<'doc> {
             ordinal: index,
             id: &self.steps[index],
             call: &self.calls[index],
-            links: &[],
+            methods: &[],
             unjudged: false,
         }))
     }
@@ -308,8 +308,8 @@ fn a_multipart_document_terminal_preserves_the_ordered_report_and_output() {
             .then(Segment::Parameter("exprs".to_owned()))
             .then(Segment::Item(0)),
     );
-    assert!(matches!(column.start(), Resolution::Dtype(Dtype::Int64)));
-    assert!(column.links().is_empty() && second.expressions.is_empty());
+    assert!(matches!(column.root(), Resolution::Dtype(Dtype::Int64)));
+    assert!(column.methods().is_empty() && second.expressions.is_empty());
     assert_eq!(
         client.schema(&context(CALL_BUDGET), &output).unwrap(),
         narrow
@@ -345,7 +345,7 @@ impl<'doc> DocumentGate<'doc> for MultipartDecideGate<'doc> {
             ordinal: 0,
             id: self.step,
             call: self.call,
-            links: &[],
+            methods: &[],
             unjudged: false,
         }))
     }
@@ -483,7 +483,7 @@ impl<'doc> DocumentGate<'doc> for MultipartLookupGate<'doc> {
             ordinal: 0,
             id: self.step,
             call: self.call,
-            links: &[],
+            methods: &[],
             unjudged: false,
         }))
     }
@@ -501,7 +501,10 @@ fn a_multipart_named_lookup_returns_to_the_original_plan_gate() {
     let mut inputs = Inputs::new();
     inputs.add_frame("lookup", "Lookup", &lookup).unwrap();
     let steps = [StepId::new("head").unwrap()];
-    let call = Call::from_parts("LazyFrame.head", vec![Given::new("n", Value::Integer(2))]);
+    let call = Call::from_parts(
+        "LazyFrame.head",
+        vec![NamedArgument::new("n", Value::Integer(2))],
+    );
     let request = context(MARKER_BUDGET * 2);
     let visited = Rc::new(Cell::new(false));
 
@@ -629,7 +632,7 @@ impl<'doc> DocumentGate<'doc> for MultipartTypedLiteralGate<'doc> {
             ordinal: 0,
             id: self.step,
             call: self.call,
-            links: &[],
+            methods: &[],
             unjudged: false,
         }))
     }
@@ -657,7 +660,10 @@ fn check_multipart_typed_child(case: MultipartTypedChildFixture) {
     let mut inputs = Inputs::new();
     inputs.add_frame("lookup", "Lookup", &lookup).unwrap();
     let steps = [StepId::new("literal-head").unwrap()];
-    let call = Call::from_parts("LazyFrame.head", vec![Given::new("n", Value::Integer(2))]);
+    let call = Call::from_parts(
+        "LazyFrame.head",
+        vec![NamedArgument::new("n", Value::Integer(2))],
+    );
     let request = context(MARKER_BUDGET * 2);
     let literal = oversized_typed_literal();
     let queried = Rc::new(Cell::new(false));

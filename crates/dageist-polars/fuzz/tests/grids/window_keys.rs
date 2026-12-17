@@ -30,7 +30,7 @@ use dageist_polars_fuzz::parity;
 use serde_json::{Value, json};
 
 use super::child::{Cells, serve};
-use super::group_keys::{calls, made, with_link};
+use super::group_keys::{calls, made, with_method};
 use super::group_window::{finishes, over_options};
 use super::panic_support::{Cell, Kind, Reference, Verdict, tables};
 
@@ -64,11 +64,11 @@ fn partition(partition: Value) -> Value {
 }
 
 fn over(expression: &Value, arguments: Value) -> Value {
-    with_link(expression, "Expr.over", arguments)
+    with_method(expression, "Expr.over", arguments)
 }
 
 fn sum(expression: &Value) -> Value {
-    with_link(expression, "Expr.sum", json!({}))
+    with_method(expression, "Expr.sum", json!({}))
 }
 
 fn keys_of() -> Vec<Keys> {
@@ -84,19 +84,19 @@ fn keys_of() -> Vec<Keys> {
     };
     add("the maximum of the call over a number", |c| {
         over(
-            &with_link(c, "Expr.max", json!({})),
+            &with_method(c, "Expr.max", json!({})),
             partition(integer_literal(2)),
         )
     });
     add("the first of the call over a number", |c| {
         over(
-            &with_link(c, "Expr.first", json!({})),
+            &with_method(c, "Expr.first", json!({})),
             partition(integer_literal(2)),
         )
     });
     add("the running sum of the call over a number", |c| {
         over(
-            &with_link(c, "Expr.cum_sum", json!({})),
+            &with_method(c, "Expr.cum_sum", json!({})),
             partition(integer_literal(2)),
         )
     });
@@ -107,7 +107,7 @@ fn keys_of() -> Vec<Keys> {
         "the sum of the call added to a column, over a number",
         |c| {
             over(
-                &sum(&with_link(c, "Expr.add", json!({ "other": column("n") }))),
+                &sum(&with_method(c, "Expr.add", json!({ "other": column("n") }))),
                 partition(integer_literal(2)),
             )
         },
@@ -115,7 +115,7 @@ fn keys_of() -> Vec<Keys> {
     add(
         "the sum of the call over a number, added to a column",
         |c| {
-            with_link(
+            with_method(
                 &over(&sum(c), partition(integer_literal(2))),
                 "Expr.add",
                 json!({ "other": column("n") }),

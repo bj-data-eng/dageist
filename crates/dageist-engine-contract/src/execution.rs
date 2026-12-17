@@ -88,7 +88,7 @@ pub struct AllowedStep<'a> {
     /// The initial call.
     pub call: &'a Call,
     /// Grouping methods in the document's order.
-    pub links: &'a [Call],
+    pub methods: &'a [Call],
     /// Whether the walk left part of the step unjudged.
     pub unjudged: bool,
 }

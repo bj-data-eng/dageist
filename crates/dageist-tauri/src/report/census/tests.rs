@@ -321,25 +321,25 @@ fn the_kinds_of_input_and_origin_are_those_the_sample_node_reports() {
 #[test]
 fn every_first_call_is_a_column_an_input_a_literal_a_function_or_a_hole() {
     let held = census();
-    let kinds: BTreeSet<&str> = held["starts"]
+    let kinds: BTreeSet<&str> = held["roots"]
         .as_array()
-        .expect("starts")
+        .expect("roots")
         .iter()
-        .map(|start| start["kind"].as_str().expect("a kind"))
+        .map(|root| root["kind"].as_str().expect("a kind"))
         .collect();
     assert_eq!(
         kinds,
         BTreeSet::from([
             "connectedList",
             "connectedValue",
-            "field",
+            "column",
             "function",
             "hole",
-            "typed",
+            "literal",
         ])
     );
     // The functions are the entries of the catalogue that begin an expression, `when` among them,
-    // and not `col` and `lit`, which the census holds as `field` and `typed`.
+    // and not `col` and `lit`, which the census holds as `column` and `literal`.
     let catalogue = committed("catalogue.json");
     let known: BTreeSet<&str> = catalogue["entries"]
         .as_array()
@@ -347,12 +347,12 @@ fn every_first_call_is_a_column_an_input_a_literal_a_function_or_a_hole() {
         .iter()
         .map(|entry| entry["id"].as_str().expect("an id"))
         .collect();
-    let functions: Vec<&str> = held["starts"]
+    let functions: Vec<&str> = held["roots"]
         .as_array()
-        .expect("starts")
+        .expect("roots")
         .iter()
-        .filter(|start| start["kind"] == "function")
-        .map(|start| start["entry"].as_str().expect("an entry"))
+        .filter(|root| root["kind"] == "function")
+        .map(|root| root["entry"].as_str().expect("an entry"))
         .collect();
     assert!(functions.contains(&"polars.when"));
     assert!(functions.contains(&"polars.element"));
@@ -533,7 +533,7 @@ fn every_reading_the_host_wrote_of_a_typed_string_is_among_the_census_readings()
         "typed-integer.json",
         "typed-expression.json",
         "typed-date.json",
-        "typed-start-and-argument.json",
+        "typed-root-and-argument.json",
         "typed-boolean.json",
         "typed-list.json",
     ] {
@@ -648,13 +648,13 @@ fn every_resolution_default_and_answer_the_host_reported_is_in_the_census() {
         for step in run["steps"].as_array().expect("steps") {
             for expression in step["expressions"].as_array().expect("expressions") {
                 resolutions.insert(
-                    expression["start"]["kind"]
+                    expression["root"]["kind"]
                         .as_str()
                         .expect("a kind")
                         .to_owned(),
                 );
-                for link in expression["links"].as_array().expect("links") {
-                    resolutions.insert(link["kind"].as_str().expect("a kind").to_owned());
+                for method in expression["methods"].as_array().expect("methods") {
+                    resolutions.insert(method["kind"].as_str().expect("a kind").to_owned());
                 }
             }
         }

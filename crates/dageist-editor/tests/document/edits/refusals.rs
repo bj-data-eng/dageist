@@ -5,7 +5,7 @@ use dageist_editor::allowed::Literal;
 use dageist_editor::catalog::StepFrame;
 use dageist_editor::document::{
     Cause, Document, EditProblem, Thing, ValueKind, Wanted, checked_call, checked_expression,
-    field_expression, field_start, literal_expression,
+    column_root, field_expression, literal_expression,
 };
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{Expression, RequestContext, Segment, TimeZonePolicy, Value};
@@ -108,14 +108,14 @@ fn a_segment_that_what_is_there_does_not_have_is_refused_and_says_what_is_there(
             )
         },
     );
-    let link_of_a_choice = inside(
+    let method_of_a_choice = inside(
         2,
         "third",
-        vec![parameter("how"), Segment::Link(0), parameter("n")],
+        vec![parameter("how"), Segment::Method(0), parameter("n")],
     );
     assert_refused(
-        document.clear_argument(&link_of_a_choice),
-        &inside(2, "third", vec![parameter("how"), Segment::Link(0)]),
+        document.clear_argument(&method_of_a_choice),
+        &inside(2, "third", vec![parameter("how"), Segment::Method(0)]),
         |problem| {
             matches!(
                 problem,
@@ -133,14 +133,14 @@ fn a_location_that_names_another_type_of_part_than_the_edit_needs_is_refused() {
     let questions = QuestionContext::new(fixture_engine(), &request);
     let document = document();
     // An argument cannot be set at the first call of an expression, which is no argument.
-    let start = inside(
+    let root = inside(
         0,
         "first",
-        vec![parameter("exprs"), Segment::Item(0), Segment::Start],
+        vec![parameter("exprs"), Segment::Item(0), Segment::Root],
     );
     assert_refused(
-        document.set_argument(&start, Value::Integer(1)),
-        &start,
+        document.set_argument(&root, Value::Integer(1)),
+        &root,
         |problem| matches!(problem, EditProblem::WrongLocation { .. }),
     );
     // A step is no argument, and no method.
@@ -150,14 +150,14 @@ fn a_location_that_names_another_type_of_part_than_the_edit_needs_is_refused() {
         |problem| matches!(problem, EditProblem::WrongLocation { .. }),
     );
     assert_refused(
-        document.remove_link(&step_at(0, "first")),
+        document.remove_method(&step_at(0, "first")),
         &step_at(0, "first"),
         |problem| matches!(problem, EditProblem::WrongLocation { .. }),
     );
     // A choice holds no expression to put a method in.
     let how = inside(2, "third", vec![parameter("how")]);
     assert_refused(
-        document.insert_link(&how, 0, "Expr.abs", None, questions),
+        document.insert_method(&how, 0, "Expr.abs", None, questions),
         &how,
         |problem| {
             matches!(
@@ -203,7 +203,7 @@ fn a_position_out_of_bounds_is_refused_for_the_list_it_was_asked_in() {
     );
     let expression = inside(0, "first", vec![parameter("exprs"), Segment::Item(0)]);
     assert_refused(
-        document.insert_link(&expression, 2, "Expr.abs", None, questions),
+        document.insert_method(&expression, 2, "Expr.abs", None, questions),
         &expression,
         |problem| matches!(problem, EditProblem::OutOfRange { index: 2, len: 0 }),
     );
@@ -225,18 +225,18 @@ fn an_entry_the_catalogue_lacks_is_refused_where_the_edit_names_it() {
     let document = document();
     let expression = inside(0, "first", vec![parameter("exprs"), Segment::Item(0)]);
     assert_refused(
-        document.insert_link(&expression, 0, "Expr.levitate", None, questions),
+        document.insert_method(&expression, 0, "Expr.levitate", None, questions),
         &expression,
         |problem| matches!(problem, EditProblem::UnknownEntry(id) if id == "Expr.levitate"),
     );
     assert_refused(
-        document.swap_link(
-            &expression.clone().then(Segment::Link(0)),
+        document.swap_method(
+            &expression.clone().then(Segment::Method(0)),
             "Expr.levitate",
             None,
             questions,
         ),
-        &expression.then(Segment::Link(0)),
+        &expression.then(Segment::Method(0)),
         |problem| matches!(problem, EditProblem::UnknownEntry(_)),
     );
     let frame = StepFrame {
@@ -280,7 +280,7 @@ fn a_step_nested_deeper_than_a_document_may_be_written_is_refused_at_the_step() 
         )
         .expect("a call");
         deep =
-            checked_expression(field_start("a").expect("a"), vec![shift]).expect("an expression");
+            checked_expression(column_root("a").expect("a"), vec![shift]).expect("an expression");
     }
     let item = inside(0, "first", vec![parameter("exprs"), Segment::Item(0)]);
     assert_refused(
@@ -318,7 +318,7 @@ fn what_an_expression_is_made_of_one_word_reads_back_as_itself() {
         assert_eq!(again, edited);
         assert_eq!(
             again.steps()[0].call().argument("exprs"),
-            Some(&Value::Many(vec![Value::Expression(word)]))
+            Some(&Value::List(vec![Value::Expression(word)]))
         );
     }
 }
@@ -390,7 +390,7 @@ fn a_method_is_not_moved_beyond_the_last_and_an_entry_is_not_put_out_of_bounds()
         step(
             "calc",
             "LazyFrame.select",
-            json!({ "exprs": many(vec![crate::support::field_then(
+            json!({ "exprs": many(vec![crate::support::col_then(
                 "a",
                 vec![
                     crate::support::call("Expr.abs", json!({})),
@@ -406,13 +406,13 @@ fn a_method_is_not_moved_beyond_the_last_and_an_entry_is_not_put_out_of_bounds()
     ]);
     let expression = inside(0, "calc", vec![parameter("exprs"), Segment::Item(0)]);
     assert_refused(
-        document.move_link(&expression.clone().then(Segment::Link(0)), 2),
+        document.move_method(&expression.clone().then(Segment::Method(0)), 2),
         &expression,
         |problem| matches!(problem, EditProblem::OutOfRange { index: 2, len: 2 }),
     );
     let mapping = inside(1, "renamed", vec![parameter("mapping")]);
     assert_refused(
-        document.insert_entry(
+        document.insert_pair(
             &mapping,
             2,
             Value::Columns(vec!["b".to_owned()]),
@@ -439,10 +439,10 @@ fn a_refusal_of_a_location_with_the_largest_index_can_be_shown() {
             EditProblem::DoesNotFit { found: list },
         ),
         (
-            Segment::Link(usize::MAX),
+            Segment::Method(usize::MAX),
             EditProblem::WrongLocation {
                 needs: Wanted::Argument,
-                found: Thing::Link,
+                found: Thing::Method,
             },
         ),
     ];

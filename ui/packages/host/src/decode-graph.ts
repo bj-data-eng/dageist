@@ -33,7 +33,7 @@ import {
 import { readFieldView } from './decode-node';
 
 const readSlot: Decode<SlotView> = readTagged<SlotView>('kind', {
-  start: { fields: [], read: () => ({ kind: 'start' }) },
+  table: { fields: [], read: () => ({ kind: 'table' }) },
   input: {
     fields: ['name'],
     read: (fields, path) => ({ kind: 'input', name: readField(fields, path, 'name', readString) }),

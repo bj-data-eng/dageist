@@ -16,7 +16,7 @@ import {
   decodeOffers,
   decodeOptions,
   decodeReadings,
-  decodeStepStarts,
+  decodeStepEntries,
   decodeWraps,
 } from './decode-offers';
 import { decodeDocumentState, decodeEditAnswer } from './decode-document';
@@ -154,8 +154,8 @@ export function bridgeHost(): Host {
         argument: request.argument,
       }),
     optionOffers: async (entry, chosen) => call('option_offers', decodeOptions, { entry, chosen }),
-    stepStarts: async (request) =>
-      call('step_starts', decodeStepStarts, { columns: request.columns, tables: request.tables }),
+    stepEntries: async (request) =>
+      call('step_entries', decodeStepEntries, { columns: request.columns, tables: request.tables }),
     openSampleWindow: async (keys) => call('open_sample_window', decodeTable, { keys }),
     openSampleResult: async () => call('open_sample_result', decodeTable),
     fetchTableBlock: async (request: BlockRequest) => {

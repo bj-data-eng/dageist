@@ -14,8 +14,8 @@ use dageist_fuzz::grid::{Choices, Judged, Known, Pattern, Scale};
 use dageist_polars_fuzz::axes::{self, Does, Effect};
 use dageist_polars_fuzz::contexts::contexts;
 use dageist_polars_fuzz::doc::{
-    call, chain, column, column_then, dtype, float_literal, integer_literal, many, string_literal,
-    then,
+    call, column, column_then, dtype, expression_from, float_literal, integer_literal, many,
+    string_literal, then,
 };
 use dageist_polars_fuzz::literals;
 use serde_json::{Value, json};
@@ -35,7 +35,7 @@ struct Point {
 }
 
 fn typed(number: i64, word: &str) -> Value {
-    chain(
+    expression_from(
         call(
             "polars.lit",
             json!({ "value": { "integer": number }, "dtype": dtype(word) }),
@@ -238,7 +238,7 @@ fn repeat(value: Value, dtype_given: Option<&str>) -> Value {
     if let Some(word) = dtype_given {
         arguments["dtype"] = dtype(word);
     }
-    chain(call("polars.repeat", arguments), vec![])
+    expression_from(call("polars.repeat", arguments), vec![])
 }
 
 fn gathered(expression: Value) -> Value {
@@ -357,12 +357,12 @@ fn lists() -> Choices<Value> {
                 ),
             );
     }
-    for start in [
+    for root in [
         "a whole number repeated, gathered",
         "a whole number typed in, gathered",
         "a whole number repeated as Int64, gathered",
     ] {
-        axis = after.leave_out(axis, |label| format!("{start}, then {label}"));
+        axis = after.leave_out(axis, |label| format!("{root}, then {label}"));
     }
     forms.of_run(axis)
 }
@@ -431,9 +431,9 @@ fn cell(point: &Point) -> Result<Cell, String> {
     let list = point.list.clone().expect("a list");
     let rows = point.rows.expect("a table");
     let (table, other) = tables(&[], &[], rows);
-    let mut links = vec![call("Expr.is_in", json!({ "other": list }))];
-    links.extend(point.then.clone().flatten());
-    let looked = then(value, links);
+    let mut methods = vec![call("Expr.is_in", json!({ "other": list }))];
+    methods.extend(point.then.clone().flatten());
+    let looked = then(value, methods);
     asked_at(context, looked, table, other)
 }
 

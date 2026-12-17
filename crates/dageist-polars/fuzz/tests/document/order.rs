@@ -5,8 +5,8 @@
 //! Python Polars documents for each method.
 
 use crate::support::{
-    RequestContext, call, chain, document, engine_context, field, field_then, integer_literal,
-    many, named, native_dtype, step, working_rows,
+    RequestContext, call, col_then, document, engine_context, expression_from, field,
+    integer_literal, many, named, native_dtype, step, working_rows,
 };
 use dageist_editor::document::{Document, Outcome, Report};
 use dageist_engine_contract::{StepId, TimeZonePolicy};
@@ -75,7 +75,7 @@ pub(crate) fn strings(cells: &[&str]) -> Vec<Option<String>> {
 
 /// The column `name` followed by the one method `entry` given `arguments`.
 pub(crate) fn method(name: &str, entry: &str, arguments: Value) -> Value {
-    field_then(name, vec![call(entry, arguments)])
+    col_then(name, vec![call(entry, arguments)])
 }
 
 pub(crate) fn boolean(on: bool) -> Value {
@@ -88,17 +88,17 @@ pub(crate) fn word(choice: &str) -> Value {
 
 /// `row_days`, with a null where it is 2: `0, null, null, 0, null, null, 1`.
 pub(crate) fn with_gaps() -> Value {
-    let gap = chain(
+    let gap = expression_from(
         call(
             "polars.lit",
             json!({ "value": { "boolean": null }, "dtype": { "dtype": "Int64" } }),
         ),
         vec![],
     );
-    chain(
+    expression_from(
         call(
             "polars.when",
-            json!({ "predicates": many(vec![field_then(
+            json!({ "predicates": many(vec![col_then(
                 "row_days",
                 vec![call("Expr.eq", json!({ "other": integer_literal(2) }))],
             )]) }),
@@ -110,14 +110,14 @@ pub(crate) fn with_gaps() -> Value {
     )
 }
 
-/// Follows the expression `start` gives with the methods `then`.
-pub(crate) fn after(start: &Value, then: Vec<Value>) -> Value {
-    let mut chained = start.clone();
-    chained["expression"]["then"]
+/// Follows the expression `root` gives with the methods `then`.
+pub(crate) fn after(root: &Value, then: Vec<Value>) -> Value {
+    let mut with_methods = root.clone();
+    with_methods["expression"]["methods"]
         .as_array_mut()
-        .expect("links")
+        .expect("methods")
         .extend(then);
-    chained
+    with_methods
 }
 
 #[test]
