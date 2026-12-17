@@ -488,11 +488,11 @@ fn pure_reply_rejections_and_engine_faults_survive_their_operation_tags() {
             ))),
         ),
         (
-            WireQuery::TypedLiteral {
+            WireQuery::CastLiteral {
                 value: literal(),
                 dtype,
             },
-            WireQueryAnswer::TypedLiteral(WireResult::Rejected(WireLiteralError::from_model(
+            WireQueryAnswer::CastLiteral(WireResult::Rejected(WireLiteralError::from_model(
                 &LiteralError::new("strict cast refused".into()),
             ))),
         ),
@@ -518,7 +518,7 @@ fn pure_reply_rejections_and_engine_faults_survive_their_operation_tags() {
             (0, WireQueryAnswer::LiteralDtype(WireResult::Value(Some(dtype)))) => {
                 assert_eq!(dtype.into_model().unwrap(), Dtype::Float64);
             }
-            (1, WireQueryAnswer::TypedLiteral(WireResult::Rejected(error))) => {
+            (1, WireQueryAnswer::CastLiteral(WireResult::Rejected(error))) => {
                 assert_eq!(error.into_model().reason(), "strict cast refused");
             }
             (2, WireQueryAnswer::CheckPattern(WireResult::Engine(error))) => {

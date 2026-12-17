@@ -2476,7 +2476,7 @@ mod streams {
     }
 
     #[test]
-    fn native_plan_streams_a_large_typed_literal_lookup_in_both_directions() {
+    fn native_plan_streams_a_large_cast_literal_lookup_in_both_directions() {
         use crate::{InProcessEngine, PolarsSession};
         use dageist_engine_contract::wire::{
             TransferRole, WireCall, WireContinuation, WireDecision, WireDocumentDtype,
@@ -2489,7 +2489,7 @@ mod streams {
             StepDecision, StepId, Value, WalkTurn,
         };
 
-        const TEST: &str = "engine_worker::tests::streams::native_plan_streams_a_large_typed_literal_lookup_in_both_directions";
+        const TEST: &str = "engine_worker::tests::streams::native_plan_streams_a_large_cast_literal_lookup_in_both_directions";
         const PLAN: u64 = 2;
         const ASK_CHILD: u64 = 3;
         const SUFFIX: &str = "é:checked-end";
@@ -2539,8 +2539,8 @@ mod streams {
                 let answer = turn
                     .questions
                     .engine
-                    .typed_literal(turn.questions.request, self.literal, self.dtype)
-                    .expect("native Polars accepts the authored typed literal");
+                    .cast_literal(turn.questions.request, self.literal, self.dtype)
+                    .expect("native Polars accepts the authored cast literal");
                 let LiteralValue::String(expected) = self.literal else {
                     unreachable!("this fixture has one String literal");
                 };
@@ -2570,7 +2570,7 @@ mod streams {
         let dtype = DocumentDtype::new(Dtype::String, TimeZonePolicy::Validate).unwrap();
 
         // Lambda contributes two UTF-8 bytes. The final accented and ASCII
-        // characters survive the same ordinary typed literal probe.
+        // characters survive the same ordinary cast literal probe.
         let mut string = "λ".repeat(FrameKind::Control.payload_limit() / 2);
         string.push_str(SUFFIX);
         let literal = LiteralValue::String(string);
@@ -2654,7 +2654,7 @@ mod streams {
             ControlBody::Request(WireRequest {
                 remaining_ms: 15_000,
                 parent_document: Some(parent),
-                operation: WireOperation::Ask(WireQuery::TypedLiteral {
+                operation: WireOperation::Ask(WireQuery::CastLiteral {
                     value: WireLiteralValue::from_model(&literal),
                     dtype: WireDocumentDtype::from_model(&dtype).unwrap(),
                 }),
@@ -2688,7 +2688,7 @@ mod streams {
         assert_eq!(answered.epoch(), live);
         assert_eq!(answered.request_id(), Some(child));
         let ControlBody::Transfer(metadata) = answered.into_body() else {
-            panic!("the complete typed literal must produce a multipart child reply");
+            panic!("the complete cast literal must produce a multipart child reply");
         };
         let role = TransferRole::ChildReply { parent };
         assert_eq!(metadata.role, role);
@@ -2703,8 +2703,8 @@ mod streams {
         let ControlBody::Reply(WireReply::Ask(answer)) = reply.into_body() else {
             panic!("expected the ordinary child's typed question answer");
         };
-        let WireQueryAnswer::TypedLiteral(WireResult::Value(value)) = answer else {
-            panic!("expected a successful typed literal");
+        let WireQueryAnswer::CastLiteral(WireResult::Value(value)) = answer else {
+            panic!("expected a successful cast literal");
         };
         let result = value.into_model().unwrap();
         let LiteralValue::String(expected) = literal else {

@@ -58,13 +58,13 @@ impl LocalPolarsQuestions for FixtureQuestions {
         Ok(Some(dtype))
     }
 
-    fn typed_literal(
+    fn cast_literal(
         &self,
         _: &RequestContext,
         value: &LiteralValue,
         dtype: &DocumentDtype,
     ) -> Result<Scalar, QueryError<LiteralError>> {
-        panic!("unexpected typed literal question: {value:?}, {dtype:?}")
+        panic!("unexpected cast literal question: {value:?}, {dtype:?}")
     }
 
     fn read_date(

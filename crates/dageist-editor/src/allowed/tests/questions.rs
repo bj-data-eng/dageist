@@ -60,13 +60,13 @@ impl LocalPolarsQuestions for FailingQuestion {
         fixture_engine().literal_dtype(context, value)
     }
 
-    fn typed_literal(
+    fn cast_literal(
         &self,
         context: &RequestContext,
         value: &LiteralValue,
         dtype: &DocumentDtype,
     ) -> Result<Scalar, QueryError<LiteralError>> {
-        fixture_engine().typed_literal(context, value, dtype)
+        fixture_engine().cast_literal(context, value, dtype)
     }
 
     fn read_date(

@@ -542,18 +542,18 @@ impl<'doc> DocumentGate<'doc> for CooperativePlanGate<'doc> {
                 Some(cooperative_plan_lookup_schema()),
                 "the already admitted child completes with its original typed value"
             ),
-            CooperativePlanFixture::HeldTypedQuestion => {
+            CooperativePlanFixture::HeldCastLiteral => {
                 let dtype = DocumentDtype::new(Dtype::String, TimeZonePolicy::Validate).unwrap();
                 let literal = LiteralValue::String(COOPERATIVE_CAST_LITERAL.to_owned());
                 let received =
                     turn.questions
                         .engine
-                        .typed_literal(turn.questions.request, &literal, &dtype);
+                        .cast_literal(turn.questions.request, &literal, &dtype);
                 let received = match received {
                     Ok(received) => received,
                     Err(QueryError::Engine(error)) => return Err(error),
                     Err(QueryError::Rejected(error)) => {
-                        panic!("the admitted typed question was rejected: {error}");
+                        panic!("the admitted cast literal question was rejected: {error}");
                     }
                 };
                 assert_eq!(received.dtype(), &Dtype::String);
@@ -667,8 +667,8 @@ fn a_stopped_plan_settles_while_its_lookup_is_held() {
 }
 
 #[test]
-fn a_stopped_plan_settles_while_its_typed_question_is_held() {
-    cooperative_plan_settles(CooperativePlanFixture::HeldTypedQuestion);
+fn a_stopped_plan_settles_while_its_cast_literal_is_held() {
+    cooperative_plan_settles(CooperativePlanFixture::HeldCastLiteral);
 }
 
 #[test]

@@ -17,7 +17,7 @@ use crate::request::{Demand, Response, call};
 
 pub(crate) enum Answer {
     LiteralDtype(Result<Option<Dtype>, QueryError<LiteralError>>),
-    TypedLiteral(Result<Scalar, QueryError<LiteralError>>),
+    CastLiteral(Result<Scalar, QueryError<LiteralError>>),
     ReadDate(Result<String, QueryError<DateReadError>>),
     CheckPattern(Result<(), QueryError<PatternError>>),
     CheckJsonPath(Result<(), QueryError<PatternError>>),
@@ -37,7 +37,7 @@ impl Answer {
     pub(crate) fn engine_error(&self) -> Option<&EngineError> {
         match self {
             Self::LiteralDtype(outcome) => engine_error(outcome),
-            Self::TypedLiteral(outcome) => engine_error(outcome),
+            Self::CastLiteral(outcome) => engine_error(outcome),
             Self::ReadDate(outcome) => engine_error(outcome),
             Self::CheckPattern(outcome) => engine_error(outcome),
             Self::CheckJsonPath(outcome) => engine_error(outcome),
@@ -56,9 +56,9 @@ impl Answer {
                 ),
                 Self::LiteralDtype,
             ),
-            WireQueryAnswer::TypedLiteral(outcome) => checked(
+            WireQueryAnswer::CastLiteral(outcome) => checked(
                 outcome.into_query(WireScalar::into_model, |error| Ok(error.into_model())),
-                Self::TypedLiteral,
+                Self::CastLiteral,
             ),
             WireQueryAnswer::ReadDate(outcome) => checked(
                 outcome.into_query(Ok, |error| Ok(error.into_model())),
@@ -153,19 +153,19 @@ macro_rules! use_polars_questions {
                 }
             }
 
-            fn typed_literal(
+            fn cast_literal(
                 &self,
                 context: &RequestContext,
                 value: &LiteralValue,
                 dtype: &DocumentDtype,
             ) -> Result<Scalar, QueryError<LiteralError>> {
                 match self.question(context, || {
-                    Ok(WireQuery::TypedLiteral {
+                    Ok(WireQuery::CastLiteral {
                         value: WireLiteralValue::from_model(value),
                         dtype: WireDocumentDtype::from_model(dtype)?,
                     })
                 })? {
-                    Answer::TypedLiteral(outcome) => outcome,
+                    Answer::CastLiteral(outcome) => outcome,
                     _ => Err(wrong_answer()),
                 }
             }

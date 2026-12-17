@@ -69,7 +69,7 @@ pub(super) fn polars_lit(arguments: &Arguments) -> Result<Expr, BuildError> {
     let Some(dtype) = dtype else {
         return untyped_literal("value", value);
     };
-    Ok(lit(typed_literal(value, dtype)?))
+    Ok(lit(cast_literal(value, dtype)?))
 }
 
 /// The value of a list's element as Polars reads a Python one: an integer, a float, a string, a
@@ -195,7 +195,7 @@ pub(crate) fn typed_list(
 /// of the value to the dtype, strictly, and makes a scalar of it. It is the one location where a
 /// document's literal becomes a Polars value with an explicit dtype, which the walk asks as the
 /// step engine does.
-pub(crate) fn typed_literal(value: &Argument, dtype: &DataType) -> Result<Scalar, BuildError> {
+pub(crate) fn cast_literal(value: &Argument, dtype: &DataType) -> Result<Scalar, BuildError> {
     let name = "literal".into();
     let series = match value {
         Argument::Integer(value) => Series::new(name, [*value]),

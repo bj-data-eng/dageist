@@ -165,7 +165,7 @@ impl LocalPolarsQuestions for TestEngine {
     }
 
     delegate! {
-        fn typed_literal(request: &RequestContext, value: &LiteralValue, dtype: &DocumentDtype)
+        fn cast_literal(request: &RequestContext, value: &LiteralValue, dtype: &DocumentDtype)
             -> Result<Scalar, QueryError<LiteralError>>;
         fn read_date(request: &RequestContext, text: &str) -> Result<String, QueryError<DateReadError>>;
         fn check_pattern(request: &RequestContext, text: &str) -> Result<(), QueryError<PatternError>>;

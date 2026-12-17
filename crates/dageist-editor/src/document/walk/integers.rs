@@ -65,7 +65,7 @@ pub(super) enum Typed {
 }
 
 /// The literal that `call` makes, if it is `lit`. Given a dtype it is what the step engine makes,
-/// which is `typed_literal`: the value cast strictly to the dtype, so a float given a dtype of
+/// which is `cast_literal`: the value cast strictly to the dtype, so a float given a dtype of
 /// integers is an integer, and a string given a number's dtype is that number.
 fn literal_of(call: &Call, questions: QuestionContext<'_>) -> Result<Option<Typed>, EngineError> {
     if call.entry_id() != "polars.lit" {

@@ -578,7 +578,7 @@ fn a_multipart_named_lookup_returns_to_the_original_plan_gate() {
     wait_for_worker_exit(&fixture, epoch);
 }
 
-struct MultipartTypedLiteralGate<'a> {
+struct MultipartCastLiteralGate<'a> {
     caller: thread::ThreadId,
     request: &'a RequestContext,
     step: &'a StepId,
@@ -587,7 +587,7 @@ struct MultipartTypedLiteralGate<'a> {
     queried: Rc<Cell<bool>>,
 }
 
-impl<'doc> DocumentGate<'doc> for MultipartTypedLiteralGate<'doc> {
+impl<'doc> DocumentGate<'doc> for MultipartCastLiteralGate<'doc> {
     fn decide(&mut self, turn: WalkTurn<'_>) -> Result<StepDecision<'doc>, EngineError> {
         assert_eq!(thread::current().id(), self.caller);
         assert!(std::ptr::eq(turn.questions.request, self.request));
@@ -597,7 +597,7 @@ impl<'doc> DocumentGate<'doc> for MultipartTypedLiteralGate<'doc> {
             .input_facts
             .table_schema("lookup")?
             .expect("the named lookup is available");
-        assert_eq!(lookup, typed_lookup_schema());
+        assert_eq!(lookup, cast_literal_lookup_schema());
         let dtype = DocumentDtype::new(
             lookup
                 .get("category")
@@ -610,11 +610,11 @@ impl<'doc> DocumentGate<'doc> for MultipartTypedLiteralGate<'doc> {
         let result = turn
             .questions
             .engine
-            .typed_literal(turn.questions.request, self.literal, &dtype)
+            .cast_literal(turn.questions.request, self.literal, &dtype)
             .map_err(|error| match error {
                 QueryError::Engine(error) => error,
                 QueryError::Rejected(error) => {
-                    EngineError::request("typed literal fixture", error.to_string())
+                    EngineError::request("cast literal fixture", error.to_string())
                 }
             })?;
         assert_eq!(result.dtype(), &Dtype::String);
@@ -639,17 +639,17 @@ impl<'doc> DocumentGate<'doc> for MultipartTypedLiteralGate<'doc> {
 }
 
 #[test]
-fn a_hosted_typed_literal_round_trips_its_oversized_value() {
-    check_multipart_typed_child(MultipartTypedChildFixture::Report);
+fn a_hosted_cast_literal_round_trips_its_oversized_value() {
+    check_multipart_cast_literal(MultipartCastLiteralFixture::Report);
 }
 
 #[test]
 fn an_expiry_must_match_the_active_multipart_child() {
-    check_multipart_typed_child(MultipartTypedChildFixture::Deadline);
-    check_multipart_typed_child(MultipartTypedChildFixture::WrongStream);
+    check_multipart_cast_literal(MultipartCastLiteralFixture::Deadline);
+    check_multipart_cast_literal(MultipartCastLiteralFixture::WrongStream);
 }
 
-fn check_multipart_typed_child(case: MultipartTypedChildFixture) {
+fn check_multipart_cast_literal(case: MultipartCastLiteralFixture) {
     let fixture = Fixture::new();
     let client = fixture.client(case.scenario(), TimeZonePolicy::Validate);
     let hello = ready(&client);
@@ -665,7 +665,7 @@ fn check_multipart_typed_child(case: MultipartTypedChildFixture) {
         vec![NamedArgument::new("n", Value::Integer(2))],
     );
     let request = context(MARKER_BUDGET * 2);
-    let literal = oversized_typed_literal();
+    let literal = oversized_cast_literal();
     let queried = Rc::new(Cell::new(false));
 
     let result = client.execute_document(
@@ -676,7 +676,7 @@ fn check_multipart_typed_child(case: MultipartTypedChildFixture) {
             stop: &|| false,
         },
         &steps,
-        &mut MultipartTypedLiteralGate {
+        &mut MultipartCastLiteralGate {
             caller: thread::current().id(),
             request: &request,
             step: &steps[0],
@@ -687,13 +687,13 @@ fn check_multipart_typed_child(case: MultipartTypedChildFixture) {
     );
     assert!(
         queried.get(),
-        "the real gate reaches its typed literal after the named Schema"
+        "the real gate reaches its cast literal after the named Schema"
     );
-    if case != MultipartTypedChildFixture::Report {
+    if case != MultipartCastLiteralFixture::Report {
         let error = question_failure(result);
         assert!(epoch_marker(&fixture.0, "multipart-child-body-started", epoch).exists());
         assert!(Instant::now() < request.deadline());
-        if case == MultipartTypedChildFixture::Deadline {
+        if case == MultipartCastLiteralFixture::Deadline {
             assert!(error.is_deadline_exceeded());
         } else {
             let failure = worker_failure(&error);

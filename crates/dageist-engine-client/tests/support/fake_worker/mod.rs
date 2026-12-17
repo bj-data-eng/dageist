@@ -153,14 +153,14 @@ pub(crate) fn worker(scenario: &str, root: &Path) {
         return;
     }
     if let Some(case) = [
-        MultipartTypedChildFixture::Report,
-        MultipartTypedChildFixture::Deadline,
-        MultipartTypedChildFixture::WrongStream,
+        MultipartCastLiteralFixture::Report,
+        MultipartCastLiteralFixture::Deadline,
+        MultipartCastLiteralFixture::WrongStream,
     ]
     .into_iter()
     .find(|case| case.scenario() == scenario)
     {
-        serve_multipart_typed_literal_fixture(&mut input, &mut output, root, epoch, case);
+        serve_multipart_cast_literal_fixture(&mut input, &mut output, root, epoch, case);
         return;
     }
     if scenario == "frame-document-multipart-lookup" {
@@ -479,7 +479,7 @@ impl PlanFixture {
 impl CooperativePlanFixture {
     const ALL: [Self; 4] = [
         Self::HeldLookup,
-        Self::HeldTypedQuestion,
+        Self::HeldCastLiteral,
         Self::LateDecision,
         Self::Engine,
     ];

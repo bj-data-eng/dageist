@@ -15,7 +15,7 @@ use dageist_engine_contract::{
     LiteralValue, OperationResult, RequestContext, Scalar, Schema, TimeZonePolicy,
 };
 
-use crate::questions::{DurationReply, FixtureQuestions, RangeReply, TypedLiteralReply};
+use crate::questions::{CastLiteralReply, DurationReply, FixtureQuestions, RangeReply};
 
 /// The engine that answers the editor's questions from a script.
 pub struct FixtureEngine {
@@ -40,9 +40,9 @@ impl FixtureEngine {
         engine
     }
 
-    pub fn with_typed_literal(reply: TypedLiteralReply) -> Self {
+    pub fn with_cast_literal(reply: CastLiteralReply) -> Self {
         let mut engine = Self::new();
-        engine.questions.typed_literal = Some(reply);
+        engine.questions.cast_literal = Some(reply);
         engine
     }
 
@@ -120,13 +120,13 @@ impl LocalPolarsQuestions for FixtureEngine {
         self.questions.literal_dtype(context, value)
     }
 
-    fn typed_literal(
+    fn cast_literal(
         &self,
         context: &RequestContext,
         value: &LiteralValue,
         dtype: &DocumentDtype,
     ) -> Result<Scalar, QueryError<LiteralError>> {
-        self.questions.typed_literal(context, value, dtype)
+        self.questions.cast_literal(context, value, dtype)
     }
 
     fn read_date(

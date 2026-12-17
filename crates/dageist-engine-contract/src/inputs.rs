@@ -375,7 +375,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn bindings_keep_name_order_origin_and_typed_literal_facts() {
+    fn bindings_keep_name_order_origin_and_literal_facts() {
         let owner = HandleOwner::new();
         let mut inputs = Inputs::new();
         let frame = Frame::with_payload(&owner, ());

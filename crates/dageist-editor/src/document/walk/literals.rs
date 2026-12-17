@@ -60,7 +60,7 @@ pub(super) fn cast_literal(
     };
     match questions
         .engine
-        .typed_literal(questions.request, &value, dtype)
+        .cast_literal(questions.request, &value, dtype)
     {
         Ok(scalar) => Ok(Some(scalar)),
         Err(QueryError::Rejected(_)) => Ok(None),

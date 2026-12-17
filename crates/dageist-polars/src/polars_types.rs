@@ -451,7 +451,7 @@ mod tests {
 
     #[test]
     fn scalar_ingress_keeps_the_actual_dtype_returned_by_the_literal_cast() {
-        use crate::catalog::{Argument, typed_literal};
+        use crate::catalog::{Argument, cast_literal};
 
         for (argument, native, dtype, value) in [
             (
@@ -473,7 +473,7 @@ mod tests {
                 ScalarValue::Float32(0x8000_0000),
             ),
         ] {
-            let cast = typed_literal(&argument, &native).expect("the Polars cast");
+            let cast = cast_literal(&argument, &native).expect("the Polars cast");
             let scalar = from_polars_scalar(&cast).expect("a literal scalar");
             assert_eq!(scalar.into_parts(), (dtype, value));
         }

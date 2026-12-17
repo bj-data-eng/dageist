@@ -222,27 +222,27 @@ impl MultipartDecideFixture {
     }
 }
 
-pub(crate) fn oversized_typed_literal() -> LiteralValue {
+pub(crate) fn oversized_cast_literal() -> LiteralValue {
     const UNIT: &str = "χαίρε — 列 — café — ";
     let repeats =
         (FrameKind::Control.payload_limit() + WireChunk::data_limit() / 2) / UNIT.len() + 1;
     let mut string = UNIT.repeat(repeats);
-    string.push_str("last typed literal bytes: λ芬\n\"end\"");
+    string.push_str("last cast literal bytes: λ芬\n\"end\"");
     LiteralValue::String(string)
 }
 
-pub(crate) fn typed_lookup_schema() -> Schema {
+pub(crate) fn cast_literal_lookup_schema() -> Schema {
     Schema::try_from_fields(vec![Field::new("category", Dtype::String)]).unwrap()
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum MultipartTypedChildFixture {
+pub(crate) enum MultipartCastLiteralFixture {
     Report,
     Deadline,
     WrongStream,
 }
 
-impl MultipartTypedChildFixture {
+impl MultipartCastLiteralFixture {
     pub(crate) fn scenario(self) -> &'static str {
         match self {
             Self::Report => "frame-document-multipart-literal",
@@ -274,27 +274,27 @@ pub(crate) fn wait_for_path_until(path: &Path, deadline: Instant) {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum CooperativePlanFixture {
     HeldLookup,
-    HeldTypedQuestion,
+    HeldCastLiteral,
     LateDecision,
     Engine,
 }
 
 impl CooperativePlanFixture {
     pub(crate) fn holds_a_child(self) -> bool {
-        matches!(self, Self::HeldLookup | Self::HeldTypedQuestion)
+        matches!(self, Self::HeldLookup | Self::HeldCastLiteral)
     }
 
     pub(crate) fn name(self) -> &'static str {
         match self {
             Self::HeldLookup => "frame-document-plan-stop-held-lookup",
-            Self::HeldTypedQuestion => "frame-document-plan-stop-held-typed-question",
+            Self::HeldCastLiteral => "frame-document-plan-stop-held-cast-literal",
             Self::LateDecision => "frame-document-plan-stop-late-decision",
             Self::Engine => "frame-document-plan-stop-engine",
         }
     }
 }
 
-pub(crate) const COOPERATIVE_CAST_LITERAL: &str = "held typed literal é";
+pub(crate) const COOPERATIVE_CAST_LITERAL: &str = "held cast literal é";
 
 pub(crate) fn cooperative_plan_gate_error() -> EngineError {
     EngineError::request("fixture Plan editor", "ordinary gate error")

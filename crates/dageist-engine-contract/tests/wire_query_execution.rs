@@ -55,13 +55,13 @@ impl LocalPolarsQuestions for Questions<'_> {
         Ok(Some(Dtype::Int32))
     }
 
-    fn typed_literal(
+    fn cast_literal(
         &self,
         context: &RequestContext,
         value: &LiteralValue,
         dtype: &DocumentDtype,
     ) -> Result<Scalar, QueryError<LiteralError>> {
-        self.record(context, "typed literal");
+        self.record(context, "cast literal");
         let payload = match dtype.as_dtype() {
             Dtype::Float32 => {
                 assert_eq!(value, &LiteralValue::float(-0.0).unwrap());
@@ -162,7 +162,7 @@ fn queries() -> [WireQuery; 8] {
         WireQuery::LiteralDtype {
             value: WireLiteralValue::from_model(&LiteralValue::Integer(7)),
         },
-        WireQuery::TypedLiteral {
+        WireQuery::CastLiteral {
             value: WireLiteralValue::from_model(&LiteralValue::float(-0.0).unwrap()),
             dtype: WireDocumentDtype::from_model(
                 &DocumentDtype::new(Dtype::Float32, TimeZonePolicy::Validate).unwrap(),
@@ -202,7 +202,7 @@ fn each_wire_query_checks_its_input_and_uses_the_supplied_context() {
     });
     let [
         WireQueryAnswer::LiteralDtype(WireResult::Value(Some(dtype))),
-        WireQueryAnswer::TypedLiteral(WireResult::Value(scalar)),
+        WireQueryAnswer::CastLiteral(WireResult::Value(scalar)),
         WireQueryAnswer::ReadDate(WireResult::Value(date)),
         WireQueryAnswer::CheckPattern(rejection),
         WireQueryAnswer::CheckJsonPath(path_rejection),
@@ -238,7 +238,7 @@ fn each_wire_query_checks_its_input_and_uses_the_supplied_context() {
         questions.called.into_inner().unwrap(),
         [
             "literal dtype",
-            "typed literal",
+            "cast literal",
             "read date",
             "check pattern",
             "check json path",
@@ -250,14 +250,14 @@ fn each_wire_query_checks_its_input_and_uses_the_supplied_context() {
 }
 
 #[test]
-fn typed_literals_use_the_explicit_timezone_policy_before_dispatch() {
+fn cast_literals_use_the_explicit_timezone_policy_before_dispatch() {
     fn unchecked_query() -> WireQuery {
         let dtype = serde_json::from_value(serde_json::json!({
             "spelling": "Datetime(time_unit='us', time_zone='Unknown/Place')",
             "unchecked_time_zone": true,
         }))
         .unwrap();
-        WireQuery::TypedLiteral {
+        WireQuery::CastLiteral {
             value: WireLiteralValue::from_model(&LiteralValue::Null),
             dtype,
         }
@@ -273,11 +273,11 @@ fn typed_literals_use_the_explicit_timezone_policy_before_dispatch() {
     let answer = unchecked_query()
         .execute(&questions, &context, TimeZonePolicy::Bypass)
         .unwrap();
-    let WireQueryAnswer::TypedLiteral(WireResult::Value(scalar)) = answer else {
+    let WireQueryAnswer::CastLiteral(WireResult::Value(scalar)) = answer else {
         panic!("a checked cast answer");
     };
     assert!(scalar.into_model().unwrap().is_null());
-    assert_eq!(questions.called.into_inner().unwrap(), ["typed literal"]);
+    assert_eq!(questions.called.into_inner().unwrap(), ["cast literal"]);
 }
 
 #[test]

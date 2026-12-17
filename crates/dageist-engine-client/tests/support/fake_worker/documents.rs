@@ -136,9 +136,9 @@ pub(crate) fn serve_cooperative_plan_fixture(
                 WireSchema::from_model(&cooperative_plan_lookup_schema()).unwrap(),
             ))
         } else {
-            let WireOperation::Ask(WireQuery::TypedLiteral { value, dtype }) = child.operation
+            let WireOperation::Ask(WireQuery::CastLiteral { value, dtype }) = child.operation
             else {
-                panic!("the held typed question opens as a named Ask child");
+                panic!("the held cast literal question opens as a named Ask child");
             };
             assert_eq!(
                 value.clone().into_model().unwrap(),
@@ -153,7 +153,7 @@ pub(crate) fn serve_cooperative_plan_fixture(
                 ScalarValue::String(COOPERATIVE_CAST_LITERAL.to_owned()),
             )
             .unwrap();
-            WireReply::Ask(WireQueryAnswer::TypedLiteral(WireResult::Value(
+            WireReply::Ask(WireQueryAnswer::CastLiteral(WireResult::Value(
                 WireScalar::from_model(&value).unwrap(),
             )))
         };
@@ -203,7 +203,7 @@ pub(crate) fn serve_cooperative_plan_fixture(
         }
         (
             CooperativePlanFixture::HeldLookup
-            | CooperativePlanFixture::HeldTypedQuestion
+            | CooperativePlanFixture::HeldCastLiteral
             | CooperativePlanFixture::LateDecision,
             ControlBody::Stop {
                 call: StoppableCall::Plan,
@@ -1409,12 +1409,12 @@ pub(crate) fn serve_multipart_lookup_fixture(
     assert!(read_control(input).is_none());
 }
 
-pub(crate) fn serve_multipart_typed_literal_fixture(
+pub(crate) fn serve_multipart_cast_literal_fixture(
     input: &mut impl Read,
     output: &mut impl Write,
     root: &Path,
     epoch: Epoch,
-    case: MultipartTypedChildFixture,
+    case: MultipartCastLiteralFixture,
 ) {
     let source = WireHandle::new(epoch, NonZeroU64::MIN, HandleKind::Frame);
     let lookup = WireHandle::new(epoch, NonZeroU64::new(2).unwrap(), HandleKind::Frame);
@@ -1485,7 +1485,7 @@ pub(crate) fn serve_multipart_typed_literal_fixture(
         epoch,
         RequestId::new(4),
         ControlBody::Reply(WireReply::Schema(WireResult::Value(
-            WireSchema::from_model(&typed_lookup_schema()).unwrap(),
+            WireSchema::from_model(&cast_literal_lookup_schema()).unwrap(),
         ))),
     );
 
@@ -1496,7 +1496,7 @@ pub(crate) fn serve_multipart_typed_literal_fixture(
     };
     assert_eq!((opened.epoch(), opened.request_id()), (epoch, Some(child)));
     let ControlBody::Transfer(metadata) = opened.into_body() else {
-        panic!("expected the multipart TypedLiteral child declaration");
+        panic!("expected the multipart CastLiteral child declaration");
     };
     assert_eq!(metadata.role, TransferRole::ChildRequest { parent: turn });
     let budget = metadata
@@ -1505,14 +1505,14 @@ pub(crate) fn serve_multipart_typed_literal_fixture(
     assert!(budget > 0 && budget <= metadata_lookup.remaining_ms);
     assert!(metadata.length > u64::try_from(FrameKind::Control.payload_limit()).unwrap());
     assert_eq!(metadata.stream, StreamId::new(child.get()).unwrap());
-    if case != MultipartTypedChildFixture::Report {
+    if case != MultipartCastLiteralFixture::Report {
         let _ = observe_started_request_chunk(input, metadata);
         fs::write(
             epoch_marker(root, "multipart-child-body-started", epoch),
             [],
         )
         .unwrap();
-        let stream = if case == MultipartTypedChildFixture::Deadline {
+        let stream = if case == MultipartCastLiteralFixture::Deadline {
             metadata.stream
         } else {
             StreamId::new(4).unwrap()
@@ -1553,8 +1553,8 @@ pub(crate) fn serve_multipart_typed_literal_fixture(
     };
     assert_eq!(request.parent_document, Some(turn));
     assert_eq!(request.remaining_ms, budget);
-    let WireOperation::Ask(WireQuery::TypedLiteral { value, dtype }) = request.operation else {
-        panic!("expected the hosted typed literal question");
+    let WireOperation::Ask(WireQuery::CastLiteral { value, dtype }) = request.operation else {
+        panic!("expected the hosted cast literal question");
     };
     assert_eq!(
         dtype.into_model(TimeZonePolicy::Validate).unwrap(),
@@ -1563,7 +1563,7 @@ pub(crate) fn serve_multipart_typed_literal_fixture(
     let LiteralValue::String(received) = value.into_model().unwrap() else {
         panic!("expected the full authored UTF-8 string");
     };
-    let LiteralValue::String(expected) = oversized_typed_literal() else {
+    let LiteralValue::String(expected) = oversized_cast_literal() else {
         unreachable!("fixture string")
     };
     assert!(
@@ -1575,7 +1575,7 @@ pub(crate) fn serve_multipart_typed_literal_fixture(
     let reply = WireControl::new(
         epoch,
         Some(child),
-        ControlBody::Reply(WireReply::Ask(WireQueryAnswer::TypedLiteral(
+        ControlBody::Reply(WireReply::Ask(WireQueryAnswer::CastLiteral(
             WireResult::Value(WireScalar::from_model(&answer).unwrap()),
         ))),
     )

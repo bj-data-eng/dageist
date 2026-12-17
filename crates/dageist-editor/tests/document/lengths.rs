@@ -42,7 +42,7 @@ fn columns() -> Schema {
 
 /// What the engine says of a numeric literal as a dtype of integers or of floats: the number
 /// as the dtype holds it, or a null.
-fn typed_literal(value: &LiteralValue, dtype: &DocumentDtype) -> Result<Scalar, LiteralError> {
+fn cast_literal(value: &LiteralValue, dtype: &DocumentDtype) -> Result<Scalar, LiteralError> {
     let held = match (value, dtype.as_dtype()) {
         (LiteralValue::Null, _) => ScalarValue::Null,
         (LiteralValue::Integer(number), Dtype::Int8 | Dtype::Int64) => {
@@ -58,7 +58,7 @@ fn typed_literal(value: &LiteralValue, dtype: &DocumentDtype) -> Result<Scalar, 
             ScalarValue::Float32((number.get() as f32).to_bits())
         }
         (LiteralValue::Float(number), Dtype::Float64) => ScalarValue::Float64(number.to_bits()),
-        other => panic!("unexpected typed literal: {other:?}"),
+        other => panic!("unexpected cast literal: {other:?}"),
     };
     Ok(Scalar::new(dtype.as_dtype().clone(), held).expect("a checked value"))
 }
@@ -66,7 +66,7 @@ fn typed_literal(value: &LiteralValue, dtype: &DocumentDtype) -> Result<Scalar, 
 /// The walk of `select(items)` over the columns.
 fn selecting(items: Vec<Value>) -> Walk {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
-    let engine = FixtureEngine::with_typed_literal(typed_literal);
+    let engine = FixtureEngine::with_cast_literal(cast_literal);
     let context = engine.context(&request);
     let written = document(vec![step(
         "s",
