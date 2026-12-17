@@ -275,7 +275,7 @@ struct ParameterView {
     /// What the parameter holds when it is not given, as a setting, or `None`
     /// where it must be given, Polars decides or the default is not a value.
     default_setting: Option<SettingView>,
-    /// Where the expression the parameter holds stands, when a named position
+    /// The context of the expression the parameter holds, when a named position
     /// holds it. The tables of allowed combinations are asked at that position.
     context_position: Option<ContextPositionView>,
     /// Whether the editor offers the parameter: it lists it among a method's options. One that is

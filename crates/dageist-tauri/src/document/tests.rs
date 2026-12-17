@@ -383,7 +383,7 @@ fn a_literal_that_begins_an_expression_with_methods_is_retyped_with_its_methods_
             "insertionPoint": null
         }),
     );
-    // The number is typed again where it stands: the first call is another literal and the method
+    // The integer literal is entered again at its location: the first call is another literal and the method
     // stays.
     make(
         2,
@@ -909,7 +909,7 @@ fn a_dtype_in_a_zone_outside_the_database_is_read_under_the_policy_the_engine_wa
     }
 }
 
-/// A sort by `document_id` then `timestamp`, descending the first only, and a rename of two fields.
+/// A sort by `document_id` then `timestamp`, descending the first only, and a rename of two columns.
 fn ordered_text() -> String {
     json!({ "version": 1, "steps": [
         { "id": "sort", "call": { "entry": "LazyFrame.sort", "arguments": {
@@ -1337,7 +1337,7 @@ fn a_host_starts_at_a_revision_that_no_other_lifetime_of_it_does() {
     let start = |now| {
         let folder = crate::graph::tests::folder();
         let host = crate::graph::tests::kept_corpus(&folder, super::first_revision(now));
-        let revision = state(&host)["revision"].as_u64().expect("a whole number");
+        let revision = state(&host)["revision"].as_u64().expect("an integer");
         host.close().expect("close the host's workspace");
         std::fs::remove_dir_all(folder).expect("remove the host's fixture");
         revision
@@ -1347,6 +1347,6 @@ fn a_host_starts_at_a_revision_that_no_other_lifetime_of_it_does() {
     let second = start(now + Duration::from_millis(5));
     assert!(first > 1);
     assert_eq!(second, first + 5);
-    // A number the view can hold exactly.
+    // An integer the view can hold exactly.
     assert!(second < 1 << 53);
 }

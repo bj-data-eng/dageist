@@ -389,7 +389,7 @@ fn a_literal_is_a_number_string_boolean_or_list_and_the_host_parses_each_of_them
         .map(|value| {
             (
                 value["literal"].as_str().expect("a literal"),
-                value["readable"].as_bool().expect("a flag"),
+                value["readable"].as_bool().expect("a Boolean"),
             )
         })
         .collect();

@@ -99,11 +99,11 @@ fn verdict_of(json: &Json) -> Verdict {
 
 /// The location a report names, in the engine's terms.
 fn location_of(json: &Json) -> Location {
-    let index = usize::try_from(json["stepIndex"].as_u64().expect("a step")).expect("a number");
+    let index = usize::try_from(json["stepIndex"].as_u64().expect("a step")).expect("an index");
     let mut location = Location::of_step(index, None);
     for segment in json["path"].as_array().expect("a way") {
         let at =
-            || usize::try_from(segment["index"].as_u64().expect("an index")).expect("a number");
+            || usize::try_from(segment["index"].as_u64().expect("an index")).expect("an index");
         location = location.then(match segment["kind"].as_str().expect("a kind") {
             "parameter" => Segment::Parameter(word(&segment["name"])),
             "item" => Segment::Item(at()),

@@ -4,7 +4,7 @@
 //! The case of a method refused in the middle of an expression is the expression before it and the
 //! dtype that method follows; of an expression that may not end where it does, the whole
 //! expression and its dtype; of a refused function that an expression begins with, which
-//! nothing precedes, that function as written, without a dtype. The dtype is the one the step was
+//! nothing precedes, that function as written, with no dtype. The dtype is the one the step was
 //! built with, and for a step that was not built, the class the walk reports there.
 //!
 //! The case of a column name in a list of column names given as an argument of the step's own
@@ -141,7 +141,7 @@ pub(crate) fn case_of(
     at_end: bool,
 ) -> Option<CaseView> {
     let (held, inside, parameter) = follow(document, location)?;
-    // A column the walk refused the step for, where the place holds no name of it: the column a
+    // A column the walk refused the step for, where the location holds no name of it: the column a
     // Cast columns step casts, which one dtype for every column and a pair of several columns
     // do not tell by where they stand.
     if let Some(applied) = step

@@ -14,8 +14,8 @@
 //! engine makes.
 //!
 //! The document the view receives is not its JSON text: it is a tree of the calls the
-//! document holds, with the words the engine shows each number as, so that the view
-//! formats no value and never reads a number it cannot hold.
+//! document holds, with the words the engine shows each integer and float as, so that the view
+//! formats no value and never reads an integer or a float it cannot hold.
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -75,7 +75,7 @@ pub struct PairView {
     value: ArgumentView,
 }
 
-/// What an argument is. A number is not sent as a number: the view draws the words the
+/// What an argument is. An integer or a float is not sent as a JSON number: the view draws the words the
 /// engine shows it as, and never needs to read it.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
@@ -261,7 +261,7 @@ impl LiteralRequest {
     }
 }
 
-/// An expression of one word, which an edit puts where an expression stands.
+/// An expression of one word, which an edit puts at a location.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) enum ExpressionRequest {
@@ -524,7 +524,7 @@ pub(crate) enum EditRequest {
 }
 
 fn bad_location(error: impl std::fmt::Display) -> ErrorView {
-    ErrorView::of(ErrorKind::UnknownName, format!("a place: {error}"))
+    ErrorView::of(ErrorKind::UnknownName, format!("a location: {error}"))
 }
 
 /// The result of an edit: the edited document, or why the engine refused it. A request the host

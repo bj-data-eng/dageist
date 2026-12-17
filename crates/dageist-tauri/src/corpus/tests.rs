@@ -41,7 +41,7 @@ fn documents() -> Vec<&'static Reported> {
 }
 
 /// Every call of every expression in the corpus.
-/// The numbers an argument writes, one written as a string included.
+/// The integers and floats an argument writes, one written as a string included.
 fn numbers_written(value: &Value) -> Vec<f64> {
     match value {
         Value::Integer(number) => vec![*number as f64],
@@ -190,7 +190,7 @@ fn calls_of(document: &Document) -> Vec<&Call> {
 /// list of many values is refused by the rule that the values a call meets meet in count, and the
 /// argument that `is_in` is allowed is a collection imploded, which the corpus does not give; the
 /// other array of `arr.dot` and the indices of `list.gather` are in the same case, a column of many
-/// values or a number that Polars refuses as no array and no list. A field read after a count of
+/// values or an integer that Polars refuses as no `Array` and no `List`. A field read after a count of
 /// structs is the other: the values that differ are counted by `value_counts`, whose fields are the
 /// column's own name and the count, so the one name the corpus gives a field is no field of it.
 /// Renaming the fields is the third: a method added to an expression is given no names, and a
@@ -266,7 +266,7 @@ fn every_function_that_begins_an_expression_and_every_call_of_a_condition_is_hel
                     held().iter().any(|fact| fact.entry == id
                         && fact.follows == Follows::Root
                         && fact.verdict == Verdict::Allowed),
-                    "{id} is not held as a start where the engine allows it"
+                    "{id} is not held as a root where the engine allows it"
                 );
             }
             Applies::Condition => {
@@ -291,7 +291,7 @@ fn every_context_the_tables_cover_holds_an_expression() {
     for context in Context::all() {
         assert!(
             held_in.contains(context.name().as_str()),
-            "no chain stands in {context}"
+            "no expression is in {context}"
         );
     }
 }
@@ -388,7 +388,7 @@ fn every_way_an_expression_begins_that_the_census_lists_is_held() {
         };
         assert!(
             found.contains(&word),
-            "no document starts a chain as {word}"
+            "no document begins an expression with {word}"
         );
     }
 }
@@ -480,42 +480,42 @@ fn the_corpus_holds_each_outcome_of_a_step_each_state_of_its_rows_and_each_cause
 }
 
 /// The rules that no document of the corpus is refused by, each with why. The offers give a call
-/// three rules where it stands and the walk the others the corpus meets, among them those of a
+/// three rules at its insertion point and the walk the others the corpus meets, among them those of a
 /// pattern, a duration, a time zone, a range, a join's keys, a window given a count of values, a
 /// replacement and two `Datetime`s of different time zones, for each of which a document is made by
 /// editing one that is allowed. These are the rest.
 const NOT_HELD: &[(&str, &str)] = &[
     (
         "column-place-is-in-the-table",
-        "no document the corpus plans reads an index the table it runs on lacks; one was not tried, and may be built; the grid of the indices of `nth` holds each cell of it to Polars",
+        "no document the corpus plans reads an index that the table it runs on lacks; one was not tried, and may be built; the grid of the indices of `nth` holds each cell of it to Polars",
     ),
     (
         "one-or-zero-fits-the-dtype",
-        "no document the corpus plans gives `ones` or `zeros` a dtype that Python has no one or zero of; one was not tried, and may be built; the grid of the dtypes of `ones` and `zeros` holds each cell of it to Python and Polars",
+        "no document the corpus plans gives `ones` or `zeros` a dtype that Python has neither one nor zero of; one was not tried, and may be built; the grid of the dtypes of `ones` and `zeros` holds each cell of it to Python and Polars",
     ),
     (
         "pivot-aggregate-reads-no-column",
-        "no document the corpus plans reads a column by its index or its name in a pivot's aggregate; one was not tried, and may be built; the grid of the starts in a pivot's aggregate holds each cell of it to Polars",
+        "no document the corpus plans reads a column by its index or its name in a pivot's aggregate; one was not tried, and may be built; the grid of the roots in a pivot's aggregate holds each cell of it to Polars",
     ),
     (
         "name-keep-needs-a-column",
-        "no document the corpus plans keeps the name of an expression that reads no column, a number or a text typed in, the count of the rows or a range; one was not tried, and may be built; the grid of the starts of a name holds each cell of it to Polars",
+        "no document the corpus plans keeps the name of an expression that reads no column, an integer literal or a string literal, the count of the rows or a range; one was not tried, and may be built; the grid of the roots of a name holds each cell of it to Polars",
     ),
     (
         "replacement-list-meets-the-patterns",
-        "no document the corpus plans gives `replace_many` two lists typed in of lengths that differ, for it edits the documents that are allowed and the lists it is offered are of one text; the grid of the methods that match many patterns holds each cell of it to Polars",
+        "no document the corpus plans gives `replace_many` two list literals of different lengths, for it edits the documents that are allowed and the lists it is offered are of one string; the grid of the methods that match many patterns holds each cell of it to Polars",
     ),
     (
         "replacement-lists-hold-no-null",
-        "no document the corpus plans gives `replace_many` a list typed in with a null among its texts, for it edits the documents that are allowed and the lists it is offered hold texts only; the grid of the methods that match many patterns holds each cell of it to Polars",
+        "no document the corpus plans gives `replace_many` a list literal with a null among its strings, for it edits the documents that are allowed and the lists it is offered hold strings only; the grid of the methods that match many patterns holds each cell of it to Polars",
     ),
     (
         "flat-number-is-no-list",
-        "no document the corpus plans gives a number typed without a dtype as the indices `list.gather` takes, as the other array of `arr.dot` or beside an array that `list.concat` joins, for it edits the documents that are allowed and offers these a column of lists or of arrays; the grids of the lists that meet another list hold each cell of it to Polars",
+        "no document the corpus plans gives a literal without an explicit dtype as the indices `list.gather` takes, as the other `Array` of `arr.dot` or beside an `Array` that `list.concat` joins, for it edits the documents that are allowed and offers these a `List` or `Array` column; the grids of the `List` columns that meet another `List` column hold each cell of it to Polars",
     ),
     (
         "angle-is-not-of-a-struct",
-        "no document the corpus plans takes the angle of a struct, for it edits the documents that are allowed and offers the angle only a number; the grid of the angle of a struct in `struct_angle.rs` holds each cell of it to Polars, which overflows its stack on a struct as the first argument and panics on one as the second",
+        "no document the corpus plans takes the angle of a `Struct`, for it edits the documents that are allowed and offers the angle only a float; the grid of the angle of a `Struct` in `struct_angle.rs` holds each cell of it to Polars, which overflows its stack on a `Struct` as the first argument and panics on one as the second",
     ),
     (
         "unpivot-values-share-a-dtype",
@@ -523,43 +523,43 @@ const NOT_HELD: &[(&str, &str)] = &[
     ),
     (
         "append-without-upcast-meets-one-dtype",
-        "no document the corpus plans appends a column to a column of another dtype with the flag to upcast off; the grids of the lengths hold each cell of it to Polars",
+        "no document the corpus plans appends a column to a column of another dtype with `upcast` off; the grids of the lengths hold each cell of it to Polars",
     ),
     (
         "array-cut-is-of-a-constant",
-        "no document the corpus plans cuts an array as an array by a column or a calculation, for it gives the flag as the cut that makes a list, as Polars panics on a null array cut as one; the grids of the cuts by a column or a calculation hold each cell of it to Polars",
+        "no document the corpus plans slices an `Array` with `as_array` by a column or an expression, for it gives `as_array` only with literals, as Polars panics on a null `Array` sliced so; the grids of the slices by a column or an expression hold each cell of it to Polars",
     ),
     (
         "array-cut-keeps-its-dtype",
-        "no document the corpus plans cuts an array of dates, times, moments, lengths of time or decimals as an array, for it gives the flag as the cut that makes a list; the grids of the cuts hold each cell of it to Polars",
+        "no document the corpus plans slices an `Array` of `Date`, `Time`, `Datetime`, `Duration` or `Decimal` with `as_array`, for it gives `as_array` only with literals; the grids of the slices hold each cell of it to Polars",
     ),
     (
         "bound-needs-a-dtype",
-        "no document the corpus plans asks a number typed without a dtype for its least or greatest value; the grids of the bounds and of the numbers typed without a dtype hold each cell of it to Polars",
+        "no document the corpus plans asks a literal without an explicit dtype for its minimum or maximum; the grids of the bounds and of the literals without an explicit dtype hold each cell of it to Polars",
     ),
     (
         "concat-arr-meets-one-dtype",
-        "no document the corpus plans gathers values of one class and of two units, precisions or open numbers into an array, for it edits the documents that are allowed and offers an array only the values of one dtype; the grid of the units, zones and precisions of the gathering functions holds each cell of it to Polars",
+        "no document the corpus plans gathers values of one class and of two time units, precisions or dynamic integers into an `Array`, for it edits the documents that are allowed and offers an `Array` only the values of one dtype; the grid of the units, zones and precisions of the gathering functions holds each cell of it to Polars",
     ),
     (
         "array-place-is-in-the-width",
-        "no document the corpus plans reads an index of each array beyond its width; the grid of the indices in the width holds each cell of it to Polars",
+        "no document the corpus plans reads an index of an `Array` column beyond its width; the grid of the indices in the width holds each cell of it to Polars",
     ),
     (
         "place-is-not-a-struct",
-        "no document the corpus plans reads an index of each list by a struct; the grid of struct indices in `lists.rs` holds each cell of it to Polars, which panics on one where the rows run, as its panic watch records",
+        "no document the corpus plans reads an index of a `List` column by a `Struct`; the grid of struct indices in `lists.rs` holds each cell of it to Polars, which panics on one where the rows run, as its panic watch records",
     ),
     (
         "ewm-key-matches-the-values",
-        "no document the corpus plans gives the key of an exponentially weighted method of a length of time as one value beside many values or many beside one; the grid of the keys holds each cell of it to Polars",
+        "no document the corpus plans gives the key of an exponentially weighted method of a `Duration` as one value beside many values or many beside one; the grid of the keys holds each cell of it to Polars",
     ),
     (
         "decimal-scale-is-in-range",
-        "no document the corpus plans reads text as a decimal of a scale below nothing or past the 38 digits; the grid of the settings holds each cell of it to Polars and to Python's own refusal",
+        "no document the corpus plans parses a string as a `Decimal` of a negative scale or of more than 38 digits; the grid of the settings holds each cell of it to Polars and to Python's own refusal",
     ),
     (
         "seed-is-unsigned",
-        "no document the corpus plans gives `hash`, `rank`, `rolling_rank`, `rolling_rank_by` or `shuffle` a seed below nothing; the grid of the seeds of the catalogue holds each cell of it to Python's own refusal",
+        "no document the corpus plans gives `hash`, `rank`, `rolling_rank`, `rolling_rank_by` or `shuffle` a negative seed; the grid of the seeds of the catalogue holds each cell of it to Python's own refusal",
     ),
     (
         "json-path-is-valid",
@@ -567,23 +567,23 @@ const NOT_HELD: &[(&str, &str)] = &[
     ),
     (
         "integer-base-fits-thirty-two-bits",
-        "no document the corpus plans reads text as a whole number in a base typed in below nothing or past 32 bits; the grid of the bases holds each cell of it to Polars",
+        "no document the corpus plans parses a string as an integer in a base that is negative or above 32 bits; the grid of the bases holds each cell of it to Polars",
     ),
     (
         "strptime-dtype-is-a-time",
-        "no document the corpus plans gives `strptime` a dtype that is no date, moment or time of day; the grid of the dtypes holds each cell of it to Python's own refusal",
+        "no document the corpus plans gives `strptime` a dtype that is none of `Date`, `Datetime` and `Time`; the grid of the dtypes holds each cell of it to Python's own refusal",
     ),
     (
         "time-format-is-readable",
-        "no document the corpus plans gives a method that reads text as a date or a moment a format of hours without minutes, seconds without hours or a 12-hour clock without its meridiem; the grid of the formats holds each cell of it to Polars",
+        "no document the corpus plans gives a method that parses a string as a `Date` or `Datetime` a format of hours without minutes, seconds without hours or a 12-hour time without its meridiem; the grid of the formats holds each cell of it to Polars",
     ),
     (
         "rolling-key-matches-the-values",
-        "no document the corpus plans gives the key of a rolling window of a length of time as one value beside many values or many beside one; the grid of the keys holds each cell of it to Polars",
+        "no document the corpus plans gives the key of a rolling window of a `Duration` as one value beside many values or many beside one; the grid of the keys holds each cell of it to Polars",
     ),
     (
         "rolling-min-samples-fits-the-window",
-        "no document the corpus plans asks a rolling window of more samples than it holds; the grid of the settings holds each cell of it to Polars",
+        "no document the corpus plans asks a rolling window of more `min_samples` than it holds; the grid of the settings holds each cell of it to Polars",
     ),
     (
         "literal-beside-values-in-a-group",
@@ -591,51 +591,51 @@ const NOT_HELD: &[(&str, &str)] = &[
     ),
     (
         "lookup-list-is-typed",
-        "no document the corpus plans looks a value made of literals up in a list gathered from numbers typed without a dtype; the grid of the lookup holds each cell of it to Polars",
+        "no document the corpus plans looks a value made of literals up in a list gathered from literals without an explicit dtype; the grid of the lookup holds each cell of it to Polars",
     ),
     (
         "open-number-is-not-reinterpreted",
-        "no document the corpus plans reinterprets a number typed without a dtype; the grid of the numbers typed without a dtype in `reinterpret.rs` holds each cell of it to Polars",
+        "no document the corpus plans reinterprets a literal without an explicit dtype; the grid of the literals without an explicit dtype in `reinterpret.rs` holds each cell of it to Polars",
     ),
     (
         "open-number-is-not-floor-divided-by-a-null",
-        "no document the corpus plans floor divides a number typed without a dtype by a null; the grid of the floor division by a null holds each cell of it to Polars",
+        "no document the corpus plans floor divides a literal without an explicit dtype by a null; the grid of the floor division by a null holds each cell of it to Polars",
     ),
     (
         "moment-is-not-shifted-in-an-open-number",
-        "no document the corpus plans shifts a date, a moment, a length of time or a time of day and fills it with a number typed without a dtype; the grid of the shift's fill holds each cell of it to Polars",
+        "no document the corpus plans shifts a `Date`, `Datetime`, `Duration` or `Time` and fills it with a literal without an explicit dtype; the grid of the shift's fill holds each cell of it to Polars",
     ),
     (
         "struct-is-no-bound-of-a-literal",
-        "no document the corpus plans clips a literal by a struct; the grid of the clip by a struct holds each cell of it to Polars",
+        "no document the corpus plans clips a literal by a `Struct`; the grid of the clip by a `Struct` holds each cell of it to Polars",
     ),
     (
         "struct-key-is-not-filled-with-a-number",
-        "no document the corpus plans keys a group by by a struct filled with a number; the grid of the filled keys holds each cell of it to Polars",
+        "no document the corpus plans keys a `group_by` by a `Struct` filled with an integer or a float; the grid of the filled keys holds each cell of it to Polars",
     ),
     (
         "one-column-is-needed",
-        "no document the corpus plans unnests a struct of several fields where a filter needs one column; one was not tried, and may be built",
+        "no document the corpus plans unnests a `Struct` of several fields where a filter needs one column; one was not tried, and may be built",
     ),
     (
         "to-struct-names-are-distinct",
-        "no document the corpus plans names the fields of a struct a list or an array is made alike; one was not tried, and may be built",
+        "no document the corpus plans names the fields of a `Struct` that a `List` or an `Array` is made into; one was not tried, and may be built",
     ),
     (
         "struct-is-filled-forward-or-backward",
-        "no document the corpus plans fills a struct by a strategy; one was not tried, and may be built",
+        "no document the corpus plans fills a `Struct` by a `strategy`; one was not tried, and may be built",
     ),
     (
         "written-names-are-distinct",
-        "no document the corpus plans writes one name twice by a field of a struct; one was not tried, and may be built",
+        "no document the corpus plans writes one name twice by a field of a `Struct`; one was not tried, and may be built",
     ),
     (
         "arrays-meet-at-one-width",
-        "the arrays of the corpus's tables are all of the one width the tables measure, 2, so none meets one of another width",
+        "the `Array` columns of the corpus's tables are all of the one width the tables measure, 2, so none meets one of another width",
     ),
     (
         "folded-function-is-no-join-key",
-        "the one document tried, a date made of numbers typed in as a join's key, is refused by Polars as the tables record it before the rule is asked; another may hold it",
+        "the one document tried, a `Date` made of integer literals as a join's key, is refused by Polars as the tables record it before the rule is asked; another may hold it",
     ),
     (
         "group-window-reads-the-table",
@@ -643,11 +643,11 @@ const NOT_HELD: &[(&str, &str)] = &[
     ),
     (
         "group-keys-depend-on-the-table",
-        "no document the corpus plans groups by keys that are all made of values typed in and counts the groups; the grid of the group keys holds each cell of it to Polars",
+        "no document the corpus plans groups by keys that are all made of literals and counts the groups; the grid of the group keys holds each cell of it to Polars",
     ),
     (
         "window-input-is-not-widened",
-        "no document the corpus plans gives a window a value of one row that a part widens; one was not tried, and may be built",
+        "no document the corpus plans gives a window function a value of one row that an expression widens; one was not tried, and may be built",
     ),
 ];
 
@@ -694,7 +694,7 @@ fn the_corpus_holds_a_refusal_by_each_rule_and_each_stage_of_polars_the_tables_g
         .filter(|source| !held_refusals.contains(*source))
         .collect();
     assert_eq!(unheld, Vec::<&String>::new());
-    // The stage of a table that ran on no rows refuses no call where it stands: what Polars
+    // The stage of a table that ran on no rows refuses no call at its insertion point: what Polars
     // refuses only there it refuses at schema resolution or at execution on the other tables as
     // well.
     for stage in [Stage::SchemaResolution, Stage::Execution] {
@@ -724,35 +724,35 @@ fn the_corpus_holds_a_refusal_by_each_rule_and_each_stage_of_polars_the_tables_g
 const UNKNOWN_NOT_HELD: &[(&str, &str)] = &[
     (
         "the-fields-of-a-struct",
-        "no document the corpus plans reads, drops or renames a field of a struct whose fields the walk lost; one was not tried, and may be built",
+        "no document the corpus plans reads, drops or renames a field of a `Struct` whose fields the walk lost; one was not tried, and may be built",
     ),
     (
         "an-unnest-as-a-key",
-        "no document the corpus plans unnests a struct as a join's key; one was not tried, and may be built",
+        "no document the corpus plans unnests a `Struct` as a join's key; one was not tried, and may be built",
     ),
     (
         "an-unnest-of-no-field",
-        "no document the corpus plans unnests a struct that has no field; one was not tried, and may be built",
+        "no document the corpus plans unnests a `Struct` that has no field; one was not tried, and may be built",
     ),
     (
         "a-literal-without-dtype-in-a-key",
-        "no document the corpus plans makes a struct of a number typed without a dtype as a join's key; one was not tried, and may be built",
+        "no document the corpus plans makes a `Struct` of a literal without an explicit dtype as a join's key; one was not tried, and may be built",
     ),
     (
         "several-columns-of-a-field-read",
-        "no document the corpus plans reads a struct by several names outside a select or a sort; one was not tried, and may be built",
+        "no document the corpus plans reads a `Struct` by several names outside a `select` or a `sort`; one was not tried, and may be built",
     ),
     (
         "an-unnest-among-predicates",
-        "no document the corpus plans unnests a struct beside another predicate of a filter; one was not tried, and may be built",
+        "no document the corpus plans unnests a `Struct` beside another predicate of a `filter`; one was not tried, and may be built",
     ),
     (
         "arithmetic-on-a-struct",
-        "no document the corpus plans calculates with a struct, whose fields it does not make; one was not tried, and may be built",
+        "no document the corpus plans calculates with a `Struct`, whose fields it does not make; one was not tried, and may be built",
     ),
     (
         "supertype-of-structs-with-other-fields",
-        "no document the corpus plans meets a struct with a struct of other fields; one was not tried, and may be built",
+        "no document the corpus plans takes the supertype of a `Struct` and a `Struct` of other fields; one was not tried, and may be built",
     ),
 ];
 

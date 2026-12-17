@@ -100,14 +100,14 @@ impl SavedFixture {
     }
 
     fn assert_report(&self, report: &Value) {
-        let fields = json!([{ "name": "value", "dtype": "Int64" }]);
+        let columns = json!([{ "name": "value", "dtype": "Int64" }]);
         assert_eq!(report["revision"], self.revision());
-        assert_eq!(report["run"]["source"], fields);
+        assert_eq!(report["run"]["source"], columns);
         let steps = report["run"]["steps"].as_array().unwrap();
         assert_eq!(steps.len(), 1);
         assert_eq!(steps[0]["id"], "step");
         assert_eq!(steps[0]["outcome"]["status"], "valid");
-        assert_eq!(steps[0]["outcome"]["columns"], fields);
+        assert_eq!(steps[0]["outcome"]["columns"], columns);
         assert_eq!(
             steps[0]["count"],
             json!({ "kind": "counted", "received": 3, "kept": 3, "first": [] }),

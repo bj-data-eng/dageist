@@ -375,7 +375,7 @@ fn what_may_begin_an_expression_depends_on_its_context() {
         )
         .expect("offers")
     };
-    // `element` stands only in a pivot's aggregate, by a rule; there Polars refuses a column.
+    // `element` is allowed only in a pivot's aggregate, by a rule; there Polars refuses a column.
     let select = at("select");
     assert_eq!(
         offered(&select, "polars.element")["verdict"]["refusal"]["source"],
@@ -580,7 +580,7 @@ fn a_context_position_or_dtype_that_the_engine_does_not_name_is_refused_as_an_ar
 }
 
 /// The fit of each candidate of `answer`, by the dtype it was judged as and
-/// whether it may stand, and whether it may end where it stands.
+/// whether it is allowed there, and whether it may end the expression there.
 fn judged(answer: &Value) -> Vec<(String, String, String)> {
     answer["fits"]
         .as_array()
@@ -777,7 +777,7 @@ fn an_entered_number_parses_as_a_number_and_as_a_string_with_the_dtypes_polars_g
         )
         .expect("readings")
     };
-    // An integer is the narrowest integer dtype it fits, a number with a decimal point a float,
+    // An integer is the narrowest integer dtype it fits, a literal with a decimal point a float,
     // and the string the typed string itself; nothing is judged where no slot is given.
     assert_eq!(
         read("12"),
@@ -792,7 +792,7 @@ fn an_entered_number_parses_as_a_number_and_as_a_string_with_the_dtypes_polars_g
         json!({ "kind": "float", "value": 1.0, "shown": "1.0" })
     );
     assert_eq!(float_reading["readings"][0]["dtype"], "Float64");
-    // What is no number is a string alone, and an empty string parses as nothing.
+    // What is neither an integer nor a float is a string alone, and an empty string has no reading.
     assert_eq!(
         read("abc"),
         json!({ "readings": [
@@ -912,7 +912,7 @@ fn an_entered_string_parses_as_the_literal_target_takes_it() {
         read(value("float"), "7")["readings"][0],
         json!({ "kind": "read", "literal": { "kind": "float", "value": 7.0, "shown": "7.0" }, "dtype": "Float64", "fit": null })
     );
-    // A string slot parses a string, though it is a number; a path has no dtype.
+    // A string slot parses a string, though it is an integer; a path has no dtype.
     assert_eq!(
         read(value("string"), "7")["readings"],
         json!([{ "kind": "read", "literal": { "kind": "string", "value": "7", "shown": "7" }, "dtype": "String", "fit": null }])
@@ -1253,9 +1253,8 @@ fn after_request(after: After) -> AfterRequest {
 
 /// Every call the engine allows in every context after every value, as the offers
 /// command answers them: for each context and each of what an expression may
-/// have, words of 32 bits that hold one bit for each entry that stands in an
-/// expression, in the order of `entries`, set when that entry may stand there. A
-/// word is no more than a number the view reads exactly, and an entry's bit is
+/// have, words of 32 bits that hold one bit for each entry, in the order of `entries`, set when that entry is allowed there. A
+/// word is no more than an integer the view reads exactly, and an entry's bit is
 /// the bit `entry % 32` of the word `entry / 32`.
 fn grid() -> Value {
     // One request asks every cell of the grid, which takes longer than a command's budget.
@@ -1533,7 +1532,7 @@ fn the_snapshots_are_what_the_commands_return() {
             ),
         ),
         (
-            // A Boolean, which a slot that takes a number or a string parses as a Boolean and as a
+            // A Boolean, which a slot that takes an integer, a float or a string parses as a Boolean and as a
             // string.
             "literal-boolean.json",
             json_of(

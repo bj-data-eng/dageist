@@ -267,7 +267,7 @@ pub(super) fn root_of(outer: Outer, class: Representative) -> Beginning {
     root_for(outer, class)
 }
 
-/// The document with the expression at `at` made to begin with `start`, a function given what it
+/// The document with the expression at `at` made to begin with `root`, a function given what it
 /// must be given.
 pub(super) fn with_root(document: &Document, at: &Location, root: &Beginning) -> Document {
     match root {
@@ -276,11 +276,11 @@ pub(super) fn with_root(document: &Document, at: &Location, root: &Beginning) ->
                 at,
                 column_root(column_name(*outer, *class)).expect("a column"),
             )
-            .unwrap_or_else(|error| panic!("a field does not start the expression: {error}")),
+            .unwrap_or_else(|error| panic!("a column does not begin the expression: {error}")),
         Beginning::Function(id) => {
             let started = document
                 .set_root_function(at, id)
-                .unwrap_or_else(|error| panic!("{id} does not start the expression: {error}"));
+                .unwrap_or_else(|error| panic!("{id} does not begin the expression: {error}"));
             let call = at.clone().then(Segment::Root);
             // The outer position of the expression is where the arguments of its first call stand.
             let outer = context_of(&started, at.step_index().unwrap_or_default(), at.path())
@@ -345,7 +345,7 @@ pub(super) fn call_at<'a>(document: &'a Document, location: &Location) -> &'a Ca
 }
 
 /// The document with the method `id` added as the `at`th method of the expression at `expression`,
-/// where it stands at `insertion_point`, given what it must be given, and each argument of it that is
+/// at its insertion point at `insertion_point`, given what it must be given, and each argument of it that is
 /// still to be picked given what the walk allows it with.
 pub(super) fn with_method(
     document: &Document,

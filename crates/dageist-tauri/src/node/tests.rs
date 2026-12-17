@@ -586,7 +586,7 @@ fn a_step_with_something_still_to_be_picked_is_incomplete_at_it_and_the_next_is_
             }
         })
     );
-    // The step is walked up to the hole: the shift stands after a timestamp, for each row.
+    // The step is walked up to the hole: the shift follows a `Datetime`, for each row.
     let walked = &steps[1]["walk"]["expressions"];
     let item = walked
         .as_array()

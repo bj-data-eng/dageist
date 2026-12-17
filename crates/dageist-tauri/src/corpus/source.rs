@@ -159,7 +159,7 @@ pub(super) fn inputs(other: &BTreeSet<Representative>) -> Inputs {
     inputs
         .add_parameter(
             VALUE,
-            Scalar::new(Dtype::Int64, ScalarValue::Integer(3)).expect("a whole number"),
+            Scalar::new(Dtype::Int64, ScalarValue::Integer(3)).expect("an integer"),
         )
         .expect("a name once");
     inputs

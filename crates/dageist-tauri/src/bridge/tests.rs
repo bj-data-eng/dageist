@@ -91,7 +91,7 @@ impl Reply {
             .windows(4)
             .position(|window| window == b"\r\n\r\n")
             .expect("a head ends in a blank line");
-        let head = String::from_utf8(raw[..split].to_vec()).expect("a head is text");
+        let head = String::from_utf8(raw[..split].to_vec()).expect("a head is UTF-8");
         let status = head
             .split(' ')
             .nth(1)

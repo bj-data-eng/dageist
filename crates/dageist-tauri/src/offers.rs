@@ -1,5 +1,5 @@
-//! Commands that answer what the step editor may offer: which calls may stand
-//! where an expression stands, which values fit a slot, how a string entered for
+//! Commands that answer what the step editor may offer: which calls an insertion
+//! point accepts, which values fit a slot, how a string entered for
 //! a slot parses, what an entry's options may be set to, and what a new step
 //! starts with.
 //!
@@ -193,7 +193,7 @@ pub(crate) enum CandidateRequest {
 }
 
 /// The argument a candidate would be given: a parameter of a method that
-/// stands where `insertion_point` says.
+/// is at `insertion_point`.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct ArgumentRequest {
@@ -201,7 +201,7 @@ pub(crate) struct ArgumentRequest {
     entry: String,
     /// The parameter, by Python's name.
     parameter: String,
-    /// Where the method stands.
+    /// The insertion point of the method.
     insertion_point: InsertionPointRequest,
 }
 
@@ -246,7 +246,7 @@ impl From<ValueTypeRequest> for ValueType {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) enum LiteralTargetRequest {
-    /// An expression: a numeric or string literal stands in it.
+    /// An expression: an integer, float or string literal fits it.
     Expression,
     /// A literal of a type.
     Value {
@@ -355,13 +355,13 @@ struct EntryOfferView {
     unset_parameters: Vec<&'static str>,
 }
 
-/// Every call that stands in an expression, offered or refused where it would stand.
+/// Every call, offered or refused at the insertion point.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct OffersView {
-    /// Where the call would stand, as the engine took it.
+    /// The insertion point of the call, as the engine took it.
     insertion_point: InsertionPointView,
-    /// One for each entry that stands in an expression, ordered by identifier.
+    /// One for each entry, ordered by identifier.
     entries: Vec<EntryOfferView>,
 }
 
@@ -377,7 +377,7 @@ struct WrapOfferView {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct WrapsView {
-    /// Where the expression so far stands, as the engine took it.
+    /// The insertion point of the expression so far, as the engine took it.
     insertion_point: InsertionPointView,
     /// One for each function that begins an expression, ordered by identifier.
     entries: Vec<WrapOfferView>,
@@ -479,8 +479,8 @@ fn entry_named(id: &str) -> Result<&'static Entry, ErrorView> {
     })
 }
 
-/// Every call that stands in an expression, offered or refused where an
-/// expression found by following `context_positions` has `after`.
+/// Every call, offered or refused at the insertion point of an expression found by
+/// following `context_positions`, which has `after`.
 pub fn offers_view(
     context_positions: &[ContextPositionRequest],
     after: AfterRequest,
@@ -831,8 +831,8 @@ pub async fn wraps_at<R: Runtime>(
     .await
 }
 
-/// Answers which of `candidates` fit a slot: an expression that stands where
-/// `root_context_positions` says, the argument `argument` names, or both.
+/// Answers which of `candidates` fit a slot: an expression at the insertion point
+/// `root_context_positions` gives, the argument `argument` names, or both.
 #[tauri::command]
 pub async fn candidate_fits<R: Runtime>(
     app: AppHandle<R>,
@@ -852,7 +852,7 @@ pub async fn candidate_fits<R: Runtime>(
 }
 
 /// Answers how `text` parses entered for `target`, and where a slot is given, whether each reading
-/// fits it: an expression that stands where `root_context_positions` says, the argument `argument` names, or both.
+/// fits it: an expression at the insertion point `root_context_positions` gives, the argument `argument` names, or both.
 #[tauri::command]
 pub async fn read_literal<R: Runtime>(
     app: AppHandle<R>,

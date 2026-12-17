@@ -1,6 +1,6 @@
 //! What a call is given besides the method or function itself: the values of the parameters it
 //! must be given, and the expressions that stand where an argument is still to be picked, chosen
-//! so that the tables allow the call where it stands.
+//! so that the tables allow the call at its insertion point.
 
 use dageist_catalog::allowed::{Inner, Outer, Representative};
 use dageist_catalog::{Kind, Parameter, ParameterDefault, Shape, ValueType};
@@ -244,7 +244,7 @@ fn value_of(
         Fill::First(class) => {
             let root = column_root(column_name(outer, class)).expect("a column");
             let first = checked_call(entry("Expr.first"), []).expect("a call of first");
-            Value::Expression(checked_expression(root, vec![first]).expect("a chain"))
+            Value::Expression(checked_expression(root, vec![first]).expect("an expression"))
         }
     };
     if parameter.shape() == Shape::One {

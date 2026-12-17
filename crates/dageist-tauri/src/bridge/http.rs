@@ -9,8 +9,8 @@ use std::io::{self, BufRead, Read, Take, Write};
 
 /// The most bytes a request line and its headers may take together.
 pub const MAX_HEAD_BYTES: usize = 16 * 1024;
-/// The most bytes a request body may take. A step document is text of a few
-/// kilobytes, so this leaves room without letting a client fill memory.
+/// The most bytes a request body may take. A step document is a few
+/// kilobytes of JSON, so this leaves room without letting a client fill memory.
 pub const MAX_BODY_BYTES: usize = 8 * 1024 * 1024;
 
 /// Headers whose repeated appearance makes a request ambiguous about who it is
@@ -295,9 +295,9 @@ fn parse_header(line: &str) -> Result<(String, String), ReadError> {
 
 fn parse_length(text: &str) -> Result<usize, ReadError> {
     if text.is_empty() || !text.bytes().all(|byte| byte.is_ascii_digit()) {
-        return Err(ReadError::Malformed("the content length is not a number"));
+        return Err(ReadError::Malformed("the content length is not an integer"));
     }
-    // A number too long for `usize` is longer than any body that is taken.
+    // An integer too long for `usize` is longer than any body that is taken.
     text.parse().or(Ok(usize::MAX))
 }
 

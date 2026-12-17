@@ -247,7 +247,7 @@ fn existing_sample_is_opened_without_being_rewritten() {
 /// megabyte. The decimal may be rounded either way, so it is held to within half a tenth.
 fn assert_size(text: &str, bytes: usize) {
     if let Some(whole) = text.strip_suffix(" B") {
-        assert_eq!(whole.parse::<usize>().expect("a whole number"), bytes);
+        assert_eq!(whole.parse::<usize>().expect("an integer"), bytes);
         return;
     }
     let kilobytes: f64 = text
@@ -436,7 +436,7 @@ fn columns_say_which_of_them_hold_numbers() {
         .map(|column| {
             (
                 column["dtype"].as_str().expect("a dtype"),
-                column["numeric"].as_bool().expect("a flag"),
+                column["numeric"].as_bool().expect("a Boolean"),
             )
         })
         .collect();

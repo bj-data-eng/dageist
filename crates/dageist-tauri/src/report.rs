@@ -353,7 +353,7 @@ pub(crate) const fn after_view(after: After) -> AfterView {
     }
 }
 
-/// Where an expression stands: the position of a step that holds it, and when
+/// The location of an expression: the position of a step that holds it, and when
 /// it is inside another expression, the position in that one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub(crate) struct ContextView {
@@ -516,7 +516,7 @@ struct WalkedExpressionView {
     context: Option<ContextView>,
     /// The first call, then each method.
     calls: Vec<WalkedCallView>,
-    /// Where each method stands, and after them where a method added at the
+    /// The location of each method, and after them where a method added at the
     /// end would stand; absent where the context or what comes before is not
     /// known.
     insertion_points: Vec<Option<InsertionPointView>>,

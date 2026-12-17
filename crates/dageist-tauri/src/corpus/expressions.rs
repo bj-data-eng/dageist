@@ -114,7 +114,7 @@ fn function_root_case(planner: &Planner<'_>, id: &'static str, context: usize) -
     let hosted = host_in(found, Representative::Int64);
     let document = with_root(&hosted.document, &hosted.at, &Beginning::Function(id));
     Case {
-        name: format!("{id} starts a chain in {}", context_words(found)),
+        name: format!("{id} begins an expression in {}", context_words(found)),
         document: filled(&document),
     }
 }
@@ -210,7 +210,7 @@ fn long_expression(
             break;
         }
         // The values of a column that holds the lists of a `list.diff` are not read by Polars'
-        // streaming engine once a method takes a value out of each list, on the all-null columns
+        // streaming engine once a method takes a value out of the `List` of each row, on the all-null columns
         // the corpus runs on, though the walk allows it: any reduction of them panics at the check
         // of the dtype of its values, or at an `Option::unwrap` (a Polars bug candidate, #292). The
         // expression ends at that method.
@@ -499,7 +499,7 @@ pub(super) fn root_cases(planner: &mut Planner<'_>) -> Vec<Case> {
             },
         ),
         (
-            "a whole number typed in",
+            "an integer literal",
             literal_root(Value::Integer(12)),
             After::Value {
                 dtype: Representative::Int32,
@@ -507,7 +507,7 @@ pub(super) fn root_cases(planner: &mut Planner<'_>) -> Vec<Case> {
             },
         ),
         (
-            "a number typed in",
+            "a float literal",
             literal_root(Value::Float(1.5)),
             After::Value {
                 dtype: Representative::Float64,
@@ -515,7 +515,7 @@ pub(super) fn root_cases(planner: &mut Planner<'_>) -> Vec<Case> {
             },
         ),
         (
-            "text typed in",
+            "a string literal",
             literal_root(Value::String("text".to_owned())),
             After::Value {
                 dtype: Representative::String,
@@ -523,7 +523,7 @@ pub(super) fn root_cases(planner: &mut Planner<'_>) -> Vec<Case> {
             },
         ),
         (
-            "a flag typed in",
+            "a Boolean literal",
             literal_root(Value::Boolean(Some(true))),
             After::Value {
                 dtype: Representative::Boolean,
@@ -535,7 +535,7 @@ pub(super) fn root_cases(planner: &mut Planner<'_>) -> Vec<Case> {
         let alone = hosted
             .document
             .set_root(&hosted.at, root)
-            .unwrap_or_else(|error| panic!("{name} does not start the chain: {error}"));
+            .unwrap_or_else(|error| panic!("{name} does not begin the expression: {error}"));
         cases.push(Case {
             name: format!("{name} alone"),
             document: filled(&alone),
@@ -557,7 +557,7 @@ pub(super) fn root_cases(planner: &mut Planner<'_>) -> Vec<Case> {
     }
     // An expression still to be picked: the step is incomplete, and no method follows.
     cases.push(Case {
-        name: "nothing picked to start the chain".to_owned(),
+        name: "no root picked to begin the expression".to_owned(),
         document: hosted.document.clone(),
     });
     cases
@@ -589,7 +589,7 @@ pub(super) fn condition_cases(planner: &Planner<'_>) -> Vec<Case> {
             value("ChainedThen.otherwise"),
         ],
     )
-    .expect("a condition with every link");
+    .expect("a condition with every method");
     let short = checked_expression(
         Root::Call(when("polars.when")),
         vec![value("When.then"), value("Then.otherwise")],
@@ -637,7 +637,7 @@ pub(super) fn condition_cases(planner: &Planner<'_>) -> Vec<Case> {
     }
     vec![
         Case {
-            name: "a condition with every link of one".to_owned(),
+            name: "a condition with every method of one".to_owned(),
             document: every_parameter(put(long.clone())),
         },
         Case {
@@ -674,7 +674,7 @@ pub(super) fn context_cases(planner: &Planner<'_>) -> Vec<Case> {
             let root = root_of(context.outer(), Representative::Int64);
             let document = with_root(&hosted.document, &hosted.at, &root);
             Case {
-                name: format!("a chain starts in {}", context.name()),
+                name: format!("an expression begins in {}", context.name()),
                 document: filled(&document),
             }
         })
@@ -842,7 +842,7 @@ pub(super) fn parameter_cases(planner: &mut Planner<'_>, coverage: &mut Coverage
                 let document = hosted
                     .document
                     .set_root(&hosted.at, root)
-                    .expect("the start is put in the step");
+                    .expect("the root is put in the step");
                 let call = hosted.at.then(Segment::Root);
                 with_all_parameters(&filled(&document), &call, Outer::Select)
             }
