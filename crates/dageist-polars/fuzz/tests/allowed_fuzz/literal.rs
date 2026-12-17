@@ -2,9 +2,9 @@
 //!
 //! A literal is one value, which Polars casts and broadcasts as it does not a column, and the
 //! tables measured an argument, or a first call, as a column of the dtype. Where the tables refuse
-//! a part that holds a literal and Polars allows the step, the literal may be why, or it may be a
-//! part Polars skips, or a value of another dtype than the tables have. What tells them apart is
-//! the part with each literal a column of its dtype, which this module makes: the case run again
+//! a subexpression that holds a literal and Polars allows the step, the literal may be why, or it may be a
+//! subexpression Polars skips, or a value of another dtype than the tables have. What tells them apart is
+//! the subexpression with each literal a column of its dtype, which this module makes: the case run again
 //! ([`super::limits`]), or the refused call alone ([`super::probe`]).
 
 use dageist_catalog::allowed::Representative;
@@ -190,7 +190,7 @@ pub fn class_of(cause: &LiteralCause<'_>, observed: &Observed) -> Option<Represe
 
 /// `call` with each expression of `standing` a column that stands in for it, which is
 /// [`stand_in_column`] of its index in `standing`, counted from `first`. An expression is found by
-/// being the one the case holds, so `call` must be a part of the case.
+/// being the one the case holds, so `call` must be a subexpression of the case.
 pub fn call_with_columns(call: &Call, standing: &[&Expression], first: usize) -> Option<Call> {
     let given = call
         .arguments()

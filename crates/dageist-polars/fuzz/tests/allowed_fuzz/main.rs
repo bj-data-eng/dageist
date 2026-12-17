@@ -306,8 +306,8 @@ fn a_group_that_both_refuse_is_no_difference_of_dtypes() {
 
 /// Every kept case replays, and no longer disagrees. A file named `fixed-*.case` was a
 /// disagreement the tables or a named rule now settle, and replays as checked; a file named
-/// `stricter-<what it shows>.case` is a case where the tables refuse a part Polars does not
-/// evaluate, and a probe of that part shows the tables right; a file named
+/// `stricter-<what it shows>.case` is a case where the tables refuse a subexpression Polars does not
+/// evaluate, and a probe of that subexpression shows the tables right; a file named
 /// `by-design-<what it shows>.case` is a case where the tables refuse a count that Polars allows
 /// because the count is the table's rows, or one value, by chance, which the case on more rows
 /// shows; a file named `by-in-memory-engine-<what it shows>.case` is a case where a named rule refuses what
@@ -352,9 +352,9 @@ impl Settled {
             // `uncovered-<limit>--<what it shows>.case` is another case of a limit, and
             // `--also-<limit>` after it names another limit that explains the case too.
             .map(|rest| {
-                let mut parts = rest.split("--");
-                let first = parts.next().unwrap_or(rest);
-                let also = parts.filter_map(|part| part.strip_prefix("also-"));
+                let mut subexpressions = rest.split("--");
+                let first = subexpressions.next().unwrap_or(rest);
+                let also = subexpressions.filter_map(|subexpression| subexpression.strip_prefix("also-"));
                 std::iter::once(first).chain(also).collect::<Vec<_>>()
             })
         {
@@ -410,7 +410,7 @@ impl Settled {
                 counts::STRICTER_BY_DESIGN,
             ),
             Self::Stricter => rejected_as(
-                "stricter where Polars does not evaluate the part",
+                "stricter where Polars does not evaluate the subexpression",
                 target::STRICTER_WHERE_UNEVALUATED,
             ),
             // What only a debug build does, a build as Polars' release is built does not do: the
@@ -441,7 +441,7 @@ impl Settled {
 }
 
 /// The most threads at which Polars still gives some cases another outcome than it gives on more:
-/// those of [`settled_on_few_threads`], and a sort key of one value whose part it evaluates there
+/// those of [`settled_on_few_threads`], and a sort key of one value whose subexpression it evaluates there
 /// and never evaluates on more.
 const FEW_THREADS: usize = 2;
 
@@ -510,7 +510,7 @@ fn kept_cases_replay_as_settled() {
         unsettled.join("\n")
     );
     assert!(fixed > 0, "a disagreement that was settled is kept");
-    assert!(stricter > 0, "a part Polars does not evaluate is kept");
+    assert!(stricter > 0, "a subexpression Polars does not evaluate is kept");
     assert!(by_design > 0, "a count that is the rows by chance is kept");
     assert!(
         by_rule > 0,

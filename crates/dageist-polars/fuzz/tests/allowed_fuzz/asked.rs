@@ -172,7 +172,7 @@ pub fn ask(document: &Document, frames: &Frames) -> Option<Observed> {
 }
 
 /// The first rows of the table the step of `document` gives on the sample, as Polars gives them
-/// whatever the tables say of the step, or `None` where it does not: the part of a step that a
+/// whatever the tables say of the step, or `None` where it does not: the subexpression of a step that a
 /// limit asks about on its own.
 pub fn first_rows(document: &Document, frames: &Frames) -> Option<DataFrame> {
     let rows_tables = |name: &str| frames.table(name, false);

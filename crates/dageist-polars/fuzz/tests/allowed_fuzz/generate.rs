@@ -2164,8 +2164,8 @@ impl Gen<'_> {
 
     /// A function that makes a `Date`, a `Datetime` or a `Time` of numeric literals: the values a
     /// range is counted from.
-    fn made_of(id: &str, parts: &[(&'static str, i64)]) -> Expression {
-        let given = parts
+    fn made_of(id: &str, subexpressions: &[(&'static str, i64)]) -> Expression {
+        let given = subexpressions
             .iter()
             .map(|(name, number)| (*name, Value::Expression(Self::integer_literal(*number))))
             .collect();
@@ -3183,7 +3183,7 @@ impl Gen<'_> {
                 "offset" if entry.id().as_str() == "Expr.gather_every" => {
                     Value::Integer(self.draw.pick(&[0, 0, 1, 2, 4]))
                 }
-                // How many parts a string is split into: zero, some, and many, which Polars refuses
+                // How many subexpressions a string is split into: zero, some, and many, which Polars refuses
                 // below zero as a number of parts.
                 "n" if matches!(
                     entry.id().as_str(),
@@ -3278,7 +3278,7 @@ impl Gen<'_> {
                 "delimiter" | "separator" => self.draw.pick(&["", "-", ", ", "é", "ab"]),
                 "fill_char" => self.draw.pick(&["*", "0", " ", "é", "-"]),
                 // How a `Datetime` is formatted: ISO in its two forms, and the formats of the
-                // calendar and of the clock, some of which a `Date` or a `Time` has no part for.
+                // calendar and of the clock, some of which a `Date` or a `Time` has no subexpression for.
                 "format" => self.draw.pick(&FORMATS),
                 // The path of a JSON match: paths Polars reads, and some it cannot compile, which
                 // it refuses whatever the string.
@@ -4931,20 +4931,20 @@ mod tests {
     }
 
     /// What every call's allowed rows say, whatever parameter they are keyed by. A call with no row,
-    /// as a step of a frame and a part of a condition are, makes nothing and gives nothing up.
+    /// as a step of a frame and a subexpression of a condition are, makes nothing and gives nothing up.
     fn collections_of(id: &str) -> Collections {
         static COLLECTIONS: std::sync::LazyLock<
             std::collections::HashMap<&'static str, Collections>,
         > = std::sync::LazyLock::new(|| {
             let mut found = std::collections::HashMap::<&str, Collections>::new();
             for line in dageist_catalog::allowed::table::DTYPES.lines() {
-                let mut parts = line.splitn(5, " | ");
+                let mut subexpressions = line.splitn(5, " | ");
                 let (Some(id), Some(_parameter), Some(receiver), Some(argument), Some(outcome)) = (
-                    parts.next(),
-                    parts.next(),
-                    parts.next(),
-                    parts.next(),
-                    parts.next(),
+                    subexpressions.next(),
+                    subexpressions.next(),
+                    subexpressions.next(),
+                    subexpressions.next(),
+                    subexpressions.next(),
                 ) else {
                     continue;
                 };
@@ -4989,7 +4989,7 @@ mod tests {
         assert!(makes_a_collection(&["Expr.implode"]));
         // `col(text).str.extract_all(p).add(x)`: an `add` of a list keeps a list.
         assert!(makes_a_collection(&["Expr.str.extract_all", "Expr.add"]));
-        // `col(text).str.split(by).otherwise`: a part of a condition has no row and keeps it.
+        // `col(text).str.split(by).otherwise`: a subexpression of a condition has no row and keeps it.
         assert!(makes_a_collection(&["Expr.str.split", "Then.otherwise"]));
         // A call that gives up a list after a maker: a Boolean, and the values of the lists.
         assert!(!makes_a_collection(&[
@@ -5328,11 +5328,11 @@ mod tests {
     #[test]
     fn a_focus_on_the_splits_into_fields_draws_every_small_number_of_parts_from_nought() {
         for method in ["Expr.str.split_exact", "Expr.str.splitn"] {
-            let mut parts = std::collections::BTreeSet::new();
+            let mut subexpressions = std::collections::BTreeSet::new();
             let mut inclusive = 0;
             for case in focused_cases("str.split_exact,str.splitn", 2000) {
                 for arguments in arguments_of(&case, method) {
-                    parts.insert(
+                    subexpressions.insert(
                         arguments["n"]["integer"]
                             .as_i64()
                             .expect("a number of parts"),
@@ -5341,8 +5341,8 @@ mod tests {
                 }
             }
             assert!(
-                [0, 1, 2, 3].iter().all(|n| parts.contains(n)),
-                "{method} splits into {parts:?} parts"
+                [0, 1, 2, 3].iter().all(|n| subexpressions.contains(n)),
+                "{method} splits into {subexpressions:?} subexpressions"
             );
             assert!(method.ends_with("splitn") || inclusive > 10, "{inclusive}");
         }
