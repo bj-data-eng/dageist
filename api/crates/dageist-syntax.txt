@@ -90,9 +90,6 @@ pub const fn dageist_syntax::Position::new(line: usize, column: usize, offset: u
 pub const fn dageist_syntax::Position::offset(&self) -> usize
 impl core::fmt::Display for dageist_syntax::Position
 pub fn dageist_syntax::Position::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub struct dageist_syntax::Source
-pub dageist_syntax::Source::comments: alloc::vec::Vec<dageist_syntax::Comment>
-pub dageist_syntax::Source::expression: dageist_syntax::Expr
 pub struct dageist_syntax::Span
 impl dageist_syntax::Span
 pub const fn dageist_syntax::Span::end(&self) -> dageist_syntax::Position
@@ -108,9 +105,12 @@ pub const fn dageist_syntax::SyntaxError::span(&self) -> dageist_syntax::Span
 impl core::error::Error for dageist_syntax::SyntaxError
 impl core::fmt::Display for dageist_syntax::SyntaxError
 pub fn dageist_syntax::SyntaxError::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct dageist_syntax::SyntaxTree
+pub dageist_syntax::SyntaxTree::comments: alloc::vec::Vec<dageist_syntax::Comment>
+pub dageist_syntax::SyntaxTree::expression: dageist_syntax::Expr
 pub const dageist_syntax::KEYWORDS: [&str; 35]
 pub const dageist_syntax::MAX_DEPTH: usize
 pub const dageist_syntax::WIDTH: usize
-pub fn dageist_syntax::parse(text: &str) -> core::result::Result<dageist_syntax::Source, dageist_syntax::SyntaxError>
+pub fn dageist_syntax::parse(text: &str) -> core::result::Result<dageist_syntax::SyntaxTree, dageist_syntax::SyntaxError>
 pub fn dageist_syntax::print(expression: &dageist_syntax::Expr) -> alloc::string::String
 pub fn dageist_syntax::print_line(expression: &dageist_syntax::Expr) -> core::option::Option<alloc::string::String>

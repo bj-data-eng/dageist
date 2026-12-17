@@ -4,12 +4,12 @@
 pub mod dageist_catalog
 pub mod dageist_catalog::allowed
 pub mod dageist_catalog::allowed::table
-pub enum dageist_catalog::allowed::table::Chain
-pub dageist_catalog::allowed::table::Chain::Continues
-pub dageist_catalog::allowed::table::Chain::Ends
-impl dageist_catalog::allowed::table::Chain
-pub const dageist_catalog::allowed::table::Chain::ALL: [Self; 2]
-pub const fn dageist_catalog::allowed::table::Chain::name(self) -> &'static str
+pub enum dageist_catalog::allowed::table::ExpressionEnd
+pub dageist_catalog::allowed::table::ExpressionEnd::Continues
+pub dageist_catalog::allowed::table::ExpressionEnd::Ends
+impl dageist_catalog::allowed::table::ExpressionEnd
+pub const dageist_catalog::allowed::table::ExpressionEnd::ALL: [Self; 2]
+pub const fn dageist_catalog::allowed::table::ExpressionEnd::name(self) -> &'static str
 pub enum dageist_catalog::allowed::table::Looked
 pub dageist_catalog::allowed::table::Looked::Line(dageist_catalog::allowed::table::Outcome)
 pub dageist_catalog::allowed::table::Looked::Missing
@@ -33,9 +33,9 @@ pub dageist_catalog::allowed::table::ContextCell::ends: dageist_catalog::allowed
 pub dageist_catalog::allowed::table::ContextCell::rules: alloc::vec::Vec<dageist_engine_contract::refusal::Rule>
 pub struct dageist_catalog::allowed::table::ContextLine
 pub dageist_catalog::allowed::table::ContextLine::argument: core::option::Option<dageist_catalog::allowed::Representative>
-pub dageist_catalog::allowed::table::ContextLine::chain: dageist_catalog::allowed::table::Chain
 pub dageist_catalog::allowed::table::ContextLine::context: dageist_catalog::allowed::Context
 pub dageist_catalog::allowed::table::ContextLine::entry: &'static str
+pub dageist_catalog::allowed::table::ContextLine::expression_end: dageist_catalog::allowed::table::ExpressionEnd
 pub dageist_catalog::allowed::table::ContextLine::form: alloc::vec::Vec<dageist_catalog::allowed::table::OptionValue>
 pub dageist_catalog::allowed::table::ContextLine::outcome: dageist_catalog::allowed::table::Outcome
 pub dageist_catalog::allowed::table::ContextLine::receiver: core::option::Option<dageist_catalog::allowed::Representative>
@@ -427,14 +427,14 @@ pub fn dageist_catalog::allowed::without_the_measuring_frame(error: &str) -> all
 pub mod dageist_catalog::call
 pub enum dageist_catalog::call::CallPosition
 pub dageist_catalog::call::CallPosition::Grouped
-pub dageist_catalog::call::CallPosition::Link
-pub dageist_catalog::call::CallPosition::Start
+pub dageist_catalog::call::CallPosition::Method
+pub dageist_catalog::call::CallPosition::Root
 pub dageist_catalog::call::CallPosition::Step
 impl dageist_catalog::call::CallPosition
 pub fn dageist_catalog::call::CallPosition::accepts(self, entry: &dageist_catalog::Entry) -> bool
 pub const fn dageist_catalog::call::CallPosition::name(self) -> &'static str
 pub enum dageist_catalog::call::ConditionNeed
-pub dageist_catalog::call::ConditionNeed::KnownLink
+pub dageist_catalog::call::ConditionNeed::KnownConditionMethod
 pub dageist_catalog::call::ConditionNeed::Stage(dageist_catalog::call::ConditionStage)
 pub dageist_catalog::call::ConditionNeed::Then
 impl dageist_catalog::call::ConditionNeed
@@ -447,7 +447,7 @@ pub dageist_catalog::call::ConditionStage::Value
 pub dageist_catalog::call::ConditionStage::When
 impl dageist_catalog::call::ConditionStage
 pub fn dageist_catalog::call::ConditionStage::after(self, entry: &dageist_catalog::Entry) -> core::result::Result<Self, dageist_catalog::call::ConditionNeed>
-pub fn dageist_catalog::call::ConditionStage::from_start(entry: core::option::Option<&dageist_catalog::Entry>) -> Self
+pub fn dageist_catalog::call::ConditionStage::from_root(entry: core::option::Option<&dageist_catalog::Entry>) -> Self
 pub const fn dageist_catalog::call::ConditionStage::name(self) -> &'static str
 pub const fn dageist_catalog::call::ConditionStage::needs_then(self) -> bool
 pub enum dageist_catalog::call::Constant
@@ -464,14 +464,14 @@ pub dageist_catalog::call::GroupStage::Having
 pub dageist_catalog::call::GroupStage::Ungrouped
 impl dageist_catalog::call::GroupStage
 pub fn dageist_catalog::call::GroupStage::after(self, entry: &dageist_catalog::Entry) -> core::result::Result<Self, Self>
-pub fn dageist_catalog::call::GroupStage::from_start(entry: &dageist_catalog::Entry) -> Self
+pub fn dageist_catalog::call::GroupStage::from_step_call(entry: &dageist_catalog::Entry) -> Self
 pub const fn dageist_catalog::call::GroupStage::is_unfinished(self) -> bool
 pub const fn dageist_catalog::call::GroupStage::name(self) -> &'static str
 pub fn dageist_catalog::call::constants(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> alloc::vec::Vec<(&'static str, dageist_catalog::call::Constant)>
 pub fn dageist_catalog::call::datetime_parts(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> core::option::Option<dageist_catalog::datetime::Parts>
 pub fn dageist_catalog::call::durations<'a>(call: &'a dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> alloc::vec::Vec<(&'static str, &'a str, dageist_engine_contract::polars::duration::DurationUse)>
 pub fn dageist_catalog::call::fill_given_refused(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> core::option::Option<(core::option::Option<&'static str>, dageist_engine_contract::refusal::Rule, alloc::string::String)>
-pub fn dageist_catalog::call::first_non_finite(given: &[dageist_engine_contract::call::Given]) -> core::option::Option<alloc::vec::Vec<dageist_engine_contract::location::Segment>>
+pub fn dageist_catalog::call::first_non_finite(named_arguments: &[dageist_engine_contract::call::NamedArgument]) -> core::option::Option<alloc::vec::Vec<dageist_engine_contract::location::Segment>>
 pub fn dageist_catalog::call::floats(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> alloc::vec::Vec<(&'static str, f64)>
 pub fn dageist_catalog::call::items_of(call: &dageist_engine_contract::call::Call, name: &str) -> usize
 pub fn dageist_catalog::call::json_paths<'a>(call: &'a dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> alloc::vec::Vec<(&'static str, &'a str)>
@@ -488,7 +488,7 @@ pub fn dageist_catalog::call::starred_after(entry: &dageist_catalog::Entry, of: 
 pub fn dageist_catalog::call::time_zones<'a>(call: &'a dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> alloc::vec::Vec<(&'static str, core::option::Option<&'a str>)>
 pub fn dageist_catalog::call::unique_keys_refused(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> core::option::Option<(&'static str, dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::call::unread_rounds(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> bool
-pub fn dageist_catalog::call::validate_givens(entry: &dageist_catalog::Entry, given: &[dageist_engine_contract::call::Given]) -> core::result::Result<(), dageist_catalog::ArgumentError>
+pub fn dageist_catalog::call::validate_named_arguments(entry: &dageist_catalog::Entry, named_arguments: &[dageist_engine_contract::call::NamedArgument]) -> core::result::Result<(), dageist_catalog::ArgumentError>
 pub fn dageist_catalog::call::week_mask_refused(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::call::zfill_too_wide(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> core::option::Option<dageist_engine_contract::limits::LimitExceeded>
 pub mod dageist_catalog::choices
@@ -674,21 +674,21 @@ pub dageist_catalog::Family::Compare
 pub dageist_catalog::Family::Condition
 pub dageist_catalog::Family::Conversion
 pub dageist_catalog::Family::Cumulative
+pub dageist_catalog::Family::Functions
 pub dageist_catalog::Family::Grouped
 pub dageist_catalog::Family::Logic
 pub dageist_catalog::Family::Maths
 pub dageist_catalog::Family::Names
 pub dageist_catalog::Family::Nulls
 pub dageist_catalog::Family::Order
-pub dageist_catalog::Family::Pieces
 pub dageist_catalog::Family::Rolling
 pub dageist_catalog::Family::Rounding
 pub dageist_catalog::Family::Rows
 pub dageist_catalog::Family::Search
-pub dageist_catalog::Family::Start
 pub dageist_catalog::Family::Steps
 pub dageist_catalog::Family::Strings
 pub dageist_catalog::Family::Structs
+pub dageist_catalog::Family::Substrings
 pub dageist_catalog::Family::Temporal
 pub dageist_catalog::Family::Trigonometry
 pub dageist_catalog::Family::Window

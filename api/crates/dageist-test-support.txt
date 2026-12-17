@@ -11,11 +11,11 @@ pub fn dageist_test_support::corpus::timing_steps() -> &'static str
 pub fn dageist_test_support::corpus::timing_table(name: &str) -> std::path::PathBuf
 pub mod dageist_test_support::document_json
 pub fn dageist_test_support::document_json::call(entry: &str, arguments: serde_json::value::Value) -> serde_json::value::Value
-pub fn dageist_test_support::document_json::chain(start: serde_json::value::Value, then: alloc::vec::Vec<serde_json::value::Value>) -> serde_json::value::Value
 pub fn dageist_test_support::document_json::col_call(name: &str) -> serde_json::value::Value
+pub fn dageist_test_support::document_json::col_then(name: &str, then: alloc::vec::Vec<serde_json::value::Value>) -> serde_json::value::Value
 pub fn dageist_test_support::document_json::document(steps: alloc::vec::Vec<serde_json::value::Value>) -> alloc::string::String
+pub fn dageist_test_support::document_json::expression_from(root: serde_json::value::Value, then: alloc::vec::Vec<serde_json::value::Value>) -> serde_json::value::Value
 pub fn dageist_test_support::document_json::field(name: &str) -> serde_json::value::Value
-pub fn dageist_test_support::document_json::field_then(name: &str, then: alloc::vec::Vec<serde_json::value::Value>) -> serde_json::value::Value
 pub fn dageist_test_support::document_json::grouping(id: &str, arguments: serde_json::value::Value, then: alloc::vec::Vec<serde_json::value::Value>) -> serde_json::value::Value
 pub fn dageist_test_support::document_json::hole() -> serde_json::value::Value
 pub fn dageist_test_support::document_json::integer_literal(number: i64) -> serde_json::value::Value

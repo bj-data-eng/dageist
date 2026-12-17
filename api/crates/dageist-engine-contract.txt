@@ -489,7 +489,7 @@ pub dageist_engine_contract::wire::WireDecision::Allow
 pub dageist_engine_contract::wire::WireDecision::Allow::call: dageist_engine_contract::wire::WireCall
 pub dageist_engine_contract::wire::WireDecision::Allow::id: dageist_engine_contract::wire::WireStepId
 pub dageist_engine_contract::wire::WireDecision::Allow::index: u64
-pub dageist_engine_contract::wire::WireDecision::Allow::links: alloc::vec::Vec<dageist_engine_contract::wire::WireCall>
+pub dageist_engine_contract::wire::WireDecision::Allow::methods: alloc::vec::Vec<dageist_engine_contract::wire::WireCall>
 pub dageist_engine_contract::wire::WireDecision::Allow::ordinal: u64
 pub dageist_engine_contract::wire::WireDecision::Allow::unjudged: bool
 pub dageist_engine_contract::wire::WireDecision::Engine
@@ -1352,6 +1352,10 @@ pub dageist_engine_contract::Resolution::NoContext
 pub dageist_engine_contract::Resolution::Refused(alloc::sync::Arc<dageist_engine_contract::EngineError>)
 pub dageist_engine_contract::Resolution::Several(alloc::vec::Vec<dageist_engine_contract::Dtype>)
 pub dageist_engine_contract::Resolution::Unfinished
+pub enum dageist_engine_contract::Root
+pub dageist_engine_contract::Root::Call(dageist_engine_contract::Call)
+pub dageist_engine_contract::Root::Hole
+pub dageist_engine_contract::Root::Input(alloc::string::String)
 pub enum dageist_engine_contract::Rule
 pub dageist_engine_contract::Rule::AliasIsNoJoinKey
 pub dageist_engine_contract::Rule::AngleIsNotOfAStruct
@@ -1491,9 +1495,9 @@ pub dageist_engine_contract::ScalarValue::Unsigned(u128)
 pub enum dageist_engine_contract::Segment
 pub dageist_engine_contract::Segment::Item(usize)
 pub dageist_engine_contract::Segment::Key(usize)
-pub dageist_engine_contract::Segment::Link(usize)
+pub dageist_engine_contract::Segment::Method(usize)
 pub dageist_engine_contract::Segment::Parameter(alloc::string::String)
-pub dageist_engine_contract::Segment::Start
+pub dageist_engine_contract::Segment::Root
 pub dageist_engine_contract::Segment::Value(usize)
 pub enum dageist_engine_contract::SettingError
 pub dageist_engine_contract::SettingError::NoMegabytes
@@ -1516,10 +1520,6 @@ pub dageist_engine_contract::StaleHandle::Table
 pub dageist_engine_contract::StaleHandle::WorkingRows
 impl core::fmt::Display for dageist_engine_contract::StaleHandle
 pub fn dageist_engine_contract::StaleHandle::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub enum dageist_engine_contract::Start
-pub dageist_engine_contract::Start::Call(dageist_engine_contract::Call)
-pub dageist_engine_contract::Start::Hole
-pub dageist_engine_contract::Start::Input(alloc::string::String)
 pub enum dageist_engine_contract::StepDecision<'a>
 pub dageist_engine_contract::StepDecision::Allow(dageist_engine_contract::AllowedStep<'a>)
 pub dageist_engine_contract::StepDecision::Stop
@@ -1558,7 +1558,7 @@ pub dageist_engine_contract::Value::Expression(dageist_engine_contract::Expressi
 pub dageist_engine_contract::Value::Field(alloc::string::String)
 pub dageist_engine_contract::Value::Float(f64)
 pub dageist_engine_contract::Value::Integer(i64)
-pub dageist_engine_contract::Value::Many(alloc::vec::Vec<dageist_engine_contract::Value>)
+pub dageist_engine_contract::Value::List(alloc::vec::Vec<dageist_engine_contract::Value>)
 pub dageist_engine_contract::Value::Pairs(alloc::vec::Vec<(dageist_engine_contract::Value, dageist_engine_contract::Value)>)
 pub dageist_engine_contract::Value::Path(alloc::string::String)
 pub dageist_engine_contract::Value::Pattern(alloc::string::String)
@@ -1571,7 +1571,7 @@ pub struct dageist_engine_contract::AllowedStep<'a>
 pub dageist_engine_contract::AllowedStep::call: &'a dageist_engine_contract::Call
 pub dageist_engine_contract::AllowedStep::id: &'a dageist_engine_contract::StepId
 pub dageist_engine_contract::AllowedStep::index: usize
-pub dageist_engine_contract::AllowedStep::links: &'a [dageist_engine_contract::Call]
+pub dageist_engine_contract::AllowedStep::methods: &'a [dageist_engine_contract::Call]
 pub dageist_engine_contract::AllowedStep::ordinal: usize
 pub dageist_engine_contract::AllowedStep::unjudged: bool
 pub struct dageist_engine_contract::Block
@@ -1588,9 +1588,9 @@ pub const fn dageist_engine_contract::Bytes::new(bytes: u64) -> Self
 pub struct dageist_engine_contract::Call
 impl dageist_engine_contract::Call
 pub fn dageist_engine_contract::Call::argument(&self, parameter: &str) -> core::option::Option<&dageist_engine_contract::Value>
-pub fn dageist_engine_contract::Call::arguments(&self) -> &[dageist_engine_contract::Given]
+pub fn dageist_engine_contract::Call::arguments(&self) -> &[dageist_engine_contract::NamedArgument]
 pub fn dageist_engine_contract::Call::entry_id(&self) -> &str
-pub fn dageist_engine_contract::Call::from_parts(entry_id: impl core::convert::Into<alloc::borrow::Cow<'static, str>>, arguments: alloc::vec::Vec<dageist_engine_contract::Given>) -> Self
+pub fn dageist_engine_contract::Call::from_parts(entry_id: impl core::convert::Into<alloc::borrow::Cow<'static, str>>, arguments: alloc::vec::Vec<dageist_engine_contract::NamedArgument>) -> Self
 pub struct dageist_engine_contract::CancelHook
 impl core::ops::drop::Drop for dageist_engine_contract::CancelHook
 pub fn dageist_engine_contract::CancelHook::drop(&mut self)
@@ -1722,17 +1722,17 @@ pub fn dageist_engine_contract::EngineSettings::with_spill_budget(self, amount: 
 pub const fn dageist_engine_contract::EngineSettings::with_threads(self, threads: dageist_engine_contract::ThreadCount) -> Self
 pub struct dageist_engine_contract::Expression
 impl dageist_engine_contract::Expression
-pub const fn dageist_engine_contract::Expression::from_parts(start: dageist_engine_contract::Start, links: alloc::vec::Vec<dageist_engine_contract::Call>) -> Self
+pub const fn dageist_engine_contract::Expression::from_parts(root: dageist_engine_contract::Root, methods: alloc::vec::Vec<dageist_engine_contract::Call>) -> Self
 pub const fn dageist_engine_contract::Expression::hole() -> Self
 pub fn dageist_engine_contract::Expression::input(name: impl core::convert::Into<alloc::string::String>) -> Self
-pub fn dageist_engine_contract::Expression::links(&self) -> &[dageist_engine_contract::Call]
-pub const fn dageist_engine_contract::Expression::start(&self) -> &dageist_engine_contract::Start
+pub fn dageist_engine_contract::Expression::methods(&self) -> &[dageist_engine_contract::Call]
+pub const fn dageist_engine_contract::Expression::root(&self) -> &dageist_engine_contract::Root
 pub struct dageist_engine_contract::ExpressionDtypes
 impl dageist_engine_contract::ExpressionDtypes
-pub fn dageist_engine_contract::ExpressionDtypes::links(&self) -> &[dageist_engine_contract::Resolution]
 pub const fn dageist_engine_contract::ExpressionDtypes::location(&self) -> &dageist_engine_contract::Location
-pub const fn dageist_engine_contract::ExpressionDtypes::new(location: dageist_engine_contract::Location, start: dageist_engine_contract::Resolution, links: alloc::vec::Vec<dageist_engine_contract::Resolution>) -> Self
-pub const fn dageist_engine_contract::ExpressionDtypes::start(&self) -> &dageist_engine_contract::Resolution
+pub fn dageist_engine_contract::ExpressionDtypes::methods(&self) -> &[dageist_engine_contract::Resolution]
+pub const fn dageist_engine_contract::ExpressionDtypes::new(location: dageist_engine_contract::Location, root: dageist_engine_contract::Resolution, methods: alloc::vec::Vec<dageist_engine_contract::Resolution>) -> Self
+pub const fn dageist_engine_contract::ExpressionDtypes::root(&self) -> &dageist_engine_contract::Resolution
 pub struct dageist_engine_contract::Field
 impl dageist_engine_contract::Field
 pub const fn dageist_engine_contract::Field::dtype(&self) -> &dageist_engine_contract::Dtype
@@ -1761,11 +1761,6 @@ pub fn dageist_engine_contract::FrameCacheGeneration::with_payload<T: core::any:
 impl core::cmp::Eq for dageist_engine_contract::FrameCacheGeneration
 impl core::cmp::PartialEq for dageist_engine_contract::FrameCacheGeneration
 pub fn dageist_engine_contract::FrameCacheGeneration::eq(&self, other: &Self) -> bool
-pub struct dageist_engine_contract::Given
-impl dageist_engine_contract::Given
-pub fn dageist_engine_contract::Given::new(parameter: impl core::convert::Into<alloc::string::String>, value: dageist_engine_contract::Value) -> Self
-pub fn dageist_engine_contract::Given::parameter(&self) -> &str
-pub const fn dageist_engine_contract::Given::value(&self) -> &dageist_engine_contract::Value
 pub struct dageist_engine_contract::HandleOwner(_)
 impl dageist_engine_contract::HandleOwner
 pub fn dageist_engine_contract::HandleOwner::new() -> Self
@@ -1822,6 +1817,11 @@ pub fn dageist_engine_contract::MemoryAmount::from(megabytes: dageist_engine_con
 impl core::convert::TryFrom<u64> for dageist_engine_contract::Megabytes
 pub type dageist_engine_contract::Megabytes::Error = dageist_engine_contract::SettingError
 pub fn dageist_engine_contract::Megabytes::try_from(megabytes: u64) -> core::result::Result<Self, dageist_engine_contract::SettingError>
+pub struct dageist_engine_contract::NamedArgument
+impl dageist_engine_contract::NamedArgument
+pub fn dageist_engine_contract::NamedArgument::new(parameter: impl core::convert::Into<alloc::string::String>, value: dageist_engine_contract::Value) -> Self
+pub fn dageist_engine_contract::NamedArgument::parameter(&self) -> &str
+pub const fn dageist_engine_contract::NamedArgument::value(&self) -> &dageist_engine_contract::Value
 pub struct dageist_engine_contract::NativeStep
 pub dageist_engine_contract::NativeStep::expressions: alloc::vec::Vec<dageist_engine_contract::ExpressionDtypes>
 pub dageist_engine_contract::NativeStep::id: dageist_engine_contract::StepId

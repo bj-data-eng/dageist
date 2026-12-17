@@ -12,7 +12,7 @@ pub dageist_graph::Body::Source
 pub dageist_graph::Body::Source::file: core::option::Option<dageist_graph::File>
 pub dageist_graph::Body::Transform
 pub dageist_graph::Body::Transform::inputs: alloc::collections::btree::map::BTreeMap<dageist_graph::InputName, dageist_graph::Input>
-pub dageist_graph::Body::Transform::start: core::option::Option<dageist_graph::Reference>
+pub dageist_graph::Body::Transform::table: core::option::Option<dageist_graph::Reference>
 impl dageist_graph::Body
 pub const fn dageist_graph::Body::empty(kind: dageist_graph::Kind) -> Self
 pub const fn dageist_graph::Body::kind(&self) -> dageist_graph::Kind
@@ -114,7 +114,7 @@ pub const fn dageist_graph::Reference::kind(&self) -> dageist_graph::InputKind
 pub const fn dageist_graph::Reference::node(&self) -> &dageist_graph::NodeId
 pub enum dageist_graph::Slot
 pub dageist_graph::Slot::Input(dageist_graph::InputName)
-pub dageist_graph::Slot::Start
+pub dageist_graph::Slot::Table
 pub dageist_graph::Slot::Written
 pub struct dageist_graph::CanvasPosition
 pub dageist_graph::CanvasPosition::x: i32
