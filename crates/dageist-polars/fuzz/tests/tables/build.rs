@@ -166,7 +166,7 @@ pub(super) fn grouped(
     let mut group = start_build(frame, &arguments(root, given)?)?;
     for (id, given) in methods {
         let method = entry(id);
-        let Build::GroupedStep(build) = builder_for(method) else {
+        let Build::GroupedMethod(build) = builder_for(method) else {
             panic!("{id} does not continue a chain");
         };
         group = build(group, &arguments(method, given)?)?;
@@ -302,7 +302,7 @@ pub(super) fn condition_with(id: &str) -> Result<Expr, BuildError> {
         let arguments = arguments(entry, given)?;
         match (builder_for(entry), state.take()) {
             (Build::Condition(build), None) => state = Some(build(&arguments)?),
-            (Build::ConditionStep(build), Some(after)) => state = Some(build(after, &arguments)?),
+            (Build::ConditionMethod(build), Some(after)) => state = Some(build(after, &arguments)?),
             (Build::ConditionEnd(build), Some(after)) => return build(after, &arguments),
             _ => panic!("{method} cannot follow the links before it"),
         }

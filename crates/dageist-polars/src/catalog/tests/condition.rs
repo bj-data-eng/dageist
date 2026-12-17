@@ -56,7 +56,7 @@ fn method(
     let entry = entry(id).expect("an entry");
     let arguments = Arguments::for_entry(entry, given)?;
     match builder_for(entry) {
-        Build::ConditionStep(build) => build(condition, &arguments),
+        Build::ConditionMethod(build) => build(condition, &arguments),
         other => panic!("{id} is {other:?}, not a method that continues a condition"),
     }
 }

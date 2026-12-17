@@ -601,7 +601,7 @@ impl<'a> Asking<'a> {
                     let arguments = self.arguments(method)?;
                     let entry = entry_of(method);
                     match (entry.kind(), builder(&entry.id())) {
-                        (EntryKind::GroupedStep, Some(Build::GroupedStep(build))) => {
+                        (EntryKind::GroupedStep, Some(Build::GroupedMethod(build))) => {
                             group = self.built(build(group, &arguments))?
                         }
                         (EntryKind::GroupedEnd, Some(Build::GroupedEnd(build))) => {
@@ -842,7 +842,7 @@ impl<'a> Asking<'a> {
                 }
                 (
                     EntryKind::ConditionStep,
-                    Some(Build::ConditionStep(build)),
+                    Some(Build::ConditionMethod(build)),
                     Built::Condition(condition),
                 ) => Built::Condition(self.built(build(condition, &arguments))?),
                 (

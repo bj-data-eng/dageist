@@ -627,7 +627,7 @@ impl Builder<'_> {
                     let (method_entry, build) = self.operation(method)?;
                     let arguments = self.arguments(method, method_entry)?;
                     match build {
-                        Build::GroupedStep(build) => {
+                        Build::GroupedMethod(build) => {
                             if Outer::Having.step_and_parameter().0 == method.entry_id() {
                                 self.remember_conditions(&arguments)?;
                             }
@@ -1109,7 +1109,7 @@ impl Builder<'_> {
                     let receiver = self.built(condition.into_expr())?;
                     Built::Expr(self.built(build(receiver, &arguments))?)
                 }
-                (Build::ConditionStep(build), Built::Condition(condition)) => {
+                (Build::ConditionMethod(build), Built::Condition(condition)) => {
                     Built::Condition(self.built(build(condition, &arguments))?)
                 }
                 (Build::ConditionEnd(build), Built::Condition(condition)) => {

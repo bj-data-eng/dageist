@@ -1263,7 +1263,7 @@ fn conditional(predicate: Expr, then: Expr, otherwise: Expr) -> Result<Expr, Bui
     };
     let state = when(&arguments)?;
     let (then_build, arguments) = build("When.then", vec![("statement", expression(then))])?;
-    let Build::ConditionStep(then_build) = then_build else {
+    let Build::ConditionMethod(then_build) = then_build else {
         panic!("When.then continues a condition")
     };
     let state = then_build(state, &arguments)?;

@@ -51,7 +51,7 @@ fn grouped(
     );
     let mut group = root(table(), &keys)?;
     for (id, given) in methods {
-        let Build::GroupedStep(step) = builder_for(entry(id).expect("an entry")) else {
+        let Build::GroupedMethod(step) = builder_for(entry(id).expect("an entry")) else {
             panic!("{id} continues a chain");
         };
         group = step(group, given)?;
