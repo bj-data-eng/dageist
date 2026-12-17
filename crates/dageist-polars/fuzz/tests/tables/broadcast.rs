@@ -12,7 +12,7 @@ use super::local::offer;
 use polars::prelude::{DataFrame, DataType, IntoLazy, NamedFrom, Series};
 
 use dageist_catalog::allowed::Representative;
-use dageist_catalog::allowed::table::Shape;
+use dageist_catalog::allowed::table::ResultLength;
 use dageist_catalog::allowed::{Context, Outer};
 use dageist_catalog::{Applies, Entry, Kind, Shape as ParameterShape};
 use dageist_editor::allowed::{After, Chosen, InsertionPoint};
@@ -83,7 +83,7 @@ fn gives(
     name: &str,
     receivers: (Representative, bool),
     operand: Representative,
-) -> Option<Shape> {
+) -> Option<ResultLength> {
     let (receiver, one_valued) = receivers;
     let aggregated = AGGREGATE_RECEIVER.contains(&(entry.id().as_str(), name));
     let frames = Frames::new(receiver, operand, &DataType::Int64);
@@ -123,12 +123,15 @@ fn gives(
     measure(&plan, &frames)
         .ok()
         .and_then(|measured| measured.produces())
-        .map(|produces| produces.shape)
+        .map(|produces| produces.result_length)
 }
 
 /// The first receiver and operand dtypes with which Polars allows the method with the parameter
 /// `name` a column beside a literal receiver, and what it gives.
-fn found(entry: &'static Entry, name: &str) -> Option<(Representative, Representative, Shape)> {
+fn found(
+    entry: &'static Entry,
+    name: &str,
+) -> Option<(Representative, Representative, ResultLength)> {
     // A parameter that takes no operand of many is measured on the dtypes that are no list or
     // array: Python Polars 2.2.0 takes a list literal beside a column of what a replacement lists,
     // which it refuses for every other dtype.
@@ -341,9 +344,16 @@ fn the_catalogue_says_for_each_expression_parameter_whether_polars_meets_a_recei
                         // On one thread Polars does not meet a literal with each value of a
                         // column in some calls, where it does on more: it never gives many
                         // where the catalogue says there is one.
-                        assert!(shape != Shape::Many || parameter.broadcasts(), "{message}");
+                        assert!(
+                            shape != ResultLength::FrameLength || parameter.broadcasts(),
+                            "{message}"
+                        );
                     } else {
-                        assert_eq!(parameter.broadcasts(), shape == Shape::Many, "{message}");
+                        assert_eq!(
+                            parameter.broadcasts(),
+                            shape == ResultLength::FrameLength,
+                            "{message}"
+                        );
                     }
                     measured += 1;
                 }
@@ -391,7 +401,7 @@ fn a_method_given_a_literal_beside_a_column_receiver_gives_what_the_tables_say()
                 Context::step(Outer::Select),
                 After::Value {
                     dtype: receiver,
-                    shape: Shape::Many,
+                    result_length: ResultLength::FrameLength,
                 },
             );
             let verdict = offer(
@@ -403,7 +413,7 @@ fn a_method_given_a_literal_beside_a_column_receiver_gives_what_the_tables_say()
                 continue;
             };
             assert_eq!(
-                allowance.shape(),
+                allowance.result_length(),
                 polars,
                 "{} {}: a column {receiver} given a literal {operand}",
                 entry.id().as_str(),

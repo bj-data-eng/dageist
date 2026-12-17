@@ -42,7 +42,7 @@ use dageist_engine_contract::{Dtype, EngineError};
 
 use crate::allowed::{After, ConditionState, Ending, Fields, InsertionPoint, Verdict};
 use dageist_catalog::allowed::{
-    Context, Count, LiteralWithoutDtype, Opaque, Position as Slot, Representative, Shape,
+    Context, Count, LiteralWithoutDtype, Opaque, Position as Slot, Representative, ResultLength,
 };
 use dageist_engine_contract::Refusal;
 
@@ -378,8 +378,8 @@ impl Taken {
 
     /// Only where the value is one: a count and the rows are refused by their shape, and a ranking
     /// by a value that was taken stays one.
-    fn if_one(self, shape: Shape) -> Self {
-        if shape == Shape::One {
+    fn if_one(self, result_length: ResultLength) -> Self {
+        if result_length == ResultLength::Scalar {
             self
         } else {
             Self {
@@ -412,11 +412,11 @@ struct Operand {
     /// the calls that keep a list, which `is_in` looks a value up in: Polars makes the set to look
     /// in as a series of the open dtype and panics where the value is a literal.
     gathered_dynamic: bool,
-    shape: Shape,
+    result_length: ResultLength,
     /// Whether it is made of literals alone: a value that no column and no aggregate of the table
     /// is part of.
     literal: bool,
-    /// How many values it gives where its shape is [`Shape::Counted`], as far as the arguments
+    /// How many values it gives where its result length is [`ResultLength::Counted`], as far as the arguments
     /// fix it.
     count: Count,
     /// Where it is one value that a method took of one value, or one that meets such a value (the
@@ -549,7 +549,7 @@ struct Around<'a> {
 enum Cur {
     Value {
         dtype: Option<Representative>,
-        shape: Shape,
+        result_length: ResultLength,
         count: Count,
         /// Where it is one value that a method took of one value, or one that meets such a value:
         /// which a window refuses and which a parameter read as one value refuses.
@@ -560,7 +560,7 @@ enum Cur {
         values: Vec<Valued>,
         /// What the predicates and values met so far give together: one value meets each of them,
         /// and the others are as many as one another.
-        broadcast_length: (Shape, Count),
+        broadcast_length: (ResultLength, Count),
         /// Where a predicate or a value so far is one that a method took of one value: which a
         /// window refuses and which a parameter read as one value refuses.
         taken: Taken,
@@ -636,7 +636,7 @@ struct Walker<'a> {
     pair_key: Option<String>,
     /// The items of a select, where each is, and what it gives: the values of the items are met
     /// by one another in the table the select gives.
-    selected: Vec<(Location, Shape, Count)>,
+    selected: Vec<(Location, ResultLength, Count)>,
     /// Where an expression begins with a connected list that still gives a count of its
     /// values.
     of_lists: Vec<Location>,

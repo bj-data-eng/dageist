@@ -664,13 +664,13 @@ fn integer_verdicts() -> Verdicts<Outcome> {
 /// The methods that are not elementwise by the tables of contexts: a key of a join refuses them
 /// after an integer, which the walk refuses in a key.
 fn not_elementwise() -> Vec<String> {
-    use dageist_catalog::allowed::{Context, Outer, Shape};
+    use dageist_catalog::allowed::{Context, Outer, ResultLength};
     use dageist_editor::allowed::{self, After, Chosen, InsertionPoint as WalkedCall};
     let context = WalkedCall::new(
         Context::step(Outer::JoinLeft),
         After::Value {
             dtype: Representative::Int64,
-            shape: Shape::Many,
+            result_length: ResultLength::FrameLength,
         },
     );
     axes::calls_on("call", Representative::Int64)

@@ -7,7 +7,7 @@ use crate::support::{
     FixtureEngine, RequestContext, call, column_argument, document, expression_from,
     integer_literal, many, schema, step,
 };
-use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
+use dageist_catalog::allowed::{Context, Outer, Representative, ResultLength};
 use dageist_editor::allowed::{After, Ending, InsertionPoint};
 use dageist_editor::document::{Document, Walk, WalkedExpression};
 use dageist_engine_contract::polars::{DurationError, DurationUse, RangeCount, TemporalDtype};
@@ -147,10 +147,13 @@ fn gives(walk: &Walk) -> Option<InsertionPoint> {
         .flatten()
 }
 
-fn select_after(dtype: Representative, shape: Shape) -> Option<InsertionPoint> {
+fn select_after(dtype: Representative, result_length: ResultLength) -> Option<InsertionPoint> {
     Some(InsertionPoint::new(
         Context::step(Outer::Select),
-        After::Value { dtype, shape },
+        After::Value {
+            dtype,
+            result_length,
+        },
     ))
 }
 
@@ -229,7 +232,11 @@ fn a_function_gives_its_dtype_from_the_supertype_of_its_expressions() {
         let walk = selecting(function, expressions);
         assert_eq!(walk.refusal(), None, "{function}");
         assert_eq!(walk.not_known(), None, "{function}");
-        assert_eq!(gives(&walk), select_after(dtype, Shape::Many), "{function}");
+        assert_eq!(
+            gives(&walk),
+            select_after(dtype, ResultLength::FrameLength),
+            "{function}"
+        );
     }
 }
 
@@ -246,7 +253,7 @@ fn three_expressions_of_one_class_have_it_as_their_supertype_and_of_more_classes
     assert_eq!(alike.not_known(), None);
     assert_eq!(
         gives(&alike),
-        select_after(Representative::Int64, Shape::Many)
+        select_after(Representative::Int64, ResultLength::FrameLength)
     );
     // Polars takes an integer, a float and a Boolean and gives a float, but it finds that by the
     // supertype of one after another, which the pairs do not say.
@@ -315,7 +322,7 @@ fn datetimes_in_two_zones_are_refused_where_the_call_needs_a_supertype_not_where
     // `Datetime` literals are one value, and so is the string they are made into.
     assert_eq!(
         gives(&text),
-        select_after(Representative::String, Shape::One)
+        select_after(Representative::String, ResultLength::Scalar)
     );
 }
 
@@ -671,7 +678,7 @@ fn what_a_call_gives_of_decimals_is_the_precision_and_the_scale_polars_gives() {
     assert_eq!(dtype_given(&beside), None);
     assert_eq!(
         gives(&beside),
-        select_after(Representative::Decimal, Shape::Many)
+        select_after(Representative::Decimal, ResultLength::FrameLength)
     );
 }
 
@@ -849,7 +856,7 @@ fn the_running_sum_is_a_struct_with_a_field_named_for_each_expression() {
     assert_eq!(one.refusal(), None);
     assert_eq!(
         gives(&one),
-        select_after(Representative::Struct, Shape::Many)
+        select_after(Representative::Struct, ResultLength::FrameLength)
     );
     let two = selecting(
         "polars.cum_sum_horizontal",

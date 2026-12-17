@@ -10,7 +10,9 @@ use crate::support::{
     RequestContext, call, col_then, column_argument, document, engine_context, expression_from,
     fixture_engine, integer_literal, many, named, schema, step,
 };
-use dageist_catalog::allowed::{Context, Count, Inner, Nested, Outer, Representative, Shape};
+use dageist_catalog::allowed::{
+    Context, Count, Inner, Nested, Outer, Representative, ResultLength,
+};
 use dageist_editor::allowed::{After, ConditionState, Ending, InsertionPoint, Unknown};
 use dageist_editor::document::{Document, Walk, WalkedExpression};
 use dageist_engine_contract::{
@@ -94,8 +96,11 @@ fn expression_at<'a>(walk: &'a Walk, path: &[Segment]) -> &'a WalkedExpression {
         .unwrap_or_else(|| panic!("no expression at {path:?}"))
 }
 
-fn after(dtype: Representative, shape: Shape) -> After {
-    After::Value { dtype, shape }
+fn after(dtype: Representative, result_length: ResultLength) -> After {
+    After::Value {
+        dtype,
+        result_length,
+    }
 }
 
 fn at(context: Context, after: After) -> Option<InsertionPoint> {
@@ -126,15 +131,24 @@ fn each_method_of_a_select_item_follows_the_value_before_it() {
     assert_eq!(
         item.insertion_points(),
         vec![
-            at(select, after(Representative::Int64, Shape::Many)),
-            at(select, after(Representative::Int64, Shape::Many)),
-            at(select, after(Representative::Boolean, Shape::Many)),
+            at(
+                select,
+                after(Representative::Int64, ResultLength::FrameLength)
+            ),
+            at(
+                select,
+                after(Representative::Int64, ResultLength::FrameLength)
+            ),
+            at(
+                select,
+                after(Representative::Boolean, ResultLength::FrameLength)
+            ),
         ]
     );
     assert_eq!(item.calls()[0].follows(), Some(After::Root));
     assert_eq!(
         item.calls()[1].follows(),
-        Some(after(Representative::Int64, Shape::Many))
+        Some(after(Representative::Int64, ResultLength::FrameLength))
     );
     assert_eq!(item.ending(), Some(&Ending::Allowed));
     assert_eq!(walk.refusal(), None);
@@ -155,7 +169,7 @@ fn an_aggregate_gives_one_value_and_what_follows_it_follows_one_value() {
         item.insertion_points()[1],
         at(
             Context::step(Outer::Select),
-            after(Representative::Int64, Shape::One)
+            after(Representative::Int64, ResultLength::Scalar)
         )
     );
 }
@@ -186,7 +200,10 @@ fn a_window_key_is_in_its_own_context_inside_the_item_that_holds_it() {
     assert_eq!(key.context(), Some(partition));
     assert_eq!(
         key.insertion_points(),
-        vec![at(partition, after(Representative::Int64, Shape::Many))]
+        vec![at(
+            partition,
+            after(Representative::Int64, ResultLength::FrameLength)
+        )]
     );
     // Walked before the item that holds it.
     assert_eq!(walk.expressions().len(), 2);
@@ -213,7 +230,10 @@ fn a_window_that_joins_gives_a_list() {
         item.insertion_points()[1],
         at(
             Context::step(Outer::Select),
-            after(Representative::List(Inner::Int64), Shape::Many)
+            after(
+                Representative::List(Inner::Int64),
+                ResultLength::FrameLength
+            )
         )
     );
 }
@@ -274,7 +294,7 @@ fn a_window_ordered_without_a_partition_gives_the_walk_its_dtype() {
     for (arguments, dtype) in cases {
         assert_eq!(
             after_window(arguments.clone()),
-            at(select, after(dtype, Shape::Many)),
+            at(select, after(dtype, ResultLength::FrameLength)),
             "{arguments}"
         );
     }
@@ -323,7 +343,10 @@ fn a_condition_follows_where_it_has_come_to_and_gives_the_dtype_of_its_values() 
             at(select, After::Condition(ConditionState::When)),
             at(select, After::Condition(ConditionState::Then)),
             // Integers either way, and a value for each row.
-            at(select, after(Representative::Int64, Shape::Many)),
+            at(
+                select,
+                after(Representative::Int64, ResultLength::FrameLength)
+            ),
         ]
     );
 }
@@ -347,14 +370,14 @@ fn a_column_of_the_other_table_is_read_against_that_table_in_a_right_key() {
         left.insertion_points(),
         vec![at(
             Context::step(Outer::JoinLeft),
-            after(Representative::String, Shape::Many)
+            after(Representative::String, ResultLength::FrameLength)
         )]
     );
     assert_eq!(
         right.insertion_points(),
         vec![at(
             Context::step(Outer::JoinRight),
-            after(Representative::String, Shape::Many)
+            after(Representative::String, ResultLength::FrameLength)
         )]
     );
     assert_eq!(walk.refusal(), None);
@@ -555,15 +578,15 @@ fn a_literal_without_dtype_is_asked_of_the_tables_as_the_dtype_polars_gives_it()
     assert_eq!(
         expression_at(&walk, &item("exprs", 0)).insertion_points(),
         vec![
-            at(select, after(Representative::Int32, Shape::One)),
-            at(select, after(Representative::Boolean, Shape::One)),
+            at(select, after(Representative::Int32, ResultLength::Scalar)),
+            at(select, after(Representative::Boolean, ResultLength::Scalar)),
         ]
     );
     assert_eq!(
         expression_at(&walk, &item("exprs", 1)).insertion_points(),
         vec![
-            at(select, after(Representative::Float64, Shape::One)),
-            at(select, after(Representative::Boolean, Shape::One)),
+            at(select, after(Representative::Float64, ResultLength::Scalar)),
+            at(select, after(Representative::Boolean, ResultLength::Scalar)),
         ]
     );
 }
@@ -591,8 +614,14 @@ fn a_literal_without_dtype_that_ends_a_condition_takes_the_dtype_of_the_values_b
     assert_eq!(
         expression_at(&walk, &item("exprs", 0)).insertion_points()[2..],
         [
-            at(select, after(Representative::Int64, Shape::Many)),
-            at(select, after(Representative::Boolean, Shape::Many)),
+            at(
+                select,
+                after(Representative::Int64, ResultLength::FrameLength)
+            ),
+            at(
+                select,
+                after(Representative::Boolean, ResultLength::FrameLength)
+            ),
         ]
     );
 }
@@ -1714,8 +1743,8 @@ fn an_expression_that_begins_with_a_connected_value_is_walked_as_a_literal_of_it
     assert_eq!(
         walked.insertion_points(),
         vec![
-            at(select, after(Representative::Int64, Shape::One)),
-            at(select, after(Representative::Boolean, Shape::One)),
+            at(select, after(Representative::Int64, ResultLength::Scalar)),
+            at(select, after(Representative::Boolean, ResultLength::Scalar)),
         ]
     );
     assert_eq!(walked.ending(), Some(&Ending::Allowed));
@@ -1736,7 +1765,7 @@ fn a_connected_list_gives_a_count_of_values_of_its_own() {
         walked.insertion_points(),
         vec![at(
             Context::step(Outer::Select),
-            after(Representative::Int64, Shape::Counted)
+            after(Representative::Int64, ResultLength::Counted)
         )]
     );
     assert_eq!(walked.count(), Some(Count::NotKnown));
@@ -1910,7 +1939,7 @@ fn uses_that_take_a_count_of_values_stay_allowed_for_a_connected_list() {
                 } else {
                     Representative::Int64
                 },
-                Shape::One
+                ResultLength::Scalar
             )),
             "{method}"
         );

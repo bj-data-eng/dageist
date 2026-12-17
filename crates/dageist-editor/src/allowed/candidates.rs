@@ -20,7 +20,7 @@ use super::offers::literals_without_dtype::same_for_any_literal_without_dtype;
 use super::offers::outcome::Verdict;
 use super::offers::{offer, offer_input};
 use dageist_catalog::allowed::Representative;
-use dageist_catalog::allowed::table::Shape;
+use dageist_catalog::allowed::table::ResultLength;
 use dageist_catalog::allowed::{Context, default_word, options};
 use dageist_catalog::allowed::{
     LiteralWithoutDtype, adapted_dtype, is_count, is_left_unresolved, is_refused_as_a_count,
@@ -39,7 +39,7 @@ pub enum Candidate {
         /// The class of the dtype of the value, or of each value of the list.
         dtype: Representative,
         /// How many values it gives: one for a value, many for a list.
-        shape: Shape,
+        result_length: ResultLength,
     },
     /// A numeric or string literal.
     Literal(Literal),
@@ -209,7 +209,7 @@ pub fn fit(
                 allowance
             } else if operand_adapts(argument.entry, argument.parameter)
                 && is_required(argument.entry, argument.parameter)
-                && let Some((result, shape)) = same_for_any_literal_without_dtype(
+                && let Some((result, result_length)) = same_for_any_literal_without_dtype(
                     argument.entry,
                     &insertion_point,
                     &Chosen::default(),
@@ -220,7 +220,7 @@ pub fn fit(
                 // A numeric literal that does not adapt takes a dtype the tables cannot say, so the
                 // call gives what it gives for every dtype it could take, where that is one: a
                 // comparison is a `Boolean`.
-                allowance.with_result(result, shape)
+                allowance.with_result(result, result_length)
             } else {
                 allowance.without_result()
             },
@@ -240,10 +240,12 @@ pub fn fit(
                     "the catalogue has no entry `polars.col`",
                 )),
             },
-            Candidate::Input { shape, .. } => {
-                offer_input(&insertion_point, dtype, *shape, questions)?
+            Candidate::Input { result_length, .. } => {
+                offer_input(&insertion_point, dtype, *result_length, questions)?
             }
-            Candidate::Literal(_) => offer_input(&insertion_point, dtype, Shape::One, questions)?,
+            Candidate::Literal(_) => {
+                offer_input(&insertion_point, dtype, ResultLength::Scalar, questions)?
+            }
         };
         // Either side may refuse it. Where both allow it, what the call it is given to gives, its
         // result and its shape, is the argument's, and whether the expression the candidate

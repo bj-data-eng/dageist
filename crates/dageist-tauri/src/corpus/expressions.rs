@@ -5,7 +5,7 @@ use dageist_editor::document::{checked_expression, column_root};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use dageist_catalog::Applies;
-use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
+use dageist_catalog::allowed::{Context, Outer, Representative, ResultLength};
 use dageist_editor::allowed::{self, After, InsertionPoint};
 use dageist_editor::document::Document;
 use dageist_engine_contract::{Expression, Location, Root, Segment, Value};
@@ -29,7 +29,7 @@ fn class_of(after: After) -> Representative {
 /// reaches.
 pub(super) struct Planner<'a> {
     pub grid: &'a Grid,
-    reached: BTreeMap<usize, HashMap<(Representative, Shape), Route>>,
+    reached: BTreeMap<usize, HashMap<(Representative, ResultLength), Route>>,
 }
 
 impl<'a> Planner<'a> {
@@ -41,7 +41,10 @@ impl<'a> Planner<'a> {
     }
 
     /// The classes and shapes an expression in the `context`th context can be brought to.
-    pub(super) fn reach(&mut self, context: usize) -> &HashMap<(Representative, Shape), Route> {
+    pub(super) fn reach(
+        &mut self,
+        context: usize,
+    ) -> &HashMap<(Representative, ResultLength), Route> {
         let grid = self.grid;
         self.reached
             .entry(context)
@@ -67,12 +70,12 @@ impl<'a> Planner<'a> {
     }
 
     /// The contexts and classes, in the order of the grid, where the engine allows the entry
-    /// numbered `entry` after a value of `shape` that an expression can be brought to: first those
+    /// numbered `entry` after a value of `result_length` that an expression can be brought to: first those
     /// where an expression may end at it, then the others, at most `most` of each.
     pub(super) fn insertion_points(
         &mut self,
         entry: usize,
-        shape: Shape,
+        result_length: ResultLength,
         most: usize,
     ) -> Vec<(usize, Representative)> {
         let mut ending = Vec::new();
@@ -81,12 +84,12 @@ impl<'a> Planner<'a> {
             for class in Representative::ALL {
                 let after = self.grid.after_at(After::Value {
                     dtype: class,
-                    shape,
+                    result_length,
                 });
                 let Cell::Allowed { ends, .. } = self.grid.cell(context, after, entry) else {
                     continue;
                 };
-                if !self.reach(context).contains_key(&(class, shape)) {
+                if !self.reach(context).contains_key(&(class, result_length)) {
                     continue;
                 }
                 let list = if ends { &mut ending } else { &mut other };
@@ -140,7 +143,7 @@ struct Made {
 
 /// Which methods the walk says may stand where an expression puts them, by the entry and the
 /// shape of the value it follows.
-type Covered = HashSet<(&'static str, Shape)>;
+type Covered = HashSet<(&'static str, ResultLength)>;
 
 /// What the documents hold so far: the methods that the walk allows at a shape of value, and the
 /// parameters given to each entry.
@@ -158,14 +161,14 @@ fn needs_arguments(entry: &dageist_catalog::Entry) -> bool {
 }
 
 /// The shape of what a call follows, where it follows a value.
-fn shape_of(after: After) -> Option<Shape> {
+fn result_length_of(after: After) -> Option<ResultLength> {
     match after {
-        After::Value { shape, .. } => Some(shape),
+        After::Value { result_length, .. } => Some(result_length),
         After::Root | After::Condition(_) => None,
     }
 }
 
-/// The expression that holds the method `target` after a value of `class` and `shape` in the
+/// The expression that holds the method `target` after a value of `class` and `result_length` in the
 /// `context`th context, and as many methods after it as the engine allows and no expression has
 /// held yet, up to [`MOST_METHODS`].
 fn long_expression(
@@ -174,13 +177,13 @@ fn long_expression(
     target: usize,
     context: usize,
     class: Representative,
-    shape: Shape,
+    result_length: ResultLength,
 ) -> Made {
-    let route = planner.reach(context)[&(class, shape)].clone();
+    let route = planner.reach(context)[&(class, result_length)].clone();
     let mut methods = route.methods.clone();
     let mut after = After::Value {
         dtype: class,
-        shape,
+        result_length,
     };
     let mut next = Some(target);
     let mut added = 0;
@@ -193,7 +196,7 @@ fn long_expression(
         let here = planner.grid.after_at(after);
         let Cell::Allowed {
             class: Some(gives_class),
-            shape: gives_shape,
+            result_length: gives_result_length,
             ..
         } = planner.grid.cell(context, here, entry)
         else {
@@ -201,7 +204,7 @@ fn long_expression(
         };
         after = After::Value {
             dtype: gives_class,
-            shape: gives_shape,
+            result_length: gives_result_length,
         };
         if added > MOST_METHODS {
             break;
@@ -226,7 +229,7 @@ fn long_expression(
             held.applies() == Applies::Expression
                 && !tried.contains(candidate)
                 && !needs_arguments(held)
-                && !covered.contains(&(held.id().as_str(), gives_shape))
+                && !covered.contains(&(held.id().as_str(), gives_result_length))
                 && matches!(
                     planner.grid.cell(context, at, *candidate),
                     Cell::Allowed { class: Some(_), .. }
@@ -271,14 +274,16 @@ pub(super) fn entry_cases(
         }
         match entry.applies() {
             Applies::Expression => {
-                for shape in Shape::ALL {
-                    if coverage.methods.contains(&(id, shape)) || attempted.contains(&(id, shape)) {
+                for result_length in ResultLength::ALL {
+                    if coverage.methods.contains(&(id, result_length))
+                        || attempted.contains(&(id, result_length))
+                    {
                         continue;
                     }
-                    attempted.insert((id, shape));
+                    attempted.insert((id, result_length));
                     let mut chosen = None;
                     for (context, class) in
-                        planner.insertion_points(number, shape, INSERTION_POINTS_TRIED)
+                        planner.insertion_points(number, result_length, INSERTION_POINTS_TRIED)
                     {
                         let made = long_expression(
                             planner,
@@ -286,7 +291,7 @@ pub(super) fn entry_cases(
                             number,
                             context,
                             class,
-                            shape,
+                            result_length,
                         );
                         let (document, at) = made_document(planner, &made);
                         let document = filled(&document);
@@ -294,7 +299,7 @@ pub(super) fn entry_cases(
                         // The method the expression is for stands where the walk says it does.
                         let allows = made.methods.iter().zip(&held).any(
                             |((method, _), (follows, allowed))| {
-                                *method == id && *follows == Some(shape) && *allowed
+                                *method == id && *follows == Some(result_length) && *allowed
                             },
                         );
                         let first = chosen.is_none();
@@ -332,7 +337,7 @@ pub(super) fn entry_cases(
                         name: format!(
                             "{id} after {} {} in {}",
                             class.name(),
-                            shape.name(),
+                            result_length.name(),
                             context_words(planner.grid.contexts[context])
                         ),
                         document,
@@ -407,7 +412,7 @@ pub(super) fn outcome_word(document: &Document) -> String {
 
 /// What the walk says of each method of `made` where `document` puts it: the shape of the value
 /// it follows, and whether it allows the method there.
-fn walked_calls(document: &Document, made: &Made) -> Vec<(Option<Shape>, bool)> {
+fn walked_calls(document: &Document, made: &Made) -> Vec<(Option<ResultLength>, bool)> {
     let reported = super::source::report(document);
     let Some(step) = reported.steps().first() else {
         return vec![(None, false); made.methods.len()];
@@ -424,7 +429,7 @@ fn walked_calls(document: &Document, made: &Made) -> Vec<(Option<Shape>, bool)> 
             (
                 walked_call
                     .and_then(dageist_editor::document::WalkedCall::follows)
-                    .and_then(shape_of),
+                    .and_then(result_length_of),
                 walked_call
                     .and_then(dageist_editor::document::WalkedCall::verdict)
                     .is_some_and(allowed::Verdict::is_allowed),
@@ -474,7 +479,7 @@ pub(super) fn root_cases(planner: &mut Planner<'_>) -> Vec<Case> {
             column_root(super::source::column_of(Representative::Int64)).expect("a column"),
             After::Value {
                 dtype: Representative::Int64,
-                shape: Shape::Many,
+                result_length: ResultLength::FrameLength,
             },
         ),
         (
@@ -482,7 +487,7 @@ pub(super) fn root_cases(planner: &mut Planner<'_>) -> Vec<Case> {
             Root::Input(VALUE.to_owned()),
             After::Value {
                 dtype: Representative::Int64,
-                shape: Shape::One,
+                result_length: ResultLength::Scalar,
             },
         ),
         (
@@ -490,7 +495,7 @@ pub(super) fn root_cases(planner: &mut Planner<'_>) -> Vec<Case> {
             Root::Input(LIST.to_owned()),
             After::Value {
                 dtype: Representative::String,
-                shape: Shape::Many,
+                result_length: ResultLength::FrameLength,
             },
         ),
         (
@@ -498,7 +503,7 @@ pub(super) fn root_cases(planner: &mut Planner<'_>) -> Vec<Case> {
             literal_root(Value::Integer(12)),
             After::Value {
                 dtype: Representative::Int32,
-                shape: Shape::One,
+                result_length: ResultLength::Scalar,
             },
         ),
         (
@@ -506,7 +511,7 @@ pub(super) fn root_cases(planner: &mut Planner<'_>) -> Vec<Case> {
             literal_root(Value::Float(1.5)),
             After::Value {
                 dtype: Representative::Float64,
-                shape: Shape::One,
+                result_length: ResultLength::Scalar,
             },
         ),
         (
@@ -514,7 +519,7 @@ pub(super) fn root_cases(planner: &mut Planner<'_>) -> Vec<Case> {
             literal_root(Value::String("text".to_owned())),
             After::Value {
                 dtype: Representative::String,
-                shape: Shape::One,
+                result_length: ResultLength::Scalar,
             },
         ),
         (
@@ -522,7 +527,7 @@ pub(super) fn root_cases(planner: &mut Planner<'_>) -> Vec<Case> {
             literal_root(Value::Boolean(Some(true))),
             After::Value {
                 dtype: Representative::Boolean,
-                shape: Shape::One,
+                result_length: ResultLength::Scalar,
             },
         ),
     ];
@@ -616,7 +621,7 @@ pub(super) fn condition_cases(planner: &Planner<'_>) -> Vec<Case> {
     };
     let after = After::Value {
         dtype: Representative::Int64,
-        shape: Shape::Many,
+        result_length: ResultLength::FrameLength,
     };
     let method = first_method(planner.grid, select, after);
     let mut ended = put(short.clone());
@@ -690,33 +695,37 @@ pub(super) fn context_method_cases(planner: &mut Planner<'_>) -> Vec<Case> {
     let mut cases = Vec::new();
     for context in (0..grid.contexts.len()).filter(|context| *context != select) {
         let found = grid.contexts[context];
-        let mut candidates: Vec<(usize, Representative, Shape)> = Vec::new();
-        for shape in [Shape::Many, Shape::One, Shape::Counted] {
+        let mut candidates: Vec<(usize, Representative, ResultLength)> = Vec::new();
+        for result_length in [
+            ResultLength::FrameLength,
+            ResultLength::Scalar,
+            ResultLength::Counted,
+        ] {
             for class in Representative::ALL {
                 let after = grid.after_at(After::Value {
                     dtype: class,
-                    shape,
+                    result_length,
                 });
                 for (number, entry) in grid.entries.iter().enumerate() {
                     if entry.applies() == Applies::Expression
                         && !needs_arguments(entry)
                         && matches!(grid.cell(context, after, number), Cell::Allowed { .. })
-                        && planner.reach(context).contains_key(&(class, shape))
+                        && planner.reach(context).contains_key(&(class, result_length))
                         && candidates.len() < TRIED_IN_A_CONTEXT
                     {
-                        candidates.push((number, class, shape));
+                        candidates.push((number, class, result_length));
                     }
                 }
             }
         }
-        for (number, class, shape) in candidates {
+        for (number, class, result_length) in candidates {
             let id = grid.entries[number].id().as_str();
-            let mut route = planner.reach(context)[&(class, shape)].clone();
+            let mut route = planner.reach(context)[&(class, result_length)].clone();
             route.methods.push((
                 id,
                 After::Value {
                     dtype: class,
-                    shape,
+                    result_length,
                 },
             ));
             let made = Made {
@@ -732,7 +741,7 @@ pub(super) fn context_method_cases(planner: &mut Planner<'_>) -> Vec<Case> {
                     name: format!(
                         "{id} after {} {} in {}",
                         class.name(),
-                        shape.name(),
+                        result_length.name(),
                         found.name()
                     ),
                     document,
@@ -763,12 +772,14 @@ pub(super) fn parameter_cases(planner: &mut Planner<'_>, coverage: &mut Coverage
         }
         let document = match entry.applies() {
             Applies::Expression => {
-                let Some((context, class, shape)) = Shape::ALL.into_iter().find_map(|shape| {
-                    planner
-                        .insertion_points(number, shape, 1)
-                        .first()
-                        .map(|(context, class)| (*context, *class, shape))
-                }) else {
+                let Some((context, class, result_length)) =
+                    ResultLength::ALL.into_iter().find_map(|result_length| {
+                        planner
+                            .insertion_points(number, result_length, 1)
+                            .first()
+                            .map(|(context, class)| (*context, *class, result_length))
+                    })
+                else {
                     continue;
                 };
                 let made = long_expression(
@@ -777,7 +788,7 @@ pub(super) fn parameter_cases(planner: &mut Planner<'_>, coverage: &mut Coverage
                     number,
                     context,
                     class,
-                    shape,
+                    result_length,
                 );
                 // Only the method itself: what follows it in a long expression is not what is
                 // asked.
@@ -790,7 +801,7 @@ pub(super) fn parameter_cases(planner: &mut Planner<'_>, coverage: &mut Coverage
                             id,
                             After::Value {
                                 dtype: class,
-                                shape,
+                                result_length,
                             },
                         )])
                         .collect(),

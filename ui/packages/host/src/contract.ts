@@ -610,13 +610,13 @@ export interface ExpressionDtypesView {
 }
 
 /**
- * How many values an expression gives, mirroring `Shape` in the engine: `one` as an aggregate does,
- * `many` as the table has rows, or `counted`, another number that the data or the arguments decide.
+ * How many values an expression gives, mirroring `ResultLength` in the engine: `scalar` as an aggregate does,
+ * `frameLength` as the table has rows, or `counted`, another number that the data or the arguments decide.
  */
-export const VALUE_SHAPES = ['one', 'many', 'counted'] as const;
+export const RESULT_LENGTHS = ['scalar', 'frameLength', 'counted'] as const;
 
 /** How many values an expression gives. */
-export type ValueShapeView = (typeof VALUE_SHAPES)[number];
+export type ResultLengthView = (typeof RESULT_LENGTHS)[number];
 
 /** How far a condition has come, mirroring `ConditionState` in the engine: the call that was last made. */
 export const CONDITION_STATES = ['when', 'then', 'chainedWhen', 'chainedThen'] as const;
@@ -629,7 +629,7 @@ export type AfterView =
   /** No value yet: the call begins an expression. */
   | { readonly kind: 'root' }
   /** A value, which an expression method follows. `dtype` is the class of its dtype. */
-  | { readonly kind: 'value'; readonly dtype: string; readonly shape: ValueShapeView }
+  | { readonly kind: 'value'; readonly dtype: string; readonly resultLength: ResultLengthView }
   /** A condition that is not finished. */
   | { readonly kind: 'condition'; readonly state: ConditionStateView };
 
@@ -828,7 +828,7 @@ export type VerdictView =
       readonly kind: 'allowed';
       /** The dtype the expression has after it, where the call decides it. */
       readonly result: string | null;
-      readonly shape: ValueShapeView;
+      readonly resultLength: ResultLengthView;
       readonly ending: EndingView;
     }
   | { readonly kind: 'refused'; readonly refusal: RefusalView };

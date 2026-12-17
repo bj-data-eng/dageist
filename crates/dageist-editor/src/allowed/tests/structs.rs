@@ -4,7 +4,7 @@
 use super::local::offer;
 
 use crate::allowed::{After, Chosen, Ending, Fields, InsertionPoint, StructArgument, Verdict};
-use dageist_catalog::allowed::{Context, Nested, Outer, Representative, Shape};
+use dageist_catalog::allowed::{Context, Nested, Outer, Representative, ResultLength};
 use dageist_engine_contract::{Dtype, Field, RefusalSource, Rule};
 
 fn entry(id: &str) -> &'static dageist_catalog::Entry {
@@ -16,7 +16,7 @@ fn after_a_struct() -> InsertionPoint {
         Context::step(Outer::Select),
         After::Value {
             dtype: Representative::Struct,
-            shape: Shape::Many,
+            result_length: ResultLength::FrameLength,
         },
     )
 }
@@ -152,7 +152,7 @@ fn a_field_read_of_a_boolean_may_end_a_filters_predicate_and_one_of_a_number_may
         Context::step(Outer::Filter),
         After::Value {
             dtype: Representative::Struct,
-            shape: Shape::Many,
+            result_length: ResultLength::FrameLength,
         },
     );
     let read = |name: &str| {
@@ -184,7 +184,7 @@ fn a_field_read_of_a_boolean_may_end_a_conditions_predicate() {
         Context::inside(Outer::Select, Nested::ConditionPredicate),
         After::Value {
             dtype: Representative::Struct,
-            shape: Shape::Many,
+            result_length: ResultLength::FrameLength,
         },
     );
     let verdict = offer(
@@ -242,7 +242,7 @@ fn names_given_to_an_array_of_no_known_width_are_not_judged_and_fields_are_not_m
         Context::step(Outer::Select),
         After::Value {
             dtype: Representative::Array(dageist_catalog::allowed::Inner::Int64),
-            shape: Shape::Many,
+            result_length: ResultLength::FrameLength,
         },
     );
     let verdict = offer(
@@ -281,7 +281,7 @@ fn arithmetic_on_a_struct_is_refused_where_the_context_refuses_every_method() {
             context,
             After::Value {
                 dtype,
-                shape: Shape::Many,
+                result_length: ResultLength::FrameLength,
             },
         )
     };
@@ -317,7 +317,7 @@ fn each_struct_call_the_walk_cannot_tell_says_why_in_words_of_its_own() {
         Context::step(Outer::JoinLeft),
         After::Value {
             dtype: Representative::Struct,
-            shape: Shape::Many,
+            result_length: ResultLength::FrameLength,
         },
     );
     // The fields of the struct a name is read of are not known.
@@ -368,7 +368,7 @@ fn each_struct_call_the_walk_cannot_tell_says_why_in_words_of_its_own() {
                 Context::step(Outer::PivotAggregate),
                 After::Value {
                     dtype: Representative::Struct,
-                    shape: Shape::Many,
+                    result_length: ResultLength::FrameLength,
                 },
             ),
             &Chosen::default()
@@ -385,7 +385,7 @@ fn each_struct_call_the_walk_cannot_tell_says_why_in_words_of_its_own() {
                 Context::step(Outer::Filter),
                 After::Value {
                     dtype: Representative::Struct,
-                    shape: Shape::Many,
+                    result_length: ResultLength::FrameLength,
                 },
             ),
             &Chosen::default()
@@ -422,7 +422,7 @@ fn after(dtype: Representative) -> InsertionPoint {
         Context::step(Outer::Select),
         After::Value {
             dtype,
-            shape: Shape::Many,
+            result_length: ResultLength::FrameLength,
         },
     )
 }
@@ -453,7 +453,7 @@ fn rle_gives_the_length_of_each_run_before_its_value_as_a_struct_of_the_count_th
         &Chosen::default(),
     );
     let allowance = allowed(&verdict);
-    assert_eq!(allowance.shape(), Shape::Counted);
+    assert_eq!(allowance.result_length(), ResultLength::Counted);
     assert_eq!(
         allowance.result().and_then(|result| result.class()),
         Some(Representative::Struct)
@@ -659,7 +659,7 @@ fn an_unnest_among_the_predicates_of_a_filter_is_refused_for_the_first_field_tha
             Context::step(Outer::Filter),
             After::Value {
                 dtype: Representative::Struct,
-                shape: Shape::Many,
+                result_length: ResultLength::FrameLength,
             },
         ),
         &Chosen::default()
@@ -685,7 +685,7 @@ fn a_struct_given_as_an_exponent_is_named_by_its_dtype_where_every_field_is_know
         Context::step(Outer::Select),
         After::Value {
             dtype: Representative::Int64,
-            shape: Shape::Many,
+            result_length: ResultLength::FrameLength,
         },
     );
     let clause = |fields: &Fields| {

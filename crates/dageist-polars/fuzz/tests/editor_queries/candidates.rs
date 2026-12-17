@@ -8,7 +8,7 @@ use super::local::{fit, literal_class};
 
 use polars::prelude::{DataType, IntoLazy, lit};
 
-use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
+use dageist_catalog::allowed::{Context, Outer, Representative, ResultLength};
 use dageist_editor::allowed::{After, ArgumentSlot, Candidate, InsertionPoint, Literal, Slot};
 use dageist_polars::polars_types::from_polars_dtype;
 
@@ -19,7 +19,7 @@ fn entry(id: &str) -> &'static dageist_catalog::Entry {
 fn after(dtype: Representative) -> After {
     After::Value {
         dtype,
-        shape: Shape::Many,
+        result_length: ResultLength::FrameLength,
     }
 }
 

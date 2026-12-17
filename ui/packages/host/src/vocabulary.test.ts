@@ -13,7 +13,7 @@ import {
   STAGES,
   THING_KINDS,
   VALUE_KINDS,
-  VALUE_SHAPES,
+  RESULT_LENGTHS,
   VALUE_TYPES,
   WANTED,
 } from './contract';
@@ -105,13 +105,13 @@ describe('the words the decoders read', () => {
         ),
     },
     {
-      list: 'valueShapes',
-      words: VALUE_SHAPES,
+      list: 'resultLengths',
+      words: RESULT_LENGTHS,
       accepts: (word) =>
         decodeRun(
           replaced(
             report,
-            ['steps', 4, 'walk', 'expressions', 0, 'calls', 1, 'follows', 'shape'],
+            ['steps', 4, 'walk', 'expressions', 0, 'calls', 1, 'follows', 'resultLength'],
             word,
           ),
         ),

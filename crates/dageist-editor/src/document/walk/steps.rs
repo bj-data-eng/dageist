@@ -1,13 +1,13 @@
 //! The checks of a step as a whole: its grouping, its shortcuts and its NaN tests.
 
 use super::arguments::option_words;
-use super::counts::given_other_than_one_value;
+use super::counts::given_other_than_a_scalar;
 use super::{Operand, Walk, WalkRefusal, Walker};
 use crate::allowed;
 use crate::allowed::{After, Allowance, Chosen, InsertionPoint, Verdict};
 use crate::document::model::{Step, admitted_entry};
 use dageist_catalog::allowed::{
-    Context, Count, Outer, Representative, Shape, rule_forbids_a_grouped_name_given_twice,
+    Context, Count, Outer, Representative, ResultLength, rule_forbids_a_grouped_name_given_twice,
     rule_forbids_a_parameter_given_more_than_one_value, rule_refusal, rule_refusal_because,
 };
 use dageist_catalog::allowed::{
@@ -75,8 +75,8 @@ impl Walker<'_> {
             let some = self
                 .selected
                 .iter()
-                .find(|(_, shape, count)| {
-                    *shape == Shape::Counted
+                .find(|(_, result_length, count)| {
+                    *result_length == ResultLength::Counted
                         && !matches!(count, Count::Exactly(1) | Count::AtMost(1))
                 })
                 .map(|(location, _, _)| location.clone());
@@ -175,7 +175,7 @@ impl Walker<'_> {
                 Context::step(Outer::Aggregate),
                 After::Value {
                     dtype: class,
-                    shape: Shape::Many,
+                    result_length: ResultLength::FrameLength,
                 },
             );
             if let Verdict::Refused(refusal) =
@@ -234,7 +234,7 @@ impl Walker<'_> {
                 Context::step(Outer::Select),
                 After::Value {
                     dtype: class,
-                    shape: Shape::Many,
+                    result_length: ResultLength::FrameLength,
                 },
             );
             let computes = matches!(
@@ -255,7 +255,7 @@ impl Walker<'_> {
         }
         // The share is one value, which Polars checks as it reads it for the first of them.
         if let Some((parameter, given)) =
-            given_other_than_one_value(admitted_entry(self.step), found)
+            given_other_than_a_scalar(admitted_entry(self.step), found)
             && let Err(refusal) =
                 rule_forbids_a_parameter_given_more_than_one_value(parameter, given)
         {
@@ -849,7 +849,7 @@ impl Walker<'_> {
                 Context::step(Outer::Select),
                 After::Value {
                     dtype: class,
-                    shape: Shape::Many,
+                    result_length: ResultLength::FrameLength,
                 },
             );
             if let Verdict::Refused(refusal) =

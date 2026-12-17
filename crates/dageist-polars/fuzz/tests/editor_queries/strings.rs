@@ -5,7 +5,7 @@ use super::local::{fit, offer};
 
 use polars::prelude::{DataType, JoinType, col, lit};
 
-use dageist_catalog::allowed::{Context, Outer, Shape};
+use dageist_catalog::allowed::{Context, Outer, ResultLength};
 use dageist_catalog::allowed::{Inner, Representative};
 use dageist_editor::allowed::{
     After, ArgumentSlot, Candidate, Chosen, InsertionPoint, Literal, Slot, Verdict,
@@ -19,12 +19,22 @@ fn entry(id: &str) -> &'static dageist_catalog::Entry {
     dageist_catalog::entry(id).unwrap_or_else(|| panic!("no entry {id}"))
 }
 
-fn at(context: Context, dtype: Representative, shape: Shape) -> InsertionPoint {
-    InsertionPoint::new(context, After::Value { dtype, shape })
+fn at(context: Context, dtype: Representative, shape: ResultLength) -> InsertionPoint {
+    InsertionPoint::new(
+        context,
+        After::Value {
+            dtype,
+            result_length: shape,
+        },
+    )
 }
 
 fn select_after(dtype: Representative) -> InsertionPoint {
-    at(Context::step(Outer::Select), dtype, Shape::Many)
+    at(
+        Context::step(Outer::Select),
+        dtype,
+        ResultLength::FrameLength,
+    )
 }
 
 fn result_of(verdict: &Verdict) -> Option<String> {
@@ -114,7 +124,7 @@ fn a_length_is_an_unsigned_integer_and_a_test_is_a_boolean() {
         &at(
             Context::step(Outer::Filter),
             Representative::String,
-            Shape::Many,
+            ResultLength::FrameLength,
         ),
         &Chosen::default().with_arguments(&[("suffix", Representative::String)]),
     );
@@ -313,7 +323,11 @@ fn a_split_may_be_in_a_join_key_as_polars_joins_on_a_list_of_strings() {
     for outer in [Outer::JoinLeft, Outer::JoinRight] {
         let verdict = offer(
             entry("Expr.str.split"),
-            &at(Context::step(outer), Representative::String, Shape::Many),
+            &at(
+                Context::step(outer),
+                Representative::String,
+                ResultLength::FrameLength,
+            ),
             &Chosen::default().with_arguments(&[("by", Representative::String)]),
         );
         assert!(verdict.is_allowed(), "{outer:?}: {verdict:?}");
@@ -332,7 +346,7 @@ fn given_a_literal(id: &str, parameter: &'static str, literal: Literal) -> Optio
         Context::step(Outer::Select),
         After::Value {
             dtype: Representative::String,
-            shape: Shape::Many,
+            result_length: ResultLength::FrameLength,
         },
     );
     let slot = Slot::new(

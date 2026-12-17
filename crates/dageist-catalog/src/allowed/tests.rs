@@ -8,7 +8,8 @@ use crate::allowed::dtype::{Representative, ResultDtype};
 use crate::allowed::rules::{forbids_end, governing, rule_needs_boolean_end, rule_statement};
 use crate::allowed::table::dtype_name;
 use crate::allowed::table::{
-    self, ContextLine, DtypeLine, OptionLine, Outcome, Shape, Tables, lines, measured_classes,
+    self, ContextLine, DtypeLine, OptionLine, Outcome, ResultLength, Tables, lines,
+    measured_classes,
 };
 use crate::{self as catalog, Applies, Kind, ParameterDefault};
 use dageist_engine_contract::{DocumentDtype, Dtype, Rule, Stage, TimeZonePolicy};
@@ -443,13 +444,13 @@ fn the_mistakes_schema_resolution_does_not_show_are_refused_at_execution() {
 #[test]
 fn a_method_that_reduces_gives_one_value_and_one_that_runs_gives_many() {
     let tables = Tables::committed();
-    let shape = |entry: &'static str| match tables.dtypes.get(&(
+    let result_length = |entry: &'static str| match tables.dtypes.get(&(
         entry,
         None,
         Some(Representative::Int64),
         None,
     )) {
-        Some(Outcome::Allowed(Some(produces))) => produces.shape,
+        Some(Outcome::Allowed(Some(produces))) => produces.result_length,
         other => panic!("{entry}: {other:?}"),
     };
     for reduces in [
@@ -460,7 +461,7 @@ fn a_method_that_reduces_gives_one_value_and_one_that_runs_gives_many() {
         "Expr.first",
         "Expr.last",
     ] {
-        assert_eq!(shape(reduces), Shape::One, "{reduces}");
+        assert_eq!(result_length(reduces), ResultLength::Scalar, "{reduces}");
     }
     for runs in [
         "Expr.cum_sum",
@@ -469,7 +470,7 @@ fn a_method_that_reduces_gives_one_value_and_one_that_runs_gives_many() {
         "Expr.is_null",
         "Expr.shift",
     ] {
-        assert_eq!(shape(runs), Shape::Many, "{runs}");
+        assert_eq!(result_length(runs), ResultLength::FrameLength, "{runs}");
     }
 }
 
@@ -539,25 +540,31 @@ fn an_end_rule_about_a_dtype_does_not_refuse_what_it_does_not_know() {
             .find(|rule| rule_needs_boolean_end(*rule, context))
             .expect("a rule about the Boolean");
         assert_eq!(
-            forbids_end(context, Some(&number), Shape::Many, 0),
+            forbids_end(context, Some(&number), ResultLength::FrameLength, 0),
             Some(rule)
         );
         assert_eq!(
-            forbids_end(context, Some(&list), Shape::Many, 0),
+            forbids_end(context, Some(&list), ResultLength::FrameLength, 0),
             Some(rule)
         );
-        assert_eq!(forbids_end(context, Some(&boolean), Shape::Many, 0), None);
+        assert_eq!(
+            forbids_end(context, Some(&boolean), ResultLength::FrameLength, 0),
+            None
+        );
         // Not known: the function an expression begins with takes the dtype of a column, and an
         // argument decides what some methods give.
-        assert_eq!(forbids_end(context, None, Shape::Many, 0), None);
+        assert_eq!(
+            forbids_end(context, None, ResultLength::FrameLength, 0),
+            None
+        );
     }
     // The rule about how many values is not about a dtype.
     let aggregate = Context::step(Outer::PivotAggregate);
     assert_eq!(
-        forbids_end(aggregate, None, Shape::Many, 0),
+        forbids_end(aggregate, None, ResultLength::FrameLength, 0),
         Some(Rule::PivotAggregateGivesOneValue)
     );
-    assert_eq!(forbids_end(aggregate, None, Shape::One, 0), None);
+    assert_eq!(forbids_end(aggregate, None, ResultLength::Scalar, 0), None);
 }
 
 #[test]
@@ -576,7 +583,7 @@ fn a_having_predicate_gives_one_value_for_each_group_that_polars_casts_to_a_bool
         "Decimal(10, 2)",
     ] {
         assert_eq!(
-            forbids_end(having, Some(&value(kept)), Shape::One, 0),
+            forbids_end(having, Some(&value(kept)), ResultLength::Scalar, 0),
             None,
             "{kept}"
         );
@@ -589,21 +596,21 @@ fn a_having_predicate_gives_one_value_for_each_group_that_polars_casts_to_a_bool
         "Struct(x: Int64, y: String)",
     ] {
         assert_eq!(
-            forbids_end(having, Some(&value(refused)), Shape::One, 0),
+            forbids_end(having, Some(&value(refused)), ResultLength::Scalar, 0),
             Some(Rule::HavingCastsToBoolean),
             "{refused}"
         );
     }
     // What is not known is not refused, but the values of a group are a list whatever dtype they
     // have.
-    assert_eq!(forbids_end(having, None, Shape::One, 0), None);
-    for shape in [Shape::Many, Shape::Counted] {
+    assert_eq!(forbids_end(having, None, ResultLength::Scalar, 0), None);
+    for result_length in [ResultLength::FrameLength, ResultLength::Counted] {
         assert_eq!(
-            forbids_end(having, Some(&value("Boolean")), shape, 0),
+            forbids_end(having, Some(&value("Boolean")), result_length, 0),
             Some(Rule::HavingGivesOneValue)
         );
         assert_eq!(
-            forbids_end(having, None, shape, 0),
+            forbids_end(having, None, result_length, 0),
             Some(Rule::HavingGivesOneValue)
         );
     }
@@ -611,20 +618,25 @@ fn a_having_predicate_gives_one_value_for_each_group_that_polars_casts_to_a_bool
     // is kept.
     for refused in ["Int64", "Float64", "Null", "Decimal(10, 2)", "String"] {
         assert_eq!(
-            forbids_end(having, Some(&value(refused)), Shape::One, 1),
+            forbids_end(having, Some(&value(refused)), ResultLength::Scalar, 1),
             Some(Rule::HavingCastsToBoolean),
             "{refused} beside another"
         );
     }
     assert_eq!(
-        forbids_end(having, Some(&value("Boolean")), Shape::One, 1),
+        forbids_end(having, Some(&value("Boolean")), ResultLength::Scalar, 1),
         None
     );
     // An aggregate and a key stand in no such context: they end as a select's item does.
     for outer in [Outer::Aggregate, Outer::GroupKey] {
         let context = Context::step(outer);
         assert_eq!(
-            forbids_end(context, Some(&value("String")), Shape::Many, 0),
+            forbids_end(
+                context,
+                Some(&value("String")),
+                ResultLength::FrameLength,
+                0
+            ),
             None
         );
     }
@@ -817,11 +829,11 @@ const fn next_stage(stage: Stage) -> Option<Stage> {
     }
 }
 
-const fn next_shape(shape: Shape) -> Option<Shape> {
-    match shape {
-        Shape::One => Some(Shape::Many),
-        Shape::Many => Some(Shape::Counted),
-        Shape::Counted => None,
+const fn next_result_length(result_length: ResultLength) -> Option<ResultLength> {
+    match result_length {
+        ResultLength::Scalar => Some(ResultLength::FrameLength),
+        ResultLength::FrameLength => Some(ResultLength::Counted),
+        ResultLength::Counted => None,
     }
 }
 
@@ -844,7 +856,10 @@ fn the_rule_list_is_every_variant_in_order() {
 #[test]
 fn the_stage_and_shape_lists_are_every_variant_in_order() {
     assert_eq!(chain(Stage::SchemaResolution, next_stage), Stage::ALL);
-    assert_eq!(chain(Shape::One, next_shape), Shape::ALL);
+    assert_eq!(
+        chain(ResultLength::Scalar, next_result_length),
+        ResultLength::ALL
+    );
 }
 
 #[test]

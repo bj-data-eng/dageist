@@ -217,7 +217,7 @@ function offersFor(insertionPoint: InsertionPointView, entry: string, verdict: V
 const ALLOWED: VerdictView = {
   kind: 'allowed',
   result: null,
-  shape: 'one',
+  resultLength: 'scalar',
   ending: { kind: 'allowed' },
 };
 

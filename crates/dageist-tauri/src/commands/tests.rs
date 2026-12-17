@@ -71,7 +71,7 @@ fn asked(other: &str) -> Vec<(&'static str, Value, First)> {
             "wraps_at",
             json!({
                 "positions": select,
-                "after": { "kind": "value", "dtype": "Int64", "shape": "many" },
+                "after": { "kind": "value", "dtype": "Int64", "resultLength": "frameLength" },
             }),
         ),
         (

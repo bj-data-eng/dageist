@@ -5,7 +5,7 @@ use crate::support::{
     call, col_call, col_then, column_argument, expression_from, fixture_engine, integer_literal,
     many, step, string_literal,
 };
-use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
+use dageist_catalog::allowed::{Context, Outer, Representative, ResultLength};
 use dageist_editor::allowed::{After, InsertionPoint};
 use dageist_editor::document::{Cause, EditProblem, checked_call, column_expression, column_root};
 use dageist_engine_contract::polars::QuestionContext;
@@ -39,7 +39,7 @@ fn after_integers() -> InsertionPoint {
         Context::step(Outer::Select),
         After::Value {
             dtype: Representative::Int64,
-            shape: Shape::Many,
+            result_length: ResultLength::FrameLength,
         },
     )
 }

@@ -11,7 +11,7 @@ use super::dtype::{Representative, ResultDtype};
 use super::measuring_frame::without_the_measuring_frame;
 use super::rules;
 use super::table::{
-    Looked, NOT_MEASURED, OptionValue, Outcome, Produces, Reason, SENSITIVE, Shape,
+    Looked, NOT_MEASURED, OptionValue, Outcome, Produces, Reason, ResultLength, SENSITIVE,
     TABLE_NAME_BEFORE_CLAUSE, Tables, coerces, dtype_name, has_a_subject, is_of_nested_dtypes,
     measured_classes, read_as,
 };
@@ -227,11 +227,12 @@ fn polars_reason_parts(listed: Option<&str>, rest: &str) -> ReasonParts {
 /// The refusal of an expression that gives a count of values other than one or the table's rows
 /// where `context` takes only those, in the words of the table of counts: what Polars says of
 /// such an expression there, after the count it is.
-pub fn count_refusal(context: Context, shape: Shape) -> Option<Refusal> {
-    if shape != Shape::Counted {
+pub fn count_refusal(context: Context, result_length: ResultLength) -> Option<Refusal> {
+    if result_length != ResultLength::Counted {
         return None;
     }
-    let Some(Outcome::Refused(reason)) = Tables::committed().counts.get(&(context, shape)) else {
+    let Some(Outcome::Refused(reason)) = Tables::committed().counts.get(&(context, result_length))
+    else {
         return None;
     };
     Some(Refusal::backend(
@@ -546,7 +547,7 @@ pub fn refusal_of_a_connected_list(refusal: &Refusal) -> Refusal {
 ///
 /// The refusal, in the words of the table of counts.
 pub fn refuse_a_count_that_may_not_end(context: Context) -> Result<(), Refusal> {
-    count_refusal(context, Shape::Counted).map_or(Ok(()), Err)
+    count_refusal(context, ResultLength::Counted).map_or(Ok(()), Err)
 }
 
 /// The refusal of a key that the caller has already found repeats a pair of
@@ -888,14 +889,15 @@ pub struct ReceiverFit {
     /// The output dtype, where the measured arguments agree.
     pub result: Option<ResultDtype>,
     /// How many values the call gives.
-    pub shape: Shape,
+    pub result_length: ResultLength,
 }
 
 impl ReceiverFit {
     fn of(produces: Option<&Produces>) -> Self {
         Self {
             result: produces.map(|produces| produces.result.clone()),
-            shape: produces.map_or(Shape::Many, |produces| produces.shape),
+            result_length: produces
+                .map_or(ResultLength::FrameLength, |produces| produces.result_length),
         }
     }
 }
@@ -1019,14 +1021,20 @@ pub fn on_receiver(
     }
     if let Some(first) = given_fits.first() {
         let same_result = given_fits.iter().all(|found| found.result == first.result);
-        let same_shape = given_fits.iter().all(|found| found.shape == first.shape);
+        let same_result_length = given_fits
+            .iter()
+            .all(|found| found.result_length == first.result_length);
         fit = Some(ReceiverFit {
             result: if same_result {
                 first.result.clone()
             } else {
                 None
             },
-            shape: if same_shape { first.shape } else { Shape::Many },
+            result_length: if same_result_length {
+                first.result_length
+            } else {
+                ResultLength::FrameLength
+            },
         });
     }
     for parameter in required {
@@ -1069,14 +1077,20 @@ pub fn on_receiver(
         // What the argument decides is known when every dtype that fits
         // gives the same.
         let same_result = fitting.iter().all(|found| found.result == first.result);
-        let same_shape = fitting.iter().all(|found| found.shape == first.shape);
+        let same_result_length = fitting
+            .iter()
+            .all(|found| found.result_length == first.result_length);
         fit.get_or_insert(ReceiverFit {
             result: if same_result {
                 first.result.clone()
             } else {
                 None
             },
-            shape: if same_shape { first.shape } else { Shape::Many },
+            result_length: if same_result_length {
+                first.result_length
+            } else {
+                ResultLength::FrameLength
+            },
         });
     }
     match fit {
@@ -1201,7 +1215,7 @@ fn the_ranks_are_of_a_cast_that_fails(first_class: Representative, class: Repres
 fn is_in_gives() -> ReceiverFit {
     ReceiverFit {
         result: Some(ResultDtype::of_class(Representative::Boolean)),
-        shape: Shape::Many,
+        result_length: ResultLength::FrameLength,
     }
 }
 
@@ -1454,12 +1468,12 @@ mod tests {
     #[test]
     fn a_count_refusal_splits_into_the_count_and_its_context_and_polars_line_of_the_counts() {
         let mut seen = 0;
-        for ((context, shape), outcome) in &Tables::committed().counts {
-            let (Shape::Counted, Outcome::Refused(reason)) = (shape, outcome) else {
+        for ((context, result_length), outcome) in &Tables::committed().counts {
+            let (ResultLength::Counted, Outcome::Refused(reason)) = (result_length, outcome) else {
                 continue;
             };
             seen += 1;
-            let refusal = count_refusal(*context, Shape::Counted).expect("a refusal");
+            let refusal = count_refusal(*context, ResultLength::Counted).expect("a refusal");
             let statement = format!(
                 "An expression whose length the data or the arguments decide, neither 1 nor the \
                  height of the table, cannot end in `{context}`"

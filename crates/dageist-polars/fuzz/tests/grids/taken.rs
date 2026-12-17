@@ -1166,7 +1166,7 @@ fn a_parameter_that_polars_reads_as_one_value_is_given_one_as_polars_asks_in_a_s
         }
         param
             .parameter
-            .one_value()
+            .scalar_form()
             .is_none()
             .then(|| "the parameter is not declared to take one scalar value".to_owned())
     });

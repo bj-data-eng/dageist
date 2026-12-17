@@ -488,7 +488,7 @@ describe('the options of an entry', () => {
 describe('where a slot stands', () => {
   const insertionPoint: InsertionPointView = {
     context: { outer: 'select', nested: 'condition.value' },
-    after: { kind: 'value', dtype: 'Int64', shape: 'one' },
+    after: { kind: 'value', dtype: 'Int64', resultLength: 'scalar' },
   };
 
   it('is the positions that hold the expression, which the engine reads as a context', () => {
@@ -502,11 +502,11 @@ describe('where a slot stands', () => {
         { kind: 'outer', name: 'select' },
         { kind: 'nested', name: 'condition.value' },
       ],
-      after: { kind: 'value', dtype: 'Int64', shape: 'one' },
+      after: { kind: 'value', dtype: 'Int64', resultLength: 'scalar' },
     });
   });
 
-  it('goes one position deeper by a parameter inside the expression', () => {
+  it('goes one context position deeper by a parameter inside the expression', () => {
     const outer = [{ kind: 'outer', name: 'filter' }] as const;
     expect(within(outer, { kind: 'nested', name: 'over.partition_by' })).toEqual([
       { kind: 'outer', name: 'filter' },

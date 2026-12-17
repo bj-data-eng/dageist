@@ -2,7 +2,7 @@
 //! refuses by a rule of its own before it asks the tables.
 
 use dageist_catalog::allowed::{
-    Context, Outer, Representative, Shape, ShiftFill, Shifted, forbids_shift_fill,
+    Context, Outer, Representative, ResultLength, ShiftFill, Shifted, forbids_shift_fill,
     rule_forbids_a_literal_beside_values_in_a_group, rule_forbids_a_name_kept_of_no_column,
     rule_forbids_a_range_that_cannot_be_made, rule_refusal, rule_refusal_because,
 };
@@ -103,7 +103,7 @@ impl Walker<'_> {
             && (matches!(
                 cur,
                 Cur::Value {
-                    shape: Shape::One,
+                    result_length: ResultLength::Scalar,
                     taken: Taken { window: true, .. },
                     ..
                 }

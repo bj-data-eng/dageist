@@ -5,7 +5,7 @@ use super::{Cur, Operand, WalkedCall};
 use crate::allowed;
 use crate::allowed::{After, Chosen, Ending, InsertionPoint, Literal, Unknown, Verdict};
 use dageist_catalog::allowed::{
-    Context, ListElement, LiteralWithoutDtype, Outer, Representative, ResultDtype, Shape,
+    Context, ListElement, LiteralWithoutDtype, Outer, Representative, ResultDtype, ResultLength,
     list_literal_dtype, operand_adapts,
 };
 use dageist_catalog::{Applies, Entry, Kind, Role};
@@ -74,13 +74,13 @@ pub(super) fn cast_literal(
 pub(super) fn widens(
     entry: &Entry,
     arguments: &[(String, Operand)],
-    receiver: Option<Shape>,
+    receiver: Option<ResultLength>,
     next: &Cur,
     before: bool,
 ) -> bool {
-    let widens_here = receiver == Some(Shape::One)
+    let widens_here = receiver == Some(ResultLength::Scalar)
         && arguments.iter().any(|(name, operand)| {
-            operand.shape == Shape::Many
+            operand.result_length == ResultLength::FrameLength
                 && entry.parameters().iter().any(|parameter| {
                     parameter.name() == name && !parameter.broadcasts_in_a_window()
                 })
@@ -88,7 +88,7 @@ pub(super) fn widens(
     let many = matches!(
         next,
         Cur::Value {
-            shape: Shape::Many,
+            result_length: ResultLength::FrameLength,
             ..
         }
     );
@@ -268,7 +268,7 @@ fn gives_back_every_number(
             Context::step(Outer::Select),
             After::Value {
                 dtype: class,
-                shape: Shape::Many,
+                result_length: ResultLength::FrameLength,
             },
         );
         if let Verdict::Allowed(allowance) =

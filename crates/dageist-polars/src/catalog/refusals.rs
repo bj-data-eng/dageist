@@ -265,7 +265,7 @@ pub(crate) fn key_that_panics_a_count_of_groups(keys: &[Expr], schema: &Schema) 
     if keys.is_empty() || !keys.iter().all(is_input_independent) {
         return None;
     }
-    keys.iter().position(|key| !is_one_value(key, schema))
+    keys.iter().position(|key| !is_scalar(key, schema))
 }
 
 /// Whether `key` depends on the input as Polars' streaming engine takes it to: a column, a selector
@@ -324,12 +324,12 @@ fn holds_a_window(expression: &Expr) -> bool {
 /// the rest of the rows. The window of a literal, and of what is made of it value by value, is
 /// sized by its own height and written whole, and so is a window that explodes the groups it
 /// aggregates, which gives each key the value of its group once.
-fn aggregates_what_is_not_one_value(key: &Expr, schema: &Schema) -> bool {
+fn aggregates_a_non_scalar(key: &Expr, schema: &Schema) -> bool {
     key.into_iter().any(|part| {
         matches!(part, Expr::Over { function, mapping, .. }
             if *mapping != WindowMapping::Explode
-                && is_one_value(function, schema)
-                && function.into_iter().any(|inner| !is_one_value(inner, schema)))
+                && is_scalar(function, schema)
+                && function.into_iter().any(|inner| !is_scalar(inner, schema)))
     })
 }
 
@@ -368,13 +368,13 @@ pub(crate) fn window_resolved_without_a_column(
         || !keys.iter().all(reads_none)
         || !conditions.iter().all(reads_none)
         || !aggregates.iter().all(reads_none)
-        || keys.iter().all(|key| is_one_value(key, schema))
+        || keys.iter().all(|key| is_scalar(key, schema))
     {
         return None;
     }
     let first = |expressions: &[Expr]| expressions.iter().position(holds_a_window);
     keys.iter()
-        .position(|key| aggregates_what_is_not_one_value(key, schema))
+        .position(|key| aggregates_a_non_scalar(key, schema))
         .map(WindowIn::Key)
         .or_else(|| first(conditions).map(WindowIn::Condition))
         .or_else(|| first(aggregates).map(WindowIn::Aggregate))
@@ -382,7 +382,7 @@ pub(crate) fn window_resolved_without_a_column(
 
 /// Whether `key` is one value to Polars against the table `schema`, which it may fail to say of an
 /// expression it cannot resolve: that is not one value.
-fn is_one_value(key: &Expr, schema: &Schema) -> bool {
+fn is_scalar(key: &Expr, schema: &Schema) -> bool {
     key.clone().meta().is_scalar(Some(schema)).unwrap_or(false)
 }
 

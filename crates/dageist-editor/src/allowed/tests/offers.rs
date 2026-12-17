@@ -4,7 +4,7 @@
 use super::local::{offer, offers, wraps};
 
 use crate::allowed::{After, Chosen, ConditionState, Ending, InsertionPoint, Unknown, Verdict};
-use dageist_catalog::allowed::{Context, Nested, Outer, Position, Representative, Shape};
+use dageist_catalog::allowed::{Context, Nested, Outer, Position, Representative, ResultLength};
 use dageist_engine_contract::RefusalSource;
 use dageist_engine_contract::{Rule, Stage};
 
@@ -15,7 +15,7 @@ fn entry(id: &str) -> &'static dageist_catalog::Entry {
 fn after(dtype: Representative) -> After {
     After::Value {
         dtype,
-        shape: Shape::Many,
+        result_length: ResultLength::FrameLength,
     }
 }
 
@@ -111,12 +111,18 @@ fn a_column_or_a_literal_given_its_dtype_gives_it() {
             Some(dtype.name()),
             "{given:?}"
         );
-        assert_eq!(given.allowance().expect("offered").shape(), Shape::Many);
+        assert_eq!(
+            given.allowance().expect("offered").result_length(),
+            ResultLength::FrameLength
+        );
     }
     // A literal is one value.
     let literal = giving("polars.lit", &root, Representative::Int8);
     assert_eq!(result_of(&literal).as_deref(), Some("Int8"), "{literal:?}");
-    assert_eq!(literal.allowance().expect("offered").shape(), Shape::One);
+    assert_eq!(
+        literal.allowance().expect("offered").result_length(),
+        ResultLength::Scalar
+    );
 }
 
 #[test]

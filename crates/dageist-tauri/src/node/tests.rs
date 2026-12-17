@@ -512,7 +512,7 @@ fn the_run_command_reports_what_the_tables_say_of_each_call() {
     );
     assert_eq!(
         walked["calls"][1]["follows"],
-        json!({ "kind": "value", "dtype": "Datetime(us)", "shape": "many" })
+        json!({ "kind": "value", "dtype": "Datetime(us)", "resultLength": "frameLength" })
     );
     assert_eq!(walked["calls"][1]["verdict"]["kind"], "allowed");
     assert_eq!(walked["calls"][1]["verdict"]["result"], "Date");
@@ -602,7 +602,7 @@ fn a_step_with_something_still_to_be_picked_is_incomplete_at_it_and_the_next_is_
         item["insertionPoints"][0],
         json!({
             "context": { "outer": "select", "nested": null },
-            "after": { "kind": "value", "dtype": "Datetime(us)", "shape": "many" }
+            "after": { "kind": "value", "dtype": "Datetime(us)", "resultLength": "frameLength" }
         })
     );
     assert_eq!(

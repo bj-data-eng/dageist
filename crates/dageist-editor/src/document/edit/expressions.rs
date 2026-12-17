@@ -319,7 +319,7 @@ fn method_of(method: &Location) -> Result<(Location, usize), EditError> {
 mod tests {
     use super::super::super::model::{Step, checked_call, column_expression};
     use crate::allowed::After;
-    use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
+    use dageist_catalog::allowed::{Context, Outer, Representative, ResultLength};
     use dageist_catalog::entry;
     use dageist_engine_contract::RequestContext;
     use dageist_engine_contract::StepId;
@@ -351,7 +351,7 @@ mod tests {
             Context::step(Outer::Select),
             After::Value {
                 dtype: Representative::Int64,
-                shape: Shape::Many,
+                result_length: ResultLength::FrameLength,
             },
         );
         let request = RequestContext::within(std::time::Duration::from_secs(60));

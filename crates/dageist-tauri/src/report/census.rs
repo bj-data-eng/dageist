@@ -26,7 +26,7 @@
 use dageist_editor::document::{checked_call, column_expression};
 use std::collections::BTreeSet;
 
-use dageist_catalog::allowed::{ListElement, Representative, Shape, list_literal_dtype};
+use dageist_catalog::allowed::{ListElement, Representative, ResultLength, list_literal_dtype};
 use dageist_catalog::{EntryKind, Kind, Shape as ShapeOf, ValueType};
 use dageist_editor::allowed::{After, ConditionState, Literal, Unknown};
 use dageist_editor::catalog::Setting;
@@ -43,7 +43,7 @@ use serde_json::{Value, json};
 use super::{
     CauseView, CountView, LocationView, OutcomeView, RefusalSourceView, RefusalView,
     ResolutionView, StageView, ValuesView, change_view, condition_state_view, location_view,
-    shape_view, stage_view,
+    result_length_view, stage_view,
 };
 use crate::catalogue::{DefaultView, setting_view};
 use crate::document::{
@@ -728,7 +728,7 @@ fn parameter_forms() -> Vec<Value> {
 fn afters() -> Vec<After> {
     every_variant!(After;
         Root => [After::Root],
-        Value => [After::Value { dtype: Representative::ALL[0], shape: Shape::One }],
+        Value => [After::Value { dtype: Representative::ALL[0], result_length: ResultLength::Scalar }],
         Condition => [After::Condition(ConditionState::When)],
     )
 }
@@ -913,7 +913,7 @@ pub(crate) fn census() -> Value {
         "defaultKinds": words(&defaults(), "kind"),
         "settingKinds": settings().iter().map(|setting| word(&setting_view(setting), "kind")).collect::<Vec<_>>(),
         "dtypeClasses": Representative::ALL.map(Representative::name).to_vec(),
-        "valueShapes": plains(&Shape::ALL.map(shape_view)),
+        "resultLengths": plains(&ResultLength::ALL.map(result_length_view)),
         "afterKinds": afters().into_iter().map(after_word).collect::<Vec<_>>(),
         "conditionStates": plains(&ConditionState::ALL.map(condition_state_view)),
         "resolutions": words(&resolutions(), "kind"),

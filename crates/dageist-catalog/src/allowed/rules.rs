@@ -14,7 +14,7 @@ use dageist_engine_contract::{Dtype, Rule};
 
 use super::context::{Context, Nested, Outer};
 use super::dtype::{Representative, ResultDtype};
-use super::table::{Shape, dtype_name};
+use super::table::{ResultLength, dtype_name};
 use crate::call::Constant;
 use crate::parsing::{
     forbids_base, forbids_nanoseconds_without_a_year, forbids_scale, has_an_offset,
@@ -1863,12 +1863,12 @@ pub fn forbids_repeated_key_names(context: Context) -> Option<Rule> {
 pub fn forbids_end(
     context: Context,
     result: Option<&ResultDtype>,
-    shape: Shape,
+    result_length: ResultLength,
     among_others: usize,
 ) -> Option<Rule> {
     let known_not_boolean =
         result.is_some_and(|result| result.class() != Some(Representative::Boolean));
-    if context == Context::step(Outer::PivotAggregate) && shape != Shape::One {
+    if context == Context::step(Outer::PivotAggregate) && result_length != ResultLength::Scalar {
         return Some(Rule::PivotAggregateGivesOneValue);
     }
     // A predicate of a `having` is one value for each group, which Polars casts to a `Boolean`
@@ -1879,7 +1879,7 @@ pub fn forbids_end(
     // The value a condition gives is the predicate where the condition stands as it, so the
     // value of each branch is judged as the predicate is.
     if is_a_having_predicate(context) {
-        if context.nested().is_none() && shape != Shape::One {
+        if context.nested().is_none() && result_length != ResultLength::Scalar {
             return Some(Rule::HavingGivesOneValue);
         }
         let kept = |result: &ResultDtype| {

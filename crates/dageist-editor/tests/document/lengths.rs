@@ -2,7 +2,7 @@
 //! make a column of another length: `append`, `extend_constant` and `arg_true`. The columns are
 //! the ones each test names, and the engine is the in-process one.
 
-use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
+use dageist_catalog::allowed::{Context, Outer, Representative, ResultLength};
 use dageist_editor::allowed::{After, InsertionPoint};
 use dageist_editor::document::{Document, Walk};
 use dageist_engine_contract::polars::LiteralError;
@@ -108,10 +108,13 @@ fn refused_by(walk: &Walk) -> Option<&'static str> {
         })
 }
 
-fn gives(dtype: Representative, shape: Shape) -> Option<InsertionPoint> {
+fn gives(dtype: Representative, result_length: ResultLength) -> Option<InsertionPoint> {
     Some(InsertionPoint::new(
         Context::step(Outer::Select),
-        After::Value { dtype, shape },
+        After::Value {
+            dtype,
+            result_length,
+        },
     ))
 }
 
@@ -151,7 +154,11 @@ fn a_correlation_and_a_covariance_of_two_columns_are_one_float() {
     for entry in ["polars.corr", "polars.cov"] {
         let (gave, refused) = walked(function_root(entry, &[("a", "a"), ("b", "k")], json!({})));
         assert_eq!(refused, None, "{entry}");
-        assert_eq!(gave, gives(Representative::Float64, Shape::One), "{entry}");
+        assert_eq!(
+            gave,
+            gives(Representative::Float64, ResultLength::Scalar),
+            "{entry}"
+        );
     }
 }
 
@@ -186,7 +193,11 @@ fn a_rolling_statistic_of_two_columns_is_a_float_for_each_row() {
             json!({ "window_size": { "integer": 3 } }),
         ));
         assert_eq!(refused, None, "{entry}");
-        assert_eq!(gave, gives(Representative::Float64, Shape::Many), "{entry}");
+        assert_eq!(
+            gave,
+            gives(Representative::Float64, ResultLength::FrameLength),
+            "{entry}"
+        );
     }
 }
 
@@ -199,7 +210,10 @@ fn the_angle_of_two_numbers_is_a_float_for_each_row() {
             json!({}),
         ));
         assert_eq!(refused, None, "{y} over {x}");
-        assert_eq!(gave, gives(Representative::Float64, Shape::Many));
+        assert_eq!(
+            gave,
+            gives(Representative::Float64, ResultLength::FrameLength)
+        );
     }
 }
 
@@ -279,7 +293,7 @@ fn append_gives_the_values_of_both_as_a_count_the_data_decide() {
         json!({ "other": column_argument("k") }),
     ));
     assert_eq!(refused, None);
-    assert_eq!(gave, gives(Representative::Int64, Shape::Counted));
+    assert_eq!(gave, gives(Representative::Int64, ResultLength::Counted));
 }
 
 #[test]
@@ -354,7 +368,7 @@ fn extend_constant_gives_the_values_it_follows_and_a_count_the_data_decide() {
         json!({ "value": integer_literal(0), "n": integer_literal(2) }),
     ));
     assert_eq!(refused, None);
-    assert_eq!(gave, gives(Representative::Int64, Shape::Counted));
+    assert_eq!(gave, gives(Representative::Int64, ResultLength::Counted));
 }
 
 #[test]
@@ -430,14 +444,14 @@ fn extend_constant_reads_the_count_of_a_column_as_the_data_decide() {
         json!({ "value": integer_literal(0), "n": method("k", "Expr.first", json!({})) }),
     ));
     assert_eq!(refused, None);
-    assert_eq!(gave, gives(Representative::Int64, Shape::Counted));
+    assert_eq!(gave, gives(Representative::Int64, ResultLength::Counted));
 }
 
 #[test]
 fn the_indices_of_the_true_values_of_a_boolean_are_a_count_the_data_decide() {
     let (gave, refused) = walked(method("f", "Expr.arg_true", json!({})));
     assert_eq!(refused, None);
-    assert_eq!(gave, gives(Representative::UInt32, Shape::Counted));
+    assert_eq!(gave, gives(Representative::UInt32, ResultLength::Counted));
     for other in ["a", "g", "s"] {
         let (_, refused) = walked(method(other, "Expr.arg_true", json!({})));
         assert!(refused.is_some(), "arg_true of {other}");

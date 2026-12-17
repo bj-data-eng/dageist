@@ -274,9 +274,10 @@ pub fn claimed_class(
     by_group: bool,
 ) -> Option<Representative> {
     match insertion_point?.after() {
-        allowed::After::Value { dtype, shape }
-            if by_group && shape != dageist_catalog::allowed::Shape::One =>
-        {
+        allowed::After::Value {
+            dtype,
+            result_length: shape,
+        } if by_group && shape != dageist_catalog::allowed::ResultLength::Scalar => {
             dageist_catalog::allowed::Inner::of_class(dtype).map(Representative::List)
         }
         allowed::After::Value { dtype, .. } => Some(dtype),

@@ -4,7 +4,7 @@
 use super::super::fields::Fields;
 use dageist_catalog::Entry;
 use dageist_catalog::allowed::ResultDtype;
-use dageist_catalog::allowed::table::Shape;
+use dageist_catalog::allowed::table::ResultLength;
 use dageist_engine_contract::Refusal;
 use std::fmt;
 
@@ -126,7 +126,7 @@ impl Ending {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Allowance {
     pub(super) result: Option<ResultDtype>,
-    pub(super) shape: Shape,
+    pub(super) result_length: ResultLength,
     pub(super) ending: Ending,
     pub(super) fields: Option<Fields>,
     pub(super) columns: Option<Fields>,
@@ -144,9 +144,13 @@ impl Allowance {
 
     /// The same allowance with the dtype and the shape a call gives for every number the
     /// argument could be, as [`same_for_any_literal_without_dtype`] finds them.
-    pub(in crate::allowed) fn with_result(mut self, result: ResultDtype, shape: Shape) -> Self {
+    pub(in crate::allowed) fn with_result(
+        mut self,
+        result: ResultDtype,
+        result_length: ResultLength,
+    ) -> Self {
         self.result = Some(result);
-        self.shape = shape;
+        self.result_length = result_length;
         self
     }
 
@@ -197,8 +201,8 @@ impl Allowance {
 
     /// Whether the expression gives one value after the entry.
     #[must_use]
-    pub const fn shape(&self) -> Shape {
-        self.shape
+    pub const fn result_length(&self) -> ResultLength {
+        self.result_length
     }
 
     /// Whether the expression may end after the entry, in the context it

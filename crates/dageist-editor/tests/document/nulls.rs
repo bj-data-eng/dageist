@@ -4,7 +4,7 @@ use crate::support::{
     RequestContext, call, col_call, col_then, column_argument, document, engine_context,
     expression_from, fixture_engine, integer_literal, many, schema, step,
 };
-use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
+use dageist_catalog::allowed::{Context, Outer, Representative, ResultLength};
 use dageist_editor::allowed::{After, InsertionPoint};
 use dageist_editor::document::{Document, Walk};
 use dageist_engine_contract::{
@@ -197,7 +197,7 @@ fn is_close_of_a_date_and_a_numeric_literal_without_an_explicit_dtype_gives_an_u
             Context::step(Outer::Select),
             After::Value {
                 dtype: Representative::Boolean,
-                shape: Shape::Many
+                result_length: ResultLength::FrameLength
             }
         ))
     );
@@ -224,7 +224,7 @@ fn a_cast_gives_the_dtype_it_is_told_and_the_walk_follows_it() {
             Context::step(Outer::Select),
             After::Value {
                 dtype: Representative::Int32,
-                shape: Shape::Many
+                result_length: ResultLength::FrameLength
             }
         ))
     );

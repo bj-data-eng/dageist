@@ -8,7 +8,7 @@ use crate::support::{
     RequestContext, call, col_then, column_argument, document, engine_context, expression_from,
     integer_literal, many, schema, step,
 };
-use dageist_catalog::allowed::{Count, Representative, Shape};
+use dageist_catalog::allowed::{Count, Representative, ResultLength};
 use dageist_editor::allowed::{After, Ending};
 use dageist_editor::document::{Document, Walk, WalkedExpression};
 use dageist_engine_contract::{
@@ -125,8 +125,11 @@ fn after_of(walk: &Walk) -> After {
         .after()
 }
 
-fn after(dtype: Representative, shape: Shape) -> After {
-    After::Value { dtype, shape }
+fn after(dtype: Representative, result_length: ResultLength) -> After {
+    After::Value {
+        dtype,
+        result_length,
+    }
 }
 
 /// The dtype in full that the walk gives the call, where it is known.
@@ -159,7 +162,10 @@ fn the_count_of_the_rows_is_one_value_of_the_index_dtype() {
     // Python Polars 2.2.0: `pl.len()` is one `UInt32` of the table of any number of rows.
     let walk = selecting("polars.len", json!({}));
     assert_eq!(walk.refusal(), None);
-    assert_eq!(after_of(&walk), after(Representative::UInt32, Shape::One));
+    assert_eq!(
+        after_of(&walk),
+        after(Representative::UInt32, ResultLength::Scalar)
+    );
     assert_eq!(dtype_given(&walk), Some(Dtype::UInt32));
     assert_eq!(item(&walk, 0).ending(), Some(&Ending::Allowed));
 }
@@ -176,7 +182,7 @@ fn the_indices_where_a_condition_holds_are_a_count_of_the_index_dtype() {
     assert_eq!(walk.refusal(), None);
     assert_eq!(
         after_of(&walk),
-        after(Representative::UInt32, Shape::Counted)
+        after(Representative::UInt32, ResultLength::Counted)
     );
     assert_eq!(item(&walk, 0).count(), Some(Count::NotKnown));
 
@@ -200,7 +206,10 @@ fn an_index_of_the_rows_is_a_value_for_each_row_whatever_the_keys_are() {
     // Python Polars 2.2.0: `pl.arg_sort_by("a", "x")` is one `UInt32` for each of the table's rows.
     let walk = gathering("polars.arg_sort_by", &["a", "x"]);
     assert_eq!(walk.refusal(), None);
-    assert_eq!(after_of(&walk), after(Representative::UInt32, Shape::Many));
+    assert_eq!(
+        after_of(&walk),
+        after(Representative::UInt32, ResultLength::FrameLength)
+    );
     // A key of a count of the values is not as many as the rows, and the select refuses it.
     let counted = selecting(
         "polars.arg_sort_by",
@@ -231,7 +240,7 @@ fn an_array_gathered_is_as_wide_as_all_that_is_gathered_into_it() {
             after_of(&walk),
             after(
                 Representative::Array(dageist_catalog::allowed::Inner::Int64),
-                Shape::Many
+                ResultLength::FrameLength
             ),
             "{columns:?}"
         );
@@ -271,7 +280,7 @@ fn a_list_gathered_has_the_supertype_of_its_expressions_as_its_inner_dtype() {
         after_of(&ints),
         after(
             Representative::List(dageist_catalog::allowed::Inner::Int64),
-            Shape::Many
+            ResultLength::FrameLength
         )
     );
     let floats = gathering("polars.concat_list", &["a", "x"]);
@@ -280,7 +289,7 @@ fn a_list_gathered_has_the_supertype_of_its_expressions_as_its_inner_dtype() {
         after_of(&floats),
         after(
             Representative::List(dageist_catalog::allowed::Inner::Float64),
-            Shape::Many
+            ResultLength::FrameLength
         )
     );
     let datetimes = gathering("polars.concat_list", &["t_ms", "t_us"]);
@@ -417,7 +426,7 @@ fn a_template_is_read_where_the_call_is_built() {
     assert_eq!(allowed.refusal(), None);
     assert_eq!(
         after_of(&allowed),
-        after(Representative::String, Shape::Many)
+        after(Representative::String, ResultLength::FrameLength)
     );
     assert_eq!(dtype_given(&allowed), Some(Dtype::String));
     for (template, columns) in [("{}{}", vec!["b"]), ("{}", vec!["b", "b"]), ("{}", vec![])] {
@@ -433,7 +442,10 @@ fn a_template_is_read_where_the_call_is_built() {
     // A template with no placeholder and no expression is a string of one value.
     let alone = format("{{}}", &[]);
     assert_eq!(alone.refusal(), None);
-    assert_eq!(after_of(&alone), after(Representative::String, Shape::One));
+    assert_eq!(
+        after_of(&alone),
+        after(Representative::String, ResultLength::Scalar)
+    );
 }
 
 /// The field `name` of the struct column `s`, which writes that name, then the calls `then`.

@@ -2,7 +2,7 @@
 //! method, a parameter or a call by hand: what a grid leaves out of one is named on the axis, with
 //! why.
 
-use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
+use dageist_catalog::allowed::{Context, Outer, Representative, ResultLength};
 use dageist_catalog::{Applies, Entry, Kind, Parameter, Role, ValueType};
 use dageist_editor::allowed::{self, After, Chosen, InsertionPoint};
 use dageist_engine_contract::DocumentDtype;
@@ -413,7 +413,7 @@ pub fn gives_after(entry: &'static Entry, class: Representative) -> Option<Repre
         Context::step(Outer::Select),
         After::Value {
             dtype: class,
-            shape: Shape::Many,
+            result_length: ResultLength::FrameLength,
         },
     );
     match with_questions(|questions| {
@@ -464,7 +464,7 @@ pub fn effect(entry: &'static Entry, class: Representative) -> Effect {
         Context::step(Outer::Select),
         After::Value {
             dtype: class,
-            shape: Shape::Many,
+            result_length: ResultLength::FrameLength,
         },
     );
     match with_questions(|questions| {
@@ -476,13 +476,13 @@ pub fn effect(entry: &'static Entry, class: Representative) -> Effect {
             let given = allowance
                 .result()
                 .and_then(dageist_catalog::allowed::ResultDtype::class);
-            match (given, allowance.shape()) {
+            match (given, allowance.result_length()) {
                 (None, _) => Effect::NotKnown,
-                (Some(given), Shape::Many) if given == class => Effect::Keeps,
-                (Some(given), Shape::One) if given == class => Effect::Aggregates,
-                (Some(_), Shape::Many) => Effect::Changes,
-                (Some(_), Shape::One) => Effect::ChangesToOne,
-                (Some(_), Shape::Counted) => Effect::Counts,
+                (Some(given), ResultLength::FrameLength) if given == class => Effect::Keeps,
+                (Some(given), ResultLength::Scalar) if given == class => Effect::Aggregates,
+                (Some(_), ResultLength::FrameLength) => Effect::Changes,
+                (Some(_), ResultLength::Scalar) => Effect::ChangesToOne,
+                (Some(_), ResultLength::Counted) => Effect::Counts,
             }
         }
         allowed::Verdict::Refused(_) => Effect::Refused,
@@ -584,7 +584,7 @@ pub fn does(entry: &'static Entry, classes: &[Representative]) -> Result<Does, S
             Context::step(Outer::Select),
             After::Value {
                 dtype: *class,
-                shape: Shape::Many,
+                result_length: ResultLength::FrameLength,
             },
         );
         match with_questions(|questions| {
@@ -598,7 +598,7 @@ pub fn does(entry: &'static Entry, classes: &[Representative]) -> Result<Does, S
                     .and_then(dageist_catalog::allowed::ResultDtype::class);
                 seen.push((
                     given == Some(*class),
-                    allowance.shape() == Shape::One,
+                    allowance.result_length() == ResultLength::Scalar,
                     given.is_some_and(is_a_signed_number),
                 ));
             }

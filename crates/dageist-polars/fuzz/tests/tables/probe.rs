@@ -5,7 +5,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use polars::prelude::{DataFrame, DataType, LazyFrame, PolarsError};
 
-use dageist_catalog::allowed::table::{Outcome, Produces, Reason, Shape};
+use dageist_catalog::allowed::table::{Outcome, Produces, Reason, ResultLength};
 use dageist_catalog::allowed::{Representative, ResultDtype, dtype_name};
 use dageist_engine_contract::BuildError;
 use dageist_engine_contract::Stage;
@@ -106,10 +106,10 @@ impl Measured {
             result: ResultDtype::of_dtype(from_polars_dtype(dtype)),
             // The sample's tables have three rows. Another number of values than one or those is
             // a count that the data or the arguments decide.
-            shape: match self.rows.height() {
-                1 => Shape::One,
-                SAMPLE_ROWS => Shape::Many,
-                _ => Shape::Counted,
+            result_length: match self.rows.height() {
+                1 => ResultLength::Scalar,
+                SAMPLE_ROWS => ResultLength::FrameLength,
+                _ => ResultLength::Counted,
             },
         })
     }

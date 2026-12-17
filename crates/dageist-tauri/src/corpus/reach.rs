@@ -1,11 +1,11 @@
-//! Which classes and shapes an expression can be brought to, and by which methods: the engine's
-//! offers taken as a graph. An expression begins with a column of the class of dtype it is for, or
-//! with `element` in a pivot, and each method the engine allows after a value of one class and
-//! shape and says gives another is an edge to it.
+//! Which classes and result lengths an expression can be brought to, and by which methods: the
+//! engine's offers taken as a graph. An expression begins with a column of the class of dtype it
+//! is for, or with `element` in a pivot, and each method the engine allows after a value of one
+//! class and result length and says gives another is an edge to it.
 
 use std::collections::{HashMap, VecDeque};
 
-use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
+use dageist_catalog::allowed::{Context, Outer, Representative, ResultLength};
 use dageist_catalog::{Applies, ParameterDefault};
 use dageist_editor::allowed::After;
 
@@ -29,9 +29,12 @@ pub(super) const fn root_entry(outer: Outer) -> &'static str {
     }
 }
 
-/// The classes and shapes an expression in `context` can be brought to, by the way the engine's
+/// The classes and result lengths an expression in `context` can be brought to, by the way the engine's
 /// offers lead from its first call, shortest first and, among equals, in the catalogue's order.
-pub(super) fn reach(grid: &Grid, context: Context) -> HashMap<(Representative, Shape), Route> {
+pub(super) fn reach(
+    grid: &Grid,
+    context: Context,
+) -> HashMap<(Representative, ResultLength), Route> {
     let at = grid.context_at(context);
     let root = grid.after_at(After::Root);
     let source = grid.entry_at(root_entry(context.outer()));
@@ -49,32 +52,32 @@ pub(super) fn reach(grid: &Grid, context: Context) -> HashMap<(Representative, S
             })
             .count()
     });
-    let mut found: HashMap<(Representative, Shape), Route> = HashMap::new();
-    let mut queue: VecDeque<(Representative, Shape)> = VecDeque::new();
+    let mut found: HashMap<(Representative, ResultLength), Route> = HashMap::new();
+    let mut queue: VecDeque<(Representative, ResultLength)> = VecDeque::new();
     if matches!(grid.cell(at, root, source), Cell::Allowed { .. }) {
         for class in Representative::ALL {
             found.insert(
-                (class, Shape::Many),
+                (class, ResultLength::FrameLength),
                 Route {
                     root: class,
                     methods: Vec::new(),
                 },
             );
-            queue.push_back((class, Shape::Many));
+            queue.push_back((class, ResultLength::FrameLength));
         }
     }
-    while let Some((class, shape)) = queue.pop_front() {
+    while let Some((class, result_length)) = queue.pop_front() {
         let after = After::Value {
             dtype: class,
-            shape,
+            result_length,
         };
         let from = grid.after_at(after);
-        let plan = found[&(class, shape)].clone();
+        let plan = found[&(class, result_length)].clone();
         for &number in &order {
             let entry = grid.entries[number];
             let Cell::Allowed {
                 class: Some(next),
-                shape: gives,
+                result_length: gives,
                 ..
             } = grid.cell(at, from, number)
             else {

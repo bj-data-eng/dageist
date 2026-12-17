@@ -7,7 +7,7 @@ use crate::support::{
     FixtureEngine, RequestContext, call, column_argument, document, expression_from,
     integer_literal, many, schema, step,
 };
-use dageist_catalog::allowed::{Count, Representative, Shape};
+use dageist_catalog::allowed::{Count, Representative, ResultLength};
 use dageist_editor::allowed::{After, Ending};
 use dageist_editor::document::{Document, Walk, WalkedExpression};
 use dageist_engine_contract::polars::{RangeBound, RangeCount, RangeError, RangeRequest};
@@ -168,7 +168,7 @@ fn the_index_of_the_rows_is_as_many_values_as_the_table_has_of_the_index_dtype_n
         after_of(&walk),
         After::Value {
             dtype: Representative::UInt32,
-            shape: Shape::Many
+            result_length: ResultLength::FrameLength
         }
     );
     assert_eq!(names_of(&walk), [named(&["index"])]);
@@ -270,7 +270,7 @@ fn ones_and_zeros_are_floats_of_a_count_named_for_what_they_are() {
             after_of(&walk),
             After::Value {
                 dtype: Representative::Float64,
-                shape: Shape::Counted
+                result_length: ResultLength::Counted
             },
             "{entry}"
         );
@@ -454,7 +454,7 @@ fn given_names_first_and_last_are_one_value_of_each_column() {
         after_of(&walk),
         After::Value {
             dtype: Representative::Int64,
-            shape: Shape::One
+            result_length: ResultLength::Scalar
         }
     );
     let several = selecting(of_names("polars.last", &["b", "a"]));

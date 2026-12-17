@@ -8,7 +8,7 @@ import { holdsValue, wrapPathOf, wrapRequest } from './wraps';
 /** Where a method would be added after a column of integers in a select. */
 const AFTER_NUMBERS: InsertionPointView = {
   context: { outer: 'select', nested: null },
-  after: { kind: 'value', dtype: 'Int64', shape: 'many' },
+  after: { kind: 'value', dtype: 'Int64', resultLength: 'frameLength' },
 };
 
 const AT_ROOT: InsertionPointView = {
@@ -51,7 +51,7 @@ describe('what is asked of the engine about the functions that may hold an expre
   it('is the position of the expression so far as the engine reported it', () => {
     expect(wrapRequest(AFTER_NUMBERS)).toEqual({
       positions: [{ kind: 'outer', name: 'select' }],
-      after: { kind: 'value', dtype: 'Int64', shape: 'many' },
+      after: { kind: 'value', dtype: 'Int64', resultLength: 'frameLength' },
     });
   });
 

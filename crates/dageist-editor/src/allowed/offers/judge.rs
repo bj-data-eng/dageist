@@ -9,7 +9,7 @@ use super::chosen::Chosen;
 use super::insertion_point::{After, ConditionState, InsertionPoint};
 use super::outcome::{Allowance, Ending, Unknown};
 use dageist_catalog::allowed::table::{
-    Outcome, Produces, Shape, Tables, coerces, is_method, restored, subject_of,
+    Outcome, Produces, ResultLength, Tables, coerces, is_method, restored, subject_of,
 };
 use dageist_catalog::allowed::{
     Inner, Outer, ReceiverFit, Representative, ResultDtype, boolean_needed, check_conversions,
@@ -83,7 +83,7 @@ fn skipped_fill(
     match read_options(entry, Some(first), options) {
         OptionsGive::Gives(produces) => Some(ReceiverFit {
             result: alike.then_some(produces.result),
-            shape: produces.shape,
+            result_length: produces.result_length,
         }),
         _ => None,
     }
@@ -311,7 +311,7 @@ pub(super) fn judge(
     // dtype of its first expression. An option decides what the first accepts where one is set, as
     // a count of days is read of a `Date` that a count of seconds refuses, so the line of the dtype
     // table, measured with the options at their defaults, is not asked of that argument then.
-    let mut function_gives: Option<(Option<ResultDtype>, Shape)> = None;
+    let mut function_gives: Option<(Option<ResultDtype>, ResultLength)> = None;
     if let Some(subject) = subject_of(entry) {
         let subject_class = chosen
             .arguments
@@ -356,7 +356,7 @@ pub(super) fn judge(
                 None => options(entry, chosen.options)?,
             }
         }
-        let (mut result, mut shape) = (fit.result.clone(), fit.shape);
+        let (mut result, mut result_length) = (fit.result.clone(), fit.result_length);
         // What a function that combines its expressions gives is their supertype: its Boolean
         // options were measured beside one expression of one dtype, which say nothing of the
         // supertype of two of them.
@@ -366,7 +366,7 @@ pub(super) fn judge(
             OptionsGive::Unknown => result = None,
             OptionsGive::Gives(produces) => {
                 result = Some(produces.result.clone());
-                shape = produces.shape;
+                result_length = produces.result_length;
             }
         }
         // A `Datetime` is in the time zone it is given, and naive where it is given none.
@@ -384,14 +384,15 @@ pub(super) fn judge(
                 .and_then(|text| resolve_zone(text).ok().flatten());
             result = Some(datetime(unit, zone.as_ref().map(|zone| zone.as_str())));
         }
-        function_gives = Some((result, shape));
+        function_gives = Some((result, result_length));
     }
     // What the dtype table says of a method on the value it follows.
-    let (mut result, mut shape) = function_gives.unwrap_or((None, Shape::Many));
+    let (mut result, mut result_length) =
+        function_gives.unwrap_or((None, ResultLength::FrameLength));
     if let (
         After::Value {
             dtype,
-            shape: receiver_shape,
+            result_length: receiver_result_length,
         },
         true,
     ) = (
@@ -405,7 +406,7 @@ pub(super) fn judge(
             chosen.unclassed,
             chosen.options,
         )?;
-        (result, shape) = (fit.result.clone(), fit.shape);
+        (result, result_length) = (fit.result.clone(), fit.result_length);
         // And of the options chosen, which the option table says what they give
         // on the dtype of the value the method follows.
         match read_options(entry, Some(dtype), chosen.options) {
@@ -417,10 +418,10 @@ pub(super) fn judge(
                 // value is another matter: a window that joins gives that value
                 // again, not a list of it. Where the option changes what the
                 // method gives, it is not known after one value.
-                if receiver_shape == Shape::One && result != fit.result {
+                if receiver_result_length == ResultLength::Scalar && result != fit.result {
                     result = None;
                 }
-                shape = produces.shape;
+                result_length = produces.result_length;
             }
         }
         // Polars gives a column that is no `List` or `Array` as it is by `explode` and
@@ -431,7 +432,7 @@ pub(super) fn judge(
             == Some(dageist_catalog::Counting::TheElements)
             && !dtype.is_nested()
         {
-            shape = receiver_shape;
+            result_length = receiver_result_length;
         }
         // The dtype that values are cast to is what the call gives.
         for parameter in entry.parameters() {
@@ -544,9 +545,12 @@ pub(super) fn judge(
     }
     // What follows a struct by arithmetic keeps its shape and has no dtype the tables say.
     if (struct_arithmetic || supertype_of_other_fields)
-        && let After::Value { shape: kept, .. } = insertion_point.after
+        && let After::Value {
+            result_length: kept,
+            ..
+        } = insertion_point.after
     {
-        shape = kept;
+        result_length = kept;
     }
     // What the call says of what it gives, where the tables do not.
     if result.is_none() && !is_method(entry) {
@@ -594,7 +598,7 @@ pub(super) fn judge(
         && matches!(
             insertion_point.after,
             After::Value {
-                shape: Shape::Many,
+                result_length: ResultLength::FrameLength,
                 ..
             }
         )
@@ -629,7 +633,7 @@ pub(super) fn judge(
                 if !is_method(entry)
                     && let Some(produces) = produces
                 {
-                    shape = produces.shape;
+                    result_length = produces.result_length;
                 }
             }
         }
@@ -648,17 +652,20 @@ pub(super) fn judge(
     // data or the arguments decide, and gives a value for each of them, gives that count.
     match insertion_point.after {
         After::Value {
-            shape: Shape::One, ..
-        } => shape = Shape::One,
-        After::Value {
-            shape: Shape::Counted,
+            result_length: ResultLength::Scalar,
             ..
-        } if shape == Shape::Many && is_method(entry) => shape = Shape::Counted,
+        } => result_length = ResultLength::Scalar,
+        After::Value {
+            result_length: ResultLength::Counted,
+            ..
+        } if result_length == ResultLength::FrameLength && is_method(entry) => {
+            result_length = ResultLength::Counted
+        }
         _ => {}
     }
     // What the arguments given decide, which the tables, measured with columns, do not say.
-    if let Some(given) = chosen.shape {
-        shape = given;
+    if let Some(given) = chosen.result_length {
+        result_length = given;
     }
     // Where the values are evaluated on the rows of each group, a method that takes some of the
     // values of one value, as `drop_nulls`, `unique`, `head` and `mode` do, gives a list of them for
@@ -671,19 +678,19 @@ pub(super) fn judge(
         && matches!(
             insertion_point.after,
             After::Value {
-                shape: Shape::One,
+                result_length: ResultLength::Scalar,
                 ..
             }
         )
         && (dageist_catalog::Counting::of(entry, chosen.options).is_some()
             || matches!(id, "Expr.drop_nulls" | "Expr.drop_nans"))
     {
-        shape = Shape::Many;
+        result_length = ResultLength::FrameLength;
     }
     // What a method that takes some of the values says of how it ends is what the table of counts
     // says of the count it gives, which it is not where what it follows is one value: the first of
     // one value is that value, which ends where one value does.
-    if shape != Shape::Counted
+    if result_length != ResultLength::Counted
         && matches!(
             dageist_catalog::Counting::of(entry, chosen.options),
             Some(counting) if !matches!(counting, dageist_catalog::Counting::TheArgument(_))
@@ -702,14 +709,17 @@ pub(super) fn judge(
         .flatten()
         .and_then(|(read, _)| read);
     let judged = read.as_ref().or(result.as_ref());
-    let mut ending = if let Some(rule) =
-        forbids_end(insertion_point.context, judged, shape, chosen.among_others).filter(|rule| {
-            // A null literal alone is cast to a `Boolean` by a `having`, as it is a null of
-            // every dtype; beside another predicate it is combined with it as a filter's are.
-            !(chosen.null_literal
-                && chosen.among_others == 0
-                && *rule == Rule::HavingCastsToBoolean)
-        }) {
+    let mut ending = if let Some(rule) = forbids_end(
+        insertion_point.context,
+        judged,
+        result_length,
+        chosen.among_others,
+    )
+    .filter(|rule| {
+        // A null literal alone is cast to a `Boolean` by a `having`, as it is a null of
+        // every dtype; beside another predicate it is combined with it as a filter's are.
+        !(chosen.null_literal && chosen.among_others == 0 && *rule == Rule::HavingCastsToBoolean)
+    }) {
         // The dtype judged is the case's; what the case does not show is how many predicates
         // stand beside a `having` predicate, which the rule reads.
         Ending::Refused(
@@ -726,7 +736,7 @@ pub(super) fn judge(
                 rule_refusal(rule)
             },
         )
-    } else if let Some(refusal) = count_refusal(insertion_point.context, shape) {
+    } else if let Some(refusal) = count_refusal(insertion_point.context, result_length) {
         Ending::Refused(refusal)
     } else if let Some(read) = &read {
         if read.class().is_none() && boolean_needed {
@@ -879,7 +889,7 @@ pub(super) fn judge(
     }
     Ok(Allowance {
         result,
-        shape,
+        result_length,
         ending,
         fields,
         columns,

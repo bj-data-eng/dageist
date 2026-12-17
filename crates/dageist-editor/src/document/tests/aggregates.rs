@@ -3,8 +3,8 @@
 //! value: this holds the table of identifiers to them.
 
 use crate::allowed::{After, Chosen, InsertionPoint, offer};
-use crate::document::walk::counts::ONE_VALUE;
-use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
+use crate::document::walk::counts::AGGREGATIONS;
+use dageist_catalog::allowed::{Context, Outer, Representative, ResultLength};
 use dageist_engine_contract::RequestContext;
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_test_support::questions::FixtureQuestions;
@@ -16,7 +16,7 @@ fn every_method_the_walk_counts_as_one_value_gives_one_value_in_the_tables() {
     let questions = QuestionContext::new(&engine, &request);
     // The functions stand at the beginning of an expression, not after a value; the tests of
     // lengths hold what they give.
-    for id in ONE_VALUE.iter().filter(|id| !id.starts_with("polars.")) {
+    for id in AGGREGATIONS.iter().filter(|id| !id.starts_with("polars.")) {
         let id = *id;
         let entry = dageist_catalog::entry(id).expect("the walk names an entry of the catalogue");
         // A `str` method takes a string, and the others take an integer.
@@ -27,15 +27,15 @@ fn every_method_the_walk_counts_as_one_value_gives_one_value_in_the_tables() {
                     Context::step(Outer::Select),
                     After::Value {
                         dtype,
-                        shape: Shape::Many,
+                        result_length: ResultLength::FrameLength,
                     },
                 );
                 offer(entry, &insertion_point, &Chosen::default(), questions)
                     .expect("aggregate questions answer")
                     .allowance()
-                    .map(|allowance| allowance.shape())
+                    .map(|allowance| allowance.result_length())
             });
-        assert_eq!(gives, Some(Shape::One), "{id}");
+        assert_eq!(gives, Some(ResultLength::Scalar), "{id}");
     }
 }
 
@@ -68,17 +68,17 @@ fn a_method_that_gives_one_value_in_the_tables_is_one_the_walk_counts_so() {
                     Context::step(Outer::Select),
                     After::Value {
                         dtype,
-                        shape: Shape::Many,
+                        result_length: ResultLength::FrameLength,
                     },
                 );
                 offer(entry, &insertion_point, &Chosen::default(), questions)
                     .expect("aggregate questions answer")
                     .allowance()
-                    .is_some_and(|allowance| allowance.shape() == Shape::One)
+                    .is_some_and(|allowance| allowance.result_length() == ResultLength::Scalar)
             });
         if one_for_every_receiver {
             assert!(
-                ONE_VALUE.contains(&id),
+                AGGREGATIONS.contains(&id),
                 "{id} gives one value, and the walk does not count it so"
             );
         }

@@ -15,7 +15,7 @@ use std::collections;
 use dageist_engine_contract::{Refusal, RefusalSource, Stage};
 
 use super::table::Tables;
-use super::{Outcome, Reason, Shape, count_refusal, reason_parts, recorded_refusal};
+use super::{Outcome, Reason, ResultLength, count_refusal, reason_parts, recorded_refusal};
 
 /// The names of the columns the tables were measured with, and where each comes from: `a` and `b`
 /// are the receiver and the argument, `f` a Boolean column and `k` a key, in `LEFT` of
@@ -453,12 +453,12 @@ fn no_refusal_read_from_the_committed_tables_names_the_frame_they_were_measured_
     );
     // The refusals of the counts read through `count_refusal`, and the words it puts before them.
     let mut counted = 0;
-    for ((context, shape), outcome) in &tables.counts {
-        let (Shape::Counted, Outcome::Refused(reason)) = (shape, outcome) else {
+    for ((context, result_length), outcome) in &tables.counts {
+        let (ResultLength::Counted, Outcome::Refused(reason)) = (result_length, outcome) else {
             continue;
         };
         counted += 1;
-        let refusal = count_refusal(*context, Shape::Counted).expect("a refusal");
+        let refusal = count_refusal(*context, ResultLength::Counted).expect("a refusal");
         let words = reason_parts(&refusal);
         assert_read_without_the_frame(&reason.text, words.polars().expect("Polars' error"));
     }
@@ -559,9 +559,9 @@ fn every_refusal_the_tables_give() -> Vec<Refusal> {
             Outcome::Allowed(_) => None,
         })
         .collect();
-    for ((context, shape), outcome) in &tables.counts {
-        if let (Shape::Counted, Outcome::Refused(_)) = (shape, outcome) {
-            refusals.push(count_refusal(*context, Shape::Counted).expect("a refusal"));
+    for ((context, result_length), outcome) in &tables.counts {
+        if let (ResultLength::Counted, Outcome::Refused(_)) = (result_length, outcome) {
+            refusals.push(count_refusal(*context, ResultLength::Counted).expect("a refusal"));
         }
     }
     refusals

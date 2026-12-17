@@ -52,7 +52,7 @@ pub use rules::{
     key_count_rule, rule_governs, rule_needs_boolean_end, rule_statement, unpivot_opaque_supertype,
     width_of_an_array_slice,
 };
-pub use table::{Outcome, Produces, Reason, Shape, dtype_name, unknown_dtype};
+pub use table::{Outcome, Produces, Reason, ResultLength, dtype_name, unknown_dtype};
 
 #[cfg(test)]
 mod measuring_frame_tests;

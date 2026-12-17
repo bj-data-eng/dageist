@@ -29,11 +29,11 @@ pub const COUNTS: &str = include_str!("../../../../api/catalogue/counts.txt");
 /// How many values an expression gives for the values of one group, or of the whole
 /// table: measured on three rows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Shape {
-    /// One value: the expression is an aggregation.
-    One,
+pub enum ResultLength {
+    /// A scalar: the expression is an aggregation.
+    Scalar,
     /// A value for every row: as many values as the table, or the group, has rows.
-    Many,
+    FrameLength,
     /// Another number of values, which the data or the arguments decide: the rows that pass a
     /// filter, the first `n` of them, the values of a range. It is neither one value nor the
     /// table's rows, so a context that takes only those refuses it. [`Count`](super::Count) says
@@ -41,16 +41,16 @@ pub enum Shape {
     Counted,
 }
 
-impl Shape {
+impl ResultLength {
     /// Every shape.
-    pub const ALL: [Self; 3] = [Self::One, Self::Many, Self::Counted];
+    pub const ALL: [Self; 3] = [Self::Scalar, Self::FrameLength, Self::Counted];
 
     /// The word the tables use.
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
-            Self::One => "one",
-            Self::Many => "many",
+            Self::Scalar => "one",
+            Self::FrameLength => "many",
             Self::Counted => "counted",
         }
     }
@@ -58,7 +58,9 @@ impl Shape {
     /// The shape the tables write as `word`.
     #[must_use]
     pub fn from_name(word: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|shape| shape.name() == word)
+        Self::ALL
+            .into_iter()
+            .find(|result_length| result_length.name() == word)
     }
 }
 
@@ -68,7 +70,7 @@ pub struct Produces {
     /// The dtype of the value.
     pub result: ResultDtype,
     /// How many values it is.
-    pub shape: Shape,
+    pub result_length: ResultLength,
 }
 
 /// What stands between a rule's name and its clause in the reason of a line of the tables, as in
@@ -106,7 +108,7 @@ impl fmt::Display for Outcome {
                 formatter,
                 "allowed {} {}",
                 produces.result,
-                produces.shape.name()
+                produces.result_length.name()
             ),
             Self::Refused(reason) => {
                 write!(
@@ -126,18 +128,21 @@ impl Outcome {
             if rest == "-" {
                 return Ok(Self::Allowed(None));
             }
-            let (result, shape) = rest
+            let (result, result_length) = rest
                 .rsplit_once(' ')
                 .ok_or_else(|| format!("{text:?} gives no shape"))?;
-            let shape =
-                Shape::from_name(shape).ok_or_else(|| format!("{shape:?} is not a shape"))?;
+            let result_length = ResultLength::from_name(result_length)
+                .ok_or_else(|| format!("{result_length:?} is not a shape"))?;
             let result = if result == STRUCT_OF_UNKNOWN_FIELDS {
                 Some(ResultDtype::struct_of_unknown_fields())
             } else {
                 read_dtype(result).map(ResultDtype::of_dtype)
             }
             .ok_or_else(|| format!("{result:?} is not a dtype the tables write"))?;
-            return Ok(Self::Allowed(Some(Produces { result, shape })));
+            return Ok(Self::Allowed(Some(Produces {
+                result,
+                result_length,
+            })));
         }
         let rest = text
             .strip_prefix("refused ")
@@ -450,7 +455,7 @@ impl OptionLine {
     }
 }
 
-/// One line of the table of counts: an expression of a [`Shape`] standing in a context, with the
+/// One line of the table of counts: an expression of a [`ResultLength`] standing in a context, with the
 /// expression ending there.
 ///
 /// The context table measures each entry as the entry gives it. How many values an expression
@@ -461,7 +466,7 @@ impl OptionLine {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CountLine {
     pub context: Context,
-    pub shape: Shape,
+    pub result_length: ResultLength,
     pub outcome: Outcome,
 }
 
@@ -470,7 +475,7 @@ impl CountLine {
         format!(
             "{} | {} | {}",
             self.context,
-            self.shape.name(),
+            self.result_length.name(),
             self.outcome
         )
     }
@@ -480,7 +485,7 @@ impl CountLine {
         Ok(Self {
             context: Context::from_name(fields[0])
                 .ok_or_else(|| format!("{:?} is not a context", fields[0]))?,
-            shape: Shape::from_name(fields[1])
+            result_length: ResultLength::from_name(fields[1])
                 .ok_or_else(|| format!("{:?} is not a shape", fields[1]))?,
             outcome: Outcome::parse(fields[2])?,
         })
@@ -689,7 +694,7 @@ pub struct Tables {
     pub dtypes: HashMap<DtypeKey, Outcome>,
     pub contexts: HashMap<ContextKey, ContextCell>,
     pub options: OptionTable,
-    pub counts: HashMap<(Context, Shape), Outcome>,
+    pub counts: HashMap<(Context, ResultLength), Outcome>,
 }
 
 impl Tables {
@@ -721,7 +726,7 @@ impl Tables {
         let counts = lines(counts, CountLine::parse)
             .map_err(named("counts.txt"))?
             .into_iter()
-            .map(|line| ((line.context, line.shape), line.outcome))
+            .map(|line| ((line.context, line.result_length), line.outcome))
             .collect();
         Ok(Self {
             dtypes,
@@ -1007,7 +1012,7 @@ pub fn restored(
         if *dtype == read_dtype {
             return Outcome::Allowed(Some(Produces {
                 result: ResultDtype::of_class(*asked),
-                shape: produces.shape,
+                result_length: produces.result_length,
             }));
         }
         // A struct that holds the class read, as the counts of values do, holds the one asked.
@@ -1016,7 +1021,7 @@ pub fn restored(
             if held != *dtype {
                 return Outcome::Allowed(Some(Produces {
                     result: ResultDtype::of_dtype(held),
-                    shape: produces.shape,
+                    result_length: produces.result_length,
                 }));
             }
         }
@@ -1777,7 +1782,7 @@ mod tests {
         ] {
             let outcome = Outcome::Allowed(Some(Produces {
                 result,
-                shape: Shape::Counted,
+                result_length: ResultLength::Counted,
             }));
             let written = outcome.to_string();
             assert_eq!(Outcome::parse(&written).as_ref(), Ok(&outcome), "{written}");
@@ -1856,7 +1861,7 @@ mod tests {
     fn allowed(dtype: Dtype) -> Outcome {
         Outcome::Allowed(Some(Produces {
             result: ResultDtype::of_dtype(dtype),
-            shape: Shape::Many,
+            result_length: ResultLength::FrameLength,
         }))
     }
 

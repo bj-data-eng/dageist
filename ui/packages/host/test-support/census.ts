@@ -96,7 +96,7 @@ export interface Census {
   readonly defaultKinds: readonly string[];
   readonly settingKinds: readonly string[];
   readonly dtypeClasses: readonly string[];
-  readonly valueShapes: readonly string[];
+  readonly resultLengths: readonly string[];
   readonly afterKinds: readonly string[];
   readonly conditionStates: readonly string[];
   readonly resolutions: readonly string[];
@@ -262,7 +262,7 @@ const readCensus: Decode<Census> = readRecord(
     'defaultKinds',
     'settingKinds',
     'dtypeClasses',
-    'valueShapes',
+    'resultLengths',
     'afterKinds',
     'conditionStates',
     'resolutions',
@@ -296,7 +296,7 @@ const readCensus: Decode<Census> = readRecord(
     defaultKinds: readProperty(fields, path, 'defaultKinds', readWords),
     settingKinds: readProperty(fields, path, 'settingKinds', readWords),
     dtypeClasses: readProperty(fields, path, 'dtypeClasses', readWords),
-    valueShapes: readProperty(fields, path, 'valueShapes', readWords),
+    resultLengths: readProperty(fields, path, 'resultLengths', readWords),
     afterKinds: readProperty(fields, path, 'afterKinds', readWords),
     conditionStates: readProperty(fields, path, 'conditionStates', readWords),
     resolutions: readProperty(fields, path, 'resolutions', readWords),

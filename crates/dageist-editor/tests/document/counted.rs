@@ -11,7 +11,7 @@ use crate::support::{
     RequestContext, call, col_then, column_argument, document, engine_context, expression_from,
     fixture_engine, integer_literal, many, schema, step,
 };
-use dageist_catalog::allowed::{Count, Inner, Representative, Shape};
+use dageist_catalog::allowed::{Count, Inner, Representative, ResultLength};
 use dageist_editor::allowed::{After, Ending};
 use dageist_editor::document::{Document, Walk, WalkedExpression};
 use dageist_engine_contract::{
@@ -118,8 +118,11 @@ fn last_after(expression: &WalkedExpression) -> After {
         .after()
 }
 
-fn after(dtype: Representative, shape: Shape) -> After {
-    After::Value { dtype, shape }
+fn after(dtype: Representative, result_length: ResultLength) -> After {
+    After::Value {
+        dtype,
+        result_length,
+    }
 }
 
 fn head(n: i64) -> Value {
@@ -136,7 +139,7 @@ fn refusal_source(walk: &Walk) -> RefusalSource {
 
 /// How many values the offer of the last call of the `at`th item says it gives, which the walk
 /// asks the tables and then corrects by the counts of what the call follows.
-fn offered_shape(walk: &Walk, at: usize) -> Shape {
+fn offered_result_length(walk: &Walk, at: usize) -> ResultLength {
     item(walk, at)
         .calls()
         .last()
@@ -145,7 +148,7 @@ fn offered_shape(walk: &Walk, at: usize) -> Shape {
         .expect("a verdict")
         .allowance()
         .expect("an allowance")
-        .shape()
+        .result_length()
 }
 
 #[test]
@@ -260,7 +263,7 @@ fn a_method_that_takes_some_of_the_values_gives_a_count_the_arguments_state() {
         };
         assert_eq!(
             last_after(expression),
-            after(dtype, Shape::Counted),
+            after(dtype, ResultLength::Counted),
             "{name}"
         );
         assert_eq!(expression.count(), Some(count), "{name}");
@@ -274,7 +277,7 @@ fn a_difference_gives_as_many_values_as_the_rows_unless_it_drops_the_first() {
     let walk = select_of(vec![on("a", vec![call("Expr.diff", json!({}))])]);
     assert_eq!(
         last_after(item(&walk, 0)),
-        after(Representative::Int64, Shape::Many)
+        after(Representative::Int64, ResultLength::FrameLength)
     );
     assert_eq!(item(&walk, 0).count(), None);
 }
@@ -307,7 +310,7 @@ fn an_expression_that_goes_on_to_an_aggregate_is_one_value_whatever_count_its_fi
                 } else {
                     Representative::Int64
                 },
-                Shape::One
+                ResultLength::Scalar
             ),
             "{name}"
         );
@@ -330,26 +333,26 @@ fn what_a_method_takes_of_one_value_is_one_value_only_where_it_keeps_the_value()
             json!({ "n": { "integer": n }, "offset": { "integer": offset } }),
         )
     };
-    let cases: Vec<(&str, Value, Representative, Shape, Option<Count>)> = vec![
+    let cases: Vec<(&str, Value, Representative, ResultLength, Option<Count>)> = vec![
         (
             "head(2)",
             on("a", vec![sum(), head(2)]),
             Representative::Int64,
-            Shape::One,
+            ResultLength::Scalar,
             None,
         ),
         (
             "head()",
             on("a", vec![sum(), call("Expr.head", json!({}))]),
             Representative::Int64,
-            Shape::One,
+            ResultLength::Scalar,
             None,
         ),
         (
             "head(0)",
             on("a", vec![sum(), head(0)]),
             Representative::Int64,
-            Shape::Counted,
+            ResultLength::Counted,
             Some(Count::Exactly(0)),
         ),
         (
@@ -359,7 +362,7 @@ fn what_a_method_takes_of_one_value_is_one_value_only_where_it_keeps_the_value()
                 vec![sum(), call("Expr.tail", json!({ "n": integer_literal(0) }))],
             ),
             Representative::Int64,
-            Shape::Counted,
+            ResultLength::Counted,
             Some(Count::Exactly(0)),
         ),
         (
@@ -369,7 +372,7 @@ fn what_a_method_takes_of_one_value_is_one_value_only_where_it_keeps_the_value()
                 vec![sum(), call("Expr.tail", json!({ "n": integer_literal(5) }))],
             ),
             Representative::Int64,
-            Shape::One,
+            ResultLength::Scalar,
             None,
         ),
         (
@@ -382,7 +385,7 @@ fn what_a_method_takes_of_one_value_is_one_value_only_where_it_keeps_the_value()
                 ],
             ),
             Representative::Int64,
-            Shape::Counted,
+            ResultLength::Counted,
             Some(Count::Exactly(0)),
         ),
         (
@@ -395,7 +398,7 @@ fn what_a_method_takes_of_one_value_is_one_value_only_where_it_keeps_the_value()
                 ],
             ),
             Representative::Int64,
-            Shape::One,
+            ResultLength::Scalar,
             None,
         ),
         (
@@ -408,7 +411,7 @@ fn what_a_method_takes_of_one_value_is_one_value_only_where_it_keeps_the_value()
                 ],
             ),
             Representative::Int64,
-            Shape::Counted,
+            ResultLength::Counted,
             Some(Count::Exactly(0)),
         ),
         (
@@ -421,42 +424,42 @@ fn what_a_method_takes_of_one_value_is_one_value_only_where_it_keeps_the_value()
                 ],
             ),
             Representative::Int64,
-            Shape::One,
+            ResultLength::Scalar,
             None,
         ),
         (
             "gather_every(1, 1)",
             on("a", vec![sum(), gather_every(1, 1)]),
             Representative::Int64,
-            Shape::Counted,
+            ResultLength::Counted,
             Some(Count::Exactly(0)),
         ),
         (
             "gather_every(2)",
             on("a", vec![sum(), gather_every(2, 0)]),
             Representative::Int64,
-            Shape::One,
+            ResultLength::Scalar,
             None,
         ),
         (
             "unique",
             on("a", vec![sum(), call("Expr.unique", json!({}))]),
             Representative::Int64,
-            Shape::One,
+            ResultLength::Scalar,
             None,
         ),
         (
             "mode",
             on("a", vec![sum(), call("Expr.mode", json!({}))]),
             Representative::Int64,
-            Shape::One,
+            ResultLength::Scalar,
             None,
         ),
         (
             "arg_unique",
             on("a", vec![sum(), call("Expr.arg_unique", json!({}))]),
             Representative::UInt32,
-            Shape::One,
+            ResultLength::Scalar,
             None,
         ),
         (
@@ -472,14 +475,14 @@ fn what_a_method_takes_of_one_value_is_one_value_only_where_it_keeps_the_value()
                 ],
             ),
             Representative::Int64,
-            Shape::Counted,
+            ResultLength::Counted,
             Some(Count::Exactly(0)),
         ),
         (
             "the head(0) of a literal",
             expression_from(literal(), vec![head(0)]),
             Representative::Int32,
-            Shape::Counted,
+            ResultLength::Counted,
             Some(Count::Exactly(0)),
         ),
         (
@@ -489,7 +492,7 @@ fn what_a_method_takes_of_one_value_is_one_value_only_where_it_keeps_the_value()
                 vec![call("Expr.tail", json!({ "n": integer_literal(3) }))],
             ),
             Representative::Int32,
-            Shape::One,
+            ResultLength::Scalar,
             None,
         ),
         // The runs of one value are one run, a count of exactly one and not one value, as Polars
@@ -498,20 +501,24 @@ fn what_a_method_takes_of_one_value_is_one_value_only_where_it_keeps_the_value()
             "the runs of one value",
             on("a", vec![sum(), call("Expr.rle", json!({}))]),
             Representative::Struct,
-            Shape::Counted,
+            ResultLength::Counted,
             Some(Count::Exactly(1)),
         ),
         (
             "the runs of a literal",
             expression_from(literal(), vec![call("Expr.rle", json!({}))]),
             Representative::Struct,
-            Shape::Counted,
+            ResultLength::Counted,
             Some(Count::Exactly(1)),
         ),
     ];
-    for (name, expression, dtype, shape, count) in cases {
+    for (name, expression, dtype, result_length, count) in cases {
         let walk = select_of(vec![expression]);
-        assert_eq!(last_after(item(&walk, 0)), after(dtype, shape), "{name}");
+        assert_eq!(
+            last_after(item(&walk, 0)),
+            after(dtype, result_length),
+            "{name}"
+        );
         assert_eq!(item(&walk, 0).count(), count, "{name}");
     }
 }
@@ -619,7 +626,7 @@ fn the_values_where_a_condition_holds_are_a_count_even_of_one_value() {
     )]);
     assert_eq!(
         last_after(item(&walk, 0)),
-        after(Representative::Int64, Shape::Counted)
+        after(Representative::Int64, ResultLength::Counted)
     );
     assert_eq!(item(&walk, 0).count(), Some(Count::NotKnown));
 }
@@ -774,7 +781,10 @@ fn a_window_takes_no_count_unless_it_joins_the_values_of_a_group_or_explodes_the
     assert_eq!(joined.refusal(), None);
     assert_eq!(
         last_after(item(&joined, 0)),
-        after(Representative::List(Inner::Int64), Shape::Many)
+        after(
+            Representative::List(Inner::Int64),
+            ResultLength::FrameLength
+        )
     );
     let exploded = window(json!({
         "partition_by": many(vec![column_argument("k")]),
@@ -821,7 +831,7 @@ fn a_method_meets_values_as_many_as_one_another_or_one() {
     assert_eq!(one_by_counted.refusal(), None);
     assert_eq!(
         last_after(item(&one_by_counted, 0)),
-        after(Representative::Int64, Shape::Counted)
+        after(Representative::Int64, ResultLength::Counted)
     );
     assert_eq!(item(&one_by_counted, 0).count(), Some(Count::AtMost(2)));
     // Counts that may be the same give the one both fix.
@@ -988,13 +998,18 @@ fn a_search_gives_an_index_for_each_value_it_looks_for() {
             ],
         )])
     };
-    for (name, element, shape, count) in [
-        ("one value", literal_with_dtype, Shape::One, None),
-        ("the rows", column_argument("k"), Shape::Many, None),
+    for (name, element, result_length, count) in [
+        ("one value", literal_with_dtype, ResultLength::Scalar, None),
+        (
+            "the rows",
+            column_argument("k"),
+            ResultLength::FrameLength,
+            None,
+        ),
         (
             "a count",
             on("k", vec![head(2)]),
-            Shape::Counted,
+            ResultLength::Counted,
             Some(Count::AtMost(2)),
         ),
     ] {
@@ -1002,7 +1017,7 @@ fn a_search_gives_an_index_for_each_value_it_looks_for() {
         assert_eq!(walk.refusal(), None, "{name}");
         assert_eq!(
             last_after(item(&walk, 0)),
-            after(Representative::UInt32, shape),
+            after(Representative::UInt32, result_length),
             "{name}"
         );
         assert_eq!(item(&walk, 0).count(), count, "{name}");
@@ -1025,13 +1040,13 @@ fn is_in_gives_a_value_for_each_value_it_follows_given_a_list_of_each_or_one_imp
     // A collection imploded is one list that holds every value to look in, which each value is
     // met by: one value is asked of it, and each of the rows is.
     let imploded = on("k", vec![call("Expr.implode", json!({}))]);
-    for (name, receiver, shape) in [
-        ("one value", sum(), Shape::One),
-        ("the rows", Vec::new(), Shape::Many),
+    for (name, receiver, result_length) in [
+        ("one value", sum(), ResultLength::Scalar),
+        ("the rows", Vec::new(), ResultLength::FrameLength),
     ] {
         assert_eq!(
             last_after(item(&is_in(receiver, imploded.clone()), 0)),
-            after(Representative::Boolean, shape),
+            after(Representative::Boolean, result_length),
             "{name} given a collection imploded"
         );
     }
@@ -1048,7 +1063,7 @@ fn is_in_gives_a_value_for_each_value_it_follows_given_a_list_of_each_or_one_imp
     );
     assert_eq!(
         last_after(item(&is_in(sum(), lists), 0)),
-        after(Representative::Boolean, Shape::Many)
+        after(Representative::Boolean, ResultLength::FrameLength)
     );
 }
 
@@ -1073,7 +1088,7 @@ fn is_in_meets_an_array_column_row_by_row_as_it_does_a_list() {
     let one_asked = select_of(vec![is_in(sum())]);
     assert_eq!(
         last_after(item(&one_asked, 0)),
-        after(Representative::Boolean, Shape::Many)
+        after(Representative::Boolean, ResultLength::FrameLength)
     );
     assert_eq!(
         select_of(vec![is_in(sum()), column_argument("k")]).refusal(),
@@ -1237,7 +1252,7 @@ fn the_least_and_the_greatest_value_a_dtype_holds_are_one_value_of_the_dtype() {
         assert!(walk.refusal().is_none(), "{bound}");
         assert_eq!(
             last_after(item(&walk, 0)),
-            after(Representative::Int64, Shape::One),
+            after(Representative::Int64, ResultLength::Scalar),
             "{bound}"
         );
     }
@@ -1465,7 +1480,7 @@ fn the_elements_of_lists_and_arrays_are_a_count_not_known_whatever_they_follow_a
             assert_eq!(walk.refusal(), None, "{id} of {what}");
             assert_eq!(
                 last_after(item(&walk, 0)),
-                after(Representative::Int64, Shape::Counted),
+                after(Representative::Int64, ResultLength::Counted),
                 "{id} of {what}"
             );
             assert_eq!(
@@ -1479,7 +1494,7 @@ fn the_elements_of_lists_and_arrays_are_a_count_not_known_whatever_they_follow_a
 
 /// What an explode gives is a count, so it is refused where one value or the table's rows are
 /// needed, as the values the first rows give are, and taken where an aggregate of it is one value.
-fn the_elements_of_lists_are_refused_where_the_rows_are_needed_and_taken_as_one_value_summed(
+fn the_elements_of_lists_are_refused_where_the_rows_are_needed_and_taken_as_a_scalar_summed(
     id: &str,
 ) {
     let exploded = || on("l", vec![call(id, json!({}))]);
@@ -1517,7 +1532,10 @@ fn the_elements_of_lists_are_refused_where_the_rows_are_needed_and_taken_as_one_
     assert_eq!(joined.refusal(), None);
     assert_eq!(
         last_after(item(&joined, 0)),
-        after(Representative::List(Inner::Int64), Shape::Many)
+        after(
+            Representative::List(Inner::Int64),
+            ResultLength::FrameLength
+        )
     );
     // An aggregate of the elements is one value, which the rows meet and a key may hold.
     let summed = select_of(vec![
@@ -1527,7 +1545,7 @@ fn the_elements_of_lists_are_refused_where_the_rows_are_needed_and_taken_as_one_
     assert_eq!(summed.refusal(), None);
     assert_eq!(
         last_after(item(&summed, 0)),
-        after(Representative::Int64, Shape::One)
+        after(Representative::Int64, ResultLength::Scalar)
     );
 }
 
@@ -1619,12 +1637,12 @@ fn list_explode_is_taken_after_what_polars_takes_it_after_and_arr_explode_after_
             assert_eq!(walk.refusal(), None, "{id} of {column}");
             assert_eq!(
                 last_after(item(&walk, 0)),
-                after(Representative::Int64, Shape::Counted),
+                after(Representative::Int64, ResultLength::Counted),
                 "{id} of {column}"
             );
             assert_eq!(
-                offered_shape(&walk, 0),
-                Shape::Counted,
+                offered_result_length(&walk, 0),
+                ResultLength::Counted,
                 "the offer of {id} of {column}"
             );
             assert_eq!(
@@ -1640,12 +1658,12 @@ fn list_explode_is_taken_after_what_polars_takes_it_after_and_arr_explode_after_
             assert_eq!(walk.refusal(), None, "{id} of {column}");
             assert_eq!(
                 last_after(item(&walk, 0)),
-                after(dtype, Shape::Many),
+                after(dtype, ResultLength::FrameLength),
                 "{id} of {column} is the column as it is"
             );
             assert_eq!(
-                offered_shape(&walk, 0),
-                Shape::Many,
+                offered_result_length(&walk, 0),
+                ResultLength::FrameLength,
                 "the offer of {id} of {column}"
             );
             // As many values as the table has rows, which the rows beside it meet.
@@ -1681,7 +1699,7 @@ fn list_explode_is_taken_after_what_polars_takes_it_after_and_arr_explode_after_
         assert_eq!(walk.refusal(), None, "{id} of {what}");
         assert_eq!(
             last_after(item(&walk, 0)),
-            after(dtype, Shape::One),
+            after(dtype, ResultLength::Scalar),
             "{id} of {what}"
         );
     }
@@ -1711,7 +1729,7 @@ fn list_explode_is_taken_after_what_polars_takes_it_after_and_arr_explode_after_
     assert_eq!(walk.refusal(), None);
     assert_eq!(
         last_after(item(&walk, 0)),
-        after(Representative::Int64, Shape::Counted)
+        after(Representative::Int64, ResultLength::Counted)
     );
 }
 
@@ -1758,7 +1776,7 @@ fn list_explode_of_a_count_that_is_no_list_is_that_count_beside_the_values_it_is
         );
         assert_eq!(
             last_after(item(&walk, 0)),
-            after(dtype, Shape::Counted),
+            after(dtype, ResultLength::Counted),
             "{what}: the head of two, exploded, is still a count"
         );
         // Not the rows: refused beside a column, as the head of two is without the explode.
@@ -1827,7 +1845,7 @@ fn list_explode_after_a_column_of_no_class_goes_blind_and_keeps_the_column_as_it
 fn explode_and_list_explode_the_elements_of_lists_are_refused_where_the_rows_are_needed_and_taken_as_one_value_summed()
  {
     for id in COLUMN_EXPLODES {
-        the_elements_of_lists_are_refused_where_the_rows_are_needed_and_taken_as_one_value_summed(
+        the_elements_of_lists_are_refused_where_the_rows_are_needed_and_taken_as_a_scalar_summed(
             id,
         );
     }

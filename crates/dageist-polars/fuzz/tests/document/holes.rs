@@ -6,7 +6,7 @@ use crate::support::{
     RequestContext, call, column_argument, document, engine_context, expression_from,
     fixture_engine, many, step, working_rows,
 };
-use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
+use dageist_catalog::allowed::{Context, Outer, Representative, ResultLength};
 use dageist_editor::allowed::{After, InsertionPoint};
 use dageist_editor::document::{Document, Outcome, RowsError};
 use dageist_engine_contract::{Inputs, Segment, TimeZonePolicy};
@@ -87,7 +87,7 @@ fn a_step_with_a_hole_is_incomplete_at_the_hole_and_walked_up_to_it() {
             select,
             After::Value {
                 dtype: Representative::Int64,
-                shape: Shape::Many
+                result_length: ResultLength::FrameLength
             }
         ))
     );

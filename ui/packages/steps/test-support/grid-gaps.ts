@@ -59,15 +59,17 @@ export interface Root {
 }
 
 /**
- * A value position of one of the classes `dtypes` and of shape `shape`, or of any class where
+ * A value position of one of the classes `dtypes` and of result length `resultLength`, or of any class where
  * `dtypes` is `null`.
  */
 function valueAfter(
   dtypes: ReadonlySet<string> | null,
-  shape: 'one' | 'many' | 'counted',
+  resultLength: 'scalar' | 'frameLength' | 'counted',
 ): (after: AfterView) => boolean {
   return (after) =>
-    after.kind === 'value' && after.shape === shape && (dtypes === null || dtypes.has(after.dtype));
+    after.kind === 'value' &&
+    after.resultLength === resultLength &&
+    (dtypes === null || dtypes.has(after.dtype));
 }
 
 /**
@@ -157,7 +159,7 @@ function literalRoot(kind: RootKind): Root {
     kind,
     name: literal.shown,
     expression: expressionFrom(calls(lit(value))),
-    leads: valueAfter(dtypes, 'one'),
+    leads: valueAfter(dtypes, 'scalar'),
   };
 }
 
@@ -189,13 +191,13 @@ export const ROOTS: readonly Root[] = [
     kind: 'column',
     name: COLUMN.name,
     expression: expressionFrom(calls(col(COLUMN.name))),
-    leads: valueAfter(null, 'many'),
+    leads: valueAfter(null, 'frameLength'),
   },
   {
     kind: 'connectedValue',
     name: VALUE.name,
     expression: expressionFrom(input(VALUE.name)),
-    leads: valueAfter(null, 'one'),
+    leads: valueAfter(null, 'scalar'),
   },
   {
     kind: 'connectedList',
@@ -241,7 +243,7 @@ function offersAt(insertionPoint: InsertionPointView, allowed: readonly string[]
       verdict: {
         kind: 'allowed',
         result: null,
-        shape: 'one',
+        resultLength: 'scalar',
         ending: { kind: 'allowed' },
       },
       argument: null,

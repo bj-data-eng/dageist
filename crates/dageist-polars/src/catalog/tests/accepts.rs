@@ -226,11 +226,11 @@ fn arguments_for(entry: &Entry, column: &str, operand: &str) -> Arguments {
                 // and the length of `slice`, is one number, and Polars refuses a column. A quantile
                 // is a single share from 0 to 1.
                 Kind::Expression(_)
-                    if parameter.one_value().is_some() && parameter.name() == "quantile" =>
+                    if parameter.scalar_form().is_some() && parameter.name() == "quantile" =>
                 {
                     expression_arg(lit(0.5))
                 }
-                Kind::Expression(_) if parameter.one_value().is_some() => expression_arg(lit(1)),
+                Kind::Expression(_) if parameter.scalar_form().is_some() => expression_arg(lit(1)),
                 // The length or the count of characters of a `str` method is an integer.
                 Kind::Expression(_) if parameter.role().is_a_count() => expression_arg(col("i")),
                 Kind::Expression(_) if parameter.role() != Role::Plain => {

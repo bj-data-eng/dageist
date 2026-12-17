@@ -8,7 +8,7 @@ use super::time::made_dtype;
 use super::{Operand, Walker};
 use crate::document::model::admitted_entry;
 use dageist_catalog::allowed::{
-    Nested, Outer, Position as Slot, Representative, Shape, rule_refusal_because,
+    Nested, Outer, Position as Slot, Representative, ResultLength, rule_refusal_because,
 };
 use dageist_catalog::call::{
     fill_given_refused, per_key_booleans_refused, reinterpret_given_refused, sample_given_refused,
@@ -94,7 +94,7 @@ impl Walker<'_> {
     /// connected list.
     pub(super) fn is_given_a_list(&self, call: &Call, arguments: &[(String, Operand)]) -> bool {
         arguments.iter().any(|(name, operand)| {
-            operand.shape == Shape::Counted
+            operand.result_length == ResultLength::Counted
                 && call
                     .argument(name)
                     .is_some_and(|value| self.root_is_a_list(value))

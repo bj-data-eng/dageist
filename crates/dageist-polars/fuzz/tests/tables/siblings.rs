@@ -32,7 +32,7 @@ const OUT: &str = "DAGEIST_SIBLINGS_OUT";
 fn polars_result(produces: Option<&Produces>) -> String {
     produces.map_or_else(
         || "-".to_owned(),
-        |produces| format!("{} {}", produces.result, produces.shape.name()),
+        |produces| format!("{} {}", produces.result, produces.result_length.name()),
     )
 }
 
@@ -43,7 +43,7 @@ fn difference(polars: &Outcome, table: &Outcome) -> Option<String> {
             let class = |produces: &Option<Produces>| {
                 produces
                     .as_ref()
-                    .map(|produces| (produces.result.class(), produces.shape))
+                    .map(|produces| (produces.result.class(), produces.result_length))
             };
             (class(polars) != class(table)).then(|| {
                 format!(

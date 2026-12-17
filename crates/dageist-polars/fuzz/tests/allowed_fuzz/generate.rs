@@ -13,7 +13,7 @@
 //! is [`super::predict`]'s, and Polars' is [`super::observe`]'s.
 
 use dageist_catalog::allowed::table::is_of_nested_dtypes;
-use dageist_catalog::allowed::{Context, Inner, Position as Slot, Representative, Shape};
+use dageist_catalog::allowed::{Context, Inner, Position as Slot, Representative, ResultLength};
 use dageist_catalog::{
     Applies, Counting, Decay, Entry, Kind, ParameterDefault, Shape as ParamShape, ValueType,
 };
@@ -359,7 +359,7 @@ enum Goal {
 
 /// What an expression has after a call the tables allowed: its dtype class and shape; `None` where
 /// they refused the call.
-type Next = Option<(Option<Representative>, Shape)>;
+type Next = Option<(Option<Representative>, ResultLength)>;
 
 /// The dtype class of each expression a call was given, by its parameter.
 type Operands = Vec<(String, Option<Representative>)>;
@@ -387,7 +387,7 @@ struct Gen<'a> {
     numeric_literals_without_dtype: bool,
     /// What the tables said of the function that makes a temporal value that an expression just
     /// began with: how many values it gives, or `None` where they refused it.
-    root_shape: Option<Option<Shape>>,
+    root_shape: Option<Option<ResultLength>>,
     /// The fields of the struct the call just judged gives, where they are known.
     next_fields: Option<Fields>,
     /// What the function that makes a struct, which an expression just began with, was made of.
@@ -2118,7 +2118,7 @@ impl Gen<'_> {
             .with_time_zones(&zones)
             .with_struct_arguments(&inputs);
         let chosen = if counted_by_arguments {
-            chosen.giving_shape(Shape::Counted)
+            chosen.giving_result_length(ResultLength::Counted)
         } else if one {
             chosen.giving_one()
         } else {
@@ -2134,7 +2134,7 @@ impl Gen<'_> {
         })
         .expect("the in-process offer");
         self.root_shape = Some(match &verdict {
-            OfferVerdict::Allowed(allowance) => Some(allowance.shape()),
+            OfferVerdict::Allowed(allowance) => Some(allowance.result_length()),
             OfferVerdict::Refused(_) => None,
         });
         self.next_fields = None;
@@ -2434,7 +2434,7 @@ impl Gen<'_> {
         } else {
             output_name_of_root(&root)
         };
-        let mut shape = Shape::Many;
+        let mut shape = ResultLength::FrameLength;
         let mut alive = true;
         let mut values: Vec<Option<Representative>> = Vec::new();
         let mut root = root;
@@ -2462,7 +2462,7 @@ impl Gen<'_> {
             })
             .expect("the in-process offer")
             {
-                OfferVerdict::Allowed(allowance) => shape = allowance.shape(),
+                OfferVerdict::Allowed(allowance) => shape = allowance.result_length(),
                 OfferVerdict::Refused(_) => alive = false,
             }
         }
@@ -2520,7 +2520,7 @@ impl Gen<'_> {
                     Vec::new(),
                 ));
                 cur_class = Some(Representative::Boolean);
-                shape = Shape::Many;
+                shape = ResultLength::FrameLength;
             }
         }
         if goal == Goal::Boolean
@@ -2631,7 +2631,7 @@ impl Gen<'_> {
         depth: usize,
         context: Context,
         class: Representative,
-        shape: Shape,
+        shape: ResultLength,
         held: (Option<&Fields>, Option<&str>),
     ) -> Option<(Call, Next)> {
         let (fields, output_name) = held;
@@ -2680,7 +2680,7 @@ impl Gen<'_> {
                         context,
                         After::Value {
                             dtype: class,
-                            shape,
+                            result_length: shape,
                         },
                     ),
                     &Chosen::default()
@@ -2700,7 +2700,7 @@ impl Gen<'_> {
                         .result()
                         .and_then(dageist_catalog::allowed::ResultDtype::class);
                     self.next_fields = allowance.fields().cloned();
-                    return Some((call, Some((next, allowance.shape()))));
+                    return Some((call, Some((next, allowance.result_length()))));
                 }
                 OfferVerdict::Refused(_) if attempt == 5 || self.draw.chance(15) => {
                     self.next_fields = None;
@@ -2720,7 +2720,7 @@ impl Gen<'_> {
         depth: usize,
         context: Context,
         class: Representative,
-        shape: Shape,
+        shape: ResultLength,
     ) -> Option<(Call, Next)> {
         let ids = [
             "Expr.is_null",
@@ -2750,7 +2750,7 @@ impl Gen<'_> {
                     context,
                     After::Value {
                         dtype: class,
-                        shape,
+                        result_length: shape,
                     },
                 ),
                 &Chosen::default()
@@ -2767,7 +2767,7 @@ impl Gen<'_> {
                     allowance
                         .result()
                         .and_then(dageist_catalog::allowed::ResultDtype::class),
-                    allowance.shape(),
+                    allowance.result_length(),
                 )),
             )),
             OfferVerdict::Refused(_) => Some((call, None)),

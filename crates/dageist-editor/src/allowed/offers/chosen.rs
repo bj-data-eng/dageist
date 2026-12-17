@@ -3,7 +3,7 @@
 
 use super::super::fields::{Fields, StructArgument};
 use dageist_catalog::allowed::Representative;
-use dageist_catalog::allowed::table::Shape;
+use dageist_catalog::allowed::table::ResultLength;
 use dageist_catalog::call::Constant;
 use dageist_catalog::datetime::Parts as DatetimeParts;
 use dageist_engine_contract::limits::LimitExceeded;
@@ -45,7 +45,7 @@ pub struct Chosen<'a> {
     pub(in crate::allowed) zone: Option<&'a str>,
     pub(super) zone_clash: Option<(&'a str, &'a str)>,
     pub(super) gives: Option<Representative>,
-    pub(super) shape: Option<Shape>,
+    pub(super) result_length: Option<ResultLength>,
     /// The fields of the struct the call follows, where the expression knows them.
     pub(in crate::allowed) fields: Option<&'a Fields>,
     /// The fields of each argument that is a struct whose fields the expression knows, by the
@@ -348,16 +348,16 @@ impl<'a> Chosen<'a> {
     /// one unless told so; a method's shape is the table's.
     #[must_use]
     pub const fn giving_many(self) -> Self {
-        self.giving_shape(Shape::Many)
+        self.giving_result_length(ResultLength::FrameLength)
     }
 
-    /// That the values the call gives are of `shape`, where the arguments it is given decide it
+    /// That the values the call gives have the `result_length`, where the arguments it is given decide it
     /// and the tables, which measured one receiver and arguments of columns, do not: a method that
     /// is given an operand of many values gives many of one, and one that takes the values of its
     /// argument gives as many as it does. It decides whether the expression may end where it does.
     #[must_use]
-    pub const fn giving_shape(mut self, shape: Shape) -> Self {
-        self.shape = Some(shape);
+    pub const fn giving_result_length(mut self, result_length: ResultLength) -> Self {
+        self.result_length = Some(result_length);
         self
     }
 
@@ -367,6 +367,6 @@ impl<'a> Chosen<'a> {
     /// tables, measured with columns, do not say.
     #[must_use]
     pub const fn giving_one(self) -> Self {
-        self.giving_shape(Shape::One)
+        self.giving_result_length(ResultLength::Scalar)
     }
 }

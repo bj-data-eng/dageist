@@ -476,7 +476,7 @@ impl Role {
 
 /// How a parameter that Polars takes as one value must be given it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum OneValue {
+pub enum ScalarForm {
     /// One value that Polars can tell is one before execution: a numeric literal or an
     /// aggregation, and neither the rows, nor a count of values, nor the one value that a method
     /// took of one value, as the first of them is.
@@ -547,7 +547,7 @@ pub struct Parameter {
     takes_a_list_of_integers: bool,
     json_path: bool,
     broadcasts_in_a_window: bool,
-    one_value: Option<OneValue>,
+    scalar_form: Option<ScalarForm>,
     decay: Option<Decay>,
 }
 
@@ -578,7 +578,7 @@ impl Parameter {
             takes_a_list_of_integers: false,
             json_path: false,
             broadcasts_in_a_window: true,
-            one_value: None,
+            scalar_form: None,
             decay: None,
         }
     }
@@ -788,8 +788,8 @@ impl Parameter {
 
     /// The same parameter, which Polars takes as one value and refuses to be given anything else,
     /// as `shift`'s `n` is.
-    const fn reading_one_value(mut self, how: OneValue) -> Self {
-        self.one_value = Some(how);
+    const fn reading_a_scalar(mut self, how: ScalarForm) -> Self {
+        self.scalar_form = Some(how);
         self
     }
 
@@ -821,8 +821,8 @@ impl Parameter {
     /// How the parameter must be one value, where Polars takes it as one: it is refused the rows
     /// and a count of values.
     #[must_use]
-    pub const fn one_value(&self) -> Option<OneValue> {
-        self.one_value
+    pub const fn scalar_form(&self) -> Option<ScalarForm> {
+        self.scalar_form
     }
 
     /// What the parameter holds.

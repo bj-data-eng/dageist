@@ -169,12 +169,12 @@ describe('the report of running the document-timing steps', () => {
     expect(walked?.calls[1]?.follows).toEqual({
       kind: 'value',
       dtype: 'Datetime(us)',
-      shape: 'many',
+      resultLength: 'frameLength',
     });
     expect(walked?.calls[1]?.verdict).toEqual({
       kind: 'allowed',
       result: 'Date',
-      shape: 'many',
+      resultLength: 'frameLength',
       ending: { kind: 'allowed' },
     });
     expect(walked?.ending).toEqual({ kind: 'allowed' });
@@ -195,23 +195,32 @@ describe('the report of running the document-timing steps', () => {
     expect(stepNamed(run, 'holiday_count').walk.notKnown).toBeNull();
     expect(walked?.calls[0]).toEqual({
       follows: { kind: 'root' },
-      verdict: { kind: 'allowed', result: 'Date', shape: 'counted', ending: { kind: 'allowed' } },
+      verdict: {
+        kind: 'allowed',
+        result: 'Date',
+        resultLength: 'counted',
+        ending: { kind: 'allowed' },
+      },
     });
-    expect(walked?.calls[1]?.follows).toEqual({ kind: 'value', dtype: 'Date', shape: 'counted' });
+    expect(walked?.calls[1]?.follows).toEqual({
+      kind: 'value',
+      dtype: 'Date',
+      resultLength: 'counted',
+    });
     expect(walked?.calls[1]?.verdict).toEqual({
       kind: 'allowed',
       result: 'UInt32',
-      shape: 'one',
+      resultLength: 'scalar',
       ending: { kind: 'allowed' },
     });
     expect(walked?.insertionPoints).toEqual([
       {
         context: { outer: 'select', nested: null },
-        after: { kind: 'value', dtype: 'Date', shape: 'counted' },
+        after: { kind: 'value', dtype: 'Date', resultLength: 'counted' },
       },
       {
         context: { outer: 'select', nested: null },
-        after: { kind: 'value', dtype: 'UInt32', shape: 'one' },
+        after: { kind: 'value', dtype: 'UInt32', resultLength: 'scalar' },
       },
     ]);
   });
@@ -363,7 +372,7 @@ describe('the report of a document with a step that holds something still to be 
     );
     expect(value?.insertionPoints[0]).toEqual({
       context: { outer: 'select', nested: null },
-      after: { kind: 'value', dtype: 'Datetime(us)', shape: 'many' },
+      after: { kind: 'value', dtype: 'Datetime(us)', resultLength: 'frameLength' },
     });
   });
 });

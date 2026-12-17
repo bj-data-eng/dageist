@@ -6,7 +6,7 @@
 use std::fmt::Write as _;
 use std::time::Instant;
 
-use dageist_catalog::allowed::{Context, Nested, Outer, Representative, Shape};
+use dageist_catalog::allowed::{Context, Nested, Outer, Representative, ResultLength};
 use dageist_editor::allowed::{After, ConditionState};
 use dageist_engine_contract::RequestContext;
 use dageist_engine_contract::polars::QuestionContext;
@@ -23,7 +23,7 @@ use super::{
 };
 use crate::failure::ErrorView;
 use crate::graph::workspace::Workspace;
-use crate::report::{ConditionStateView, ValueShapeView};
+use crate::report::{ConditionStateView, ResultLengthView};
 
 /// Set to rewrite the snapshots instead of checking them.
 const REFRESH: &str = "DAGEIST_REFRESH_OFFERS";
@@ -78,8 +78,11 @@ fn outer(name: Outer) -> Vec<PositionRequest> {
     vec![PositionRequest::Outer { name }]
 }
 
-fn value(dtype: Representative, shape: ValueShapeView) -> AfterRequest {
-    AfterRequest::Value { dtype, shape }
+fn value(dtype: Representative, result_length: ResultLengthView) -> AfterRequest {
+    AfterRequest::Value {
+        dtype,
+        result_length,
+    }
 }
 
 /// The entry `id` of the offers `answer`.
@@ -109,7 +112,7 @@ fn what_follows_a_datetime_is_what_polars_allows_of_it_with_the_reason_for_the_r
         "offers_at",
         json!({
             "positions": [{ "kind": "outer", "name": "select" }],
-            "after": { "kind": "value", "dtype": "Datetime(us)", "shape": "many" }
+            "after": { "kind": "value", "dtype": "Datetime(us)", "resultLength": "frameLength" }
         }),
     )
     .expect("offers");
@@ -117,20 +120,29 @@ fn what_follows_a_datetime_is_what_polars_allows_of_it_with_the_reason_for_the_r
         answer["insertionPoint"],
         json!({
             "context": { "outer": "select", "nested": null },
-            "after": { "kind": "value", "dtype": "Datetime(us)", "shape": "many" }
+            "after": { "kind": "value", "dtype": "Datetime(us)", "resultLength": "frameLength" }
         })
     );
     // The date of a timestamp is a date; its time, a time; the first of them one timestamp.
     let result = |id: &str| {
         (
             offered(&answer, id)["verdict"]["result"].clone(),
-            offered(&answer, id)["verdict"]["shape"].clone(),
+            offered(&answer, id)["verdict"]["resultLength"].clone(),
         )
     };
-    assert_eq!(result("Expr.dt.date"), (json!("Date"), json!("many")));
-    assert_eq!(result("Expr.dt.time"), (json!("Time"), json!("many")));
-    assert_eq!(result("Expr.first"), (json!("Datetime(us)"), json!("one")));
-    assert_eq!(result("Expr.len"), (json!("UInt32"), json!("one")));
+    assert_eq!(
+        result("Expr.dt.date"),
+        (json!("Date"), json!("frameLength"))
+    );
+    assert_eq!(
+        result("Expr.dt.time"),
+        (json!("Time"), json!("frameLength"))
+    );
+    assert_eq!(
+        result("Expr.first"),
+        (json!("Datetime(us)"), json!("scalar"))
+    );
+    assert_eq!(result("Expr.len"), (json!("UInt32"), json!("scalar")));
     // A running sum of timestamps and a length in days of what is no duration are refused by
     // Polars, which says so when it runs rows, and the sum of timestamps when it resolves the schema.
     for id in ["Expr.cum_sum", "Expr.sum", "Expr.dt.total_days"] {
@@ -186,7 +198,7 @@ fn a_function_is_offered_to_hold_an_expression_as_polars_takes_a_value_of_what_i
             "wraps_at",
             json!({
                 "positions": [{ "kind": "outer", "name": "select" }],
-                "after": { "kind": "value", "dtype": dtype, "shape": "many" }
+                "after": { "kind": "value", "dtype": dtype, "resultLength": "frameLength" }
             }),
         )
         .expect("wraps")
@@ -196,7 +208,7 @@ fn a_function_is_offered_to_hold_an_expression_as_polars_takes_a_value_of_what_i
         datetimes["insertionPoint"],
         json!({
             "context": { "outer": "select", "nested": null },
-            "after": { "kind": "value", "dtype": "Datetime(us)", "shape": "many" }
+            "after": { "kind": "value", "dtype": "Datetime(us)", "resultLength": "frameLength" }
         })
     );
     // The first of several values may be a timestamp, and the expression goes on as one.
@@ -261,7 +273,7 @@ fn a_method_that_takes_an_integer_by_default_is_offered_with_it() {
         "offers_at",
         json!({
             "positions": [{ "kind": "outer", "name": "select" }],
-            "after": { "kind": "value", "dtype": "Datetime(us)", "shape": "many" }
+            "after": { "kind": "value", "dtype": "Datetime(us)", "resultLength": "frameLength" }
         }),
     )
     .expect("offers");
@@ -281,7 +293,7 @@ fn a_method_whose_first_parameter_defaults_to_none_is_offered_starting_without_i
         "offers_at",
         json!({
             "positions": [{ "kind": "outer", "name": "select" }],
-            "after": { "kind": "value", "dtype": "String", "shape": "many" }
+            "after": { "kind": "value", "dtype": "String", "resultLength": "frameLength" }
         }),
     )
     .expect("offers");
@@ -308,7 +320,7 @@ fn a_method_whose_first_parameter_defaults_to_none_is_offered_starting_without_i
         "offers_at",
         json!({
             "positions": [{ "kind": "outer", "name": "select" }],
-            "after": { "kind": "value", "dtype": "Datetime(us)", "shape": "many" }
+            "after": { "kind": "value", "dtype": "Datetime(us)", "resultLength": "frameLength" }
         }),
     )
     .expect("offers");
@@ -327,7 +339,7 @@ fn a_method_that_is_added_starts_with_a_slot_for_each_parameter_it_must_be_given
         "offers_at",
         json!({
             "positions": [{ "kind": "outer", "name": "select" }],
-            "after": { "kind": "value", "dtype": "String", "shape": "many" }
+            "after": { "kind": "value", "dtype": "String", "resultLength": "frameLength" }
         }),
     )
     .expect("offers");
@@ -556,7 +568,7 @@ fn a_position_or_dtype_that_the_engine_does_not_name_is_refused_as_an_argument()
         json!({ "positions": [{ "kind": "outer", "name": "selects" }], "after": { "kind": "root" } }),
         json!({
             "positions": [{ "kind": "outer", "name": "select" }],
-            "after": { "kind": "value", "dtype": "Categorical", "shape": "many" }
+            "after": { "kind": "value", "dtype": "Categorical", "resultLength": "frameLength" }
         }),
         json!({ "positions": [{ "kind": "outer", "name": "select" }], "after": { "kind": "end" } }),
     ] {
@@ -620,8 +632,8 @@ fn a_column_and_an_input_begin_a_predicate_by_their_dtype() {
         json!({ "by": "rule", "rule": "filter-predicate-is-boolean" })
     );
     // A connected value gives one value, a list a count of values of its own.
-    assert_eq!(answer["fits"][2]["verdict"]["shape"], "one");
-    assert_eq!(answer["fits"][3]["verdict"]["shape"], "counted");
+    assert_eq!(answer["fits"][2]["verdict"]["resultLength"], "scalar");
+    assert_eq!(answer["fits"][3]["verdict"]["resultLength"], "counted");
 }
 
 #[test]
@@ -669,7 +681,7 @@ fn an_argument_is_judged_by_what_the_method_takes() {
                 "parameter": "by",
                 "insertionPoint": {
                     "positions": [{ "kind": "outer", "name": "select" }],
-                    "after": { "kind": "value", "dtype": "Datetime(us)", "shape": "many" }
+                    "after": { "kind": "value", "dtype": "Datetime(us)", "resultLength": "frameLength" }
                 }
             },
             "candidates": [
@@ -730,7 +742,7 @@ fn a_request_that_names_no_slot_and_a_name_the_catalogue_lacks_are_refused() {
     assert_eq!(none["kind"], "unknownName");
     let insertion_point = json!({
         "positions": [{ "kind": "outer", "name": "select" }],
-        "after": { "kind": "value", "dtype": "Int64", "shape": "many" }
+        "after": { "kind": "value", "dtype": "Int64", "resultLength": "frameLength" }
     });
     for (entry, parameter) in [("Expr.nothing", "n"), ("Expr.shift", "m")] {
         let refused = invoke(
@@ -854,7 +866,7 @@ fn an_entered_string_is_judged_by_what_the_method_takes_where_a_slot_is_given() 
                 "parameter": "by",
                 "insertionPoint": {
                     "positions": [{ "kind": "outer", "name": "select" }],
-                    "after": { "kind": "value", "dtype": "Datetime(us)", "shape": "many" }
+                    "after": { "kind": "value", "dtype": "Datetime(us)", "resultLength": "frameLength" }
                 }
             }
         }),
@@ -946,7 +958,7 @@ fn an_entered_string_parses_as_the_literal_target_takes_it() {
 fn an_entered_string_that_asks_about_a_name_the_catalogue_lacks_is_refused_with_its_kind() {
     let insertion_point = json!({
         "positions": [{ "kind": "outer", "name": "select" }],
-        "after": { "kind": "value", "dtype": "Int64", "shape": "many" }
+        "after": { "kind": "value", "dtype": "Int64", "resultLength": "frameLength" }
     });
     for (entry, parameter) in [("Expr.nothing", "n"), ("Expr.shift", "m")] {
         let refused = invoke(
@@ -1203,8 +1215,11 @@ fn contexts() -> Vec<(Context, Vec<PositionRequest>)> {
 fn afters() -> Vec<After> {
     let mut afters = vec![After::Root];
     for dtype in Representative::ALL {
-        for shape in Shape::ALL {
-            afters.push(After::Value { dtype, shape });
+        for result_length in ResultLength::ALL {
+            afters.push(After::Value {
+                dtype,
+                result_length,
+            });
         }
     }
     afters.extend(ConditionState::ALL.map(After::Condition));
@@ -1214,12 +1229,15 @@ fn afters() -> Vec<After> {
 fn after_request(after: After) -> AfterRequest {
     match after {
         After::Root => AfterRequest::Root,
-        After::Value { dtype, shape } => AfterRequest::Value {
+        After::Value {
             dtype,
-            shape: match shape {
-                Shape::One => ValueShapeView::One,
-                Shape::Many => ValueShapeView::Many,
-                Shape::Counted => ValueShapeView::Counted,
+            result_length,
+        } => AfterRequest::Value {
+            dtype,
+            result_length: match result_length {
+                ResultLength::Scalar => ResultLengthView::Scalar,
+                ResultLength::FrameLength => ResultLengthView::FrameLength,
+                ResultLength::Counted => ResultLengthView::Counted,
             },
         },
         After::Condition(state) => AfterRequest::Condition {
@@ -1380,7 +1398,7 @@ fn the_snapshots_are_what_the_commands_return() {
             json_of(
                 &offers_view(
                     &select,
-                    value(Representative::Datetime, ValueShapeView::Many),
+                    value(Representative::Datetime, ResultLengthView::FrameLength),
                     questions,
                 )
                 .expect("offers"),
@@ -1404,7 +1422,7 @@ fn the_snapshots_are_what_the_commands_return() {
             json_of(
                 &wraps_view(
                     &select,
-                    value(Representative::Int64, ValueShapeView::Many),
+                    value(Representative::Int64, ResultLengthView::FrameLength),
                     questions,
                 )
                 .expect("wraps"),
@@ -1454,7 +1472,7 @@ fn the_snapshots_are_what_the_commands_return() {
                         parameter: "by".to_owned(),
                         insertion_point: InsertionPointRequest {
                             positions: select.clone(),
-                            after: value(Representative::Datetime, ValueShapeView::Many),
+                            after: value(Representative::Datetime, ResultLengthView::FrameLength),
                         },
                     }),
                     &[
@@ -1486,7 +1504,7 @@ fn the_snapshots_are_what_the_commands_return() {
                         parameter: "by".to_owned(),
                         insertion_point: InsertionPointRequest {
                             positions: select.clone(),
-                            after: value(Representative::Datetime, ValueShapeView::Many),
+                            after: value(Representative::Datetime, ResultLengthView::FrameLength),
                         },
                     }),
                     questions,
@@ -1506,7 +1524,7 @@ fn the_snapshots_are_what_the_commands_return() {
                         parameter: "n".to_owned(),
                         insertion_point: InsertionPointRequest {
                             positions: select.clone(),
-                            after: value(Representative::Int64, ValueShapeView::Many),
+                            after: value(Representative::Int64, ResultLengthView::FrameLength),
                         },
                     }),
                     questions,
@@ -1542,7 +1560,7 @@ fn the_snapshots_are_what_the_commands_return() {
                         parameter: "other".to_owned(),
                         insertion_point: InsertionPointRequest {
                             positions: select.clone(),
-                            after: value(Representative::Int64, ValueShapeView::Many),
+                            after: value(Representative::Int64, ResultLengthView::FrameLength),
                         },
                     }),
                     questions,

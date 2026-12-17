@@ -51,7 +51,7 @@ describe('the census the host wrote', () => {
     expect(census.optionKinds).toEqual(['boolean', 'choice']);
     // The classes of dtype the tables hold lines for and the lists and arrays of the others, in three shapes.
     expect(census.dtypeClasses).toHaveLength(67);
-    expect(census.valueShapes).toEqual(['one', 'many', 'counted']);
+    expect(census.resultLengths).toEqual(['scalar', 'frameLength', 'counted']);
     expect(census.causes).toHaveLength(5);
     expect(census.outcomes).toEqual(['valid', 'refused', 'incomplete', 'notRun']);
     expect(census.rowsStates).toEqual(['notCounted', 'notReached', 'counted', 'failed']);
@@ -144,7 +144,7 @@ describe('a variant the census gains that the editor lacks', () => {
     expect(planFor(plus('dtypeClasses', 'Decimal(38, 9)')).unplanned).toEqual([
       'dtype class Decimal(38, 9): not in the grid',
     ]);
-    expect(planFor(plus('valueShapes', 'few')).unplanned).toEqual([
+    expect(planFor(plus('resultLengths', 'few')).unplanned).toEqual([
       'value shape few: not in the grid',
     ]);
     expect(planFor(plus('conditionStates', 'otherwise')).unplanned).toEqual([

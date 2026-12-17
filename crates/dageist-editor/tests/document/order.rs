@@ -1,6 +1,6 @@
 //! Order and count facts from the walk over a known schema.
 
-use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
+use dageist_catalog::allowed::{Context, Outer, Representative, ResultLength};
 use dageist_editor::allowed::{After, InsertionPoint};
 use dageist_editor::document::{Document, Walk};
 use dageist_engine_contract::{
@@ -72,10 +72,16 @@ pub(crate) fn gives(walk: &Walk) -> Option<InsertionPoint> {
         .and_then(|expression| expression.insertion_points().last().copied().flatten())
 }
 
-pub(crate) fn select_after(dtype: Representative, shape: Shape) -> Option<InsertionPoint> {
+pub(crate) fn select_after(
+    dtype: Representative,
+    result_length: ResultLength,
+) -> Option<InsertionPoint> {
     Some(InsertionPoint::new(
         Context::step(Outer::Select),
-        After::Value { dtype, shape },
+        After::Value {
+            dtype,
+            result_length,
+        },
     ))
 }
 
@@ -84,7 +90,7 @@ fn the_walk_gives_a_value_for_each_row_after_a_method_that_keeps_the_rows_and_on
     let each = |entry: &str, arguments: Value, dtype: Representative| {
         assert_eq!(
             gives(&select_walk(method("a", entry, arguments))),
-            select_after(dtype, Shape::Many),
+            select_after(dtype, ResultLength::FrameLength),
             "{entry}"
         );
     };
@@ -120,7 +126,7 @@ fn the_walk_gives_a_value_for_each_row_after_a_method_that_keeps_the_rows_and_on
     for entry in ["Expr.n_unique", "Expr.count"] {
         assert_eq!(
             gives(&select_walk(method("a", entry, json!({})))),
-            select_after(Representative::UInt32, Shape::One),
+            select_after(Representative::UInt32, ResultLength::Scalar),
             "{entry}"
         );
     }
@@ -142,7 +148,7 @@ fn a_sort_by_of_one_value_by_a_column_is_a_value_for_each_row_as_polars_gives() 
     );
     assert_eq!(
         gives(&select_walk(summed)),
-        select_after(Representative::Int64, Shape::Many)
+        select_after(Representative::Int64, ResultLength::FrameLength)
     );
     let by_the_sum = method(
         "a",
@@ -151,7 +157,7 @@ fn a_sort_by_of_one_value_by_a_column_is_a_value_for_each_row_as_polars_gives() 
     );
     assert_eq!(
         gives(&select_walk(by_the_sum)),
-        select_after(Representative::Int64, Shape::Many)
+        select_after(Representative::Int64, ResultLength::FrameLength)
     );
     let both_one = after(
         &column_argument("a"),
@@ -165,7 +171,7 @@ fn a_sort_by_of_one_value_by_a_column_is_a_value_for_each_row_as_polars_gives() 
     );
     assert_eq!(
         gives(&select_walk(both_one)),
-        select_after(Representative::Int64, Shape::One)
+        select_after(Representative::Int64, ResultLength::Scalar)
     );
 }
 

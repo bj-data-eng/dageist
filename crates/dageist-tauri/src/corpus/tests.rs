@@ -10,7 +10,7 @@ use std::collections::{BTreeSet, HashSet};
 use std::sync::OnceLock;
 
 use dageist_catalog::Applies;
-use dageist_catalog::allowed::{Context, Representative, Shape};
+use dageist_catalog::allowed::{Context, Representative, ResultLength};
 use dageist_editor::allowed::{After, Unknown};
 use dageist_editor::document::Document;
 use dageist_engine_contract::{Call, Root, TimeZonePolicy, Value};
@@ -214,18 +214,18 @@ fn allowed_methods() -> BTreeSet<(&'static str, &'static str)> {
         if entry.applies() != Applies::Expression {
             continue;
         }
-        for shape in Shape::ALL {
+        for result_length in ResultLength::ALL {
             let in_some_context = (0..grid.contexts.len()).any(|context| {
                 Representative::ALL.iter().any(|class| {
                     let after = grid.after_at(After::Value {
                         dtype: *class,
-                        shape,
+                        result_length,
                     });
                     matches!(grid.cell(context, after, number), Cell::Allowed { .. })
                 })
             });
             if in_some_context {
-                found.insert((entry.id().as_str(), shape.name()));
+                found.insert((entry.id().as_str(), result_length.name()));
             }
         }
     }
@@ -238,7 +238,7 @@ fn every_method_is_held_after_every_shape_of_value_the_engine_allows_it_after() 
         .iter()
         .filter(|fact| fact.verdict == Verdict::Allowed)
         .filter_map(|fact| match &fact.follows {
-            Follows::Value { shape, .. } => Some((fact.entry, shape.as_str())),
+            Follows::Value { result_length, .. } => Some((fact.entry, result_length.as_str())),
             _ => None,
         })
         .collect();
@@ -313,10 +313,10 @@ fn every_context_where_the_engine_allows_a_method_holds_one() {
         let allows_one = (0..grid.entries.len()).any(|number| {
             grid.entries[number].applies() == Applies::Expression
                 && Representative::ALL.iter().any(|class| {
-                    Shape::ALL.iter().any(|shape| {
+                    ResultLength::ALL.iter().any(|result_length| {
                         let after = grid.after_at(After::Value {
                             dtype: *class,
-                            shape: *shape,
+                            result_length: *result_length,
                         });
                         matches!(grid.cell(at, after, number), Cell::Allowed { .. })
                     })
@@ -814,20 +814,26 @@ fn what_the_walk_allows_where_the_corpus_puts_a_call_is_what_the_tables_allow_th
         if !in_the_expressions.contains(fact.document.as_str()) {
             continue;
         }
-        let (Follows::Value { dtype, shape }, Some(context)) = (&fact.follows, &fact.context)
+        let (
+            Follows::Value {
+                dtype,
+                result_length,
+            },
+            Some(context),
+        ) = (&fact.follows, &fact.context)
         else {
             continue;
         };
-        let (Some(class), Some(shape), Some(context)) = (
+        let (Some(class), Some(result_length), Some(context)) = (
             Representative::from_name(dtype),
-            Shape::from_name(shape),
+            ResultLength::from_name(result_length),
             Context::from_name(context),
         ) else {
             continue;
         };
         if NOT_REACHED
             .iter()
-            .any(|(id, word)| *id == fact.entry && *word == shape.name())
+            .any(|(id, word)| *id == fact.entry && *word == result_length.name())
         {
             continue;
         }
@@ -836,7 +842,7 @@ fn what_the_walk_allows_where_the_corpus_puts_a_call_is_what_the_tables_allow_th
             grid.context_at(context),
             grid.after_at(After::Value {
                 dtype: class,
-                shape,
+                result_length,
             }),
             entry,
         );

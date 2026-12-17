@@ -3,7 +3,7 @@
 
 use serde::Serialize;
 
-use dageist_catalog::allowed::{Context, Nested, Outer, Shape};
+use dageist_catalog::allowed::{Context, Nested, Outer, ResultLength};
 use dageist_editor::allowed::{After, ConditionState};
 use dageist_engine_contract::{Change, Rule, Stage};
 
@@ -27,7 +27,7 @@ pub(crate) fn vocabulary() -> serde_json::Value {
         "rules": Rule::ALL.iter().map(|rule| rule.name()).collect::<Vec<_>>(),
         "stages": words(&Stage::ALL.map(stage_view)),
         "conditionStates": words(&ConditionState::ALL.map(condition_state_view)),
-        "valueShapes": words(&Shape::ALL.map(shape_view)),
+        "resultLengths": words(&ResultLength::ALL.map(result_length_view)),
         "changes": words(&Change::ALL.map(change_view)),
         "errorKinds": words(&crate::failure::ErrorKind::ALL),
     })

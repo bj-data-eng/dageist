@@ -264,7 +264,7 @@ function planLiterals(census: Census, found: Findings): void {
     const root = ROOTS.find((candidate) => candidate.kind === kind);
     if (root === undefined || value.dtype === null) {
       found.lacks(`literal value ${value.literal}`);
-    } else if (!root.leads({ kind: 'value', dtype: value.dtype, shape: 'one' })) {
+    } else if (!root.leads({ kind: 'value', dtype: value.dtype, resultLength: 'scalar' })) {
       found.lacks(`literal value ${value.literal}: its root leads nowhere to ${value.dtype}`);
     }
     // A document that holds it must be shown by the words the model gives a literal.
@@ -288,7 +288,7 @@ function planLiterals(census: Census, found: Findings): void {
       // host gave it.
       const { dtype } = reading;
       const root = ROOTS.find((candidate) => candidate.kind === kind);
-      if (root === undefined || !root.leads({ kind: 'value', dtype, shape: 'one' })) {
+      if (root === undefined || !root.leads({ kind: 'value', dtype, resultLength: 'scalar' })) {
         found.lacks(`${words}: its root leads nowhere to ${dtype}`);
       }
     }
@@ -357,14 +357,14 @@ function planInsertionPoints(census: Census, found: Findings): void {
     kinds.add(after.kind);
     if (after.kind === 'value') {
       classes.add(after.dtype);
-      shapes.add(after.shape);
+      shapes.add(after.resultLength);
     } else if (after.kind === 'condition') {
       states.add(after.state);
     }
   }
   const compared: ReadonlyArray<readonly [string, readonly string[], ReadonlySet<string>]> = [
     ['dtype class', census.dtypeClasses, classes],
-    ['value shape', census.valueShapes, shapes],
+    ['value shape', census.resultLengths, shapes],
     ['kind of insertion point', census.afterKinds, kinds],
     ['state of a condition', census.conditionStates, states],
   ];

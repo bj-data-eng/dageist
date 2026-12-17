@@ -16,7 +16,7 @@
 //! expression parameter, so the view never works out which context a slot
 //! stands in.
 
-use dageist_catalog::allowed::{Context, Nested, Outer, Position, Representative, Shape};
+use dageist_catalog::allowed::{Context, Nested, Outer, Position, Representative, ResultLength};
 use dageist_catalog::{Applies, Entry, ValueType};
 use dageist_editor::allowed::{
     self, After, ArgumentSlot, Candidate, ConditionState, InsertionPoint, Literal, LiteralTarget,
@@ -33,7 +33,7 @@ use crate::budget::Work;
 use crate::failure::{ErrorKind, ErrorView};
 use crate::graph::workspace::Workspace;
 use crate::report::{
-    ConditionStateView, InsertionPointView, RefusalView, ValueShapeView, VerdictView,
+    ConditionStateView, InsertionPointView, RefusalView, ResultLengthView, VerdictView,
     insertion_point_view, refusal_view, verdict_view,
 };
 
@@ -128,7 +128,8 @@ pub(crate) enum AfterRequest {
     Value {
         #[serde(deserialize_with = "class_named")]
         dtype: Representative,
-        shape: ValueShapeView,
+        #[serde(rename = "resultLength")]
+        result_length: ResultLengthView,
     },
     /// A condition that is not finished.
     Condition { state: ConditionStateView },
@@ -138,12 +139,15 @@ impl From<AfterRequest> for After {
     fn from(after: AfterRequest) -> Self {
         match after {
             AfterRequest::Root => Self::Root,
-            AfterRequest::Value { dtype, shape } => Self::Value {
+            AfterRequest::Value {
                 dtype,
-                shape: match shape {
-                    ValueShapeView::One => Shape::One,
-                    ValueShapeView::Many => Shape::Many,
-                    ValueShapeView::Counted => Shape::Counted,
+                result_length,
+            } => Self::Value {
+                dtype,
+                result_length: match result_length {
+                    ResultLengthView::Scalar => ResultLength::Scalar,
+                    ResultLengthView::FrameLength => ResultLength::FrameLength,
+                    ResultLengthView::Counted => ResultLength::Counted,
                 },
             },
             AfterRequest::Condition { state } => Self::Condition(match state {
@@ -551,7 +555,11 @@ fn candidate_of(request: &CandidateRequest) -> Result<Candidate, String> {
         CandidateRequest::Column { dtype } => Candidate::Column(class(dtype)?),
         CandidateRequest::Input { dtype, list } => Candidate::Input {
             dtype: class(dtype)?,
-            shape: if *list { Shape::Counted } else { Shape::One },
+            result_length: if *list {
+                ResultLength::Counted
+            } else {
+                ResultLength::Scalar
+            },
         },
     })
 }

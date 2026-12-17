@@ -2,7 +2,7 @@
 //! tables give a call in a context and after a value that an expression can be brought to.
 
 use dageist_catalog::Applies;
-use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
+use dageist_catalog::allowed::{Context, Outer, Representative, ResultLength};
 use dageist_editor::allowed::{After, InsertionPoint, Literal};
 use dageist_editor::document::{Document, Step};
 use dageist_editor::document::{checked_expression, column_root, literal_expression};
@@ -453,14 +453,14 @@ const TRIES: usize = 12;
 pub(super) fn call_cases(planner: &mut Planner<'_>) -> Vec<Case> {
     let grid = planner.grid;
     let mut sources: Vec<RefusalSource> = Vec::new();
-    let mut found: Vec<(RefusalSource, usize, Representative, Shape, usize)> = Vec::new();
+    let mut found: Vec<(RefusalSource, usize, Representative, ResultLength, usize)> = Vec::new();
     let mut tried: Vec<usize> = Vec::new();
     for context in 0..grid.contexts.len() {
         for class in Representative::ALL {
-            for shape in Shape::ALL {
+            for result_length in ResultLength::ALL {
                 let after = grid.after_at(After::Value {
                     dtype: class,
-                    shape,
+                    result_length,
                 });
                 for (number, entry) in grid.entries.iter().enumerate() {
                     if entry.applies() != Applies::Expression {
@@ -482,7 +482,7 @@ pub(super) fn call_cases(planner: &mut Planner<'_>) -> Vec<Case> {
                         .expect("noted");
                     if tried[at] < TRIES {
                         tried[at] += 1;
-                        found.push((source, context, class, shape, number));
+                        found.push((source, context, class, result_length, number));
                     }
                 }
             }
@@ -490,16 +490,16 @@ pub(super) fn call_cases(planner: &mut Planner<'_>) -> Vec<Case> {
     }
     let mut cases = Vec::new();
     let mut done: Vec<RefusalSource> = Vec::new();
-    for (source, context, class, shape, number) in found {
+    for (source, context, class, result_length, number) in found {
         if done.contains(&source) {
             continue;
         }
-        if !planner.reach(context).contains_key(&(class, shape)) {
+        if !planner.reach(context).contains_key(&(class, result_length)) {
             continue;
         }
         let found_context = grid.contexts[context];
         let id = grid.entries[number].id().as_str();
-        let plan = planner.reach(context)[&(class, shape)].clone();
+        let plan = planner.reach(context)[&(class, result_length)].clone();
         let (document, at) = planner.expression_from(found_context, &plan);
         let document = with_method(
             &document,
@@ -510,7 +510,7 @@ pub(super) fn call_cases(planner: &mut Planner<'_>) -> Vec<Case> {
                 found_context,
                 After::Value {
                     dtype: class,
-                    shape,
+                    result_length,
                 },
             ),
             class,
@@ -525,7 +525,7 @@ pub(super) fn call_cases(planner: &mut Planner<'_>) -> Vec<Case> {
                 "{id} refused by {} after {} {} in {}",
                 words(source),
                 class.name(),
-                shape.name(),
+                result_length.name(),
                 found_context.name()
             ),
             document,
@@ -611,13 +611,13 @@ fn refused_the_same(document: &Document, index: usize, source: RefusalSource) ->
 fn method_expression(
     planner: &mut Planner<'_>,
     class: Representative,
-    shape: Shape,
+    result_length: ResultLength,
     id: &str,
     arguments: Vec<(&str, Value)>,
 ) -> (Document, Location, usize) {
     let grid = planner.grid;
     let context = grid.context_at(Context::step(Outer::Select));
-    let plan = planner.reach(context)[&(class, shape)].clone();
+    let plan = planner.reach(context)[&(class, result_length)].clone();
     let (document, at) = planner.expression_from(grid.contexts[context], &plan);
     let mut document = with_method(
         &document,
@@ -628,7 +628,7 @@ fn method_expression(
             grid.contexts[context],
             After::Value {
                 dtype: class,
-                shape,
+                result_length,
             },
         ),
         class,
@@ -650,11 +650,11 @@ fn method_expression(
 fn method_given(
     planner: &mut Planner<'_>,
     class: Representative,
-    shape: Shape,
+    result_length: ResultLength,
     id: &str,
     arguments: Vec<(&str, Value)>,
 ) -> Document {
-    method_expression(planner, class, shape, id, arguments).0
+    method_expression(planner, class, result_length, id, arguments).0
 }
 
 /// The expression of a literal.
@@ -676,7 +676,7 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
             document: method_given(
                 planner,
                 Representative::String,
-                Shape::Many,
+                ResultLength::FrameLength,
                 "Expr.str.contains",
                 vec![("pattern", Value::Pattern("(".to_owned()))],
             ),
@@ -686,7 +686,7 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
             document: method_given(
                 planner,
                 Representative::Datetime,
-                Shape::Many,
+                ResultLength::FrameLength,
                 "Expr.dt.truncate",
                 vec![("every", string("1x"))],
             ),
@@ -696,7 +696,7 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
             document: method_given(
                 planner,
                 Representative::Datetime,
-                Shape::Many,
+                ResultLength::FrameLength,
                 "Expr.dt.convert_time_zone",
                 vec![("time_zone", Value::TimeZone(Some("Not/AZone".to_owned())))],
             ),
@@ -706,7 +706,7 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
             document: method_given(
                 planner,
                 Representative::Int64,
-                Shape::Counted,
+                ResultLength::Counted,
                 "Expr.over",
                 vec![(
                     "partition_by",
@@ -723,7 +723,7 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
         document: method_given(
             planner,
             Representative::Int64,
-            Shape::Many,
+            ResultLength::FrameLength,
             "Expr.is_in",
             vec![("other", column(&integer))],
         ),
@@ -735,7 +735,7 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
         document: method_given(
             planner,
             Representative::Int64,
-            Shape::Many,
+            ResultLength::FrameLength,
             "Expr.replace",
             vec![
                 ("old", literal_value(&Literal::Integer(1))),
@@ -749,7 +749,7 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
     let (moved, at, methods) = method_expression(
         planner,
         Representative::DatetimeZoned,
-        Shape::Many,
+        ResultLength::FrameLength,
         "Expr.dt.convert_time_zone",
         vec![("time_zone", Value::TimeZone(Some("Asia/Tokyo".to_owned())))],
     );
@@ -764,7 +764,7 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
             select,
             After::Value {
                 dtype: Representative::DatetimeZoned,
-                shape: Shape::Many,
+                result_length: ResultLength::FrameLength,
             },
         ),
         Representative::DatetimeZoned,
@@ -809,7 +809,7 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
         document: method_given(
             planner,
             Representative::String,
-            Shape::Many,
+            ResultLength::FrameLength,
             "Expr.str.zfill",
             vec![("length", literal_value(&Literal::Integer(65_536)))],
         ),

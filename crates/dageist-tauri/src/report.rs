@@ -13,7 +13,7 @@
 
 use dageist_catalog::Laziness;
 use dageist_catalog::allowed::{
-    Context, Nested, Outer, Representative, ResultDtype, Shape, dtype_name,
+    Context, Nested, Outer, Representative, ResultDtype, ResultLength, dtype_name,
 };
 use dageist_editor::allowed::{
     After, ConditionState, Ending, Fields, InsertionPoint, Verdict, refusal_parts,
@@ -285,19 +285,19 @@ fn expression_dtypes_view(expression: &ExpressionDtypes) -> ExpressionDtypesView
 /// How many values an expression gives.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) enum ValueShapeView {
-    One,
-    Many,
+pub(crate) enum ResultLengthView {
+    Scalar,
+    FrameLength,
     /// Another number of values than one or the table's rows, which the data or the arguments
     /// decide.
     Counted,
 }
 
-const fn shape_view(shape: Shape) -> ValueShapeView {
-    match shape {
-        Shape::One => ValueShapeView::One,
-        Shape::Many => ValueShapeView::Many,
-        Shape::Counted => ValueShapeView::Counted,
+const fn result_length_view(result_length: ResultLength) -> ResultLengthView {
+    match result_length {
+        ResultLength::Scalar => ResultLengthView::Scalar,
+        ResultLength::FrameLength => ResultLengthView::FrameLength,
+        ResultLength::Counted => ResultLengthView::Counted,
     }
 }
 
@@ -330,7 +330,8 @@ pub(crate) enum AfterView {
     Value {
         /// The class of the dtype, as the tables name it.
         dtype: &'static str,
-        shape: ValueShapeView,
+        #[serde(rename = "resultLength")]
+        result_length: ResultLengthView,
     },
     /// A condition that is not finished.
     Condition { state: ConditionStateView },
@@ -339,9 +340,12 @@ pub(crate) enum AfterView {
 pub(crate) const fn after_view(after: After) -> AfterView {
     match after {
         After::Root => AfterView::Root,
-        After::Value { dtype, shape } => AfterView::Value {
+        After::Value {
+            dtype,
+            result_length,
+        } => AfterView::Value {
             dtype: dtype.name(),
-            shape: shape_view(shape),
+            result_length: result_length_view(result_length),
         },
         After::Condition(state) => AfterView::Condition {
             state: condition_state_view(state),
@@ -475,7 +479,8 @@ pub(crate) enum VerdictView {
     Allowed {
         /// The dtype the expression has after it, where the call decides it.
         result: Option<String>,
-        shape: ValueShapeView,
+        #[serde(rename = "resultLength")]
+        result_length: ResultLengthView,
         ending: EndingView,
     },
     /// It may not.
@@ -486,7 +491,7 @@ pub(crate) fn verdict_view(verdict: &Verdict) -> VerdictView {
     match verdict {
         Verdict::Allowed(allowance) => VerdictView::Allowed {
             result: allowance.result().map(ToString::to_string),
-            shape: shape_view(allowance.shape()),
+            result_length: result_length_view(allowance.result_length()),
             ending: ending_view(allowance.can_end()),
         },
         Verdict::Refused(refusal) => VerdictView::Refused {

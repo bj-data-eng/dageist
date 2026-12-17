@@ -558,7 +558,7 @@ fn parameters() -> Choices<Param> {
             format!(
                 "{:?} {:?} {} {} {:?}",
                 param.parameter.role(),
-                param.parameter.one_value(),
+                param.parameter.scalar_form(),
                 param.parameter.broadcasts(),
                 param.parameter.broadcasts_in_a_window(),
                 param.entry.family()

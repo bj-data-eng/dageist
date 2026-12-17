@@ -145,7 +145,7 @@ describe('the host that calls the bridge', () => {
   it('names the arguments of the offers commands as the host does', async () => {
     const insertionPoint = {
       positions: [{ kind: 'outer', name: 'select' }],
-      after: { kind: 'value', dtype: 'Datetime(us)', shape: 'many' },
+      after: { kind: 'value', dtype: 'Datetime(us)', resultLength: 'frameLength' },
     } as const;
     bridgeAnswers(() => jsonResponse(offersFixture));
     const offers = await bridgeHost().offersAt(insertionPoint);
@@ -178,7 +178,7 @@ describe('the host that calls the bridge', () => {
     bridgeAnswers(() => jsonResponse(wrapsFixture));
     const insertionPoint = {
       positions: [{ kind: 'outer', name: 'select' }],
-      after: { kind: 'value', dtype: 'Int64', shape: 'many' },
+      after: { kind: 'value', dtype: 'Int64', resultLength: 'frameLength' },
     } as const;
 
     const wraps = await bridgeHost().wrapsAt(insertionPoint);
@@ -208,7 +208,7 @@ describe('the host that calls the bridge', () => {
         parameter: 'by',
         insertionPoint: {
           positions: [{ kind: 'outer', name: 'select' }],
-          after: { kind: 'value', dtype: 'Datetime(us)', shape: 'many' },
+          after: { kind: 'value', dtype: 'Datetime(us)', resultLength: 'frameLength' },
         },
       },
     } as const;

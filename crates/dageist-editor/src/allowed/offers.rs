@@ -13,7 +13,7 @@ use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{EngineError, Refusal};
 
 use chosen::Chosen;
-use dageist_catalog::allowed::table::Shape;
+use dageist_catalog::allowed::table::ResultLength;
 use dageist_catalog::allowed::{Context, Position, Representative};
 use insertion_point::{After, InsertionPoint};
 use judge::{JudgeError, judge};
@@ -68,9 +68,9 @@ pub fn offer(
 /// Execution makes a connected input a literal of its dtype, so the tables'
 /// lines of `polars.lit` judge it, as they judge a literal given a dtype: where
 /// a literal may stand and may end, so may the input. A value gives one value, and a list gives a
-/// count of values of its own, [`Shape::Counted`]: the values of another table, as many as it
-/// has, which are not the rows of the table the expression is read against. `shape` says which;
-/// [`Shape::Many`] makes it as many values as a column has. An `insertion_point` that is not the beginning of
+/// count of values of its own, [`ResultLength::Counted`]: the values of another table, as many as it
+/// has, which are not the rows of the table the expression is read against. `result_length` says which;
+/// [`ResultLength::FrameLength`] makes it as many values as a column has. An `insertion_point` that is not the beginning of
 /// an expression refuses it.
 ///
 /// # Errors
@@ -79,7 +79,7 @@ pub fn offer(
 pub fn offer_input(
     insertion_point: &InsertionPoint,
     dtype: Representative,
-    shape: Shape,
+    result_length: ResultLength,
     questions: QuestionContext<'_>,
 ) -> Result<Verdict, EngineError> {
     let Some(literal) = dageist_catalog::entry("polars.lit") else {
@@ -91,10 +91,10 @@ pub fn offer_input(
     offer(
         literal,
         insertion_point,
-        &match shape {
-            Shape::Many => chosen.giving_many(),
-            Shape::Counted => chosen.giving_shape(Shape::Counted),
-            Shape::One => chosen,
+        &match result_length {
+            ResultLength::FrameLength => chosen.giving_many(),
+            ResultLength::Counted => chosen.giving_result_length(ResultLength::Counted),
+            ResultLength::Scalar => chosen,
         },
         questions,
     )
@@ -150,7 +150,11 @@ pub fn wrap(
     expression: &InsertionPoint,
     questions: QuestionContext<'_>,
 ) -> Result<Verdict, EngineError> {
-    let After::Value { dtype, shape } = expression.after() else {
+    let After::Value {
+        dtype,
+        result_length,
+    } = expression.after()
+    else {
         return Ok(Verdict::Refused(Refusal::structure(
             "no expression to pass to a function: write an expression first",
         )));
@@ -183,8 +187,8 @@ pub fn wrap(
         Context::inside(expression.context().outer(), nested),
         After::Root,
     );
-    let held = match shape {
-        Shape::Many => match dageist_catalog::entry("polars.col") {
+    let held = match result_length {
+        ResultLength::FrameLength => match dageist_catalog::entry("polars.col") {
             Some(column) => offer(column, &inside, &Chosen::default().giving(dtype), questions)?,
             None => Verdict::Refused(Refusal::structure(
                 "the catalogue has no entry `polars.col`",

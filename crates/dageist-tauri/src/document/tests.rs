@@ -294,7 +294,7 @@ fn a_method_inserted_at_the_insertion_point_the_report_gives_gets_the_default_th
     let documents = documents_of(&small_text());
     let insertion_point = json!({
         "positions": [{ "kind": "outer", "name": "select" }],
-        "after": { "kind": "value", "dtype": "Datetime(us)", "shape": "many" }
+        "after": { "kind": "value", "dtype": "Datetime(us)", "resultLength": "frameLength" }
     });
     let sent = invoke_on(
         documents,

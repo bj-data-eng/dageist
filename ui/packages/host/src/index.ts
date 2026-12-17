@@ -116,7 +116,7 @@ export type {
   Takes,
   LiteralTargetKind,
   LiteralTargetRequest,
-  ValueShapeView,
+  ResultLengthView,
   ValueTypeView,
   ValuesView,
   VerdictView,

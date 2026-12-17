@@ -5,7 +5,7 @@ use super::local::offer;
 
 use polars::prelude::{DataType, Expr, FillNullStrategy, JoinType, LazyFrame, col};
 
-use dageist_catalog::allowed::{Context, Outer, Shape};
+use dageist_catalog::allowed::{Context, Outer, ResultLength};
 use dageist_catalog::allowed::{Inner, Representative, dtype_name};
 use dageist_editor::allowed::{After, Chosen, InsertionPoint, Verdict};
 use dageist_engine_contract::RefusalSource;
@@ -19,12 +19,22 @@ fn entry(id: &str) -> &'static dageist_catalog::Entry {
     dageist_catalog::entry(id).unwrap_or_else(|| panic!("no entry {id}"))
 }
 
-fn at(context: Context, dtype: Representative, shape: Shape) -> InsertionPoint {
-    InsertionPoint::new(context, After::Value { dtype, shape })
+fn at(context: Context, dtype: Representative, shape: ResultLength) -> InsertionPoint {
+    InsertionPoint::new(
+        context,
+        After::Value {
+            dtype,
+            result_length: shape,
+        },
+    )
 }
 
 fn select_after(dtype: Representative) -> InsertionPoint {
-    at(Context::step(Outer::Select), dtype, Shape::Many)
+    at(
+        Context::step(Outer::Select),
+        dtype,
+        ResultLength::FrameLength,
+    )
 }
 
 fn result_of(verdict: &Verdict) -> Option<String> {
@@ -126,7 +136,7 @@ fn a_fill_by_a_strategy_that_looks_at_other_rows_is_not_elementwise_and_a_join_k
             &at(
                 Context::step(Outer::JoinLeft),
                 Representative::Int64,
-                Shape::Many,
+                ResultLength::FrameLength,
             ),
             &Chosen::default().with_options(&[("strategy", word)]),
         )
@@ -158,7 +168,7 @@ fn a_fill_by_a_strategy_that_looks_at_other_rows_is_not_elementwise_and_a_join_k
         &at(
             Context::step(Outer::JoinLeft),
             Representative::Int64,
-            Shape::Many,
+            ResultLength::FrameLength,
         ),
         &Chosen::default().with_arguments(&[("value", Representative::Int64)]),
     );
@@ -266,8 +276,8 @@ fn a_count_of_nulls_is_one_value_of_the_index_type_and_has_nulls_is_one_boolean(
     );
     assert_eq!(result_of(&count).as_deref(), Some("UInt32"), "{count:?}");
     assert_eq!(
-        count.allowance().map(|allowance| allowance.shape()),
-        Some(Shape::One)
+        count.allowance().map(|allowance| allowance.result_length()),
+        Some(ResultLength::Scalar)
     );
     let has = offer(
         entry("Expr.has_nulls"),
@@ -276,8 +286,8 @@ fn a_count_of_nulls_is_one_value_of_the_index_type_and_has_nulls_is_one_boolean(
     );
     assert_eq!(result_of(&has).as_deref(), Some("Boolean"), "{has:?}");
     assert_eq!(
-        has.allowance().map(|allowance| allowance.shape()),
-        Some(Shape::One)
+        has.allowance().map(|allowance| allowance.result_length()),
+        Some(ResultLength::Scalar)
     );
     assert_eq!(
         selected(
@@ -308,8 +318,10 @@ fn the_tests_of_repetition_give_a_value_for_each_row_and_are_not_elementwise() {
             "{id}: {select:?}"
         );
         assert_eq!(
-            select.allowance().map(|allowance| allowance.shape()),
-            Some(Shape::Many)
+            select
+                .allowance()
+                .map(|allowance| allowance.result_length()),
+            Some(ResultLength::FrameLength)
         );
         // A join's key must be elementwise, which the whole column is not.
         let key = offer(
@@ -317,7 +329,7 @@ fn the_tests_of_repetition_give_a_value_for_each_row_and_are_not_elementwise() {
             &at(
                 Context::step(Outer::JoinLeft),
                 Representative::Int64,
-                Shape::Many,
+                ResultLength::FrameLength,
             ),
             &Chosen::default(),
         );

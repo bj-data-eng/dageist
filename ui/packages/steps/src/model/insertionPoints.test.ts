@@ -34,7 +34,10 @@ function entryOf(id: string): EntryView {
  */
 const SELECT: ContextView = { outer: 'select', nested: null };
 const AT_ROOT = { context: SELECT, after: { kind: 'root' } } as const;
-const VALUE = { context: SELECT, after: { kind: 'value', dtype: 'Int64', shape: 'many' } } as const;
+const VALUE = {
+  context: SELECT,
+  after: { kind: 'value', dtype: 'Int64', resultLength: 'frameLength' },
+} as const;
 const CONDITION = { context: SELECT, after: { kind: 'condition', state: 'then' } } as const;
 
 /** Whether an argument stands where an expression begins at the context `outer` and `nested`. */

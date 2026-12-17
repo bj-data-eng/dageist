@@ -183,7 +183,7 @@ fn the_words_of_a_closed_list_are_those_the_vocabulary_writes_from_the_engines_o
     for (name, in_vocabulary) in [
         ("stages", "stages"),
         ("conditionStates", "conditionStates"),
-        ("valueShapes", "valueShapes"),
+        ("resultLengths", "resultLengths"),
         ("valueTypes", "valueTypes"),
     ] {
         assert_eq!(
@@ -220,7 +220,12 @@ fn the_dtype_classes_and_shapes_are_those_of_the_contexts_and_values_the_engine_
         match after["kind"].as_str().expect("a kind") {
             "value" => {
                 classes.insert(after["dtype"].as_str().expect("a class").to_owned());
-                shapes.insert(after["shape"].as_str().expect("a shape").to_owned());
+                shapes.insert(
+                    after["resultLength"]
+                        .as_str()
+                        .expect("a result length")
+                        .to_owned(),
+                );
             }
             "condition" => {
                 states.insert(after["state"].as_str().expect("a state").to_owned());
@@ -229,7 +234,7 @@ fn the_dtype_classes_and_shapes_are_those_of_the_contexts_and_values_the_engine_
         }
     }
     assert_eq!(listed(&held, "dtypeClasses"), classes);
-    assert_eq!(listed(&held, "valueShapes"), shapes);
+    assert_eq!(listed(&held, "resultLengths"), shapes);
     assert_eq!(listed(&held, "afterKinds"), kinds);
     assert_eq!(listed(&held, "conditionStates"), states);
 }

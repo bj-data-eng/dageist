@@ -28,7 +28,7 @@ import type {
   StageView,
   WalkedCallView,
   StepReportView,
-  ValueShapeView,
+  ResultLengthView,
   VerdictView,
   WalkRefusalView,
   WalkView,
@@ -42,7 +42,7 @@ import {
   OUTER_POSITIONS,
   RULE_NAMES,
   STAGES,
-  VALUE_SHAPES,
+  RESULT_LENGTHS,
 } from './contract';
 import type { Decode } from './decode';
 import {
@@ -142,18 +142,18 @@ const readExpressionDtypes: Decode<ExpressionDtypesView> = readRecord(
   }),
 );
 
-const readValueShape: Decode<ValueShapeView> = readWord(VALUE_SHAPES);
+const readResultLength: Decode<ResultLengthView> = readWord(RESULT_LENGTHS);
 
 const readConditionState: Decode<ConditionStateView> = readWord(CONDITION_STATES);
 
 export const readAfter: Decode<AfterView> = readTagged<AfterView>('kind', {
   root: { fields: [], read: () => ({ kind: 'root' }) },
   value: {
-    fields: ['dtype', 'shape'],
+    fields: ['dtype', 'resultLength'],
     read: (fields, path) => ({
       kind: 'value',
       dtype: readProperty(fields, path, 'dtype', readString),
-      shape: readProperty(fields, path, 'shape', readValueShape),
+      resultLength: readProperty(fields, path, 'resultLength', readResultLength),
     }),
   },
   condition: {
@@ -237,11 +237,11 @@ const readEnding: Decode<EndingView> = readTagged<EndingView>('kind', {
 
 export const readVerdict: Decode<VerdictView> = readTagged<VerdictView>('kind', {
   allowed: {
-    fields: ['result', 'shape', 'ending'],
+    fields: ['result', 'resultLength', 'ending'],
     read: (fields, path) => ({
       kind: 'allowed',
       result: readProperty(fields, path, 'result', readNullable(readString)),
-      shape: readProperty(fields, path, 'shape', readValueShape),
+      resultLength: readProperty(fields, path, 'resultLength', readResultLength),
       ending: readProperty(fields, path, 'ending', readEnding),
     }),
   },

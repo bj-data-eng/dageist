@@ -8,7 +8,7 @@
 use dageist_polars_fuzz::polars_example_dtype;
 use std::sync::LazyLock;
 
-use dageist_catalog::allowed::{Count, Inner, Representative, Shape, dtype_name};
+use dageist_catalog::allowed::{Count, Inner, Representative, ResultLength, dtype_name};
 use dageist_catalog::{Entry, Parameter, Reason as LeftOutReason};
 use dageist_editor::allowed::After;
 use dageist_editor::document::{Document, Outcome, Report, RowsError, RunError, Step};
@@ -1085,7 +1085,10 @@ fn compare_namespace(case: &Case, said: &Found) -> Verdict {
     }
     if case.context == Context::Select {
         let walked_shape = match said.walked {
-            Some(After::Value { shape, .. }) => Some(shape),
+            Some(After::Value {
+                result_length: shape,
+                ..
+            }) => Some(shape),
             _ => None,
         };
         // A method that gives the elements of what it follows gives the values the data decide,
@@ -1100,7 +1103,7 @@ fn compare_namespace(case: &Case, said: &Found) -> Verdict {
             && dageist_catalog::entry(case.entry)
                 .is_some_and(|entry| dageist_catalog::Counting::of(entry, &[]).is_some())
         {
-            return if walked_shape == Some(Shape::Counted)
+            return if walked_shape == Some(ResultLength::Counted)
                 && said.walked_count == Some(Count::NotKnown)
             {
                 Verdict::agrees()
@@ -1124,11 +1127,11 @@ fn compare_namespace(case: &Case, said: &Found) -> Verdict {
         // A height past the first rows is no count of them, and disagrees as a shape.
         let polars_shape = said.polars_values.map(|height| match (height, at_most) {
             (height, Some(most)) if u64::try_from(height).is_ok_and(|height| height <= most) => {
-                Shape::Counted
+                ResultLength::Counted
             }
-            (1, _) => Shape::One,
-            (3, _) => Shape::Many,
-            _ => Shape::Counted,
+            (1, _) => ResultLength::Scalar,
+            (3, _) => ResultLength::FrameLength,
+            _ => ResultLength::Counted,
         });
         if let Some(most) = at_most
             && said.walked_count != Some(Count::AtMost(most))

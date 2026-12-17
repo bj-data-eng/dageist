@@ -19,7 +19,7 @@ use polars::prelude::{DataType, Expr, IntoLazy, col};
 
 use dageist_catalog::allowed::Representative;
 use dageist_catalog::allowed::table::{DtypeLine, Outcome, lines};
-use dageist_catalog::allowed::{Context, Outer, Shape, forbids_receiver, rule_statement};
+use dageist_catalog::allowed::{Context, Outer, ResultLength, forbids_receiver, rule_statement};
 use dageist_editor::allowed::{After, Chosen, InsertionPoint, Verdict};
 use dageist_engine_contract::RefusalSource;
 use dageist_engine_contract::Rule;
@@ -128,7 +128,7 @@ fn verdict(entry: &str, class: Representative) -> Verdict {
             Context::step(Outer::Select),
             After::Value {
                 dtype: class,
-                shape: Shape::Many,
+                result_length: ResultLength::FrameLength,
             },
         ),
         &Chosen::default(),

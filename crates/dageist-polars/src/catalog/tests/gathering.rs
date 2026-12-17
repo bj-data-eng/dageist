@@ -103,7 +103,7 @@ fn integer_arrays(frame: &DataFrame) -> Vec<Vec<Option<i64>>> {
 
 /// `pl.len()` is the four rows of the table as one value of the index dtype, `UInt32`.
 #[test]
-fn len_is_the_row_count_as_one_index_value() {
+fn len_is_the_row_count_as_a_scalar_of_the_index_dtype() {
     let none = Arguments::new();
     assert_eq!(resolved_dtype("polars.len", &none), DataType::UInt32);
     assert_eq!(positions("polars.len", &none), [Some(4)]);

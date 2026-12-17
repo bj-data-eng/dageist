@@ -13,8 +13,11 @@ use super::documents::{Held, held_at};
 pub(super) enum Follows {
     /// No value: the call begins the expression.
     Root,
-    /// A value of this class of dtype, in this shape.
-    Value { dtype: String, shape: String },
+    /// A value of this class of dtype, with this result length, in the word the tables use.
+    Value {
+        dtype: String,
+        result_length: String,
+    },
     /// A condition that has come to this state.
     Condition(String),
     /// The walk could not say.
@@ -58,12 +61,21 @@ fn stage_word(value: &Json) -> String {
     }
 }
 
+/// The word the tables use for the result length a view word names.
+fn table_word(value: &Json) -> String {
+    match value.as_str() {
+        Some("scalar") => "one".to_owned(),
+        Some("frameLength") => "many".to_owned(),
+        _ => word(value),
+    }
+}
+
 fn follows_of(json: &Json) -> Follows {
     match json["kind"].as_str() {
         Some("root") => Follows::Root,
         Some("value") => Follows::Value {
             dtype: word(&json["dtype"]),
-            shape: word(&json["shape"]),
+            result_length: table_word(&json["resultLength"]),
         },
         Some("condition") => Follows::Condition(word(&json["state"])),
         _ => Follows::Unknown,

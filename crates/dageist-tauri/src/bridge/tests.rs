@@ -254,7 +254,7 @@ fn the_offers_commands_answer_the_views_the_application_answers() {
         "offers_at",
         &json!({
             "positions": select,
-            "after": { "kind": "value", "dtype": "Datetime(us)", "shape": "many" }
+            "after": { "kind": "value", "dtype": "Datetime(us)", "resultLength": "frameLength" }
         }),
     );
     assert_eq!(reply.status, 200);
@@ -270,7 +270,7 @@ fn the_offers_commands_answer_the_views_the_application_answers() {
                 "parameter": "by",
                 "insertionPoint": {
                     "positions": select,
-                    "after": { "kind": "value", "dtype": "Datetime(us)", "shape": "many" }
+                    "after": { "kind": "value", "dtype": "Datetime(us)", "resultLength": "frameLength" }
                 }
             },
             "candidates": [
@@ -295,7 +295,7 @@ fn the_offers_commands_answer_the_views_the_application_answers() {
                 "parameter": "by",
                 "insertionPoint": {
                     "positions": select,
-                    "after": { "kind": "value", "dtype": "Datetime(us)", "shape": "many" }
+                    "after": { "kind": "value", "dtype": "Datetime(us)", "resultLength": "frameLength" }
                 }
             }
         }),

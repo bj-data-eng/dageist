@@ -14,7 +14,7 @@ use crate::choices::{
 
 use super::{
     AsManyAs, Decay, Dtypes, DurationUse, Entry, EntryId, EntryKind, Family, Kind, Laziness,
-    OneValue, Parameter, ParameterDefault, Role, Shape, ValueType, Variadic,
+    Parameter, ParameterDefault, Role, ScalarForm, Shape, ValueType, Variadic,
 };
 
 const ANY: &[Dtypes] = &[Dtypes::Any];
@@ -349,7 +349,7 @@ const K_BY: &[Parameter] = &[
     optional("k", Kind::Expression(INTEGER), Shape::One, "5")
         .with_role(Role::Count)
         .not_broadcasting()
-        .reading_one_value(OneValue::Scalar),
+        .reading_a_scalar(ScalarForm::Scalar),
     optional("reverse", Kind::Boolean, Shape::PerItem("by"), "False").keyword_only(),
 ];
 
@@ -368,14 +368,14 @@ const FRAME_K: &[Parameter] = &[
 const SHIFT_COUNT: Parameter = optional("n", Kind::Expression(INTEGER), Shape::One, "1")
     .with_role(Role::Count)
     .not_broadcasting()
-    .reading_one_value(OneValue::Scalar);
+    .reading_a_scalar(ScalarForm::Scalar);
 
 /// `fill_value` of `shift`, which fills the rows the values moved from.
 const SHIFT_FILL: Parameter = optional("fill_value", EXPRESSION, Shape::One, "None")
     .keyword_only()
     .with_role(Role::Filler)
     .not_broadcasting()
-    .reading_one_value(OneValue::Scalar);
+    .reading_a_scalar(ScalarForm::Scalar);
 
 /// The parameters of `fill_null`, a method of an expression and a step alike: the value that fills
 /// the nulls or the strategy that does, and how many consecutive nulls a forward or backward
@@ -458,7 +458,7 @@ const ITEM: Parameter = required("item", EXPRESSION, Shape::One).with_role(Role:
 const ELEMENT: Parameter = required("element", EXPRESSION, Shape::One)
     .with_role(Role::Element)
     .not_broadcasting()
-    .reading_one_value(OneValue::Scalar);
+    .reading_a_scalar(ScalarForm::Scalar);
 
 /// `patterns` of `str.find_many` and `str.extract_many`: the strings to look for in each string, as
 /// a list literal written with `polars.lit` or an expression that gives a list of strings. Polars
@@ -472,7 +472,7 @@ const MANY_PATTERNS: Parameter = required("patterns", Kind::Expression(LIST), Sh
 /// for each row.
 const PATTERNS_FOR_THE_COLUMN: Parameter = required("patterns", Kind::Expression(LIST), Shape::One)
     .not_broadcasting()
-    .reading_one_value(OneValue::Scalar);
+    .reading_a_scalar(ScalarForm::Scalar);
 
 /// `replace_with` of `str.replace_many`: what each pattern is replaced by, as one list for the
 /// whole column, of as many strings as the patterns or of one string for all of them. Python's
@@ -486,7 +486,7 @@ const REPLACE_WITH: Parameter = optional(
 )
 .with_at_least_one()
 .not_broadcasting()
-.reading_one_value(OneValue::Scalar);
+.reading_a_scalar(ScalarForm::Scalar);
 
 /// `ascii_case_insensitive`: whether the patterns of a string-matching method match the letters of
 /// the ASCII range of either case.
@@ -656,7 +656,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             required("quantile", Kind::Expression(NUMERIC), Shape::One)
                 .with_role(Role::Share)
                 .not_broadcasting()
-                .reading_one_value(OneValue::Scalar),
+                .reading_a_scalar(ScalarForm::Scalar),
             optional(
                 "method",
                 Kind::Choice(APPROX_QUANTILE_METHOD),
@@ -1124,7 +1124,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         parameters: &[optional("k", Kind::Expression(INTEGER), Shape::One, "5")
             .with_role(Role::Count)
             .not_broadcasting()
-            .reading_one_value(OneValue::Scalar)],
+            .reading_a_scalar(ScalarForm::Scalar)],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -1260,7 +1260,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             optional("n", Kind::Expression(INTEGER), Shape::One, "1")
                 .with_role(Role::Count)
                 .not_broadcasting()
-                .reading_one_value(OneValue::Scalar),
+                .reading_a_scalar(ScalarForm::Scalar),
             optional(
                 "null_behavior",
                 Kind::Choice(NULL_BEHAVIOR),
@@ -1675,11 +1675,11 @@ pub(super) const ENTRIES: &[Entry] = &[
             required("value", EXPRESSION, Shape::One)
                 .with_role(Role::Filler)
                 .not_broadcasting()
-                .reading_one_value(OneValue::Scalar),
+                .reading_a_scalar(ScalarForm::Scalar),
             required("n", Kind::Expression(INTEGER), Shape::One)
                 .with_role(Role::Count)
                 .not_broadcasting()
-                .reading_one_value(OneValue::Scalar),
+                .reading_a_scalar(ScalarForm::Scalar),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
@@ -1778,7 +1778,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             required("index", Kind::Expression(INTEGER), Shape::One)
                 .with_role(Role::Count)
                 .not_broadcasting()
-                .reading_one_value(OneValue::Scalar),
+                .reading_a_scalar(ScalarForm::Scalar),
             boolean("null_on_oob", "False").keyword_only(),
         ],
         laziness: Laziness::Lazy,
@@ -1838,7 +1838,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         parameters: &[required("element", EXPRESSION, Shape::One)
             .with_role(Role::Filler)
             .not_broadcasting()
-            .reading_one_value(OneValue::Scalar)],
+            .reading_a_scalar(ScalarForm::Scalar)],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -2711,7 +2711,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         parameters: &[optional("n", Kind::Expression(INTEGER), Shape::One, "1")
             .with_role(Role::Count)
             .not_broadcasting()
-            .reading_one_value(OneValue::Scalar)],
+            .reading_a_scalar(ScalarForm::Scalar)],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -2755,7 +2755,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             required("quantile", Kind::Expression(NUMERIC), Shape::One)
                 .with_role(Role::Share)
                 .not_broadcasting()
-                .reading_one_value(OneValue::Scalar),
+                .reading_a_scalar(ScalarForm::Scalar),
             optional(
                 "interpolation",
                 Kind::Choice(QUANTILE_METHOD),
@@ -3145,12 +3145,12 @@ pub(super) const ENTRIES: &[Entry] = &[
             optional("n", Kind::Expression(INTEGER), Shape::One, "None")
                 .with_role(Role::Count)
                 .not_broadcasting()
-                .reading_one_value(OneValue::Scalar),
+                .reading_a_scalar(ScalarForm::Scalar),
             optional("fraction", Kind::Expression(NUMERIC), Shape::One, "None")
                 .keyword_only()
                 .with_role(Role::Share)
                 .not_broadcasting()
-                .reading_one_value(OneValue::Scalar)
+                .reading_a_scalar(ScalarForm::Scalar)
                 .given_in_place_of("n"),
             boolean("with_replacement", "False").keyword_only(),
             boolean("shuffle", "None").keyword_only(),
@@ -3243,11 +3243,11 @@ pub(super) const ENTRIES: &[Entry] = &[
             required("offset", Kind::Expression(INTEGER), Shape::One)
                 .with_role(Role::Count)
                 .not_broadcasting()
-                .reading_one_value(OneValue::Scalar),
+                .reading_a_scalar(ScalarForm::Scalar),
             optional("length", Kind::Expression(INTEGER), Shape::One, "None")
                 .with_role(Role::Count)
                 .not_broadcasting()
-                .reading_one_value(OneValue::Scalar),
+                .reading_a_scalar(ScalarForm::Scalar),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
@@ -3858,7 +3858,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         parameters: &[optional("k", Kind::Expression(INTEGER), Shape::One, "5")
             .with_role(Role::Count)
             .not_broadcasting()
-            .reading_one_value(OneValue::Scalar)],
+            .reading_a_scalar(ScalarForm::Scalar)],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -4256,7 +4256,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             required("quantile", Kind::Expression(NUMERIC), Shape::One)
                 .with_role(Role::Share)
                 .not_broadcasting()
-                .reading_one_value(OneValue::Scalar),
+                .reading_a_scalar(ScalarForm::Scalar),
             optional(
                 "interpolation",
                 Kind::Choice(QUANTILE_METHOD),
@@ -4869,8 +4869,8 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Functions,
         accepts: &[],
         parameters: &[
-            required("start", EXPRESSION, Shape::One).reading_one_value(OneValue::Scalar),
-            required("end", EXPRESSION, Shape::One).reading_one_value(OneValue::Scalar),
+            required("start", EXPRESSION, Shape::One).reading_a_scalar(ScalarForm::Scalar),
+            required("end", EXPRESSION, Shape::One).reading_a_scalar(ScalarForm::Scalar),
             optional("interval", Kind::Duration, Shape::One, "'1d'"),
             optional("closed", Kind::Choice(CLOSED), Shape::One, "'both'").keyword_only(),
             boolean("eager", "False").keyword_only().not_offered(),
@@ -4904,8 +4904,8 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Functions,
         accepts: &[],
         parameters: &[
-            required("start", EXPRESSION, Shape::One).reading_one_value(OneValue::Scalar),
-            required("end", EXPRESSION, Shape::One).reading_one_value(OneValue::Scalar),
+            required("start", EXPRESSION, Shape::One).reading_a_scalar(ScalarForm::Scalar),
+            required("end", EXPRESSION, Shape::One).reading_a_scalar(ScalarForm::Scalar),
             optional("interval", Kind::Duration, Shape::One, "'1d'"),
             optional("closed", Kind::Choice(CLOSED), Shape::One, "'both'").keyword_only(),
             optional("time_unit", Kind::Choice(TIME_UNIT), Shape::One, "None").keyword_only(),
@@ -4983,8 +4983,8 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Functions,
         accepts: &[],
         parameters: &[
-            optional("start", EXPRESSION, Shape::One, "0").reading_one_value(OneValue::Scalar),
-            optional("end", EXPRESSION, Shape::One, "None").reading_one_value(OneValue::Scalar),
+            optional("start", EXPRESSION, Shape::One, "0").reading_a_scalar(ScalarForm::Scalar),
+            optional("end", EXPRESSION, Shape::One, "None").reading_a_scalar(ScalarForm::Scalar),
             optional("step", Kind::Value(ValueType::Integer), Shape::One, "1"),
             optional("dtype", Kind::Dtype, Shape::One, "Int64").keyword_only(),
             boolean("eager", "False").keyword_only().not_offered(),
@@ -5016,9 +5016,9 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Functions,
         accepts: &[],
         parameters: &[
-            required("start", EXPRESSION, Shape::One).reading_one_value(OneValue::Scalar),
-            required("end", EXPRESSION, Shape::One).reading_one_value(OneValue::Scalar),
-            required("num_samples", EXPRESSION, Shape::One).reading_one_value(OneValue::Scalar),
+            required("start", EXPRESSION, Shape::One).reading_a_scalar(ScalarForm::Scalar),
+            required("end", EXPRESSION, Shape::One).reading_a_scalar(ScalarForm::Scalar),
+            required("num_samples", EXPRESSION, Shape::One).reading_a_scalar(ScalarForm::Scalar),
             optional("closed", Kind::Choice(CLOSED), Shape::One, "'both'").keyword_only(),
             boolean("eager", "False").keyword_only().not_offered(),
         ],
@@ -5080,7 +5080,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Functions,
         accepts: &[],
         parameters: &[
-            required("n", EXPRESSION, Shape::One).reading_one_value(OneValue::Scalar),
+            required("n", EXPRESSION, Shape::One).reading_a_scalar(ScalarForm::Scalar),
             optional("dtype", Kind::Dtype, Shape::One, "Float64"),
             boolean("eager", "False").keyword_only().not_offered(),
         ],
@@ -5092,8 +5092,8 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Functions,
         accepts: &[],
         parameters: &[
-            required("value", EXPRESSION, Shape::One).reading_one_value(OneValue::Scalar),
-            required("n", EXPRESSION, Shape::One).reading_one_value(OneValue::Scalar),
+            required("value", EXPRESSION, Shape::One).reading_a_scalar(ScalarForm::Scalar),
+            required("n", EXPRESSION, Shape::One).reading_a_scalar(ScalarForm::Scalar),
             optional("dtype", Kind::Dtype, Shape::One, "None").keyword_only(),
             boolean("eager", "False").keyword_only().not_offered(),
         ],
@@ -5189,8 +5189,8 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Functions,
         accepts: &[],
         parameters: &[
-            optional("start", EXPRESSION, Shape::One, "None").reading_one_value(OneValue::Scalar),
-            optional("end", EXPRESSION, Shape::One, "None").reading_one_value(OneValue::Scalar),
+            optional("start", EXPRESSION, Shape::One, "None").reading_a_scalar(ScalarForm::Scalar),
+            optional("end", EXPRESSION, Shape::One, "None").reading_a_scalar(ScalarForm::Scalar),
             optional("interval", Kind::Duration, Shape::One, "'1h'"),
             optional("closed", Kind::Choice(CLOSED), Shape::One, "'both'").keyword_only(),
             boolean("eager", "False").keyword_only().not_offered(),
@@ -5211,7 +5211,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Functions,
         accepts: &[],
         parameters: &[
-            required("n", EXPRESSION, Shape::One).reading_one_value(OneValue::Scalar),
+            required("n", EXPRESSION, Shape::One).reading_a_scalar(ScalarForm::Scalar),
             optional("dtype", Kind::Dtype, Shape::One, "Float64"),
             boolean("eager", "False").keyword_only().not_offered(),
         ],

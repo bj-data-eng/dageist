@@ -68,7 +68,7 @@ describe('the functions that may hold an expression', () => {
   it('say the position of the expression they were asked at, as the engine took it', () => {
     expect(decodeWraps(wrapsValue).insertionPoint).toEqual({
       context: { outer: 'select', nested: null },
-      after: { kind: 'value', dtype: 'Int64', shape: 'many' },
+      after: { kind: 'value', dtype: 'Int64', resultLength: 'frameLength' },
     });
     expect(decodeWraps(wrapsRoot).insertionPoint.after).toEqual({ kind: 'root' });
   });
@@ -86,7 +86,7 @@ describe('the functions that may hold an expression', () => {
     expect(entries.find((entry) => entry.entry === 'polars.from_epoch')?.verdict).toMatchObject({
       kind: 'allowed',
       result: 'Datetime(us)',
-      shape: 'many',
+      resultLength: 'frameLength',
     });
     // A column is picked by its name, so it holds no expression.
     expect(entries.find((entry) => entry.entry === 'polars.col')?.verdict).toMatchObject({
@@ -113,7 +113,7 @@ describe('the offers at a position', () => {
   it('say the position they were asked at, as the engine took it', () => {
     expect(decodeOffers(offersValue).insertionPoint).toEqual({
       context: { outer: 'select', nested: null },
-      after: { kind: 'value', dtype: 'Datetime(us)', shape: 'many' },
+      after: { kind: 'value', dtype: 'Datetime(us)', resultLength: 'frameLength' },
     });
     expect(decodeOffers(offersRoot).insertionPoint.after).toEqual({ kind: 'root' });
   });
@@ -130,14 +130,14 @@ describe('the offers at a position', () => {
     expect(entries.find((entry) => entry.entry === 'Expr.dt.date')?.verdict).toEqual({
       kind: 'allowed',
       result: 'Date',
-      shape: 'many',
+      resultLength: 'frameLength',
       ending: { kind: 'allowed' },
     });
     // The first of the timestamps is one timestamp.
     expect(entries.find((entry) => entry.entry === 'Expr.first')?.verdict).toMatchObject({
       kind: 'allowed',
       result: 'Datetime(us)',
-      shape: 'one',
+      resultLength: 'scalar',
     });
   });
 

@@ -5,7 +5,7 @@ use super::insertion_point::{After, InsertionPoint};
 use super::offer;
 use super::outcome::Verdict;
 use dageist_catalog::Entry;
-use dageist_catalog::allowed::table::Shape;
+use dageist_catalog::allowed::table::ResultLength;
 use dageist_catalog::allowed::{
     Context, LiteralWithoutDtype, ReasonParts, Representative, ResultDtype,
     could_be_taken_by_a_number, reason_parts,
@@ -27,8 +27,8 @@ pub(crate) fn same_for_any_literal_without_dtype(
     chosen: &Chosen<'_>,
     parameter: &str,
     questions: QuestionContext<'_>,
-) -> Result<Option<(ResultDtype, Shape)>, EngineError> {
-    let mut found: Option<(ResultDtype, Shape)> = None;
+) -> Result<Option<(ResultDtype, ResultLength)>, EngineError> {
+    let mut found: Option<(ResultDtype, ResultLength)> = None;
     for class in Representative::ALL
         .into_iter()
         .filter(|class| could_be_taken_by_a_number(*class))
@@ -47,10 +47,11 @@ pub(crate) fn same_for_any_literal_without_dtype(
         let Some(result) = allowance.result else {
             return Ok(None);
         };
-        let shape = allowance.shape;
+        let result_length = allowance.result_length;
         match &found {
-            None => found = Some((result, shape)),
-            Some((first, first_shape)) if *first == result && *first_shape == shape => {}
+            None => found = Some((result, result_length)),
+            Some((first, first_result_length))
+                if *first == result && *first_result_length == result_length => {}
             Some(_) => return Ok(None),
         }
     }
@@ -97,7 +98,7 @@ pub(crate) fn refused_for_every_literal_without_dtype(
 pub(crate) fn refused_for_every_receiver_without_dtype(
     entry: &'static Entry,
     context: Context,
-    shape: Shape,
+    result_length: ResultLength,
     argument: (&str, Representative),
     number: LiteralWithoutDtype,
     questions: QuestionContext<'_>,
@@ -110,7 +111,7 @@ pub(crate) fn refused_for_every_receiver_without_dtype(
             context,
             After::Value {
                 dtype: class,
-                shape,
+                result_length,
             },
         );
         offer(
@@ -242,7 +243,7 @@ mod tests {
             Context::step(dageist_catalog::allowed::Outer::Select),
             After::Value {
                 dtype,
-                shape: Shape::Many,
+                result_length: ResultLength::FrameLength,
             },
         )
     }

@@ -14,7 +14,7 @@ use polars::prelude::{DataType, Expr, IntoLazy, LazyFrame};
 use dageist_catalog::allowed::default_word;
 use dageist_catalog::allowed::table::{
     ContextLine, CountLine, DtypeKey, DtypeLine, ExpressionEnd, OptionLine, OptionValue, Outcome,
-    Produces, Reason, Shape, TABLE_NAME_BEFORE_CLAUSE, coerces, later_expressions_of,
+    Produces, Reason, ResultLength, TABLE_NAME_BEFORE_CLAUSE, coerces, later_expressions_of,
     measured_classes, subject_of,
 };
 use dageist_catalog::allowed::{
@@ -734,13 +734,13 @@ fn settled(entry: &Entry, options: &[(&str, &str)], outcome: Outcome) -> Outcome
     match outcome {
         Outcome::Allowed(Some(produces)) if drops_values(entry) => {
             Outcome::Allowed(Some(Produces {
-                shape: Shape::Many,
+                result_length: ResultLength::FrameLength,
                 ..produces
             }))
         }
         Outcome::Allowed(Some(produces)) if declared_counted(entry, options) => {
             Outcome::Allowed(Some(Produces {
-                shape: Shape::Counted,
+                result_length: ResultLength::Counted,
                 ..produces
             }))
         }
@@ -1532,9 +1532,9 @@ fn context_lines(
     options: &OptionIndex,
     counts: &[CountLine],
 ) -> Vec<ContextLine> {
-    let counts: HashMap<(Context, Shape), Outcome> = counts
+    let counts: HashMap<(Context, ResultLength), Outcome> = counts
         .iter()
-        .map(|line| ((line.context, line.shape), line.outcome.clone()))
+        .map(|line| ((line.context, line.result_length), line.outcome.clone()))
         .collect();
     let mut jobs = Vec::new();
     for entry in dageist_catalog::entries()
@@ -1592,7 +1592,7 @@ fn context_line(
     expression_end: ExpressionEnd,
     candidates: &HashMap<&'static str, Vec<Candidate>>,
     form_candidates: &HashMap<(&'static str, Form), Vec<Candidate>>,
-    counts: &HashMap<(Context, Shape), Outcome>,
+    counts: &HashMap<(Context, ResultLength), Outcome>,
 ) -> ContextLine {
     let id = entry.id().as_str();
     let form_words: Vec<(&str, &str)> = form.into_iter().collect();
@@ -1863,7 +1863,7 @@ fn context_line(
     };
     let outcome = match (
         counted && expression_end == ExpressionEnd::Ends,
-        counts.get(&(context, Shape::Counted)),
+        counts.get(&(context, ResultLength::Counted)),
     ) {
         // Where an expression that ends is a count, the table of counts says what Polars does.
         (true, Some(Outcome::Refused(reason))) => Outcome::Refused(reason.clone()),
@@ -1879,7 +1879,7 @@ fn context_line(
                 // What a count gives is a count, whatever three rows say of it.
                 (None, Applies::Function) if counted => {
                     standalone(&*subject, &frames).map(|produces| Produces {
-                        shape: Shape::Counted,
+                        result_length: ResultLength::Counted,
                         ..produces
                     })
                 }
@@ -1920,7 +1920,7 @@ fn standalone(subject: Subject<'_>, frames: &Frames) -> Option<Produces> {
 
 /// The expression that gives `shape` where `boolean` says the context needs a `Boolean`, read from
 /// the values of a column in the scope: the column, one value of it, or the first two.
-fn counted_subject(shape: Shape, boolean: bool, scope: Scope) -> Result<Expr, BuildError> {
+fn counted_subject(shape: ResultLength, boolean: bool, scope: Scope) -> Result<Expr, BuildError> {
     let values = match (boolean, scope.group) {
         (true, false) => column(scope.boolean),
         // The values of a group are of the column it reads, which a test of each makes `Boolean`.
@@ -1928,13 +1928,13 @@ fn counted_subject(shape: Shape, boolean: bool, scope: Scope) -> Result<Expr, Bu
         (false, _) => scope.root(),
     };
     match shape {
-        Shape::Many => Ok(values),
-        Shape::One => method(
+        ResultLength::FrameLength => Ok(values),
+        ResultLength::Scalar => method(
             entry(if boolean { "Expr.all" } else { "Expr.sum" }),
             values,
             Vec::new(),
         ),
-        Shape::Counted => method(
+        ResultLength::Counted => method(
             entry("Expr.head"),
             values,
             vec![("n", expression(integer(2)))],
@@ -1943,9 +1943,13 @@ fn counted_subject(shape: Shape, boolean: bool, scope: Scope) -> Result<Expr, Bu
 }
 
 fn count_lines() -> Vec<CountLine> {
-    let jobs: Vec<(Context, Shape)> = Context::all()
+    let jobs: Vec<(Context, ResultLength)> = Context::all()
         .into_iter()
-        .flat_map(|context| Shape::ALL.into_iter().map(move |shape| (context, shape)))
+        .flat_map(|context| {
+            ResultLength::ALL
+                .into_iter()
+                .map(move |shape| (context, shape))
+        })
         .collect();
     in_parallel(&jobs, |(context, shape)| count_line(*context, *shape))
 }
@@ -1953,7 +1957,7 @@ fn count_lines() -> Vec<CountLine> {
 /// What Polars does with an expression of `shape` that ends in `context`: of the values of an
 /// integer column, or of `Boolean`s where the context needs them, as many as the table has rows,
 /// one of them, or the first two.
-fn count_line(context: Context, shape: Shape) -> CountLine {
+fn count_line(context: Context, shape: ResultLength) -> CountLine {
     let boolean = needs_boolean(context);
     let subject: Maker = Box::new(move |scope| counted_subject(shape, boolean, scope));
     let probe = Frames::new(
@@ -1985,7 +1989,7 @@ fn count_line(context: Context, shape: Shape) -> CountLine {
     };
     CountLine {
         context,
-        shape,
+        result_length: shape,
         outcome,
     }
 }

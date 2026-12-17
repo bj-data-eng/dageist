@@ -6,7 +6,7 @@ use crate::support::{
     RequestContext, call, col_then, column_argument, document, engine_context, expression_from,
     fixture_engine, integer_literal, many, schema, step,
 };
-use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
+use dageist_catalog::allowed::{Context, Outer, Representative, ResultLength};
 use dageist_editor::allowed::{After, Ending, InsertionPoint};
 use dageist_editor::document::{Document, Walk, WalkedExpression};
 use dageist_engine_contract::{
@@ -62,10 +62,13 @@ fn gives(walk: &Walk) -> Option<InsertionPoint> {
     selected(walk).insertion_points().last().copied().flatten()
 }
 
-fn select_after(dtype: Representative, shape: Shape) -> Option<InsertionPoint> {
+fn select_after(dtype: Representative, result_length: ResultLength) -> Option<InsertionPoint> {
     Some(InsertionPoint::new(
         Context::step(Outer::Select),
-        After::Value { dtype, shape },
+        After::Value {
+            dtype,
+            result_length,
+        },
     ))
 }
 
@@ -126,36 +129,36 @@ fn what_a_function_gives_is_one_value_of_one_value_parts_and_a_value_for_each_ro
     };
     assert_eq!(
         gives(&literal("polars.date", json!({}))),
-        select_after(Representative::Date, Shape::One)
+        select_after(Representative::Date, ResultLength::Scalar)
     );
     assert_eq!(
         gives(&literal(
             "polars.date",
             json!({ "day": column_argument("a") })
         )),
-        select_after(Representative::Date, Shape::Many)
+        select_after(Representative::Date, ResultLength::FrameLength)
     );
     assert_eq!(
         gives(&literal("polars.datetime", json!({}))),
-        select_after(Representative::Datetime, Shape::One)
+        select_after(Representative::Datetime, ResultLength::Scalar)
     );
     assert_eq!(
         gives(&walk_of(
             "polars.time",
             json!({ "hour": column_argument("a") })
         )),
-        select_after(Representative::Time, Shape::Many)
+        select_after(Representative::Time, ResultLength::FrameLength)
     );
     assert_eq!(
         gives(&walk_of("polars.time", json!({}))),
-        select_after(Representative::Time, Shape::One)
+        select_after(Representative::Time, ResultLength::Scalar)
     );
     assert_eq!(
         gives(&walk_of(
             "polars.duration",
             json!({ "days": integer_literal(1) })
         )),
-        select_after(Representative::Duration, Shape::One)
+        select_after(Representative::Duration, ResultLength::Scalar)
     );
 }
 
@@ -172,7 +175,7 @@ fn a_datetime_made_with_a_zone_is_in_it_and_a_count_of_days_is_a_date() {
     );
     assert_eq!(
         gives(&zoned),
-        select_after(Representative::DatetimeZoned, Shape::One)
+        select_after(Representative::DatetimeZoned, ResultLength::Scalar)
     );
     let days = walk_of(
         "polars.from_epoch",
@@ -180,7 +183,7 @@ fn a_datetime_made_with_a_zone_is_in_it_and_a_count_of_days_is_a_date() {
     );
     assert_eq!(
         gives(&days),
-        select_after(Representative::Date, Shape::Many)
+        select_after(Representative::Date, ResultLength::FrameLength)
     );
     let seconds = walk_of(
         "polars.from_epoch",
@@ -188,7 +191,7 @@ fn a_datetime_made_with_a_zone_is_in_it_and_a_count_of_days_is_a_date() {
     );
     assert_eq!(
         gives(&seconds),
-        select_after(Representative::Datetime, Shape::Many)
+        select_after(Representative::Datetime, ResultLength::FrameLength)
     );
 }
 
@@ -382,7 +385,7 @@ fn what_a_function_gives_is_not_said_where_the_dtype_of_an_argument_is_not_known
     );
     assert_eq!(
         gives(&known),
-        select_after(Representative::Date, Shape::Many)
+        select_after(Representative::Date, ResultLength::FrameLength)
     );
 }
 
