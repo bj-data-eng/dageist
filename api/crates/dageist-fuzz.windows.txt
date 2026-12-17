@@ -5,7 +5,7 @@ pub mod dageist_fuzz
 pub mod dageist_fuzz::artifact
 pub enum dageist_fuzz::artifact::ContentRole
 pub dageist_fuzz::artifact::ContentRole::BuildTool
-pub dageist_fuzz::artifact::ContentRole::Engine
+pub dageist_fuzz::artifact::ContentRole::CoverageEngine
 pub dageist_fuzz::artifact::ContentRole::Fixture
 pub enum dageist_fuzz::artifact::DiagnosticStream
 pub dageist_fuzz::artifact::DiagnosticStream::Stderr
@@ -64,7 +64,7 @@ impl core::convert::TryFrom<dageist_fuzz::BuildIdentitySpec> for dageist_fuzz::B
 pub type dageist_fuzz::BuildIdentity::Error = dageist_fuzz::FuzzError
 pub fn dageist_fuzz::BuildIdentity::try_from(s: dageist_fuzz::BuildIdentitySpec) -> dageist_fuzz::Result<Self>
 pub struct dageist_fuzz::artifact::BuildIdentitySpec
-pub dageist_fuzz::artifact::BuildIdentitySpec::engine: alloc::string::String
+pub dageist_fuzz::artifact::BuildIdentitySpec::coverage_engine: alloc::string::String
 pub dageist_fuzz::artifact::BuildIdentitySpec::executable: dageist_fuzz::Sha256Digest
 pub dageist_fuzz::artifact::BuildIdentitySpec::features: alloc::vec::Vec<alloc::string::String>
 pub dageist_fuzz::artifact::BuildIdentitySpec::lockfile: dageist_fuzz::Sha256Digest
@@ -264,16 +264,16 @@ pub fn dageist_fuzz::StorageLimits::new(entries: u64, bytes: u64, input_bytes: u
 pub fn dageist_fuzz::artifact::replay_capture_observation(original: &dageist_fuzz::CaptureArtifact, descriptor: &dageist_fuzz::TargetDescriptor, build: &dageist_fuzz::BuildIdentity, mode: dageist_fuzz::ReplayMode, process: dageist_fuzz::ProcessEvidence) -> dageist_fuzz::Result<dageist_fuzz::CaptureReplayRecord>
 pub fn dageist_fuzz::artifact::replay_case<T: dageist_fuzz::CaseTarget>(target: &T, artifact: &dageist_fuzz::CaseArtifact, build: &dageist_fuzz::BuildIdentity, mode: dageist_fuzz::ReplayMode) -> dageist_fuzz::Result<dageist_fuzz::ReplayRecord>
 pub fn dageist_fuzz::artifact::replay_observation(original: &dageist_fuzz::CaseArtifact, descriptor: &dageist_fuzz::TargetDescriptor, build: &dageist_fuzz::BuildIdentity, mode: dageist_fuzz::ReplayMode, observed: dageist_fuzz::CaseOutcome) -> dageist_fuzz::Result<dageist_fuzz::ReplayRecord>
-pub mod dageist_fuzz::engine
-pub enum dageist_fuzz::engine::GeneratedEvaluation
-pub dageist_fuzz::engine::GeneratedEvaluation::Evaluated(dageist_fuzz::engine::Evaluation)
-pub dageist_fuzz::engine::GeneratedEvaluation::Rejected(dageist_fuzz::GenerationRejection)
-pub struct dageist_fuzz::engine::Evaluation
-pub dageist_fuzz::engine::Evaluation::canonical: alloc::vec::Vec<u8>
-pub dageist_fuzz::engine::Evaluation::outcome: dageist_fuzz::CaseOutcome
-pub fn dageist_fuzz::engine::evaluate_case<T: dageist_fuzz::CaseTarget>(target: &T, case: &<T as dageist_fuzz::CaseTarget>::Case, capture: &mut dyn core::ops::function::FnMut(&[u8]) -> dageist_fuzz::Result<()>) -> dageist_fuzz::Result<dageist_fuzz::engine::Evaluation>
-pub fn dageist_fuzz::engine::evaluate_generated<T: dageist_fuzz::CaseTarget>(target: &T, entropy: &[u8], capture: &mut dyn core::ops::function::FnMut(&[u8]) -> dageist_fuzz::Result<()>) -> dageist_fuzz::Result<dageist_fuzz::engine::GeneratedEvaluation>
-pub fn dageist_fuzz::engine::replay<T: dageist_fuzz::CaseTarget>(target: &T, canonical: &[u8], capture: &mut dyn core::ops::function::FnMut(&[u8]) -> dageist_fuzz::Result<()>) -> dageist_fuzz::Result<dageist_fuzz::engine::Evaluation>
+pub mod dageist_fuzz::coverage_engine
+pub enum dageist_fuzz::coverage_engine::GeneratedEvaluation
+pub dageist_fuzz::coverage_engine::GeneratedEvaluation::Evaluated(dageist_fuzz::coverage_engine::Evaluation)
+pub dageist_fuzz::coverage_engine::GeneratedEvaluation::Rejected(dageist_fuzz::GenerationRejection)
+pub struct dageist_fuzz::coverage_engine::Evaluation
+pub dageist_fuzz::coverage_engine::Evaluation::canonical: alloc::vec::Vec<u8>
+pub dageist_fuzz::coverage_engine::Evaluation::outcome: dageist_fuzz::CaseOutcome
+pub fn dageist_fuzz::coverage_engine::evaluate_case<T: dageist_fuzz::CaseTarget>(target: &T, case: &<T as dageist_fuzz::CaseTarget>::Case, capture: &mut dyn core::ops::function::FnMut(&[u8]) -> dageist_fuzz::Result<()>) -> dageist_fuzz::Result<dageist_fuzz::coverage_engine::Evaluation>
+pub fn dageist_fuzz::coverage_engine::evaluate_generated<T: dageist_fuzz::CaseTarget>(target: &T, entropy: &[u8], capture: &mut dyn core::ops::function::FnMut(&[u8]) -> dageist_fuzz::Result<()>) -> dageist_fuzz::Result<dageist_fuzz::coverage_engine::GeneratedEvaluation>
+pub fn dageist_fuzz::coverage_engine::replay<T: dageist_fuzz::CaseTarget>(target: &T, canonical: &[u8], capture: &mut dyn core::ops::function::FnMut(&[u8]) -> dageist_fuzz::Result<()>) -> dageist_fuzz::Result<dageist_fuzz::coverage_engine::Evaluation>
 pub mod dageist_fuzz::generation
 pub enum dageist_fuzz::generation::SequenceLane
 pub dageist_fuzz::generation::SequenceLane::ExpectedRejection
@@ -290,7 +290,7 @@ pub dageist_fuzz::generation::BudgetCharge::depth: u64
 pub dageist_fuzz::generation::BudgetCharge::edges: u64
 pub dageist_fuzz::generation::BudgetCharge::nodes: u64
 pub dageist_fuzz::generation::BudgetCharge::operations: u64
-pub dageist_fuzz::generation::BudgetCharge::text_units: u64
+pub dageist_fuzz::generation::BudgetCharge::string_units: u64
 pub struct dageist_fuzz::generation::DeterministicConfig
 pub dageist_fuzz::generation::DeterministicConfig::entropy_bytes: usize
 pub dageist_fuzz::generation::DeterministicConfig::seed: u64
@@ -386,7 +386,7 @@ pub const fn dageist_fuzz::grid::Choices<V>::name(&self) -> &'static str
 pub fn dageist_fuzz::grid::Choices<V>::named(self, name: &'static str) -> Self
 pub const fn dageist_fuzz::grid::Choices<V>::new(name: &'static str) -> Self
 pub fn dageist_fuzz::grid::Choices<V>::of<L: core::convert::Into<alloc::string::String>>(name: &'static str, choices: impl core::iter::traits::collect::IntoIterator<Item = (L, V)>) -> Self
-pub fn dageist_fuzz::grid::Choices<V>::one_of_each<K: core::cmp::Ord>(self, scale: dageist_fuzz::grid::Scale, rule: &str, kind: impl core::ops::function::Fn(&str, &V) -> K) -> Self
+pub fn dageist_fuzz::grid::Choices<V>::one_of_each<K: core::cmp::Ord>(self, scale: dageist_fuzz::grid::Scale, thinning: &str, kind: impl core::ops::function::Fn(&str, &V) -> K) -> Self
 pub fn dageist_fuzz::grid::Choices<V>::relabel(self, label: impl core::ops::function::Fn(&str, &V) -> alloc::string::String) -> Self
 pub fn dageist_fuzz::grid::Choices<V>::thin(self, scale: dageist_fuzz::grid::Scale, every: usize) -> Self
 pub const fn dageist_fuzz::grid::Choices<V>::thinned(&self) -> core::option::Option<&dageist_fuzz::grid::Thinned>
@@ -461,11 +461,11 @@ pub fn dageist_fuzz::grid::Tally::write_to(&self, folder: &std::path::Path) -> c
 pub struct dageist_fuzz::grid::Thinned
 pub dageist_fuzz::grid::Thinned::kept: usize
 pub dageist_fuzz::grid::Thinned::of: usize
-pub dageist_fuzz::grid::Thinned::rule: alloc::string::String
+pub dageist_fuzz::grid::Thinned::thinning: alloc::string::String
 pub struct dageist_fuzz::grid::ThinnedRecord
 pub dageist_fuzz::grid::ThinnedRecord::kept: usize
 pub dageist_fuzz::grid::ThinnedRecord::of: usize
-pub dageist_fuzz::grid::ThinnedRecord::rule: alloc::string::String
+pub dageist_fuzz::grid::ThinnedRecord::thinning: alloc::string::String
 pub struct dageist_fuzz::grid::Verdicts<O: dageist_fuzz::grid::Outcome>
 impl<O: dageist_fuzz::grid::Outcome> dageist_fuzz::grid::Verdicts<O>
 pub const fn dageist_fuzz::grid::Verdicts<O>::asked(&self) -> core::option::Option<&'static str>
@@ -633,7 +633,7 @@ pub dageist_fuzz::Capability::Reduction
 pub dageist_fuzz::Capability::Replay
 pub enum dageist_fuzz::ContentRole
 pub dageist_fuzz::ContentRole::BuildTool
-pub dageist_fuzz::ContentRole::Engine
+pub dageist_fuzz::ContentRole::CoverageEngine
 pub dageist_fuzz::ContentRole::Fixture
 pub enum dageist_fuzz::CoverageAssessment
 pub dageist_fuzz::CoverageAssessment::Empty
@@ -734,7 +734,7 @@ impl core::convert::TryFrom<dageist_fuzz::BuildIdentitySpec> for dageist_fuzz::B
 pub type dageist_fuzz::BuildIdentity::Error = dageist_fuzz::FuzzError
 pub fn dageist_fuzz::BuildIdentity::try_from(s: dageist_fuzz::BuildIdentitySpec) -> dageist_fuzz::Result<Self>
 pub struct dageist_fuzz::BuildIdentitySpec
-pub dageist_fuzz::BuildIdentitySpec::engine: alloc::string::String
+pub dageist_fuzz::BuildIdentitySpec::coverage_engine: alloc::string::String
 pub dageist_fuzz::BuildIdentitySpec::executable: dageist_fuzz::Sha256Digest
 pub dageist_fuzz::BuildIdentitySpec::features: alloc::vec::Vec<alloc::string::String>
 pub dageist_fuzz::BuildIdentitySpec::lockfile: dageist_fuzz::Sha256Digest
@@ -888,18 +888,18 @@ impl dageist_fuzz::InputLimits
 pub const fn dageist_fuzz::InputLimits::bytes(&self) -> u64
 pub fn dageist_fuzz::InputLimits::check(&self, usage: dageist_fuzz::InputUsage) -> dageist_fuzz::Result<()>
 pub const fn dageist_fuzz::InputLimits::depth(&self) -> u64
-pub fn dageist_fuzz::InputLimits::new(bytes: u64, nodes: u64, depth: u64, text_units: u64, operations: u64) -> dageist_fuzz::Result<Self>
+pub fn dageist_fuzz::InputLimits::new(bytes: u64, nodes: u64, depth: u64, string_units: u64, operations: u64) -> dageist_fuzz::Result<Self>
 pub const fn dageist_fuzz::InputLimits::nodes(&self) -> u64
 pub const fn dageist_fuzz::InputLimits::operations(&self) -> u64
-pub const fn dageist_fuzz::InputLimits::text_units(&self) -> u64
+pub const fn dageist_fuzz::InputLimits::string_units(&self) -> u64
 pub struct dageist_fuzz::InputUsage
 impl dageist_fuzz::InputUsage
 pub const fn dageist_fuzz::InputUsage::bytes(&self) -> u64
 pub const fn dageist_fuzz::InputUsage::depth(&self) -> u64
-pub fn dageist_fuzz::InputUsage::new(bytes: u64, nodes: u64, depth: u64, text_units: u64, operations: u64) -> dageist_fuzz::Result<Self>
+pub fn dageist_fuzz::InputUsage::new(bytes: u64, nodes: u64, depth: u64, string_units: u64, operations: u64) -> dageist_fuzz::Result<Self>
 pub const fn dageist_fuzz::InputUsage::nodes(&self) -> u64
 pub const fn dageist_fuzz::InputUsage::operations(&self) -> u64
-pub const fn dageist_fuzz::InputUsage::text_units(&self) -> u64
+pub const fn dageist_fuzz::InputUsage::string_units(&self) -> u64
 pub struct dageist_fuzz::ProcessEvidence
 impl dageist_fuzz::ProcessEvidence
 pub fn dageist_fuzz::ProcessEvidence::cleanup(&self) -> &dageist_fuzz::ProcessCleanup
@@ -1035,7 +1035,7 @@ impl dageist_fuzz::Sha256Digest
 pub fn dageist_fuzz::Sha256Digest::as_str(&self) -> &str
 pub fn dageist_fuzz::Sha256Digest::from_bytes(bytes: impl core::convert::AsRef<[u8]>) -> Self
 pub fn dageist_fuzz::Sha256Digest::from_file(path: impl core::convert::AsRef<std::path::Path>) -> dageist_fuzz::Result<Self>
-pub fn dageist_fuzz::Sha256Digest::from_text(value: impl core::convert::AsRef<str>) -> dageist_fuzz::Result<Self>
+pub fn dageist_fuzz::Sha256Digest::from_hex(value: impl core::convert::AsRef<str>) -> dageist_fuzz::Result<Self>
 impl core::fmt::Display for dageist_fuzz::Sha256Digest
 pub fn dageist_fuzz::Sha256Digest::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl serde_core::ser::Serialize for dageist_fuzz::Sha256Digest

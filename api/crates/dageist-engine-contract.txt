@@ -1904,7 +1904,7 @@ pub fn dageist_engine_contract::Schema::try_from_columns(columns: alloc::vec::Ve
 pub struct dageist_engine_contract::StepId(_)
 impl dageist_engine_contract::StepId
 pub fn dageist_engine_contract::StepId::as_str(&self) -> &str
-pub fn dageist_engine_contract::StepId::new(text: impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, dageist_engine_contract::EmptyStepId>
+pub fn dageist_engine_contract::StepId::new(string: impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, dageist_engine_contract::EmptyStepId>
 impl core::fmt::Display for dageist_engine_contract::StepId
 pub fn dageist_engine_contract::StepId::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct dageist_engine_contract::StepRefusal
@@ -1986,7 +1986,7 @@ pub fn dageist_engine_contract::InputFacts::literal(&self, name: &str) -> core::
 pub fn dageist_engine_contract::InputFacts::table_schema(&self, name: &str) -> core::result::Result<core::option::Option<dageist_engine_contract::Schema>, dageist_engine_contract::EngineError>
 pub trait dageist_engine_contract::InputReads
 pub fn dageist_engine_contract::InputReads::describe_inputs(&self, request: &dageist_engine_contract::RequestContext, inputs: &dageist_engine_contract::Inputs) -> core::result::Result<alloc::vec::Vec<dageist_engine_contract::InputDescription>, dageist_engine_contract::polars::QueryError<dageist_engine_contract::InputError>>
-pub fn dageist_engine_contract::InputReads::parse_parameter(&self, request: &dageist_engine_contract::RequestContext, dtype: &str, text: &str) -> core::result::Result<dageist_engine_contract::Scalar, dageist_engine_contract::polars::QueryError<dageist_engine_contract::InputError>>
+pub fn dageist_engine_contract::InputReads::parse_parameter(&self, request: &dageist_engine_contract::RequestContext, dtype: &str, string: &str) -> core::result::Result<dageist_engine_contract::Scalar, dageist_engine_contract::polars::QueryError<dageist_engine_contract::InputError>>
 pub fn dageist_engine_contract::InputReads::read_column(&self, request: &dageist_engine_contract::RequestContext, frame: &dageist_engine_contract::Frame, column: &str) -> core::result::Result<dageist_engine_contract::ConnectedColumn, dageist_engine_contract::polars::QueryError<dageist_engine_contract::InputError>>
 pub trait dageist_engine_contract::Previews
 pub fn dageist_engine_contract::Previews::render_preview(&self, request: &dageist_engine_contract::RequestContext, rows: &dageist_engine_contract::WorkingRows) -> dageist_engine_contract::OperationResult<dageist_engine_contract::Preview>
@@ -1998,6 +1998,6 @@ pub fn dageist_engine_contract::StoredTables::block(&self, request: &dageist_eng
 pub fn dageist_engine_contract::StoredTables::open_parquet(&self, request: &dageist_engine_contract::RequestContext, directory: &std::path::Path) -> dageist_engine_contract::OperationResult<dageist_engine_contract::ParquetTable>
 pub fn dageist_engine_contract::StoredTables::table_metadata(&self, request: &dageist_engine_contract::RequestContext, table: dageist_engine_contract::TableRef<'_>) -> dageist_engine_contract::OperationResult<dageist_engine_contract::TableMetadata>
 pub fn dageist_engine_contract::format_float(number: f64) -> alloc::string::String
-pub fn dageist_engine_contract::resolve_time_zone(text: &str, policy: dageist_engine_contract::TimeZonePolicy) -> core::result::Result<core::option::Option<dageist_engine_contract::ResolvedTimeZone>, dageist_engine_contract::TimeZoneError>
+pub fn dageist_engine_contract::resolve_time_zone(string: &str, policy: dageist_engine_contract::TimeZonePolicy) -> core::result::Result<core::option::Option<dageist_engine_contract::ResolvedTimeZone>, dageist_engine_contract::TimeZoneError>
 pub fn dageist_engine_contract::time_zone_policy() -> dageist_engine_contract::TimeZonePolicy
 pub type dageist_engine_contract::OperationResult<T> = core::result::Result<T, dageist_engine_contract::polars::QueryError<dageist_engine_contract::EngineError>>
