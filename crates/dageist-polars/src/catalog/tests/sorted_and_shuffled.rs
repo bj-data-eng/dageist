@@ -30,8 +30,8 @@ fn unordered() -> DataFrame {
 }
 
 fn ten() -> DataFrame {
-    let places: Vec<i64> = (0..10).collect();
-    DataFrame::new(10, vec![Series::new("a".into(), places).into()]).unwrap()
+    let indices: Vec<i64> = (0..10).collect();
+    DataFrame::new(10, vec![Series::new("a".into(), indices).into()]).unwrap()
 }
 
 /// The Booleans of `set_sorted`, each given as a document gives it.
@@ -148,17 +148,17 @@ fn set_sorted_refuses_an_argument_that_is_no_boolean() {
 #[test]
 fn shuffle_with_a_seed_gives_the_order_python_gives() {
     let seeded = |seed: i64| Arguments::new().with("seed", Argument::Integer(seed));
-    let places = |seed: i64| {
+    let indices = |seed: i64| {
         let built = method("Expr.shuffle", col("a"), &seeded(seed)).expect("the method builds");
         integers(&selected(&ten(), built), "out")
             .into_iter()
             .collect::<Option<Vec<i64>>>()
             .expect("no null")
     };
-    assert_eq!(places(0), [3, 0, 5, 8, 6, 1, 2, 7, 9, 4]);
-    assert_eq!(places(1), [4, 9, 8, 1, 6, 0, 3, 7, 5, 2]);
-    assert_eq!(places(7), [8, 5, 3, 9, 0, 7, 2, 1, 4, 6]);
-    assert_eq!(places(1), places(1));
+    assert_eq!(indices(0), [3, 0, 5, 8, 6, 1, 2, 7, 9, 4]);
+    assert_eq!(indices(1), [4, 9, 8, 1, 6, 0, 3, 7, 5, 2]);
+    assert_eq!(indices(7), [8, 5, 3, 9, 0, 7, 2, 1, 4, 6]);
+    assert_eq!(indices(1), indices(1));
     let three = DataFrame::new(3, vec![Series::new("a".into(), [1_i64, 2, 3]).into()]).unwrap();
     let built = method("Expr.shuffle", col("a"), &seeded(1)).expect("the method builds");
     assert_eq!(
@@ -178,12 +178,12 @@ fn shuffle_without_a_seed_gives_the_values_in_some_order() {
         let built = method("Expr.shuffle", col("a"), &arguments).expect("the method builds");
         let result = selected(&ten(), built);
         assert_eq!(result.column("out").unwrap().dtype(), &DataType::Int64);
-        let mut places: Vec<i64> = integers(&result, "out")
+        let mut indices: Vec<i64> = integers(&result, "out")
             .into_iter()
             .collect::<Option<Vec<i64>>>()
             .expect("no null");
-        places.sort_unstable();
-        assert_eq!(places, (0..10).collect::<Vec<i64>>());
+        indices.sort_unstable();
+        assert_eq!(indices, (0..10).collect::<Vec<i64>>());
     }
 }
 

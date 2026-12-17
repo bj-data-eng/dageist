@@ -78,15 +78,15 @@
 //! - no step makes an array of no values, so no width of zero is written.
 
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
+use dageist_polars_fuzz::contexts;
 use dageist_polars_fuzz::doc::{self, call, chain, column, many, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals;
-use dageist_polars_fuzz::places;
 use dageist_polars_fuzz::world::{Column, World};
 use polars::prelude::df;
 use serde_json::{Map, Value, json};
 
-use super::rolling::{Form, NO_CLASS, Stand, given, known_unbuildable, select};
+use super::rolling::{ExpressionContext, Form, NO_CLASS, given, known_unbuildable, select};
 use super::two_expressions::{
     OF_EVERY_UNIT, SELECT_ONLY_ARGUMENTS, counts, of_every_unit, own_receivers, question as asked,
     second_of_every_unit,
@@ -239,18 +239,21 @@ struct Spec {
     /// Whether the call stands in `with_columns` and not in `select`, where the context is a
     /// select.
     with_columns: bool,
-    stand: Stand,
+    expression_context: ExpressionContext,
     /// The time zone `dt.convert_time_zone` gives the first expression, where it is given one.
     first_zone: Option<&'static str>,
     /// The time zone `dt.convert_time_zone` gives the second expression, where it is given one.
     second_zone: Option<&'static str>,
 }
 
-/// The expression an operand is, as an argument of the call at `stand`.
-fn operand_expression(operand: &Operand, stand: Stand) -> Result<Value, String> {
+/// The expression an operand is, as an argument of the call at `expression_context`.
+fn operand_expression(
+    operand: &Operand,
+    expression_context: ExpressionContext,
+) -> Result<Value, String> {
     match operand {
         Operand::Column(column, form) => {
-            let (start, links) = given(column, *form, stand, "as an expression")?;
+            let (start, links) = given(column, *form, expression_context, "as an expression")?;
             Ok(chain(start, links))
         }
         Operand::Literal(written, word) => Ok(written.expression(word.as_deref())),
@@ -272,11 +275,11 @@ fn gathered(held: Vec<Value>) -> Value {
     Value::Object(arguments)
 }
 
-/// The expression a part is, as an argument of the call at `stand`.
-fn part_expression(part: &Part, stand: Stand) -> Result<Value, String> {
+/// The expression a part is, as an argument of the call at `expression_context`.
+fn part_expression(part: &Part, expression_context: ExpressionContext) -> Result<Value, String> {
     match part {
         Part::Of(operand, links) => {
-            let held = operand_expression(operand, stand)?;
+            let held = operand_expression(operand, expression_context)?;
             Ok(if links.is_empty() {
                 held
             } else {
@@ -285,7 +288,10 @@ fn part_expression(part: &Part, stand: Stand) -> Result<Value, String> {
         }
         Part::Len => Ok(chain(call("polars.len", json!({})), Vec::new())),
         Part::Nested(held, wraps) => {
-            let mut held = operand_expression(&Operand::Column(held.clone(), Form::Column), stand)?;
+            let mut held = operand_expression(
+                &Operand::Column(held.clone(), Form::Column),
+                expression_context,
+            )?;
             for wrap in wraps {
                 held = match wrap {
                     Wrap::List => {
@@ -304,7 +310,7 @@ fn part_expression(part: &Part, stand: Stand) -> Result<Value, String> {
             for _ in 0..*width {
                 items.push(operand_expression(
                     &Operand::Column(held.clone(), Form::Column),
-                    stand,
+                    expression_context,
                 )?);
             }
             Ok(chain(
@@ -329,7 +335,7 @@ fn part_column(part: &Part) -> Option<&Column> {
 fn expression(spec: &Spec) -> Result<Value, String> {
     let mut held = Vec::new();
     for part in &spec.parts {
-        held.push(part_expression(part, spec.stand)?);
+        held.push(part_expression(part, spec.expression_context)?);
     }
     for (zone, at) in [(spec.first_zone, 0), (spec.second_zone, 1)] {
         if let (Some(zone), Some(held)) = (zone, held.get_mut(at)) {
@@ -401,8 +407,8 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
         Beside::Nothing => None,
         Beside::AColumn => Some(column("n")),
     };
-    match spec.stand {
-        Stand::Context(context)
+    match spec.expression_context {
+        ExpressionContext::Context(context)
             if context == select_context() && (spec.with_columns || beside.is_some()) =>
         {
             let mut items = vec![held];
@@ -419,10 +425,10 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
                 Connections::new(),
             )
         }
-        Stand::Context(context) => places::at(context, held, working),
-        Stand::Window | Stand::WindowThatJoins => {
+        ExpressionContext::Context(context) => contexts::at(context, held, working),
+        ExpressionContext::Window | ExpressionContext::WindowThatJoins => {
             let mut over = json!({ "partition_by": many(vec![column("k")]) });
-            if spec.stand == Stand::WindowThatJoins {
+            if spec.expression_context == ExpressionContext::WindowThatJoins {
                 over["mapping_strategy"] = json!({ "choice": "join" });
             }
             let mut items = vec![then(held, [call("Expr.over", over)])];
@@ -434,7 +440,7 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
                 Connections::new(),
             )
         }
-        Stand::PivotAggregate => Case::of_step(
+        ExpressionContext::PivotAggregate => Case::of_step(
             "LazyFrame.pivot",
             json!({
                 "on": { "columns": ["k"] },
@@ -463,7 +469,7 @@ struct Point {
     maintain_order: Option<bool>,
     beside: Beside,
     with_columns: bool,
-    stand: Option<Stand>,
+    expression_context: Option<ExpressionContext>,
     first_zone: Option<&'static str>,
     second_zone: Option<&'static str>,
 }
@@ -479,7 +485,7 @@ impl Default for Point {
             maintain_order: None,
             beside: Beside::Nothing,
             with_columns: false,
-            stand: None,
+            expression_context: None,
             first_zone: None,
             second_zone: None,
         }
@@ -497,7 +503,7 @@ impl Point {
             maintain_order: self.maintain_order,
             beside: self.beside,
             with_columns: self.with_columns,
-            stand: self.stand.unwrap_or_else(select),
+            expression_context: self.expression_context.unwrap_or_else(select),
             first_zone: self.first_zone,
             second_zone: self.second_zone,
         })
@@ -540,7 +546,9 @@ fn base_part() -> Part {
 
 fn judged(point: &Point, question: &Question) -> Judged<Outcome> {
     let spec = point.spec();
-    let held = spec.as_ref().is_ok_and(|spec| spec.stand == select());
+    let held = spec
+        .as_ref()
+        .is_ok_and(|spec| spec.expression_context == select());
     let case = spec.and_then(|spec| case_of(&spec));
     let held_to_polars = case
         .as_ref()
@@ -592,9 +600,12 @@ fn of_each_kind(name: &'static str) -> Choices<Column> {
 fn none_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("gathering-none")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(
             functions(
                 "function",
@@ -614,9 +625,12 @@ fn none_grid() -> Verdicts<Outcome> {
 fn ones_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("gathering-ones")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(expressing("function"), |point, which| point.call(*which))
         .axis(receivers(), |point, receiver| point.receive(receiver))
         .axis(operand_forms(), |point, form| point.form(*form))
@@ -627,9 +641,12 @@ fn ones_grid() -> Verdicts<Outcome> {
 fn pairs_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("gathering-pairs")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(several("function"), |point, which| point.call(*which))
         .axis(receivers(), |point, first| point.receive(first))
         .axis(World::get().columns_of_run("operand"), |point, second| {
@@ -642,9 +659,12 @@ fn pairs_grid() -> Verdicts<Outcome> {
 fn forms_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("gathering-forms")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(several("function"), |point, which| point.call(*which))
         .axis(own_receivers(), |point, first| point.receive(first))
         .axis(operand_forms(), |point, form| point.form(*form))
@@ -659,9 +679,12 @@ fn forms_grid() -> Verdicts<Outcome> {
 fn zones_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("gathering-zones")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(several("function"), |point, which| point.call(*which))
         .axis(
             Choices::new("zones")
@@ -691,9 +714,12 @@ fn zones_grid() -> Verdicts<Outcome> {
 fn units_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("gathering-units")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(several("function"), |point, which| point.call(*which))
         .axis(of_every_unit("receiver"), |point, first| {
             point.receive(first);
@@ -791,9 +817,12 @@ fn nested_known() -> Vec<Known<Kind>> {
 fn nested_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("gathering-nested")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(
             functions(
                 "function",
@@ -853,9 +882,12 @@ fn widths(name: &'static str) -> Choices<Part> {
 fn widths_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("gathering-widths")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(
             functions(
                 "function",
@@ -874,9 +906,12 @@ fn widths_grid() -> Verdicts<Outcome> {
 fn threes_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("gathering-threes")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(several("function"), |point, which| point.call(*which))
         .axis(of_each_kind("first"), |point, column| {
             point.give(0, Part::column(column));
@@ -935,9 +970,12 @@ fn many_expressions() -> Choices<Vec<&'static str>> {
 fn many_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("gathering-many")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(several("function"), |point, which| point.call(*which))
         .axis(many_expressions(), |point, classes| {
             point.parts = classes
@@ -987,9 +1025,12 @@ fn boolean_parameter_settings() -> Choices<(Option<bool>, Option<bool>, Option<b
 fn boolean_parameters_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("gathering-boolean-parameters")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(
             functions(
                 "function",
@@ -1018,9 +1059,12 @@ fn boolean_parameters_grid() -> Verdicts<Outcome> {
 fn boolean_parameters_on_one_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("gathering-boolean-parameters-on-one")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(
             functions(
                 "function",
@@ -1048,30 +1092,30 @@ fn boolean_parameters_on_one_grid() -> Verdicts<Outcome> {
 fn brace_shapes() -> Vec<(&'static str, &'static str)> {
     vec![
         ("no brace", "abc"),
-        ("one place", "{}"),
-        ("two places", "{}{}"),
-        ("three places", "{}{}{}"),
-        ("a place among text", "a {} b {} c"),
+        ("one placeholder", "{}"),
+        ("two placeholders", "{}{}"),
+        ("three placeholders", "{}{}{}"),
+        ("a placeholder among text", "a {} b {} c"),
         ("a doubled open brace", "{{"),
         ("a doubled close brace", "}}"),
         ("a doubled pair around nothing", "{{}}"),
-        ("a doubled pair around a place", "{{{}}}"),
-        ("a place after a doubled open brace", "{{{}"),
-        ("a place before a doubled close brace", "{}}}"),
+        ("a doubled pair around a placeholder", "{{{}}}"),
+        ("a placeholder after a doubled open brace", "{{{}"),
+        ("a placeholder before a doubled close brace", "{}}}"),
         ("an open brace that opens nothing", "{"),
         ("a close brace that closes nothing", "}"),
-        ("a place and an open brace", "{}{"),
-        ("a place and a close brace", "{}}"),
+        ("a placeholder and an open brace", "{}{"),
+        ("a placeholder and a close brace", "{}}"),
         ("three open braces", "{{{"),
-        ("a number place", "{0}"),
-        ("number places in order", "{0}{1}"),
-        ("number places reversed", "{1}{0}"),
-        ("a number place twice", "{0}{0}"),
-        ("a number place past the expressions", "{9}"),
-        ("a place and a number place", "{}{0}"),
-        ("a number place and a place", "{0}{}"),
-        ("a name place of a column", "{k}"),
-        ("a name place of no column", "{zz}"),
+        ("a number placeholder", "{0}"),
+        ("number placeholders in order", "{0}{1}"),
+        ("number placeholders reversed", "{1}{0}"),
+        ("a number placeholder twice", "{0}{0}"),
+        ("a number placeholder past the expressions", "{9}"),
+        ("a placeholder and a number placeholder", "{}{0}"),
+        ("a number placeholder and a placeholder", "{0}{}"),
+        ("a name placeholder of a column", "{k}"),
+        ("a name placeholder of no column", "{zz}"),
         ("a name that is no name", "{1x}"),
         ("a space between the braces", "{ }"),
         ("a name of a letter outside ASCII", "{é}"),
@@ -1080,8 +1124,8 @@ fn brace_shapes() -> Vec<(&'static str, &'static str)> {
         ("a specification of text", "{:s}"),
         ("an empty specification", "{:}"),
         ("a specification that is none", "{:zz}"),
-        ("a number place with a specification", "{0:>8}"),
-        ("a name place with an empty specification", "{k:}"),
+        ("a number placeholder with a specification", "{0:>8}"),
+        ("a name placeholder with an empty specification", "{k:}"),
     ]
 }
 
@@ -1113,9 +1157,12 @@ fn expression_counts() -> Choices<usize> {
 fn templates_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("gathering-templates")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(
             functions(
                 "function",
@@ -1137,9 +1184,12 @@ fn templates_grid() -> Verdicts<Outcome> {
 fn template_classes_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("gathering-template-classes")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(
             functions(
                 "function",
@@ -1152,8 +1202,8 @@ fn template_classes_grid() -> Verdicts<Outcome> {
             Choices::of(
                 "template",
                 [
-                    ("a place", "{}"),
-                    ("a place among text", "<{}>"),
+                    ("a placeholder", "{}"),
+                    ("a placeholder among text", "<{}>"),
                     ("a specification", "{:.1f}"),
                 ]
                 .map(|(label, template)| (label, template.to_owned())),
@@ -1193,9 +1243,12 @@ fn steps() -> Choices<(Beside, bool)> {
 fn counts_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("gathering-counts")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(several("function"), |point, which| point.call(*which))
         .axis(counted("first"), |point, part| point.give(0, part.clone()))
         .axis(counted("second"), |point, part| point.give(1, part.clone()))
@@ -1234,9 +1287,12 @@ fn counted_conditions(name: &'static str) -> Choices<Part> {
 fn condition_counts_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("gathering-condition-counts")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(
             functions(
                 "function",
@@ -1260,9 +1316,12 @@ fn condition_counts_grid() -> Verdicts<Outcome> {
 fn len_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("gathering-len")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(
             functions(
                 "function",
@@ -1424,12 +1483,15 @@ fn names_grid() -> Verdicts<Outcome> {
 
 /// The grid of every context, for each function with a first expression of a few classes in every
 /// form.
-fn places_grid() -> Verdicts<Outcome> {
+fn contexts_grid() -> Verdicts<Outcome> {
     let question = question();
-    Grid::<Point>::new("gathering-places")
-        .axis(Stand::axis("place"), |point, stand| {
-            point.stand = Some(*stand);
-        })
+    Grid::<Point>::new("gathering-contexts")
+        .axis(
+            ExpressionContext::axis("context"),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(expressing("function"), |point, which| {
             point.call(*which);
             point.give(1, base_part());
@@ -1440,12 +1502,15 @@ fn places_grid() -> Verdicts<Outcome> {
 }
 
 /// The grid of every context, for the count of the rows.
-fn len_places_grid() -> Verdicts<Outcome> {
+fn len_contexts_grid() -> Verdicts<Outcome> {
     let question = question();
-    Grid::<Point>::new("gathering-len-places")
-        .axis(Stand::axis("place"), |point, stand| {
-            point.stand = Some(*stand);
-        })
+    Grid::<Point>::new("gathering-len-contexts")
+        .axis(
+            ExpressionContext::axis("context"),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(
             functions(
                 "function",
@@ -1483,7 +1548,7 @@ fn known() -> Vec<Known<Kind>> {
         ]
         .map(Known::shared),
     );
-    known.extend(counts_and_places().into_iter().map(Known::shared));
+    known.extend(counts_and_contexts().into_iter().map(Known::shared));
     known.extend(conversions_and_panics());
     known.extend(super::value_methods::known_operands());
     known
@@ -1540,7 +1605,7 @@ fn first_rows(functions: &[&str], reason: &'static str) -> Vec<Known<Kind>> {
 
 /// The lines of the counts of the expressions, of the contexts and of what the walk is told apart
 /// from the tables: where Polars lets a count by, and where it does not say.
-fn counts_and_places() -> Vec<Known<Kind>> {
+fn counts_and_contexts() -> Vec<Known<Kind>> {
     let first_row = "the first row is one value on every table that has a row, which Polars meets \
                      with each of the rows of the others or takes as one value, and the walk reads \
                      it as a count the data decide, which is neither one value nor the table's \
@@ -1592,7 +1657,7 @@ fn counts_and_places() -> Vec<Known<Kind>> {
             Kind::PolarsPanicked,
             Pattern::new()
                 .is("function", "polars.arg_where")
-                .is("place", "group_key")
+                .is("context", "group_key")
                 .one_of("form", ["a literal", "a typed null"]),
             "Polars' streaming engine panics when it builds the query plan of a grouping by the \
              indices of the true values of one value, where its in-memory engine answers (#292)",
@@ -1602,7 +1667,7 @@ fn counts_and_places() -> Vec<Known<Kind>> {
             Kind::WalkRefusesOnly,
             Pattern::new()
                 .is("function", "polars.arg_sort_by")
-                .is("place", "pivot aggregate"),
+                .is("context", "pivot aggregate"),
             "Polars panics when it builds the positions that sort the values of a pivot's group, \
              whose first key has no name it can read, which the tables measure where the key is \
              what the group's values are called: the walk refuses what the tables measured, \
@@ -1612,7 +1677,7 @@ fn counts_and_places() -> Vec<Known<Kind>> {
         .saying("unable to find root column name"),
         Known::new(
             Kind::WalkRefusesOnly,
-            Pattern::new().is("place", "pivot aggregate"),
+            Pattern::new().is("context", "pivot aggregate"),
             "Polars lets an aggregate that gives a value for each row of its group stand in a \
              pivot where the walk refuses it: stricter by design",
         )
@@ -1621,7 +1686,10 @@ fn counts_and_places() -> Vec<Known<Kind>> {
             Kind::WalkRefusesOnly,
             Pattern::new()
                 .is("function", "polars.format")
-                .contains_one_of("template", ["number place", "name place", "specification"]),
+                .contains_one_of(
+                    "template",
+                    ["number placeholder", "name placeholder", "specification"],
+                ),
             "Polars' `format` reads a placeholder that holds a number, a name or a specification, \
              as `{0}`, `{name}`, `{:.2f}` and `{:}`, and runs it, and the catalogue does not offer \
              it: the template writes `{}` for each expression and doubles a brace to write it, so \
@@ -1817,9 +1885,12 @@ fn stored(name: &'static str) -> Choices<Part> {
 fn stored_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("gathering-stored")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(
             functions(
                 "function",
@@ -1914,10 +1985,10 @@ fn the_name_each_call_gives_is_what_polars_says() {
 
 #[test]
 fn each_function_is_what_polars_says_in_every_context() {
-    places_grid().assert_agree(&known(), 1_000);
+    contexts_grid().assert_agree(&known(), 1_000);
 }
 
 #[test]
 fn the_count_of_the_rows_is_what_polars_says_in_every_context() {
-    len_places_grid().assert_agree(&known(), 10);
+    len_contexts_grid().assert_agree(&known(), 10);
 }

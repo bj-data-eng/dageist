@@ -53,7 +53,13 @@ fn walked(item: Value) -> Option<Representative> {
         )
         .expect("the in-process engine answers");
     let expression = walk.expressions().last().expect("the item");
-    match expression.places().last().copied().flatten()?.after() {
+    match expression
+        .insertion_points()
+        .last()
+        .copied()
+        .flatten()?
+        .after()
+    {
         After::Value { dtype, .. } => Some(dtype),
         _ => None,
     }
@@ -245,7 +251,13 @@ fn walked_in(entry: &str, parameter: &str, item: Value) -> Option<Representative
         )
         .expect("the in-process engine answers");
     let expression = walk.expressions().last().expect("the item");
-    match expression.places().last().copied().flatten()?.after() {
+    match expression
+        .insertion_points()
+        .last()
+        .copied()
+        .flatten()?
+        .after()
+    {
         After::Value { dtype, .. } => Some(dtype),
         _ => None,
     }

@@ -3,7 +3,9 @@
 use std::time::Instant;
 
 use super::local::fixture_engine;
-use crate::allowed::{self, After, Candidate, Chosen, Literal, OfferPlace, Slot, Typed, Unread};
+use crate::allowed::{
+    self, After, Candidate, Chosen, InsertionPoint, Literal, Slot, Typed, Unread,
+};
 use dageist_catalog::ValueType;
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
 use dageist_engine_contract::polars::{
@@ -181,7 +183,7 @@ fn engine_failure_reaches_a_queried_default_without_affecting_a_method_with_none
     let normal = QuestionContext::new(fixture_engine(), &request);
     let failing = FailingQuestion(FailAt::LiteralInteger);
     let failure = QuestionContext::new(&failing, &request);
-    let place = OfferPlace::new(
+    let insertion_point = InsertionPoint::new(
         Context::step(Outer::Select),
         After::Value {
             dtype: Representative::Int64,
@@ -189,16 +191,16 @@ fn engine_failure_reaches_a_queried_default_without_affecting_a_method_with_none
         },
     );
     let shift = dageist_catalog::entry("Expr.shift").unwrap();
-    let default = allowed::default_argument(shift, &place, normal)
+    let default = allowed::default_argument(shift, &insertion_point, normal)
         .unwrap()
         .unwrap();
     assert_eq!(default.parameter(), "n");
     assert_eq!(default.literal(), &Literal::Integer(1));
-    assert_failed(allowed::default_argument(shift, &place, failure));
+    assert_failed(allowed::default_argument(shift, &insertion_point, failure));
 
     let is_null = dageist_catalog::entry("Expr.is_null").unwrap();
     assert!(
-        allowed::default_argument(is_null, &place, failure)
+        allowed::default_argument(is_null, &insertion_point, failure)
             .unwrap()
             .is_none()
     );
@@ -236,7 +238,7 @@ fn offers_keep_pattern_and_duration_refusals_separate_from_engine_failure() {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let normal = QuestionContext::new(fixture_engine(), &request);
     let after = |dtype| {
-        OfferPlace::new(
+        InsertionPoint::new(
             Context::step(Outer::Select),
             After::Value {
                 dtype,

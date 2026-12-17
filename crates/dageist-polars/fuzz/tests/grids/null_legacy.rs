@@ -1429,7 +1429,7 @@ fn nested_comparisons() -> Vec<Trial> {
 }
 
 #[test]
-fn join_admissibility_depends_on_where_a_folded_comparison_stands() {
+fn join_admissibility_depends_on_the_context_of_a_folded_comparison() {
     judge_named(
         "legacy-null-nested-comparisons",
         nested_comparisons(),

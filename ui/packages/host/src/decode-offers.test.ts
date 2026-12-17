@@ -66,11 +66,11 @@ function entryAt(value: unknown, id: string): number {
 
 describe('the functions that may hold an expression', () => {
   it('say the position of the expression they were asked at, as the engine took it', () => {
-    expect(decodeWraps(wrapsValue).place).toEqual({
+    expect(decodeWraps(wrapsValue).insertionPoint).toEqual({
       context: { outer: 'select', nested: null },
       after: { kind: 'value', dtype: 'Int64', shape: 'many' },
     });
-    expect(decodeWraps(wrapsStart).place.after).toEqual({ kind: 'start' });
+    expect(decodeWraps(wrapsStart).insertionPoint.after).toEqual({ kind: 'start' });
   });
 
   it('are every function an expression begins with, and no method', () => {
@@ -109,11 +109,11 @@ describe('the functions that may hold an expression', () => {
 
 describe('the offers at a position', () => {
   it('say the position they were asked at, as the engine took it', () => {
-    expect(decodeOffers(offersValue).place).toEqual({
+    expect(decodeOffers(offersValue).insertionPoint).toEqual({
       context: { outer: 'select', nested: null },
       after: { kind: 'value', dtype: 'Datetime(us)', shape: 'many' },
     });
-    expect(decodeOffers(offersStart).place.after).toEqual({ kind: 'start' });
+    expect(decodeOffers(offersStart).insertionPoint.after).toEqual({ kind: 'start' });
   });
 
   it('offer every entry that stands in an expression, and no step', () => {
@@ -205,8 +205,11 @@ describe('the offers at a position', () => {
       '$: has the key "extra", which the contract lacks',
     );
     expect(
-      refusal(decodeOffers, replaced(offersValue, ['place', 'context', 'outer'], 'selects')).path,
-    ).toBe('$.place.context.outer');
+      refusal(
+        decodeOffers,
+        replaced(offersValue, ['insertionPoint', 'context', 'outer'], 'selects'),
+      ).path,
+    ).toBe('$.insertionPoint.context.outer');
   });
 });
 

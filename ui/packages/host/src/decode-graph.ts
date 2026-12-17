@@ -1,18 +1,18 @@
 /**
  * @file Reads what the host sends of the graph: the graph view the canvas draws, the answer to
- * an edit of it, the layout's revision after a box is placed, and the file a dialog chose. See
- * `GraphView`, `GraphEditAnswerView`, `PlacedView` and `FileView` in the contract.
+ * an edit of it, the layout's revision after the bounds of a box are set, and the file a dialog chose. See
+ * `GraphView`, `GraphEditAnswerView`, `LayoutRevisionView` and `FileView` in the contract.
  */
 
 import type {
   FileView,
   GraphFitView,
-  FrameView,
+  BoundsView,
   GraphEditAnswerView,
   GraphParameterView,
   GraphView,
   NodeBoxView,
-  PlacedView,
+  LayoutRevisionView,
   ReferenceView,
   SlotStateView,
   SlotView,
@@ -103,12 +103,15 @@ const readParameter: Decode<GraphParameterView> = readRecord(
   }),
 );
 
-const readFrame: Decode<FrameView> = readRecord(['x', 'y', 'width', 'height'], (fields, path) => ({
-  x: readField(fields, path, 'x', readInteger),
-  y: readField(fields, path, 'y', readInteger),
-  width: readField(fields, path, 'width', readNullable(readCount)),
-  height: readField(fields, path, 'height', readNullable(readCount)),
-}));
+const readBounds: Decode<BoundsView> = readRecord(
+  ['x', 'y', 'width', 'height'],
+  (fields, path) => ({
+    x: readField(fields, path, 'x', readInteger),
+    y: readField(fields, path, 'y', readInteger),
+    width: readField(fields, path, 'width', readNullable(readCount)),
+    height: readField(fields, path, 'height', readNullable(readCount)),
+  }),
+);
 
 const readNodeBox: Decode<NodeBoxView> = readRecord(
   [
@@ -122,7 +125,7 @@ const readNodeBox: Decode<NodeBoxView> = readRecord(
     'parameters',
     'file',
     'problems',
-    'frame',
+    'bounds',
   ],
   (fields, path) => ({
     id: readField(fields, path, 'id', readString),
@@ -140,7 +143,7 @@ const readNodeBox: Decode<NodeBoxView> = readRecord(
     parameters: readField(fields, path, 'parameters', readList(readParameter)),
     file: readField(fields, path, 'file', readNullable(readFile)),
     problems: readField(fields, path, 'problems', readList(readString)),
-    frame: readField(fields, path, 'frame', readNullable(readFrame)),
+    bounds: readField(fields, path, 'bounds', readNullable(readBounds)),
   }),
 );
 
@@ -173,9 +176,12 @@ const readGraphEditAnswer: Decode<GraphEditAnswerView> = readTagged<GraphEditAns
   },
 });
 
-const readPlaced: Decode<PlacedView> = readRecord(['layoutRevision'], (fields, path) => ({
-  layoutRevision: readField(fields, path, 'layoutRevision', readCount),
-}));
+const readLayoutRevision: Decode<LayoutRevisionView> = readRecord(
+  ['layoutRevision'],
+  (fields, path) => ({
+    layoutRevision: readField(fields, path, 'layoutRevision', readCount),
+  }),
+);
 
 /**
  * Reads what the host's `graph` command sent.
@@ -196,12 +202,12 @@ export function decodeGraphEditAnswer(value: unknown): GraphEditAnswerView {
 }
 
 /**
- * Reads what the host's `place_node` command sent.
+ * Reads what the host's `set_node_bounds` command sent.
  *
  * @throws {DecodeError} When it is not the layout's revision, saying where and why.
  */
-export function decodePlaced(value: unknown): PlacedView {
-  return readPlaced(value, ROOT);
+export function decodeLayoutRevision(value: unknown): LayoutRevisionView {
+  return readLayoutRevision(value, ROOT);
 }
 
 /**

@@ -7,7 +7,7 @@ use crate::support::{
     working_rows,
 };
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
-use dageist_editor::allowed::{After, OfferPlace};
+use dageist_editor::allowed::{After, InsertionPoint};
 use dageist_editor::document::{Document, Outcome, RowsError};
 use dageist_engine_contract::{Inputs, Segment, TimeZonePolicy};
 use polars::prelude::*;
@@ -58,12 +58,12 @@ fn a_step_with_a_hole_is_incomplete_at_the_hole_and_walked_up_to_it() {
         )
         .expect("a report");
     let first = &report.steps()[0];
-    let Outcome::Incomplete { place } = first.outcome() else {
+    let Outcome::Incomplete { location } = first.outcome() else {
         panic!("incomplete, not {:?}", first.outcome());
     };
     // The argument `n` of the shift, which is the first method, at the call it begins with.
     assert_eq!(
-        place.path(),
+        location.path(),
         [
             parameter("exprs"),
             Segment::Item(0),
@@ -72,18 +72,18 @@ fn a_step_with_a_hole_is_incomplete_at_the_hole_and_walked_up_to_it() {
             Segment::Start
         ]
     );
-    assert_eq!(place.step_id().map(|id| id.as_str()), Some("first"));
+    assert_eq!(location.step_id().map(|id| id.as_str()), Some("first"));
     // The expression is walked up to the hole: the method stands after an integer column.
     let walked = first
         .walk()
         .expressions()
         .iter()
-        .find(|expression| expression.place().path() == [parameter("exprs"), Segment::Item(0)])
+        .find(|expression| expression.location().path() == [parameter("exprs"), Segment::Item(0)])
         .expect("the item");
     let select = Context::step(Outer::Select);
     assert_eq!(
-        walked.places()[0],
-        Some(OfferPlace::new(
+        walked.insertion_points()[0],
+        Some(InsertionPoint::new(
             select,
             After::Value {
                 dtype: Representative::Int64,
@@ -119,8 +119,8 @@ fn a_step_with_a_hole_gives_no_rows() {
             ))),
         )
         .expect_err("a step with a hole gives no rows");
-    let RowsError::Incomplete(place) = error else {
+    let RowsError::Incomplete(location) = error else {
         panic!("incomplete, not {error:?}");
     };
-    assert_eq!(place.step_id().map(|id| id.as_str()), Some("first"));
+    assert_eq!(location.step_id().map(|id| id.as_str()), Some("first"));
 }

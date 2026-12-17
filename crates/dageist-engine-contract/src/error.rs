@@ -65,7 +65,8 @@ impl PolarsPanic {
     pub fn new(message: impl AsRef<str>, location: Option<&str>) -> Self {
         Self {
             message: message.as_ref().chars().take(PANIC_MESSAGE_CHARS).collect(),
-            location: location.map(|place| place.chars().take(PANIC_LOCATION_CHARS).collect()),
+            location: location
+                .map(|location| location.chars().take(PANIC_LOCATION_CHARS).collect()),
         }
     }
 

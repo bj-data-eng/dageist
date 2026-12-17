@@ -12,12 +12,12 @@ use dageist_catalog::Entry;
 use dageist_catalog::allowed::{Context, Inner, Representative};
 use dageist_fuzz::grid::{Choices, Judged, Known, Pattern, Scale};
 use dageist_polars_fuzz::axes::{self, Does, Effect};
+use dageist_polars_fuzz::contexts::contexts;
 use dageist_polars_fuzz::doc::{
     call, chain, column, column_then, dtype, float_literal, integer_literal, many, string_literal,
     then,
 };
 use dageist_polars_fuzz::literals;
-use dageist_polars_fuzz::places::places;
 use serde_json::{Value, json};
 
 use super::panic_support::{
@@ -27,7 +27,7 @@ use super::support;
 
 #[derive(Default)]
 struct Point {
-    place: Option<Context>,
+    context: Option<Context>,
     value: Option<Value>,
     list: Option<Value>,
     then: Option<Option<Value>>,
@@ -426,7 +426,7 @@ fn rows() -> Choices<usize> {
 }
 
 fn cell(point: &Point) -> Result<Cell, String> {
-    let context = point.place.expect("a place");
+    let context = point.context.expect("a context");
     let value = point.value.clone().expect("a value");
     let list = point.list.clone().expect("a list");
     let rows = point.rows.expect("a table");
@@ -438,7 +438,7 @@ fn cell(point: &Point) -> Result<Cell, String> {
 }
 
 fn judged(point: &Point) -> Judged<Verdict> {
-    let context = point.place.expect("a place");
+    let context = point.context.expect("a context");
     let cell = match cell(point) {
         Ok(cell) => cell,
         Err(reason) => return Judged::new(Verdict(Kind::Unbuildable, reason)),
@@ -535,8 +535,8 @@ fn another_integer() -> Vec<String> {
 
 /// The contexts whose order is one expression: the key a table is sorted by and the order of a
 /// window.
-fn ordering_places() -> Vec<String> {
-    places("place")
+fn ordering_contexts() -> Vec<String> {
+    contexts("context")
         .iter()
         .map(|(label, _)| label.to_owned())
         .filter(|label| label == "sort" || label.ends_with("over.order_by"))
@@ -546,7 +546,7 @@ fn ordering_places() -> Vec<String> {
 /// The contexts of a group by that evaluate for each group, and of a window, which evaluates for
 /// each partition: a table of zero rows has no group and no partition.
 fn of_groups_and_windows() -> Vec<String> {
-    places("place")
+    contexts("context")
         .iter()
         .map(|(label, _)| label.to_owned())
         .filter(|label| {
@@ -557,7 +557,7 @@ fn of_groups_and_windows() -> Vec<String> {
 
 /// The contexts of a value a condition takes, which a table of zero rows has no row to take.
 fn of_a_value_a_condition_takes() -> Vec<String> {
-    places("place")
+    contexts("context")
         .iter()
         .map(|(label, _)| label.to_owned())
         .filter(|label| {
@@ -569,7 +569,7 @@ fn of_a_value_a_condition_takes() -> Vec<String> {
 /// The contexts that evaluate for each row.
 fn of_rows() -> Vec<String> {
     let (groups, values) = (of_groups_and_windows(), of_a_value_a_condition_takes());
-    places("place")
+    contexts("context")
         .iter()
         .map(|(label, _)| label.to_owned())
         .filter(|label| !groups.contains(label) && !values.contains(label))
@@ -585,7 +585,7 @@ fn column_known() -> Vec<Known<Kind>> {
             Pattern::new()
                 .one_of("value", another_integer())
                 .one_of("list", open_lists())
-                .one_of("place", of_groups_and_windows())
+                .one_of("context", of_groups_and_windows())
                 .is("table", "no rows"),
             "a table of zero rows has no group or partition to evaluate the lookup for, so that \
              Polars makes no set to look in and accepts the query, and the walk refuses an integer \
@@ -600,7 +600,7 @@ fn column_known() -> Vec<Known<Kind>> {
             Pattern::new()
                 .one_of("value", another_integer())
                 .one_of("list", open_lists())
-                .one_of("place", of_a_value_a_condition_takes())
+                .one_of("context", of_a_value_a_condition_takes())
                 .is("table", "no rows"),
             "a table of zero rows has no row for a condition to take its value for, so that Polars \
              never evaluates the lookup in the in-memory or the streaming engine, and the walk \
@@ -613,7 +613,7 @@ fn column_known() -> Vec<Known<Kind>> {
             Pattern::new()
                 .one_of("value", another_integer())
                 .one_of("list", open_lists_not_shifted())
-                .one_of("place", of_rows())
+                .one_of("context", of_rows())
                 .is("table", "no rows"),
             "a table of zero rows has no row to look a value up for, which Polars' streaming \
              engine answers without making the set to look in, where its in-memory engine refuses \
@@ -643,7 +643,7 @@ fn column_known() -> Vec<Known<Kind>> {
             Pattern::new()
                 .one_of("value", another_integer())
                 .one_of("list", lists_after(&["Expr.shift"], true))
-                .one_of("place", of_rows())
+                .one_of("context", of_rows())
                 .is("table", "no rows"),
             "a list of one list that shift moves by one is a list of a null, which neither the \
              in-memory nor the streaming engine makes a set of, at zero rows as at three, wherever \
@@ -661,7 +661,7 @@ fn column_known() -> Vec<Known<Kind>> {
                         .filter(|label| label.contains(", then ")),
                 )
                 .one_of("list", open_lists())
-                .one_of("place", ordering_places())
+                .one_of("context", ordering_contexts())
                 .is("table", "3 rows"),
             "the value a column is aggregated to is one value, which as the key a table is sorted \
              by or as the order of a window orders no row, so that Polars accepts it without \
@@ -709,7 +709,7 @@ fn known_elsewhere() -> Vec<Known<Kind>> {
         Known::new(
             Kind::Stricter,
             Pattern::new().one_of(
-                "place",
+                "context",
                 [
                     "aggregate > over.partition_by",
                     "aggregate > over.order_by",
@@ -725,7 +725,7 @@ fn known_elsewhere() -> Vec<Known<Kind>> {
         .saying("window expression with non-elementwise"),
         Known::new(
             Kind::Stricter,
-            Pattern::new().is("place", "join_left"),
+            Pattern::new().is("context", "join_left"),
             "the engine's own schema resolution refuses a join's key that gathers values as not \
              elementwise, and Polars accepts the join the asker builds of it; the refusal is the \
              engine's rule of the key, not the lookup's",
@@ -733,7 +733,7 @@ fn known_elsewhere() -> Vec<Known<Kind>> {
         .saying("all join key expressions must be elementwise"),
         Known::new(
             Kind::Stricter,
-            Pattern::new().is("place", "filter > condition.value"),
+            Pattern::new().is("context", "filter > condition.value"),
             "the walk refuses a condition that gives the predicate of a filter and a null for the \
              other rows by the rule filter-predicate-is-boolean, whatever the method is: Polars \
              accepts the condition as a Boolean, and the lookup is not why it is refused",
@@ -742,7 +742,7 @@ fn known_elsewhere() -> Vec<Known<Kind>> {
         Known::new(
             Kind::Stricter,
             Pattern::new()
-                .starts("place", "having")
+                .starts("context", "having")
                 .is("table", "no rows"),
             "a table of zero rows has no group to evaluate a having's predicate for, so that \
              Polars accepts a predicate that gives a list for each group, and the walk refuses it \
@@ -793,7 +793,7 @@ fn known_elsewhere() -> Vec<Known<Kind>> {
             Pattern::new()
                 .one_of("list", lists_after(&["Expr.gather"], false))
                 .one_of(
-                    "place",
+                    "context",
                     [
                         "filter > over.order_by",
                         "group_key > over.order_by",
@@ -840,7 +840,7 @@ fn known_elsewhere() -> Vec<Known<Kind>> {
                 )
                 .is("value", "a whole number typed in, cast to Int32")
                 .one_of(
-                    "place",
+                    "context",
                     [
                         "aggregate",
                         "aggregate > condition.predicate",
@@ -877,7 +877,7 @@ fn known_elsewhere() -> Vec<Known<Kind>> {
                     "a whole number typed in, added to another, gathered",
                 )
                 .one_of(
-                    "place",
+                    "context",
                     [
                         "aggregate > over.order_by",
                         "aggregate > over.partition_by",
@@ -897,7 +897,7 @@ fn known_elsewhere() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("value", "a column of whole numbers, then Expr.gather")
                 .one_of(
-                    "place",
+                    "context",
                     [
                         "filter > over.order_by",
                         "group_key > over.order_by",
@@ -920,8 +920,8 @@ fn a_value_looked_up_in_a_list_of_unresolved_integer_literals_is_held_to_polars_
     support::in_fresh_process(TEST, Vec::new, || {
         std::panic::set_hook(Box::new(|_| {}));
         let verdicts = super::panic_support::grid_in_a_process_of_its_own::<Point>("lookup-open")
-            .axis(places("place"), |point, context| {
-                point.place = Some(*context)
+            .axis(contexts("context"), |point, context| {
+                point.context = Some(*context)
             })
             .axis(values(), |point, value| point.value = Some(value.clone()))
             .axis(lists(), |point, list| point.list = Some(list.clone()))

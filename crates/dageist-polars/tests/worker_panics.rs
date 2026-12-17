@@ -883,14 +883,14 @@ fn native_worker_refuses_a_window_in_a_group_by_that_reads_no_column_and_keeps_a
 }
 
 #[test]
-fn native_worker_locates_the_refusal_of_a_window_in_a_group_by_where_the_window_stands() {
+fn native_worker_locates_the_refusal_of_a_window_in_a_group_by_at_the_location_of_the_window() {
     use dageist_test_support::document_json::{
         call, chain, document, grouping, integer_literal, many, named,
     };
     use serde_json::json;
 
     let running = Running::over(
-        "group-window-places",
+        "group-window-locations",
         df!("s" => ["a", "bb", "ccc"], "n" => [1_i64, 2, 3]).unwrap(),
     );
     let range = |end: i64| {
@@ -911,7 +911,7 @@ fn native_worker_locates_the_refusal_of_a_window_in_a_group_by_where_the_window_
         ));
         chain(input["expression"]["start"].clone(), links)
     };
-    let placed = |name: &str, text: &str| {
+    let refusal_location = |name: &str, text: &str| {
         let report = run_document(&running, text);
         let Outcome::Refused(refusal) = report.steps()[0].outcome() else {
             panic!(
@@ -926,7 +926,7 @@ fn native_worker_locates_the_refusal_of_a_window_in_a_group_by_where_the_window_
             panic!("{name}: refused by no rule: {refused:?}");
         };
         assert_eq!(rule.name(), "group-window-reads-the-table", "{name}");
-        refusal.place().path().to_vec()
+        refusal.location().path().to_vec()
     };
     let parameter = |name: &str| Segment::Parameter(name.to_owned());
 
@@ -937,7 +937,7 @@ fn native_worker_locates_the_refusal_of_a_window_in_a_group_by_where_the_window_
         vec![call("LazyGroupBy.len", json!({}))],
     )]);
     assert_eq!(
-        placed("a window as a key given by position", &by_position),
+        refusal_location("a window as a key given by position", &by_position),
         vec![parameter("by"), Segment::Item(0)]
     );
     let by_name = document(vec![grouping(
@@ -946,7 +946,7 @@ fn native_worker_locates_the_refusal_of_a_window_in_a_group_by_where_the_window_
         vec![call("LazyGroupBy.len", json!({}))],
     )]);
     assert_eq!(
-        placed("a window as a key given by name", &by_name),
+        refusal_location("a window as a key given by name", &by_name),
         vec![parameter("named_by"), Segment::Value(0)]
     );
 
@@ -959,14 +959,14 @@ fn native_worker_locates_the_refusal_of_a_window_in_a_group_by_where_the_window_
         )])
     };
     assert_eq!(
-        placed(
+        refusal_location(
             "a window in an aggregate given by position",
             &aggregates(json!({ "aggs": many(vec![window(integer_literal(1))]) })),
         ),
         vec![Segment::Link(0), parameter("aggs"), Segment::Item(0)]
     );
     assert_eq!(
-        placed(
+        refusal_location(
             "a window in an aggregate given by name",
             &aggregates(json!({ "named_aggs": named(vec![("x", window(integer_literal(1)))]) })),
         ),
@@ -975,7 +975,7 @@ fn native_worker_locates_the_refusal_of_a_window_in_a_group_by_where_the_window_
 
     // A window in the second aggregate, given by name after one given by position.
     assert_eq!(
-        placed(
+        refusal_location(
             "a window in an aggregate given by name beside one given by position",
             &aggregates(json!({
                 "aggs": many(vec![integer_literal(1)]),
@@ -1011,7 +1011,7 @@ fn native_worker_locates_the_refusal_of_a_window_in_a_group_by_where_the_window_
         ],
     )]);
     assert_eq!(
-        placed("a window in the condition of having", &having),
+        refusal_location("a window in the condition of having", &having),
         vec![Segment::Link(0), parameter("predicates"), Segment::Item(0)]
     );
 

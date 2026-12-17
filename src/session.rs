@@ -12,7 +12,7 @@ use std::fmt;
 
 use dageist_editor::document::{Document, DocumentRefusal, ReadError};
 use dageist_engine_contract::TimeZonePolicy;
-use dageist_graph::{Edit, EditError, Frame, Graph, Kind, Layout, NodeId, NotInGraph};
+use dageist_graph::{Edit, EditError, Graph, Kind, Layout, NodeBounds, NodeId, NotInGraph};
 use dageist_workspace::Saved;
 
 /// An edit made against a revision that is no longer the current one.
@@ -181,7 +181,7 @@ impl Session {
 
     /// Makes `edit` on the graph, which must be at `revision`, and gives the
     /// node it added, if any. A transform it adds starts with no steps; a
-    /// node it removes takes its document and its frame in the layout with
+    /// node it removes takes its document and its bounds in the layout with
     /// it. A refused edit leaves the session as it was.
     ///
     /// # Errors
@@ -215,7 +215,7 @@ impl Session {
             .retain(|node, _| self.graph.node(node).is_some());
         if self
             .layout
-            .frames()
+            .all_bounds()
             .any(|(node, _)| self.graph.node(node).is_none())
         {
             self.layout.keep_to(&self.graph);
@@ -224,24 +224,24 @@ impl Session {
         Ok(Ok(edited.added))
     }
 
-    /// Sets where the box of `node` stands, on the layout at `revision`.
+    /// Sets the bounds of the box of `node`, on the layout at `revision`.
     ///
     /// # Errors
     ///
     /// When the layout is at another revision. The inner result says
     /// whether the graph has the node.
-    pub fn place(
+    pub fn set_bounds(
         &mut self,
         revision: u64,
         node: &NodeId,
-        frame: Frame,
+        bounds: NodeBounds,
     ) -> Result<Result<(), NotInGraph>, Stale> {
         Self::check(revision, self.layout_revision)?;
-        let placed = self.layout.set(&self.graph, node, frame);
-        if placed.is_ok() {
+        let set = self.layout.set(&self.graph, node, bounds);
+        if set.is_ok() {
             self.layout_revision += 1;
         }
-        Ok(placed)
+        Ok(set)
     }
 
     /// What a workspace saves of the session: the graph, the layout, and each transform's

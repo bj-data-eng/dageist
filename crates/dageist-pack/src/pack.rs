@@ -163,7 +163,7 @@ fn entries(
     let mut depths = vec![0_u32; objects.len()];
     let mut entries = Vec::with_capacity(objects.len());
     let mut deltas = 0;
-    for (place, object) in objects.iter().enumerate() {
+    for (index, object) in objects.iter().enumerate() {
         let whole = compressed(object.data)?;
         let delta = match object.base {
             Some(base) if depths[base] < options.max_depth => {
@@ -177,17 +177,17 @@ fn entries(
         };
         let entry = match delta {
             Some((base, delta, decompressed_size)) if delta.len() < whole.len() => {
-                depths[place] = depths[base] + 1;
+                depths[index] = depths[base] + 1;
                 deltas += 1;
                 output::Entry {
-                    id: ids[place],
+                    id: ids[index],
                     kind: output::entry::Kind::DeltaRef { object_index: base },
                     decompressed_size,
                     compressed_data: delta,
                 }
             }
             _ => output::Entry {
-                id: ids[place],
+                id: ids[index],
                 kind: output::entry::Kind::Base(object.kind),
                 decompressed_size: object.data.len(),
                 compressed_data: whole,
@@ -201,14 +201,14 @@ fn entries(
 /// The id of each object, refusing an object given twice.
 fn ids(objects: &[Object<'_>]) -> Result<Vec<ObjectId>, PackError> {
     let mut ids = Vec::with_capacity(objects.len());
-    let mut places = HashMap::with_capacity(objects.len());
+    let mut indices = HashMap::with_capacity(objects.len());
     for (object, entry) in objects.iter().enumerate() {
         let id = gix_object::compute_hash(gix_hash::Kind::Sha1, entry.kind, entry.data)
             .map_err(|error| write_error("naming an object")(&error))?;
-        if let Some(&first) = places.get(&id) {
+        if let Some(&first) = indices.get(&id) {
             return Err(PackError::Repeated { object, first });
         }
-        places.insert(id, object);
+        indices.insert(id, object);
         ids.push(id);
     }
     Ok(ids)

@@ -166,7 +166,7 @@ pub(super) fn polars_nth(arguments: &Arguments) -> Result<Expr, BuildError> {
         Some(Argument::Many(items)) => items
             .iter()
             .map(|item| match item {
-                Argument::Integer(place) => Ok(*place),
+                Argument::Integer(index) => Ok(*index),
                 other => Err(Arguments::wrong("indices", KindName::Integer.name(), other)),
             })
             .collect::<Result<Vec<_>, _>>()?,

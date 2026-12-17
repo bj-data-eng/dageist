@@ -12,7 +12,7 @@
 
 use dageist_catalog::allowed::Representative;
 use dageist_editor::document::{Walk, WalkRefusal, WalkedExpression};
-use dageist_engine_contract::Place;
+use dageist_engine_contract::Location;
 use dageist_engine_contract::RefusalSource;
 use dageist_polars::polars_types::from_polars_schema;
 use dageist_polars_fuzz::with_engine;
@@ -40,7 +40,7 @@ pub struct Refused {
     /// Where, in words.
     pub at: String,
     /// Where, in the document.
-    pub place: Place,
+    pub location: Location,
     /// The stage at which Polars refused it, as the tables recorded it, when
     /// Polars did.
     pub stage: Option<dageist_engine_contract::Stage>,
@@ -64,7 +64,7 @@ pub enum Verdict {
 /// What the tables say an expression has after its first call and after each method.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Traced {
-    pub place: Place,
+    pub location: Location,
     pub start: Option<Representative>,
     pub links: Vec<Option<Representative>>,
 }
@@ -80,7 +80,7 @@ pub struct Prediction {
 fn traced(case: &Case, expression: &WalkedExpression) -> Traced {
     let (start, links) = ask_polars::claimed_classes(&case.document.steps()[0], expression);
     Traced {
-        place: expression.place().clone(),
+        location: expression.location().clone(),
         start,
         links,
     }
@@ -95,8 +95,8 @@ fn refused(found: &WalkRefusal) -> Refused {
     };
     Refused {
         source,
-        at: found.place().to_string(),
-        place: found.place().clone(),
+        at: found.location().to_string(),
+        location: found.location().clone(),
         stage,
         reason: if found.at_end() {
             format!("it cannot end here: {}", refusal.reason())

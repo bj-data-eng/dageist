@@ -226,7 +226,7 @@ fn verify_document_plan_under(scenario: PlanFixture, policy: TimeZonePolicy) {
                     let NativeOutcome::Refused(refusal) = step.outcome else {
                         panic!("the final native refusal must remain in the report");
                     };
-                    assert_eq!(refusal.place().step_id(), Some(&steps[0]));
+                    assert_eq!(refusal.location().step_id(), Some(&steps[0]));
                     assert!(
                         matches!(refusal.cause(), RunCause::UnknownTable(name) if name == "absent")
                     );

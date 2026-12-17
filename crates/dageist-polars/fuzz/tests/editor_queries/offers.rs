@@ -12,7 +12,7 @@ use dageist_catalog::allowed::{
     Context, Nested, Outer, Representative, Shape, options,
     rule_forbids_a_key_known_not_elementwise, rule_forbids_a_repeated_pair_of_key_names,
 };
-use dageist_editor::allowed::{After, Chosen, OfferPlace, Verdict};
+use dageist_editor::allowed::{After, Chosen, InsertionPoint, Verdict};
 use dageist_engine_contract::RefusalSource;
 use dageist_engine_contract::{Rule, Stage};
 use dageist_polars::polars_types::from_polars_dtype;
@@ -31,14 +31,18 @@ fn after(dtype: Representative) -> After {
     }
 }
 
-fn select_after(dtype: Representative) -> OfferPlace {
-    OfferPlace::new(Context::step(Outer::Select), after(dtype))
+fn select_after(dtype: Representative) -> InsertionPoint {
+    InsertionPoint::new(Context::step(Outer::Select), after(dtype))
 }
 
-fn verdict(id: &str, place: &OfferPlace, arguments: &[(&str, Representative)]) -> Verdict {
+fn verdict(
+    id: &str,
+    insertion_point: &InsertionPoint,
+    arguments: &[(&str, Representative)],
+) -> Verdict {
     offer(
         entry(id),
-        place,
+        insertion_point,
         &Chosen::default().with_arguments(arguments),
     )
 }
@@ -121,11 +125,11 @@ fn windowed(order_by: Expr) -> Expr {
 
 #[test]
 fn a_window_inside_another_windows_order_by_is_allowed_as_polars_allows_it() {
-    let place = OfferPlace::new(
+    let insertion_point = InsertionPoint::new(
         Context::inside(Outer::Select, Nested::OrderBy),
         after(Representative::Int64),
     );
-    let inside = verdict("Expr.over", &place, &[]);
+    let inside = verdict("Expr.over", &insertion_point, &[]);
     assert!(inside.is_allowed(), "{inside:?}");
     // Polars, by hand: the window ordered by another window runs.
     let inner = col("a")
@@ -147,8 +151,9 @@ fn a_window_inside_another_windows_order_by_is_allowed_as_polars_allows_it() {
 
 #[test]
 fn a_window_is_refused_as_a_join_key_with_polars_reason() {
-    let place = OfferPlace::new(Context::step(Outer::JoinLeft), after(Representative::Int64));
-    let key = verdict("Expr.over", &place, &[]);
+    let insertion_point =
+        InsertionPoint::new(Context::step(Outer::JoinLeft), after(Representative::Int64));
+    let key = verdict("Expr.over", &insertion_point, &[]);
     let refusal = key.refusal().expect("a window cannot be a join key");
     assert_eq!(refusal.source(), RefusalSource::Polars(Stage::Schema));
     assert!(
@@ -297,7 +302,7 @@ fn a_key_with_a_single_value_beside_a_column_is_refused_by_a_rule_only_in_a_join
 #[test]
 fn a_pivot_aggregate_must_give_one_value_although_polars_lets_it_give_more() {
     let pivot = |shape| {
-        OfferPlace::new(
+        InsertionPoint::new(
             Context::step(Outer::PivotAggregate),
             After::Value {
                 dtype: Representative::Int64,
@@ -348,8 +353,8 @@ fn a_pivot_aggregate_must_give_one_value_although_polars_lets_it_give_more() {
 }
 
 #[test]
-fn element_stands_in_a_pivot_aggregate_and_nowhere_else() {
-    let start = |context| OfferPlace::new(context, After::Start);
+fn element_is_in_a_pivot_aggregate_and_nowhere_else() {
+    let start = |context| InsertionPoint::new(context, After::Start);
     let in_pivot = verdict(
         "polars.element",
         &start(Context::step(Outer::PivotAggregate)),
@@ -387,14 +392,14 @@ fn element_stands_in_a_pivot_aggregate_and_nowhere_else() {
     );
 }
 
-/// What is offered at `place` for the entry `id` that gives `dtype`, by what
+/// What is offered at `insertion_point` for the entry `id` that gives `dtype`, by what
 /// the call decides.
 
 #[test]
 fn a_window_that_joins_after_one_value_is_not_known_to_give_a_list() {
     // The option table was measured on a column. After an aggregate, a window
     // that joins gives the value again, and Polars says so.
-    let place = OfferPlace::new(
+    let insertion_point = InsertionPoint::new(
         Context::step(Outer::Select),
         After::Value {
             dtype: Representative::Int64,
@@ -404,7 +409,7 @@ fn a_window_that_joins_after_one_value_is_not_known_to_give_a_list() {
     let over = |options: &'static [(&'static str, &'static str)]| {
         offer(
             entry("Expr.over"),
-            &place,
+            &insertion_point,
             &Chosen::default()
                 .with_arguments(&[("partition_by", Representative::Int64)])
                 .with_options(options),
@@ -562,7 +567,7 @@ fn a_window_with_no_partition_or_order_is_refused_by_polars_whatever_its_options
 #[test]
 fn a_condition_predicate_that_is_not_boolean_cannot_end_the_predicate() {
     let predicate = |dtype| {
-        OfferPlace::new(
+        InsertionPoint::new(
             Context::inside(Outer::Select, Nested::ConditionPredicate),
             after(dtype),
         )
@@ -615,24 +620,36 @@ fn a_condition_predicate_that_is_not_boolean_cannot_end_the_predicate() {
 
 #[test]
 fn an_argument_decides_what_a_subtraction_gives() {
-    let place = select_after(Representative::Date);
+    let insertion_point = select_after(Representative::Date);
     // A date less a date is a duration; less a duration, a date.
-    let dates = verdict("Expr.sub", &place, &[("other", Representative::Date)]);
+    let dates = verdict(
+        "Expr.sub",
+        &insertion_point,
+        &[("other", Representative::Date)],
+    );
     assert_eq!(
         result_of(&dates).as_deref(),
         Some("Duration(us)"),
         "{dates:?}"
     );
-    let duration = verdict("Expr.sub", &place, &[("other", Representative::Duration)]);
+    let duration = verdict(
+        "Expr.sub",
+        &insertion_point,
+        &[("other", Representative::Duration)],
+    );
     assert_eq!(
         result_of(&duration).as_deref(),
         Some("Date"),
         "{duration:?}"
     );
-    let string = verdict("Expr.sub", &place, &[("other", Representative::String)]);
+    let string = verdict(
+        "Expr.sub",
+        &insertion_point,
+        &[("other", Representative::String)],
+    );
     assert!(string.refusal().is_some(), "{string:?}");
     // Without an argument the method is offered where some dtype fits.
-    let undecided = verdict("Expr.sub", &place, &[]);
+    let undecided = verdict("Expr.sub", &insertion_point, &[]);
     assert!(undecided.is_allowed());
     assert_eq!(result_of(&undecided).as_deref(), None);
     assert!(
@@ -696,18 +713,14 @@ fn filtered(receiver: Representative, predicate: Expr) -> Seen {
     })
 }
 
-fn filter_after(dtype: Representative) -> OfferPlace {
-    OfferPlace::new(Context::step(Outer::Filter), after(dtype))
+fn filter_after(dtype: Representative) -> InsertionPoint {
+    InsertionPoint::new(Context::step(Outer::Filter), after(dtype))
 }
 
 /// Asserts that `id` is offered after `receiver` in a filter's predicate, as a method to be
 /// continued: it gives `shape`, and the expression may not end there, since a predicate ends
 /// `Boolean`.
-fn assert_stands_in_the_middle_of_a_filter_predicate(
-    id: &str,
-    receiver: Representative,
-    shape: Shape,
-) {
+fn assert_is_in_the_middle_of_a_filter_predicate(id: &str, receiver: Representative, shape: Shape) {
     let offered = verdict(id, &filter_after(receiver), &[]);
     let allowance = offered
         .allowance()
@@ -729,13 +742,13 @@ fn assert_stands_in_the_middle_of_a_filter_predicate(
 }
 
 #[test]
-fn dt_date_after_a_datetime_may_stand_in_the_middle_of_a_filter_predicate() {
+fn dt_date_after_a_datetime_may_be_in_the_middle_of_a_filter_predicate() {
     // Polars, by hand: the date of a timestamp, tested for a value, filters.
     assert!(matches!(
         filtered(Representative::Datetime, col("a").dt().date().is_not_null()),
         Seen::Ran(_)
     ));
-    assert_stands_in_the_middle_of_a_filter_predicate(
+    assert_is_in_the_middle_of_a_filter_predicate(
         "Expr.dt.date",
         Representative::Datetime,
         Shape::Many,
@@ -743,13 +756,13 @@ fn dt_date_after_a_datetime_may_stand_in_the_middle_of_a_filter_predicate() {
 }
 
 #[test]
-fn cum_sum_after_an_integer_may_stand_in_the_middle_of_a_filter_predicate() {
+fn cum_sum_after_an_integer_may_be_in_the_middle_of_a_filter_predicate() {
     // Polars, by hand: a running sum compared with a number filters.
     assert!(matches!(
         filtered(Representative::Int64, col("a").cum_sum(false).gt(2)),
         Seen::Ran(_)
     ));
-    assert_stands_in_the_middle_of_a_filter_predicate(
+    assert_is_in_the_middle_of_a_filter_predicate(
         "Expr.cum_sum",
         Representative::Int64,
         Shape::Many,
@@ -757,35 +770,27 @@ fn cum_sum_after_an_integer_may_stand_in_the_middle_of_a_filter_predicate() {
 }
 
 #[test]
-fn sum_after_an_integer_may_stand_in_the_middle_of_a_filter_predicate() {
+fn sum_after_an_integer_may_be_in_the_middle_of_a_filter_predicate() {
     // Polars, by hand: a total compared with a number filters.
     assert!(matches!(
         filtered(Representative::Int64, col("a").sum().gt(2)),
         Seen::Ran(_)
     ));
-    assert_stands_in_the_middle_of_a_filter_predicate(
-        "Expr.sum",
-        Representative::Int64,
-        Shape::One,
-    );
+    assert_is_in_the_middle_of_a_filter_predicate("Expr.sum", Representative::Int64, Shape::One);
 }
 
 #[test]
-fn len_after_an_integer_may_stand_in_the_middle_of_a_filter_predicate() {
+fn len_after_an_integer_may_be_in_the_middle_of_a_filter_predicate() {
     // Polars, by hand: a count compared with a number filters.
     assert!(matches!(
         filtered(Representative::Int64, col("a").len().gt(0)),
         Seen::Ran(_)
     ));
-    assert_stands_in_the_middle_of_a_filter_predicate(
-        "Expr.len",
-        Representative::Int64,
-        Shape::One,
-    );
+    assert_is_in_the_middle_of_a_filter_predicate("Expr.len", Representative::Int64, Shape::One);
 }
 
 #[test]
-fn the_methods_that_may_stand_in_a_filter_predicate_are_offered_in_the_values_of_its_conditions() {
+fn the_methods_that_may_be_in_a_filter_predicate_are_offered_in_the_values_of_its_conditions() {
     // `filter(when(f).then(a.cum_sum() > 2).otherwise(true))`: the value of a
     // condition in a filter is continued to a Boolean as the predicate is.
     // Polars, by hand.
@@ -806,8 +811,8 @@ fn the_methods_that_may_stand_in_a_filter_predicate_are_offered_in_the_values_of
         );
     }
 
-    let place = |dtype| {
-        OfferPlace::new(
+    let insertion_point = |dtype| {
+        InsertionPoint::new(
             Context::inside(Outer::Filter, Nested::ConditionValue),
             after(dtype),
         )
@@ -818,7 +823,7 @@ fn the_methods_that_may_stand_in_a_filter_predicate_are_offered_in_the_values_of
         ("Expr.sum", Representative::Int64),
         ("Expr.len", Representative::Int64),
     ] {
-        let offered = verdict(id, &place(receiver), &[]);
+        let offered = verdict(id, &insertion_point(receiver), &[]);
         assert!(offered.is_allowed(), "{id} after {receiver}: {offered:?}");
     }
 }
@@ -835,15 +840,15 @@ fn a_fill_value_decides_what_a_shift_gives() {
         ),
         Seen::Ran(DataType::String)
     );
-    let place = select_after(Representative::UInt32);
+    let insertion_point = select_after(Representative::UInt32);
     let filled = verdict(
         "Expr.shift",
-        &place,
+        &insertion_point,
         &[("fill_value", Representative::String)],
     );
     assert_eq!(result_of(&filled).as_deref(), Some("String"), "{filled:?}");
     // With no fill value, the shift gives what it shifts.
-    let plain = verdict("Expr.shift", &place, &[]);
+    let plain = verdict("Expr.shift", &insertion_point, &[]);
     assert_eq!(result_of(&plain).as_deref(), Some("UInt32"), "{plain:?}");
 }
 
@@ -859,10 +864,10 @@ fn two_arguments_that_give_the_same_result_give_it() {
         ),
         Seen::Ran(DataType::Int64)
     );
-    let place = select_after(Representative::Int64);
+    let insertion_point = select_after(Representative::Int64);
     let given = verdict(
         "Expr.shift",
-        &place,
+        &insertion_point,
         &[
             ("n", Representative::Int32),
             ("fill_value", Representative::Int64),

@@ -33,7 +33,7 @@ describe('the entries a grid allows at a position', () => {
   });
 
   it('are refused for a position the grid does not hold', () => {
-    expect(() => allowedAt(gridOf([0, 0]), 1, 0)).toThrow('no place');
-    expect(() => allowedAt(gridOf([0, 0]), 0, 1)).toThrow('no place');
+    expect(() => allowedAt(gridOf([0, 0]), 1, 0)).toThrow('no insertion point');
+    expect(() => allowedAt(gridOf([0, 0]), 0, 1)).toThrow('no insertion point');
   });
 });

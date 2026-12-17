@@ -218,7 +218,7 @@ fn a_document_reads_and_is_made_exactly_when_it_nests_within_the_limit() {
             } else {
                 let refusal = made.expect_err("a document beyond the limit");
                 assert!(matches!(refusal.cause(), Cause::TooDeep), "{refusal}");
-                assert_eq!(refusal.place().step_index(), Some(0));
+                assert_eq!(refusal.location().step_index(), Some(0));
                 let Err(ReadError::Syntax(error)) = read else {
                     panic!("a syntax error for depth {deepest}");
                 };

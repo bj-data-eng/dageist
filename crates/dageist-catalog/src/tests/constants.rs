@@ -233,10 +233,10 @@ fn an_array_sliced_as_an_array_is_given_constants_and_a_literal_index_is_within_
         ),
         None
     );
-    let place = |number| [("index", Constant::Bare(number))];
+    let index = |number| [("index", Constant::Bare(number))];
     for (number, refused) in [(2, false), (3, true), (5, true), (-3, false), (-4, true)] {
         assert_eq!(
-            rule("Expr.arr.get", &place(number), &[], Some(3)),
+            rule("Expr.arr.get", &index(number), &[], Some(3)),
             refused.then_some(Rule::ArrayPlaceIsInTheWidth),
             "get({number})"
         );
@@ -244,7 +244,7 @@ fn an_array_sliced_as_an_array_is_given_constants_and_a_literal_index_is_within_
         assert_eq!(
             rule(
                 "Expr.arr.get",
-                &place(number),
+                &index(number),
                 &[("null_on_oob", "true")],
                 Some(3)
             ),
@@ -261,7 +261,7 @@ fn an_array_sliced_as_an_array_is_given_constants_and_a_literal_index_is_within_
         ),
         None
     );
-    assert_eq!(rule("Expr.arr.get", &place(5), &[], None), None);
+    assert_eq!(rule("Expr.arr.get", &index(5), &[], None), None);
 }
 
 fn typed(value: Value, dtype: Dtype) -> Expression {

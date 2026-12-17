@@ -15,9 +15,9 @@ use dageist_engine_contract::polars::QuestionContext;
 
 use super::literal::Literal;
 use super::offers::chosen::Chosen;
+use super::offers::insertion_point::{After, InsertionPoint};
 use super::offers::open_numbers::same_for_any_number;
 use super::offers::outcome::Verdict;
-use super::offers::place::{After, OfferPlace};
 use super::offers::{offer, offer_input};
 use dageist_catalog::allowed::Representative;
 use dageist_catalog::allowed::table::Shape;
@@ -64,23 +64,27 @@ impl Candidate {
 }
 
 /// The argument a candidate would be given: a parameter of a method that
-/// follows what the [`OfferPlace`] says.
+/// follows what the [`InsertionPoint`] says.
 #[derive(Debug, Clone, Copy)]
 pub struct ArgumentSlot<'a> {
     entry: &'static Entry,
     parameter: &'a str,
-    method_place: OfferPlace,
+    method_insertion_point: InsertionPoint,
 }
 
 impl<'a> ArgumentSlot<'a> {
     /// The parameter `parameter` of the method `entry`, where the method stands
-    /// at `method_place`.
+    /// at `method_insertion_point`.
     #[must_use]
-    pub const fn new(entry: &'static Entry, parameter: &'a str, method_place: OfferPlace) -> Self {
+    pub const fn new(
+        entry: &'static Entry,
+        parameter: &'a str,
+        method_insertion_point: InsertionPoint,
+    ) -> Self {
         Self {
             entry,
             parameter,
-            method_place,
+            method_insertion_point,
         }
     }
 }
@@ -96,7 +100,7 @@ pub struct Slot<'a> {
 impl<'a> Slot<'a> {
     /// The `Slot` for an expression in `context`, which is the argument
     /// `argument` of a method when it is given. `None` when neither is given:
-    /// no `OfferPlace` is then asked about.
+    /// no `InsertionPoint` is then asked about.
     #[must_use]
     pub const fn new(context: Option<Context>, argument: Option<ArgumentSlot<'a>>) -> Option<Self> {
         if context.is_none() && argument.is_none() {
@@ -157,10 +161,10 @@ pub fn fit(
             Candidate::Literal(Literal::Float(_)) => Some(Loose::float()),
             _ => None,
         };
-        let place = argument.method_place;
+        let insertion_point = argument.method_insertion_point;
         // A numeric literal without an explicit dtype adapts to what the method follows where it
         // fits it, so the tables are asked of it as that dtype.
-        let adapted = match (loose, place.after()) {
+        let adapted = match (loose, insertion_point.after()) {
             (Some(number), After::Value { dtype, .. })
                 if operand_adapts(argument.entry, argument.parameter)
                     && !is_left_unresolved(argument.entry, argument.parameter, number, dtype) =>
@@ -184,7 +188,7 @@ pub fn fit(
         let given = [(argument.parameter, asked)];
         let found = offer(
             argument.entry,
-            &place,
+            &insertion_point,
             &Chosen::default().with_arguments(&given),
             questions,
         )?;
@@ -205,7 +209,7 @@ pub fn fit(
                 && is_required(argument.entry, argument.parameter)
                 && let Some((result, shape)) = same_for_any_number(
                     argument.entry,
-                    &place,
+                    &insertion_point,
                     &Chosen::default(),
                     argument.parameter,
                     questions,
@@ -221,16 +225,23 @@ pub fn fit(
         ));
     }
     if let Some(context) = slot.context {
-        let place = OfferPlace::new(context, After::Start);
+        let insertion_point = InsertionPoint::new(context, After::Start);
         let found = match candidate {
             Candidate::Field(_) => match dageist_catalog::entry("polars.col") {
-                Some(column) => offer(column, &place, &Chosen::default().giving(dtype), questions)?,
+                Some(column) => offer(
+                    column,
+                    &insertion_point,
+                    &Chosen::default().giving(dtype),
+                    questions,
+                )?,
                 None => Verdict::Refused(Refusal::structure(
                     "the catalogue has no entry `polars.col`",
                 )),
             },
-            Candidate::Input { shape, .. } => offer_input(&place, dtype, *shape, questions)?,
-            Candidate::Literal(_) => offer_input(&place, dtype, Shape::One, questions)?,
+            Candidate::Input { shape, .. } => {
+                offer_input(&insertion_point, dtype, *shape, questions)?
+            }
+            Candidate::Literal(_) => offer_input(&insertion_point, dtype, Shape::One, questions)?,
         };
         // Either side may refuse it. Where both allow it, what the call it is given to gives, its
         // result and its shape, is the argument's, and whether the expression the candidate
@@ -304,7 +315,7 @@ pub fn slots_at_start(entry: &'static Entry) -> Vec<&'static str> {
         .collect()
 }
 
-/// The argument the method `entry` is added with where it stands at `place`:
+/// The argument the method `entry` is added with where it stands at `insertion_point`:
 /// Polars' default for its first parameter, when that takes an expression and
 /// the default is a numeric or string literal that the tables allow as its argument there.
 /// `None` where the first parameter has no such default, which is then left to be
@@ -315,7 +326,7 @@ pub fn slots_at_start(entry: &'static Entry) -> Vec<&'static str> {
 /// When the engine could not answer a question about the default.
 pub fn default_argument(
     entry: &'static Entry,
-    place: &OfferPlace,
+    insertion_point: &InsertionPoint,
     questions: QuestionContext<'_>,
 ) -> Result<Option<DefaultArgument>, EngineError> {
     let Some(parameter) = entry.parameters().first() else {
@@ -335,7 +346,7 @@ pub fn default_argument(
     };
     let Some(slot) = Slot::new(
         None,
-        Some(ArgumentSlot::new(entry, parameter.name(), *place)),
+        Some(ArgumentSlot::new(entry, parameter.name(), *insertion_point)),
     ) else {
         return Ok(None);
     };

@@ -268,7 +268,7 @@ fn the_offers_commands_answer_the_views_the_application_answers() {
             "argument": {
                 "entry": "Expr.dt.offset_by",
                 "parameter": "by",
-                "place": {
+                "insertionPoint": {
                     "positions": select,
                     "after": { "kind": "value", "dtype": "Datetime(us)", "shape": "many" }
                 }
@@ -293,7 +293,7 @@ fn the_offers_commands_answer_the_views_the_application_answers() {
             "argument": {
                 "entry": "Expr.dt.offset_by",
                 "parameter": "by",
-                "place": {
+                "insertionPoint": {
                     "positions": select,
                     "after": { "kind": "value", "dtype": "Datetime(us)", "shape": "many" }
                 }
@@ -395,7 +395,7 @@ fn an_unknown_name_in_an_offers_request_is_refused_with_its_kind() {
             "argument": {
                 "entry": "Expr.nothing",
                 "parameter": "n",
-                "place": {
+                "insertionPoint": {
                     "positions": [{ "kind": "outer", "name": "select" }],
                     "after": { "kind": "start" }
                 }
@@ -453,7 +453,7 @@ fn a_step_the_document_lacks_is_refused_with_its_kind() {
 }
 
 /// The location of the step at index `index`, with the id `id`, as an edit names it.
-fn step_place(index: usize, id: &str) -> Value {
+fn step_location(index: usize, id: &str) -> Value {
     json!({ "stepIndex": index, "stepId": id, "path": [] })
 }
 
@@ -465,7 +465,7 @@ fn an_edit_is_made_on_the_document_the_bridge_holds_and_the_next_request_sees_it
     let reply = call(
         &bridge,
         "edit_document",
-        &json!({ "revision": 1, "edits": [{ "kind": "removeStep", "step": step_place(11, "pivot") }] }),
+        &json!({ "revision": 1, "edits": [{ "kind": "removeStep", "step": step_location(11, "pivot") }] }),
     );
 
     assert_eq!(reply.status, 200);
@@ -506,7 +506,7 @@ fn an_edit_the_engine_refuses_is_a_200_that_says_so_and_leaves_the_document() {
     let reply = call(
         &bridge,
         "edit_document",
-        &json!({ "revision": 1, "edits": [{ "kind": "removeStep", "step": step_place(1, "absent") }] }),
+        &json!({ "revision": 1, "edits": [{ "kind": "removeStep", "step": step_location(1, "absent") }] }),
     );
 
     assert_eq!(reply.status, 200);
@@ -517,7 +517,7 @@ fn an_edit_the_engine_refuses_is_a_200_that_says_so_and_leaves_the_document() {
         answer["problem"],
         json!({ "kind": "stepChanged", "found": "step_index" })
     );
-    assert_eq!(answer["place"], step_place(1, "absent"));
+    assert_eq!(answer["location"], step_location(1, "absent"));
     let held = call(&bridge, "node_document", &json!({}));
     assert_eq!(held.json(), fixture("node-document.json"));
 }
@@ -530,7 +530,7 @@ fn an_edit_made_against_another_revision_is_a_422_that_is_stale_and_changes_noth
     let reply = call(
         &bridge,
         "edit_document",
-        &json!({ "revision": 5, "edits": [{ "kind": "removeStep", "step": step_place(11, "pivot") }] }),
+        &json!({ "revision": 5, "edits": [{ "kind": "removeStep", "step": step_location(11, "pivot") }] }),
     );
 
     assert_eq!(reply.status, 422);

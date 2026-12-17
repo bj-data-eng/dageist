@@ -68,7 +68,7 @@ fn a_logarithm_is_to_the_base_e_unless_another_base_is_given() {
 }
 
 #[test]
-fn the_default_base_of_a_logarithm_is_a_float64_wherever_it_stands() {
+fn the_default_base_of_a_logarithm_is_a_float64_in_every_context() {
     // Polars leaves the logarithm of an integer to a base without an explicit dtype a dynamic
     // float; the default base has a dtype, so the logarithm of an integer is a `Float64`.
     let log = method("Expr.log", col("i"), &none()).expect("the method builds");

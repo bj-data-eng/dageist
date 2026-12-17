@@ -360,11 +360,13 @@ fn preview_view(
     let preview = result.map_err(|error| {
         let kind = match &error {
             RowsError::NoSuchStep(_) => ErrorKind::NoSuchStep,
-            RowsError::Refused(refusal) if refusal.place().step_id() == Some(step) => {
+            RowsError::Refused(refusal) if refusal.location().step_id() == Some(step) => {
                 ErrorKind::Refused
             }
             RowsError::Refused(_) => ErrorKind::NotRun,
-            RowsError::Incomplete(place) if place.step_id() == Some(step) => ErrorKind::Refused,
+            RowsError::Incomplete(location) if location.step_id() == Some(step) => {
+                ErrorKind::Refused
+            }
             RowsError::Incomplete(_) => ErrorKind::NotRun,
             RowsError::Collecting(_) => ErrorKind::Failed,
             RowsError::Engine(error) => return error.into(),

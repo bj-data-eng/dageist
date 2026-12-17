@@ -84,12 +84,12 @@
 use dageist_catalog::allowed::{Representative, without_the_measuring_frame};
 use dageist_editor::document::{Document, Step};
 use dageist_editor::document::{checked_call, checked_expression};
-use dageist_engine_contract::{Call, Expression, Place, Segment, Start, StepId, Value};
+use dageist_engine_contract::{Call, Expression, Location, Segment, Start, StepId, Value};
 
 use super::case::{Case, STEP};
 use super::frames::{STAND_IN, key_column, stand_in_column};
 use super::limits::{RUNS, case_changed, changed, judges_its_values_apart};
-use super::literal::{call_with_columns, class_of, operand_causes, placed_operands};
+use super::literal::{call_with_columns, class_of, located_operands, operand_causes};
 use super::observe::{
     Observed, Refusal, SCHEMA_SAYS, Seen, Tables, is_bare_key, is_the_targets_own, observe,
     observe_probe,
@@ -204,8 +204,8 @@ fn enter(value: &Value) -> Node<'_> {
     }
 }
 
-fn find<'a>(case: &'a Case, place: &'a Place) -> Option<Found<'a>> {
-    let path = place.path();
+fn find<'a>(case: &'a Case, location: &'a Location) -> Option<Found<'a>> {
+    let path = location.path();
     let step = case.document.steps()[0].call();
     let mut node = Node::Call(step);
     let mut held: Option<(&Expression, usize)> = None;
@@ -610,12 +610,12 @@ struct Probe {
     /// reason, for the call is then not why the probe is.
     before: Option<Expression>,
     /// The locations of the part, in the probe's document, that are the refused call or predicate.
-    at: Vec<Place>,
+    at: Vec<Location>,
 }
 
 /// The location in the probe's document that holds the part.
-fn place_of_the_part(found: &Found, filter: bool) -> Place {
-    let origin = Place::of_step(0, StepId::new(STEP).ok());
+fn location_of_the_subexpression(found: &Found, filter: bool) -> Location {
+    let origin = Location::of_step(0, StepId::new(STEP).ok());
     if found.in_the_aggregate {
         origin.then(Segment::Parameter("aggregate_function".to_owned()))
     } else if filter {
@@ -633,7 +633,7 @@ fn place_of_the_part(found: &Found, filter: bool) -> Place {
 /// a filter's, as the rule is about.
 fn predicate_probe(found: &Found, rule: &str, predicate: Expression) -> Option<Probe> {
     if rule == "condition-predicate-is-boolean" {
-        let held = place_of_the_part(found, false).then(Segment::Start);
+        let held = location_of_the_subexpression(found, false).then(Segment::Start);
         let inside = held
             .clone()
             .then(Segment::Parameter("predicates".to_owned()))
@@ -649,7 +649,7 @@ fn predicate_probe(found: &Found, rule: &str, predicate: Expression) -> Option<P
             part: predicate,
             filter: true,
             before: None,
-            at: vec![place_of_the_part(found, true)],
+            at: vec![location_of_the_subexpression(found, true)],
         })
     }
 }
@@ -663,7 +663,7 @@ fn enclosing_probe(found: &Found) -> Option<Probe> {
     }
     let (outer, consumed) = found.levels[found.levels.len() - 2];
     let at = found.path.get(consumed)?;
-    let held = place_of_the_part(found, false);
+    let held = location_of_the_subexpression(found, false);
     // A predicate of a condition is met by the condition, which its values complete: a condition of
     // literal values with the predicate stands where the expression beginning with the condition's
     // first call would.
@@ -773,7 +773,7 @@ fn writers_of_a_name_probe(found: &Found, refused: &Refused) -> Option<Probe> {
         given.push(("named_exprs", Value::Pairs(named)));
     }
     let only = call("polars.struct", given)?;
-    let held = place_of_the_part(found, false);
+    let held = location_of_the_subexpression(found, false);
     Some(Probe {
         part: checked_expression(Start::Call(only), Vec::new()).ok()?,
         filter: false,
@@ -917,7 +917,7 @@ fn rolling_window_probe(found: &Found, case: &Case) -> Option<Probe> {
         vec![rolling],
     )
     .ok()?;
-    let held = place_of_the_part(found, false);
+    let held = location_of_the_subexpression(found, false);
     Some(Probe {
         part,
         filter: false,
@@ -933,7 +933,7 @@ fn rolling_window_probe(found: &Found, case: &Case) -> Option<Probe> {
 /// The probe of the expression through the refused call, selected alone.
 fn chain_probe(found: &Found) -> Option<Probe> {
     let part = chain_through(found)?;
-    let held = place_of_the_part(found, false);
+    let held = location_of_the_subexpression(found, false);
     let (at, before) = match found.rest.first() {
         None => (held, None),
         Some(Segment::Start) => (held.then(Segment::Start), None),
@@ -959,11 +959,11 @@ fn chain_probe(found: &Found) -> Option<Probe> {
 /// Whether a refusal lies where the probe's part is refused. Polars says where only when it refused
 /// while it built the step, and then not always: no location, or the step as a whole, says nothing
 /// against it.
-fn lies_at(refusal: &Refusal, at: &[Place]) -> bool {
+fn lies_at(refusal: &Refusal, at: &[Location]) -> bool {
     refusal
-        .place
+        .location
         .as_ref()
-        .is_none_or(|place| place.path().is_empty() || at.contains(place))
+        .is_none_or(|location| location.path().is_empty() || at.contains(location))
 }
 
 /// How often a probe is run again while Polars names another failure of it than
@@ -976,15 +976,20 @@ const ATTEMPTS: usize = 16;
 /// a probe that Polars refuses for another reason is run again, up to
 /// [`ATTEMPTS`] times, before it is taken for one that is not refused as the
 /// tables' reason says. A probe that Polars allows is allowed every time.
-fn refused_as(probed: &Case, tables: Tables, refused: &Refused, at: &[Place]) -> Option<Refusal> {
+fn refused_as(
+    probed: &Case,
+    tables: Tables,
+    refused: &Refused,
+    at: &[Location],
+) -> Option<Refusal> {
     // A call that the tables judge by its values apart, as a replacement and an interval, is
     // refused for the first value they refuse, and Polars names whichever it meets, so a refusal
     // of the call itself is the tables' right whatever words it has, where it is refused at the
     // call and not before it.
-    let by_parts = refused.place.path().is_empty()
+    let by_parts = refused.location.path().is_empty()
         || at
             .iter()
-            .any(|place| judges_its_values_apart(probed, place));
+            .any(|location| judges_its_values_apart(probed, location));
     (0..ATTEMPTS).find_map(|_| {
         // `None` ends the search with the probe allowed, which is no refusal.
         let refusal = observe_probe(probed, tables).refusal;
@@ -993,11 +998,11 @@ fn refused_as(probed: &Case, tables: Tables, refused: &Refused, at: &[Place]) ->
                 if (same_reason(&refused.source, &refused.reason, &refusal.reason)
                     && lies_at(&refusal, at))
                     || (by_parts
-                        && refusal.place.as_ref().is_none_or(|place| {
-                            place.path().is_empty()
+                        && refusal.location.as_ref().is_none_or(|location| {
+                            location.path().is_empty()
                                 || at
                                     .iter()
-                                    .any(|probed| place.path().starts_with(probed.path()))
+                                    .any(|probed| location.path().starts_with(probed.path()))
                         })) =>
             {
                 Some(Some(refusal))
@@ -1023,7 +1028,7 @@ fn refused_anywhere_as(probed: &Case, tables: Tables, refused: &Refused) -> bool
 /// the refused call: a refusal at an earlier call, or one that is not at any location while the
 /// part before the call is refused for the same reason, is not the refused call's.
 pub fn settle(case: &Case, refused: &Refused) -> Option<Settled> {
-    let found = find(case, &refused.place)?;
+    let found = find(case, &refused.location)?;
     let mut probes = vec![probe_of_the_part(&found, &refused.source)];
     // A count that may not end an expression where a call is given it is met by the call that
     // takes it, beside its other operands, which a probe of the count alone does not hold.
@@ -1072,7 +1077,7 @@ pub fn chain_through_the_refused_call(
     case: &Case,
     refused: &Refused,
 ) -> Option<(Expression, String)> {
-    let found = find(case, &refused.place)?;
+    let found = find(case, &refused.location)?;
     let chain = chain_through(&found)?;
     let last = match chain.links().last() {
         Some(link) => link.entry_id().to_owned(),
@@ -1089,7 +1094,7 @@ pub fn chain_through_the_refused_call(
 /// is `None` where the call is the first call of the expression. `None` where the part has no
 /// probe.
 pub fn cases_of_the_part(case: &Case, refused: &Refused) -> Option<Part> {
-    let found = find(case, &refused.place)?;
+    let found = find(case, &refused.location)?;
     let probe = probe_of_the_part(&found, &refused.source)?;
     let run = |part: Expression, filter: bool| {
         let document = document_of(case, &found, part, filter)?;
@@ -1127,7 +1132,7 @@ pub struct Part {
 /// right key, which stand on columns of their own. The part is allowed as it is, so that what
 /// Polars refuses of it once its count is made another is the count's.
 pub fn counts_alone(case: &Case, refused: &Refused) -> Vec<Case> {
-    let Some(found) = find(case, &refused.place) else {
+    let Some(found) = find(case, &refused.location) else {
         return Vec::new();
     };
     if found.in_the_aggregate || found.on_the_other_table {
@@ -1157,7 +1162,7 @@ pub fn counts_alone(case: &Case, refused: &Refused) -> Vec<Case> {
 /// the tables' dtype is not trusted where Polars' is not the same, for then the
 /// case is a disagreement about the dtype, not a part Polars skips.
 fn dtype_reaching(
-    held: &Place,
+    held: &Location,
     link: usize,
     predicted: &Prediction,
     observed: &Observed,
@@ -1169,7 +1174,7 @@ fn dtype_reaching(
 /// with no `otherwise` the dtype of its values, and the tables say nothing of one that is not
 /// finished, so there is no dtype of theirs for it to differ from.
 fn dtype_polars_gave(
-    held: &Place,
+    held: &Location,
     link: usize,
     predicted: &Prediction,
     observed: &Observed,
@@ -1178,7 +1183,7 @@ fn dtype_polars_gave(
 }
 
 fn dtype_given(
-    held: &Place,
+    held: &Location,
     link: usize,
     predicted: &Prediction,
     observed: &Observed,
@@ -1187,11 +1192,11 @@ fn dtype_given(
     let seen = observed
         .expressions
         .iter()
-        .find(|seen| seen.place == *held)?;
+        .find(|seen| seen.location == *held)?;
     let traced = predicted
         .expressions
         .iter()
-        .find(|traced| traced.place == *held)?;
+        .find(|traced| traced.location == *held)?;
     let (found, said) = match link.checked_sub(1) {
         None => (&seen.start, traced.start),
         Some(before) => (seen.links.get(before)?, *traced.links.get(before)?),
@@ -1209,14 +1214,14 @@ fn dtype_given(
 /// The class of the dtype that the tables say reaches the call at `link` of the expression at
 /// `held`, where Polars was not asked.
 fn predicted_dtype_reaching(
-    held: &Place,
+    held: &Location,
     link: usize,
     predicted: &Prediction,
 ) -> Option<Representative> {
     let traced = predicted
         .expressions
         .iter()
-        .find(|traced| traced.place == *held)?;
+        .find(|traced| traced.location == *held)?;
     match link.checked_sub(1) {
         None => traced.start,
         Some(before) => *traced.links.get(before)?,
@@ -1257,15 +1262,15 @@ pub fn settle_on_a_value(
     if !matches!(refused.source, Source::Polars) {
         return None;
     }
-    let found = find(case, &refused.place)?;
+    let found = find(case, &refused.location)?;
     let [Segment::Link(link)] = found.rest else {
         return None;
     };
-    let consumed = refused.place.path().len() - found.rest.len();
-    let held = refused.place.path()[..consumed]
+    let consumed = refused.location.path().len() - found.rest.len();
+    let held = refused.location.path()[..consumed]
         .iter()
         .cloned()
-        .fold(Place::of_step(0, StepId::new(STEP).ok()), Place::then);
+        .fold(Location::of_step(0, StepId::new(STEP).ok()), Location::then);
     // Polars is not asked of the dtype that reaches a call in a pivot's aggregate, for what it says
     // of a prefix is said in a select, where `element` stands nowhere: the tables' is taken.
     let class = if found.in_the_aggregate {
@@ -1294,7 +1299,7 @@ pub fn settle_on_a_value(
         // No column stands in for a literal there either.
         Vec::new()
     } else {
-        operand_causes(refused_call, &refused.place, false)
+        operand_causes(refused_call, &refused.location, false)
     };
     let literal_classes = literals
         .iter()
@@ -1312,7 +1317,7 @@ pub fn settle_on_a_value(
     // call is.
     if !found.in_the_aggregate
         && let Some((columns, argument_classes)) =
-            call_on_columns(refused_call, &refused.place, predicted, observed)
+            call_on_columns(refused_call, &refused.location, predicted, observed)
     {
         attempts.push((columns, [vec![class], argument_classes].concat()));
     }
@@ -1321,7 +1326,7 @@ pub fn settle_on_a_value(
     // before the call is.
     if !found.in_the_aggregate
         && let Some(without) =
-            call_without_unknowns(refused_call, &refused.place, predicted, observed)
+            call_without_unknowns(refused_call, &refused.location, predicted, observed)
     {
         attempts.push((without, vec![class]));
     }
@@ -1333,7 +1338,7 @@ pub fn settle_on_a_value(
             structs: case.structs.clone(),
             document: document_of(case, &found, part, false)?,
         };
-        let at = place_of_the_part(&found, false).then(Segment::Link(0));
+        let at = location_of_the_subexpression(&found, false).then(Segment::Link(0));
         let classes = if found.in_the_aggregate {
             Vec::new()
         } else {
@@ -1367,14 +1372,14 @@ pub fn settle_a_start_given_columns(
     if !matches!(refused.source, Source::Polars) {
         return None;
     }
-    let found = find(case, &refused.place)?;
+    let found = find(case, &refused.location)?;
     if found.in_the_aggregate || !matches!(found.rest, [Segment::Start]) {
         return None;
     }
     let Start::Call(start) = found.expression.start() else {
         return None;
     };
-    let literals = operand_causes(start, &refused.place, false);
+    let literals = operand_causes(start, &refused.location, false);
     let literal_classes = literals
         .iter()
         .map(|cause| class_of(cause, observed))
@@ -1389,7 +1394,8 @@ pub fn settle_a_start_given_columns(
     }
     // The columns of the arguments are the second and after, as a call that follows a value has
     // that value for the first.
-    if let Some((columns, classes)) = call_on_columns(start, &refused.place, predicted, observed) {
+    if let Some((columns, classes)) = call_on_columns(start, &refused.location, predicted, observed)
+    {
         attempts.push((columns, [vec![Representative::Int64], classes].concat()));
     }
     attempts.into_iter().find_map(|(columns, classes)| {
@@ -1400,7 +1406,7 @@ pub fn settle_a_start_given_columns(
             structs: case.structs.clone(),
             document: document_of(case, &found, part, false)?,
         };
-        let at = place_of_the_part(&found, false).then(Segment::Start);
+        let at = location_of_the_subexpression(&found, false).then(Segment::Start);
         let tables = Tables::standing(found.on_the_other_table, &classes)?;
         let refusal = refused_as(&probed, tables, refused, &[at])?;
         Some(Settled {
@@ -1434,11 +1440,11 @@ pub fn settle_a_predicate_on_a_value(
     if !PREDICATE_RULES.contains(&rule) {
         return None;
     }
-    let found = find(case, &refused.place)?;
+    let found = find(case, &refused.location)?;
     if !found.rest.is_empty() || found.in_the_aggregate {
         return None;
     }
-    let held = refused.place.clone();
+    let held = refused.location.clone();
     let class = dtype_reaching(&held, found.expression.links().len(), predicted, observed)?;
     let name = call(
         "polars.col",
@@ -1467,7 +1473,7 @@ pub fn settle_a_predicate_on_a_value(
 /// `None` for a call given no argument, or an argument whose dtype is not known to both.
 fn call_on_columns(
     call: &Call,
-    at: &Place,
+    at: &Location,
     predicted: &Prediction,
     observed: &Observed,
 ) -> Option<(Call, Vec<Representative>)> {
@@ -1496,10 +1502,10 @@ fn call_on_columns(
             other => other.clone(),
         })
     }
-    let classes = placed_operands(call, at)
+    let classes = located_operands(call, at)
         .into_iter()
-        .map(|(_, place, operand)| {
-            dtype_polars_gave(&place, operand.links().len(), predicted, observed)
+        .map(|(_, location, operand)| {
+            dtype_polars_gave(&location, operand.links().len(), predicted, observed)
         })
         .collect::<Option<Vec<_>>>()?;
     if classes.is_empty() {
@@ -1519,14 +1525,14 @@ fn call_on_columns(
 /// parameter is left out, or the call cannot go without one.
 fn call_without_unknowns(
     call: &Call,
-    at: &Place,
+    at: &Location,
     predicted: &Prediction,
     observed: &Observed,
 ) -> Option<Call> {
-    let unknown: Vec<&str> = placed_operands(call, at)
+    let unknown: Vec<&str> = located_operands(call, at)
         .into_iter()
-        .filter(|(_, place, operand)| {
-            dtype_polars_gave(place, operand.links().len(), predicted, observed).is_none()
+        .filter(|(_, location, operand)| {
+            dtype_polars_gave(location, operand.links().len(), predicted, observed).is_none()
         })
         .map(|(parameter, _, _)| parameter)
         .collect();
@@ -1647,8 +1653,8 @@ pub fn settle_as_a_key(case: &Case, refused: &Refused) -> Option<Settled> {
     if !matches!(refused.source, Source::Polars) || !refused.reason.contains("elementwise") {
         return None;
     }
-    let found = find(case, &refused.place)?;
-    let Some(Segment::Parameter(parameter)) = refused.place.path().first() else {
+    let found = find(case, &refused.location)?;
+    let Some(Segment::Parameter(parameter)) = refused.location.path().first() else {
         return None;
     };
     if !KEYS.contains(&parameter.as_str()) {
@@ -1657,7 +1663,7 @@ pub fn settle_as_a_key(case: &Case, refused: &Refused) -> Option<Settled> {
     // What holds the refused call: the expression that the location is directly in, through its
     // call that holds the rest of the location, which is the part.
     let (holder, owner) = match found.levels.as_slice() {
-        [.., (parent, entered), _] => (*parent, refused.place.path().get(*entered)),
+        [.., (parent, entered), _] => (*parent, refused.location.path().get(*entered)),
         _ => (found.expression, found.rest.first()),
     };
     let part = chain_up_to(holder, owner)?;
@@ -1683,7 +1689,7 @@ pub fn settle_as_a_key(case: &Case, refused: &Refused) -> Option<Settled> {
             let held = found.expression;
             let cut = checked_expression(held.start().clone(), held.links().get(..*link)?.to_vec())
                 .ok()?;
-            let way = refused.place.path().get(*entered..*inner)?;
+            let way = refused.location.path().get(*entered..*inner)?;
             Some(replaced_inside(&part, way, &cut)?)
         }
         _ => None,
@@ -1694,7 +1700,7 @@ pub fn settle_as_a_key(case: &Case, refused: &Refused) -> Option<Settled> {
         structs: case.structs.clone(),
         document: join_on(case, parameter, &part)?,
     };
-    let at = Place::of_step(0, StepId::new(STEP).ok())
+    let at = Location::of_step(0, StepId::new(STEP).ok())
         .then(Segment::Parameter(parameter.clone()))
         .then(Segment::Item(0));
     let refusal = refused_as(&probed, Tables::default(), refused, &[at])?;
@@ -1733,8 +1739,8 @@ pub fn settle_on_a_value_as_a_key(
     if !matches!(refused.source, Source::Polars) || !refused.reason.contains("elementwise") {
         return None;
     }
-    let found = find(case, &refused.place)?;
-    let Some(Segment::Parameter(parameter)) = refused.place.path().first() else {
+    let found = find(case, &refused.location)?;
+    let Some(Segment::Parameter(parameter)) = refused.location.path().first() else {
         return None;
     };
     let [Segment::Link(link)] = found.rest else {
@@ -1743,11 +1749,11 @@ pub fn settle_on_a_value_as_a_key(
     if !KEYS.contains(&parameter.as_str()) {
         return None;
     }
-    let consumed = refused.place.path().len() - found.rest.len();
-    let held = refused.place.path()[..consumed]
+    let consumed = refused.location.path().len() - found.rest.len();
+    let held = refused.location.path()[..consumed]
         .iter()
         .cloned()
-        .fold(Place::of_step(0, StepId::new(STEP).ok()), Place::then);
+        .fold(Location::of_step(0, StepId::new(STEP).ok()), Location::then);
     let class = dtype_reaching(&held, *link, predicted, observed)?;
     let name = call(
         "polars.col",
@@ -1764,7 +1770,7 @@ pub fn settle_on_a_value_as_a_key(
         structs: case.structs.clone(),
         document: join_on(case, parameter, &part)?,
     };
-    let at = Place::of_step(0, StepId::new(STEP).ok())
+    let at = Location::of_step(0, StepId::new(STEP).ok())
         .then(Segment::Parameter(parameter.clone()))
         .then(Segment::Item(0));
     let tables = Tables::standing(false, &[class])?;
@@ -1779,7 +1785,7 @@ pub fn settle_on_a_value_as_a_key(
 /// Polars refusing `probed`, for itself and not by what the target says of a
 /// schema, at `at` if it says where; asked again while it is allowed or refused
 /// elsewhere, as for [`refused_as`].
-fn refused_by_polars(probed: &Case, tables: Tables, at: &[Place]) -> Option<Refusal> {
+fn refused_by_polars(probed: &Case, tables: Tables, at: &[Location]) -> Option<Refusal> {
     (0..ATTEMPTS).find_map(|_| match observe_probe(probed, tables).refusal {
         Some(refusal) if !is_the_targets_own(&refusal.reason) && lies_at(&refusal, at) => {
             Some(Some(refusal))
@@ -1856,22 +1862,22 @@ pub fn settle_in_the_position(
     if !matches!(refused.source, Source::Polars) || !is_the_targets_own(&refused.reason) {
         return None;
     }
-    let found = find(case, &refused.place)?;
+    let found = find(case, &refused.location)?;
     let [Segment::Link(link)] = found.rest else {
         return None;
     };
-    let [Segment::Parameter(parameter), Segment::Item(_), ..] = refused.place.path() else {
+    let [Segment::Parameter(parameter), Segment::Item(_), ..] = refused.location.path() else {
         return None;
     };
     // The expression the position holds is the one the call is in.
     if found.in_the_aggregate || found.levels.len() != 1 {
         return None;
     }
-    let consumed = refused.place.path().len() - found.rest.len();
-    let held = refused.place.path()[..consumed]
+    let consumed = refused.location.path().len() - found.rest.len();
+    let held = refused.location.path()[..consumed]
         .iter()
         .cloned()
-        .fold(Place::of_step(0, StepId::new(STEP).ok()), Place::then);
+        .fold(Location::of_step(0, StepId::new(STEP).ok()), Location::then);
     let class = dtype_reaching(&held, *link, predicted, observed)?;
     let name = call(
         "polars.col",
@@ -1910,7 +1916,7 @@ pub fn settle_in_the_position(
         .into_iter()
         .filter(|control| *control != class)
         .find(|control| observe_probe(&selected, on(*control)).refusal.is_none())?;
-    let item = Place::of_step(0, StepId::new(STEP).ok())
+    let item = Location::of_step(0, StepId::new(STEP).ok())
         .then(Segment::Parameter(parameter.clone()))
         .then(Segment::Item(0));
     let probed = probe_of(&part)?;
@@ -1975,7 +1981,7 @@ fn case_with_values_that_differ(case: &Case) -> Option<Case> {
 pub fn settle_by_values_that_differ(case: &Case, refused: &Refused) -> Option<Settled> {
     if !matches!(refused.source, Source::Polars)
         || !refused
-            .place
+            .location
             .path()
             .iter()
             .any(|segment| matches!(segment, Segment::Parameter(name) if name == "predicates"))
@@ -1987,11 +1993,11 @@ pub fn settle_by_values_that_differ(case: &Case, refused: &Refused) -> Option<Se
     // is not always the one the tables refused first, so a refusal of the case where the values
     // differ is the part's where it is the predicate that holds it that Polars refuses: with that
     // predicate made `false`, and no other, the same case is allowed.
-    let by_parts = judges_its_values_apart(case, &refused.place);
+    let by_parts = judges_its_values_apart(case, &refused.location);
     let refusal = (0..RUNS).find_map(|_| {
         observe(&control).refusal.filter(|refusal| {
             refusal.reason == refused.reason
-                || (by_parts && is_refused_for_its_predicate(&control, &refused.place))
+                || (by_parts && is_refused_for_its_predicate(&control, &refused.location))
         })
     })?;
     Some(Settled {
@@ -2002,9 +2008,9 @@ pub fn settle_by_values_that_differ(case: &Case, refused: &Refused) -> Option<Se
 }
 
 /// Whether `case`, which Polars refuses, is allowed every time it is run with the predicate that
-/// holds `place` made `false`, and no other: that predicate is why it is refused.
-fn is_refused_for_its_predicate(case: &Case, place: &Place) -> bool {
-    let path = place.path();
+/// holds `location` made `false`, and no other: that predicate is why it is refused.
+fn is_refused_for_its_predicate(case: &Case, location: &Location) -> bool {
+    let path = location.path();
     // The predicate is the item after the last `predicates` the location goes through, and that is
     // a condition's where a call of an expression holds it, the first call or a method, and not the
     // step's own, which a filter holds.
@@ -2228,18 +2234,18 @@ pub fn settle_by_evaluating_the_condition(case: &Case, refused: &Refused) -> Opt
     if refused.source != Source::Rule(CONDITION_RULE) && !counted {
         return None;
     }
-    let found = find(case, &refused.place)?;
+    let found = find(case, &refused.location)?;
     if !found.rest.is_empty() {
         return None;
     }
     let [.., (holder, holder_at), (_, predicate_at)] = found.levels.as_slice() else {
         return None;
     };
-    let inner = refused.place.path().get(*holder_at..*predicate_at)?;
+    let inner = refused.location.path().get(*holder_at..*predicate_at)?;
     let alone = condition_alone(holder)?;
-    let held = place_of_the_part(&found, false);
+    let held = location_of_the_subexpression(&found, false);
     // Where the predicate stands in the probe: in the condition that stands alone.
-    let predicate_place = inner.iter().cloned().fold(held, Place::then);
+    let predicate_location = inner.iter().cloned().fold(held, Location::then);
     // Made `false` the branch the predicate guards is dropped, and the predicates after it are
     // still evaluated, which a `true` would leave unevaluated where Polars takes its branch.
     let falsity = checked_expression(
@@ -2278,7 +2284,7 @@ pub fn settle_by_evaluating_the_condition(case: &Case, refused: &Refused) -> Opt
     let tables = tables_of(&found, None);
     let refusal = (0..RUNS).find_map(|_| {
         observe_probe(&probed, tables).refusal.filter(|refusal| {
-            lies_in(refusal, &predicate_place)
+            lies_in(refusal, &predicate_location)
                 && (!counted || is_a_refusal_of_lengths(&refusal.reason))
         })
     })?;
@@ -2296,13 +2302,13 @@ pub fn settle_by_evaluating_the_condition(case: &Case, refused: &Refused) -> Opt
     })
 }
 
-/// Whether Polars' refusal is in the predicate at `place`: it names no location, as when the rows
+/// Whether Polars' refusal is in the predicate at `location`: it names no location, as when the rows
 /// are refused, or a location within the predicate.
-fn lies_in(refusal: &Refusal, place: &Place) -> bool {
+fn lies_in(refusal: &Refusal, location: &Location) -> bool {
     refusal
-        .place
+        .location
         .as_ref()
-        .is_none_or(|at| at.path().is_empty() || at.path().starts_with(place.path()))
+        .is_none_or(|at| at.path().is_empty() || at.path().starts_with(location.path()))
 }
 
 /// Asks Polars about the part the tables refused apart from what surrounds it
@@ -2346,13 +2352,13 @@ pub fn settle_given_no_known_dtype(case: &Case, refused: &Refused) -> Option<Set
     // A call that the tables judge by its values apart, as a replacement, is refused by them for
     // the first value they refuse, beside a companion, and Polars names whichever it meets: the
     // reason is not compared either.
-    if !(refused.argument_unknown || judges_its_values_apart(case, &refused.place))
+    if !(refused.argument_unknown || judges_its_values_apart(case, &refused.location))
         || !matches!(refused.source, Source::Polars)
         || is_the_targets_own(&refused.reason)
     {
         return None;
     }
-    let found = find(case, &refused.place)?;
+    let found = find(case, &refused.location)?;
     let probe = probe_of_the_part(&found, &refused.source)?;
     let run = |part: Expression| {
         Some(Case {
@@ -2389,7 +2395,7 @@ mod tests {
     //! tables' reason: a probe that Polars allows, or refuses for another reason,
     //! settles nothing.
 
-    use dageist_engine_contract::{Place, Segment, StepId};
+    use dageist_engine_contract::{Location, Segment, StepId};
 
     use super::super::observe::observe;
     use super::super::predict::{Source, Verdict, predict};
@@ -2790,14 +2796,14 @@ mod tests {
     }
 
     fn refused_at_link(link: usize, reason: &str) -> Refused {
-        let place = Place::of_step(0, Some(StepId::new("s").expect("an identifier")))
+        let location = Location::of_step(0, Some(StepId::new("s").expect("an identifier")))
             .then(Segment::Parameter("exprs".to_owned()))
             .then(Segment::Item(0))
             .then(Segment::Link(link));
         Refused {
             source: Source::Polars,
-            at: place.to_string(),
-            place,
+            at: location.to_string(),
+            location,
             stage: None,
             reason: reason.to_owned(),
             argument_unknown: false,
@@ -3187,14 +3193,14 @@ mod tests {
     }
 
     fn refused_in_the_right_key_at(link: usize, reason: &str) -> Refused {
-        let place = Place::of_step(0, Some(StepId::new("s").expect("an identifier")))
+        let location = Location::of_step(0, Some(StepId::new("s").expect("an identifier")))
             .then(Segment::Parameter("right_on".to_owned()))
             .then(Segment::Item(0))
             .then(Segment::Link(link));
         Refused {
             source: Source::Polars,
-            at: place.to_string(),
-            place,
+            at: location.to_string(),
+            location,
             stage: None,
             reason: reason.to_owned(),
             argument_unknown: false,
@@ -3298,7 +3304,7 @@ mod tests {
     /// The tables refuse the method at index `link` of the expression that the comparison of the
     /// right key is given.
     fn refused_in_the_argument_of_the_right_key(link: usize, reason: &str) -> Refused {
-        let place = Place::of_step(0, Some(StepId::new("s").expect("an identifier")))
+        let location = Location::of_step(0, Some(StepId::new("s").expect("an identifier")))
             .then(Segment::Parameter("right_on".to_owned()))
             .then(Segment::Item(0))
             .then(Segment::Link(0))
@@ -3306,8 +3312,8 @@ mod tests {
             .then(Segment::Link(link));
         Refused {
             source: Source::Polars,
-            at: place.to_string(),
-            place,
+            at: location.to_string(),
+            location,
             stage: None,
             reason: reason.to_owned(),
             argument_unknown: false,
@@ -3393,14 +3399,14 @@ mod tests {
 {"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"many":[{"expression":{"start":{"entry":"polars.from_epoch","arguments":{"column":{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"integer":1}}},"then":[]}}}},"then":[]}}]}}}}]}"#,
         )
         .expect("a case");
-        let place = Place::of_step(0, StepId::new("s").ok())
+        let location = Location::of_step(0, StepId::new("s").ok())
             .then(Segment::Parameter("exprs".to_owned()))
             .then(Segment::Item(0))
             .then(Segment::Start);
         let refused = Refused {
             source: Source::Polars,
-            at: place.to_string(),
-            place,
+            at: location.to_string(),
+            location,
             stage: Some(dageist_engine_contract::Stage::Rows),
             reason: "cannot cast List type (inner: 'Int64', to: 'Datetime(\'μs\')')".to_owned(),
             argument_unknown: false,
@@ -3574,14 +3580,14 @@ mod tests {
         // said to find in it is not shown there.
         let text = "{\"a\":\"Int64\",\"b\":\"Int64\",\"revision\":2}\n{\"version\":1,\"steps\":[{\"id\":\"s\",\"call\":{\"entry\":\"LazyFrame.sort\",\"arguments\":{\"by\":{\"many\":[{\"expression\":{\"start\":{\"entry\":\"polars.col\",\"arguments\":{\"name\":{\"columns\":[\"a\"]}}},\"then\":[{\"entry\":\"Expr.cum_sum\",\"arguments\":{}}]}}]}}}}]}";
         let case = Case::decode(text.as_bytes()).expect("a case");
-        let place = Place::of_step(0, Some(StepId::new("s").expect("an identifier")))
+        let location = Location::of_step(0, Some(StepId::new("s").expect("an identifier")))
             .then(Segment::Parameter("by".to_owned()))
             .then(Segment::Item(0))
             .then(Segment::Link(0));
         let refused = Refused {
             source: Source::Polars,
-            at: place.to_string(),
-            place,
+            at: location.to_string(),
+            location,
             stage: None,
             reason: "the schema says Int64 and the rows give UInt128".to_owned(),
             argument_unknown: false,
@@ -3663,14 +3669,14 @@ mod tests {
     }
 
     fn refused_by_the_schema(parameter: &str, link: usize) -> Refused {
-        let place = Place::of_step(0, Some(StepId::new("s").expect("an identifier")))
+        let location = Location::of_step(0, Some(StepId::new("s").expect("an identifier")))
             .then(Segment::Parameter(parameter.to_owned()))
             .then(Segment::Item(0))
             .then(Segment::Link(link));
         Refused {
             source: Source::Polars,
-            at: place.to_string(),
-            place,
+            at: location.to_string(),
+            location,
             stage: None,
             reason: "the schema says Int64 and the rows give UInt128".to_owned(),
             argument_unknown: false,
@@ -3756,13 +3762,13 @@ mod tests {
                 ("Expr.cast", r#"{"dtype":{"dtype":"Int8"}}"#),
             ],
         );
-        let place = Place::of_step(0, StepId::new(STEP).ok())
+        let location = Location::of_step(0, StepId::new(STEP).ok())
             .then(Segment::Parameter("aggregate_function".to_owned()))
             .then(Segment::Link(1));
         let refused = Refused {
             source: Source::Polars,
-            at: place.to_string(),
-            place,
+            at: location.to_string(),
+            location,
             stage: Some(dageist_engine_contract::Stage::Rows),
             reason: "conversion from `str` to `i8` failed in column 'a' for 2 out of 3 values: [\"1d\", \"2d\"]".to_owned(),
             argument_unknown: false,
@@ -3816,14 +3822,14 @@ mod tests {
         assert!(found.probe.contains("Expr.forward_fill"), "{}", found.probe);
         // A call that the tables judge as a whole, the test for a NaN before it, is one that Polars
         // names a reason of its own for: the tables' words must be the same.
-        let path = refused.place.path();
+        let path = refused.location.path();
         let before = path[..path.len() - 1]
             .iter()
             .cloned()
-            .fold(Place::of_step(0, StepId::new(STEP).ok()), Place::then)
+            .fold(Location::of_step(0, StepId::new(STEP).ok()), Location::then)
             .then(Segment::Link(0));
         let of_the_test = Refused {
-            place: before,
+            location: before,
             ..refused.clone()
         };
         assert_eq!(settle_by_values_that_differ(&case, &of_the_test), None);
@@ -3865,7 +3871,7 @@ mod tests {
             value("ChainedThen.otherwise"),
         );
         let case = Case::decode(text.as_bytes()).expect("a case");
-        let place = Place::of_step(0, StepId::new(STEP).ok())
+        let location = Location::of_step(0, StepId::new(STEP).ok())
             .then(Segment::Parameter("exprs".to_owned()))
             .then(Segment::Item(0))
             .then(Segment::Start)
@@ -3874,8 +3880,8 @@ mod tests {
             .then(Segment::Link(0));
         let refused = Refused {
             source: Source::Polars,
-            at: place.to_string(),
-            place,
+            at: location.to_string(),
+            location,
             stage: Some(dageist_engine_contract::Stage::Rows),
             reason: "`round` operation not supported for dtype `bool` (expected: date/datetime)"
                 .to_owned(),
@@ -3908,14 +3914,14 @@ mod tests {
             col("f"),
         );
         let case = Case::decode(text.as_bytes()).expect("a case");
-        let place = Place::of_step(0, StepId::new(STEP).ok())
+        let location = Location::of_step(0, StepId::new(STEP).ok())
             .then(Segment::Parameter("predicates".to_owned()))
             .then(Segment::Item(0))
             .then(Segment::Link(0));
         let refused = Refused {
             source: Source::Polars,
-            at: place.to_string(),
-            place,
+            at: location.to_string(),
+            location,
             stage: Some(dageist_engine_contract::Stage::Rows),
             reason: "`round` operation not supported for dtype `bool` (expected: date/datetime)"
                 .to_owned(),
@@ -3942,7 +3948,7 @@ mod tests {
         assert_eq!(settle_by_values_that_differ(&case, &rule), None);
         // A refusal that is not inside a predicate.
         let outside = Refused {
-            place: Place::of_step(0, StepId::new(STEP).ok()),
+            location: Location::of_step(0, StepId::new(STEP).ok()),
             ..refused.clone()
         };
         assert_eq!(settle_by_values_that_differ(&case, &outside), None);
@@ -3997,7 +4003,7 @@ mod tests {
 
     /// The tables' refusal of the predicate of the condition that `sorted_by_a_condition` makes.
     fn refused_as_a_predicate_that_is_no_boolean() -> Refused {
-        let place = Place::of_step(0, StepId::new(STEP).ok())
+        let location = Location::of_step(0, StepId::new(STEP).ok())
             .then(Segment::Parameter("by".to_owned()))
             .then(Segment::Item(0))
             .then(Segment::Start)
@@ -4005,8 +4011,8 @@ mod tests {
             .then(Segment::Item(0));
         Refused {
             source: Source::Rule(CONDITION_RULE),
-            at: place.to_string(),
-            place,
+            at: location.to_string(),
+            location,
             stage: None,
             reason: "it cannot end here: The predicate of `when` must be `Boolean`. Cast it to `Boolean`, or compare it with a value.".to_owned(),
             argument_unknown: false,
@@ -4074,15 +4080,15 @@ mod tests {
             value("ChainedThen.otherwise"),
         );
         let case = Case::decode(text.as_bytes()).expect("a case");
-        let place = Place::of_step(0, StepId::new(STEP).ok())
+        let location = Location::of_step(0, StepId::new(STEP).ok())
             .then(Segment::Parameter("exprs".to_owned()))
             .then(Segment::Item(0))
             .then(Segment::Start)
             .then(Segment::Parameter("predicates".to_owned()))
             .then(Segment::Item(0));
         let refused = Refused {
-            place: place.clone(),
-            at: place.to_string(),
+            location: location.clone(),
+            at: location.to_string(),
             ..refused_as_a_predicate_that_is_no_boolean()
         };
         assert_eq!(settle_by_evaluating_the_condition(&case, &refused), None);
@@ -4204,13 +4210,13 @@ mod tests {
         }
         // A refusal that is not of the predicate itself, but of a call inside it.
         let inside = Refused {
-            place: refused.place.clone().then(Segment::Link(0)),
+            location: refused.location.clone().then(Segment::Link(0)),
             ..refused.clone()
         };
         assert_eq!(settle_by_evaluating_the_condition(&case, &inside), None);
         // And one that is of the step as a whole.
         let whole = Refused {
-            place: Place::of_step(0, StepId::new(STEP).ok()),
+            location: Location::of_step(0, StepId::new(STEP).ok()),
             ..refused
         };
         assert_eq!(settle_by_evaluating_the_condition(&case, &whole), None);

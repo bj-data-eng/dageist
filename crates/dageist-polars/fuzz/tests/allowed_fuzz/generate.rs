@@ -18,7 +18,7 @@ use dageist_catalog::{
     Applies, Counting, Decay, Entry, Kind, ParameterDefault, Shape as ParamShape, ValueType,
 };
 use dageist_editor::allowed::{
-    self, After, Chosen, ConditionState, Fields, Input, OfferPlace, Verdict as OfferVerdict,
+    self, After, Chosen, ConditionState, Fields, Input, InsertionPoint, Verdict as OfferVerdict,
 };
 use dageist_editor::document::{Document, Step};
 use dageist_editor::document::{checked_call, checked_expression};
@@ -1334,10 +1334,10 @@ impl Gen<'_> {
                 // index past the rows is Polars' to refuse as the rows decide, and the grids hold
                 // it.
                 let count = self.draw.pick(&[0_usize, 1, 2, 3]);
-                let places = (0..count)
+                let indices = (0..count)
                     .map(|_| Value::Integer(self.draw.pick(&[0_i64, 1, 2, -1, -2, 7])))
                     .collect();
-                given.push(("indices", Value::Many(places)));
+                given.push(("indices", Value::Many(indices)));
                 given.push(("null_on_oob", Value::Boolean(Some(true))));
             }
             Plain::GatherEvery => {
@@ -2118,7 +2118,7 @@ impl Gen<'_> {
         let verdict = with_questions(|questions| {
             allowed::offer(
                 entry,
-                &OfferPlace::new(context, After::Start),
+                &InsertionPoint::new(context, After::Start),
                 &chosen,
                 questions,
             )
@@ -2444,7 +2444,7 @@ impl Gen<'_> {
             match with_questions(|questions| {
                 allowed::offer(
                     entry_of(&start),
-                    &OfferPlace::new(context, After::Start),
+                    &InsertionPoint::new(context, After::Start),
                     &Chosen::default(),
                     questions,
                 )
@@ -2665,7 +2665,7 @@ impl Gen<'_> {
             let verdict = with_questions(|questions| {
                 allowed::offer(
                     chosen,
-                    &OfferPlace::new(
+                    &InsertionPoint::new(
                         context,
                         After::Value {
                             dtype: class,
@@ -2735,7 +2735,7 @@ impl Gen<'_> {
         match with_questions(|questions| {
             allowed::offer(
                 chosen,
-                &OfferPlace::new(
+                &InsertionPoint::new(
                     context,
                     After::Value {
                         dtype: class,
@@ -5367,7 +5367,7 @@ mod tests {
             arrays.contains(&1) && arrays.contains(&2) && arrays.contains(&3),
             "{arrays:?}"
         );
-        assert!(unnamed > 20, "{unnamed} arrays are named by their places");
+        assert!(unnamed > 20, "{unnamed} arrays are named by their indices");
         // Polars' plan makes one field of a name given twice and its rows two of one name, which
         // no column can hold: the editor refuses it, and a campaign does not draw it.
         assert_eq!(repeated, 0, "{repeated} conversions are given a name twice");

@@ -8,11 +8,11 @@
  * and only reads what it answers.
  */
 
-import type { OfferPlaceView, PlaceRequest } from '@dageist/host';
+import type { InsertionPointView, InsertionPointRequest } from '@dageist/host';
 
 import type { Path } from './doc';
 import { START_SEGMENT, linkSegment, under } from './doc';
-import { placeRequest } from './place';
+import { insertionPointRequest } from './insertionPoint';
 
 /**
  * Returns the way to the last part of the expression so far where a method would be added at `at`,
@@ -20,23 +20,27 @@ import { placeRequest } from './place';
  * the expression begins with where it is the first. It is the location a wrap is made at, which
  * the engine reads as the end of the expression to put inside the function.
  */
-export function wrapPlaceOf(path: Path, at: number): Path {
+export function wrapPathOf(path: Path, at: number): Path {
   return under(path, at === 0 ? START_SEGMENT : linkSegment(at - 1));
 }
 
 /**
  * Returns whether the expression so far has a value to put in a function where the engine reported
- * `place`. A position the engine did not report, one that has no value yet and the middle of a
+ * `insertionPoint`. A position the engine did not report, one that has no value yet and the middle of a
  * condition have none.
  */
-export function holdsValue(place: OfferPlaceView | null): boolean {
-  return place !== null && place.after.kind === 'value';
+export function holdsValue(insertionPoint: InsertionPointView | null): boolean {
+  return insertionPoint !== null && insertionPoint.after.kind === 'value';
 }
 
 /**
- * Returns what to ask the engine which functions may hold the expression at `place`, or `null`
+ * Returns what to ask the engine which functions may hold the expression at `insertionPoint`, or `null`
  * where there is none to ask.
  */
-export function wrapRequest(place: OfferPlaceView | null): PlaceRequest | null {
-  return place !== null && holdsValue(place) ? placeRequest(place) : null;
+export function wrapRequest(
+  insertionPoint: InsertionPointView | null,
+): InsertionPointRequest | null {
+  return insertionPoint !== null && holdsValue(insertionPoint)
+    ? insertionPointRequest(insertionPoint)
+    : null;
 }

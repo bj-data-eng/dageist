@@ -17,8 +17,8 @@ use dageist_engine_contract::{
     RequestContext, Scalar, StepId, TimeZonePolicy, WorkingRows,
 };
 use dageist_graph::{
-    Edit, File, Format, Frame, Gap, InputKind, Kind, Name, NodeId, Parameter, ParameterName, Place,
-    Reference, Slot,
+    CanvasPosition, Edit, File, Format, Gap, InputKind, Kind, Name, NodeBounds, NodeId, Parameter,
+    ParameterName, Reference, Slot,
 };
 use dageist_polars::InProcessEngine;
 
@@ -769,11 +769,11 @@ fn work_done_on_a_session_holds_for_a_live_session_only_while_no_revision_it_use
     // A move of a box changes the layout and nothing a walk reads.
     let layout = session.layout_revision();
     session
-        .place(
+        .set_bounds(
             layout,
             &transform,
-            Frame {
-                place: Place { x: 10, y: 20 },
+            NodeBounds {
+                position: CanvasPosition { x: 10, y: 20 },
                 size: None,
             },
         )
@@ -818,12 +818,15 @@ fn a_transform_has_a_document_of_its_own_and_removing_it_drops_its_document_and_
     let (document, revision) = session.document(&transform).unwrap();
     assert!(document.steps().is_empty());
     assert_eq!(revision, 1);
-    let frame = Frame {
-        place: Place { x: 10, y: 20 },
+    let bounds = NodeBounds {
+        position: CanvasPosition { x: 10, y: 20 },
         size: None,
     };
     let layout = session.layout_revision();
-    session.place(layout, &transform, frame).unwrap().unwrap();
+    session
+        .set_bounds(layout, &transform, bounds)
+        .unwrap()
+        .unwrap();
     assert_eq!(session.layout_revision(), layout + 1);
     // Moving the box leaves the graph's revision where it was.
     assert_eq!(session.graph_revision(), 2);
@@ -834,7 +837,7 @@ fn a_transform_has_a_document_of_its_own_and_removing_it_drops_its_document_and_
         },
     );
     assert!(session.document(&transform).is_none());
-    assert_eq!(session.layout().frame(&transform), None);
+    assert_eq!(session.layout().bounds(&transform), None);
     assert_eq!(session.layout_revision(), layout + 2);
 }
 
@@ -862,11 +865,11 @@ fn a_session_saved_and_read_back_holds_the_same_graph_layout_and_steps() {
     let (mut session, transform, ..) = connected();
     let revision = session.layout_revision();
     session
-        .place(
+        .set_bounds(
             revision,
             &transform,
-            Frame {
-                place: Place { x: 400, y: 20 },
+            NodeBounds {
+                position: CanvasPosition { x: 400, y: 20 },
                 size: None,
             },
         )

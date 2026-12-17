@@ -112,7 +112,7 @@ pub fn ask(document: &Document, frames: &Frames) -> Option<Observed> {
                 refusal: Some(Refusal {
                     stage: Stage::Schema,
                     at: "the step".to_owned(),
-                    place: None,
+                    location: None,
                     reason: panic_text(payload.as_ref()),
                 }),
                 ..Observed::default()
@@ -125,7 +125,7 @@ pub fn ask(document: &Document, frames: &Frames) -> Option<Observed> {
             .traces
             .into_iter()
             .map(|traced| SeenExpression {
-                place: traced.place,
+                location: traced.location,
                 start: seen(traced.start),
                 links: traced.links.into_iter().map(seen).collect(),
             })
@@ -137,8 +137,8 @@ pub fn ask(document: &Document, frames: &Frames) -> Option<Observed> {
         Err(refused) => {
             observed.refusal = Some(Refusal {
                 stage: Stage::Schema,
-                at: refused.place.to_string(),
-                place: Some(refused.place),
+                at: refused.location.to_string(),
+                location: Some(refused.location),
                 reason: refused.reason,
             });
             return Some(observed);
@@ -163,7 +163,7 @@ pub fn ask(document: &Document, frames: &Frames) -> Option<Observed> {
         observed.refusal = Some(Refusal {
             stage,
             at: "the rows".to_owned(),
-            place: None,
+            location: None,
             reason,
         });
         return Some(observed);

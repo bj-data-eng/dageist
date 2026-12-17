@@ -1057,6 +1057,10 @@ pub struct dageist_engine_contract::wire::WireLiteralValue(_)
 impl dageist_engine_contract::wire::WireLiteralValue
 pub fn dageist_engine_contract::wire::WireLiteralValue::from_model(value: &dageist_engine_contract::LiteralValue) -> Self
 pub fn dageist_engine_contract::wire::WireLiteralValue::into_model(self) -> core::result::Result<dageist_engine_contract::LiteralValue, dageist_engine_contract::wire::ModelError>
+pub struct dageist_engine_contract::wire::WireLocation
+impl dageist_engine_contract::wire::WireLocation
+pub fn dageist_engine_contract::wire::WireLocation::from_model(location: &dageist_engine_contract::Location) -> core::result::Result<Self, dageist_engine_contract::wire::ModelError>
+pub fn dageist_engine_contract::wire::WireLocation::into_model(self) -> core::result::Result<dageist_engine_contract::Location, dageist_engine_contract::wire::ModelError>
 pub struct dageist_engine_contract::wire::WireMemory
 pub dageist_engine_contract::wire::WireMemory::allocated: u64
 pub dageist_engine_contract::wire::WireMemory::stop_at: core::option::Option<u64>
@@ -1077,10 +1081,6 @@ pub struct dageist_engine_contract::wire::WirePatternError
 impl dageist_engine_contract::wire::WirePatternError
 pub fn dageist_engine_contract::wire::WirePatternError::from_model(error: &dageist_engine_contract::polars::PatternError) -> Self
 pub fn dageist_engine_contract::wire::WirePatternError::into_model(self) -> dageist_engine_contract::polars::PatternError
-pub struct dageist_engine_contract::wire::WirePlace
-impl dageist_engine_contract::wire::WirePlace
-pub fn dageist_engine_contract::wire::WirePlace::from_model(place: &dageist_engine_contract::Place) -> core::result::Result<Self, dageist_engine_contract::wire::ModelError>
-pub fn dageist_engine_contract::wire::WirePlace::into_model(self) -> core::result::Result<dageist_engine_contract::Place, dageist_engine_contract::wire::ModelError>
 pub struct dageist_engine_contract::wire::WirePreview
 pub dageist_engine_contract::wire::WirePreview::columns: alloc::vec::Vec<dageist_engine_contract::wire::WireColumnDescription>
 pub dageist_engine_contract::wire::WirePreview::rows: alloc::vec::Vec<alloc::vec::Vec<core::option::Option<alloc::string::String>>>
@@ -1730,8 +1730,8 @@ pub const fn dageist_engine_contract::Expression::start(&self) -> &dageist_engin
 pub struct dageist_engine_contract::ExpressionDtypes
 impl dageist_engine_contract::ExpressionDtypes
 pub fn dageist_engine_contract::ExpressionDtypes::links(&self) -> &[dageist_engine_contract::Resolution]
-pub const fn dageist_engine_contract::ExpressionDtypes::new(place: dageist_engine_contract::Place, start: dageist_engine_contract::Resolution, links: alloc::vec::Vec<dageist_engine_contract::Resolution>) -> Self
-pub const fn dageist_engine_contract::ExpressionDtypes::place(&self) -> &dageist_engine_contract::Place
+pub const fn dageist_engine_contract::ExpressionDtypes::location(&self) -> &dageist_engine_contract::Location
+pub const fn dageist_engine_contract::ExpressionDtypes::new(location: dageist_engine_contract::Location, start: dageist_engine_contract::Resolution, links: alloc::vec::Vec<dageist_engine_contract::Resolution>) -> Self
 pub const fn dageist_engine_contract::ExpressionDtypes::start(&self) -> &dageist_engine_contract::Resolution
 pub struct dageist_engine_contract::Field
 impl dageist_engine_contract::Field
@@ -1792,6 +1792,18 @@ pub fn dageist_engine_contract::Inputs::literal_fact(&self, name: &str) -> core:
 pub fn dageist_engine_contract::Inputs::new() -> Self
 impl core::fmt::Debug for dageist_engine_contract::Inputs
 pub fn dageist_engine_contract::Inputs::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct dageist_engine_contract::Location
+impl dageist_engine_contract::Location
+pub fn dageist_engine_contract::Location::in_step(self, index: usize, step: core::option::Option<dageist_engine_contract::StepId>) -> Self
+pub const fn dageist_engine_contract::Location::of_step(index: usize, step: core::option::Option<dageist_engine_contract::StepId>) -> Self
+pub fn dageist_engine_contract::Location::path(&self) -> &[dageist_engine_contract::Segment]
+pub const fn dageist_engine_contract::Location::step_id(&self) -> core::option::Option<&dageist_engine_contract::StepId>
+pub const fn dageist_engine_contract::Location::step_index(&self) -> core::option::Option<usize>
+pub fn dageist_engine_contract::Location::then(self, segment: dageist_engine_contract::Segment) -> Self
+pub fn dageist_engine_contract::Location::under(self, segment: dageist_engine_contract::Segment) -> Self
+pub fn dageist_engine_contract::Location::under_all(self, path: alloc::vec::Vec<dageist_engine_contract::Segment>) -> Self
+impl core::fmt::Display for dageist_engine_contract::Location
+pub fn dageist_engine_contract::Location::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct dageist_engine_contract::MachinePercent(_)
 impl dageist_engine_contract::MachinePercent
 pub const fn dageist_engine_contract::MachinePercent::get(self) -> u8
@@ -1828,18 +1840,6 @@ pub struct dageist_engine_contract::ParquetTable(_)
 impl dageist_engine_contract::ParquetTable
 pub fn dageist_engine_contract::ParquetTable::payload<T: core::any::Any + core::marker::Send + core::marker::Sync>(&self, owner: &dageist_engine_contract::HandleOwner) -> core::result::Result<&T, dageist_engine_contract::HandleError>
 pub fn dageist_engine_contract::ParquetTable::with_payload<T: core::any::Any + core::marker::Send + core::marker::Sync>(owner: &dageist_engine_contract::HandleOwner, payload: T) -> Self
-pub struct dageist_engine_contract::Place
-impl dageist_engine_contract::Place
-pub fn dageist_engine_contract::Place::in_step(self, index: usize, step: core::option::Option<dageist_engine_contract::StepId>) -> Self
-pub const fn dageist_engine_contract::Place::of_step(index: usize, step: core::option::Option<dageist_engine_contract::StepId>) -> Self
-pub fn dageist_engine_contract::Place::path(&self) -> &[dageist_engine_contract::Segment]
-pub const fn dageist_engine_contract::Place::step_id(&self) -> core::option::Option<&dageist_engine_contract::StepId>
-pub const fn dageist_engine_contract::Place::step_index(&self) -> core::option::Option<usize>
-pub fn dageist_engine_contract::Place::then(self, segment: dageist_engine_contract::Segment) -> Self
-pub fn dageist_engine_contract::Place::under(self, segment: dageist_engine_contract::Segment) -> Self
-pub fn dageist_engine_contract::Place::under_all(self, path: alloc::vec::Vec<dageist_engine_contract::Segment>) -> Self
-impl core::fmt::Display for dageist_engine_contract::Place
-pub fn dageist_engine_contract::Place::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct dageist_engine_contract::PolarsPanic
 impl dageist_engine_contract::PolarsPanic
 pub fn dageist_engine_contract::PolarsPanic::location(&self) -> core::option::Option<&str>
@@ -1910,8 +1910,8 @@ pub fn dageist_engine_contract::StepId::fmt(&self, formatter: &mut core::fmt::Fo
 pub struct dageist_engine_contract::StepRefusal
 impl dageist_engine_contract::StepRefusal
 pub fn dageist_engine_contract::StepRefusal::cause(&self) -> &dageist_engine_contract::RunCause
-pub fn dageist_engine_contract::StepRefusal::new(place: dageist_engine_contract::Place, cause: dageist_engine_contract::RunCause) -> Self
-pub const fn dageist_engine_contract::StepRefusal::place(&self) -> &dageist_engine_contract::Place
+pub const fn dageist_engine_contract::StepRefusal::location(&self) -> &dageist_engine_contract::Location
+pub fn dageist_engine_contract::StepRefusal::new(location: dageist_engine_contract::Location, cause: dageist_engine_contract::RunCause) -> Self
 impl core::error::Error for dageist_engine_contract::StepRefusal
 pub fn dageist_engine_contract::StepRefusal::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
 impl core::fmt::Display for dageist_engine_contract::StepRefusal

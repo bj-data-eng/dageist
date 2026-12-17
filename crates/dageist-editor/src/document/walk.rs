@@ -5,7 +5,7 @@
 //! The walk follows the document as execution does: the arguments of a call
 //! first, each expression from its first call method by method, the way it is
 //! placed in the named positions that hold it. Every call of an expression is asked of
-//! [`allowed::offer`], at the `OfferPlace` the expression has come to, with the dtypes of
+//! [`allowed::offer`], at the `InsertionPoint` the expression has come to, with the dtypes of
 //! the arguments chosen for its expression parameters, the options it is given,
 //! and, for the first call, the dtype of the column or literal it reads. Every
 //! expression that a position holds is asked whether it may end there, and a
@@ -19,7 +19,7 @@
 //! on, and the walk says it cannot tell.
 
 mod arguments;
-mod by_place;
+mod by_index;
 mod chain;
 mod conditions;
 pub(super) mod counts;
@@ -40,7 +40,7 @@ mod time;
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{Dtype, EngineError};
 
-use crate::allowed::{After, ConditionState, Ending, Fields, OfferPlace, Verdict};
+use crate::allowed::{After, ConditionState, Ending, Fields, InsertionPoint, Verdict};
 use dageist_catalog::allowed::{
     Context, Count, Loose, Opaque, Position as Slot, Representative, Shape,
 };
@@ -48,17 +48,17 @@ use dageist_engine_contract::Refusal;
 
 use super::model::Step;
 use dageist_engine_contract::{Call, Value};
-use dageist_engine_contract::{InputFacts, Place, Segment};
+use dageist_engine_contract::{InputFacts, Location, Segment};
 use dageist_engine_contract::{Schema, TimeUnit};
 
-/// A call of an expression: what it follows, and whether it may stand there.
+/// A call of an expression as the walk found it: what it follows, and whether it may be added there.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Standing {
+pub struct WalkedCall {
     follows: Option<After>,
     verdict: Option<Verdict>,
 }
 
-impl Standing {
+impl WalkedCall {
     const fn not_asked() -> Self {
         Self {
             follows: None,
@@ -77,7 +77,7 @@ impl Standing {
     /// Whether the call may stand there and what it gives, as [`allowed::offer`]
     /// answered. `None` where it was not asked. Where the dtype of an argument
     /// was not known it was asked with the arguments that were, so what it says
-    /// the call gives is not what the expression has; the `OfferPlace` values say that.
+    /// the call gives is not what the expression has; the `InsertionPoint` values say that.
     #[must_use]
     pub const fn verdict(&self) -> Option<&Verdict> {
         self.verdict.as_ref()
@@ -87,9 +87,9 @@ impl Standing {
 /// An expression of a step, as the walk found it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WalkedExpression {
-    place: Place,
+    location: Location,
     context: Option<Context>,
-    calls: Vec<Standing>,
+    calls: Vec<WalkedCall>,
     next: Option<After>,
     ending: Option<Ending>,
     count: Option<Count>,
@@ -114,8 +114,8 @@ impl WalkedExpression {
     /// Where the expression is: the step, then the way to the argument that
     /// holds it.
     #[must_use]
-    pub const fn place(&self) -> &Place {
-        &self.place
+    pub const fn location(&self) -> &Location {
+        &self.location
     }
 
     /// The context the expression stands in. `None` when no named position
@@ -127,27 +127,27 @@ impl WalkedExpression {
 
     /// The first call of the expression, then each of its methods.
     #[must_use]
-    pub fn calls(&self) -> &[Standing] {
+    pub fn calls(&self) -> &[WalkedCall] {
         &self.calls
     }
 
-    /// The `OfferPlace` of each method, in order, and after them the one a method
+    /// The `InsertionPoint` of each method, in order, and after them the one a method
     /// added at the end would stand in. `None` where the context or what comes
     /// before is not known. They are what [`allowed::offers`] is asked at.
     #[must_use]
-    pub fn places(&self) -> Vec<Option<OfferPlace>> {
+    pub fn insertion_points(&self) -> Vec<Option<InsertionPoint>> {
         let follows = self
             .calls
             .iter()
             .skip(1)
-            .map(Standing::follows)
+            .map(WalkedCall::follows)
             .chain(std::iter::once(self.next));
         follows
-            .map(|after| Some(OfferPlace::new(self.context?, after?)))
+            .map(|after| Some(InsertionPoint::new(self.context?, after?)))
             .collect()
     }
 
-    /// The fields of the struct that each of [`places`](Self::places) follows, in the same order,
+    /// The fields of the struct that each of [`insertion_points`](Self::insertion_points) follows, in the same order,
     /// and none where the value there is no struct or the walk does not know what it holds.
     #[must_use]
     pub fn fields(&self) -> &[Option<Fields>] {
@@ -192,7 +192,7 @@ impl WalkedExpression {
 /// A refusal the walk found, and where.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WalkRefusal {
-    place: Place,
+    location: Location,
     refusal: Refusal,
     at_end: bool,
     argument_unknown: bool,
@@ -202,8 +202,8 @@ pub struct WalkRefusal {
 impl WalkRefusal {
     /// Where, in the document.
     #[must_use]
-    pub const fn place(&self) -> &Place {
-        &self.place
+    pub const fn location(&self) -> &Location {
+        &self.location
     }
 
     /// Who refused it, and why.
@@ -254,7 +254,7 @@ impl Walk {
 
     /// The first thing refused: a call that may not stand, an expression that
     /// may not end, or an option Polars refuses. A step that holds one is not
-    /// run: it is refused at its `Place` and with its words.
+    /// run: it is refused at its `Location` and with its words.
     #[must_use]
     pub const fn refusal(&self) -> Option<&WalkRefusal> {
         self.refusal.as_ref()
@@ -309,7 +309,7 @@ impl Step {
             inputs,
             other,
             questions,
-            base: Place::of_step(index, Some(self.id().clone())),
+            base: Location::of_step(index, Some(self.id().clone())),
             path: Vec::new(),
             slots: Vec::new(),
             walked: Vec::new(),
@@ -594,7 +594,7 @@ struct Walker<'a> {
     inputs: &'a dyn InputFacts,
     other: Option<Schema>,
     questions: QuestionContext<'a>,
-    base: Place,
+    base: Location,
     path: Vec<Segment>,
     slots: Vec<Slot>,
     walked: Vec<WalkedExpression>,
@@ -631,23 +631,23 @@ struct Walker<'a> {
     fulls: Vec<Dtype>,
     /// What each item of a select or of the columns a step adds writes: where the item is, the
     /// names it writes where they are known, and whether it is named by a field of a struct.
-    written: Vec<(Place, Option<Vec<String>>, bool)>,
+    written: Vec<(Location, Option<Vec<String>>, bool)>,
     /// The name a pair gives the expression it holds, while that is walked.
     pair_key: Option<String>,
     /// The items of a select, where each is, and what it gives: the values of the items are met
     /// by one another in the table the select gives.
-    selected: Vec<(Place, Shape, Count)>,
+    selected: Vec<(Location, Shape, Count)>,
     /// Where an expression begins with a connected list that still gives a count of its
     /// values.
-    of_lists: Vec<Place>,
+    of_lists: Vec<Location>,
 }
 
 impl Walker<'_> {
-    fn here(&self) -> Place {
+    fn here(&self) -> Location {
         self.path
             .iter()
             .cloned()
-            .fold(self.base.clone(), Place::then)
+            .fold(self.base.clone(), Location::then)
     }
 
     fn refuse(&mut self, refusal: &Refusal, at_end: bool) {
@@ -661,7 +661,7 @@ impl Walker<'_> {
 
     fn refuse_given(&mut self, refusal: &Refusal, at_end: bool, argument_unknown: bool) {
         let found = WalkRefusal {
-            place: self.here(),
+            location: self.here(),
             refusal: refusal.clone(),
             at_end,
             argument_unknown,

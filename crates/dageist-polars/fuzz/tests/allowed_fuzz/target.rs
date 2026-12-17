@@ -4,7 +4,7 @@
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 
-use dageist_engine_contract::{Call, Expression, Place, Start};
+use dageist_engine_contract::{Call, Expression, Location, Start};
 use dageist_fuzz::registry::FuzzManifest;
 use dageist_fuzz::{
     CaseOutcome, CaseTarget, FailureClass, FailureKey, FuzzError, FuzzErrorKind, Generation,
@@ -490,14 +490,14 @@ fn one_line(text: &str) -> String {
 /// the call that the tables were not told is not known, so what follows it is not asked either, and
 /// Polars may refuse one of those calls where the tables say nothing.
 fn is_a_later_call_of_the_chain(why: &str, refused: &str) -> bool {
-    let link_of = |place: &str| -> Option<(String, usize)> {
-        let (base, number) = place.rsplit_once(", link ")?;
+    let link_of = |location: &str| -> Option<(String, usize)> {
+        let (base, number) = location.rsplit_once(", link ")?;
         Some((base.to_owned(), number.parse().ok()?))
     };
-    let Some((place, _)) = why.split_once(": ") else {
+    let Some((location, _)) = why.split_once(": ") else {
         return false;
     };
-    match (link_of(place), link_of(refused)) {
+    match (link_of(location), link_of(refused)) {
         (Some((base, blind)), Some((other, refused))) => base == other && refused >= blind,
         _ => false,
     }
@@ -512,12 +512,12 @@ fn is_inside_an_expression_that_may_not_end_for_all_the_tables_know(
     why: &str,
     refused: &str,
 ) -> bool {
-    let Some((place, said)) = why.split_once(": ") else {
+    let Some((location, said)) = why.split_once(": ") else {
         return false;
     };
     said.starts_with("whether the expression may end in its context is not known")
         && refused
-            .strip_prefix(place)
+            .strip_prefix(location)
             .is_some_and(|inside| inside.starts_with(", "))
 }
 
@@ -536,7 +536,7 @@ fn dtype_difference(case: &Case, prediction: &Prediction, observed: &Observed) -
     // they could not be asked about, for the expressions that hold the call: such an expression has
     // the dtype its own calls give, and the tables did not say the call allows it. Another
     // expression is refused for itself.
-    let refused_anyway = |expression: &Place| match &prediction.verdict {
+    let refused_anyway = |expression: &Location| match &prediction.verdict {
         Verdict::Refuses(_) => true,
         Verdict::Undetermined(why) => observed.refusal.as_ref().is_some_and(|refusal| {
             refusal.stage == Stage::Schema
@@ -547,7 +547,7 @@ fn dtype_difference(case: &Case, prediction: &Prediction, observed: &Observed) -
                         &refusal.at,
                     ))
                 && refusal
-                    .place
+                    .location
                     .as_ref()
                     .is_some_and(|at| at.path().starts_with(expression.path()))
         }),
@@ -558,7 +558,7 @@ fn dtype_difference(case: &Case, prediction: &Prediction, observed: &Observed) -
         let Some(seen) = observed
             .expressions
             .iter()
-            .find(|seen| seen.place == expected.place)
+            .find(|seen| seen.location == expected.location)
         else {
             continue;
         };
@@ -569,13 +569,13 @@ fn dtype_difference(case: &Case, prediction: &Prediction, observed: &Observed) -
             match found {
                 Seen::Dtype(_, name, Some(class)) if *class != predicted => Some(format!(
                     "{} {what}: the tables give {}, Polars gives {name}",
-                    expected.place,
+                    expected.location,
                     predicted.name()
                 )),
-                Seen::Refused(reason) if !pivot && !refused_anyway(&expected.place) => {
+                Seen::Refused(reason) if !pivot && !refused_anyway(&expected.location) => {
                     Some(format!(
                         "{} {what}: {A_PREFIX_POLARS_REFUSES}: {reason}",
-                        expected.place
+                        expected.location
                     ))
                 }
                 _ => None,
@@ -969,7 +969,7 @@ impl CaseTarget for AllowedTarget {
                     // probes read the call of a step and not the calls after `group_by`: the
                     // expression alone in a select, refused by the tables and allowed by Polars as
                     // it is here, is excused as it is there.
-                    if let Some(selected) = as_a_select(case, Some(&refused.place))
+                    if let Some(selected) = as_a_select(case, Some(&refused.location))
                         && case.document.steps()[0].call().entry_id() == "LazyFrame.group_by"
                         && matches!(
                             &predict(&selected).verdict,
@@ -1017,7 +1017,7 @@ impl CaseTarget for AllowedTarget {
                         }
                         // A rule that is no group's, as the predicate of a condition is, refuses
                         // the expression alone in a select as it does here, where it is excused.
-                        if let Some(selected) = as_a_select(case, Some(&refused.place))
+                        if let Some(selected) = as_a_select(case, Some(&refused.location))
                             && case.document.steps()[0].call().entry_id() == "LazyFrame.group_by"
                             && matches!(
                                 &predict(&selected).verdict,
@@ -1258,7 +1258,7 @@ mod tests {
     }
 
     use dageist_catalog::allowed::Representative;
-    use dageist_engine_contract::{Place, Segment};
+    use dageist_engine_contract::{Location, Segment};
 
     use super::super::observe::SeenExpression;
     use super::super::predict::Traced;
@@ -1455,20 +1455,20 @@ mod tests {
     /// A refusal by `rule`, and the refusal of Polars, as the target meets them.
     fn same_reason_for_rule(rule: &'static str, polars: &str) -> bool {
         use super::super::observe::Stage;
-        use dageist_engine_contract::{Place, StepId};
-        let place = Place::of_step(0, Some(StepId::new("s").expect("an identifier")));
+        use dageist_engine_contract::{Location, StepId};
+        let location = Location::of_step(0, Some(StepId::new("s").expect("an identifier")));
         let refused = Refused {
             source: Source::Rule(rule),
-            at: place.to_string(),
-            place: place.clone(),
+            at: location.to_string(),
+            location: location.clone(),
             stage: None,
             reason: "it cannot end here: the rule's own words".to_owned(),
             argument_unknown: false,
         };
         let refusal = Refusal {
             stage: Stage::Schema,
-            at: place.to_string(),
-            place: Some(place),
+            at: location.to_string(),
+            location: Some(location),
             reason: polars.to_owned(),
         };
         refused_for_the_same_reason(&refused, &refusal)
@@ -1727,16 +1727,16 @@ mod tests {
         let case = Case::decode(&std::fs::read(path).expect("a kept case")).expect("a case");
         let mut observed = observe(&case);
         let mut prediction = predict(&case);
-        let other = Place::of_step(0, Some(case.document.steps()[0].id().clone()))
+        let other = Location::of_step(0, Some(case.document.steps()[0].id().clone()))
             .then(Segment::Parameter("exprs".to_owned()))
             .then(Segment::Item(1));
         prediction.expressions.push(Traced {
-            place: other.clone(),
+            location: other.clone(),
             start: Some(Representative::Boolean),
             links: Vec::new(),
         });
         observed.expressions.push(SeenExpression {
-            place: other,
+            location: other,
             start: Seen::Refused("another refusal".to_owned()),
             links: Vec::new(),
         });

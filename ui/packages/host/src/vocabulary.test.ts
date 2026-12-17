@@ -161,7 +161,7 @@ describe('the words the decoders read', () => {
       accepts: (word) =>
         decodeEditAnswer(
           replaced(refusedEdit, ['problem'], {
-            kind: 'wrongPlace',
+            kind: 'wrongLocation',
             needs: word,
             found: { kind: 'step' },
           }),
@@ -218,7 +218,7 @@ function problemOfKind(kind: string): unknown {
     stepChanged: { kind: 'stepChanged', found: 'sort' },
     nothing: { kind: 'nothing' },
     doesNotFit: { kind: 'doesNotFit', found: thing },
-    wrongPlace: { kind: 'wrongPlace', needs: 'list', found: thing },
+    wrongLocation: { kind: 'wrongLocation', needs: 'list', found: thing },
     notPerItem: { kind: 'notPerItem' },
     noDefault: { kind: 'noDefault' },
     outOfRange: { kind: 'outOfRange', index: 5, len: 2 },

@@ -132,10 +132,10 @@ export function Popover({ anchor, onDismiss, children }: PopoverProps): React.JS
     () => () => {
       const target = returnTarget<HTMLElement>(
         focusedElement(),
-        (place) => place === null || !place.isConnected,
+        (element) => element === null || !element.isConnected,
         opener,
         anchor,
-        (place) => place.isConnected,
+        (element) => element.isConnected,
       );
       target?.focus();
     },

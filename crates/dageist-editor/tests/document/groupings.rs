@@ -2,7 +2,7 @@
 //! reasons an expression that does not end as Python's does is refused before Polars is asked.
 
 use dageist_editor::document::{Cause, Document, ReadError};
-use dageist_engine_contract::{Dtype, Place, Segment, StepId, TimeZonePolicy};
+use dageist_engine_contract::{Dtype, Location, Segment, StepId, TimeZonePolicy};
 use serde_json::{Value, json};
 
 use crate::support::{
@@ -41,10 +41,10 @@ fn refused(steps: Vec<Value>) -> dageist_editor::document::DocumentRefusal {
     }
 }
 
-fn place_of(id: &str, way: Vec<Segment>) -> Place {
+fn location_of(id: &str, way: Vec<Segment>) -> Location {
     way.into_iter().fold(
-        Place::of_step(0, Some(StepId::new(id).expect("an id"))),
-        Place::then,
+        Location::of_step(0, Some(StepId::new(id).expect("an id"))),
+        Location::then,
     )
 }
 
@@ -77,13 +77,16 @@ fn an_expression_that_stops_before_a_finishing_call_is_refused_with_the_reason()
     }
     // Where it stops is the step, or the last call it has.
     let refusal = refused(vec![grouping("g", json!({ "by": by_k() }), vec![])]);
-    assert_eq!(refusal.place(), &place_of("g", vec![]));
+    assert_eq!(refusal.location(), &location_of("g", vec![]));
     let refusal = refused(vec![grouping("g", json!({ "by": by_k() }), vec![having()])]);
-    assert_eq!(refusal.place(), &place_of("g", vec![Segment::Link(0)]));
+    assert_eq!(
+        refusal.location(),
+        &location_of("g", vec![Segment::Link(0)])
+    );
 }
 
 #[test]
-fn a_call_that_cannot_follow_the_one_before_it_is_refused_at_its_place() {
+fn a_call_that_cannot_follow_the_one_before_it_is_refused_at_its_location() {
     let cases: [(Vec<Value>, usize, &str); 4] = [
         (vec![len(), len()], 1, "a finished `group_by`"),
         (vec![len(), having()], 1, "a finished `group_by`"),
@@ -100,7 +103,10 @@ fn a_call_that_cannot_follow_the_one_before_it_is_refused_at_its_place() {
     ];
     for (then, at, found) in cases {
         let refusal = refused(vec![grouping("g", json!({ "by": by_k() }), then)]);
-        assert_eq!(refusal.place(), &place_of("g", vec![Segment::Link(at)]));
+        assert_eq!(
+            refusal.location(),
+            &location_of("g", vec![Segment::Link(at)])
+        );
         let words = refusal.to_string();
         assert!(words.contains(found), "{words}");
         assert!(words.contains("must follow"), "{words}");
@@ -116,7 +122,10 @@ fn only_a_step_that_groups_holds_calls_after_its_own() {
         "then": [len()],
     });
     let refusal = refused(vec![sorted]);
-    assert_eq!(refusal.place(), &place_of("s", vec![Segment::Link(0)]));
+    assert_eq!(
+        refusal.location(),
+        &location_of("s", vec![Segment::Link(0)])
+    );
     assert!(
         refusal.to_string().contains("a step without `group_by`"),
         "{refusal}"
@@ -127,9 +136,12 @@ fn only_a_step_that_groups_holds_calls_after_its_own() {
         json!({ "by": by_k() }),
         vec![finish("Expr.sum", json!({}))],
     )]);
-    assert_eq!(refusal.place(), &place_of("g", vec![Segment::Link(0)]));
+    assert_eq!(
+        refusal.location(),
+        &location_of("g", vec![Segment::Link(0)])
+    );
     assert!(
-        matches!(refusal.cause(), Cause::WrongPlace { .. }),
+        matches!(refusal.cause(), Cause::WrongPosition { .. }),
         "{refusal}"
     );
     // A `then` that is not an array of calls is a document that is not read.
@@ -178,8 +190,8 @@ fn a_numeric_literal_stands_alone_in_a_having_and_must_be_a_boolean_beside_anoth
     let walk = walk_of(vec![having(vec![number(), number()]), len()]);
     let refusal = walk.refusal().expect("a number beside another predicate");
     assert_eq!(
-        refusal.place(),
-        &place_of(
+        refusal.location(),
+        &location_of(
             "g",
             vec![Segment::Link(0), parameter("predicates"), Segment::Item(0)]
         )

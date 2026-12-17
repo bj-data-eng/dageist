@@ -72,8 +72,8 @@ export function listenForSidebarShortcut(toggleSidebar: () => void): () => void 
   };
 }
 
-/** Reports whether `target` is a place to type, which keeps the browser's menu for copy and paste. */
-function isTypingPlace(target: EventTarget | null): boolean {
+/** Reports whether `target` is a target text is typed into, which keeps the browser's menu for copy and paste. */
+function isEditableTarget(target: EventTarget | null): boolean {
   return (
     target instanceof HTMLElement &&
     (target instanceof HTMLInputElement ||
@@ -84,7 +84,7 @@ function isTypingPlace(target: EventTarget | null): boolean {
 
 /** Keeps the browser's menu from opening, except where text is typed. */
 function onContextMenu(event: MouseEvent): void {
-  if (!isTypingPlace(event.target)) event.preventDefault();
+  if (!isEditableTarget(event.target)) event.preventDefault();
 }
 
 /**

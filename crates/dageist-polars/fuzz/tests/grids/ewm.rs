@@ -51,17 +51,17 @@ use dageist_engine_contract::DocumentDtype;
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Scale, Verdicts};
 use dageist_polars::polars_types::from_polars_dtype;
 use dageist_polars_fuzz::axes;
+use dageist_polars_fuzz::contexts;
 use dageist_polars_fuzz::doc::{call, chain, column, many, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals::{self, Written};
-use dageist_polars_fuzz::places;
 use dageist_polars_fuzz::world::{Column, World};
 use polars::prelude::df;
 use serde_json::{Map, Value, json};
 
 use super::rolling::{
-    Form, KEY, KEYS, NO_CLASS, SELECT_ONLY_KEYS, SELECT_ONLY_WINDOWS, Stand, given, key_forms,
-    keys, known_unbuildable, lengths,
+    ExpressionContext, Form, KEY, KEYS, NO_CLASS, SELECT_ONLY_KEYS, SELECT_ONLY_WINDOWS, given,
+    key_forms, keys, known_unbuildable, lengths,
 };
 
 /// An exponentially weighted method: an entry of the catalogue.
@@ -337,7 +337,7 @@ struct Spec {
     by: Option<(Column, Form)>,
     /// The duration string the half-life of a method of `_by` is written as.
     half_life: String,
-    stand: Stand,
+    expression_context: ExpressionContext,
 }
 
 /// The half-life a method of `_by` is given where a cell does not vary it.
@@ -345,11 +345,16 @@ const HALF_LIFE: &str = "1d";
 
 /// The expression the cell asks.
 fn expression(spec: &Spec) -> Result<Value, String> {
-    let (start, mut links) = given(&spec.receiver, spec.form, spec.stand, "as the receiver")?;
+    let (start, mut links) = given(
+        &spec.receiver,
+        spec.form,
+        spec.expression_context,
+        "as the receiver",
+    )?;
     let mut arguments = spec.call.arguments.clone();
     if let Some((key, form)) = &spec.by {
-        let (key_start, mut key_links) = given(key, *form, spec.stand, "as the key")?;
-        if spec.stand == Stand::PivotAggregate {
+        let (key_start, mut key_links) = given(key, *form, spec.expression_context, "as the key")?;
+        if spec.expression_context == ExpressionContext::PivotAggregate {
             // The group's values are all a pivot's aggregate reads, so its key is those values, cast
             // to the dtype of the key.
             let word = DocumentDtype::new(
@@ -386,11 +391,11 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
         labels.push(key.label.as_str());
     }
     let working = World::get().of(&labels);
-    match spec.stand {
-        Stand::Context(context) => places::at(context, held, working),
-        Stand::Window | Stand::WindowThatJoins => {
+    match spec.expression_context {
+        ExpressionContext::Context(context) => contexts::at(context, held, working),
+        ExpressionContext::Window | ExpressionContext::WindowThatJoins => {
             let mut over = json!({ "partition_by": many(vec![column("k")]) });
-            if spec.stand == Stand::WindowThatJoins {
+            if spec.expression_context == ExpressionContext::WindowThatJoins {
                 over["mapping_strategy"] = json!({ "choice": "join" });
             }
             Case::of_step(
@@ -400,7 +405,7 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
                 Connections::new(),
             )
         }
-        Stand::PivotAggregate => Case::of_step(
+        ExpressionContext::PivotAggregate => Case::of_step(
             "LazyFrame.pivot",
             json!({
                 "on": { "columns": ["k"] },
@@ -436,7 +441,7 @@ struct Point {
     form: Option<Form>,
     by: Option<Column>,
     by_form: Option<Form>,
-    stand: Option<Stand>,
+    expression_context: Option<ExpressionContext>,
     half_life: Option<String>,
 }
 
@@ -463,7 +468,9 @@ impl Point {
                 .half_life
                 .clone()
                 .unwrap_or_else(|| HALF_LIFE.to_owned()),
-            stand: self.stand.unwrap_or_else(super::rolling::select),
+            expression_context: self
+                .expression_context
+                .unwrap_or_else(super::rolling::select),
         })
     }
 }
@@ -482,9 +489,12 @@ const SELECT_ONLY_SETTINGS: &str = "every setting is crossed in a select only: a
 fn decays_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("ewm-decays")
-        .axis(Stand::select_only(SELECT_ONLY_SETTINGS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_SETTINGS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(defaults("method", false), |point, call| {
             point.call = Some(call.clone());
         })
@@ -502,9 +512,12 @@ fn decays_grid() -> Verdicts<Outcome> {
 fn settings_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("ewm-settings")
-        .axis(Stand::select_only(SELECT_ONLY_SETTINGS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_SETTINGS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(calls("call", false), |point, call| {
             point.call = Some(call.clone());
         })
@@ -519,9 +532,12 @@ fn settings_grid() -> Verdicts<Outcome> {
 fn keys_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("ewm-keys")
-        .axis(Stand::select_only(SELECT_ONLY_KEYS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_KEYS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(defaults("method", true), |point, call| {
             point.call = Some(call.clone());
         })
@@ -540,9 +556,12 @@ fn keys_grid() -> Verdicts<Outcome> {
 fn half_lives_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("ewm-half-lives")
-        .axis(Stand::select_only(SELECT_ONLY_WINDOWS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_WINDOWS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(defaults("method", true), |point, call| {
             point.call = Some(call.clone());
         })
@@ -570,12 +589,15 @@ fn half_lives_grid() -> Verdicts<Outcome> {
 }
 
 /// The grid of every context, over every receiver and each method over the rows with its defaults.
-fn places_grid() -> Verdicts<Outcome> {
+fn contexts_grid() -> Verdicts<Outcome> {
     let question = question();
-    Grid::<Point>::new("ewm-places")
-        .axis(Stand::axis("place"), |point, stand| {
-            point.stand = Some(*stand);
-        })
+    Grid::<Point>::new("ewm-contexts")
+        .axis(
+            ExpressionContext::axis("context"),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(defaults("method", false), |point, call| {
             point.call = Some(call.clone());
         })
@@ -588,12 +610,15 @@ fn places_grid() -> Verdicts<Outcome> {
 
 /// The grid of every context, over every receiver and each method of `_by` with its half-life,
 /// given a key of one class.
-fn by_places_grid() -> Verdicts<Outcome> {
+fn by_contexts_grid() -> Verdicts<Outcome> {
     let question = question();
-    Grid::<Point>::new("ewm-by-places")
-        .axis(Stand::axis("place"), |point, stand| {
-            point.stand = Some(*stand);
-        })
+    Grid::<Point>::new("ewm-by-contexts")
+        .axis(
+            ExpressionContext::axis("context"),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(defaults("method", true), |point, call| {
             point.call = Some(call.clone());
         })
@@ -667,7 +692,7 @@ fn known() -> Vec<Known<Kind>> {
                     .one_of("method", ["Expr.ewm_std", "Expr.ewm_var"])
                     .is("receiver", "Duration(us)")
                     .one_of(
-                        "place",
+                        "context",
                         [
                             "join_left",
                             "sort",
@@ -685,7 +710,7 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new()
-                    .one_of("place", KEYS)
+                    .one_of("context", KEYS)
                     .one_of("form", ["one value", "a literal"]),
                 "a key that is wholly one value, a literal or the one value of a column, is taken \
                  whole by Polars whatever calls it holds, as a sort key or an order key of a \
@@ -695,7 +720,7 @@ fn known() -> Vec<Known<Kind>> {
             ),
             Known::new(
                 Kind::WalkRefusesOnly,
-                Pattern::new().is("place", "pivot aggregate"),
+                Pattern::new().is("context", "pivot aggregate"),
                 "Polars lets an aggregate that gives a value for each row of its group stand in a \
                  pivot where the walk refuses it: stricter by design",
             )
@@ -716,7 +741,7 @@ fn known() -> Vec<Known<Kind>> {
                 Kind::WalkRefusesOnly,
                 Pattern::new()
                     .one_of("method", ["Expr.ewm_mean_by", "Expr.ewm_sum_by"])
-                    .is("place", "pivot aggregate")
+                    .is("context", "pivot aggregate")
                     .is("receiver", "Float16")
                     .one_of("form", ["a column", "the first row"]),
                 "a pivot's aggregate is given the values of its group as the key, cast to the dtype \
@@ -762,10 +787,10 @@ fn every_half_life_is_what_polars_says_of_a_key_of_every_class() {
 
 #[test]
 fn an_exponentially_weighted_method_is_what_polars_says_in_every_context() {
-    places_grid().assert_agree(&known(), 31_000);
+    contexts_grid().assert_agree(&known(), 31_000);
 }
 
 #[test]
 fn an_exponentially_weighted_method_of_a_key_is_what_polars_says_in_every_context() {
-    by_places_grid().assert_agree(&known(), 15_000);
+    by_contexts_grid().assert_agree(&known(), 15_000);
 }

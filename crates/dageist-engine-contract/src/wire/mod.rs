@@ -47,7 +47,7 @@ pub use frame::{
     FRAME_HEADER_LEN, FrameError, FrameHeader, FrameKind, FrameProgress, FrameReader, WireFrame,
 };
 pub use identifiers::{Epoch, HandleKind, RequestId, StreamId, WireHandle};
-pub use locations::{WirePlace, WireStepId};
+pub use locations::{WireLocation, WireStepId};
 pub use manifest::compatibility_entries;
 pub use model::ModelError;
 pub use operations::{

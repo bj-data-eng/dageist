@@ -2,7 +2,7 @@
 
 use crate::support::{RequestContext, document, engine_context, field, fixture_engine, many, step};
 use dageist_editor::document::Document;
-use dageist_engine_contract::{Inputs, Place, Segment, TimeZonePolicy};
+use dageist_engine_contract::{Inputs, Location, Segment, TimeZonePolicy};
 use polars::prelude::*;
 use serde_json::{Value as Json, json};
 
@@ -10,8 +10,8 @@ fn read(steps: Vec<Json>) -> Document {
     Document::read(&document(steps), TimeZonePolicy::Validate).expect("a document")
 }
 
-fn words(place: &Place) -> String {
-    place
+fn words(location: &Location) -> String {
+    location
         .path()
         .iter()
         .map(|segment| match segment {
@@ -60,10 +60,10 @@ fn a_step_report_carries_the_default_locations_whether_or_not_the_step_ran() {
         .into_iter()
         .enumerate()
     {
-        let places = reported.at_default();
-        assert_eq!(places.len(), 1);
-        assert_eq!(places[0].step_id().map(|step| step.as_str()), Some(id));
-        assert_eq!(places[0].step_index(), Some(index));
-        assert_eq!(words(&places[0]), "descending");
+        let locations = reported.at_default();
+        assert_eq!(locations.len(), 1);
+        assert_eq!(locations[0].step_id().map(|step| step.as_str()), Some(id));
+        assert_eq!(locations[0].step_index(), Some(index));
+        assert_eq!(words(&locations[0]), "descending");
     }
 }

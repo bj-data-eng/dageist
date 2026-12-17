@@ -6,9 +6,9 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use dageist_catalog::Applies;
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
-use dageist_editor::allowed::{self, After, OfferPlace};
+use dageist_editor::allowed::{self, After, InsertionPoint};
 use dageist_editor::document::Document;
-use dageist_engine_contract::{Expression, Place, Segment, Start, Value};
+use dageist_engine_contract::{Expression, Location, Segment, Start, Value};
 
 use super::Case;
 use super::documents::{StartPlan, call, field, filled, host_in, source_of, with_link, with_start};
@@ -49,7 +49,7 @@ impl<'a> Planner<'a> {
     }
 
     /// The document that holds the expression of `plan` in `context`, and its location.
-    pub(super) fn chain(&self, context: Context, plan: &Plan) -> (Document, Place) {
+    pub(super) fn chain(&self, context: Context, plan: &Plan) -> (Document, Location) {
         let hosted = host_in(context, plan.root);
         let start = source_of(context.outer(), plan.root);
         let mut document = with_start(&hosted.document, &hosted.at, &start);
@@ -59,7 +59,7 @@ impl<'a> Planner<'a> {
                 &hosted.at,
                 at,
                 id,
-                &OfferPlace::new(context, *follows),
+                &InsertionPoint::new(context, *follows),
                 class_of(*follows),
             );
         }
@@ -69,7 +69,7 @@ impl<'a> Planner<'a> {
     /// The contexts and classes, in the order of the grid, where the engine allows the entry
     /// numbered `entry` after a value of `shape` that an expression can be brought to: first those
     /// where an expression may end at it, then the others, at most `most` of each.
-    pub(super) fn places(
+    pub(super) fn insertion_points(
         &mut self,
         entry: usize,
         shape: Shape,
@@ -125,7 +125,7 @@ fn first_start(grid: &Grid, entry: usize) -> Option<usize> {
 
 /// How many contexts and classes a method is tried in, of each of the two kinds, before the walk
 /// is taken to disagree with the tables everywhere.
-const PLACES_TRIED: usize = 8;
+const INSERTION_POINTS_TRIED: usize = 8;
 
 /// How many methods an expression of the corpus has at most besides the one it is made for.
 const MOST_LINKS: usize = 7;
@@ -239,7 +239,7 @@ fn long_chain(
 }
 
 /// The document of `made`.
-fn made_document(planner: &Planner<'_>, made: &Made) -> (Document, Place) {
+fn made_document(planner: &Planner<'_>, made: &Made) -> (Document, Location) {
     let context = planner.grid.contexts[made.context];
     planner.chain(
         context,
@@ -275,12 +275,14 @@ pub(super) fn entry_cases(
                     }
                     attempted.insert((id, shape));
                     let mut chosen = None;
-                    for (context, class) in planner.places(number, shape, PLACES_TRIED) {
+                    for (context, class) in
+                        planner.insertion_points(number, shape, INSERTION_POINTS_TRIED)
+                    {
                         let made =
                             long_chain(planner, &coverage.methods, number, context, class, shape);
                         let (document, at) = made_document(planner, &made);
                         let document = filled(&document);
-                        let held = standings(&document, &made);
+                        let held = walked_calls(&document, &made);
                         // The method the expression is for stands where the walk says it does.
                         let allows =
                             made.links
@@ -314,7 +316,7 @@ pub(super) fn entry_cases(
                     // What a parameter given to a method does to what follows it is the walk's to
                     // say, so what the expression holds is read from the finished document.
                     for ((link, _), (follows, allowed)) in
-                        made.links.iter().zip(standings(&document, &made))
+                        made.links.iter().zip(walked_calls(&document, &made))
                     {
                         if let (true, Some(follows)) = (allowed, follows) {
                             coverage.methods.insert((link, follows));
@@ -355,7 +357,7 @@ pub(super) fn entry_cases(
 /// that leaves the walk allowing the methods it allowed before, and the parameters given noted.
 fn fold_parameters(
     mut document: Document,
-    at: &Place,
+    at: &Location,
     made: &Made,
     allowed_before: &[bool],
     outer: Outer,
@@ -398,7 +400,7 @@ pub(super) fn outcome_word(document: &Document) -> String {
 
 /// What the walk says of each method of `made` where `document` puts it: the shape of the value
 /// it follows, and whether it allows the method there.
-fn standings(document: &Document, made: &Made) -> Vec<(Option<Shape>, bool)> {
+fn walked_calls(document: &Document, made: &Made) -> Vec<(Option<Shape>, bool)> {
     let reported = super::source::report(document);
     let Some(step) = reported.steps().first() else {
         return vec![(None, false); made.links.len()];
@@ -411,13 +413,13 @@ fn standings(document: &Document, made: &Made) -> Vec<(Option<Shape>, bool)> {
         .max_by_key(|walked| walked.calls().len());
     (0..made.links.len())
         .map(|at| {
-            let standing = walked.and_then(|walked| walked.calls().get(at + 1));
+            let walked_call = walked.and_then(|walked| walked.calls().get(at + 1));
             (
-                standing
-                    .and_then(dageist_editor::document::Standing::follows)
+                walked_call
+                    .and_then(dageist_editor::document::WalkedCall::follows)
                     .and_then(shape_of),
-                standing
-                    .and_then(dageist_editor::document::Standing::verdict)
+                walked_call
+                    .and_then(dageist_editor::document::WalkedCall::verdict)
                     .is_some_and(allowed::Verdict::is_allowed),
             )
         })
@@ -426,7 +428,7 @@ fn standings(document: &Document, made: &Made) -> Vec<(Option<Shape>, bool)> {
 
 /// Whether the walk allows each method of `made` where `document` puts it.
 fn allowed_links(document: &Document, made: &Made) -> Vec<bool> {
-    standings(document, made)
+    walked_calls(document, made)
         .into_iter()
         .map(|(_, allowed)| allowed)
         .collect()
@@ -532,7 +534,7 @@ pub(super) fn start_cases(planner: &mut Planner<'_>) -> Vec<Case> {
                 &hosted.at,
                 0,
                 method,
-                &OfferPlace::new(select, after),
+                &InsertionPoint::new(select, after),
                 class_of(after),
             );
             cases.push(Case {
@@ -617,7 +619,7 @@ pub(super) fn condition_cases(planner: &Planner<'_>) -> Vec<Case> {
             &hosted.at,
             short.links().len(),
             method,
-            &OfferPlace::new(select, after),
+            &InsertionPoint::new(select, after),
             Representative::Int64,
         );
     }
@@ -717,7 +719,7 @@ pub(super) fn context_method_cases(planner: &mut Planner<'_>) -> Vec<Case> {
             };
             let (document, _) = made_document(planner, &made);
             let document = filled(&document);
-            let held = standings(&document, &made);
+            let held = walked_calls(&document, &made);
             if held.last().is_some_and(|(_, allowed)| *allowed) {
                 cases.push(Case {
                     name: format!(
@@ -756,7 +758,7 @@ pub(super) fn parameter_cases(planner: &mut Planner<'_>, coverage: &mut Coverage
             Applies::Expression => {
                 let Some((context, class, shape)) = Shape::ALL.into_iter().find_map(|shape| {
                     planner
-                        .places(number, shape, 1)
+                        .insertion_points(number, shape, 1)
                         .first()
                         .map(|(context, class)| (*context, *class, shape))
                 }) else {

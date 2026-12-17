@@ -157,7 +157,7 @@ fn a_cast_null() -> Value {
 }
 
 #[test]
-fn a_set_beside_a_null_is_allowed_wherever_it_stands() {
+fn a_set_beside_a_null_is_allowed_in_every_context() {
     // Polars means to accept a set beside a null, and panics where the null is one value met by many
     // lists, which is a Polars bug (#292) the worker reports and the grid `list-set-nulls` names: the
     // walk allows a null literal, with a dtype or without one, or cast, as the other list of each
@@ -273,7 +273,7 @@ fn a_set_of_two_lists_of_datetimes_gives_a_list_of_datetimes_whose_unit_the_walk
     let result = walk
         .expressions()
         .iter()
-        .min_by_key(|expression| expression.place().path().len())
+        .min_by_key(|expression| expression.location().path().len())
         .expect("an expression")
         .calls()
         .last()
@@ -294,7 +294,7 @@ fn a_list_beside_a_list_of_integers_keeps_the_dtype_the_tables_measured() {
     let result = walk
         .expressions()
         .iter()
-        .min_by_key(|expression| expression.place().path().len())
+        .min_by_key(|expression| expression.location().path().len())
         .expect("an expression")
         .calls()
         .last()

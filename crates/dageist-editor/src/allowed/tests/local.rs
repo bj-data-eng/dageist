@@ -1,8 +1,8 @@
 //! In-process answer helpers for the measured behavior tests.
 
 use crate::allowed::{
-    self, Candidate, Chosen, DefaultArgument, Fit, Offer, OfferPlace, Read, Slot, Typed, Unread,
-    Verdict,
+    self, Candidate, Chosen, DefaultArgument, Fit, InsertionPoint, Offer, Read, Slot, Typed,
+    Unread, Verdict,
 };
 use dageist_catalog::Entry;
 use dageist_engine_contract::polars::{
@@ -174,15 +174,19 @@ fn ask<T>(question: impl FnOnce(QuestionContext<'_>) -> Result<T, EngineError>) 
         .expect("the in-process engine answers the question")
 }
 
-pub(super) fn offer(entry: &'static Entry, place: &OfferPlace, chosen: &Chosen<'_>) -> Verdict {
-    ask(|questions| allowed::offer(entry, place, chosen, questions))
+pub(super) fn offer(
+    entry: &'static Entry,
+    insertion_point: &InsertionPoint,
+    chosen: &Chosen<'_>,
+) -> Verdict {
+    ask(|questions| allowed::offer(entry, insertion_point, chosen, questions))
 }
 
-pub(super) fn offers(place: &OfferPlace) -> Vec<Offer> {
-    ask(|questions| allowed::offers(place, questions))
+pub(super) fn offers(insertion_point: &InsertionPoint) -> Vec<Offer> {
+    ask(|questions| allowed::offers(insertion_point, questions))
 }
 
-pub(super) fn wraps(chain: &OfferPlace) -> Vec<Offer> {
+pub(super) fn wraps(chain: &InsertionPoint) -> Vec<Offer> {
     ask(|questions| allowed::wraps(chain, questions))
 }
 
@@ -192,9 +196,9 @@ pub(super) fn fit(candidate: &Candidate, slot: &Slot<'_>) -> Option<Fit> {
 
 pub(super) fn default_argument(
     entry: &'static Entry,
-    place: &OfferPlace,
+    insertion_point: &InsertionPoint,
 ) -> Option<DefaultArgument> {
-    ask(|questions| allowed::default_argument(entry, place, questions))
+    ask(|questions| allowed::default_argument(entry, insertion_point, questions))
 }
 
 pub(super) fn read_typed(text: &str, typed: Typed) -> Vec<Result<Read, Unread>> {

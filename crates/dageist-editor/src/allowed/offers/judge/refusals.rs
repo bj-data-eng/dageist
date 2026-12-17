@@ -13,13 +13,16 @@ use dageist_engine_contract::{
     EngineError, Refusal, ResolvedTimeZone, Rule, TimeUnit, TimeZoneError,
 };
 
-use super::{After, Chosen, ConditionState, OfferPlace};
+use super::{After, Chosen, ConditionState, InsertionPoint};
 
 /// The refusal of a call that cannot follow what the expression has, where it is one.
-pub(super) fn by_structure(entry: &'static Entry, place: &OfferPlace) -> Option<Refusal> {
+pub(super) fn by_structure(
+    entry: &'static Entry,
+    insertion_point: &InsertionPoint,
+) -> Option<Refusal> {
     let id = entry.id().as_str();
     // Whether the entry can follow what the expression has.
-    match (entry.applies(), place.after) {
+    match (entry.applies(), insertion_point.after) {
         (Applies::Frame, _) => {
             return Some(Refusal::structure(format!(
                 "`{id}` is a step, not a method of an expression"
@@ -79,13 +82,13 @@ pub(super) fn by_structure(entry: &'static Entry, place: &OfferPlace) -> Option<
 /// deprecated, in the words of the rule, where it is one.
 pub(super) fn by_rules(
     entry: &'static Entry,
-    place: &OfferPlace,
+    insertion_point: &InsertionPoint,
     chosen: &Chosen<'_>,
 ) -> Option<Refusal> {
     let id = entry.id().as_str();
     // A rule that forbids the entry here says so in words of its own, where
     // Polars' reason may be a panic.
-    if let Some(rule) = forbids(id, place.context) {
+    if let Some(rule) = forbids(id, insertion_point.context) {
         return Some(rule_refusal(rule));
     }
     // A width Polars cannot write the zeros of is refused before it is asked: it panics on it.
@@ -139,7 +142,7 @@ pub(super) fn by_rules(
         return Some(rule_refusal_because(rule, &said));
     }
     // An `Array` of an inner dtype stored as another dtype is not sliced as an `Array`.
-    if let After::Value { dtype, .. } = place.after
+    if let After::Value { dtype, .. } = insertion_point.after
         && let Some(rule) = forbids_an_array_cut_of(id, chosen.options, &dtype.example_dtype())
     {
         // The inner dtype at fault is the receiver's, which the case shows.
@@ -147,7 +150,7 @@ pub(super) fn by_rules(
     }
     // What Polars panics on is refused before it is asked, by the rule alone: the method and the
     // dtype of the receiver at fault are the case, which the case line shows.
-    if let After::Value { dtype, .. } = place.after
+    if let After::Value { dtype, .. } = insertion_point.after
         && let Some(rule) = forbids_receiver(id, &dtype.example_dtype())
     {
         return Some(rule_refusal(rule));
@@ -156,7 +159,7 @@ pub(super) fn by_rules(
     // a collection nested as deeply as the value `is_in` follows.
     // A numeric literal without an explicit dtype is a scalar of the dtype it adapts to, so it is
     // nested as a value that is no list is.
-    if let After::Value { dtype, .. } = place.after {
+    if let After::Value { dtype, .. } = insertion_point.after {
         let numbers = chosen
             .open_numbers
             .iter()
@@ -185,7 +188,7 @@ fn key_of_a_window(chosen: &Chosen<'_>) -> Option<TemporalDtype> {
 /// The refusal of a call that is given a pattern, a duration or a time zone that Polars does not
 /// read, in Polars' words, or of `Datetime` values in two time zones, where it is one.
 pub(super) fn in_polars_words(
-    place: &OfferPlace,
+    insertion_point: &InsertionPoint,
     chosen: &Chosen<'_>,
     questions: QuestionContext<'_>,
     resolve_zone: impl Fn(&str) -> Result<Option<ResolvedTimeZone>, TimeZoneError>,
@@ -213,7 +216,7 @@ pub(super) fn in_polars_words(
     // A duration Polars does not read is refused in Polars' words, whatever follows it.
     if !chosen.durations.is_empty() || chosen.unread_rounds {
         let unit = chosen.unit.unwrap_or(TimeUnit::Microseconds);
-        let temporal = match place.after {
+        let temporal = match insertion_point.after {
             After::Value {
                 dtype: Representative::Date,
                 ..

@@ -21,7 +21,7 @@ use crate::world::World;
 /// for the case of a left key holds the same key on the right too, and a pivot's aggregate is left
 /// out, for it begins with `element()`, which an expression of the world's columns does not.
 #[must_use]
-pub fn places(name: &'static str) -> Choices<Context> {
+pub fn contexts(name: &'static str) -> Choices<Context> {
     let mut axis = Choices::new(name);
     for context in Context::all() {
         let reason = match context.outer() {
@@ -31,7 +31,7 @@ pub fn places(name: &'static str) -> Choices<Context> {
             ),
             Outer::PivotAggregate => Some(
                 "a pivot's aggregate starts from element(), which an expression of the world's \
-                 columns does not; the grid of the pivot's aggregate in `named_and_placed.rs` \
+                 columns does not; the grid of the pivot's aggregate in `named_and_indexed.rs` \
                  crosses `name.keep` there, alone and after `first`, with `element()` and the \
                  starts of the tables, and `alias` and `name.prefix` after `first`",
             ),
@@ -47,11 +47,11 @@ pub fn places(name: &'static str) -> Choices<Context> {
 
 /// The contexts of a step only, with no expression around the one judged, as an axis named `name`.
 #[must_use]
-pub fn step_places(name: &'static str) -> Choices<Context> {
-    places(name).keep_unless(|_, context| {
+pub fn step_contexts(name: &'static str) -> Choices<Context> {
+    contexts(name).keep_unless(|_, context| {
         context
             .nested()
-            .map(|_| "a place inside another expression".to_owned())
+            .map(|_| "a context inside another expression".to_owned())
     })
 }
 
@@ -160,7 +160,7 @@ pub fn on_the_other_table(expression: &Value) -> Value {
 ///
 /// # Errors
 ///
-/// When the context is one [`places`] leaves out, or the document cannot be read.
+/// When the context is one [`contexts`] leaves out, or the document cannot be read.
 pub fn at(context: Context, expression: Value, working: DataFrame) -> Result<Case, String> {
     at_with(context, expression, working, World::get().other().clone())
 }
@@ -172,7 +172,7 @@ pub fn at(context: Context, expression: Value, working: DataFrame) -> Result<Cas
 ///
 /// # Errors
 ///
-/// When the context is one [`places`] leaves out, or the document cannot be read.
+/// When the context is one [`contexts`] leaves out, or the document cannot be read.
 pub fn at_with(
     context: Context,
     expression: Value,
@@ -241,7 +241,7 @@ pub fn at_with(
             );
         }
         Outer::JoinRight | Outer::PivotAggregate => {
-            return Err(format!("the place {context} is left out of the grids"));
+            return Err(format!("the context {context} is left out of the grids"));
         }
     };
     Case::of_step(entry, arguments, working, Connections::new())

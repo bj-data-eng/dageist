@@ -48,7 +48,7 @@ export type Cover =
    * A position that no word of the editor stands at: where the outer position or the nested one is
    * not drawn.
    */
-  | { readonly kind: 'place'; readonly outer: string; readonly nested: string | null }
+  | { readonly kind: 'context'; readonly outer: string; readonly nested: string | null }
   /**
    * What an expression begins with, after which the editor cannot add a method that the engine
    * allows.
@@ -78,7 +78,7 @@ export type Cover =
  */
 export const FOUND_BY = {
   entry: 'grid',
-  place: 'grid',
+  context: 'grid',
   start: 'grid',
   parameter: 'grid',
   parameterKind: 'grid',
@@ -100,8 +100,8 @@ export function coverKey(cover: Cover): string {
   switch (cover.kind) {
     case 'entry':
       return `entry ${cover.entry}`;
-    case 'place':
-      return `place ${cover.outer} ${cover.nested ?? 'alone'}`;
+    case 'context':
+      return `context ${cover.outer} ${cover.nested ?? 'alone'}`;
     case 'start':
       return `start ${cover.start}`;
     case 'parameter':

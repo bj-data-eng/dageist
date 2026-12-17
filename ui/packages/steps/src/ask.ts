@@ -16,7 +16,7 @@ import type {
   Host,
   NodeView,
   OffersView,
-  PlaceRequest,
+  InsertionPointRequest,
   StepStartsRequest,
   TypedKind,
   TypedRequest,
@@ -122,17 +122,17 @@ export function useAsk<Request, Answer>(
     : { state: 'failed', reason: wordsOf(held.outcome.error) };
 }
 
-/** Asks which calls may stand at `place`, while it is not `null`. */
-export function useOffers(place: PlaceRequest | null): Asked<OffersView> {
-  return useAsk(place, async (host, asked) => host.offersAt(asked));
+/** Asks which calls may be added at `insertionPoint`, while it is not `null`. */
+export function useOffers(insertionPoint: InsertionPointRequest | null): Asked<OffersView> {
+  return useAsk(insertionPoint, async (host, asked) => host.offersAt(asked));
 }
 
 /**
- * Asks which functions may hold, as their first value, the expression that has come to `place`,
+ * Asks which functions may hold, as their first value, the expression that has come to `insertionPoint`,
  * while it is not `null`.
  */
-export function useWraps(place: PlaceRequest | null): Asked<WrapsView> {
-  return useAsk(place, async (host, asked) => host.wrapsAt(asked));
+export function useWraps(insertionPoint: InsertionPointRequest | null): Asked<WrapsView> {
+  return useAsk(insertionPoint, async (host, asked) => host.wrapsAt(asked));
 }
 
 /** What an entry's options are asked beside. */

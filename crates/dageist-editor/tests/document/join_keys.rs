@@ -73,10 +73,14 @@ fn item(parameter: &str, at: usize) -> Vec<Segment> {
     vec![Segment::Parameter(parameter.to_owned()), Segment::Item(at)]
 }
 
-/// The `Place` and the source of what the walk refuses.
+/// The `Location` and the source of what the walk refuses.
 fn refused(walk: &Walk) -> Option<(Vec<Segment>, RefusalSource)> {
-    walk.refusal()
-        .map(|refusal| (refusal.place().path().to_vec(), refusal.refusal().source()))
+    walk.refusal().map(|refusal| {
+        (
+            refusal.location().path().to_vec(),
+            refusal.refusal().source(),
+        )
+    })
 }
 
 #[test]
@@ -88,8 +92,8 @@ fn a_join_that_pairs_the_same_two_names_twice_is_refused_at_the_key_that_repeats
         right(),
         keys(vec![field("k"), first("k")], vec![field("rk"), first("rk")]),
     );
-    let (place, source) = refused(&walked).expect("the tables refuse it");
-    assert_eq!(place, item("left_on", 1));
+    let (location, source) = refused(&walked).expect("the tables refuse it");
+    assert_eq!(location, item("left_on", 1));
     assert!(
         source == RefusalSource::Rule(Rule::JoinKeyNamesAreNotRepeated),
         "{source:?}"
@@ -140,8 +144,9 @@ fn a_key_is_named_by_the_column_its_expression_begins_with_whatever_follows_it()
             right(),
             keys(vec![field("k"), chained], vec![field("rk"), right_chained]),
         );
-        let (place, source) = refused(&walked).unwrap_or_else(|| panic!("chain {at} is refused"));
-        assert_eq!(place, item("left_on", 1), "chain {at}");
+        let (location, source) =
+            refused(&walked).unwrap_or_else(|| panic!("chain {at} is refused"));
+        assert_eq!(location, item("left_on", 1), "chain {at}");
         assert!(
             source == RefusalSource::Rule(Rule::JoinKeyNamesAreNotRepeated),
             "chain {at}"
@@ -241,9 +246,10 @@ fn on_is_judged_against_the_other_table_too() {
         other,
         json!({ "on": many(vec![field_then("x", vec![call("Expr.sum", json!({}))])]) }),
     );
-    let (place, source) = refused(&walked).expect("the tables refuse it against the other table");
+    let (location, source) =
+        refused(&walked).expect("the tables refuse it against the other table");
     assert_eq!(
-        place,
+        location,
         vec![
             Segment::Parameter("on".to_owned()),
             Segment::Item(0),
@@ -285,7 +291,7 @@ fn on_is_walked_as_a_left_key_and_as_a_right_key() {
     let contexts: Vec<Option<Context>> = walked
         .expressions()
         .iter()
-        .filter(|expression| expression.place().path() == item("on", 0).as_slice())
+        .filter(|expression| expression.location().path() == item("on", 0).as_slice())
         .map(|expression| expression.context())
         .collect();
     assert_eq!(
@@ -422,7 +428,7 @@ fn a_key_refused_for_another_reason_keeps_its_refusal_when_it_repeats_a_pair() {
     let key = walked
         .expressions()
         .iter()
-        .find(|expression| expression.place().path() == item("left_on", 1).as_slice())
+        .find(|expression| expression.location().path() == item("left_on", 1).as_slice())
         .expect("the second left key is walked");
     match key.ending() {
         Some(Ending::Refused(refusal)) => assert_eq!(
@@ -657,8 +663,8 @@ fn a_key_that_is_a_sum_is_named_by_the_first_of_its_columns() {
             vec![field("rk"), sum("rk", "ra")],
         ),
     );
-    let (place, source) = refused(&walked).expect("the tables refuse it");
-    assert_eq!(place, item("left_on", 1));
+    let (location, source) = refused(&walked).expect("the tables refuse it");
+    assert_eq!(location, item("left_on", 1));
     assert!(
         source == RefusalSource::Rule(Rule::JoinKeyNamesAreNotRepeated),
         "{source:?}"
@@ -720,7 +726,7 @@ fn a_key_of_on_is_named_on_each_table_for_what_it_gives_there() {
             .expressions()
             .iter()
             .find(|expression| {
-                expression.place().path() == item("on", 0).as_slice()
+                expression.location().path() == item("on", 0).as_slice()
                     && expression.context() == Some(Context::step(side))
             })
             .and_then(|expression| expression.names().first().cloned().flatten())
@@ -821,7 +827,7 @@ fn a_condition_that_is_the_first_value_of_a_condition_is_named_for_it_on_each_ta
             .expressions()
             .iter()
             .find(|expression| {
-                expression.place().path() == item("on", 0).as_slice()
+                expression.location().path() == item("on", 0).as_slice()
                     && expression.context() == Some(Context::step(side))
             })
             .and_then(|expression| expression.names().first().cloned().flatten())
@@ -892,7 +898,7 @@ fn a_condition_with_no_otherwise_that_is_the_first_value_of_a_condition_is_named
             .expressions()
             .iter()
             .find(|expression| {
-                expression.place().path() == item("on", 0).as_slice()
+                expression.location().path() == item("on", 0).as_slice()
                     && expression.context() == Some(Context::step(side))
             })
             .and_then(|expression| expression.names().first().cloned().flatten())

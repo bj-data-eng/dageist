@@ -8,7 +8,7 @@ use crate::support::{
     step,
 };
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
-use dageist_editor::allowed::{After, Ending, OfferPlace};
+use dageist_editor::allowed::{After, Ending, InsertionPoint};
 use dageist_editor::document::{Document, Walk, WalkedExpression};
 use dageist_engine_contract::polars::{DurationError, DurationUse, RangeCount, TemporalDtype};
 use dageist_engine_contract::{
@@ -132,19 +132,23 @@ fn held<'a>(walk: &'a Walk, parameter: &str) -> &'a WalkedExpression {
     walk.expressions()
         .iter()
         .find(|expression| {
-            expression.place().path()
+            expression.location().path()
                 == [Segment::Parameter(parameter.to_owned()), Segment::Item(0)]
         })
         .expect("the expression of the step")
 }
 
 /// Where a method added after the call would stand: what the call gives.
-fn gives(walk: &Walk) -> Option<OfferPlace> {
-    held(walk, "exprs").places().last().copied().flatten()
+fn gives(walk: &Walk) -> Option<InsertionPoint> {
+    held(walk, "exprs")
+        .insertion_points()
+        .last()
+        .copied()
+        .flatten()
 }
 
-fn select_after(dtype: Representative, shape: Shape) -> Option<OfferPlace> {
-    Some(OfferPlace::new(
+fn select_after(dtype: Representative, shape: Shape) -> Option<InsertionPoint> {
+    Some(InsertionPoint::new(
         Context::step(Outer::Select),
         After::Value { dtype, shape },
     ))
@@ -384,12 +388,12 @@ fn what_a_call_gives_is_the_unit_the_zone_and_the_width_its_expressions_share() 
     );
     // Integers are the width of arrays that are as wide as each other, and an index beyond it
     // is refused.
-    let place = call("Expr.arr.get", json!({ "index": integer_literal(3) }));
+    let get_by_index = call("Expr.arr.get", json!({ "index": integer_literal(3) }));
     let beyond = selecting_then(
         &engine,
         "polars.coalesce",
         vec![field("r3"), field("r3")],
-        place.clone(),
+        get_by_index.clone(),
     );
     assert_eq!(
         beyond.refusal().map(|walked| walked.refusal().source()),
@@ -399,7 +403,7 @@ fn what_a_call_gives_is_the_unit_the_zone_and_the_width_its_expressions_share() 
         &engine,
         "polars.coalesce",
         vec![field("r4"), field("r4")],
-        place,
+        get_by_index,
     );
     assert_eq!(within.refusal(), None);
 }

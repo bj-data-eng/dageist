@@ -191,7 +191,7 @@ export function startOffers(catalogue: Catalogue, view: OffersView): PreparedOff
  */
 export function wrapOffers(catalogue: Catalogue, view: WrapsView): PreparedOffer[] {
   return startOffers(catalogue, {
-    place: view.place,
+    insertionPoint: view.insertionPoint,
     entries: view.entries.map((held) => ({
       entry: held.entry,
       verdict: held.verdict,

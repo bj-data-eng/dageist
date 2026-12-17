@@ -15,8 +15,8 @@ import type {
   CountView,
   DocumentStepView,
   ErrorKind,
-  OfferPlaceView,
-  PlaceView,
+  InsertionPointView,
+  LocationView,
   ResolutionView,
   RowsView,
   RunView,
@@ -47,7 +47,7 @@ export interface ChainDtypes {
    * would have, as the engine's walk reports them: what each follows. `null` where the engine could
    * not say. What may stand at a position is asked of the engine at it.
    */
-  readonly places: ReadonlyArray<OfferPlaceView | null>;
+  readonly insertionPoints: ReadonlyArray<InsertionPointView | null>;
   /**
    * The struct each of the positions follows, as the engine writes it; `null` where it follows
    * none.
@@ -127,8 +127,8 @@ function dtypeOf(resolution: ResolutionView | undefined): string | null {
 }
 
 /** Returns the way a location names, from its step. */
-function wayOf(place: PlaceView): Path {
-  return place.path;
+function pathOf(location: LocationView): Path {
+  return location.path;
 }
 
 /**
@@ -139,10 +139,10 @@ function wayOf(place: PlaceView): Path {
 function chainsOf(report: StepReportView): ReadonlyMap<string, ChainDtypes> {
   const found = new Map<string, ChainDtypes>();
   for (const expression of report.expressions) {
-    found.set(pathKey(wayOf(expression.place)), {
+    found.set(pathKey(pathOf(expression.location)), {
       source: dtypeOf(expression.start),
       links: expression.links.map(dtypeOf),
-      places: [],
+      insertionPoints: [],
       fields: [],
     });
   }
@@ -150,14 +150,14 @@ function chainsOf(report: StepReportView): ReadonlyMap<string, ChainDtypes> {
   // expressions at its location, the left then the right; the first is read.
   const walked = new Set<string>();
   for (const expression of report.walk.expressions) {
-    const key = pathKey(wayOf(expression.place));
+    const key = pathKey(pathOf(expression.location));
     if (walked.has(key)) continue;
     walked.add(key);
     const held = found.get(key);
     found.set(key, {
       source: held?.source ?? null,
       links: held?.links ?? [],
-      places: expression.places,
+      insertionPoints: expression.insertionPoints,
       fields: expression.fields,
     });
   }
@@ -174,7 +174,7 @@ export function linkHint(dtypes: ChainDtypes | undefined, index: number): string
   if (dtypes === undefined) return null;
   const input = index === 0 ? dtypes.source : (dtypes.links[index - 1] ?? null);
   if (input !== null) return `${input} → ${dtypes.links[index] ?? 'does not fit'}`;
-  const after = dtypes.places[index]?.after;
+  const after = dtypes.insertionPoints[index]?.after;
   if (after?.kind !== 'value') return null;
   // The tables measure one struct of two fields, so the dtype of a struct is the one the engine
   // writes for what the walk carries, and not its class.
@@ -326,7 +326,7 @@ export function prepareRun(steps: readonly DocumentStepView[], run: RunView): Pr
       summary: report.summary,
       lazy: report.lazy,
       chains: chainsOf(report),
-      atDefault: new Set(report.atDefault.map((place) => pathKey(wayOf(place)))),
+      atDefault: new Set(report.atDefault.map((location) => pathKey(pathOf(location)))),
       ...countOf(report.count, steps.slice(0, index)),
     };
     const { outcome } = report;
@@ -351,11 +351,11 @@ export function prepareRun(steps: readonly DocumentStepView[], run: RunView): Pr
           changes: [],
           problem: causeWords(outcome.cause),
           problemParts: partsOf(outcome.cause, outcome.case),
-          problemAt: wayOf(outcome.place),
+          problemAt: pathOf(outcome.location),
         };
         break;
       case 'incomplete': {
-        const unset = parameterAt(wayOf(outcome.place));
+        const unset = parameterAt(pathOf(outcome.location));
         incomplete.set(report.id, unset);
         result = {
           ...base,
@@ -364,7 +364,7 @@ export function prepareRun(steps: readonly DocumentStepView[], run: RunView): Pr
           changes: [],
           problem: notSetWords(unset),
           problemParts: [],
-          problemAt: wayOf(outcome.place),
+          problemAt: pathOf(outcome.location),
         };
         break;
       }

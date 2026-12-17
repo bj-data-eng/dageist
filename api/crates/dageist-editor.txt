@@ -92,7 +92,7 @@ pub const fn dageist_editor::allowed::Allowance::shape(&self) -> dageist_catalog
 pub const fn dageist_editor::allowed::Allowance::width(&self) -> core::option::Option<usize>
 pub struct dageist_editor::allowed::ArgumentSlot<'a>
 impl<'a> dageist_editor::allowed::ArgumentSlot<'a>
-pub const fn dageist_editor::allowed::ArgumentSlot<'a>::new(entry: &'static dageist_catalog::Entry, parameter: &'a str, method_place: dageist_editor::allowed::OfferPlace) -> Self
+pub const fn dageist_editor::allowed::ArgumentSlot<'a>::new(entry: &'static dageist_catalog::Entry, parameter: &'a str, method_insertion_point: dageist_editor::allowed::InsertionPoint) -> Self
 pub struct dageist_editor::allowed::Chosen<'a>
 impl<'a> dageist_editor::allowed::Chosen<'a>
 pub const fn dageist_editor::allowed::Chosen<'a>::among_others(self, others: usize) -> Self
@@ -165,15 +165,15 @@ impl<'a> dageist_editor::allowed::Input<'a>
 pub const fn dageist_editor::allowed::Input<'a>::loose_if(self, loose: bool) -> Self
 pub const fn dageist_editor::allowed::Input<'a>::new(name: core::option::Option<&'a str>, class: core::option::Option<dageist_catalog::allowed::dtype::Representative>, fields: core::option::Option<&'a dageist_editor::allowed::Fields>) -> Self
 pub const fn dageist_editor::allowed::Input<'a>::with_width(self, width: core::option::Option<usize>) -> Self
+pub struct dageist_editor::allowed::InsertionPoint
+impl dageist_editor::allowed::InsertionPoint
+pub const fn dageist_editor::allowed::InsertionPoint::after(&self) -> dageist_editor::allowed::After
+pub const fn dageist_editor::allowed::InsertionPoint::context(&self) -> dageist_catalog::allowed::context::Context
+pub const fn dageist_editor::allowed::InsertionPoint::new(context: dageist_catalog::allowed::context::Context, after: dageist_editor::allowed::After) -> Self
 pub struct dageist_editor::allowed::Offer
 impl dageist_editor::allowed::Offer
 pub const fn dageist_editor::allowed::Offer::entry(&self) -> &'static dageist_catalog::Entry
 pub const fn dageist_editor::allowed::Offer::verdict(&self) -> &dageist_editor::allowed::Verdict
-pub struct dageist_editor::allowed::OfferPlace
-impl dageist_editor::allowed::OfferPlace
-pub const fn dageist_editor::allowed::OfferPlace::after(&self) -> dageist_editor::allowed::After
-pub const fn dageist_editor::allowed::OfferPlace::context(&self) -> dageist_catalog::allowed::context::Context
-pub const fn dageist_editor::allowed::OfferPlace::new(context: dageist_catalog::allowed::context::Context, after: dageist_editor::allowed::After) -> Self
 pub struct dageist_editor::allowed::OptionOffer
 impl dageist_editor::allowed::OptionOffer
 pub fn dageist_editor::allowed::OptionOffer::default_word(&self) -> core::option::Option<&str>
@@ -199,19 +199,19 @@ pub struct dageist_editor::allowed::Slot<'a>
 impl<'a> dageist_editor::allowed::Slot<'a>
 pub const fn dageist_editor::allowed::Slot<'a>::new(context: core::option::Option<dageist_catalog::allowed::context::Context>, argument: core::option::Option<dageist_editor::allowed::ArgumentSlot<'a>>) -> core::option::Option<Self>
 pub const dageist_editor::allowed::MAX_SAFE_INTEGER: i64
-pub fn dageist_editor::allowed::default_argument(entry: &'static dageist_catalog::Entry, place: &dageist_editor::allowed::OfferPlace, questions: dageist_engine_contract::polars::interface::QuestionContext<'_>) -> core::result::Result<core::option::Option<dageist_editor::allowed::DefaultArgument>, dageist_engine_contract::error::EngineError>
+pub fn dageist_editor::allowed::default_argument(entry: &'static dageist_catalog::Entry, insertion_point: &dageist_editor::allowed::InsertionPoint, questions: dageist_engine_contract::polars::interface::QuestionContext<'_>) -> core::result::Result<core::option::Option<dageist_editor::allowed::DefaultArgument>, dageist_engine_contract::error::EngineError>
 pub fn dageist_editor::allowed::fit(candidate: &dageist_editor::allowed::Candidate, slot: &dageist_editor::allowed::Slot<'_>, questions: dageist_engine_contract::polars::interface::QuestionContext<'_>) -> core::result::Result<core::option::Option<dageist_editor::allowed::Fit>, dageist_engine_contract::error::EngineError>
 pub fn dageist_editor::allowed::left_out_at_start(entry: &'static dageist_catalog::Entry) -> core::option::Option<&'static str>
-pub fn dageist_editor::allowed::offer(entry: &'static dageist_catalog::Entry, place: &dageist_editor::allowed::OfferPlace, chosen: &dageist_editor::allowed::Chosen<'_>, questions: dageist_engine_contract::polars::interface::QuestionContext<'_>) -> core::result::Result<dageist_editor::allowed::Verdict, dageist_engine_contract::error::EngineError>
-pub fn dageist_editor::allowed::offer_input(place: &dageist_editor::allowed::OfferPlace, dtype: dageist_catalog::allowed::dtype::Representative, shape: dageist_catalog::allowed::table::Shape, questions: dageist_engine_contract::polars::interface::QuestionContext<'_>) -> core::result::Result<dageist_editor::allowed::Verdict, dageist_engine_contract::error::EngineError>
-pub fn dageist_editor::allowed::offers(place: &dageist_editor::allowed::OfferPlace, questions: dageist_engine_contract::polars::interface::QuestionContext<'_>) -> core::result::Result<alloc::vec::Vec<dageist_editor::allowed::Offer>, dageist_engine_contract::error::EngineError>
+pub fn dageist_editor::allowed::offer(entry: &'static dageist_catalog::Entry, insertion_point: &dageist_editor::allowed::InsertionPoint, chosen: &dageist_editor::allowed::Chosen<'_>, questions: dageist_engine_contract::polars::interface::QuestionContext<'_>) -> core::result::Result<dageist_editor::allowed::Verdict, dageist_engine_contract::error::EngineError>
+pub fn dageist_editor::allowed::offer_input(insertion_point: &dageist_editor::allowed::InsertionPoint, dtype: dageist_catalog::allowed::dtype::Representative, shape: dageist_catalog::allowed::table::Shape, questions: dageist_engine_contract::polars::interface::QuestionContext<'_>) -> core::result::Result<dageist_editor::allowed::Verdict, dageist_engine_contract::error::EngineError>
+pub fn dageist_editor::allowed::offers(insertion_point: &dageist_editor::allowed::InsertionPoint, questions: dageist_engine_contract::polars::interface::QuestionContext<'_>) -> core::result::Result<alloc::vec::Vec<dageist_editor::allowed::Offer>, dageist_engine_contract::error::EngineError>
 pub fn dageist_editor::allowed::option_offers(entry: &dageist_catalog::Entry, chosen: &[(&str, &str)]) -> alloc::vec::Vec<dageist_editor::allowed::OptionOffer>
 pub fn dageist_editor::allowed::read_typed(text: &str, typed: dageist_editor::allowed::Typed, questions: dageist_engine_contract::polars::interface::QuestionContext<'_>) -> core::result::Result<alloc::vec::Vec<core::result::Result<dageist_editor::allowed::Read, dageist_editor::allowed::Unread>>, dageist_engine_contract::error::EngineError>
 pub fn dageist_editor::allowed::refusal_parts(refusal: &dageist_engine_contract::refusal::Refusal) -> dageist_catalog::allowed::eligibility::ReasonParts
 pub fn dageist_editor::allowed::slots_at_start(entry: &'static dageist_catalog::Entry) -> alloc::vec::Vec<&'static str>
-pub fn dageist_editor::allowed::wrap(entry: &'static dageist_catalog::Entry, chain: &dageist_editor::allowed::OfferPlace, questions: dageist_engine_contract::polars::interface::QuestionContext<'_>) -> core::result::Result<dageist_editor::allowed::Verdict, dageist_engine_contract::error::EngineError>
+pub fn dageist_editor::allowed::wrap(entry: &'static dageist_catalog::Entry, chain: &dageist_editor::allowed::InsertionPoint, questions: dageist_engine_contract::polars::interface::QuestionContext<'_>) -> core::result::Result<dageist_editor::allowed::Verdict, dageist_engine_contract::error::EngineError>
 pub fn dageist_editor::allowed::wrapped_parameter(entry: &'static dageist_catalog::Entry) -> core::option::Option<&'static dageist_catalog::Parameter>
-pub fn dageist_editor::allowed::wraps(chain: &dageist_editor::allowed::OfferPlace, questions: dageist_engine_contract::polars::interface::QuestionContext<'_>) -> core::result::Result<alloc::vec::Vec<dageist_editor::allowed::Offer>, dageist_engine_contract::error::EngineError>
+pub fn dageist_editor::allowed::wraps(chain: &dageist_editor::allowed::InsertionPoint, questions: dageist_engine_contract::polars::interface::QuestionContext<'_>) -> core::result::Result<alloc::vec::Vec<dageist_editor::allowed::Offer>, dageist_engine_contract::error::EngineError>
 pub mod dageist_editor::catalog
 pub enum dageist_editor::catalog::Setting
 pub dageist_editor::catalog::Setting::Boolean(bool)
@@ -292,13 +292,13 @@ pub dageist_editor::catalog::SummaryWord::Worked
 impl dageist_editor::catalog::SummaryWord
 pub const dageist_editor::catalog::SummaryWord::ALL: [Self; 22]
 pub const fn dageist_editor::catalog::SummaryWord::key(self) -> &'static str
-pub const fn dageist_editor::catalog::SummaryWord::places(self) -> &'static [&'static str]
+pub const fn dageist_editor::catalog::SummaryWord::placeholders(self) -> &'static [&'static str]
 pub enum dageist_editor::catalog::WordsError
 pub dageist_editor::catalog::WordsError::Missing
 pub dageist_editor::catalog::WordsError::Missing::path: alloc::string::String
-pub dageist_editor::catalog::WordsError::Places
-pub dageist_editor::catalog::WordsError::Places::expected: &'static [&'static str]
-pub dageist_editor::catalog::WordsError::Places::path: alloc::string::String
+pub dageist_editor::catalog::WordsError::Placeholders
+pub dageist_editor::catalog::WordsError::Placeholders::expected: &'static [&'static str]
+pub dageist_editor::catalog::WordsError::Placeholders::path: alloc::string::String
 pub dageist_editor::catalog::WordsError::Syntax(alloc::string::String)
 pub dageist_editor::catalog::WordsError::Unknown
 pub dageist_editor::catalog::WordsError::Unknown::path: alloc::string::String
@@ -367,10 +367,10 @@ pub dageist_editor::document::Cause::UnknownArgument(alloc::string::String)
 pub dageist_editor::document::Cause::UnknownEntry(alloc::string::String)
 pub dageist_editor::document::Cause::UnknownField(alloc::string::String)
 pub dageist_editor::document::Cause::UnsupportedVersion(alloc::string::String)
-pub dageist_editor::document::Cause::WrongPlace
-pub dageist_editor::document::Cause::WrongPlace::applies: dageist_catalog::Applies
-pub dageist_editor::document::Cause::WrongPlace::entry: &'static str
-pub dageist_editor::document::Cause::WrongPlace::position: dageist_catalog::call::CallPosition
+pub dageist_editor::document::Cause::WrongPosition
+pub dageist_editor::document::Cause::WrongPosition::applies: dageist_catalog::Applies
+pub dageist_editor::document::Cause::WrongPosition::entry: &'static str
+pub dageist_editor::document::Cause::WrongPosition::position: dageist_catalog::call::CallPosition
 impl core::error::Error for dageist_editor::document::Cause
 pub fn dageist_editor::document::Cause::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
 impl core::fmt::Display for dageist_editor::document::Cause
@@ -402,16 +402,16 @@ pub dageist_editor::document::EditProblem::StepChanged::found: dageist_engine_co
 pub dageist_editor::document::EditProblem::TakesNoChain
 pub dageist_editor::document::EditProblem::TakesNoChain::entry: &'static str
 pub dageist_editor::document::EditProblem::UnknownEntry(alloc::string::String)
-pub dageist_editor::document::EditProblem::WrongPlace
-pub dageist_editor::document::EditProblem::WrongPlace::found: dageist_editor::document::Thing
-pub dageist_editor::document::EditProblem::WrongPlace::needs: dageist_editor::document::Wanted
+pub dageist_editor::document::EditProblem::WrongLocation
+pub dageist_editor::document::EditProblem::WrongLocation::found: dageist_editor::document::Thing
+pub dageist_editor::document::EditProblem::WrongLocation::needs: dageist_editor::document::Wanted
 impl core::error::Error for dageist_editor::document::EditProblem
 pub fn dageist_editor::document::EditProblem::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
 impl core::fmt::Display for dageist_editor::document::EditProblem
 pub fn dageist_editor::document::EditProblem::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub enum dageist_editor::document::Outcome
 pub dageist_editor::document::Outcome::Incomplete
-pub dageist_editor::document::Outcome::Incomplete::place: dageist_engine_contract::location::Place
+pub dageist_editor::document::Outcome::Incomplete::location: dageist_engine_contract::location::Location
 pub dageist_editor::document::Outcome::NotRun
 pub dageist_editor::document::Outcome::NotRun::blocked_by: dageist_engine_contract::location::StepId
 pub dageist_editor::document::Outcome::Refused(dageist_engine_contract::observations::StepRefusal)
@@ -430,7 +430,7 @@ pub fn dageist_editor::document::ReadError::fmt(&self, formatter: &mut core::fmt
 pub enum dageist_editor::document::RowsError
 pub dageist_editor::document::RowsError::Collecting(dageist_engine_contract::error::EngineError)
 pub dageist_editor::document::RowsError::Engine(dageist_engine_contract::error::EngineError)
-pub dageist_editor::document::RowsError::Incomplete(dageist_engine_contract::location::Place)
+pub dageist_editor::document::RowsError::Incomplete(dageist_engine_contract::location::Location)
 pub dageist_editor::document::RowsError::NoSuchStep(dageist_engine_contract::location::StepId)
 pub dageist_editor::document::RowsError::Refused(dageist_engine_contract::observations::StepRefusal)
 impl core::error::Error for dageist_editor::document::RowsError
@@ -510,41 +510,41 @@ impl core::fmt::Display for dageist_editor::document::Wanted
 pub fn dageist_editor::document::Wanted::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct dageist_editor::document::Document
 impl dageist_editor::document::Document
-pub fn dageist_editor::document::Document::add_option(&self, call: &dageist_engine_contract::location::Place, parameter: &str) -> core::result::Result<Self, dageist_editor::document::EditError>
-pub fn dageist_editor::document::Document::clear_argument(&self, place: &dageist_engine_contract::location::Place) -> core::result::Result<Self, dageist_editor::document::EditError>
-pub fn dageist_editor::document::Document::insert_entry(&self, pairs: &dageist_engine_contract::location::Place, at: usize, key: dageist_engine_contract::call::Value, value: dageist_engine_contract::call::Value) -> core::result::Result<Self, dageist_editor::document::EditError>
-pub fn dageist_editor::document::Document::insert_item(&self, list: &dageist_engine_contract::location::Place, at: usize, item: dageist_engine_contract::call::Value) -> core::result::Result<Self, dageist_editor::document::EditError>
-pub fn dageist_editor::document::Document::insert_test(&self, list: &dageist_engine_contract::location::Place, at: usize) -> core::result::Result<Self, dageist_editor::document::EditError>
-pub fn dageist_editor::document::Document::move_entry(&self, entry: &dageist_engine_contract::location::Place, to: usize) -> core::result::Result<Self, dageist_editor::document::EditError>
-pub fn dageist_editor::document::Document::move_item(&self, item: &dageist_engine_contract::location::Place, to: usize) -> core::result::Result<Self, dageist_editor::document::EditError>
-pub fn dageist_editor::document::Document::remove_entry(&self, entry: &dageist_engine_contract::location::Place) -> core::result::Result<Self, dageist_editor::document::EditError>
-pub fn dageist_editor::document::Document::remove_item(&self, item: &dageist_engine_contract::location::Place) -> core::result::Result<Self, dageist_editor::document::EditError>
-pub fn dageist_editor::document::Document::set_argument(&self, place: &dageist_engine_contract::location::Place, value: dageist_engine_contract::call::Value) -> core::result::Result<Self, dageist_editor::document::EditError>
-pub fn dageist_editor::document::Document::set_for_item(&self, call: &dageist_engine_contract::location::Place, parameter: &str, item: usize, value: dageist_engine_contract::call::Value) -> core::result::Result<Self, dageist_editor::document::EditError>
+pub fn dageist_editor::document::Document::add_option(&self, call: &dageist_engine_contract::location::Location, parameter: &str) -> core::result::Result<Self, dageist_editor::document::EditError>
+pub fn dageist_editor::document::Document::clear_argument(&self, location: &dageist_engine_contract::location::Location) -> core::result::Result<Self, dageist_editor::document::EditError>
+pub fn dageist_editor::document::Document::insert_entry(&self, pairs: &dageist_engine_contract::location::Location, at: usize, key: dageist_engine_contract::call::Value, value: dageist_engine_contract::call::Value) -> core::result::Result<Self, dageist_editor::document::EditError>
+pub fn dageist_editor::document::Document::insert_item(&self, list: &dageist_engine_contract::location::Location, at: usize, item: dageist_engine_contract::call::Value) -> core::result::Result<Self, dageist_editor::document::EditError>
+pub fn dageist_editor::document::Document::insert_test(&self, list: &dageist_engine_contract::location::Location, at: usize) -> core::result::Result<Self, dageist_editor::document::EditError>
+pub fn dageist_editor::document::Document::move_entry(&self, entry: &dageist_engine_contract::location::Location, to: usize) -> core::result::Result<Self, dageist_editor::document::EditError>
+pub fn dageist_editor::document::Document::move_item(&self, item: &dageist_engine_contract::location::Location, to: usize) -> core::result::Result<Self, dageist_editor::document::EditError>
+pub fn dageist_editor::document::Document::remove_entry(&self, entry: &dageist_engine_contract::location::Location) -> core::result::Result<Self, dageist_editor::document::EditError>
+pub fn dageist_editor::document::Document::remove_item(&self, item: &dageist_engine_contract::location::Location) -> core::result::Result<Self, dageist_editor::document::EditError>
+pub fn dageist_editor::document::Document::set_argument(&self, location: &dageist_engine_contract::location::Location, value: dageist_engine_contract::call::Value) -> core::result::Result<Self, dageist_editor::document::EditError>
+pub fn dageist_editor::document::Document::set_for_item(&self, call: &dageist_engine_contract::location::Location, parameter: &str, item: usize, value: dageist_engine_contract::call::Value) -> core::result::Result<Self, dageist_editor::document::EditError>
 impl dageist_editor::document::Document
 pub fn dageist_editor::document::Document::add_step(&self, at: usize, entry: &str, frame: &dageist_editor::catalog::StepFrame<'_>) -> core::result::Result<Self, dageist_editor::document::EditError>
-pub fn dageist_editor::document::Document::move_step(&self, step: &dageist_engine_contract::location::Place, to: usize) -> core::result::Result<Self, dageist_editor::document::EditError>
-pub fn dageist_editor::document::Document::remove_step(&self, step: &dageist_engine_contract::location::Place) -> core::result::Result<Self, dageist_editor::document::EditError>
-pub fn dageist_editor::document::Document::swap_step(&self, step: &dageist_engine_contract::location::Place, entry: &str, frame: &dageist_editor::catalog::StepFrame<'_>) -> core::result::Result<Self, dageist_editor::document::EditError>
+pub fn dageist_editor::document::Document::move_step(&self, step: &dageist_engine_contract::location::Location, to: usize) -> core::result::Result<Self, dageist_editor::document::EditError>
+pub fn dageist_editor::document::Document::remove_step(&self, step: &dageist_engine_contract::location::Location) -> core::result::Result<Self, dageist_editor::document::EditError>
+pub fn dageist_editor::document::Document::swap_step(&self, step: &dageist_engine_contract::location::Location, entry: &str, frame: &dageist_editor::catalog::StepFrame<'_>) -> core::result::Result<Self, dageist_editor::document::EditError>
 impl dageist_editor::document::Document
-pub fn dageist_editor::document::Document::group_items(&self, list: &dageist_engine_contract::location::Place, entry: &str) -> core::result::Result<Self, dageist_editor::document::EditError>
-pub fn dageist_editor::document::Document::insert_case(&self, condition: &dageist_engine_contract::location::Place, at: usize) -> core::result::Result<Self, dageist_editor::document::EditError>
-pub fn dageist_editor::document::Document::insert_group(&self, list: &dageist_engine_contract::location::Place, at: usize, entry: &str) -> core::result::Result<Self, dageist_editor::document::EditError>
-pub fn dageist_editor::document::Document::remove_case(&self, condition: &dageist_engine_contract::location::Place, at: usize) -> core::result::Result<Self, dageist_editor::document::EditError>
-pub fn dageist_editor::document::Document::swap_group(&self, group: &dageist_engine_contract::location::Place, entry: &str) -> core::result::Result<Self, dageist_editor::document::EditError>
-pub fn dageist_editor::document::Document::ungroup_item(&self, item: &dageist_engine_contract::location::Place) -> core::result::Result<Self, dageist_editor::document::EditError>
+pub fn dageist_editor::document::Document::group_items(&self, list: &dageist_engine_contract::location::Location, entry: &str) -> core::result::Result<Self, dageist_editor::document::EditError>
+pub fn dageist_editor::document::Document::insert_case(&self, condition: &dageist_engine_contract::location::Location, at: usize) -> core::result::Result<Self, dageist_editor::document::EditError>
+pub fn dageist_editor::document::Document::insert_group(&self, list: &dageist_engine_contract::location::Location, at: usize, entry: &str) -> core::result::Result<Self, dageist_editor::document::EditError>
+pub fn dageist_editor::document::Document::remove_case(&self, condition: &dageist_engine_contract::location::Location, at: usize) -> core::result::Result<Self, dageist_editor::document::EditError>
+pub fn dageist_editor::document::Document::swap_group(&self, group: &dageist_engine_contract::location::Location, entry: &str) -> core::result::Result<Self, dageist_editor::document::EditError>
+pub fn dageist_editor::document::Document::ungroup_item(&self, item: &dageist_engine_contract::location::Location) -> core::result::Result<Self, dageist_editor::document::EditError>
 impl dageist_editor::document::Document
-pub fn dageist_editor::document::Document::insert_group_call(&self, step: &dageist_engine_contract::location::Place, at: usize, entry: &str) -> core::result::Result<Self, dageist_editor::document::EditError>
-pub fn dageist_editor::document::Document::remove_group_call(&self, call: &dageist_engine_contract::location::Place) -> core::result::Result<Self, dageist_editor::document::EditError>
-pub fn dageist_editor::document::Document::swap_group_call(&self, call: &dageist_engine_contract::location::Place, entry: &str) -> core::result::Result<Self, dageist_editor::document::EditError>
+pub fn dageist_editor::document::Document::insert_group_call(&self, step: &dageist_engine_contract::location::Location, at: usize, entry: &str) -> core::result::Result<Self, dageist_editor::document::EditError>
+pub fn dageist_editor::document::Document::remove_group_call(&self, call: &dageist_engine_contract::location::Location) -> core::result::Result<Self, dageist_editor::document::EditError>
+pub fn dageist_editor::document::Document::swap_group_call(&self, call: &dageist_engine_contract::location::Location, entry: &str) -> core::result::Result<Self, dageist_editor::document::EditError>
 impl dageist_editor::document::Document
-pub fn dageist_editor::document::Document::insert_link(&self, expression: &dageist_engine_contract::location::Place, at: usize, entry: &str, standing: core::option::Option<&dageist_editor::allowed::OfferPlace>, questions: dageist_engine_contract::polars::interface::QuestionContext<'_>) -> core::result::Result<Self, dageist_editor::document::EditError>
-pub fn dageist_editor::document::Document::move_link(&self, link: &dageist_engine_contract::location::Place, to: usize) -> core::result::Result<Self, dageist_editor::document::EditError>
-pub fn dageist_editor::document::Document::remove_link(&self, link: &dageist_engine_contract::location::Place) -> core::result::Result<Self, dageist_editor::document::EditError>
-pub fn dageist_editor::document::Document::set_start(&self, expression: &dageist_engine_contract::location::Place, start: dageist_engine_contract::call::Start) -> core::result::Result<Self, dageist_editor::document::EditError>
-pub fn dageist_editor::document::Document::start_with(&self, expression: &dageist_engine_contract::location::Place, entry: &str) -> core::result::Result<Self, dageist_editor::document::EditError>
-pub fn dageist_editor::document::Document::swap_link(&self, link: &dageist_engine_contract::location::Place, entry: &str, standing: core::option::Option<&dageist_editor::allowed::OfferPlace>, questions: dageist_engine_contract::polars::interface::QuestionContext<'_>) -> core::result::Result<Self, dageist_editor::document::EditError>
-pub fn dageist_editor::document::Document::wrap_chain(&self, place: &dageist_engine_contract::location::Place, entry: &str) -> core::result::Result<Self, dageist_editor::document::EditError>
+pub fn dageist_editor::document::Document::insert_link(&self, expression: &dageist_engine_contract::location::Location, at: usize, entry: &str, insertion_point: core::option::Option<&dageist_editor::allowed::InsertionPoint>, questions: dageist_engine_contract::polars::interface::QuestionContext<'_>) -> core::result::Result<Self, dageist_editor::document::EditError>
+pub fn dageist_editor::document::Document::move_link(&self, link: &dageist_engine_contract::location::Location, to: usize) -> core::result::Result<Self, dageist_editor::document::EditError>
+pub fn dageist_editor::document::Document::remove_link(&self, link: &dageist_engine_contract::location::Location) -> core::result::Result<Self, dageist_editor::document::EditError>
+pub fn dageist_editor::document::Document::set_start(&self, expression: &dageist_engine_contract::location::Location, start: dageist_engine_contract::call::Start) -> core::result::Result<Self, dageist_editor::document::EditError>
+pub fn dageist_editor::document::Document::start_with(&self, expression: &dageist_engine_contract::location::Location, entry: &str) -> core::result::Result<Self, dageist_editor::document::EditError>
+pub fn dageist_editor::document::Document::swap_link(&self, link: &dageist_engine_contract::location::Location, entry: &str, insertion_point: core::option::Option<&dageist_editor::allowed::InsertionPoint>, questions: dageist_engine_contract::polars::interface::QuestionContext<'_>) -> core::result::Result<Self, dageist_editor::document::EditError>
+pub fn dageist_editor::document::Document::wrap_chain(&self, location: &dageist_engine_contract::location::Location, entry: &str) -> core::result::Result<Self, dageist_editor::document::EditError>
 impl dageist_editor::document::Document
 pub fn dageist_editor::document::Document::new(steps: alloc::vec::Vec<dageist_editor::document::Step>) -> core::result::Result<Self, dageist_editor::document::DocumentRefusal>
 pub fn dageist_editor::document::Document::steps(&self) -> &[dageist_editor::document::Step]
@@ -563,7 +563,7 @@ pub fn dageist_editor::document::Document::write_indented(&self) -> alloc::strin
 pub struct dageist_editor::document::DocumentRefusal(_)
 impl dageist_editor::document::DocumentRefusal
 pub fn dageist_editor::document::DocumentRefusal::cause(&self) -> &dageist_editor::document::Cause
-pub fn dageist_editor::document::DocumentRefusal::place(&self) -> &dageist_engine_contract::location::Place
+pub fn dageist_editor::document::DocumentRefusal::location(&self) -> &dageist_engine_contract::location::Location
 impl core::convert::From<dageist_editor::document::DocumentRefusal> for dageist_editor::document::ReadError
 pub fn dageist_editor::document::ReadError::from(refusal: dageist_editor::document::DocumentRefusal) -> Self
 impl core::error::Error for dageist_editor::document::DocumentRefusal
@@ -572,7 +572,7 @@ impl core::fmt::Display for dageist_editor::document::DocumentRefusal
 pub fn dageist_editor::document::DocumentRefusal::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct dageist_editor::document::EditError(_)
 impl dageist_editor::document::EditError
-pub fn dageist_editor::document::EditError::place(&self) -> &dageist_engine_contract::location::Place
+pub fn dageist_editor::document::EditError::location(&self) -> &dageist_engine_contract::location::Location
 pub fn dageist_editor::document::EditError::problem(&self) -> &dageist_editor::document::EditProblem
 impl core::error::Error for dageist_editor::document::EditError
 pub fn dageist_editor::document::EditError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
@@ -586,13 +586,9 @@ pub fn dageist_editor::document::Report::steps(&self) -> &[dageist_editor::docum
 pub fn dageist_editor::document::Report::with_output(&self, output: core::option::Option<dageist_engine_contract::handles::Frame>) -> Self
 impl core::fmt::Debug for dageist_editor::document::Report
 pub fn dageist_editor::document::Report::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub struct dageist_editor::document::Standing
-impl dageist_editor::document::Standing
-pub const fn dageist_editor::document::Standing::follows(&self) -> core::option::Option<dageist_editor::allowed::After>
-pub const fn dageist_editor::document::Standing::verdict(&self) -> core::option::Option<&dageist_editor::allowed::Verdict>
 pub struct dageist_editor::document::Step
 impl dageist_editor::document::Step
-pub fn dageist_editor::document::Step::at_default(&self, index: usize) -> alloc::vec::Vec<dageist_engine_contract::location::Place>
+pub fn dageist_editor::document::Step::at_default(&self, index: usize) -> alloc::vec::Vec<dageist_engine_contract::location::Location>
 impl dageist_editor::document::Step
 pub const fn dageist_editor::document::Step::call(&self) -> &dageist_engine_contract::call::Call
 pub fn dageist_editor::document::Step::calls(&self) -> impl core::iter::traits::iterator::Iterator<Item = &dageist_engine_contract::call::Call>
@@ -608,7 +604,7 @@ impl dageist_editor::document::Step
 pub fn dageist_editor::document::Step::walk(&self, index: usize, source: &dageist_engine_contract::types::Schema, inputs: &dyn dageist_engine_contract::inputs::InputFacts, questions: dageist_engine_contract::polars::interface::QuestionContext<'_>) -> core::result::Result<dageist_editor::document::Walk, dageist_engine_contract::error::EngineError>
 pub struct dageist_editor::document::StepReport
 impl dageist_editor::document::StepReport
-pub fn dageist_editor::document::StepReport::at_default(&self) -> &[dageist_engine_contract::location::Place]
+pub fn dageist_editor::document::StepReport::at_default(&self) -> &[dageist_engine_contract::location::Location]
 pub fn dageist_editor::document::StepReport::expressions(&self) -> &[dageist_engine_contract::observations::ExpressionDtypes]
 pub const fn dageist_editor::document::StepReport::id(&self) -> &dageist_engine_contract::location::StepId
 pub const fn dageist_editor::document::StepReport::laziness(&self) -> dageist_catalog::Laziness
@@ -635,19 +631,23 @@ impl dageist_editor::document::WalkRefusal
 pub const fn dageist_editor::document::WalkRefusal::argument_unknown(&self) -> bool
 pub const fn dageist_editor::document::WalkRefusal::at_end(&self) -> bool
 pub fn dageist_editor::document::WalkRefusal::column(&self) -> core::option::Option<&str>
-pub const fn dageist_editor::document::WalkRefusal::place(&self) -> &dageist_engine_contract::location::Place
+pub const fn dageist_editor::document::WalkRefusal::location(&self) -> &dageist_engine_contract::location::Location
 pub const fn dageist_editor::document::WalkRefusal::refusal(&self) -> &dageist_engine_contract::refusal::Refusal
+pub struct dageist_editor::document::WalkedCall
+impl dageist_editor::document::WalkedCall
+pub const fn dageist_editor::document::WalkedCall::follows(&self) -> core::option::Option<dageist_editor::allowed::After>
+pub const fn dageist_editor::document::WalkedCall::verdict(&self) -> core::option::Option<&dageist_editor::allowed::Verdict>
 pub struct dageist_editor::document::WalkedExpression
 impl dageist_editor::document::WalkedExpression
-pub fn dageist_editor::document::WalkedExpression::calls(&self) -> &[dageist_editor::document::Standing]
+pub fn dageist_editor::document::WalkedExpression::calls(&self) -> &[dageist_editor::document::WalkedCall]
 pub const fn dageist_editor::document::WalkedExpression::context(&self) -> core::option::Option<dageist_catalog::allowed::context::Context>
 pub const fn dageist_editor::document::WalkedExpression::count(&self) -> core::option::Option<dageist_catalog::allowed::count::Count>
 pub const fn dageist_editor::document::WalkedExpression::ending(&self) -> core::option::Option<&dageist_editor::allowed::Ending>
 pub fn dageist_editor::document::WalkedExpression::fields(&self) -> &[core::option::Option<dageist_editor::allowed::Fields>]
 pub const fn dageist_editor::document::WalkedExpression::gives_no_expression(&self) -> bool
+pub fn dageist_editor::document::WalkedExpression::insertion_points(&self) -> alloc::vec::Vec<core::option::Option<dageist_editor::allowed::InsertionPoint>>
+pub const fn dageist_editor::document::WalkedExpression::location(&self) -> &dageist_engine_contract::location::Location
 pub fn dageist_editor::document::WalkedExpression::names(&self) -> &[core::option::Option<alloc::vec::Vec<alloc::string::String>>]
-pub const fn dageist_editor::document::WalkedExpression::place(&self) -> &dageist_engine_contract::location::Place
-pub fn dageist_editor::document::WalkedExpression::places(&self) -> alloc::vec::Vec<core::option::Option<dageist_editor::allowed::OfferPlace>>
 pub fn dageist_editor::document::WalkedExpression::written_names(&self) -> core::option::Option<&[alloc::string::String]>
 pub const dageist_editor::document::MAX_NESTING: usize
 pub const dageist_editor::document::VERSION: u32

@@ -184,7 +184,7 @@ my-workspace/
   .dageist/           the application's own state, never committed
   data/               data files the sources read, never committed
   workspace.json      the version of the format
-  layout.json         the box of every node that has been placed
+  layout.json         the bounds of every node that has been given any
   nodes/
     0197a3c2-5e10-7d4b-9c1e-2b6f0a8d4e31/
       node.json       a source: its name and its file
@@ -2238,7 +2238,7 @@ What Polars refuses of them whatever the rows has three rules:
   indices or of none among them, whatever the rows; the walk gives the first two the dtype of the column the pivot takes
   its values from, as it gives `element()`.
 
-The grids [named_and_placed.rs](../crates/dageist-polars/fuzz/tests/grids/named_and_placed.rs) hold each function to the
+The grids [named_and_indexed.rs](../crates/dageist-polars/fuzz/tests/grids/named_and_indexed.rs) hold each function to the
 names and dtypes Polars resolves and to what it refuses, in each of its engines, on a table with rows, with none, with
 every column all null and, where a cell can be built on it, with no column: the index with the strings it is named by,
 `ones` and `zeros` with every dtype a document writes, the forms of the count, the integer literals without an explicit
@@ -3222,7 +3222,7 @@ result:
 | Which control a parameter gets, and which parameters of a method are options | `controlOf`, `oneControlOf`, `startsWithEngineWord`, `methodOptionParameters` in [model/controls.ts](../ui/packages/steps/src/model/controls.ts); the name of a field of a struct gets the control `field`, which offers the fields the walk reports for the location the method stands at (`fields` of each walked expression, one for each of its locations), each with its dtype, and none where the walk does not know them |
 | Which parameters a step's head draws, and so which are options | `HEAD`, which the head reads for the names of its parameters, in [model/catalogue.ts](../ui/packages/steps/src/model/catalogue.ts); `HeadName` is the type of those names, a step parameter is drawn by one, and `CONDITION_TESTS`, which a `when` reads for its predicates, is the name `HEAD` gives a filter's |
 | Which functions an expression begins with besides a column and a literal, and their order: every top-level function the catalogue gives and `when`, as the engine allows or refuses each at the location, `when` first and then by the catalogue's words; the view keeps no list of which | `startOffers`, `orderedStarts` in [model/offers.ts](../ui/packages/steps/src/model/offers.ts), which the list of first calls reads through `startFunctions` |
-| How a top-level function is laid out: which of its parameters are a list of values, one expression to a line, which are named parts that wait to be picked, which are options that follow its name or stand on a line of their own once given, and what opens when it is picked; a parameter the catalogue does not offer is never drawn | `startLayoutOf`, `placeOfPart`, `valuesOf`, `valueLabels`, `openingOf` in [model/starts.ts](../ui/packages/steps/src/model/starts.ts), drawn by [Starts.tsx](../ui/packages/steps/src/Starts.tsx) |
+| How a top-level function is laid out: which of its parameters are a list of values, one expression to a line, which are named parts that wait to be picked, which are options that follow its name or stand on a line of their own once given, and what opens when it is picked; a parameter the catalogue does not offer is never drawn | `startLayoutOf`, `parameterLayoutOf`, `valuesOf`, `valueLabels`, `openingOf` in [model/starts.ts](../ui/packages/steps/src/model/starts.ts), drawn by [Starts.tsx](../ui/packages/steps/src/Starts.tsx) |
 | What a step's report and its rows say, beside its row and at its end | `sayingOf`, `rowEndOf`, `rowsFailure` in [model/report.ts](../ui/packages/steps/src/model/report.ts) |
 
 What stays in the components is the arrangement: placement, folding to the room
@@ -3230,7 +3230,7 @@ on a line and the look of a word.
 
 Some of what the grid test asks is a statement that no component calls, and the
 documentation says so rather than pretend otherwise. It is kept with the test, in
-`ui/packages/steps/test-support/places.ts`, built from the functions above:
+`ui/packages/steps/test-support/insertionPoints.ts`, built from the functions above:
 
 - Which words stand at a location. The components compose their words by their
   structure, so the test states what that structure puts at each location: a
@@ -6065,7 +6065,7 @@ Paths in the first table start at `crates/dageist-editor/tests/document/`. `main
 | `defaults.rs`, `holes.rs`, `groupings.rs` | `dageist-editor` for authored defaults, read/write and position rules, holes and walk facts. The harness keeps `a_step_report_carries_the_default_locations_whether_or_not_the_step_ran`, the two report/no-rows hole checks, and the five grouping tests from `a_group_by_that_ends_in_one_finishing_call_is_a_step_that_gives_a_table` through `a_step_that_groups_runs_before_the_steps_after_it_and_gives_them_its_table`. |
 | `counted.rs`, `join_keys.rs`, `temporals_walked.rs`, `walk.rs` | `dageist-editor` for count/shape, names and paths, unknown and refused states, contexts and locations, using neutral schemas and bindings. The harness keeps `counted.rs`'s `is_in_given_a_taken_array_is_refused_by_a_window_and_given_an_array_is_not` oracle. In `walk.rs` it keeps the direct Polars controls for an integer literal without an explicit dtype as a predicate, condition dtype and connected list length, and the running-report tests `the_report_gives_each_expression_its_context_and_what_each_method_follows` and `an_expression_after_a_refused_one_is_walked_all_the_same`. The 30 join-key Polars plans already live in the harness's grid. |
 | `inputs.rs`, `omitted.rs`, `nulls.rs` | `dageist-editor` for input name/origin/shape, no inputs, omission refusal locations, and the nulls tests for unknown dtypes, counts, the exact replacement path and the cast location. The harness keeps `inputs.rs`'s table-schema error and rendered value/list descriptions, the valid executed report for the identical-branch condition in `nulls.rs`, and the actual Int32 cast result schema. `dageist-catalog` owns the declaration and ordering census in `omitted.rs`. Polars null one-offs already live in the grids. |
-| `lists.rs` | `dageist-catalog` for the 40-entry census. `dageist-editor` for walked classes and array widths. The harness keeps all direct Polars comparisons and no-panic sweeps, including the cases of two nested receiver or argument levels, the exact refusal location and wording in `a_refused_method_of_lists_is_reported_where_it_stands_with_the_words_of_the_walk`, and the checks that execution never reaches a refused call. |
+| `lists.rs` | `dageist-catalog` for the 40-entry census. `dageist-editor` for walked classes and array widths. The harness keeps all direct Polars comparisons and no-panic sweeps, including the cases of two nested receiver or argument levels, the exact refusal location and wording in `a_refused_method_of_lists_is_reported_at_its_location_with_the_words_of_the_walk`, and the checks that execution never reaches a refused call. |
 | `counts.rs`, `documents.rs`, `preview.rs` | `dageist-polars-fuzz`. Keep document runs, previews, counted rows, results, failures and skipped steps through the engine interface. Their expected values read the timing corpus in `dageist-test-support`, whose hand-computed dates, checked-in Parquet data and step document are shared with the adapter's, the editor's and the host's tests. |
 | `dates.rs`, `frames.rs`, `membership.rs`, `temporals.rs`, `order.rs`, `patterns.rs`, `pivot_groups.rs`, `statistics.rs`, `strings.rs` | `dageist-polars-fuzz` for report and row tests of the document with the real adapter. Keep the standalone walk checks from `dates.rs` for time zone compatibility, from `frames.rs` for the refused `drop_nans` column, from `order.rs` for shape and count location, and from `statistics.rs` for aggregate/running shapes in `dageist-editor`. Keep membership warning controls, actual string and pivot rows, and standalone native value controls in the harness. |
 | `not_run.rs`, `ranges.rs`, `refusals.rs`, `structs.rs`, `untyped.rs` | `dageist-polars-fuzz`. Keep paired walk, plan, row and refusal assertions together, including the raw Polars calls in the tests that have them. Preserve the empty/populated struct report fixtures, refusal positions and named rules, and the existing distinction between a known refusal, an unknown result and a skipped execution. The editor's own Polars-free `tests/document/ranges.rs` holds what the walk asks of the engine for a range or a repeat, with a fake that records each request. |

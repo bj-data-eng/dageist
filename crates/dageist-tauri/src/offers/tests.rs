@@ -17,7 +17,7 @@ use tauri::webview::InvokeRequest;
 use tauri::{WebviewWindow, WebviewWindowBuilder};
 
 use super::{
-    AfterRequest, ArgumentRequest, CandidateRequest, ChosenOptionRequest, PlaceRequest,
+    AfterRequest, ArgumentRequest, CandidateRequest, ChosenOptionRequest, InsertionPointRequest,
     PositionRequest, TypedRequest, ValueTypeRequest, fits_view, offers_view, options_view,
     read_view, step_starts_view, wraps_view,
 };
@@ -114,7 +114,7 @@ fn what_follows_a_datetime_is_what_polars_allows_of_it_with_the_reason_for_the_r
     )
     .expect("offers");
     assert_eq!(
-        answer["place"],
+        answer["insertionPoint"],
         json!({
             "context": { "outer": "select", "nested": null },
             "after": { "kind": "value", "dtype": "Datetime(us)", "shape": "many" }
@@ -193,7 +193,7 @@ fn a_function_is_offered_to_hold_an_expression_as_polars_takes_a_value_of_what_i
     };
     let datetimes = asked("Datetime(us)");
     assert_eq!(
-        datetimes["place"],
+        datetimes["insertionPoint"],
         json!({
             "context": { "outer": "select", "nested": null },
             "after": { "kind": "value", "dtype": "Datetime(us)", "shape": "many" }
@@ -352,7 +352,7 @@ fn a_method_that_is_added_starts_with_a_slot_for_each_parameter_it_must_be_given
 }
 
 #[test]
-fn what_may_begin_an_expression_depends_on_where_it_stands() {
+fn what_may_begin_an_expression_depends_on_its_context() {
     let at = |outer_name: &str| {
         invoke(
             "offers_at",
@@ -527,7 +527,7 @@ fn an_expression_is_found_by_a_position_of_a_step_first() {
     )
     .expect("offers");
     assert_eq!(
-        json_of(&inside)["place"]["context"],
+        json_of(&inside)["insertionPoint"]["context"],
         json!({ "outer": "select", "nested": "condition.value" })
     );
 }
@@ -667,7 +667,7 @@ fn an_argument_is_judged_by_what_the_method_takes() {
             "argument": {
                 "entry": "Expr.dt.offset_by",
                 "parameter": "by",
-                "place": {
+                "insertionPoint": {
                     "positions": [{ "kind": "outer", "name": "select" }],
                     "after": { "kind": "value", "dtype": "Datetime(us)", "shape": "many" }
                 }
@@ -728,7 +728,7 @@ fn a_request_that_names_no_slot_and_a_name_the_catalogue_lacks_are_refused() {
     )
     .expect_err("no slot");
     assert_eq!(none["kind"], "unknownName");
-    let place = json!({
+    let insertion_point = json!({
         "positions": [{ "kind": "outer", "name": "select" }],
         "after": { "kind": "value", "dtype": "Int64", "shape": "many" }
     });
@@ -737,7 +737,7 @@ fn a_request_that_names_no_slot_and_a_name_the_catalogue_lacks_are_refused() {
             "candidate_fits",
             json!({
                 "start": null,
-                "argument": { "entry": entry, "parameter": parameter, "place": place },
+                "argument": { "entry": entry, "parameter": parameter, "insertionPoint": insertion_point },
                 "candidates": []
             }),
         )
@@ -852,7 +852,7 @@ fn a_typed_string_is_judged_by_what_the_method_takes_where_a_slot_is_given() {
             "argument": {
                 "entry": "Expr.dt.offset_by",
                 "parameter": "by",
-                "place": {
+                "insertionPoint": {
                     "positions": [{ "kind": "outer", "name": "select" }],
                     "after": { "kind": "value", "dtype": "Datetime(us)", "shape": "many" }
                 }
@@ -944,7 +944,7 @@ fn a_typed_string_parses_as_the_slot_it_is_typed_into_takes_it() {
 
 #[test]
 fn a_typed_string_that_asks_about_a_name_the_catalogue_lacks_is_refused_with_its_kind() {
-    let place = json!({
+    let insertion_point = json!({
         "positions": [{ "kind": "outer", "name": "select" }],
         "after": { "kind": "value", "dtype": "Int64", "shape": "many" }
     });
@@ -955,7 +955,7 @@ fn a_typed_string_that_asks_about_a_name_the_catalogue_lacks_is_refused_with_its
                 "text": "1",
                 "typed": { "kind": "expression" },
                 "start": null,
-                "argument": { "entry": entry, "parameter": parameter, "place": place }
+                "argument": { "entry": entry, "parameter": parameter, "insertionPoint": insertion_point }
             }),
         )
         .expect_err("an unknown name");
@@ -1288,7 +1288,7 @@ fn grid() -> Value {
 }
 
 #[test]
-fn the_grid_holds_a_cell_for_every_context_and_value_and_a_bit_for_every_entry_that_may_stand() {
+fn the_grid_holds_a_cell_for_every_context_and_value_and_a_bit_for_every_entry_that_is_allowed() {
     let grid = grid();
     let contexts = grid["contexts"].as_array().expect("contexts").len();
     let afters = grid["afters"].as_array().expect("afters").len();
@@ -1455,7 +1455,7 @@ fn the_snapshots_are_what_the_commands_return() {
                     Some(&ArgumentRequest {
                         entry: "Expr.dt.offset_by".to_owned(),
                         parameter: "by".to_owned(),
-                        place: PlaceRequest {
+                        insertion_point: InsertionPointRequest {
                             positions: select.clone(),
                             after: value(Representative::Datetime, ValueShapeView::Many),
                         },
@@ -1487,7 +1487,7 @@ fn the_snapshots_are_what_the_commands_return() {
                     Some(&ArgumentRequest {
                         entry: "Expr.dt.offset_by".to_owned(),
                         parameter: "by".to_owned(),
-                        place: PlaceRequest {
+                        insertion_point: InsertionPointRequest {
                             positions: select.clone(),
                             after: value(Representative::Datetime, ValueShapeView::Many),
                         },
@@ -1507,7 +1507,7 @@ fn the_snapshots_are_what_the_commands_return() {
                     Some(&ArgumentRequest {
                         entry: "Expr.shift".to_owned(),
                         parameter: "n".to_owned(),
-                        place: PlaceRequest {
+                        insertion_point: InsertionPointRequest {
                             positions: select.clone(),
                             after: value(Representative::Int64, ValueShapeView::Many),
                         },
@@ -1537,7 +1537,7 @@ fn the_snapshots_are_what_the_commands_return() {
                     Some(&ArgumentRequest {
                         entry: "Expr.is_in".to_owned(),
                         parameter: "other".to_owned(),
-                        place: PlaceRequest {
+                        insertion_point: InsertionPointRequest {
                             positions: select.clone(),
                             after: value(Representative::Int64, ValueShapeView::Many),
                         },

@@ -2,7 +2,7 @@
 //! Polars reads as one value.
 
 use super::arguments::option_words;
-use super::by_place::is_a_value_of_named_columns;
+use super::by_index::is_a_value_of_named_columns;
 use super::integers::{integer_value, is_a_replacement};
 use super::literals::cast_literal;
 use super::nulls::is_an_untyped_null;
@@ -95,7 +95,7 @@ impl Walker<'_> {
         );
         let mut met = (Shape::One, Count::NotKnown);
         for at in 0..self.selected.len() {
-            let (place, shape, count) = self.selected[at].clone();
+            let (location, shape, count) = self.selected[at].clone();
             if shape == Shape::One {
                 continue;
             }
@@ -119,7 +119,7 @@ impl Walker<'_> {
                         refusal
                     };
                     self.refusal.get_or_insert(WalkRefusal {
-                        place,
+                        location,
                         refusal,
                         at_end: true,
                         argument_unknown: false,
@@ -678,7 +678,7 @@ fn counted_by(link: &Call, counting: Counting, held: Option<Count>) -> Count {
             };
             given.map_or_else(|| at_most(None), fixed)
         }
-        Counting::FromAPlace => {
+        Counting::FromAnOffset => {
             let offset = natural(integer_literal(link, "offset"));
             let length = natural(integer_literal(link, "length"));
             match (held, offset, length) {

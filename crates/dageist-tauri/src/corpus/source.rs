@@ -73,7 +73,7 @@ fn table(classes: &BTreeSet<Representative>, name: fn(Representative) -> String)
 /// The classes of the columns a document that selects columns by index is given, in the order the
 /// table holds them: four, so that `first`, `last` and the indices `nth` is given by default are in
 /// it.
-const PLACED: [Representative; 4] = [
+const BY_INDEX: [Representative; 4] = [
     Representative::Int64,
     Representative::Float64,
     Representative::String,
@@ -89,7 +89,7 @@ fn classes_named(document: &Document) -> (BTreeSet<Representative>, BTreeSet<Rep
             call.entry_id(),
             "polars.first" | "polars.last" | "polars.nth"
         ) {
-            names.extend(PLACED.into_iter().map(column_of));
+            names.extend(BY_INDEX.into_iter().map(column_of));
         }
         for given in call.arguments() {
             in_value(given.value(), names);

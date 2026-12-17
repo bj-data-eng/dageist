@@ -23,7 +23,7 @@ pub(super) enum Picked {
 }
 
 /// Whether `entry` selects columns by index: `first`, `last` and `nth`.
-pub(super) fn is_by_place(entry: &str) -> bool {
+pub(super) fn is_by_index(entry: &str) -> bool {
     matches!(entry, "polars.first" | "polars.last" | "polars.nth")
 }
 
@@ -46,13 +46,13 @@ fn names_given(start: &Call) -> Vec<String> {
     names
 }
 
-/// The column at `place` of a table of `width` columns, counted from the end where it is below
+/// The column at `index` of a table of `width` columns, counted from the end where it is below
 /// nothing, as Polars counts it: none where it is outside the table.
-fn at(place: i64, width: usize) -> Option<usize> {
-    if place >= 0 {
-        usize::try_from(place).ok().filter(|place| *place < width)
+fn at(index: i64, width: usize) -> Option<usize> {
+    if index >= 0 {
+        usize::try_from(index).ok().filter(|index| *index < width)
     } else {
-        width.checked_sub(usize::try_from(place.unsigned_abs()).ok()?)
+        width.checked_sub(usize::try_from(index.unsigned_abs()).ok()?)
     }
 }
 
@@ -61,7 +61,7 @@ fn at(place: i64, width: usize) -> Option<usize> {
 /// where Polars takes `first()` and `nth(0)`, `strict` set or not, as it takes `element()`, the
 /// values of a group, and refuses every other form of these functions.
 pub(super) fn picked(start: &Call, schema: Option<&Schema>, in_a_pivot: bool) -> Option<Picked> {
-    if in_a_pivot && is_by_place(start.entry_id()) {
+    if in_a_pivot && is_by_index(start.entry_id()) {
         let element = match start.entry_id() {
             "polars.first" => names_given(start).is_empty(),
             "polars.nth" => {
@@ -76,7 +76,7 @@ pub(super) fn picked(start: &Call, schema: Option<&Schema>, in_a_pivot: bool) ->
             Picked::ReadsAColumn
         });
     }
-    let places: Vec<i64> = match start.entry_id() {
+    let indices: Vec<i64> = match start.entry_id() {
         "polars.first" | "polars.last" => {
             let names = names_given(start);
             if !names.is_empty() {
@@ -104,7 +104,7 @@ pub(super) fn picked(start: &Call, schema: Option<&Schema>, in_a_pivot: bool) ->
             Some(Value::Many(items)) => items
                 .iter()
                 .filter_map(|item| match item {
-                    Value::Integer(place) => Some(*place),
+                    Value::Integer(index) => Some(*index),
                     _ => None,
                 })
                 .collect(),
@@ -116,13 +116,13 @@ pub(super) fn picked(start: &Call, schema: Option<&Schema>, in_a_pivot: bool) ->
     let Some(schema) = schema else {
         return Some(Picked::Unknown);
     };
-    let mut columns = Vec::with_capacity(places.len());
-    for place in places {
-        match at(place, schema.len()) {
+    let mut columns = Vec::with_capacity(indices.len());
+    for index in indices {
+        match at(index, schema.len()) {
             Some(found) => columns.push(schema.fields()[found].name().to_owned()),
             None if strict => {
                 return Some(Picked::Refused(format!(
-                    "cannot get the {place}-th column when schema has {} columns",
+                    "cannot get the {index}-th column when schema has {} columns",
                     schema.len()
                 )));
             }
@@ -160,12 +160,12 @@ mod tests {
         Call::from_parts(entry.to_owned(), given)
     }
 
-    fn places(places: &[i64]) -> Value {
-        Value::Many(places.iter().copied().map(Value::Integer).collect())
+    fn indices(indices: &[i64]) -> Value {
+        Value::Many(indices.iter().copied().map(Value::Integer).collect())
     }
 
-    fn nth(places_given: &[i64], strict: Option<bool>) -> Call {
-        let mut arguments = vec![("indices", places(places_given))];
+    fn nth(indices_given: &[i64], strict: Option<bool>) -> Call {
+        let mut arguments = vec![("indices", indices(indices_given))];
         if let Some(strict) = strict {
             arguments.push(("strict", Value::Boolean(Some(strict))));
         }
@@ -182,7 +182,7 @@ mod tests {
     #[test]
     fn an_index_counts_from_the_front_and_from_the_back() {
         let table = table();
-        for (place, name) in [
+        for (index, name) in [
             (0, "a"),
             (1, "b"),
             (2, "c"),
@@ -191,9 +191,9 @@ mod tests {
             (-3, "a"),
         ] {
             assert_eq!(
-                names(picked(&nth(&[place], None), Some(&table), false)),
+                names(picked(&nth(&[index], None), Some(&table), false)),
                 [name],
-                "{place}"
+                "{index}"
             );
         }
         assert_eq!(
@@ -205,21 +205,21 @@ mod tests {
     #[test]
     fn an_index_the_table_lacks_is_refused_where_strict_and_left_out_where_it_is_not() {
         let table = table();
-        for place in [3, -4, i64::MAX, i64::MIN] {
-            let refused = picked(&nth(&[0, place], None), Some(&table), false);
+        for index in [3, -4, i64::MAX, i64::MIN] {
+            let refused = picked(&nth(&[0, index], None), Some(&table), false);
             assert_eq!(
                 refused,
                 Some(Picked::Refused(format!(
-                    "cannot get the {place}-th column when schema has 3 columns"
+                    "cannot get the {index}-th column when schema has 3 columns"
                 ))),
-                "{place}"
+                "{index}"
             );
             assert_eq!(
-                picked(&nth(&[0, place], Some(true)), Some(&table), false),
+                picked(&nth(&[0, index], Some(true)), Some(&table), false),
                 refused
             );
             assert_eq!(
-                names(picked(&nth(&[place, 1], Some(false)), Some(&table), false)),
+                names(picked(&nth(&[index, 1], Some(false)), Some(&table), false)),
                 ["b"]
             );
         }

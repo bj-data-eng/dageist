@@ -5,7 +5,7 @@ use crate::support::{
     fixture_engine, integer_literal, many, schema, step,
 };
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
-use dageist_editor::allowed::{After, OfferPlace};
+use dageist_editor::allowed::{After, InsertionPoint};
 use dageist_editor::document::{Document, Walk};
 use dageist_engine_contract::{
     Dtype, Inputs, RefusalSource, Rule, Schema, Segment, TimeZonePolicy,
@@ -92,7 +92,7 @@ fn a_replacement_given_many_new_values_beside_one_old_value_is_reported_at_the_r
         RefusalSource::Rule(Rule::ReplacementValuesMatchInNumber)
     );
     assert_eq!(
-        refusal.place().path(),
+        refusal.location().path(),
         [item(0), vec![Segment::Link(0)]].concat()
     );
 }
@@ -182,7 +182,7 @@ fn is_close_of_a_date_and_a_numeric_literal_without_an_explicit_dtype_gives_an_u
         )]),
     );
     let outer = after_a_date.expressions().last().expect("the expression");
-    assert_eq!(outer.places()[2], None);
+    assert_eq!(outer.insertion_points()[2], None);
     let after_a_number = walk_of(
         "LazyFrame.select",
         select(vec![field_then(
@@ -195,8 +195,8 @@ fn is_close_of_a_date_and_a_numeric_literal_without_an_explicit_dtype_gives_an_u
             .expressions()
             .last()
             .expect("the expression")
-            .places()[1],
-        Some(OfferPlace::new(
+            .insertion_points()[1],
+        Some(InsertionPoint::new(
             Context::step(Outer::Select),
             After::Value {
                 dtype: Representative::Boolean,
@@ -219,11 +219,11 @@ fn a_cast_gives_the_dtype_it_is_told_and_the_walk_follows_it() {
             vec![cast, call("Expr.is_null", json!({}))],
         )]),
     );
-    let places = walked.expressions()[0].places();
+    let insertion_points = walked.expressions()[0].insertion_points();
     // After the cast the expression has the dtype it was told, and a test for a null follows it.
     assert_eq!(
-        places[1],
-        Some(OfferPlace::new(
+        insertion_points[1],
+        Some(InsertionPoint::new(
             Context::step(Outer::Select),
             After::Value {
                 dtype: Representative::Int32,
@@ -350,6 +350,6 @@ fn a_null_literal_of_another_dtype_given_to_a_fill_leaves_what_it_gives_not_know
         )]),
     );
     let outer = walked.expressions().last().expect("the expression");
-    assert_eq!(outer.places()[1], None);
+    assert_eq!(outer.insertion_points()[1], None);
     assert_eq!(walked.refusal(), None);
 }

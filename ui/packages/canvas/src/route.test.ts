@@ -117,7 +117,7 @@ function numbers(seed: number): () => number {
   };
 }
 
-describe('wires among boxes placed at random', () => {
+describe('wires among boxes positioned at random', () => {
   it('never pass through a box, wherever the boxes stand', () => {
     const next = numbers(7);
     const between = (low: number, high: number): number => Math.round(low + next() * (high - low));

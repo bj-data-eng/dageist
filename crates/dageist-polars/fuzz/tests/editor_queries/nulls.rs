@@ -7,7 +7,7 @@ use polars::prelude::{DataType, Expr, FillNullStrategy, JoinType, LazyFrame, col
 
 use dageist_catalog::allowed::{Context, Outer, Shape};
 use dageist_catalog::allowed::{Inner, Representative, dtype_name};
-use dageist_editor::allowed::{After, Chosen, OfferPlace, Verdict};
+use dageist_editor::allowed::{After, Chosen, InsertionPoint, Verdict};
 use dageist_engine_contract::RefusalSource;
 use dageist_engine_contract::Stage;
 use dageist_polars::polars_types::from_polars_dtype;
@@ -19,11 +19,11 @@ fn entry(id: &str) -> &'static dageist_catalog::Entry {
     dageist_catalog::entry(id).unwrap_or_else(|| panic!("no entry {id}"))
 }
 
-fn at(context: Context, dtype: Representative, shape: Shape) -> OfferPlace {
-    OfferPlace::new(context, After::Value { dtype, shape })
+fn at(context: Context, dtype: Representative, shape: Shape) -> InsertionPoint {
+    InsertionPoint::new(context, After::Value { dtype, shape })
 }
 
-fn select_after(dtype: Representative) -> OfferPlace {
+fn select_after(dtype: Representative) -> InsertionPoint {
     at(Context::step(Outer::Select), dtype, Shape::Many)
 }
 
@@ -258,14 +258,22 @@ fn the_tests_of_nan_and_infinity_take_numbers_and_null_and_refuse_the_rest() {
 
 #[test]
 fn a_count_of_nulls_is_one_value_of_the_index_type_and_has_nulls_is_one_boolean() {
-    let place = select_after(Representative::String);
-    let count = offer(entry("Expr.null_count"), &place, &Chosen::default());
+    let insertion_point = select_after(Representative::String);
+    let count = offer(
+        entry("Expr.null_count"),
+        &insertion_point,
+        &Chosen::default(),
+    );
     assert_eq!(result_of(&count).as_deref(), Some("UInt32"), "{count:?}");
     assert_eq!(
         count.allowance().map(|allowance| allowance.shape()),
         Some(Shape::One)
     );
-    let has = offer(entry("Expr.has_nulls"), &place, &Chosen::default());
+    let has = offer(
+        entry("Expr.has_nulls"),
+        &insertion_point,
+        &Chosen::default(),
+    );
     assert_eq!(result_of(&has).as_deref(), Some("Boolean"), "{has:?}");
     assert_eq!(
         has.allowance().map(|allowance| allowance.shape()),

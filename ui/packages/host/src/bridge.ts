@@ -25,7 +25,7 @@ import {
   decodeChosenFolder,
   decodeGraph,
   decodeGraphEditAnswer,
-  decodePlaced,
+  decodeLayoutRevision,
 } from './decode-graph';
 import { decodeBlock } from './decode-block';
 import { decodeRetried } from './decode-engine';
@@ -119,8 +119,8 @@ export function bridgeHost(): Host {
     engineMemory: async () => call('engine_memory', decodeMemory),
     editGraph: async (revision, edit) =>
       call('edit_graph', decodeGraphEditAnswer, { revision, edit }),
-    placeNode: async (revision, node, frame) =>
-      call('place_node', decodePlaced, { revision, node, frame }),
+    setNodeBounds: async (revision, node, bounds) =>
+      call('set_node_bounds', decodeLayoutRevision, { revision, node, bounds }),
     chooseFile: async (purpose) => call('choose_file', decodeChosenFile, { purpose }),
     chooseFolder: async () => call('choose_folder', decodeChosenFolder),
     openWorkspace: async (folder) => call('open_workspace', decodeGraph, { folder }),
@@ -130,10 +130,16 @@ export function bridgeHost(): Host {
       call('edit_document', decodeEditAnswer, { node, revision, edits }),
     rowsAfterStep: async (node, revision, step, limit) =>
       call('rows_after_step', decodeRows, { node, revision, step, limit }),
-    offersAt: async (place) =>
-      call('offers_at', decodeOffers, { positions: place.positions, after: place.after }),
-    wrapsAt: async (place) =>
-      call('wraps_at', decodeWraps, { positions: place.positions, after: place.after }),
+    offersAt: async (insertionPoint) =>
+      call('offers_at', decodeOffers, {
+        positions: insertionPoint.positions,
+        after: insertionPoint.after,
+      }),
+    wrapsAt: async (insertionPoint) =>
+      call('wraps_at', decodeWraps, {
+        positions: insertionPoint.positions,
+        after: insertionPoint.after,
+      }),
     candidateFits: async (request) =>
       call('candidate_fits', decodeFits, {
         start: request.start,

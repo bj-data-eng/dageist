@@ -16,7 +16,7 @@ pub enum Counting {
     AtMost(&'static str),
     /// The values from an offset, for a length: `slice`. Without a length, every value after the
     /// offset.
-    FromAPlace,
+    FromAnOffset,
     /// Every nth value from an offset: `gather_every`.
     EveryNth,
     /// The values the data decide: the different ones, the ones that occur most often, their
@@ -73,7 +73,7 @@ impl Counting {
             "Expr.top_k" | "Expr.bottom_k" | "Expr.top_k_by" | "Expr.bottom_k_by" => {
                 Self::AtMost("k")
             }
-            "Expr.slice" => Self::FromAPlace,
+            "Expr.slice" => Self::FromAnOffset,
             "Expr.gather_every" => Self::EveryNth,
             "Expr.unique" | "Expr.mode" | "Expr.arg_unique" | "Expr.unique_counts"
             | "Expr.value_counts" => Self::TheData,

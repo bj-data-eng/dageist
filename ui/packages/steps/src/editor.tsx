@@ -27,7 +27,7 @@ import type {
   EditRequest,
   FrameRequest,
   Host,
-  PlaceRequest,
+  InsertionPointRequest,
   StartRequest,
   ValueRequest,
 } from '@dageist/host';
@@ -37,7 +37,7 @@ import { NOT_LOADED, createSession } from './editSession';
 import type { FailureView } from './model/failure';
 import { failureOf, restartEngine } from './model/failure';
 import type { Path, StepAt } from './model/doc';
-import { placeOf } from './model/doc';
+import { locationOf } from './model/doc';
 
 /** The topic the windows tell each other that the document changed on. */
 const TOPIC = 'document';
@@ -204,9 +204,10 @@ export function useListEdits(): ListEdits {
     () => ({
       addStep: async (at, entry, frame) => act(drawn, [{ kind: 'addStep', at, entry, frame }]),
       swapStep: async (step, entry, frame) =>
-        act(drawn, [{ kind: 'swapStep', step: placeOf(step, []), entry, frame }]),
-      removeStep: async (step) => act(drawn, [{ kind: 'removeStep', step: placeOf(step, []) }]),
-      moveStep: async (step, to) => act(drawn, [{ kind: 'moveStep', step: placeOf(step, []), to }]),
+        act(drawn, [{ kind: 'swapStep', step: locationOf(step, []), entry, frame }]),
+      removeStep: async (step) => act(drawn, [{ kind: 'removeStep', step: locationOf(step, []) }]),
+      moveStep: async (step, to) =>
+        act(drawn, [{ kind: 'moveStep', step: locationOf(step, []), to }]),
     }),
     [act, drawn],
   );
@@ -269,9 +270,13 @@ export interface StepRequests {
     path: Path,
     at: number,
     entry: string,
-    standing: PlaceRequest | null,
+    insertionPoint: InsertionPointRequest | null,
   ) => EditRequest;
-  readonly swapLink: (path: Path, entry: string, standing: PlaceRequest | null) => EditRequest;
+  readonly swapLink: (
+    path: Path,
+    entry: string,
+    insertionPoint: InsertionPointRequest | null,
+  ) => EditRequest;
   readonly removeLink: (path: Path) => EditRequest;
   readonly moveLink: (path: Path, to: number) => EditRequest;
   /** Puts a call of `entry` on the group by into the step, as the `at`th after the call that groups. */
@@ -285,71 +290,79 @@ export interface StepRequests {
 /** Returns the requests of the edits inside the step `at`. */
 function requestsOf(at: StepAt): StepRequests {
   return {
-    setArgument: (path, value) => ({ kind: 'setArgument', place: placeOf(at, path), value }),
-    clearArgument: (path) => ({ kind: 'clearArgument', place: placeOf(at, path) }),
-    addOption: (path, parameter) => ({ kind: 'addOption', call: placeOf(at, path), parameter }),
+    setArgument: (path, value) => ({ kind: 'setArgument', location: locationOf(at, path), value }),
+    clearArgument: (path) => ({ kind: 'clearArgument', location: locationOf(at, path) }),
+    addOption: (path, parameter) => ({ kind: 'addOption', call: locationOf(at, path), parameter }),
     setForItem: (path, parameter, item, value) => ({
       kind: 'setForItem',
-      call: placeOf(at, path),
+      call: locationOf(at, path),
       parameter,
       item,
       value,
     }),
     insertItem: (path, index, item) => ({
       kind: 'insertItem',
-      list: placeOf(at, path),
+      list: locationOf(at, path),
       at: index,
       item,
     }),
-    removeItem: (path) => ({ kind: 'removeItem', item: placeOf(at, path) }),
-    moveItem: (path, to) => ({ kind: 'moveItem', item: placeOf(at, path), to }),
-    insertTest: (path, index) => ({ kind: 'insertTest', list: placeOf(at, path), at: index }),
+    removeItem: (path) => ({ kind: 'removeItem', item: locationOf(at, path) }),
+    moveItem: (path, to) => ({ kind: 'moveItem', item: locationOf(at, path), to }),
+    insertTest: (path, index) => ({ kind: 'insertTest', list: locationOf(at, path), at: index }),
     insertGroup: (path, index, entry) => ({
       kind: 'insertGroup',
-      list: placeOf(at, path),
+      list: locationOf(at, path),
       at: index,
       entry,
     }),
-    groupItems: (path, entry) => ({ kind: 'groupItems', list: placeOf(at, path), entry }),
-    ungroupItem: (path) => ({ kind: 'ungroupItem', item: placeOf(at, path) }),
-    swapGroup: (path, entry) => ({ kind: 'swapGroup', group: placeOf(at, path), entry }),
-    insertCase: (path, index) => ({ kind: 'insertCase', condition: placeOf(at, path), at: index }),
-    removeCase: (path, index) => ({ kind: 'removeCase', condition: placeOf(at, path), at: index }),
+    groupItems: (path, entry) => ({ kind: 'groupItems', list: locationOf(at, path), entry }),
+    ungroupItem: (path) => ({ kind: 'ungroupItem', item: locationOf(at, path) }),
+    swapGroup: (path, entry) => ({ kind: 'swapGroup', group: locationOf(at, path), entry }),
+    insertCase: (path, index) => ({
+      kind: 'insertCase',
+      condition: locationOf(at, path),
+      at: index,
+    }),
+    removeCase: (path, index) => ({
+      kind: 'removeCase',
+      condition: locationOf(at, path),
+      at: index,
+    }),
     insertEntry: (path, index, key, value) => ({
       kind: 'insertEntry',
-      pairs: placeOf(at, path),
+      pairs: locationOf(at, path),
       at: index,
       key,
       value,
     }),
-    removeEntry: (path) => ({ kind: 'removeEntry', entry: placeOf(at, path) }),
-    moveEntry: (path, to) => ({ kind: 'moveEntry', entry: placeOf(at, path), to }),
-    setStart: (path, start) => ({ kind: 'setStart', expression: placeOf(at, path), start }),
-    startWith: (path, entry) => ({ kind: 'startWith', expression: placeOf(at, path), entry }),
-    wrapChain: (path, entry) => ({ kind: 'wrapChain', place: placeOf(at, path), entry }),
-    insertLink: (path, index, entry, standing) => ({
+    removeEntry: (path) => ({ kind: 'removeEntry', entry: locationOf(at, path) }),
+    moveEntry: (path, to) => ({ kind: 'moveEntry', entry: locationOf(at, path), to }),
+    setStart: (path, start) => ({ kind: 'setStart', expression: locationOf(at, path), start }),
+    startWith: (path, entry) => ({ kind: 'startWith', expression: locationOf(at, path), entry }),
+    wrapChain: (path, entry) => ({ kind: 'wrapChain', location: locationOf(at, path), entry }),
+    insertLink: (path, index, entry, insertionPoint) => ({
       kind: 'insertLink',
-      expression: placeOf(at, path),
+      expression: locationOf(at, path),
       at: index,
       entry,
-      standing,
+      insertionPoint,
     }),
-    swapLink: (path, entry, standing) => ({
+    swapLink: (path, entry, insertionPoint) => ({
       kind: 'swapLink',
-      link: placeOf(at, path),
+      link: locationOf(at, path),
       entry,
-      standing,
+      insertionPoint,
     }),
-    removeLink: (path) => ({ kind: 'removeLink', link: placeOf(at, path) }),
-    moveLink: (path, to) => ({ kind: 'moveLink', link: placeOf(at, path), to }),
+    removeLink: (path) => ({ kind: 'removeLink', link: locationOf(at, path) }),
+    moveLink: (path, to) => ({ kind: 'moveLink', link: locationOf(at, path), to }),
     insertGroupCall: (index, entry) => ({
       kind: 'insertGroupCall',
-      step: placeOf(at, []),
+      step: locationOf(at, []),
       at: index,
       entry,
     }),
-    swapGroupCall: (path, entry) => ({ kind: 'swapGroupCall', call: placeOf(at, path), entry }),
-    removeGroupCall: (path) => ({ kind: 'removeGroupCall', call: placeOf(at, path) }),
+    swapGroupCall: (path, entry) => ({ kind: 'swapGroupCall', call: locationOf(at, path), entry }),
+    removeGroupCall: (path) => ({ kind: 'removeGroupCall', call: locationOf(at, path) }),
   };
 }
 
@@ -400,9 +413,10 @@ export function useStepEdits(): StepEdits {
       setStart: async (path, start) => act(drawn, [make.setStart(path, start)]),
       startWith: async (path, entry) => act(drawn, [make.startWith(path, entry)]),
       wrapChain: async (path, entry) => act(drawn, [make.wrapChain(path, entry)]),
-      insertLink: async (path, index, entry, standing) =>
-        act(drawn, [make.insertLink(path, index, entry, standing)]),
-      swapLink: async (path, entry, standing) => act(drawn, [make.swapLink(path, entry, standing)]),
+      insertLink: async (path, index, entry, insertionPoint) =>
+        act(drawn, [make.insertLink(path, index, entry, insertionPoint)]),
+      swapLink: async (path, entry, insertionPoint) =>
+        act(drawn, [make.swapLink(path, entry, insertionPoint)]),
       removeLink: async (path) => act(drawn, [make.removeLink(path)]),
       moveLink: async (path, to) => act(drawn, [make.moveLink(path, to)]),
       insertGroupCall: async (index, entry) => act(drawn, [make.insertGroupCall(index, entry)]),

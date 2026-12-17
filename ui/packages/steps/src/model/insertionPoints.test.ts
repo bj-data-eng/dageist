@@ -4,7 +4,13 @@ import type { ContextView, EntryView, ParameterView } from '@dageist/host';
 import { decodeCatalogue } from '@dageist/host';
 
 import catalogueFixture from '../../../host/fixtures/catalogue.json';
-import { actionsOfSlot, canPick, isDrawn, routeOf, wordsAt } from '../../test-support/places';
+import {
+  actionsOfSlot,
+  canPick,
+  isDrawn,
+  routeOf,
+  wordsAt,
+} from '../../test-support/insertionPoints';
 import { HOLE_START, bare, calls, chain, col, input } from '../../test-support/expressions';
 import { indexCatalogue } from './catalogue';
 import { controlOf } from './controls';
@@ -223,12 +229,12 @@ describe('whether an entry can be picked at a position', () => {
       ...catalogue,
       entries: new Map([...catalogue.entries].filter(([id]) => id !== 'LazyFrame.filter')),
     };
-    const place = {
+    const insertionPoint = {
       context: { outer: 'filter', nested: null },
       after: { kind: 'condition', state: 'then' },
     } as const;
-    expect(canPick(catalogue, entryOf('When.then'), place)).toBe(true);
-    expect(canPick(without, entryOf('When.then'), place)).toBe(false);
+    expect(canPick(catalogue, entryOf('When.then'), insertionPoint)).toBe(true);
+    expect(canPick(without, entryOf('When.then'), insertionPoint)).toBe(false);
   });
 });
 

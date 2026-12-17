@@ -8,7 +8,7 @@
 //! of argument has no value that stands for a missing one, so it is left out, and the
 //! report says it must be given.
 
-use crate::allowed::{self, OfferPlace};
+use crate::allowed::{self, InsertionPoint};
 use crate::catalog::{self, Setting, StepFrame, StepStart};
 use dageist_catalog::{Entry, Kind, KindName, Parameter, ParameterDefault, Shape};
 use dageist_engine_contract::BuildError;
@@ -269,7 +269,7 @@ fn argument_parameter(entry: &Entry) -> Option<&'static Parameter> {
         .filter(|parameter| matches!(parameter.kind(), Kind::Expression(_)))
 }
 
-/// The call of the method `entry` as a method added where `standing` says it
+/// The call of the method `entry` as a method added where `insertion_point` says it
 /// stands, or as the method `from` becomes when it is swapped for `entry`.
 ///
 /// The first parameter, when it takes an expression, is given: what `from`
@@ -281,7 +281,7 @@ fn argument_parameter(entry: &Entry) -> Option<&'static Parameter> {
 /// expression and is left out otherwise.
 pub(super) fn link_call(
     entry: &'static Entry,
-    standing: Option<&OfferPlace>,
+    insertion_point: Option<&InsertionPoint>,
     from: Option<&Call>,
     questions: QuestionContext<'_>,
 ) -> Result<Call, Fault> {
@@ -297,8 +297,8 @@ pub(super) fn link_call(
         if let Some(value) = carried {
             given.push((first.name(), value));
         } else {
-            let default = standing
-                .map(|place| allowed::default_argument(entry, place, questions))
+            let default = insertion_point
+                .map(|insertion_point| allowed::default_argument(entry, insertion_point, questions))
                 .transpose()
                 .map_err(|error| Fault::here(EditProblem::Engine(error)))?
                 .flatten();

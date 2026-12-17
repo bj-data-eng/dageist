@@ -5,38 +5,38 @@ use std::fmt;
 use dageist_catalog::KindName;
 use dageist_engine_contract::{EngineError, Refusal};
 
-use super::super::error::{Cause, DocumentRefusal, Place, Segment};
+use super::super::error::{Cause, DocumentRefusal, Location, Segment};
 use dageist_engine_contract::{StepId, Value};
 
-/// An edit that was refused, the `Place` it was made at and why. The document the
+/// An edit that was refused, the `Location` it was made at and why. The document the
 /// edit was made on is unchanged.
 #[derive(Debug)]
 pub struct EditError(Box<Failed>);
 
 #[derive(Debug)]
 struct Failed {
-    place: Place,
+    location: Location,
     problem: EditProblem,
 }
 
 impl EditError {
-    pub(super) fn new(place: Place, problem: EditProblem) -> Self {
-        Self(Box::new(Failed { place, problem }))
+    pub(super) fn new(location: Location, problem: EditProblem) -> Self {
+        Self(Box::new(Failed { location, problem }))
     }
 
-    /// The error for a part of a document the model refused, at the `Place` the
+    /// The error for a part of a document the model refused, at the `Location` the
     /// refusal gives.
     pub(super) fn of_refusal(refusal: DocumentRefusal) -> Self {
-        let (place, cause) = refusal.into_parts();
-        Self::new(place, EditProblem::Refused(cause))
+        let (location, cause) = refusal.into_parts();
+        Self::new(location, EditProblem::Refused(cause))
     }
 
-    /// Where the edit was refused: the `Place` it names, or the part of it where
+    /// Where the edit was refused: the `Location` it names, or the part of it where
     /// the way down into the document failed, or the argument the model
     /// refused.
     #[must_use]
-    pub fn place(&self) -> &Place {
-        &self.0.place
+    pub fn location(&self) -> &Location {
+        &self.0.location
     }
 
     /// Why it was refused.
@@ -48,7 +48,7 @@ impl EditError {
 
 impl fmt::Display for EditError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "{}: {}", self.0.place, self.0.problem)
+        write!(formatter, "{}: {}", self.0.location, self.0.problem)
     }
 }
 
@@ -61,36 +61,36 @@ impl std::error::Error for EditError {
 /// Why an edit was refused.
 #[derive(Debug)]
 pub enum EditProblem {
-    /// The `Place` names a step the document does not have: its number is beyond
-    /// the last step, or the `Place` is in no step.
+    /// The `Location` names a step the document does not have: its number is beyond
+    /// the last step, or the `Location` is in no step.
     NoStep {
         /// How many steps the document has.
         steps: usize,
     },
-    /// The `Place` names a step by an identifier the step at its number does not
-    /// have, so the `Place` is out of date: the document changed since it was
-    /// made. A `Place` is not out of date to the check where the step now at its
+    /// The `Location` names a step by an identifier the step at its number does not
+    /// have, so the `Location` is out of date: the document changed since it was
+    /// made. A `Location` is not out of date to the check where the step now at its
     /// number has the same identifier, or where it names no identifier; see
     /// [`Document`](super::super::Document) for what it does not guard against.
     StepChanged {
         /// The identifier of the step that is there now.
         found: StepId,
     },
-    /// No part is at the `Place`: a parameter that is not given, or an item,
+    /// No part is at the `Location`: a parameter that is not given, or an item,
     /// entry or method out of bounds.
     Nothing,
-    /// The last segment of the `Place` names a part that what is there does not
+    /// The last segment of the `Location` names a part that what is there does not
     /// have, such as an item of an argument that is not a list.
     DoesNotFit {
         /// What is there.
         found: Thing,
     },
-    /// The `Place` names another type of part than the edit works on, such as a
+    /// The `Location` names another type of part than the edit works on, such as a
     /// parameter where the edit needs a method.
-    WrongPlace {
+    WrongLocation {
         /// What the edit needs.
         needs: Wanted,
-        /// What the `Place` names.
+        /// What the `Location` names.
         found: Thing,
     },
     /// A parameter that does not hold a value for each item of another, where
@@ -147,7 +147,7 @@ pub enum EditProblem {
     /// The model refuses what the edit would make, as it refuses it when it
     /// reads it: arguments of the wrong type, an unknown parameter, methods out
     /// of order, a repeated step identifier, a step nested too deep. The
-    /// error's `Place` is where.
+    /// error's `Location` is where.
     Refused(Cause),
     /// The engine could not answer a question needed to make the edit.
     Engine(EngineError),
@@ -173,7 +173,7 @@ impl fmt::Display for EditProblem {
             Self::DoesNotFit { found } => {
                 write!(formatter, "{found} has no part at the location given")
             }
-            Self::WrongPlace { needs, found } => {
+            Self::WrongLocation { needs, found } => {
                 write!(
                     formatter,
                     "the edit needs {needs} at the location, not {found}"
@@ -327,10 +327,10 @@ impl ValueKind {
     }
 }
 
-/// What a `Place` names, for an error that says what was there.
+/// What a `Location` names, for an error that says what was there.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Thing {
-    /// A step: the `Place` has no way into it.
+    /// A step: the `Location` has no way into it.
     Step,
     /// A call: the step's own, or the first call or a method of an expression.
     Call,
@@ -366,7 +366,7 @@ impl Thing {
         }
     }
 
-    /// What `value` is, as a part a `Place` names.
+    /// What `value` is, as a part a `Location` names.
     pub(super) const fn of_value(value: &Value) -> Self {
         Self::Value(ValueKind::of(value))
     }
@@ -389,7 +389,7 @@ impl fmt::Display for Thing {
     }
 }
 
-/// What an edit needs the `Place` it is made at to name.
+/// What an edit needs the `Location` it is made at to name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Wanted {
     /// A call: the step's own, or the first call or a method of an expression.

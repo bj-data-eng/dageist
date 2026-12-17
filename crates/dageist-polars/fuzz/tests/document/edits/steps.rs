@@ -3,7 +3,7 @@
 use crate::support::{RequestContext, document, engine_context, fixture_engine};
 use dageist_editor::catalog::StepFrame;
 use dageist_editor::document::{Document, Outcome, field_expression};
-use dageist_engine_contract::{Inputs, Place, Segment, TimeZonePolicy, Value as Argument};
+use dageist_engine_contract::{Inputs, Location, Segment, TimeZonePolicy, Value as Argument};
 use polars::prelude::*;
 
 fn columns() -> Vec<String> {
@@ -19,8 +19,8 @@ fn frame<'a>(columns: &'a [String], tables: &'a [String]) -> StepFrame<'a> {
 }
 
 /// The location of the step `id`, which is the `index`th.
-pub fn step_at(index: usize, id: &str) -> Place {
-    Place::of_step(
+pub fn step_at(index: usize, id: &str) -> Location {
+    Location::of_step(
         index,
         Some(dageist_engine_contract::StepId::new(id).expect("an id")),
     )
@@ -31,9 +31,11 @@ pub fn parameter(name: &str) -> Segment {
 }
 
 /// The location of a way inside the step `id`, which is the `index`th.
-pub fn inside(index: usize, id: &str, way: Vec<Segment>) -> Place {
+pub fn inside(index: usize, id: &str, way: Vec<Segment>) -> Location {
     way.into_iter()
-        .fold(step_at(index, id), |place, segment| place.then(segment))
+        .fold(step_at(index, id), |location, segment| {
+            location.then(segment)
+        })
 }
 
 #[test]
@@ -89,12 +91,12 @@ fn a_step_that_is_added_is_incomplete_where_something_is_still_to_be_picked() {
             ))),
         )
         .expect("a report");
-    let Outcome::Incomplete { place } = report.steps()[0].outcome() else {
+    let Outcome::Incomplete { location } = report.steps()[0].outcome() else {
         panic!("incomplete, not {:?}", report.steps()[0].outcome());
     };
     // The column the equality begins with is the first thing still to be picked.
     assert_eq!(
-        place,
+        location,
         &inside(
             0,
             "filter",

@@ -115,8 +115,8 @@ export interface CanvasGraph {
   readonly boxes: readonly CanvasBox[];
   readonly wires: readonly CanvasWire[];
   readonly parameterDtypes: readonly string[];
-  /** Where each box the host has placed stands. */
-  readonly placed: ReadonlyMap<string, Place>;
+  /** The position of each box the host has set bounds for. */
+  readonly positioned: ReadonlyMap<string, CanvasPosition>;
 }
 
 /** Returns what a slot is called beside its pin. */
@@ -193,9 +193,9 @@ export function canvasGraph(view: GraphView): CanvasGraph {
       ];
     }),
   );
-  const placed = new Map<string, Place>();
+  const positioned = new Map<string, CanvasPosition>();
   for (const node of view.nodes) {
-    if (node.frame !== null) placed.set(node.id, { x: node.frame.x, y: node.frame.y });
+    if (node.bounds !== null) positioned.set(node.id, { x: node.bounds.x, y: node.bounds.y });
   }
   return {
     revision: view.revision,
@@ -203,7 +203,7 @@ export function canvasGraph(view: GraphView): CanvasGraph {
     boxes,
     wires,
     parameterDtypes: view.parameterDtypes,
-    placed,
+    positioned,
   };
 }
 
@@ -257,7 +257,7 @@ export function connectEdit(graph: CanvasGraph, dragged: Dragged): GraphEdit | n
 }
 
 /** Where a box's top-left corner sits on the canvas. */
-export interface Place {
+export interface CanvasPosition {
   readonly x: number;
   readonly y: number;
 }
@@ -268,15 +268,15 @@ const GAP = 32;
 const COLUMN = 400;
 
 /**
- * Returns where each box stands. A box the host has placed stands there. The
+ * Returns the position of each box. A box the host has set bounds for is at its position there. The
  * others are set out in columns by how many boxes lie before them along the
  * wires, each column one box under another, so a box stands to the right of
  * everything it reads. `height` gives each box's height.
  */
-export function placesOf(
+export function positionsOf(
   graph: CanvasGraph,
   height: (id: string) => number,
-): ReadonlyMap<string, Place> {
+): ReadonlyMap<string, CanvasPosition> {
   const depth = new Map<string, number>();
   // The boxes come after the boxes they read, so each depth is known when it is needed.
   for (const box of graph.boxes) {
@@ -285,20 +285,20 @@ export function placesOf(
       .map((wire) => (depth.get(wire.source) ?? 0) + 1);
     depth.set(box.id, Math.max(0, ...before));
   }
-  const places = new Map<string, Place>();
+  const positions = new Map<string, CanvasPosition>();
   const columnBottom = new Map<number, number>();
   for (const box of graph.boxes) {
-    const placed = graph.placed.get(box.id);
-    if (placed !== undefined) {
-      places.set(box.id, placed);
+    const positioned = graph.positioned.get(box.id);
+    if (positioned !== undefined) {
+      positions.set(box.id, positioned);
       continue;
     }
     const column = depth.get(box.id) ?? 0;
     const y = columnBottom.get(column) ?? 0;
-    places.set(box.id, { x: column * COLUMN, y });
+    positions.set(box.id, { x: column * COLUMN, y });
     columnBottom.set(column, y + height(box.id) + GAP);
   }
-  return places;
+  return positions;
 }
 
 /** The room a header, a summary and the buttons take, and each listed line, before a box is measured. */

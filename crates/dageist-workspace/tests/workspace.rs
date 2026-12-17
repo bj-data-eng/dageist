@@ -9,8 +9,8 @@ use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use dageist_graph::{
-    Edit, File, Format, Frame, Graph, InputKind, InputName, Kind, Layout, Name, NodeId, Parameter,
-    ParameterName, Place, Reference, Size, Slot,
+    CanvasPosition, Edit, File, Format, Graph, InputKind, InputName, Kind, Layout, Name,
+    NodeBounds, NodeId, Parameter, ParameterName, Reference, Size, Slot,
 };
 use dageist_workspace::{Author, Options, SaveError, Saved, Workspace, WorkspaceError};
 
@@ -192,8 +192,8 @@ fn sample(root: &Path) -> (Saved, Nodes) {
         .set(
             &graph,
             &source,
-            Frame {
-                place: Place { x: -40, y: 12 },
+            NodeBounds {
+                position: CanvasPosition { x: -40, y: 12 },
                 size: None,
             },
         )
@@ -202,8 +202,8 @@ fn sample(root: &Path) -> (Saved, Nodes) {
         .set(
             &graph,
             &timing,
-            Frame {
-                place: Place { x: 400, y: 0 },
+            NodeBounds {
+                position: CanvasPosition { x: 400, y: 0 },
                 size: Some(Size {
                     width: 320,
                     height: 400,
@@ -409,8 +409,8 @@ fn a_nodes_history_is_the_commits_that_changed_its_folder_latest_first() {
         .set(
             &moved.graph,
             &nodes.timing,
-            Frame {
-                place: Place { x: 0, y: 0 },
+            NodeBounds {
+                position: CanvasPosition { x: 0, y: 0 },
                 size: None,
             },
         )

@@ -97,14 +97,14 @@ export function startLayoutOf(entry: EntryView | null): StartLayout {
 }
 
 /** How a part that is added is drawn: after the function's name, or on a line of its own. */
-export type PartPlace = 'inline' | 'line';
+export type ParameterLayout = 'inline' | 'line';
 
 /**
  * Returns where the option `parameter` is drawn once it is given: an expression, and pairs, which
  * hold expressions, each stand on a line of their own, and any other value follows the function's
  * name as a method's options follow the method's.
  */
-export function placeOfPart(parameter: ParameterView): PartPlace {
+export function parameterLayoutOf(parameter: ParameterView): ParameterLayout {
   return parameter.kind.kind === 'expression' || parameter.kind.kind === 'pairs'
     ? 'line'
     : 'inline';
@@ -112,12 +112,12 @@ export function placeOfPart(parameter: ParameterView): PartPlace {
 
 /** Returns the options that follow the function's name when they are given, in the catalogue's order. */
 export function inlineOptions(layout: StartLayout): readonly ParameterView[] {
-  return layout.options.filter((parameter) => placeOfPart(parameter) === 'inline');
+  return layout.options.filter((parameter) => parameterLayoutOf(parameter) === 'inline');
 }
 
 /** Returns the options that stand on a line of their own when they are given, in the catalogue's order. */
 export function lineOptions(layout: StartLayout): readonly ParameterView[] {
-  return layout.options.filter((parameter) => placeOfPart(parameter) === 'line');
+  return layout.options.filter((parameter) => parameterLayoutOf(parameter) === 'line');
 }
 
 /**
@@ -166,14 +166,14 @@ export function valueLabels(
     (held) => held.rest.name === of || held.head?.name === of,
   );
   if (list === undefined) return [];
-  return valuesOf(list, call).flatMap(({ parameter, item }, place) => {
+  return valuesOf(list, call).flatMap(({ parameter, item }, index) => {
     const argument = givenOf(call, parameter.name);
     const held =
       item === null ? argument : argument?.kind === 'many' ? argument.items[item] : undefined;
     const expression = expressionOf(held);
     const shape = expression === null ? null : shapeOf(expression);
     if (shape === null || shape.kind === 'unset') return [];
-    return [shape.kind === 'column' ? shape.name : `value ${String(place + 1)}`];
+    return [shape.kind === 'column' ? shape.name : `value ${String(index + 1)}`];
   });
 }
 

@@ -1,6 +1,6 @@
 //! The fields of the structs and the widths of the arrays that an expression holds.
 
-use super::{FieldsAt, Operand, Standing, Walker};
+use super::{FieldsAt, Operand, WalkedCall, Walker};
 use crate::allowed::Fields;
 use dageist_catalog::allowed::{Opaque, Representative};
 use dageist_engine_contract::{Call, Dtype, Expression, Segment, Start, Value};
@@ -49,8 +49,8 @@ pub(super) fn struct_inputs(start: &Call) -> Vec<(Option<String>, &Expression)> 
 /// The width of the array the expression gives after a call that follows one of the width `before`:
 /// the same where the call gives an array, as sorting and reversing one does, and none where it
 /// gives anything else.
-pub(super) fn width_after(before: Option<usize>, standing: &Standing) -> Option<usize> {
-    let result = standing.verdict()?.allowance()?.result()?;
+pub(super) fn width_after(before: Option<usize>, walked_call: &WalkedCall) -> Option<usize> {
+    let result = walked_call.verdict()?.allowance()?.result()?;
     matches!(result.class(), Some(Representative::Array(_)))
         .then_some(before)
         .flatten()
@@ -70,10 +70,10 @@ impl Walker<'_> {
         FieldsAt(at)
     }
 
-    /// The fields of the struct the expression has after a call whose standing is `standing`, where
+    /// The fields of the struct the expression has after a call whose standing is `walked_call`, where
     /// the call gave a struct and the tables and the rules know its fields.
-    pub(super) fn fields_after(&mut self, standing: &Standing) -> Option<FieldsAt> {
-        let fields = standing.verdict()?.allowance()?.fields()?.clone();
+    pub(super) fn fields_after(&mut self, walked_call: &WalkedCall) -> Option<FieldsAt> {
+        let fields = walked_call.verdict()?.allowance()?.fields()?.clone();
         Some(self.hold(fields))
     }
 

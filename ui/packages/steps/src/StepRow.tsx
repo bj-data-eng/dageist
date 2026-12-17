@@ -87,7 +87,7 @@ import { findTable, tablesOf } from './model/inputs';
 import { chosenOptions } from './model/offers';
 import type { PreparedStep, ProblemPart, ProblemSaid } from './model/report';
 import { outputDtypeOf, rowEndOf, sayingOf } from './model/report';
-import { NO_POSITIONS, within } from './model/place';
+import { NO_POSITIONS, within } from './model/insertionPoint';
 import { headParameters, offeredSteps, optionRowsOf } from './model/steps';
 import { actionsOf } from './model/words';
 import { PreparedStepProvider, usePreparedStep } from './engine';

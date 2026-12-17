@@ -16,7 +16,7 @@ use crate::catalog::english;
 use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::{
     AllowedStep, ColumnChange, DocumentExecution, DocumentGate, DocumentMode, DocumentRuns,
-    EngineContext, EngineError, ExpressionDtypes, Frame, Inputs, NativeOutcome, Place, RunCause,
+    EngineContext, EngineError, ExpressionDtypes, Frame, Inputs, Location, NativeOutcome, RunCause,
     Schema, StepDecision, StepId, StepRefusal, StepRows, WalkTurn, WorkingRows,
 };
 
@@ -39,8 +39,8 @@ pub enum Outcome {
     /// The step holds a hole, where the editor has not picked something yet,
     /// so it was walked up to it and not built. A step after it is not run.
     Incomplete {
-        /// The `Place` of the expression that is a hole.
-        place: Place,
+        /// The `Location` of the expression that is a hole.
+        location: Location,
     },
     /// A step before it was refused, so it was not run.
     NotRun {
@@ -57,7 +57,7 @@ pub struct StepReport {
     laziness: Laziness,
     expressions: Vec<ExpressionDtypes>,
     walk: Walk,
-    at_default: Vec<Place>,
+    at_default: Vec<Location>,
     outcome: Outcome,
     rows: StepRows,
 }
@@ -100,11 +100,11 @@ impl StepReport {
         &self.walk
     }
 
-    /// The `Place` of each argument in the step that is what its parameter
+    /// The `Location` of each argument in the step that is what its parameter
     /// holds when it is not given: see [`Step::at_default`]. Whether the step
     /// was run does not change them.
     #[must_use]
-    pub fn at_default(&self) -> &[Place] {
+    pub fn at_default(&self) -> &[Location] {
         &self.at_default
     }
 
@@ -195,8 +195,8 @@ pub enum RowsError {
     /// This step, up to the one asked for, was refused.
     Refused(StepRefusal),
     /// This step, up to the one asked for, holds something still to be picked,
-    /// at this `Place`.
-    Incomplete(Place),
+    /// at this `Location`.
+    Incomplete(Location),
     /// The engine rejected collecting the rows.
     Collecting(EngineError),
     /// An editor question failed while building the plan of the requested rows.
@@ -208,10 +208,10 @@ impl fmt::Display for RowsError {
         match self {
             Self::NoSuchStep(id) => write!(formatter, "there is no step {:?}", id.as_str()),
             Self::Refused(refusal) => refusal.fmt(formatter),
-            Self::Incomplete(place) => {
+            Self::Incomplete(location) => {
                 write!(
                     formatter,
-                    "{place}: something in the step is still to be picked"
+                    "{location}: something in the step is still to be picked"
                 )
             }
             Self::Collecting(error) => error.fmt(formatter),
@@ -412,8 +412,8 @@ impl Document {
                     rows: None,
                     refusal: None,
                 }),
-                Some(Halt::Incomplete(place)),
-            ) => Err(RowsError::Incomplete(place)),
+                Some(Halt::Incomplete(location)),
+            ) => Err(RowsError::Incomplete(location)),
             _ => Err(RowsError::Engine(EngineError::invalid_execution(
                 "the engine returned an invalid preview result",
             ))),
@@ -488,7 +488,7 @@ impl<'doc> EditorGate<'doc> {
                 } else {
                     let outcome = match terminal.take() {
                         Some(Halt::Refused(refusal)) => Outcome::Refused(refusal),
-                        Some(Halt::Incomplete(place)) => Outcome::Incomplete { place },
+                        Some(Halt::Incomplete(location)) => Outcome::Incomplete { location },
                         None => {
                             return Err(EngineError::invalid_execution(
                                 "an admitted step has no native observation",
@@ -546,12 +546,14 @@ impl<'doc> DocumentGate<'doc> for EditorGate<'doc> {
         let walk = step.walk(turn.index, turn.schema, turn.input_facts, turn.questions)?;
         let unjudged = walk.not_known().is_some();
         self.terminal = if let Some(path) = step.first_hole() {
-            let base = Place::of_step(turn.index, Some(step.id().clone()));
-            Some(Halt::Incomplete(path.into_iter().fold(base, Place::then)))
+            let base = Location::of_step(turn.index, Some(step.id().clone()));
+            Some(Halt::Incomplete(
+                path.into_iter().fold(base, Location::then),
+            ))
         } else {
             walk.refusal().map(|found| {
                 Halt::Refused(StepRefusal::new(
-                    found.place().clone(),
+                    found.location().clone(),
                     RunCause::NotAllowed(found.refusal().clone()),
                 ))
             })
@@ -578,7 +580,7 @@ impl<'doc> DocumentGate<'doc> for EditorGate<'doc> {
 /// Why the editor stopped asking the backend to build steps.
 enum Halt {
     Refused(StepRefusal),
-    Incomplete(Place),
+    Incomplete(Location),
 }
 
 #[cfg(test)]

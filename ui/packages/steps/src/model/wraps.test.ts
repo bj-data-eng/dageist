@@ -1,22 +1,22 @@
 import { describe, expect, it } from 'vitest';
 
-import type { OfferPlaceView } from '@dageist/host';
+import type { InsertionPointView } from '@dageist/host';
 
 import { linkSegment, parameterSegment, START_SEGMENT } from './doc';
-import { holdsValue, wrapPlaceOf, wrapRequest } from './wraps';
+import { holdsValue, wrapPathOf, wrapRequest } from './wraps';
 
 /** Where a method would be added after a column of integers in a select. */
-const AFTER_NUMBERS: OfferPlaceView = {
+const AFTER_NUMBERS: InsertionPointView = {
   context: { outer: 'select', nested: null },
   after: { kind: 'value', dtype: 'Int64', shape: 'many' },
 };
 
-const AT_START: OfferPlaceView = {
+const AT_START: InsertionPointView = {
   context: { outer: 'select', nested: null },
   after: { kind: 'start' },
 };
 
-const IN_CONDITION: OfferPlaceView = {
+const IN_CONDITION: InsertionPointView = {
   context: { outer: 'select', nested: null },
   after: { kind: 'condition', state: 'then' },
 };
@@ -25,13 +25,13 @@ describe('where an expression is wrapped', () => {
   const chain = [parameterSegment('exprs'), { kind: 'item', index: 0 } as const];
 
   it('is what the expression begins with where the list of methods was opened before the first method', () => {
-    expect(wrapPlaceOf(chain, 0)).toEqual([...chain, START_SEGMENT]);
+    expect(wrapPathOf(chain, 0)).toEqual([...chain, START_SEGMENT]);
   });
 
   it('is the method before the index the list of methods was opened at', () => {
     // `quantity › mul unit_price`, with the list opened after `mul`, which is the first method.
-    expect(wrapPlaceOf(chain, 1)).toEqual([...chain, linkSegment(0)]);
-    expect(wrapPlaceOf(chain, 3)).toEqual([...chain, linkSegment(2)]);
+    expect(wrapPathOf(chain, 1)).toEqual([...chain, linkSegment(0)]);
+    expect(wrapPathOf(chain, 3)).toEqual([...chain, linkSegment(2)]);
   });
 });
 

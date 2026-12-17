@@ -210,7 +210,7 @@ fn ask_step(step: Value) -> Found {
     let expression = report.steps()[0]
         .expressions()
         .iter()
-        .find(|expression| expression.place().path() == item);
+        .find(|expression| expression.location().path() == item);
     let polars_dtype = expression.and_then(|expression| {
         match expression
             .links()
@@ -224,13 +224,13 @@ fn ask_step(step: Value) -> Found {
     let walked_name = walk
         .expressions()
         .iter()
-        .find(|expression| expression.place().path() == item)
+        .find(|expression| expression.location().path() == item)
         .and_then(|expression| expression.calls().last()?.verdict()?.allowance())
         .and_then(|allowance| allowance.result().map(ToString::to_string));
     let walked_names = walk
         .expressions()
         .iter()
-        .find(|expression| expression.place().path() == item)
+        .find(|expression| expression.location().path() == item)
         .and_then(|expression| expression.written_names().map(<[String]>::to_vec));
     Found {
         polars,
@@ -526,7 +526,7 @@ fn with_columns_items(items: Vec<Value>) -> Value {
 }
 
 #[test]
-fn an_unnest_stands_as_an_item_of_a_select_and_of_with_columns() {
+fn an_unnest_is_an_item_of_a_select_and_of_with_columns() {
     for (column, _) in FIELD_SETS {
         for held in [
             select_items(vec![chain(col_call(column), vec![unnest()])]),
@@ -627,7 +627,7 @@ fn an_unnest_of_one_field_is_one_column_where_one_value_is_needed() {
 }
 
 #[test]
-fn an_unnest_stands_as_a_sort_key() {
+fn an_unnest_is_a_sort_key() {
     let held = step(
         "s",
         "LazyFrame.sort",

@@ -9,7 +9,7 @@ use dageist_engine_contract::polars::{QueryError, QuestionContext, TemporalDtype
 use dageist_engine_contract::{
     AllowedStep, BuildError, Call, Change, ColumnChange, ColumnValues, Counted, DocumentExecution,
     DocumentGate, DocumentMode, Dtype, EngineError, Expression, ExpressionDtypes, InputBinding,
-    Inputs, NativeOutcome, NativeStep, OperationResult, Place, RequestContext, Resolution, Rule,
+    Inputs, Location, NativeOutcome, NativeStep, OperationResult, RequestContext, Resolution, Rule,
     RunCause, Segment, Start, StepDecision, StepId, StepRefusal, StepRows, Value, WalkTurn,
 };
 use polars::prelude::{
@@ -378,7 +378,7 @@ fn run_step_with_schema(
     mode: RunMode<'_>,
     read_schema: impl FnOnce(&mut LazyFrame) -> Result<SchemaRef, PolarsError>,
 ) -> Result<StepRun, EngineError> {
-    let base = Place::of_step(step.index, Some(step.id.clone()));
+    let base = Location::of_step(step.index, Some(step.id.clone()));
     let trace = mode.is_traced();
     let mut builder = Builder {
         engine,
@@ -404,9 +404,9 @@ fn run_step_with_schema(
             let cause = cause.ok_or_else(|| {
                 EngineError::invalid_execution("an admitted step contains a hole")
             })?;
-            let place = path.into_iter().fold(base, Place::then);
+            let location = path.into_iter().fold(base, Location::then);
             return Ok(StepRun {
-                result: Err(StepRefusal::new(place, *cause)),
+                result: Err(StepRefusal::new(location, *cause)),
                 expressions: builder.traces,
                 written: Vec::new(),
             });
@@ -484,7 +484,7 @@ struct Builder<'a> {
     elements: Vec<DataType>,
     /// The dtypes of the expressions the call built last was given, by the names of its parameters.
     given: Vec<(String, Dtype)>,
-    base: Place,
+    base: Location,
     path: Vec<Segment>,
     /// The named positions, of a step and of the expressions inside it, that
     /// hold the expression being built, outermost first.
@@ -583,7 +583,7 @@ impl Builder<'_> {
     /// more methods follow. Where no named position holds the expression,
     /// there is nothing to ask. Polars decides the rest when the step is
     /// built.
-    fn stands_here(&self, entry: &Entry) -> Result<(), Stop> {
+    fn allowed_in_context(&self, entry: &Entry) -> Result<(), Stop> {
         let Some(context) = Context::from_positions(&self.positions) else {
             return Ok(());
         };
@@ -595,7 +595,7 @@ impl Builder<'_> {
 
     /// A call of an entry that cannot stand where the document put it, in place of the call
     /// `expected` names. A document cannot hold one, so this is not reached.
-    fn misplaced<T>(&self, expected: &'static str, entry: &Entry) -> Result<T, Stop> {
+    fn out_of_order<T>(&self, expected: &'static str, entry: &Entry) -> Result<T, Stop> {
         self.built(Err(BuildError::OutOfOrder {
             expected: expected.into(),
             found: format!("`{}`", entry.id().as_str()).into(),
@@ -656,15 +656,15 @@ impl Builder<'_> {
                             }
                             return self.built(build(group, &arguments));
                         }
-                        _ => return self.misplaced(GROUPED_METHOD, link_entry),
+                        _ => return self.out_of_order(GROUPED_METHOD, link_entry),
                     }
                     self.path.pop();
                 }
                 // A step that groups is finished by its last call, which it cannot be made
                 // without.
-                self.misplaced(GROUPED_END, entry)
+                self.out_of_order(GROUPED_END, entry)
             }
-            _ => self.misplaced(FRAME_METHOD, entry),
+            _ => self.out_of_order(FRAME_METHOD, entry),
         }
     }
 
@@ -953,11 +953,11 @@ impl Builder<'_> {
     /// Builds `expression` method by method, and, when the dtypes are wanted,
     /// works out the dtype of each prefix of it.
     fn expression(&mut self, expression: &Expression) -> Result<Expr, Stop> {
-        let place = self
+        let location = self
             .path
             .iter()
             .cloned()
-            .fold(self.base.clone(), Place::then);
+            .fold(self.base.clone(), Location::then);
         let from_element = matches!(
             expression.start(),
             Start::Call(call) if dageist_catalog::entry(call.entry_id())
@@ -980,12 +980,12 @@ impl Builder<'_> {
             }
             Start::Call(call) => {
                 let (entry, build) = self.operation(call)?;
-                self.stands_here(entry)?;
+                self.allowed_in_context(entry)?;
                 let arguments = self.arguments(call, entry)?;
                 match build {
                     Build::Function(build) => Built::Expr(self.built(build(&arguments))?),
                     Build::Condition(build) => Built::Condition(self.built(build(&arguments))?),
-                    _ => return self.misplaced(EXPRESSION_START, entry),
+                    _ => return self.out_of_order(EXPRESSION_START, entry),
                 }
             }
         };
@@ -1110,14 +1110,14 @@ impl Builder<'_> {
                 (Build::ConditionEnd(build), Built::Condition(condition)) => {
                     Built::Expr(self.built(build(condition, &arguments))?)
                 }
-                _ => return self.misplaced(EXPRESSION_METHOD, link_entry),
+                _ => return self.out_of_order(EXPRESSION_METHOD, link_entry),
             };
             self.path.pop();
             links.push(self.traced(&state, from_element));
         }
         if let (Some(start), true) = (start, self.probe.is_some()) {
             self.traces.push(ExpressionDtypes::new(
-                place,
+                location,
                 start.observed(),
                 links
                     .into_iter()
@@ -1322,7 +1322,7 @@ impl Builder<'_> {
                 });
             if let Some((segment, reason)) = refused {
                 return StepRefusal::new(
-                    trace.place().clone().then(segment),
+                    trace.location().clone().then(segment),
                     RunCause::Planning(reason),
                 );
             }
@@ -1658,7 +1658,7 @@ mod tests {
                 panic!("Polars refuses the authored pattern or duration");
             };
             assert_eq!(
-                refusal.place().path(),
+                refusal.location().path(),
                 [
                     Segment::Parameter("exprs".to_owned()),
                     Segment::Item(0),

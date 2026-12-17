@@ -16,8 +16,8 @@
 use dageist_catalog::allowed::Context;
 use dageist_catalog::{Applies, Counting};
 use dageist_fuzz::grid::{Choices, Judged, Known, Pattern};
+use dageist_polars_fuzz::contexts::contexts;
 use dageist_polars_fuzz::doc::{call, chain, column_then, integer_literal};
-use dageist_polars_fuzz::places::places;
 use polars::prelude::{DataType, NamedFrom, Series, col, lit, repeat};
 use serde_json::json;
 
@@ -40,7 +40,7 @@ enum Count {
 #[derive(Default)]
 struct Point {
     entry: Option<&'static str>,
-    place: Option<Context>,
+    context: Option<Context>,
     count: Option<Count>,
     rows: Option<usize>,
 }
@@ -148,7 +148,7 @@ fn made(entry: &'static str, count: Count) -> Made {
 }
 
 fn cell(point: &Point) -> Result<Cell, String> {
-    let context = point.place.expect("a place");
+    let context = point.context.expect("a context");
     let count = point.count.expect("a count");
     let rows = point.rows.expect("a table");
     let (table, other) = tables(&[], &counts_held(), rows);
@@ -157,7 +157,7 @@ fn cell(point: &Point) -> Result<Cell, String> {
 }
 
 fn judged(point: &Point) -> Judged<Verdict> {
-    let context = point.place.expect("a place");
+    let context = point.context.expect("a context");
     let cell = match cell(point) {
         Ok(cell) => cell,
         Err(reason) => return Judged::new(Verdict(Kind::Unbuildable, reason)),
@@ -243,7 +243,9 @@ fn known() -> Vec<Known<Kind>> {
         .saying("range-is-valid"),
         Known::new(
             Kind::Stricter,
-            Pattern::new().is("place", "having").is("table", "no rows"),
+            Pattern::new()
+                .is("context", "having")
+                .is("table", "no rows"),
             "a table of zero rows has no group to evaluate a having's predicate for, so that \
              Polars accepts a predicate that gives a list for each group, and the walk refuses it \
              by the rule having-gives-one-value: stricter by design, where Polars skips a part",
@@ -260,8 +262,8 @@ fn a_repeat_by_a_count_the_rows_decide_is_held_to_polars_in_every_context() {
         std::panic::set_hook(Box::new(|_| {}));
         let verdicts = super::panic_support::grid_in_a_process_of_its_own::<Point>("repeat-count")
             .axis(entries(), |point, entry| point.entry = Some(*entry))
-            .axis(places("place"), |point, context| {
-                point.place = Some(*context)
+            .axis(contexts("context"), |point, context| {
+                point.context = Some(*context)
             })
             .axis(counts(), |point, count| point.count = Some(*count))
             .axis(rows(), |point, rows| point.rows = Some(*rows))

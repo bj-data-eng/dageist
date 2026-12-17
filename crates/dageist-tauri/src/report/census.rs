@@ -35,14 +35,15 @@ use dageist_engine_contract::EngineError;
 use dageist_engine_contract::RequestContext;
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{
-    Change, DocumentDtype, Place, Rule, Stage, Start, TimeZonePolicy, Value as Held,
+    Change, DocumentDtype, Location, Rule, Stage, Start, TimeZonePolicy, Value as Held,
 };
 use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::{
-    CauseView, CountView, OutcomeView, PlaceView, RefusalSourceView, RefusalView, ResolutionView,
-    StageView, ValuesView, change_view, condition_state_view, place_view, shape_view, stage_view,
+    CauseView, CountView, LocationView, OutcomeView, RefusalSourceView, RefusalView,
+    ResolutionView, StageView, ValuesView, change_view, condition_state_view, location_view,
+    shape_view, stage_view,
 };
 use crate::catalogue::{DefaultView, setting_view};
 use crate::document::{
@@ -149,19 +150,19 @@ fn counts() -> Vec<CountView> {
 
 // What running a step came to.
 
-fn here() -> PlaceView {
-    place_view(&Place::of_step(0, None))
+fn here() -> LocationView {
+    location_view(&Location::of_step(0, None))
 }
 
 fn outcomes() -> Vec<OutcomeView> {
     every_variant!(OutcomeView;
         Valid => [OutcomeView::Valid { columns: Vec::new(), changes: Vec::new() }],
         Refused => [OutcomeView::Refused {
-            place: here(),
+            location: here(),
             cause: CauseView::Polars { reason: String::new() },
             case: None,
         }],
-        Incomplete => [OutcomeView::Incomplete { place: here() }],
+        Incomplete => [OutcomeView::Incomplete { location: here() }],
         NotRun => [OutcomeView::NotRun { blocked_by: String::new() }],
     )
 }
@@ -246,13 +247,13 @@ fn states() -> Vec<Value> {
     for outcome in outcomes() {
         // A refusal has one state for each cause: its words are the cause's.
         let held: Vec<(Option<String>, OutcomeView)> = match outcome {
-            OutcomeView::Refused { place, case, .. } => causes()
+            OutcomeView::Refused { location, case, .. } => causes()
                 .into_iter()
                 .map(|cause| {
                     (
                         Some(word(&cause, "kind")),
                         OutcomeView::Refused {
-                            place: place.clone(),
+                            location: location.clone(),
                             cause,
                             case: case.clone(),
                         },
@@ -800,7 +801,7 @@ fn problems() -> Vec<ProblemView> {
         StepChanged => [ProblemView::StepChanged { found: String::new() }],
         Nothing => [ProblemView::Nothing],
         DoesNotFit => [ProblemView::DoesNotFit { found: ThingView::Step }],
-        WrongPlace => [ProblemView::WrongPlace { needs: WantedView::Call, found: ThingView::Step }],
+        WrongLocation => [ProblemView::WrongLocation { needs: WantedView::Call, found: ThingView::Step }],
         NotPerItem => [ProblemView::NotPerItem],
         NoDefault => [ProblemView::NoDefault],
         OutOfRange => [ProblemView::OutOfRange { index: 0, len: 0 }],

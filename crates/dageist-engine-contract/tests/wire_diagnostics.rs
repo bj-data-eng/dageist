@@ -148,9 +148,9 @@ fn a_panic_of_polars_keeps_its_message_and_location_and_is_one_a_worker_may_send
     assert_eq!(WireEngineError::from_model(&restored.duplicate()), wire);
 
     // A panic whose location is not known says so by the absence of one, and is kept long as is.
-    let placeless = EngineError::panicked(PolarsPanic::new("overflow", None));
-    assert_eq!(placeless.to_string(), "Polars panicked: overflow");
-    let wire = WireEngineError::from_model(&placeless);
+    let unlocated = EngineError::panicked(PolarsPanic::new("overflow", None));
+    assert_eq!(unlocated.to_string(), "Polars panicked: overflow");
+    let wire = WireEngineError::from_model(&unlocated);
     assert_eq!(
         serde_json::to_string(&wire).unwrap(),
         r#"{"context":"","cause":{"kind":"panicked","message":"overflow","location":null}}"#

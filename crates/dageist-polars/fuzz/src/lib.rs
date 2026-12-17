@@ -16,7 +16,7 @@
 //! - [`world`] is the one table every grid runs on, a column of every class and dtype.
 //! - [`literals`] are the literals a document writes, at the edges of every class.
 //! - [`doc`] writes the JSON of a step document.
-//! - [`places`] are every context an expression stands in, and the case of a step that holds one
+//! - [`contexts`] are every context an expression stands in, and the case of a step that holds one
 //!   there.
 //! - [`sample`] reads the size of a sample with replacement before Polars is asked of a case that
 //!   holds one, which draws all its values at once.
@@ -40,6 +40,7 @@ use std::sync::OnceLock;
 
 pub mod ask;
 pub mod axes;
+pub mod contexts;
 pub mod doc;
 pub mod extension;
 pub mod judge;
@@ -47,7 +48,6 @@ pub mod lists;
 pub mod literals;
 pub mod panics;
 pub mod parity;
-pub mod places;
 pub mod sample;
 pub mod timezones;
 pub mod world;

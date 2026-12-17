@@ -60,7 +60,7 @@
       },
       "expressions": [
         {
-          "place": {
+          "location": {
             "stepIndex": 0,
             "stepId": "sort",
             "path": [
@@ -81,7 +81,7 @@
           "links": []
         },
         {
-          "place": {
+          "location": {
             "stepIndex": 0,
             "stepId": "sort",
             "path": [
@@ -105,7 +105,7 @@
       "walk": {
         "expressions": [
           {
-            "place": {
+            "location": {
               "stepIndex": 0,
               "stepId": "sort",
               "path": [
@@ -138,7 +138,7 @@
                 }
               }
             ],
-            "places": [
+            "insertionPoints": [
               {
                 "context": {
                   "outer": "sort",
@@ -157,7 +157,7 @@
             }
           },
           {
-            "place": {
+            "location": {
               "stepIndex": 0,
               "stepId": "sort",
               "path": [
@@ -190,7 +190,7 @@
                 }
               }
             ],
-            "places": [
+            "insertionPoints": [
               {
                 "context": {
                   "outer": "sort",
@@ -269,7 +269,7 @@
       },
       "expressions": [
         {
-          "place": {
+          "location": {
             "stepIndex": 1,
             "stepId": "step_index",
             "path": [
@@ -302,7 +302,7 @@
           "links": []
         },
         {
-          "place": {
+          "location": {
             "stepIndex": 1,
             "stepId": "step_index",
             "path": [
@@ -335,7 +335,7 @@
       "walk": {
         "expressions": [
           {
-            "place": {
+            "location": {
               "stepIndex": 1,
               "stepId": "step_index",
               "path": [
@@ -380,7 +380,7 @@
                 }
               }
             ],
-            "places": [
+            "insertionPoints": [
               {
                 "context": {
                   "outer": "select",
@@ -399,7 +399,7 @@
             }
           },
           {
-            "place": {
+            "location": {
               "stepIndex": 1,
               "stepId": "step_index",
               "path": [
@@ -462,7 +462,7 @@
                 }
               }
             ],
-            "places": [
+            "insertionPoints": [
               {
                 "context": {
                   "outer": "select",
@@ -567,7 +567,7 @@
       },
       "expressions": [
         {
-          "place": {
+          "location": {
             "stepIndex": 2,
             "stepId": "resolved_at",
             "path": [
@@ -596,7 +596,7 @@
           "links": []
         },
         {
-          "place": {
+          "location": {
             "stepIndex": 2,
             "stepId": "resolved_at",
             "path": [
@@ -629,7 +629,7 @@
           "links": []
         },
         {
-          "place": {
+          "location": {
             "stepIndex": 2,
             "stepId": "resolved_at",
             "path": [
@@ -662,7 +662,7 @@
       "walk": {
         "expressions": [
           {
-            "place": {
+            "location": {
               "stepIndex": 2,
               "stepId": "resolved_at",
               "path": [
@@ -703,7 +703,7 @@
                 }
               }
             ],
-            "places": [
+            "insertionPoints": [
               {
                 "context": {
                   "outer": "select",
@@ -720,7 +720,7 @@
             "ending": null
           },
           {
-            "place": {
+            "location": {
               "stepIndex": 2,
               "stepId": "resolved_at",
               "path": [
@@ -765,7 +765,7 @@
                 }
               }
             ],
-            "places": [
+            "insertionPoints": [
               {
                 "context": {
                   "outer": "select",
@@ -784,7 +784,7 @@
             }
           },
           {
-            "place": {
+            "location": {
               "stepIndex": 2,
               "stepId": "resolved_at",
               "path": [
@@ -847,7 +847,7 @@
                 }
               }
             ],
-            "places": [
+            "insertionPoints": [
               {
                 "context": {
                   "outer": "select",
@@ -984,7 +984,7 @@
       },
       "expressions": [
         {
-          "place": {
+          "location": {
             "stepIndex": 3,
             "stepId": "received_at",
             "path": [
@@ -1008,7 +1008,7 @@
       "walk": {
         "expressions": [
           {
-            "place": {
+            "location": {
               "stepIndex": 3,
               "stepId": "received_at",
               "path": [
@@ -1041,7 +1041,7 @@
                 }
               }
             ],
-            "places": [
+            "insertionPoints": [
               {
                 "context": {
                   "outer": "select",
@@ -1132,7 +1132,7 @@
       },
       "expressions": [
         {
-          "place": {
+          "location": {
             "stepIndex": 4,
             "stepId": "resolved_day",
             "path": [
@@ -1161,7 +1161,7 @@
       "walk": {
         "expressions": [
           {
-            "place": {
+            "location": {
               "stepIndex": 4,
               "stepId": "resolved_day",
               "path": [
@@ -1209,7 +1209,7 @@
                 }
               }
             ],
-            "places": [
+            "insertionPoints": [
               {
                 "context": {
                   "outer": "select",
@@ -1315,7 +1315,7 @@
       },
       "expressions": [
         {
-          "place": {
+          "location": {
             "stepIndex": 5,
             "stepId": "days_open",
             "path": [
@@ -1344,7 +1344,7 @@
           "links": []
         },
         {
-          "place": {
+          "location": {
             "stepIndex": 5,
             "stepId": "days_open",
             "path": [
@@ -1377,7 +1377,7 @@
       "walk": {
         "expressions": [
           {
-            "place": {
+            "location": {
               "stepIndex": 5,
               "stepId": "days_open",
               "path": [
@@ -1418,7 +1418,7 @@
                 }
               }
             ],
-            "places": [
+            "insertionPoints": [
               {
                 "context": {
                   "outer": "select",
@@ -1435,7 +1435,7 @@
             "ending": null
           },
           {
-            "place": {
+            "location": {
               "stepIndex": 5,
               "stepId": "days_open",
               "path": [
@@ -1498,7 +1498,7 @@
                 }
               }
             ],
-            "places": [
+            "insertionPoints": [
               {
                 "context": {
                   "outer": "select",
@@ -1619,7 +1619,7 @@
       },
       "expressions": [
         {
-          "place": {
+          "location": {
             "stepIndex": 6,
             "stepId": "a_days",
             "path": [
@@ -1659,7 +1659,7 @@
           "links": []
         },
         {
-          "place": {
+          "location": {
             "stepIndex": 6,
             "stepId": "a_days",
             "path": [
@@ -1696,7 +1696,7 @@
           ]
         },
         {
-          "place": {
+          "location": {
             "stepIndex": 6,
             "stepId": "a_days",
             "path": [
@@ -1725,7 +1725,7 @@
           "links": []
         },
         {
-          "place": {
+          "location": {
             "stepIndex": 6,
             "stepId": "a_days",
             "path": [
@@ -1754,7 +1754,7 @@
           "links": []
         },
         {
-          "place": {
+          "location": {
             "stepIndex": 6,
             "stepId": "a_days",
             "path": [
@@ -1787,7 +1787,7 @@
           "links": []
         },
         {
-          "place": {
+          "location": {
             "stepIndex": 6,
             "stepId": "a_days",
             "path": [
@@ -1827,7 +1827,7 @@
       "walk": {
         "expressions": [
           {
-            "place": {
+            "location": {
               "stepIndex": 6,
               "stepId": "a_days",
               "path": [
@@ -1889,7 +1889,7 @@
                 }
               }
             ],
-            "places": [
+            "insertionPoints": [
               {
                 "context": {
                   "outer": "select",
@@ -1906,7 +1906,7 @@
             "ending": null
           },
           {
-            "place": {
+            "location": {
               "stepIndex": 6,
               "stepId": "a_days",
               "path": [
@@ -1975,7 +1975,7 @@
                 }
               }
             ],
-            "places": [
+            "insertionPoints": [
               {
                 "context": {
                   "outer": "select",
@@ -2005,7 +2005,7 @@
             }
           },
           {
-            "place": {
+            "location": {
               "stepIndex": 6,
               "stepId": "a_days",
               "path": [
@@ -2046,7 +2046,7 @@
                 }
               }
             ],
-            "places": [
+            "insertionPoints": [
               {
                 "context": {
                   "outer": "select",
@@ -2065,7 +2065,7 @@
             }
           },
           {
-            "place": {
+            "location": {
               "stepIndex": 6,
               "stepId": "a_days",
               "path": [
@@ -2106,7 +2106,7 @@
                 }
               }
             ],
-            "places": [
+            "insertionPoints": [
               {
                 "context": {
                   "outer": "select",
@@ -2125,7 +2125,7 @@
             }
           },
           {
-            "place": {
+            "location": {
               "stepIndex": 6,
               "stepId": "a_days",
               "path": [
@@ -2170,7 +2170,7 @@
                 }
               }
             ],
-            "places": [
+            "insertionPoints": [
               {
                 "context": {
                   "outer": "select",
@@ -2189,7 +2189,7 @@
             }
           },
           {
-            "place": {
+            "location": {
               "stepIndex": 6,
               "stepId": "a_days",
               "path": [
@@ -2280,7 +2280,7 @@
                 }
               }
             ],
-            "places": [
+            "insertionPoints": [
               {
                 "context": {
                   "outer": "select",
@@ -2425,7 +2425,7 @@
       },
       "expressions": [
         {
-          "place": {
+          "location": {
             "stepIndex": 7,
             "stepId": "join",
             "path": [
@@ -2446,7 +2446,7 @@
           "links": []
         },
         {
-          "place": {
+          "location": {
             "stepIndex": 7,
             "stepId": "join",
             "path": [
@@ -2470,7 +2470,7 @@
       "walk": {
         "expressions": [
           {
-            "place": {
+            "location": {
               "stepIndex": 7,
               "stepId": "join",
               "path": [
@@ -2503,7 +2503,7 @@
                 }
               }
             ],
-            "places": [
+            "insertionPoints": [
               {
                 "context": {
                   "outer": "join_left",
@@ -2522,7 +2522,7 @@
             }
           },
           {
-            "place": {
+            "location": {
               "stepIndex": 7,
               "stepId": "join",
               "path": [
@@ -2555,7 +2555,7 @@
                 }
               }
             ],
-            "places": [
+            "insertionPoints": [
               {
                 "context": {
                   "outer": "join_right",
@@ -2662,7 +2662,7 @@
       },
       "expressions": [
         {
-          "place": {
+          "location": {
             "stepIndex": 8,
             "stepId": "sla_status",
             "path": [
@@ -2702,7 +2702,7 @@
           "links": []
         },
         {
-          "place": {
+          "location": {
             "stepIndex": 8,
             "stepId": "sla_status",
             "path": [
@@ -2739,7 +2739,7 @@
           ]
         },
         {
-          "place": {
+          "location": {
             "stepIndex": 8,
             "stepId": "sla_status",
             "path": [
@@ -2768,7 +2768,7 @@
           "links": []
         },
         {
-          "place": {
+          "location": {
             "stepIndex": 8,
             "stepId": "sla_status",
             "path": [
@@ -2797,7 +2797,7 @@
           "links": []
         },
         {
-          "place": {
+          "location": {
             "stepIndex": 8,
             "stepId": "sla_status",
             "path": [
@@ -2829,7 +2829,7 @@
       "walk": {
         "expressions": [
           {
-            "place": {
+            "location": {
               "stepIndex": 8,
               "stepId": "sla_status",
               "path": [
@@ -2891,7 +2891,7 @@
                 }
               }
             ],
-            "places": [
+            "insertionPoints": [
               {
                 "context": {
                   "outer": "select",
@@ -2908,7 +2908,7 @@
             "ending": null
           },
           {
-            "place": {
+            "location": {
               "stepIndex": 8,
               "stepId": "sla_status",
               "path": [
@@ -2977,7 +2977,7 @@
                 }
               }
             ],
-            "places": [
+            "insertionPoints": [
               {
                 "context": {
                   "outer": "select",
@@ -3007,7 +3007,7 @@
             }
           },
           {
-            "place": {
+            "location": {
               "stepIndex": 8,
               "stepId": "sla_status",
               "path": [
@@ -3048,7 +3048,7 @@
                 }
               }
             ],
-            "places": [
+            "insertionPoints": [
               {
                 "context": {
                   "outer": "select",
@@ -3067,7 +3067,7 @@
             }
           },
           {
-            "place": {
+            "location": {
               "stepIndex": 8,
               "stepId": "sla_status",
               "path": [
@@ -3108,7 +3108,7 @@
                 }
               }
             ],
-            "places": [
+            "insertionPoints": [
               {
                 "context": {
                   "outer": "select",
@@ -3127,7 +3127,7 @@
             }
           },
           {
-            "place": {
+            "location": {
               "stepIndex": 8,
               "stepId": "sla_status",
               "path": [
@@ -3188,7 +3188,7 @@
                 }
               }
             ],
-            "places": [
+            "insertionPoints": [
               {
                 "context": {
                   "outer": "select",
@@ -3319,7 +3319,7 @@
       },
       "expressions": [
         {
-          "place": {
+          "location": {
             "stepIndex": 9,
             "stepId": "flag",
             "path": [
@@ -3359,7 +3359,7 @@
           "links": []
         },
         {
-          "place": {
+          "location": {
             "stepIndex": 9,
             "stepId": "flag",
             "path": [
@@ -3400,7 +3400,7 @@
           ]
         },
         {
-          "place": {
+          "location": {
             "stepIndex": 9,
             "stepId": "flag",
             "path": [
@@ -3429,7 +3429,7 @@
           "links": []
         },
         {
-          "place": {
+          "location": {
             "stepIndex": 9,
             "stepId": "flag",
             "path": [
@@ -3477,7 +3477,7 @@
           "links": []
         },
         {
-          "place": {
+          "location": {
             "stepIndex": 9,
             "stepId": "flag",
             "path": [
@@ -3522,7 +3522,7 @@
           ]
         },
         {
-          "place": {
+          "location": {
             "stepIndex": 9,
             "stepId": "flag",
             "path": [
@@ -3559,7 +3559,7 @@
           "links": []
         },
         {
-          "place": {
+          "location": {
             "stepIndex": 9,
             "stepId": "flag",
             "path": [
@@ -3596,7 +3596,7 @@
           "links": []
         },
         {
-          "place": {
+          "location": {
             "stepIndex": 9,
             "stepId": "flag",
             "path": [
@@ -3633,7 +3633,7 @@
           ]
         },
         {
-          "place": {
+          "location": {
             "stepIndex": 9,
             "stepId": "flag",
             "path": [
@@ -3665,7 +3665,7 @@
       "walk": {
         "expressions": [
           {
-            "place": {
+            "location": {
               "stepIndex": 9,
               "stepId": "flag",
               "path": [
@@ -3727,7 +3727,7 @@
                 }
               }
             ],
-            "places": [
+            "insertionPoints": [
               {
                 "context": {
                   "outer": "select",
@@ -3744,7 +3744,7 @@
             "ending": null
           },
           {
-            "place": {
+            "location": {
               "stepIndex": 9,
               "stepId": "flag",
               "path": [
@@ -3838,7 +3838,7 @@
                 }
               }
             ],
-            "places": [
+            "insertionPoints": [
               {
                 "context": {
                   "outer": "select",
@@ -3879,7 +3879,7 @@
             }
           },
           {
-            "place": {
+            "location": {
               "stepIndex": 9,
               "stepId": "flag",
               "path": [
@@ -3920,7 +3920,7 @@
                 }
               }
             ],
-            "places": [
+            "insertionPoints": [
               {
                 "context": {
                   "outer": "select",
@@ -3939,7 +3939,7 @@
             }
           },
           {
-            "place": {
+            "location": {
               "stepIndex": 9,
               "stepId": "flag",
               "path": [
@@ -4009,7 +4009,7 @@
                 }
               }
             ],
-            "places": [
+            "insertionPoints": [
               {
                 "context": {
                   "outer": "select",
@@ -4026,7 +4026,7 @@
             "ending": null
           },
           {
-            "place": {
+            "location": {
               "stepIndex": 9,
               "stepId": "flag",
               "path": [
@@ -4103,7 +4103,7 @@
                 }
               }
             ],
-            "places": [
+            "insertionPoints": [
               {
                 "context": {
                   "outer": "select",
@@ -4133,7 +4133,7 @@
             }
           },
           {
-            "place": {
+            "location": {
               "stepIndex": 9,
               "stepId": "flag",
               "path": [
@@ -4182,7 +4182,7 @@
                 }
               }
             ],
-            "places": [
+            "insertionPoints": [
               {
                 "context": {
                   "outer": "select",
@@ -4201,7 +4201,7 @@
             }
           },
           {
-            "place": {
+            "location": {
               "stepIndex": 9,
               "stepId": "flag",
               "path": [
@@ -4250,7 +4250,7 @@
                 }
               }
             ],
-            "places": [
+            "insertionPoints": [
               {
                 "context": {
                   "outer": "select",
@@ -4269,7 +4269,7 @@
             }
           },
           {
-            "place": {
+            "location": {
               "stepIndex": 9,
               "stepId": "flag",
               "path": [
@@ -4338,7 +4338,7 @@
                 }
               }
             ],
-            "places": [
+            "insertionPoints": [
               {
                 "context": {
                   "outer": "select",
@@ -4377,7 +4377,7 @@
             }
           },
           {
-            "place": {
+            "location": {
               "stepIndex": 9,
               "stepId": "flag",
               "path": [
@@ -4438,7 +4438,7 @@
                 }
               }
             ],
-            "places": [
+            "insertionPoints": [
               {
                 "context": {
                   "outer": "select",
@@ -4573,7 +4573,7 @@
       },
       "expressions": [
         {
-          "place": {
+          "location": {
             "stepIndex": 10,
             "stepId": "holiday_count",
             "path": [
@@ -4602,7 +4602,7 @@
       "walk": {
         "expressions": [
           {
-            "place": {
+            "location": {
               "stepIndex": 10,
               "stepId": "holiday_count",
               "path": [
@@ -4650,7 +4650,7 @@
                 }
               }
             ],
-            "places": [
+            "insertionPoints": [
               {
                 "context": {
                   "outer": "select",
@@ -4769,7 +4769,7 @@
       },
       "expressions": [
         {
-          "place": {
+          "location": {
             "stepIndex": 11,
             "stepId": "pivot",
             "path": [
@@ -4792,7 +4792,7 @@
       "walk": {
         "expressions": [
           {
-            "place": {
+            "location": {
               "stepIndex": 11,
               "stepId": "pivot",
               "path": [
@@ -4846,7 +4846,7 @@
                 }
               }
             ],
-            "places": [
+            "insertionPoints": [
               {
                 "context": {
                   "outer": "pivot_aggregate",

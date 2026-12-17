@@ -8,7 +8,7 @@ use dageist_engine_contract::{BuildError, StepId};
 use super::json::SyntaxError;
 use dageist_engine_contract::DtypeError;
 
-pub(crate) use dageist_engine_contract::{Place, Segment};
+pub(crate) use dageist_engine_contract::{Location, Segment};
 
 pub use dageist_catalog::call::CallPosition;
 
@@ -33,7 +33,7 @@ pub enum Cause {
     /// A name that is no entry of the catalogue.
     UnknownEntry(String),
     /// An entry in a position it cannot stand.
-    WrongPlace {
+    WrongPosition {
         /// The entry's identifier.
         entry: &'static str,
         /// What the entry applies to.
@@ -97,7 +97,7 @@ impl fmt::Display for Cause {
                 super::VERSION
             ),
             Self::UnknownEntry(entry) => write!(formatter, "the catalogue has no entry `{entry}`"),
-            Self::WrongPlace {
+            Self::WrongPosition {
                 entry, position, ..
             } => write!(formatter, "`{entry}` cannot be {}", position.name()),
             Self::UnknownArgument(kind) => write!(formatter, "unknown argument kind {kind:?}"),
@@ -160,23 +160,23 @@ pub struct DocumentRefusal(Box<Refused>);
 
 #[derive(Debug)]
 struct Refused {
-    place: Place,
+    location: Location,
     cause: Cause,
 }
 
 impl DocumentRefusal {
     pub(super) fn new(cause: Cause) -> Self {
-        Self::at(Place::default(), cause)
+        Self::at(Location::default(), cause)
     }
 
-    pub(super) fn at(place: Place, cause: Cause) -> Self {
-        Self(Box::new(Refused { place, cause }))
+    pub(super) fn at(location: Location, cause: Cause) -> Self {
+        Self(Box::new(Refused { location, cause }))
     }
 
     /// Where it is.
     #[must_use]
-    pub fn place(&self) -> &Place {
-        &self.0.place
+    pub fn location(&self) -> &Location {
+        &self.0.location
     }
 
     /// Why it was refused.
@@ -186,30 +186,30 @@ impl DocumentRefusal {
     }
 
     pub(super) fn under(mut self, segment: Segment) -> Self {
-        self.0.place = std::mem::take(&mut self.0.place).under(segment);
+        self.0.location = std::mem::take(&mut self.0.location).under(segment);
         self
     }
 
-    /// The `Place` and the cause, by value.
-    pub(super) fn into_parts(self) -> (Place, Cause) {
-        let Refused { place, cause } = *self.0;
-        (place, cause)
+    /// The `Location` and the cause, by value.
+    pub(super) fn into_parts(self) -> (Location, Cause) {
+        let Refused { location, cause } = *self.0;
+        (location, cause)
     }
 
     pub(super) fn under_all(mut self, path: Vec<Segment>) -> Self {
-        self.0.place = std::mem::take(&mut self.0.place).under_all(path);
+        self.0.location = std::mem::take(&mut self.0.location).under_all(path);
         self
     }
 
     pub(super) fn in_step(mut self, index: usize, step: Option<StepId>) -> Self {
-        self.0.place = std::mem::take(&mut self.0.place).in_step(index, step);
+        self.0.location = std::mem::take(&mut self.0.location).in_step(index, step);
         self
     }
 }
 
 impl fmt::Display for DocumentRefusal {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "{}: {}", self.0.place, self.0.cause)
+        write!(formatter, "{}: {}", self.0.location, self.0.cause)
     }
 }
 

@@ -53,15 +53,15 @@
 
 use dageist_catalog::allowed::{Context, Nested, Outer};
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
+use dageist_polars_fuzz::contexts;
 use dageist_polars_fuzz::doc::{self, call, chain, column, integer_literal, many, named, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals::Written;
-use dageist_polars_fuzz::places;
 use dageist_polars_fuzz::world::World;
 use polars::prelude::{DataType, Series, df};
 use serde_json::{Value, json};
 
-use super::rolling::Stand;
+use super::rolling::ExpressionContext;
 use super::two_expressions::question as asked;
 
 /// The method of the cell: one of the four sets of lists.
@@ -262,7 +262,7 @@ impl Tail {
 /// Where the call stands: a context of the framework's, or one of the three the grid adds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Where {
-    Stand(Stand),
+    ExpressionContext(ExpressionContext),
     /// The step `with_columns`.
     WithColumns,
     /// A group by that has no key.
@@ -277,7 +277,7 @@ struct Point {
     side: Option<Side>,
     given: Option<Given>,
     method: Option<&'static str>,
-    place: Option<Where>,
+    context: Option<Where>,
     tail: Option<Tail>,
 }
 
@@ -395,12 +395,12 @@ fn side_of(given: Given, pivot: bool) -> Value {
 }
 
 /// The call the cell asks, with what follows it, and whether the context holds a predicate.
-fn held(point: &Point, place: Where) -> Result<Value, String> {
+fn held(point: &Point, context: Where) -> Result<Value, String> {
     let side = point.side.ok_or("no side")?;
     let given = point.given.ok_or("no null")?;
     let method = point.method.ok_or("no method")?;
     let tail = point.tail.ok_or("no tail")?;
-    let pivot = place == Where::Stand(Stand::PivotAggregate);
+    let pivot = context == Where::ExpressionContext(ExpressionContext::PivotAggregate);
     let nulled = side_of(given, pivot);
     // What stands on the other side is the column of lists the world holds, or the values of the
     // group in a pivot's aggregate.
@@ -411,13 +411,13 @@ fn held(point: &Point, place: Where) -> Result<Value, String> {
     };
     let mut links = vec![call(method, json!({ "other": other }))];
     links.extend(tail.links());
-    links.extend(predicate_links(place));
+    links.extend(predicate_links(context));
     Ok(then(receiver, links))
 }
 
 /// What a context that needs a predicate, or one value for each group, follows the call with.
-fn predicate_links(place: Where) -> Vec<Value> {
-    let Where::Stand(Stand::Context(context)) = place else {
+fn predicate_links(context: Where) -> Vec<Value> {
+    let Where::ExpressionContext(ExpressionContext::Context(context)) = context else {
         return Vec::new();
     };
     let tested = || call("Expr.is_not_null", json!({}));
@@ -447,14 +447,18 @@ fn working() -> polars::prelude::DataFrame {
 }
 
 fn case_of(point: &Point) -> Result<Case, String> {
-    let place = point.place.ok_or("no place")?;
-    let held = held(point, place)?;
+    let context = point.context.ok_or("no context")?;
+    let held = held(point, context)?;
     let working = working();
-    match place {
-        Where::Stand(Stand::Context(context)) => places::at(context, held, working),
-        Where::Stand(Stand::Window | Stand::WindowThatJoins) => {
+    match context {
+        Where::ExpressionContext(ExpressionContext::Context(context)) => {
+            contexts::at(context, held, working)
+        }
+        Where::ExpressionContext(
+            ExpressionContext::Window | ExpressionContext::WindowThatJoins,
+        ) => {
             let mut over = json!({ "partition_by": many(vec![column("k")]) });
-            if place == Where::Stand(Stand::WindowThatJoins) {
+            if context == Where::ExpressionContext(ExpressionContext::WindowThatJoins) {
                 over["mapping_strategy"] = json!({ "choice": "join" });
             }
             Case::of_step(
@@ -464,7 +468,7 @@ fn case_of(point: &Point) -> Result<Case, String> {
                 Connections::new(),
             )
         }
-        Where::Stand(Stand::PivotAggregate) => Case::of_step(
+        Where::ExpressionContext(ExpressionContext::PivotAggregate) => Case::of_step(
             "LazyFrame.pivot",
             json!({
                 "on": { "columns": ["k"] },
@@ -514,7 +518,10 @@ fn pivot_values(point: &Point) -> String {
 
 fn judged(point: &Point, question: &Question) -> Judged<Outcome> {
     let case = case_of(point);
-    let select = point.place == Some(Where::Stand(Stand::Context(Context::step(Outer::Select))));
+    let select = point.context
+        == Some(Where::ExpressionContext(ExpressionContext::Context(
+            Context::step(Outer::Select),
+        )));
     let held_to_polars = case
         .as_ref()
         .ok()
@@ -527,15 +534,17 @@ fn judged(point: &Point, question: &Question) -> Judged<Outcome> {
     }
 }
 
-fn places_of_the_cell() -> Choices<Where> {
-    Stand::axis("place").map(Where::Stand).and(Choices::of(
-        "place",
-        [
-            ("with_columns", Where::WithColumns),
-            ("group by with no key", Where::GroupWithNoKey),
-            ("window over one value", Where::WindowOverOneValue),
-        ],
-    ))
+fn contexts_of_the_cell() -> Choices<Where> {
+    ExpressionContext::axis("context")
+        .map(Where::ExpressionContext)
+        .and(Choices::of(
+            "context",
+            [
+                ("with_columns", Where::WithColumns),
+                ("group by with no key", Where::GroupWithNoKey),
+                ("window over one value", Where::WindowOverOneValue),
+            ],
+        ))
 }
 
 fn set_nulls_grid() -> Verdicts<Outcome> {
@@ -555,8 +564,8 @@ fn set_nulls_grid() -> Verdicts<Outcome> {
             Choices::of("method", SETS.map(|set| (set, set))),
             |point, method| point.method = Some(method),
         )
-        .axis(places_of_the_cell(), |point, place| {
-            point.place = Some(*place);
+        .axis(contexts_of_the_cell(), |point, context| {
+            point.context = Some(*context);
         })
         .axis(Choices::of("tail", Tail::ALL), |point, tail| {
             point.tail = Some(*tail);
@@ -616,7 +625,7 @@ fn known() -> Vec<Known<Kind>> {
                         "a condition on a column, a null alone",
                     ],
                 )
-                .is("place", "window over one value")
+                .is("context", "window over one value")
                 .is("tail", "first"),
             "Polars means to accept a set beside a null for each row, and in a window over one value, \
              which makes one group of the table, its kernel panics on the validity of the lists of the \
@@ -680,7 +689,7 @@ fn known() -> Vec<Known<Kind>> {
         .saying("is not known"),
         Known::new(
             Kind::WalkRefusesOnly,
-            Pattern::new().is("place", "filter > condition.value"),
+            Pattern::new().is("context", "filter > condition.value"),
             "the walk refuses a condition that gives the predicate of a filter and a null for the \
              other rows by the rule filter-predicate-is-boolean, whatever the call is: Polars takes \
              the condition as a Boolean, and the call is not why it is refused",
@@ -688,7 +697,7 @@ fn known() -> Vec<Known<Kind>> {
         .saying("rule filter-predicate-is-boolean"),
         Known::new(
             Kind::WalkRefusesOnly,
-            Pattern::new().is("place", "pivot aggregate"),
+            Pattern::new().is("context", "pivot aggregate"),
             "the tables measure a set method in a pivot's aggregate on the rows of the table, where \
              Polars' kernel asserts that the two lists are as many as one another and panics on the \
              group of one beside the lists of the table, and the walk keeps the refusal the tables \
@@ -706,7 +715,7 @@ fn known() -> Vec<Known<Kind>> {
                     ],
                 )
                 .one_of(
-                    "place",
+                    "context",
                     [
                         "aggregate > over.order_by",
                         "aggregate > over.partition_by",

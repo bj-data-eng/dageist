@@ -10,7 +10,7 @@ import type {
   ContextView,
   EntryView,
   LiteralView,
-  OfferPlaceView,
+  InsertionPointView,
   OffersView,
   ParameterView,
 } from '@dageist/host';
@@ -38,7 +38,7 @@ import { FOUND_BY, coverKey } from '../src/model/limits';
 import { methodFamilies, startOffers } from '../src/model/offers';
 import { valueDrawing } from '../src/model/words';
 import { bare, calls, chain, col, input, lit } from './expressions';
-import { actionsOfSlot, canPick, isDrawn, routeOf, wordsAt } from './places';
+import { actionsOfSlot, canPick, isDrawn, routeOf, wordsAt } from './insertionPoints';
 import { sorted } from './sorted';
 
 export const catalogue = indexCatalogue(decodeCatalogue(catalogueFixture));
@@ -227,15 +227,15 @@ export const STARTS: readonly Start[] = [
 /** What a run of the model over the grid found. */
 export interface Found {
   /** The gaps found, by cover key, each with how many positions showed it. */
-  readonly gaps: ReadonlyMap<string, { readonly cover: Cover; readonly places: number }>;
+  readonly gaps: ReadonlyMap<string, { readonly cover: Cover; readonly cells: number }>;
   /** How many positions the grid holds. */
   readonly cells: number;
 }
 
-/** The engine's answer to `place` as far as the grid says: every entry of `allowed` is allowed. */
-function offersAt(place: OfferPlaceView, allowed: readonly string[]): OffersView {
+/** The engine's answer to `insertionPoint` as far as the grid says: every entry of `allowed` is allowed. */
+function offersAt(insertionPoint: InsertionPointView, allowed: readonly string[]): OffersView {
   return {
-    place,
+    insertionPoint,
     entries: allowed.map((entry) => ({
       entry,
       verdict: {
@@ -273,10 +273,10 @@ export function findGaps(
   starts: readonly Start[],
   contexts: readonly ContextView[],
 ): Found {
-  const gaps = new Map<string, { cover: Cover; places: number }>();
+  const gaps = new Map<string, { cover: Cover; cells: number }>();
   const note = (cover: Cover): void => {
     const key = coverKey(cover);
-    gaps.set(key, { cover, places: (gaps.get(key)?.places ?? 0) + 1 });
+    gaps.set(key, { cover, cells: (gaps.get(key)?.cells ?? 0) + 1 });
   };
   let cells = 0;
 
@@ -285,7 +285,7 @@ export function findGaps(
   const undrawn = new Set<ContextView>();
   for (const context of contexts) {
     if (wordsAt(using, context, 'start').length === 0) {
-      note({ kind: 'place', outer: context.outer, nested: context.nested });
+      note({ kind: 'context', outer: context.outer, nested: context.nested });
       undrawn.add(context);
     }
   }
@@ -300,9 +300,9 @@ export function findGaps(
       cells += 1;
       const allowed = allowedAt(over, at, kind);
       if (allowed.length === 0) continue;
-      const place: OfferPlaceView = { context, after };
+      const insertionPoint: InsertionPointView = { context, after };
       // Which entries a list has a row for here, which the engine allows.
-      const view = offersAt(place, allowed);
+      const view = offersAt(insertionPoint, allowed);
       const methods = new Set(
         methodFamilies(using, view)
           .flatMap((family) => family.offers)
@@ -331,7 +331,7 @@ export function findGaps(
           continue;
         }
         const route = routeOf(entry);
-        let reached = canPick(using, entry, place);
+        let reached = canPick(using, entry, insertionPoint);
         if (reached && route.route === 'group' && route.group === 'methods') {
           reached = methods.has(id);
         }

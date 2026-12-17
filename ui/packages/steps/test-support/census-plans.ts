@@ -47,7 +47,7 @@ import { isChanged, prepareRun, sayingOf } from '../src/model/report';
 import { NULL_DASH, cellText, shownOf } from '../src/model/values';
 import { valueDrawing } from '../src/model/words';
 import { STARTS, grid } from './grid-gaps';
-import { isDrawn } from './places';
+import { isDrawn } from './insertionPoints';
 import { sorted } from './sorted';
 
 /** What a census holds that the editor has no plan for, and the gaps the census shows. */
@@ -348,7 +348,7 @@ function planParameters(census: Census, found: Findings): void {
  * Holds the classes of dtype, the shapes and the kinds of position against the grid of positions
  * the engine was asked about.
  */
-function planPlaces(census: Census, found: Findings): void {
+function planInsertionPoints(census: Census, found: Findings): void {
   const classes = new Set<string>();
   const shapes = new Set<string>();
   const kinds = new Set<string>();
@@ -365,7 +365,7 @@ function planPlaces(census: Census, found: Findings): void {
   const compared: ReadonlyArray<readonly [string, readonly string[], ReadonlySet<string>]> = [
     ['dtype class', census.dtypeClasses, classes],
     ['value shape', census.valueShapes, shapes],
-    ['kind of place', census.afterKinds, kinds],
+    ['kind of insertion point', census.afterKinds, kinds],
     ['state of a condition', census.conditionStates, states],
   ];
   for (const [what, words, ran] of compared) {
@@ -403,7 +403,7 @@ function causeOf(cause: string, refusal: unknown, reason: string): unknown {
 }
 
 /** The location of a step the census builds, at what an expression begins with. */
-function placeOf(index: number, id: string): unknown {
+function locationOf(index: number, id: string): unknown {
   return { stepIndex: index, stepId: id, path: [{ kind: 'start' }] };
 }
 
@@ -470,7 +470,7 @@ function runOf(state: CensusState): RunView | { readonly problem: string } {
           'before',
           {
             status: 'refused',
-            place: placeOf(0, 'before'),
+            location: locationOf(0, 'before'),
             cause: causeOf('polars', null, 'the reason'),
             case: null,
           },
@@ -483,7 +483,7 @@ function runOf(state: CensusState): RunView | { readonly problem: string } {
         stepOf(
           base,
           'before',
-          { status: 'incomplete', place: placeOf(0, 'before') },
+          { status: 'incomplete', location: locationOf(0, 'before') },
           { kind: 'notCounted' },
         ),
       );
@@ -499,7 +499,7 @@ function runOf(state: CensusState): RunView | { readonly problem: string } {
           'first',
           {
             status: 'refused',
-            place: placeOf(0, 'first'),
+            location: locationOf(0, 'first'),
             cause: causeOf('polars', null, 'the reason'),
             case: null,
           },
@@ -521,13 +521,13 @@ function runOf(state: CensusState): RunView | { readonly problem: string } {
     case 'refused':
       outcome = {
         status: 'refused',
-        place: placeOf(at, 'tested'),
+        location: locationOf(at, 'tested'),
         cause: causeOf(state.cause ?? '', refusal, 'the reason'),
         case: null,
       };
       break;
     case 'incomplete':
-      outcome = { status: 'incomplete', place: placeOf(at, 'tested') };
+      outcome = { status: 'incomplete', location: locationOf(at, 'tested') };
       break;
     case 'notRun':
       outcome = { status: 'notRun', blockedBy: blocker };
@@ -637,7 +637,7 @@ function planReports(census: Census, found: Findings): void {
     const refused = stepOf(
       base,
       'tested',
-      { status: 'refused', place: placeOf(0, 'tested'), cause, case: null },
+      { status: 'refused', location: locationOf(0, 'tested'), cause, case: null },
       { kind: 'notCounted' },
     );
     let run: RunView;
@@ -763,7 +763,7 @@ function problemOf(kind: string, found: unknown, needs: string): unknown {
       return { kind };
     case 'doesNotFit':
       return { kind, found };
-    case 'wrongPlace':
+    case 'wrongLocation':
       return { kind, needs, found };
     case 'outOfRange':
       return { kind, index: 3, len: 2 };
@@ -802,7 +802,7 @@ const PREPARED_DTYPE: DtypeShown = (run, key) =>
 /** Holds how a column changed, how an expression resolved, what a parameter holds by default and how an edit came out against the model's functions. */
 function planFamilies(census: Census, found: Findings, dtypeShown: DtypeShown): void {
   const source = [{ name: 'a', dtype: 'Int64' }];
-  const place = { stepIndex: 0, stepId: 'tested', path: [parameterSegment('exprs')] };
+  const location = { stepIndex: 0, stepId: 'tested', path: [parameterSegment('exprs')] };
   for (const change of census.changes) {
     const words = `change ${change}`;
     const outcome = {
@@ -821,12 +821,12 @@ function planFamilies(census: Census, found: Findings, dtypeShown: DtypeShown): 
       found.lacks(words);
       continue;
     }
-    const expressions = [{ place, start: resolution, links: [resolution] }];
+    const expressions = [{ location, start: resolution, links: [resolution] }];
     const run = readOr(found, words, () =>
       decodeRun({ source, steps: [plainStep({ expressions })] }),
     );
     if (run === null) continue;
-    const dtype = dtypeShown(run, pathKey(place.path));
+    const dtype = dtypeShown(run, pathKey(location.path));
     if (word === 'dtype' && dtype !== 'Int64') found.lacks(`${words}: no dtype shown`);
     // The dtypes of an expression that gives several columns are not shown, which is a gap; what is
     // unfinished, has no context or is refused has none to show, and the step says why.
@@ -931,9 +931,9 @@ function planFamilies(census: Census, found: Findings, dtypeShown: DtypeShown): 
   for (const needs of census.wanted) {
     refusedFor(
       `wanted ${needs}`,
-      problemOf('wrongPlace', step, needs),
+      problemOf('wrongLocation', step, needs),
       'tell',
-      (read) => read.kind === 'wrongPlace' && read.needs === needs,
+      (read) => read.kind === 'wrongLocation' && read.needs === needs,
     );
   }
 }
@@ -1028,7 +1028,7 @@ export function planFor(census: Census, dtypeShown: DtypeShown = PREPARED_DTYPE)
   planStarts(census, found);
   planTyped(census, found);
   planParameters(census, found);
-  planPlaces(census, found);
+  planInsertionPoints(census, found);
   planReports(census, found);
   planFamilies(census, found, dtypeShown);
   planRows(census, found);

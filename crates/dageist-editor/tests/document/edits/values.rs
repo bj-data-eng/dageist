@@ -108,5 +108,5 @@ fn an_integer_a_float_cannot_hold_exactly_stays_an_integer_for_the_model_to_refu
             ..
         })) if parameter.as_ref() == "abs_tol"
     ));
-    assert_eq!(error.place(), &abs_tol);
+    assert_eq!(error.location(), &abs_tol);
 }

@@ -60,7 +60,7 @@ fn the_rule_of(walk: &Walk) -> (String, String) {
         RefusalSource::Rule(rule) => rule.name().to_owned(),
         other => panic!("a refusal of {other:?}, not of a rule: {refusal:?}"),
     };
-    (rule, format!("{:?}", refusal.place()))
+    (rule, format!("{:?}", refusal.location()))
 }
 
 fn signed(set: bool) -> Value {
@@ -82,7 +82,7 @@ fn merged(first: Value, second: Value) -> Value {
 #[test]
 fn a_call_given_neither_signed_nor_a_dtype_is_refused_by_the_rule_at_the_call() {
     let walk = reinterpreted(column("n"), Vec::new(), json!({}));
-    let (rule, place) = the_rule_of(&walk);
+    let (rule, location) = the_rule_of(&walk);
     assert_eq!(rule, EXACTLY_ONE);
     assert!(
         walk.refusal()
@@ -91,7 +91,10 @@ fn a_call_given_neither_signed_nor_a_dtype_is_refused_by_the_rule_at_the_call() 
             .reason()
             .contains("reinterpret requires exactly one of `signed` or `dtype` to be specified")
     );
-    assert!(!place.contains("dtype"), "refused at the call: {place}");
+    assert!(
+        !location.contains("dtype"),
+        "refused at the call: {location}"
+    );
 }
 
 #[test]
@@ -111,9 +114,12 @@ fn a_call_given_both_is_refused_by_the_rule_at_the_dtype() {
         (true, "List(List(Int64))"),
     ] {
         let walk = reinterpreted(column("n"), Vec::new(), merged(signed(set), dtype(word)));
-        let (rule, place) = the_rule_of(&walk);
+        let (rule, location) = the_rule_of(&walk);
         assert_eq!(rule, EXACTLY_ONE, "{set} {word}");
-        assert!(place.contains("dtype"), "refused at the dtype: {place}");
+        assert!(
+            location.contains("dtype"),
+            "refused at the dtype: {location}"
+        );
     }
 }
 

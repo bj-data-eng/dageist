@@ -5,7 +5,7 @@ use crate::support::{
     integer_literal, many, named, parameter_scalar, step,
 };
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
-use dageist_editor::allowed::{After, OfferPlace};
+use dageist_editor::allowed::{After, InsertionPoint};
 use dageist_editor::document::{Document, Walk, WalkedExpression};
 use dageist_engine_contract::{
     Dtype, Inputs, ListOrigin, RefusalSource, Resolution, Rule, Segment, TimeZonePolicy,
@@ -97,7 +97,7 @@ fn walk_of(entry: &str, arguments: Value) -> Walk {
 fn expression_at<'a>(walk: &'a Walk, path: &[Segment]) -> &'a WalkedExpression {
     walk.expressions()
         .iter()
-        .find(|expression| expression.place().path() == path)
+        .find(|expression| expression.location().path() == path)
         .unwrap_or_else(|| panic!("no expression at {path:?}"))
 }
 
@@ -105,8 +105,8 @@ fn after(dtype: Representative, shape: Shape) -> After {
     After::Value { dtype, shape }
 }
 
-fn at(context: Context, after: After) -> Option<OfferPlace> {
-    Some(OfferPlace::new(context, after))
+fn at(context: Context, after: After) -> Option<InsertionPoint> {
+    Some(InsertionPoint::new(context, after))
 }
 
 fn item(name: &str, at: usize) -> Vec<Segment> {
@@ -174,7 +174,7 @@ fn an_untyped_number_that_ends_a_condition_takes_the_dtype_of_the_values_beside_
     );
     let select = Context::step(Outer::Select);
     assert_eq!(
-        expression_at(&walk, &item("exprs", 0)).places()[2..],
+        expression_at(&walk, &item("exprs", 0)).insertion_points()[2..],
         [
             at(select, after(Representative::Int64, Shape::Many)),
             at(select, after(Representative::Boolean, Shape::Many)),
@@ -230,7 +230,7 @@ fn the_report_gives_each_expression_its_context_and_what_each_method_follows() {
     let found = step
         .expressions()
         .iter()
-        .find(|expression| expression.place().path() == item("exprs", 0).as_slice())
+        .find(|expression| expression.location().path() == item("exprs", 0).as_slice())
         .expect("the item");
     // The walk owns the context and the locations, and is the one the step gives.
     let walk = step.walk();
@@ -249,7 +249,7 @@ fn the_report_gives_each_expression_its_context_and_what_each_method_follows() {
     let walked = expression_at(walk, &item("exprs", 0));
     assert_eq!(walked.context(), Some(select));
     assert_eq!(
-        walked.places(),
+        walked.insertion_points(),
         [
             at(select, after(Representative::Int64, Shape::Many)),
             at(select, after(Representative::Int64, Shape::Many)),

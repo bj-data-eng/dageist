@@ -158,7 +158,7 @@ fn item(ran: &Report, at: usize) -> &WalkedExpression {
         .walk()
         .expressions()
         .iter()
-        .find(|expression| expression.place().path() == path)
+        .find(|expression| expression.location().path() == path)
         .unwrap_or_else(|| panic!("the walk holds no item {at}"))
 }
 

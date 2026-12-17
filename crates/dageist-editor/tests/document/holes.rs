@@ -2,7 +2,7 @@
 
 use crate::support::{RequestContext, call, chain, document, engine_context, many, schema, step};
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
-use dageist_editor::allowed::{After, OfferPlace};
+use dageist_editor::allowed::{After, InsertionPoint};
 use dageist_editor::document::{Document, ReadError};
 use dageist_engine_contract::{Dtype, Inputs, Segment, TimeZonePolicy};
 use serde_json::{Value, json};
@@ -33,7 +33,7 @@ fn a_hole_is_read_and_written_back_as_it_was() {
 }
 
 #[test]
-fn a_hole_that_is_not_null_is_refused_with_its_place() {
+fn a_hole_that_is_not_null_is_refused_with_its_location() {
     let text = document(vec![step(
         "s",
         "LazyFrame.select",
@@ -44,7 +44,7 @@ fn a_hole_that_is_not_null_is_refused_with_its_place() {
     else {
         panic!("a syntax error");
     };
-    assert_eq!(refusal.place().step_index(), Some(0));
+    assert_eq!(refusal.location().step_index(), Some(0));
     assert!(refusal.cause().to_string().contains("hole"), "{refusal}");
 }
 
@@ -70,12 +70,13 @@ fn a_hole_keeps_the_expression_walked_before_its_argument() {
         .expressions()
         .iter()
         .find(|expression| {
-            expression.place().path() == [Segment::Parameter("exprs".to_owned()), Segment::Item(0)]
+            expression.location().path()
+                == [Segment::Parameter("exprs".to_owned()), Segment::Item(0)]
         })
         .expect("the item before the hole");
     assert_eq!(
-        item.places()[0],
-        Some(OfferPlace::new(
+        item.insertion_points()[0],
+        Some(InsertionPoint::new(
             Context::step(Outer::Select),
             After::Value {
                 dtype: Representative::Int64,

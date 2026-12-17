@@ -194,7 +194,7 @@
         },
         "expressions": [
           {
-            "place": {
+            "location": {
               "stepIndex": 0,
               "stepId": "sort",
               "path": [
@@ -218,7 +218,7 @@
         "walk": {
           "expressions": [
             {
-              "place": {
+              "location": {
                 "stepIndex": 0,
                 "stepId": "sort",
                 "path": [
@@ -251,7 +251,7 @@
                   }
                 }
               ],
-              "places": [
+              "insertionPoints": [
                 {
                   "context": {
                     "outer": "sort",
@@ -390,7 +390,7 @@
         },
         "expressions": [
           {
-            "place": {
+            "location": {
               "stepIndex": 2,
               "stepId": "earlier",
               "path": [
@@ -419,7 +419,7 @@
             "links": []
           },
           {
-            "place": {
+            "location": {
               "stepIndex": 2,
               "stepId": "earlier",
               "path": [
@@ -448,7 +448,7 @@
         "walk": {
           "expressions": [
             {
-              "place": {
+              "location": {
                 "stepIndex": 2,
                 "stepId": "earlier",
                 "path": [
@@ -489,7 +489,7 @@
                   }
                 }
               ],
-              "places": [
+              "insertionPoints": [
                 {
                   "context": {
                     "outer": "select",
@@ -506,7 +506,7 @@
               "ending": null
             },
             {
-              "place": {
+              "location": {
                 "stepIndex": 2,
                 "stepId": "earlier",
                 "path": [
@@ -554,7 +554,7 @@
                   }
                 }
               ],
-              "places": [
+              "insertionPoints": [
                 {
                   "context": {
                     "outer": "select",

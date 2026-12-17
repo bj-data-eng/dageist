@@ -7,23 +7,23 @@ use crate::support::{
     call, chain, document, field, field_then, integer_literal, many, named, step,
 };
 use dageist_editor::document::Document;
-use dageist_engine_contract::{Place, Segment, TimeZonePolicy};
+use dageist_engine_contract::{Location, Segment, TimeZonePolicy};
 use serde_json::{Value as Json, json};
 
 fn read(steps: Vec<Json>) -> Document {
     Document::read(&document(steps), TimeZonePolicy::Validate).expect("a document")
 }
 
-/// The `Place`s of the arguments at their defaults in the first step, each as the words of the
+/// The `Location`s of the arguments at their defaults in the first step, each as the words of the
 /// way from the step: a parameter by its name, a method, an item and so on.
 fn defaulted(steps: Vec<Json>) -> Vec<String> {
     let document = read(steps);
-    let places = document.steps()[0].at_default(0);
-    places.iter().map(words).collect()
+    let locations = document.steps()[0].at_default(0);
+    locations.iter().map(words).collect()
 }
 
-fn words(place: &Place) -> String {
-    place
+fn words(location: &Location) -> String {
+    location
         .path()
         .iter()
         .map(|segment| match segment {

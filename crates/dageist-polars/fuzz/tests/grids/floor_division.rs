@@ -23,7 +23,7 @@ use serde_json::{Value, json};
 
 /// Where the division is evaluated.
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Place {
+enum Context {
     /// A select.
     Select,
     /// The aggregates of a group by whose key is a column.
@@ -59,7 +59,7 @@ fn divisions() -> Choices<Division> {
 #[derive(Default)]
 struct Point {
     division: Option<Division>,
-    place: Option<Place>,
+    context: Option<Context>,
     receiver: Option<Value>,
     divisor: Option<Value>,
 }
@@ -87,12 +87,12 @@ fn typed_null(class: Representative) -> Value {
         .expression()
 }
 
-fn places() -> Choices<Place> {
+fn contexts() -> Choices<Context> {
     Choices::of(
-        "place",
+        "context",
         [
-            ("a select", Place::Select),
-            ("an aggregate of a group", Place::Aggregate),
+            ("a select", Context::Select),
+            ("an aggregate of a group", Context::Aggregate),
         ],
     )
 }
@@ -195,7 +195,7 @@ fn divisors() -> Choices<Value> {
 }
 
 fn case(point: &Point) -> Result<Case, String> {
-    let place = point.place.ok_or("no place")?;
+    let context = point.context.ok_or("no context")?;
     let by = point.division.ok_or("no division")?;
     let division = then(
         point.receiver.clone().ok_or("no receiver")?,
@@ -204,14 +204,14 @@ fn case(point: &Point) -> Result<Case, String> {
             json!({ "other": point.divisor.clone().ok_or("no divisor")? }),
         )],
     );
-    match place {
-        Place::Select => Case::of_step(
+    match context {
+        Context::Select => Case::of_step(
             "LazyFrame.select",
             json!({ "named_exprs": named(vec![("out", division)]) }),
             working(),
             Connections::new(),
         ),
-        Place::Aggregate => Case::of_grouping(
+        Context::Aggregate => Case::of_grouping(
             json!({ "by": json!({ "many": [column("n")] }) }),
             vec![call(
                 "LazyGroupBy.agg",
@@ -234,7 +234,7 @@ fn a_floor_division_by_a_null_is_what_polars_says_for_every_receiver() {
         .axis(divisions(), |point, division| {
             point.division = Some(*division)
         })
-        .axis(places(), |point, place| point.place = Some(*place))
+        .axis(contexts(), |point, context| point.context = Some(*context))
         .axis(receivers(), |point, receiver| {
             point.receiver = Some(receiver.clone());
         })

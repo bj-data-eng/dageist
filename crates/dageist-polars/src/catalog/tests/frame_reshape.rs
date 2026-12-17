@@ -649,7 +649,7 @@ fn names_of(frame: &DataFrame) -> Vec<String> {
 
 /// Python's `unnest("s")`: the fields of the struct are columns where it stood, named as they are.
 #[test]
-fn unnest_gives_the_fields_of_a_struct_as_columns_where_it_stood() {
+fn unnest_gives_the_fields_of_a_struct_as_columns_in_its_position() {
     let frame = run(unnested(&Arguments::new().with("columns", columns(&["s"]))));
     assert_eq!(names_of(&frame), ["k", "x", "y", "t"]);
     assert_eq!(

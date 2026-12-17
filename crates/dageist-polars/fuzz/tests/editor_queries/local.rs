@@ -5,7 +5,7 @@ use std::sync::OnceLock;
 use dageist_catalog::Entry;
 use dageist_catalog::allowed::Representative;
 use dageist_editor::allowed::{
-    self, Candidate, Chosen, Fit, Literal, OfferPlace, Read, Slot, Typed, Unread, Verdict,
+    self, Candidate, Chosen, Fit, InsertionPoint, Literal, Read, Slot, Typed, Unread, Verdict,
 };
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{EngineError, RequestContext};
@@ -26,8 +26,12 @@ pub(super) fn literal_class(literal: &Literal) -> Option<Representative> {
     ask(|questions| literal.class(questions))
 }
 
-pub(super) fn offer(entry: &'static Entry, place: &OfferPlace, chosen: &Chosen<'_>) -> Verdict {
-    ask(|questions| allowed::offer(entry, place, chosen, questions))
+pub(super) fn offer(
+    entry: &'static Entry,
+    insertion_point: &InsertionPoint,
+    chosen: &Chosen<'_>,
+) -> Verdict {
+    ask(|questions| allowed::offer(entry, insertion_point, chosen, questions))
 }
 
 pub(super) fn fit(candidate: &Candidate, slot: &Slot<'_>) -> Option<Fit> {

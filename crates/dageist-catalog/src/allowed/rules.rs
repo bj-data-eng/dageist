@@ -1731,10 +1731,10 @@ pub fn forbids_constants(
         return constants
             .iter()
             .find_map(|(name, constant)| match constant {
-                Constant::Bare(place)
-                    if *name == "index" && (*place >= width || *place < width.saturating_neg()) =>
+                Constant::Bare(index)
+                    if *name == "index" && (*index >= width || *index < width.saturating_neg()) =>
                 {
-                    Some((Rule::ArrayPlaceIsInTheWidth, format!("`index={place}`")))
+                    Some((Rule::ArrayPlaceIsInTheWidth, format!("`index={index}`")))
                 }
                 _ => None,
             });
@@ -2054,7 +2054,7 @@ fn nesting_level(mut dtype: &Dtype) -> usize {
 /// and refuses one that holds another string, as `{ }` and `{a b}`, which the words say alike.
 #[must_use]
 pub fn format_refusal(template: &str, arguments: usize) -> Option<String> {
-    let mut places = 0_usize;
+    let mut placeholders = 0_usize;
     let mut characters = template.chars().peekable();
     while let Some(character) = characters.next() {
         match (character, characters.peek()) {
@@ -2063,7 +2063,7 @@ pub fn format_refusal(template: &str, arguments: usize) -> Option<String> {
             }
             ('{', Some('}')) => {
                 characters.next();
-                places += 1;
+                placeholders += 1;
             }
             ('{', _) => {
                 return Some(if characters.any(|later| later == '}') {
@@ -2078,9 +2078,9 @@ pub fn format_refusal(template: &str, arguments: usize) -> Option<String> {
             _ => {}
         }
     }
-    (places != arguments).then(|| {
+    (placeholders != arguments).then(|| {
         format!(
-            "`f_string` has {places} `{{}}` placeholders and `args` has {arguments} expressions"
+            "`f_string` has {placeholders} `{{}}` placeholders and `args` has {arguments} expressions"
         )
     })
 }

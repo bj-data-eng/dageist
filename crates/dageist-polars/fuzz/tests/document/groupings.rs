@@ -1,7 +1,7 @@
 //! Executing group-by steps and inspecting their reports and outputs.
 
 use dageist_editor::document::{Document, Outcome, Report};
-use dageist_engine_contract::{Dtype, Place, Resolution, Segment, StepId, TimeZonePolicy};
+use dageist_engine_contract::{Dtype, Location, Resolution, Segment, StepId, TimeZonePolicy};
 use polars::prelude::*;
 use serde_json::{Value, json};
 
@@ -59,10 +59,10 @@ fn run(steps: Vec<Value>) -> Report {
         .expect("the table has a schema")
 }
 
-fn place_of(id: &str, way: Vec<Segment>) -> Place {
+fn location_of(id: &str, way: Vec<Segment>) -> Location {
     way.into_iter().fold(
-        Place::of_step(0, Some(StepId::new(id).expect("an id"))),
-        Place::then,
+        Location::of_step(0, Some(StepId::new(id).expect("an id"))),
+        Location::then,
     )
 }
 
@@ -128,7 +128,7 @@ fn an_aggregate_that_does_not_aggregate_is_reported_as_a_list_for_each_group() {
     // The dtypes the report gives of the expressions are what they give in the group: the column
     // alone is the list of its values, and its sum is one value.
     let dtype_after = |parameter_of: usize, links: usize| {
-        let place = place_of(
+        let location = location_of(
             "g",
             vec![
                 Segment::Link(0),
@@ -139,8 +139,8 @@ fn an_aggregate_that_does_not_aggregate_is_reported_as_a_list_for_each_group() {
         let expression = group
             .expressions()
             .iter()
-            .find(|expression| expression.place() == &place)
-            .unwrap_or_else(|| panic!("no expression at {place}"));
+            .find(|expression| expression.location() == &location)
+            .unwrap_or_else(|| panic!("no expression at {location}"));
         let resolved = if links == 0 {
             expression.start()
         } else {
@@ -188,7 +188,7 @@ fn a_key_read_in_an_aggregate_is_no_second_column_of_its_name_in_what_the_report
             assert!(
                 !matches!(resolved, Resolution::Refused(_)),
                 "{} says {resolved:?}",
-                expression.place()
+                expression.location()
             );
         }
     }
@@ -208,12 +208,12 @@ fn what_is_still_to_be_picked_in_a_call_after_group_by_makes_the_step_incomplete
     let [group] = report.steps() else {
         panic!("one step")
     };
-    let Outcome::Incomplete { place } = group.outcome() else {
+    let Outcome::Incomplete { location } = group.outcome() else {
         panic!("not incomplete: {:?}", group.outcome())
     };
     assert_eq!(
-        place,
-        &place_of(
+        location,
+        &location_of(
             "g",
             vec![
                 Segment::Link(0),

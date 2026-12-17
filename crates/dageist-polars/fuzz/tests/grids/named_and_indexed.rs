@@ -22,7 +22,7 @@
 //!   expression is resolved on and refuses an index out of bounds where `strict` is set, and an
 //!   index written twice as a duplicate.
 //!
-//! The grids are named `named-and-placed-` and what follows. What they cross, each on the tables of
+//! The grids are named `named-and-indexed-` and what follows. What they cross, each on the tables of
 //! three rows with a null among them, of zero rows and of every column all null, and of zero
 //! columns where a cell can be built on it, and in the in-memory and the streaming engine, where
 //! the grid says no other:
@@ -49,20 +49,20 @@
 //!   a precision, each of its own, read by `first()`, `last()`, `nth(2)`, `nth(-3)` and by
 //!   `polars.col` as a control, with no method after and with `alias` and `first` after, the dtype
 //!   compared in full;
-//! - `nth-places`: the indices of `nth` counted from the width of the table (inside it, its two
+//! - `nth-indices`: the indices of `nth` counted from the width of the table (inside it, its two
 //!   ends, out of bounds at each end, written twice, none, in each order, mixed with indices out of
 //!   bounds) and the integers at the edges of the integer dtypes, with `strict` unset, true and
 //!   false, on tables of five, two and one columns;
 //! - `starts-on-every-table`: each function with each form of the parameters that decides what it
 //!   gives, on every table, the table of zero columns included;
-//! - `places` and `places-of-no-column`: each function in every context, with no method after, a
+//! - `contexts` and `contexts-of-no-column`: each function in every context, with no method after, a
 //!   method that keeps the dtype, an aggregation, a `name` method and `name.keep`, on the tables of
 //!   columns, and for the contexts that read no column of the table, on the table of zero columns;
 //! - `beside-other-items` and `beside-other-items-of-no-column`: each function beside other items
 //!   of a select and of `with_columns`, on the tables of columns, and for the items that read no
 //!   column, on the table of zero columns;
 //! - `pivot-aggregate`: each function in a pivot's aggregate;
-//! - `step-parameters`: each function (`first`, `last`, `nth` at each index of `nth-places` with
+//! - `step-parameters`: each function (`first`, `last`, `nth` at each index of `nth-indices` with
 //!   `strict` unset, true and false, `row_index` and `ones(len())`) in each parameter of a step of
 //!   the list that takes an expression, alone, in a list or in pairs under a name, a join's key and
 //!   a sort's further keys among them, taken from the catalogue; the parameters a grid of the
@@ -115,13 +115,13 @@ use dageist_catalog::allowed::{Context, Outer, Representative};
 use dageist_engine_contract::DocumentDtype;
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Scale, Verdicts};
 use dageist_polars_fuzz::axes::{self, Param};
+use dageist_polars_fuzz::contexts;
 use dageist_polars_fuzz::doc::{
     boolean, call, chain, column, column_call, columns, dtype, integer, integer_literal, many,
     string,
 };
 use dageist_polars_fuzz::judge::{Case, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals::{self, Written};
-use dageist_polars_fuzz::places;
 use dageist_polars_fuzz::world::{Column, World};
 use polars::prelude::{DataFrame, DataType, Engine, Series};
 use serde_json::{Value, json};
@@ -217,9 +217,9 @@ fn of_the_table(entry: &str, names: &[&str]) -> Value {
 }
 
 /// `polars.nth` of the indices, with `strict` as it is given.
-fn nth(places: &[i64], strict: Option<bool>) -> Value {
+fn nth(indices: &[i64], strict: Option<bool>) -> Value {
     let mut arguments =
-        json!({ "indices": many(places.iter().map(|place| integer(*place)).collect()) });
+        json!({ "indices": many(indices.iter().map(|index| integer(*index)).collect()) });
     if let Some(strict) = strict {
         arguments["strict"] = boolean(strict);
     }
@@ -241,7 +241,7 @@ enum Position {
 
 impl Position {
     /// The index that counts the column from the front.
-    const fn place_from_the_front(self) -> i64 {
+    const fn index_from_the_front(self) -> i64 {
         match self {
             Self::First => 0,
             Self::Middle => WIDTH / 2,
@@ -250,8 +250,8 @@ impl Position {
     }
 
     /// The index that counts the column from the end.
-    const fn place_from_the_end(self) -> i64 {
-        self.place_from_the_front() - WIDTH
+    const fn index_from_the_end(self) -> i64 {
+        self.index_from_the_front() - WIDTH
     }
 
     /// The table of five columns that holds `held` at this index.
@@ -259,7 +259,7 @@ impl Position {
         let helpers = ["k", "n", "m", "f"];
         let mut names: Vec<String> = helpers.iter().map(|name| (*name).to_owned()).collect();
         names.insert(
-            usize::try_from(self.place_from_the_front()).expect("a place"),
+            usize::try_from(self.index_from_the_front()).expect("an index"),
             held.name.clone(),
         );
         World::get()
@@ -290,25 +290,25 @@ fn readings() -> Choices<Reading> {
     ] {
         let front = match position {
             Position::First => of_the_table("polars.first", &[]),
-            Position::Middle => nth(&[position.place_from_the_front()], None),
+            Position::Middle => nth(&[position.index_from_the_front()], None),
             Position::Last => of_the_table("polars.last", &[]),
         };
         axis = axis.with(from_the_front, at(position, front)).with(
             from_the_end,
-            at(position, nth(&[position.place_from_the_end()], None)),
+            at(position, nth(&[position.index_from_the_end()], None)),
         );
         // The index from the front, where `first` or `last` does not select it.
         match position {
             Position::First => {
                 axis = axis.with(
                     "nth(0)",
-                    at(position, nth(&[position.place_from_the_front()], None)),
+                    at(position, nth(&[position.index_from_the_front()], None)),
                 );
             }
             Position::Last => {
                 axis = axis.with(
                     "nth(4)",
-                    at(position, nth(&[position.place_from_the_front()], None)),
+                    at(position, nth(&[position.index_from_the_front()], None)),
                 );
             }
             Position::Middle => {}
@@ -382,7 +382,7 @@ struct Point {
     /// A function the grid gives whole.
     start: Option<Value>,
     /// The indices `nth` is given, counted from the width of the table, and whether it is strict.
-    places: Option<Vec<At>>,
+    indices: Option<Vec<At>>,
     strict: Option<Option<bool>>,
     /// The parameter of a step of the list that holds the expression.
     param: Option<Param>,
@@ -402,13 +402,13 @@ struct Point {
     step: Option<&'static str>,
     table: Option<Table>,
     engine: Option<Engine>,
-    place: Option<Context>,
+    context: Option<Context>,
     /// A step that holds what gives no expression, where the holder is a step.
     whole_step: Option<StepOfNone>,
     /// What the grid of what gives no expression crosses.
     holds: Option<Holder>,
     given: Option<Given>,
-    stands: Option<Stands>,
+    nesting: Option<Nesting>,
 }
 
 /// The table of three rows that most cells run on: the column of integers and the helpers.
@@ -431,9 +431,9 @@ fn start_of(point: &Point) -> Result<Value, String> {
     if let Some(start) = &point.start {
         return Ok(start.clone());
     }
-    if let Some(places) = &point.places {
+    if let Some(indices) = &point.indices {
         let width = working_of(point).width();
-        let resolved: Vec<i64> = places.iter().map(|place| place.of(width)).collect();
+        let resolved: Vec<i64> = indices.iter().map(|index| index.of(width)).collect();
         return Ok(nth(&resolved, point.strict.flatten()));
     }
     if let Some(reading) = &point.reading {
@@ -480,7 +480,9 @@ fn case(point: &Point) -> Result<Case, String> {
         };
     }
     let expression = expression_of(point)?;
-    let place = point.place.unwrap_or_else(|| Context::step(Outer::Select));
+    let context = point
+        .context
+        .unwrap_or_else(|| Context::step(Outer::Select));
     if point.step == Some("LazyFrame.pivot") {
         // The aggregate of a pivot, which begins with `element()` where a context reads the table.
         return Case::of_step(
@@ -557,11 +559,11 @@ fn case(point: &Point) -> Result<Case, String> {
     }
     let working = working_of(point);
     let other = prefixed(&working);
-    places::at_with(place, expression, working, other)
+    contexts::at_with(context, expression, working, other)
 }
 
 /// The table a join takes, which holds the columns of `frame` in their order under the names that
-/// [`places::on_the_other_table`] gives them: `r` and the name.
+/// [`contexts::on_the_other_table`] gives them: `r` and the name.
 fn prefixed(frame: &DataFrame) -> DataFrame {
     let columns: Vec<_> = frame
         .columns()
@@ -603,8 +605,8 @@ fn judged(point: &Point) -> Judged<Outcome> {
     let built = case(point);
     let select = point.step.is_none()
         && point
-            .place
-            .is_none_or(|place| place == Context::step(Outer::Select));
+            .context
+            .is_none_or(|context| context == Context::step(Outer::Select));
     let in_full = built
         .as_ref()
         .ok()
@@ -706,7 +708,7 @@ fn index_names() -> Choices<Option<String>> {
 }
 
 fn row_index_verdicts() -> Verdicts<Outcome> {
-    Grid::<Point>::new("named-and-placed-row-index")
+    Grid::<Point>::new("named-and-indexed-row-index")
         .axis(index_names(), |point, name| {
             point.start = Some(row_index(name.as_deref()));
         })
@@ -803,7 +805,7 @@ fn made_by() -> Choices<&'static str> {
 }
 
 fn ones_and_zeros_verdicts() -> Verdicts<Outcome> {
-    Grid::<Point>::new("named-and-placed-ones-and-zeros-dtypes")
+    Grid::<Point>::new("named-and-indexed-ones-and-zeros-dtypes")
         .axis(made_by(), |point, entry| point.entry = Some(entry))
         .axis(made_dtypes_of_run(), |point, word| point.word = word.clone())
         .axis(
@@ -898,7 +900,7 @@ fn counts() -> Choices<Value> {
 }
 
 fn counts_verdicts() -> Verdicts<Outcome> {
-    Grid::<Point>::new("named-and-placed-ones-and-zeros-counts")
+    Grid::<Point>::new("named-and-indexed-ones-and-zeros-counts")
         .axis(made_by(), |point, entry| point.entry = Some(entry))
         .axis(
             Choices::of(
@@ -923,7 +925,7 @@ fn the_count_of_the_ones_and_the_zeros_is_what_polars_says_of_a_repeat() {
 }
 
 fn after_verdicts() -> Verdicts<Outcome> {
-    Grid::<Point>::new("named-and-placed-ones-and-zeros-followed")
+    Grid::<Point>::new("named-and-indexed-ones-and-zeros-followed")
         .axis(made_by(), |point, entry| point.entry = Some(entry))
         .axis(
             Choices::of(
@@ -952,7 +954,7 @@ fn a_call_after_the_ones_and_the_zeros_is_what_polars_says() {
 // first, last and nth on every class
 
 fn reading_verdicts() -> Verdicts<Outcome> {
-    Grid::<Point>::new("named-and-placed-columns-of-every-class")
+    Grid::<Point>::new("named-and-indexed-columns-of-every-class")
         .axis(classes(), set_held)
         .axis(readings(), |point, reading| {
             point.reading = Some(reading.clone());
@@ -985,7 +987,7 @@ fn names_axis() -> Choices<Names> {
 }
 
 fn named_verdicts() -> Verdicts<Outcome> {
-    Grid::<Point>::new("named-and-placed-first-and-last-of-names")
+    Grid::<Point>::new("named-and-indexed-first-and-last-of-names")
         .axis(classes(), set_held)
         .axis(
             Choices::of(
@@ -1036,7 +1038,7 @@ fn columns_with_units() -> Choices<Column> {
 }
 
 /// The readings of the table that stand for the indices: one at each position of the column.
-fn readings_that_stand_for_the_places() -> Choices<Reading> {
+fn readings_that_stand_for_the_indices() -> Choices<Reading> {
     readings().keep_unless(|label, _| {
         (!matches!(label, "first()" | "nth(2)" | "last()" | "nth(-3)")).then(|| {
             "the index decides which column is read, and each position of the table has a reading that stands for the others"
@@ -1053,7 +1055,7 @@ fn units_verdicts(
     Grid::<Point>::new(name)
         .axis(columns, set_held)
         .axis(
-            readings_that_stand_for_the_places().and(column_by_its_name()),
+            readings_that_stand_for_the_indices().and(column_by_its_name()),
             |point, reading| {
                 point.reading = Some(reading.clone());
             },
@@ -1081,7 +1083,7 @@ fn a_column_with_a_time_unit_time_zone_or_precision_is_given_in_full_when_select
         })
     });
     units_verdicts(
-        "named-and-placed-units-and-zones",
+        "named-and-indexed-units-and-zones",
         columns_with_units(),
         nothing,
     )
@@ -1099,7 +1101,7 @@ fn a_column_with_a_time_unit_time_zone_or_precision_is_given_in_full_after_a_met
         })
     });
     units_verdicts(
-        "named-and-placed-units-after-a-call",
+        "named-and-indexed-units-after-a-call",
         columns_with_units(),
         after,
     )
@@ -1113,11 +1115,11 @@ fn a_column_with_a_time_unit_time_zone_or_precision_is_given_in_full_after_a_met
 /// not written in it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum At {
-    /// The index `place` counted from the front.
+    /// The index `index` counted from the front.
     Front(i64),
     /// The last index of the table.
     Last,
-    /// The index `place` counted from the end, `-1` the last.
+    /// The index `index` counted from the end, `-1` the last.
     Back(i64),
     /// The first index of the table, counted from the end.
     FirstFromTheEnd,
@@ -1133,9 +1135,9 @@ impl At {
     fn of(self, width: usize) -> i64 {
         let width = i64::try_from(width).expect("a width");
         match self {
-            Self::Front(place) | Self::Far(place) => place,
+            Self::Front(index) | Self::Far(index) => index,
             Self::Last => width - 1,
-            Self::Back(place) => -place,
+            Self::Back(index) => -index,
             Self::FirstFromTheEnd => -width,
             Self::PastTheEnd => width,
             Self::PastTheStart => -width - 1,
@@ -1147,64 +1149,64 @@ impl At {
 /// written twice, none, in another order, and mixed with an index out of bounds, each counted from
 /// the table's width, and the integers at the edges of the integer dtypes, which the width does not
 /// decide.
-fn places_given() -> Choices<Vec<At>> {
+fn indices_given() -> Choices<Vec<At>> {
     let relative = Choices::of(
-        "places",
+        "indices",
         [
-            ("the first place", vec![At::Front(0)]),
-            ("the second place", vec![At::Front(1)]),
-            ("the third place", vec![At::Front(2)]),
-            ("the last place", vec![At::Last]),
+            ("the first index", vec![At::Front(0)]),
+            ("the second index", vec![At::Front(1)]),
+            ("the third index", vec![At::Front(2)]),
+            ("the last index", vec![At::Last]),
             ("the last, from the end", vec![At::Back(1)]),
             ("the first, from the end", vec![At::FirstFromTheEnd]),
             (
-                "the third and the fourth place",
+                "the third and the fourth index",
                 vec![At::Front(2), At::Front(3)],
             ),
             ("the two ends", vec![At::Front(0), At::Back(1)]),
             ("one past the end", vec![At::PastTheEnd]),
             ("one past the start", vec![At::PastTheStart]),
-            ("the second place twice", vec![At::Front(1), At::Front(1)]),
+            ("the second index twice", vec![At::Front(1), At::Front(1)]),
             (
-                "the first place and the first from the end",
+                "the first index and the first from the end",
                 vec![At::Front(0), At::FirstFromTheEnd],
             ),
             (
-                "the last place and the last from the end",
+                "the last index and the last from the end",
                 vec![At::Last, At::Back(1)],
             ),
             ("none", Vec::new()),
             (
-                "the fourth, the second, the third place",
+                "the fourth, the second, the third index",
                 vec![At::Front(3), At::Front(1), At::Front(2)],
             ),
             (
-                "the last from the end, then the first place",
+                "the last from the end, then the first index",
                 vec![At::Back(1), At::Front(0)],
             ),
             (
-                "the first place and one past the end",
+                "the first index and one past the end",
                 vec![At::Front(0), At::PastTheEnd],
             ),
             (
-                "one past the end and the first place",
+                "one past the end and the first index",
                 vec![At::PastTheEnd, At::Front(0)],
             ),
             (
-                "the first place and one past the start",
+                "the first index and one past the start",
                 vec![At::Front(0), At::PastTheStart],
             ),
         ],
     );
     let far = literals::edge_integers().map(|written| match written {
-        Written::Integer(place) => vec![At::Far(place)],
+        Written::Integer(index) => vec![At::Far(index)],
         _ => Vec::new(),
     });
     relative.and(far).one_of_each(
         Scale::of_run(),
-        "sign and smallest class of whole numbers for the far places, each place counted from the width of its own",
-        |label, places| match places.as_slice() {
-            [At::Far(place)] => format!("{:?}", literals::sign_and_dtype_of_integer(*place)),
+        "sign and smallest class of whole numbers for the far indices, each index counted from the width of its own",
+        |label, indices| match indices.as_slice() {
+            [At::Far(index)] => format!("{:?}", literals::sign_and_dtype_of_integer(*index)),
             _ => label.to_owned(),
         },
     )
@@ -1234,9 +1236,9 @@ fn widths() -> Choices<Vec<&'static str>> {
 }
 
 fn nth_verdicts() -> Verdicts<Outcome> {
-    Grid::<Point>::new("named-and-placed-nth-places")
-        .axis(places_given(), |point, places| {
-            point.places = Some(places.clone());
+    Grid::<Point>::new("named-and-indexed-nth-indices")
+        .axis(indices_given(), |point, indices| {
+            point.indices = Some(indices.clone());
         })
         .axis(stricts(), |point, strict| point.strict = Some(*strict))
         .axis(widths(), |point, names| {
@@ -1322,7 +1324,7 @@ fn starts() -> Choices<Value> {
 }
 
 fn start_verdicts() -> Verdicts<Outcome> {
-    Grid::<Point>::new("named-and-placed-starts-on-every-table")
+    Grid::<Point>::new("named-and-indexed-starts-on-every-table")
         .axis(starts(), |point, start| point.start = Some(start.clone()))
         .axis(followers(false), |point, after| point.after = after.clone())
         .axis(tables(), |point, table| point.table = Some(*table))
@@ -1340,7 +1342,7 @@ fn every_function_is_what_polars_says_on_every_table() {
 
 /// The functions that stand in every context: one of each form that decides what is asked of the
 /// context.
-fn starts_of_the_places() -> Choices<Value> {
+fn receivers_of_the_contexts() -> Choices<Value> {
     starts().keep_unless(|label, _| {
         (!matches!(
             label,
@@ -1366,7 +1368,7 @@ fn starts_of_the_places() -> Choices<Value> {
 
 /// What follows the function where it stands in a context: no method, a method that keeps the
 /// dtype, an aggregation, a `name` method, and `name.keep`.
-fn followers_at_a_place() -> Choices<Vec<Value>> {
+fn followers_in_a_context() -> Choices<Vec<Value>> {
     followers(false).keep_unless(|label, _| {
         (!matches!(label, "nothing" | "alias" | "first" | "prefix" | "keep")).then(|| {
             "what else follows a function is held by the grids of the functions and of the classes, and the context decides what a method that keeps, aggregates or names is asked"
@@ -1377,17 +1379,17 @@ fn followers_at_a_place() -> Choices<Vec<Value>> {
 
 /// The tables the functions stand on in a context that reads a column of the table: the grid of the
 /// contexts that need no column holds the table of zero columns.
-fn place_verdicts(
+fn context_verdicts(
     name: &'static str,
-    places: Choices<Context>,
+    contexts: Choices<Context>,
     tables: Choices<Table>,
 ) -> Verdicts<Outcome> {
     Grid::<Point>::new(name)
-        .axis(starts_of_the_places(), |point, start| {
+        .axis(receivers_of_the_contexts(), |point, start| {
             point.start = Some(start.clone());
         })
-        .axis(places, |point, place| point.place = Some(*place))
-        .axis(followers_at_a_place(), |point, after| {
+        .axis(contexts, |point, context| point.context = Some(*context))
+        .axis(followers_in_a_context(), |point, after| {
             point.after = after.clone();
         })
         .axis(tables, |point, table| point.table = Some(*table))
@@ -1397,19 +1399,19 @@ fn place_verdicts(
 
 #[test]
 fn every_function_in_every_context_is_what_polars_says() {
-    place_verdicts(
-        "named-and-placed-places",
-        places::places("place"),
+    context_verdicts(
+        "named-and-indexed-contexts",
+        contexts::contexts("context"),
         tables_of_columns(),
     )
-    .assert_agree(&known_places(false), 500);
+    .assert_agree(&known_contexts(false), 500);
 }
 
 /// The contexts that stand on a table of zero columns: an expression of a select, a filter, a sort,
 /// a join's key and a group's key read no column of the table; the contexts that nest it in a
 /// column of the world, and the aggregate and the having of a group by on a column `k`, need one.
-fn places_of_no_column() -> Choices<Context> {
-    places::places("place").keep_unless(|_, context| {
+fn contexts_of_no_column() -> Choices<Context> {
+    contexts::contexts("context").keep_unless(|_, context| {
         (context.nested().is_some() || matches!(context.outer(), Outer::Aggregate | Outer::Having))
             .then(|| {
                 "the context is built around a column of the world, which a table of zero columns lacks"
@@ -1420,12 +1422,12 @@ fn places_of_no_column() -> Choices<Context> {
 
 #[test]
 fn every_function_in_a_context_that_needs_no_column_is_what_polars_says_on_zero_columns() {
-    place_verdicts(
-        "named-and-placed-places-of-no-column",
-        places_of_no_column(),
+    context_verdicts(
+        "named-and-indexed-contexts-of-no-column",
+        contexts_of_no_column(),
         Choices::of("table", [("no column", Table::NoColumns)]),
     )
-    .assert_agree(&known_places(true), 200);
+    .assert_agree(&known_contexts(true), 200);
 }
 
 // ---------------------------------------------------------------------------
@@ -1518,7 +1520,7 @@ fn step_verdicts(
 #[test]
 fn a_function_beside_other_items_is_named_as_polars_names_it() {
     step_verdicts(
-        "named-and-placed-beside-other-items",
+        "named-and-indexed-beside-other-items",
         beside(),
         tables_of_columns(),
     )
@@ -1528,7 +1530,7 @@ fn a_function_beside_other_items_is_named_as_polars_names_it() {
 #[test]
 fn a_function_beside_items_that_read_no_column_is_named_as_polars_names_it_on_zero_columns() {
     step_verdicts(
-        "named-and-placed-beside-other-items-of-no-column",
+        "named-and-indexed-beside-other-items-of-no-column",
         beside_of_no_column(),
         Choices::of("table", [("no column", Table::NoColumns)]),
     )
@@ -1575,7 +1577,7 @@ fn pivot_followers() -> Choices<Vec<Value>> {
 }
 
 fn pivot_verdicts() -> Verdicts<Outcome> {
-    Grid::<Point>::new("named-and-placed-pivot-aggregate")
+    Grid::<Point>::new("named-and-indexed-pivot-aggregate")
         .axis(pivot_starts(), |point, start| {
             point.start = Some(start.clone());
         })
@@ -1701,8 +1703,8 @@ fn starts_of_the_steps() -> Choices<Value> {
             ),
         );
     let width = the_table().width();
-    for (label, places) in places_given().iter() {
-        let resolved: Vec<i64> = places.iter().map(|place| place.of(width)).collect();
+    for (label, indices) in indices_given().iter() {
+        let resolved: Vec<i64> = indices.iter().map(|index| index.of(width)).collect();
         for (strict_label, strict) in stricts().iter() {
             axis = axis.with(
                 format!("nth({label}), strict {strict_label}"),
@@ -1714,7 +1716,7 @@ fn starts_of_the_steps() -> Choices<Value> {
 }
 
 fn step_parameter_verdicts() -> Verdicts<Outcome> {
-    Grid::<Point>::new("named-and-placed-step-parameters")
+    Grid::<Point>::new("named-and-indexed-step-parameters")
         .axis(starts_of_the_steps(), |point, start| {
             point.start = Some(start.clone());
         })
@@ -2028,7 +2030,7 @@ impl Given {
 
 /// Where the holder stands.
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Stands {
+enum Nesting {
     Itself,
     OperandOfAnOperator,
     ValueOfACondition,
@@ -2075,7 +2077,7 @@ fn flattened_arguments(entry: &str, inputs: Vec<Value>) -> Value {
 }
 
 /// What holds the inputs, as an expression, or a step. A step and a having take no context and
-/// stand nowhere, so the axes `stands` and `place` do not change their cells, and each is asked
+/// stand nowhere, so the axes `nesting` and `index` do not change their cells, and each is asked
 /// once for every choice of them.
 fn held(holder: Holder, given: Given) -> Result<(Option<Value>, Option<StepOfNone>), String> {
     let inputs = given.inputs(holder.of());
@@ -2270,15 +2272,15 @@ fn held(holder: Holder, given: Given) -> Result<(Option<Value>, Option<StepOfNon
     })
 }
 
-/// The expression the cell holds, standing as `stands` says.
-fn standing(expression: Value, stands: Stands) -> Value {
-    match stands {
-        Stands::Itself => expression,
-        Stands::OperandOfAnOperator => chain(
+/// The expression the cell holds, standing as `nesting` says.
+fn nested(expression: Value, nesting: Nesting) -> Value {
+    match nesting {
+        Nesting::Itself => expression,
+        Nesting::OperandOfAnOperator => chain(
             dageist_polars_fuzz::doc::column_call("m"),
             vec![call("Expr.add", json!({ "other": expression }))],
         ),
-        Stands::ValueOfACondition => chain(
+        Nesting::ValueOfACondition => chain(
             call(
                 "polars.when",
                 json!({ "predicates": many(vec![column("f")]) }),
@@ -2294,7 +2296,7 @@ fn standing(expression: Value, stands: Stands) -> Value {
                 ),
             ],
         ),
-        Stands::ValueOfAConditionAfterACall => chain(
+        Nesting::ValueOfAConditionAfterACall => chain(
             call(
                 "polars.when",
                 json!({ "predicates": many(vec![column("f")]) }),
@@ -2313,7 +2315,7 @@ fn standing(expression: Value, stands: Stands) -> Value {
                 ),
             ],
         ),
-        Stands::ValueOfAConditionInASecond => {
+        Nesting::ValueOfAConditionInASecond => {
             // The inner condition has no `otherwise`: it is the value of the outer one as it is,
             // which the walk carries as a condition that is not finished.
             let inner = chain(
@@ -2343,7 +2345,7 @@ fn standing(expression: Value, stands: Stands) -> Value {
                 ],
             )
         }
-        Stands::WithACallAfter => with_link(
+        Nesting::WithACallAfter => with_link(
             &expression,
             call("Expr.alias", json!({ "name": string("z") })),
         ),
@@ -2352,9 +2354,9 @@ fn standing(expression: Value, stands: Stands) -> Value {
 
 /// Where the grid of what gives no expression stands its holder: a select, `with_columns` and an
 /// aggregate.
-fn places_of_none() -> Choices<(&'static str, Context)> {
+fn contexts_of_empty_selections() -> Choices<(&'static str, Context)> {
     Choices::of(
-        "place",
+        "context",
         [
             ("select", ("LazyFrame.select", Context::step(Outer::Select))),
             (
@@ -2367,7 +2369,7 @@ fn places_of_none() -> Choices<(&'static str, Context)> {
 }
 
 fn what_gives_none_verdicts() -> Verdicts<Outcome> {
-    Grid::<Point>::new("named-and-placed-what-gives-none")
+    Grid::<Point>::new("named-and-indexed-what-gives-none")
         .axis(holders(), |point, holder| point.holds = Some(*holder))
         .axis(
             Choices::of("given", Given::ALL.map(|(label, given)| (label, given))),
@@ -2375,20 +2377,20 @@ fn what_gives_none_verdicts() -> Verdicts<Outcome> {
         )
         .axis(
             Choices::of(
-                "stands",
+                "nesting",
                 [
-                    ("the item itself", Stands::Itself),
-                    ("the operand of an operator", Stands::OperandOfAnOperator),
-                    ("the value of a condition", Stands::ValueOfACondition),
+                    ("the item itself", Nesting::Itself),
+                    ("the operand of an operator", Nesting::OperandOfAnOperator),
+                    ("the value of a condition", Nesting::ValueOfACondition),
                     (
                         "the value of a condition, a call after the holder",
-                        Stands::ValueOfAConditionAfterACall,
+                        Nesting::ValueOfAConditionAfterACall,
                     ),
                     (
                         "the value of a condition with no otherwise inside a second condition, a call after the holder",
-                        Stands::ValueOfAConditionInASecond,
+                        Nesting::ValueOfAConditionInASecond,
                     ),
-                    ("with a call after it", Stands::WithACallAfter),
+                    ("with a call after it", Nesting::WithACallAfter),
                 ],
             )
             .leave_out(
@@ -2397,15 +2399,15 @@ fn what_gives_none_verdicts() -> Verdicts<Outcome> {
                  value of a condition with a call after the holder holds, and the editor's tests of a \
                  condition's name hold it for a condition in a condition",
             ),
-            |point, stands| point.stands = Some(*stands),
+            |point, nesting| point.nesting = Some(*nesting),
         )
-        .axis(places_of_none(), |point, (step, place)| {
+        .axis(contexts_of_empty_selections(), |point, (step, context)| {
             if step.is_empty() {
-                point.place = Some(*place);
+                point.context = Some(*context);
             } else if *step == "LazyFrame.with_columns" {
                 point.step = Some(step);
             } else {
-                point.place = Some(*place);
+                point.context = Some(*context);
             }
         })
         .axis(tables_of_columns(), |point, table| {
@@ -2414,8 +2416,8 @@ fn what_gives_none_verdicts() -> Verdicts<Outcome> {
         .axis(engine_axis(), |point, engine| point.engine = Some(*engine))
         .judge(|point| {
             let mut point = point.clone();
-            let (Some(holder), Some(given), Some(stands)) =
-                (point.holds, point.given, point.stands)
+            let (Some(holder), Some(given), Some(nesting)) =
+                (point.holds, point.given, point.nesting)
             else {
                 return Judged::new(Outcome::Unbuildable("a cell holds no choice".to_owned()));
             };
@@ -2426,7 +2428,7 @@ fn what_gives_none_verdicts() -> Verdicts<Outcome> {
                 Err(reason) => return Judged::new(Outcome::Unbuildable(reason)),
                 Ok((None, Some(step))) => point.whole_step = Some(step),
                 Ok((Some(expression), _)) => {
-                    let expression = standing(expression, stands);
+                    let expression = nested(expression, nesting);
                     point.start = Some(expression["expression"]["start"].clone());
                     point.after = expression["expression"]["then"]
                         .as_array()
@@ -2611,32 +2613,32 @@ fn known_names_given() -> Vec<Known<Kind>> {
 /// The columns the indices select of a table of `width` columns, each once, as the indices of `nth`
 /// are counted: `None` where an index out of bounds is refused (`strict` is not false) or two
 /// indices are one column, for Polars refuses both and the cell agrees.
-fn columns_picked(places: &[At], width: usize, strict: Option<bool>) -> Option<Vec<i64>> {
+fn columns_picked(indices: &[At], width: usize, strict: Option<bool>) -> Option<Vec<i64>> {
     let held = i64::try_from(width).expect("a width");
-    let resolved: Vec<i64> = places.iter().map(|place| place.of(width)).collect();
+    let resolved: Vec<i64> = indices.iter().map(|index| index.of(width)).collect();
     let inside: Vec<i64> = resolved
         .iter()
         .copied()
-        .filter(|place| (-held..held).contains(place))
+        .filter(|index| (-held..held).contains(index))
         .collect();
     if strict != Some(false) && inside.len() != resolved.len() {
         return None;
     }
-    let columns: Vec<i64> = inside.iter().map(|place| place.rem_euclid(held)).collect();
+    let columns: Vec<i64> = inside.iter().map(|index| index.rem_euclid(held)).collect();
     let distinct: std::collections::BTreeSet<i64> = columns.iter().copied().collect();
     (distinct.len() == columns.len()).then_some(columns)
 }
 
 /// The labels of the indices `nth` is given that select no column or several columns of a table of
 /// one of the widths of the grid, where the cell is not one that Polars refuses.
-fn places_that_pick_other_than_one() -> Vec<String> {
+fn indices_that_pick_other_than_one() -> Vec<String> {
     let widths: Vec<usize> = widths().iter().map(|(_, names)| names.len()).collect();
-    places_given()
+    indices_given()
         .iter()
-        .filter(|(_, places)| {
+        .filter(|(_, indices)| {
             widths.iter().any(|width| {
                 stricts().iter().any(|(_, strict)| {
-                    columns_picked(places, *width, *strict).is_some_and(|picked| picked.len() != 1)
+                    columns_picked(indices, *width, *strict).is_some_and(|picked| picked.len() != 1)
                 })
             })
         })
@@ -2646,14 +2648,14 @@ fn places_that_pick_other_than_one() -> Vec<String> {
 
 /// The labels of the indices `nth` is given that are one index out of bounds of a table of one of
 /// the widths of the grid: which `strict` set to false leaves out, so that no column is selected.
-fn single_places_a_table_lacks() -> Vec<String> {
+fn single_indices_a_table_lacks() -> Vec<String> {
     let widths: Vec<usize> = widths().iter().map(|(_, names)| names.len()).collect();
-    places_given()
+    indices_given()
         .iter()
-        .filter(|(_, places)| places.len() == 1)
-        .filter(|(_, places)| {
+        .filter(|(_, indices)| indices.len() == 1)
+        .filter(|(_, indices)| {
             widths.iter().any(|width| {
-                columns_picked(places, *width, Some(false)).is_some_and(|picked| picked.is_empty())
+                columns_picked(indices, *width, Some(false)).is_some_and(|picked| picked.is_empty())
             })
         })
         .map(|(label, _)| label.to_owned())
@@ -2663,11 +2665,11 @@ fn single_places_a_table_lacks() -> Vec<String> {
 fn known_nth() -> Vec<Known<Kind>> {
     let mut known = known();
     known.push(several_columns(
-        Pattern::new().one_of("places", places_that_pick_other_than_one()),
+        Pattern::new().one_of("indices", indices_that_pick_other_than_one()),
     ));
     known.push(several_columns(
         Pattern::new()
-            .one_of("places", single_places_a_table_lacks())
+            .one_of("indices", single_indices_a_table_lacks())
             .is("strict", "false"),
     ));
     known
@@ -2793,7 +2795,7 @@ fn a_key_of_a_count_the_rows_decide(pattern: Pattern) -> Known<Kind> {
 
 /// The lines of the grids of the contexts: `no_column` is the grid of the contexts that stand on a
 /// table of zero columns, whose cells are those of that table alone.
-fn known_places(no_column: bool) -> Vec<Known<Kind>> {
+fn known_contexts(no_column: bool) -> Vec<Known<Kind>> {
     let mut known = known();
     known.push(several_columns(Pattern::new().one_of(
         "start",
@@ -2811,7 +2813,7 @@ fn known_places(no_column: bool) -> Vec<Known<Kind>> {
         ));
         known.push(a_count_as_the_key_of_a_sort_on_no_column(
             Pattern::new()
-                .is("place", "sort")
+                .is("context", "sort")
                 .one_of("start", ["ones(2)", "ones(3)", "zeros(2, String)"])
                 .is("table", "no column")
                 .one_of("engine", ["streaming", "the one Polars picks"])
@@ -2824,7 +2826,7 @@ fn known_places(no_column: bool) -> Vec<Known<Kind>> {
         ));
         known.push(a_key_of_a_count_the_rows_decide(
             Pattern::new()
-                .is("place", "group_key")
+                .is("context", "group_key")
                 .one_of("start", ["ones(2)", "ones(3)", "zeros(2, String)"])
                 .is("table", "no column"),
         ));
@@ -2850,7 +2852,7 @@ fn known_places(no_column: bool) -> Vec<Known<Kind>> {
     known.push(a_value_no_row_takes(
         Pattern::new()
             .one_of("start", ["ones(2)", "zeros(2, String)"])
-            .contains_one_of("place", ["condition.value"])
+            .contains_one_of("context", ["condition.value"])
             .is("table", "every column all null")
             .is("engine", "in memory"),
     ));
@@ -2860,7 +2862,7 @@ fn known_places(no_column: bool) -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("start", "row_index()")
                 .is("after", "first")
-                .is("place", "aggregate > over.order_by"),
+                .is("context", "aggregate > over.order_by"),
             "the tables record `row_index` followed by a method at the key of a window in an \
              aggregate as refused, which is the line the walk asks whatever method follows the \
              function, where `first` makes the key one value, which Polars accepts at the order \
@@ -2873,7 +2875,7 @@ fn known_places(no_column: bool) -> Vec<Known<Kind>> {
             Kind::WalkRefusesOnly,
             Pattern::new()
                 .is("start", "last()")
-                .is("place", "filter > condition.value"),
+                .is("context", "filter > condition.value"),
             "the walk refuses a condition that gives the predicate of a filter and a null for the \
              other rows by the rule filter-predicate-is-boolean, whatever the method is: Polars \
              accepts the condition as a Boolean, and the method is not why it is refused",
@@ -2884,7 +2886,7 @@ fn known_places(no_column: bool) -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsPanicked,
             Pattern::new()
-                .is("place", "join_left")
+                .is("context", "join_left")
                 .is("start", "first()")
                 .is("after", "prefix")
                 .is("table", "no rows"),
@@ -2899,7 +2901,7 @@ fn known_places(no_column: bool) -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsPanicked,
             Pattern::new()
-                .is("place", "group_key")
+                .is("context", "group_key")
                 .is("start", "ones(3)")
                 .one_of(
                     "table",
@@ -2915,13 +2917,13 @@ fn known_places(no_column: bool) -> Vec<Known<Kind>> {
     );
     known.push(a_key_of_a_count_the_rows_decide(
         Pattern::new()
-            .is("place", "group_key")
+            .is("context", "group_key")
             .is("start", "ones(3)")
             .is("table", "no rows"),
     ));
     known.push(a_key_of_a_count_the_rows_decide(
         Pattern::new()
-            .is("place", "group_key")
+            .is("context", "group_key")
             .one_of("start", ["ones(2)", "zeros(2, String)"]),
     ));
     known
@@ -3098,9 +3100,9 @@ fn known_units() -> Vec<Known<Kind>> {
 fn starts_of_the_steps_that_pick_other_than_one() -> Vec<String> {
     let width = the_table().width();
     let mut labels = Vec::new();
-    for (label, places) in places_given().iter() {
+    for (label, indices) in indices_given().iter() {
         for (strict_label, strict) in stricts().iter() {
-            if columns_picked(places, width, *strict).is_some_and(|picked| picked.len() != 1) {
+            if columns_picked(indices, width, *strict).is_some_and(|picked| picked.len() != 1) {
                 labels.push(format!("nth({label}), strict {strict_label}"));
             }
         }
@@ -3114,9 +3116,9 @@ fn starts_of_the_steps_that_pick_other_than_one() -> Vec<String> {
 fn starts_of_the_steps_that_pick_the_first_column() -> Vec<String> {
     let width = the_table().width();
     let mut labels = vec!["first()".to_owned()];
-    for (label, places) in places_given().iter() {
+    for (label, indices) in indices_given().iter() {
         for (strict_label, strict) in stricts().iter() {
-            if columns_picked(places, width, *strict).is_some_and(|picked| picked == [0]) {
+            if columns_picked(indices, width, *strict).is_some_and(|picked| picked == [0]) {
                 labels.push(format!("nth({label}), strict {strict_label}"));
             }
         }
@@ -3180,9 +3182,9 @@ fn known_step_parameters() -> Vec<Known<Kind>> {
         "nth(the last, from the end), strict false",
         "nth(the last, from the end), strict true",
         "nth(the last, from the end), strict unset, so true",
-        "nth(one past the end and the first place), strict false",
-        "nth(the first place and one past the end), strict false",
-        "nth(the first place and one past the start), strict false",
+        "nth(one past the end and the first index), strict false",
+        "nth(the first index and one past the end), strict false",
+        "nth(the first index and one past the start), strict false",
     ];
     known.push(
         Known::new(
@@ -3486,7 +3488,7 @@ fn known_what_gives_none() -> Vec<Known<Kind>> {
             Pattern::new()
                 .one_of("holder", ["polars.struct", "polars.cum_sum_horizontal"])
                 .one_of("given", BESIDE_A_COLUMN)
-                .is("stands", "the operand of an operator"),
+                .is("nesting", "the operand of an operator"),
             "the walk does not tell arithmetic on a struct, which Polars does field by field: a limit the \
              walk has by design, which the explanation names among what the walk cannot tell",
         )
@@ -3498,7 +3500,7 @@ fn known_what_gives_none() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("holder", "polars.concat_arr")
                 .one_of("given", BESIDE_A_COLUMN)
-                .is("stands", "the operand of an operator"),
+                .is("nesting", "the operand of an operator"),
             "the dtype the walk gives after an operator is the example of the class the tables \
              measured, an array of width 2, where Polars resolves the array as wide as it is, \
              which here is 1 (#425)",

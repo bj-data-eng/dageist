@@ -23,7 +23,7 @@ use dageist_engine_contract::{
 };
 
 use dageist_engine_contract::{
-    NativeOutcome, Place, RunCause, StepId, StepRefusal, StepRows, Value,
+    Location, NativeOutcome, RunCause, StepId, StepRefusal, StepRows, Value,
 };
 
 use dageist_engine_contract::{ExpressionDtypes, NativeStep, Resolution, Segment};
@@ -389,7 +389,7 @@ pub(crate) fn serve_document_plan_fixture(
             {
                 let step = id.clone().into_model().unwrap();
                 let refusal = StepRefusal::new(
-                    Place::of_step(0, Some(step)),
+                    Location::of_step(0, Some(step)),
                     RunCause::UnknownTable("absent".to_owned()),
                 );
                 WireNativeOutcome::Refused {
@@ -1006,7 +1006,7 @@ pub(crate) fn serve_multipart_terminal_fixture(
         .map(|(index, step)| {
             let expressions = if index == 0 {
                 vec![ExpressionDtypes::new(
-                    Place::of_step(0, Some(step.clone()))
+                    Location::of_step(0, Some(step.clone()))
                         .then(Segment::Parameter("exprs".to_owned()))
                         .then(Segment::Item(0)),
                     Resolution::Dtype(Dtype::Int64),

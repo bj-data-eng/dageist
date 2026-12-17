@@ -23,7 +23,7 @@ export function handlingOf(problem: ProblemView): Handling {
     case 'stepChanged':
     case 'nothing':
     case 'doesNotFit':
-    case 'wrongPlace':
+    case 'wrongLocation':
     case 'notPerItem':
     case 'noDefault':
     case 'outOfRange':

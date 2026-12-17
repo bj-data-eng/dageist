@@ -3,26 +3,30 @@
 
 use dageist_catalog::allowed::Outer;
 use dageist_editor::document::Document;
-use dageist_engine_contract::Place;
+use dageist_engine_contract::Location;
 
 use super::arguments::sample_for;
 use super::documents::call_at;
 use super::documents::entry;
 
-/// The document with every parameter the engine offers of the call at `place` that it is not
+/// The document with every parameter the engine offers of the call at `location` that it is not
 /// given, given a value of its kind. A parameter that the call refuses beside what it is given is
 /// left out.
-pub(super) fn with_all_parameters(document: &Document, place: &Place, outer: Outer) -> Document {
+pub(super) fn with_all_parameters(
+    document: &Document,
+    location: &Location,
+    outer: Outer,
+) -> Document {
     let mut document = document.clone();
-    let entry = entry(call_at(&document, place).entry_id());
+    let entry = entry(call_at(&document, location).entry_id());
     for parameter in entry.parameters().iter().filter(|held| held.offered()) {
-        if call_at(&document, place)
+        if call_at(&document, location)
             .argument(parameter.name())
             .is_some()
         {
             continue;
         }
-        let target = place
+        let target = location
             .clone()
             .then(dageist_engine_contract::Segment::Parameter(
                 parameter.name().to_owned(),
@@ -34,9 +38,9 @@ pub(super) fn with_all_parameters(document: &Document, place: &Place, outer: Out
     document
 }
 
-/// The parameters of the call at `place` that the engine offers and that it is given.
-pub(super) fn given_parameters(document: &Document, place: &Place) -> Vec<&'static str> {
-    let call = call_at(document, place);
+/// The parameters of the call at `location` that the engine offers and that it is given.
+pub(super) fn given_parameters(document: &Document, location: &Location) -> Vec<&'static str> {
+    let call = call_at(document, location);
     entry(call.entry_id())
         .parameters()
         .iter()

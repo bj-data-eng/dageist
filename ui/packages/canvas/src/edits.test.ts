@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { FrameView, GraphEdit, GraphEditAnswerView, GraphView } from '@dageist/host';
+import type { BoundsView, GraphEdit, GraphEditAnswerView, GraphView } from '@dageist/host';
 import { decodeGraph } from '@dageist/host';
 
 import graphFixture from '../../host/fixtures/graph.json';
@@ -34,9 +34,9 @@ function fakeHost(): {
       const added = edit.edit === 'add' ? 'transform' : null;
       return { kind: 'edited', graph: { ...start, revision, layoutRevision: layout }, added };
     },
-    placeNode: async (asked: number, node: string, _frame: FrameView) => {
+    setNodeBounds: async (asked: number, node: string, _bounds: BoundsView) => {
       await Promise.resolve();
-      sent.push(`place ${node} at ${String(asked)}`);
+      sent.push(`set bounds ${node} at ${String(asked)}`);
       if (asked !== layout) throw new Error(`stale: ${String(asked)} is not ${String(layout)}`);
       layout += 1;
       return { layoutRevision: layout };
@@ -71,20 +71,20 @@ function queued(): {
   return { edits, sent, views, refusals, failures };
 }
 
-const FRAME: FrameView = { x: 10, y: 20, width: null, height: null };
+const BOUNDS: BoundsView = { x: 10, y: 20, width: null, height: null };
 
 describe('the queue of edits', () => {
-  it('places several boxes asked for at once, each at the revision the one before gave', async () => {
+  it('sets the bounds of several boxes asked for at once, each at the revision the one before gave', async () => {
     const { edits, sent, failures, views } = queued();
-    await Promise.all([edits.place(DOCUMENTS, FRAME), edits.place(PARAMETERS, FRAME)]);
+    await Promise.all([edits.setBounds(DOCUMENTS, BOUNDS), edits.setBounds(PARAMETERS, BOUNDS)]);
     expect(failures).toEqual([]);
     const layout = start.layoutRevision;
     expect(sent).toEqual([
-      `place ${DOCUMENTS} at ${String(layout)}`,
-      `place ${PARAMETERS} at ${String(layout + 1)}`,
+      `set bounds ${DOCUMENTS} at ${String(layout)}`,
+      `set bounds ${PARAMETERS} at ${String(layout + 1)}`,
     ]);
     expect(views.at(-1)?.layoutRevision).toBe(layout + 2);
-    expect(views.at(-1)?.nodes.find((node) => node.id === PARAMETERS)?.frame).toEqual(FRAME);
+    expect(views.at(-1)?.nodes.find((node) => node.id === PARAMETERS)?.bounds).toEqual(BOUNDS);
   });
 
   it('removes several boxes asked for at once, each at the revision the one before gave', async () => {
@@ -100,7 +100,7 @@ describe('the queue of edits', () => {
     ]);
   });
 
-  it('places a box it added where it was asked to, after the edit that added it', async () => {
+  it('sets the bounds of a box it added where it was asked to, after the edit that added it', async () => {
     const { edits, sent } = queued();
     await edits.edit({ edit: 'add', kind: 'transform', follows: DOCUMENTS, name: null }, () => ({
       x: 400,
@@ -108,7 +108,7 @@ describe('the queue of edits', () => {
     }));
     expect(sent).toEqual([
       `edit add at ${String(start.revision)}`,
-      `place transform at ${String(start.layoutRevision)}`,
+      `set bounds transform at ${String(start.layoutRevision)}`,
     ]);
   });
 

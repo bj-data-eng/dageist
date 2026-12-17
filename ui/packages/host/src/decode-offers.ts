@@ -35,7 +35,7 @@ import {
   readString,
   readTagged,
 } from './decode';
-import { readOfferPlace, readRefusal, readVerdict } from './decode-run';
+import { readInsertionPoint, readRefusal, readVerdict } from './decode-run';
 
 const readLiteral: Decode<LiteralView> = readTagged<LiteralView>('kind', {
   integer: {
@@ -99,18 +99,21 @@ const readEntryOffer: Decode<EntryOfferView> = readRecord(
   }),
 );
 
-const readOffers: Decode<OffersView> = readRecord(['place', 'entries'], (fields, path) => ({
-  place: readField(fields, path, 'place', readOfferPlace),
-  entries: readField(fields, path, 'entries', readList(readEntryOffer)),
-}));
+const readOffers: Decode<OffersView> = readRecord(
+  ['insertionPoint', 'entries'],
+  (fields, path) => ({
+    insertionPoint: readField(fields, path, 'insertionPoint', readInsertionPoint),
+    entries: readField(fields, path, 'entries', readList(readEntryOffer)),
+  }),
+);
 
 const readWrapOffer: Decode<WrapOfferView> = readRecord(['entry', 'verdict'], (fields, path) => ({
   entry: readField(fields, path, 'entry', readString),
   verdict: readField(fields, path, 'verdict', readVerdict),
 }));
 
-const readWraps: Decode<WrapsView> = readRecord(['place', 'entries'], (fields, path) => ({
-  place: readField(fields, path, 'place', readOfferPlace),
+const readWraps: Decode<WrapsView> = readRecord(['insertionPoint', 'entries'], (fields, path) => ({
+  insertionPoint: readField(fields, path, 'insertionPoint', readInsertionPoint),
   entries: readField(fields, path, 'entries', readList(readWrapOffer)),
 }));
 

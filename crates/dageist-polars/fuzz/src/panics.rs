@@ -127,7 +127,7 @@ pub fn install() {
 }
 
 fn is_own_source(location: Option<&str>) -> bool {
-    location.is_some_and(|place| OWN_SOURCES.iter().any(|own| place.starts_with(own)))
+    location.is_some_and(|location| OWN_SOURCES.iter().any(|own| location.starts_with(own)))
 }
 
 fn first_line(text: &str) -> String {
@@ -148,9 +148,14 @@ fn is_recovered(message: &str) -> bool {
 }
 
 fn record(info: &PanicHookInfo<'_>) {
-    let location = info
-        .location()
-        .map(|place| format!("{}:{}:{}", place.file(), place.line(), place.column()));
+    let location = info.location().map(|location| {
+        format!(
+            "{}:{}:{}",
+            location.file(),
+            location.line(),
+            location.column()
+        )
+    });
     if is_own_source(location.as_deref()) {
         return;
     }

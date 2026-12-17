@@ -15,10 +15,10 @@ import type {
   EndingView,
   ExpressionDtypesView,
   NestedPosition,
-  OfferPlaceView,
+  InsertionPointView,
   OuterPosition,
   OutcomeView,
-  PlaceView,
+  LocationView,
   RefusalSourceView,
   RefusalView,
   ResolutionView,
@@ -26,7 +26,7 @@ import type {
   RunView,
   SegmentView,
   StageView,
-  StandingView,
+  WalkedCallView,
   StepReportView,
   ValueShapeView,
   VerdictView,
@@ -89,7 +89,7 @@ const readSegment: Decode<SegmentView> = readTagged<SegmentView>('kind', {
   },
 });
 
-export const readPlace: Decode<PlaceView> = readRecord(
+export const readLocation: Decode<LocationView> = readRecord(
   ['stepIndex', 'stepId', 'path'],
   (fields, path) => ({
     stepIndex: readField(fields, path, 'stepIndex', readNullable(readCount)),
@@ -125,9 +125,9 @@ const readResolution: Decode<ResolutionView> = readTagged<ResolutionView>('kind'
 });
 
 const readExpressionDtypes: Decode<ExpressionDtypesView> = readRecord(
-  ['place', 'start', 'links'],
+  ['location', 'start', 'links'],
   (fields, path) => ({
-    place: readField(fields, path, 'place', readPlace),
+    location: readField(fields, path, 'location', readLocation),
     start: readField(fields, path, 'start', readResolution),
     links: readField(fields, path, 'links', readList(readResolution)),
   }),
@@ -165,7 +165,7 @@ export const readContext: Decode<ContextView> = readRecord(['outer', 'nested'], 
   nested: readField(fields, path, 'nested', readNullable(readNested)),
 }));
 
-export const readOfferPlace: Decode<OfferPlaceView> = readRecord(
+export const readInsertionPoint: Decode<InsertionPointView> = readRecord(
   ['context', 'after'],
   (fields, path) => ({
     context: readField(fields, path, 'context', readContext),
@@ -245,10 +245,13 @@ export const readVerdict: Decode<VerdictView> = readTagged<VerdictView>('kind', 
   },
 });
 
-const readStanding: Decode<StandingView> = readRecord(['follows', 'verdict'], (fields, path) => ({
-  follows: readField(fields, path, 'follows', readNullable(readAfter)),
-  verdict: readField(fields, path, 'verdict', readNullable(readVerdict)),
-}));
+const readWalkedCall: Decode<WalkedCallView> = readRecord(
+  ['follows', 'verdict'],
+  (fields, path) => ({
+    follows: readField(fields, path, 'follows', readNullable(readAfter)),
+    verdict: readField(fields, path, 'verdict', readNullable(readVerdict)),
+  }),
+);
 
 const readStruct: Decode<StructView> = readRecord(['dtype', 'fields'], (fields, path) => ({
   dtype: readField(fields, path, 'dtype', readString),
@@ -256,21 +259,26 @@ const readStruct: Decode<StructView> = readRecord(['dtype', 'fields'], (fields, 
 }));
 
 const readWalkedExpression: Decode<WalkedExpressionView> = readRecord(
-  ['place', 'context', 'calls', 'places', 'fields', 'ending'],
+  ['location', 'context', 'calls', 'insertionPoints', 'fields', 'ending'],
   (fields, path) => ({
-    place: readField(fields, path, 'place', readPlace),
+    location: readField(fields, path, 'location', readLocation),
     context: readField(fields, path, 'context', readNullable(readContext)),
-    calls: readField(fields, path, 'calls', readList(readStanding)),
-    places: readField(fields, path, 'places', readList(readNullable(readOfferPlace))),
+    calls: readField(fields, path, 'calls', readList(readWalkedCall)),
+    insertionPoints: readField(
+      fields,
+      path,
+      'insertionPoints',
+      readList(readNullable(readInsertionPoint)),
+    ),
     fields: readField(fields, path, 'fields', readList(readNullable(readStruct))),
     ending: readField(fields, path, 'ending', readNullable(readEnding)),
   }),
 );
 
 const readWalkRefusal: Decode<WalkRefusalView> = readRecord(
-  ['place', 'refusal', 'atEnd', 'case'],
+  ['location', 'refusal', 'atEnd', 'case'],
   (fields, path) => ({
-    place: readField(fields, path, 'place', readPlace),
+    location: readField(fields, path, 'location', readLocation),
     refusal: readField(fields, path, 'refusal', readRefusal),
     atEnd: readField(fields, path, 'atEnd', readBoolean),
     case: readField(fields, path, 'case', readNullable(readCase)),
@@ -377,19 +385,19 @@ const readOutcome: Decode<OutcomeView> = readTagged<OutcomeView>('status', {
     }),
   },
   refused: {
-    fields: ['place', 'cause', 'case'],
+    fields: ['location', 'cause', 'case'],
     read: (fields, path) => ({
       status: 'refused',
-      place: readField(fields, path, 'place', readPlace),
+      location: readField(fields, path, 'location', readLocation),
       cause: readField(fields, path, 'cause', readCause),
       case: readField(fields, path, 'case', readNullable(readCase)),
     }),
   },
   incomplete: {
-    fields: ['place'],
+    fields: ['location'],
     read: (fields, path) => ({
       status: 'incomplete',
-      place: readField(fields, path, 'place', readPlace),
+      location: readField(fields, path, 'location', readLocation),
     }),
   },
   notRun: {
@@ -411,7 +419,7 @@ const readStepReport: Decode<StepReportView> = readRecord(
     count: readField(fields, path, 'count', readCountView),
     expressions: readField(fields, path, 'expressions', readList(readExpressionDtypes)),
     walk: readField(fields, path, 'walk', readWalk),
-    atDefault: readField(fields, path, 'atDefault', readList(readPlace)),
+    atDefault: readField(fields, path, 'atDefault', readList(readLocation)),
   }),
 );
 

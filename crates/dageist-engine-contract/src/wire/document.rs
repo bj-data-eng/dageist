@@ -11,7 +11,7 @@ use crate::{
 
 use super::{
     HandleKind, ModelError, WireCall, WireDtype, WireEngineError, WireFirstValues, WireHandle,
-    WireInputs, WirePlace, WireRunCause, WireSchema, WireStepId, WireWorkingRows,
+    WireInputs, WireLocation, WireRunCause, WireSchema, WireStepId, WireWorkingRows,
     model::required_option,
 };
 
@@ -320,7 +320,7 @@ impl WireNativeStep {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WireExpressionDtypes {
-    place: WirePlace,
+    location: WireLocation,
     start: WireResolution,
     links: Vec<WireResolution>,
 }
@@ -328,7 +328,7 @@ pub struct WireExpressionDtypes {
 impl WireExpressionDtypes {
     fn from_model(expression: &ExpressionDtypes) -> Result<Self, ModelError> {
         Ok(Self {
-            place: WirePlace::from_model(expression.place())?,
+            location: WireLocation::from_model(expression.location())?,
             start: WireResolution::from_model(expression.start())?,
             links: expression
                 .links()
@@ -340,7 +340,7 @@ impl WireExpressionDtypes {
 
     fn into_model(self) -> Result<ExpressionDtypes, ModelError> {
         Ok(ExpressionDtypes::new(
-            self.place.into_model()?,
+            self.location.into_model()?,
             self.start.into_model()?,
             self.links
                 .into_iter()
@@ -400,7 +400,7 @@ impl WireResolution {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WireStepRefusal {
-    place: WirePlace,
+    location: WireLocation,
     cause: WireRunCause,
 }
 
@@ -412,7 +412,7 @@ impl WireStepRefusal {
     /// Returns an error if a position exceeds the wire representation.
     pub fn from_model(refusal: &StepRefusal) -> Result<Self, ModelError> {
         Ok(Self {
-            place: WirePlace::from_model(refusal.place())?,
+            location: WireLocation::from_model(refusal.location())?,
             cause: WireRunCause::from_model(refusal.cause()),
         })
     }
@@ -424,7 +424,7 @@ impl WireStepRefusal {
     /// Returns an error if the refusal's location is invalid.
     pub fn into_model(self) -> Result<StepRefusal, ModelError> {
         Ok(StepRefusal::new(
-            self.place.into_model()?,
+            self.location.into_model()?,
             self.cause.into_model(),
         ))
     }

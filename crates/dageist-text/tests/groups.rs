@@ -260,7 +260,7 @@ fn keys_are_given_by_position_by_name_and_with_the_order_kept() {
 }
 
 #[test]
-fn a_step_that_groups_stands_among_the_steps_before_and_after_it() {
+fn a_step_that_groups_is_among_the_steps_before_and_after_it() {
     let held = document(&[
         step(
             "filter",
@@ -380,7 +380,7 @@ fn a_call_on_a_group_by_that_stands_on_the_table_is_refused_with_the_catalogues_
     refused(r#"lf.agg(pl.col("x").sum())"#, (1, 4, 7), |cause| {
         matches!(
             cause,
-            Cause::WrongPlace {
+            Cause::WrongPosition {
                 entry: "LazyGroupBy.agg",
                 ..
             }

@@ -3,11 +3,12 @@
 
 use dageist_catalog::Applies;
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
-use dageist_editor::allowed::{After, Literal, OfferPlace};
+use dageist_editor::allowed::{After, InsertionPoint, Literal};
 use dageist_editor::document::{Document, Step};
 use dageist_editor::document::{checked_expression, field_start, literal_expression};
 use dageist_engine_contract::{
-    Call, DocumentDtype, Given, Place, RefusalSource, Segment, Start, StepId, TimeZonePolicy, Value,
+    Call, DocumentDtype, Given, Location, RefusalSource, Segment, Start, StepId, TimeZonePolicy,
+    Value,
 };
 
 use super::Case;
@@ -379,7 +380,7 @@ fn reshape_cases() -> Vec<Case> {
             ),
         },
         Case {
-            name: "a step that takes the rows at places given the text of a column as the places"
+            name: "a step that takes the rows at indices given the text of a column as the indices"
                 .to_owned(),
             document: one_step(
                 "LazyFrame.gather",
@@ -502,7 +503,7 @@ pub(super) fn call_cases(planner: &mut Planner<'_>) -> Vec<Case> {
             &at,
             plan.links.len(),
             id,
-            &OfferPlace::new(
+            &InsertionPoint::new(
                 found_context,
                 After::Value {
                     dtype: class,
@@ -595,7 +596,7 @@ fn refused_the_same(document: &Document, index: usize, source: RefusalSource) ->
         .iter()
         .max_by_key(|walked| walked.calls().len())
         .and_then(|walked| walked.calls().get(index))
-        .and_then(dageist_editor::document::Standing::verdict)
+        .and_then(dageist_editor::document::WalkedCall::verdict)
         .and_then(dageist_editor::allowed::Verdict::refusal)
         .is_some_and(|refusal| refusal.source() == source)
 }
@@ -610,7 +611,7 @@ fn method_chain(
     shape: Shape,
     id: &str,
     arguments: Vec<(&str, Value)>,
-) -> (Document, Place, usize) {
+) -> (Document, Location, usize) {
     let grid = planner.grid;
     let context = grid.context_at(Context::step(Outer::Select));
     let plan = planner.reach(context)[&(class, shape)].clone();
@@ -620,7 +621,7 @@ fn method_chain(
         &at,
         plan.links.len(),
         id,
-        &OfferPlace::new(
+        &InsertionPoint::new(
             grid.contexts[context],
             After::Value {
                 dtype: class,
@@ -756,7 +757,7 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
         &at,
         methods,
         "Expr.eq",
-        &OfferPlace::new(
+        &InsertionPoint::new(
             select,
             After::Value {
                 dtype: Representative::DatetimeZoned,

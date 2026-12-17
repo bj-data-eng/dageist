@@ -209,7 +209,7 @@ fn item(ran: &Ran, at: usize) -> &WalkedExpression {
         .walk()
         .expressions()
         .iter()
-        .find(|expression| expression.place().path() == path)
+        .find(|expression| expression.location().path() == path)
         .unwrap_or_else(|| panic!("the walk holds no item {at}"))
 }
 
@@ -622,7 +622,7 @@ fn counts_typed_in() -> Vec<Typed> {
             ]),
         ),
         ran(
-            "int_range from a place to itself",
+            "int_range from a context to itself",
             int_range(vec![
                 ("start", integer_literal(5)),
                 ("end", integer_literal(5)),
@@ -1588,10 +1588,10 @@ fn forms(column: &str) -> Vec<(&'static str, Value)> {
 }
 
 /// Builds and runs one document placement for a range expression.
-type RangePlace = fn(&Value) -> Ran;
+type RangeContext = fn(&Value) -> Ran;
 
-fn places() -> Choices<RangePlace> {
-    let cases: [(&str, RangePlace); 14] = [
+fn contexts() -> Choices<RangeContext> {
+    let cases: [(&str, RangeContext); 14] = [
         ("a select", |start| select_of(vec![start.clone()])),
         ("a select beside the rows", |start| {
             select_of(vec![field("k"), start.clone()])
@@ -1682,7 +1682,7 @@ fn places() -> Choices<RangePlace> {
             ])
         }),
     ];
-    Choices::of("place", cases)
+    Choices::of("context", cases)
 }
 
 fn start_call(expression: &Value) -> Value {
@@ -1729,13 +1729,13 @@ fn parameter_cases() -> Choices<Value> {
 
 #[test]
 fn every_parameter_of_a_range_is_given_one_value_as_polars_asks_in_every_context() {
-    Grid::<(Option<Value>, Option<RangePlace>)>::new("range-parameter-places")
+    Grid::<(Option<Value>, Option<RangeContext>)>::new("range-parameter-contexts")
         .axis(parameter_cases(), |point, start| {
             point.0 = Some(start.clone())
         })
-        .axis(places(), |point, place| point.1 = Some(*place))
-        .judge(|(start, place)| {
-            let report = place.expect("a place")(start.as_ref().expect("a range"));
+        .axis(contexts(), |point, context| point.1 = Some(*context))
+        .judge(|(start, context)| {
+            let report = context.expect("a context")(start.as_ref().expect("a range"));
             compare(&report, None).second_judge(parity::unwired())
         })
         .assert_agree(&[], 812);
@@ -2241,7 +2241,7 @@ fn a_slice_by_a_negative_length_is_refused_of_a_value_with_a_column_and_of_one_w
             ),
         ),
         (
-            "the places of a range in a column, accumulated",
+            "the contexts of a range in a column, accumulated",
             on_column(
                 "a",
                 vec![with("Expr.gather", "indices", four()), cum(), head()],

@@ -10,8 +10,8 @@ function popover(
   inAnchor: readonly string[] = [],
 ): Floating<string> {
   return {
-    panel: { contains: (place) => inPanel.includes(place) },
-    anchor: { contains: (place) => place === anchorAt || inAnchor.includes(place) },
+    panel: { contains: (target) => inPanel.includes(target) },
+    anchor: { contains: (target) => target === anchorAt || inAnchor.includes(target) },
     anchorAt,
   };
 }
@@ -50,9 +50,9 @@ describe('belongsTo', () => {
 });
 
 /** Focus has nowhere to be when nothing has it, or the page does. */
-const lost = (place: string | null): boolean => place === null || place === 'body';
+const lost = (target: string | null): boolean => target === null || target === 'body';
 /** A node is still there unless it is called gone. */
-const present = (place: string): boolean => place !== 'gone';
+const present = (target: string): boolean => target !== 'gone';
 
 describe('returnTarget', () => {
   it('puts focus back on the opener when it has nowhere to be', () => {

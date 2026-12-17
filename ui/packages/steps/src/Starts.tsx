@@ -28,7 +28,7 @@ import {
   under,
 } from './model/doc';
 import type { Frame } from './model/frame';
-import { within } from './model/place';
+import { within } from './model/insertionPoint';
 import { HOLE, listArgument } from './model/requests';
 import type { Opening, ValueList } from './model/starts';
 import {
@@ -134,7 +134,7 @@ function ValueLines({ list, call, callPath, frame }: ValueLinesProps): React.JSX
           item === null ? given : given?.kind === 'many' ? given.items[item] : undefined;
         // The values stand where the expression stands, unless the catalogue names a position for
         // them.
-        const stands = within(outer, parameter.position);
+        const positionsOfParameter = within(outer, parameter.position);
         return (
           <Cells key={pathKey(path)}>
             <ValueSlot
@@ -142,7 +142,7 @@ function ValueLines({ list, call, callPath, frame }: ValueLinesProps): React.JSX
               path={path}
               frame={frame}
               label={describe(parameter)}
-              positions={stands.length === 0 ? null : stands}
+              positions={positionsOfParameter.length === 0 ? null : positionsOfParameter}
               argument={null}
               openId={freshKey(step.id, path)}
               // The first value is the one the function must be given, so it is only unset.

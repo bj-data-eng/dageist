@@ -67,7 +67,7 @@ import { findColumn } from './model/frame';
 import { findInput, inputLines } from './model/inputs';
 import { lineIntoNewListAction } from './model/actions';
 import { comparisonOption, comparisonOptions } from './model/catalogue';
-import { NO_POSITIONS, placeRequest, startRequest } from './model/place';
+import { NO_POSITIONS, insertionPointRequest, startRequest } from './model/insertionPoint';
 import {
   HOLE,
   fieldArgument,
@@ -379,9 +379,12 @@ function TestBlocks({ test, path, frame, remove, add }: TestBlocksProps): React.
       : {
           entry: test.comparison.entry,
           parameter: 'other',
-          place: { positions, after: { kind: 'value', dtype: column.dtype, shape: 'many' } },
+          insertionPoint: {
+            positions,
+            after: { kind: 'value', dtype: column.dtype, shape: 'many' },
+          },
         };
-  const standing = prepared?.chains.get(pathKey(path))?.places[0] ?? null;
+  const insertionPoint = prepared?.chains.get(pathKey(path))?.insertionPoints[0] ?? null;
   const [inserting, setInserting] = useState<HTMLElement | null>(null);
   const insertion = fieldInsertion(test);
 
@@ -453,7 +456,7 @@ function TestBlocks({ test, path, frame, remove, add }: TestBlocksProps): React.
                       void edits.swapLink(
                         linkPath,
                         option.entry,
-                        standing === null ? null : placeRequest(standing),
+                        insertionPoint === null ? null : insertionPointRequest(insertionPoint),
                       );
                     },
                     { id: option.entry, look: 'compare' },

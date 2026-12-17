@@ -1200,7 +1200,7 @@ column slices do build documents that select, and still compare the walk with Po
 without running their rows, so that the worker would be given a document that makes a range no one has counted. The 22
 are `column-direct-cuts`, `datetime-edges`, `durations-typed-in`, `join-keys-plan`, `range-column-expression-cuts`,
 `range-counts-typed-in`, `range-direct-cuts`, `range-foldable-chain-cuts`, `range-intrinsic-refusals`,
-`range-literal-expression-cuts`, `range-ordinary-chain-cuts`, `range-parameter-places`, `range-typed-counts`,
+`range-literal-expression-cuts`, `range-ordinary-chain-cuts`, `range-parameter-contexts`, `range-typed-counts`,
 `taken-scalar-parameters`, `taken-shift-fill`, `taken-window`, `timezone-names-bypass`,
 `timezone-names-validated`, `timezone-offsets-bypass`, `timezone-offsets-decorated-bypass`,
 `timezone-offsets-decorated-validated` and `timezone-offsets-validated`. For the other three, `group-window`,
@@ -1480,7 +1480,7 @@ A grid is built from two layers. The framework's mechanics are `dageist_fuzz::gr
 product of them, the threads that judge every cell, the `Known` lines and the tally. The engine's half is the
 package `dageist-polars-fuzz`, in [`crates/dageist-polars/fuzz/`](../crates/dageist-polars/fuzz/src/lib.rs):
 the judge of a cell (`judge`), the one table every grid runs on (`world`), the literals at the edges of every
-class (`literals`), every context (`places`), and the axes the catalogue and the tables
+class (`literals`), every context (`contexts`), and the axes the catalogue and the tables
 give (`axes`). The grids are in `crates/dageist-polars/fuzz/tests/grids/`. A run judges every cell of
 every grid:
 
@@ -1535,7 +1535,7 @@ framework, and what an axis leaves out it names, with why:
 | The column a step runs on | `World::get().classes(name)` (one column of each class) or `columns(name)` (with the dtypes no class stands for); a cell's table is `World::of(&[labels])` |
 | A literal | `literals::every_value()` (or `edge_integers`, `edge_floats`, `edge_strings`) and `literals::dtype_words()`; `literals::one_of(class)` and `null_of(class)` for one of a class |
 | A method, a parameter, a call | `axes::entries`, `expression_parameters`, `literal_parameters` (by role), `aggregates`, `not_aggregating`, `calls_that_do` (by what the tables say a call does), `calls_on`; `axes::call_of`, `filler` and `method_given` build them |
-| The context of an expression | `places::places(name)` or `step_places(name)`, and `places::at(context, expression, table)` |
+| The context of an expression | `contexts::contexts(name)` or `step_contexts(name)`, and `contexts::at(context, expression, table)` |
 | The options of a call | `axes::settings(entry, column)` |
 | The order of two operands | `axes::orders(name)` |
 

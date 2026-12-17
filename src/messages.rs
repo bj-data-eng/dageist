@@ -129,7 +129,7 @@ pub fn graph_message(edit: &Edit, before: &Graph, after: &Graph) -> String {
 
 /// The message moving or sizing the box of `node` is saved with.
 #[must_use]
-pub fn place_message(graph: &Graph, node: &NodeId) -> String {
+pub fn move_message(graph: &Graph, node: &NodeId) -> String {
     format!("Move {}", name(graph, node))
 }
 
@@ -146,7 +146,7 @@ mod tests {
         ParameterName, Reference, Slot,
     };
 
-    use super::{graph_message, place_message, steps_message};
+    use super::{graph_message, move_message, steps_message};
 
     const DOCUMENTS: &str = "0197a3c2-5e10-7d4b-9c1e-2b6f0a8d4e31";
     const TIMING: &str = "0197a3c2-7a44-7f02-8b3d-91c5e7f2a610";
@@ -369,7 +369,7 @@ mod tests {
 
     #[test]
     fn a_box_moved_and_steps_changed_are_saved_with_the_node_they_belong_to() {
-        assert_eq!(place_message(&graph(), &id(TIMING)), "Move Document timing");
+        assert_eq!(move_message(&graph(), &id(TIMING)), "Move Document timing");
         assert_eq!(
             steps_message(&graph(), &id(TIMING)),
             "Change the steps of Document timing"

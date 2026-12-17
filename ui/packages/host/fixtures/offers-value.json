@@ -1,5 +1,5 @@
 {
-  "place": {
+  "insertionPoint": {
     "context": {
       "outer": "select",
       "nested": null

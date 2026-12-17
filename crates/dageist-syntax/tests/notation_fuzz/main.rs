@@ -241,7 +241,7 @@ fn failure(name: &str, detail: String) -> Result<CaseOutcome> {
 
 /// The position `offset` bytes into `text`, counting lines and characters as the parser is
 /// meant to: a line ends at `\n`, at `\r\n` and at a `\r` alone.
-fn place(text: &str, offset: usize) -> Option<Position> {
+fn position_of(text: &str, offset: usize) -> Option<Position> {
     let before = text.get(..offset)?;
     let (mut line, mut column) = (1, 1);
     let mut characters = before.chars().peekable();
@@ -292,7 +292,7 @@ impl CaseTarget for NotationTarget {
                     );
                 }
                 for position in [start, end] {
-                    if place(case, position.offset()) != Some(position) {
+                    if position_of(case, position.offset()) != Some(position) {
                         return failure(
                             WITHIN,
                             format!("{position:?} is not where its offset is in {case:?}"),

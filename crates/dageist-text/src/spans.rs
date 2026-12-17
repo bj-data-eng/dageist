@@ -19,7 +19,7 @@ pub(crate) struct ValueSpans {
     pub parts: Parts,
 }
 
-/// The parts of an argument that a `Place` can name.
+/// The parts of an argument that a `Location` can name.
 #[derive(Debug, Clone)]
 pub(crate) enum Parts {
     None,

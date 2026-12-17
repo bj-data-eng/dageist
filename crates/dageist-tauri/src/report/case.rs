@@ -24,7 +24,7 @@ use dageist_catalog::allowed::{Representative, ResultDtype, dtype_name};
 use dageist_editor::allowed::After;
 use dageist_editor::document::{Document, Step, StepReport, WalkRefusal};
 use dageist_engine_contract::{
-    Call, ColumnDescription, Expression, Place, Resolution, Segment, Start, Value,
+    Call, ColumnDescription, Expression, Location, Resolution, Segment, Start, Value,
 };
 use serde::Serialize;
 
@@ -52,21 +52,21 @@ enum Held<'a> {
 /// whether the way went to what it begins with or to one of its methods.
 struct Inside<'a> {
     expression: &'a Expression,
-    place: Place,
+    location: Location,
     link: Option<usize>,
     /// How many segments of the way come before the one that went into it.
     depth: usize,
 }
 
-/// What the way to `place` in `document` reaches, the expression it last went into and the last
+/// What the way to `location` in `document` reaches, the expression it last went into and the last
 /// parameter it named; `None` where the document holds no such location.
 fn follow<'a>(
     document: &'a Document,
-    place: &'a Place,
+    location: &'a Location,
 ) -> Option<(Held<'a>, Option<Inside<'a>>, Option<&'a str>)> {
-    let index = place.step_index()?;
+    let index = location.step_index()?;
     let step = document.steps().get(index)?;
-    if place.step_id().is_some_and(|id| id != step.id()) {
+    if location.step_id().is_some_and(|id| id != step.id()) {
         return None;
     }
     let given = |call: &'a Call, name: &str| {
@@ -75,11 +75,11 @@ fn follow<'a>(
             .find(|given| given.parameter() == name)
             .map(|given| given.value())
     };
-    let mut at = Place::of_step(index, Some(step.id().clone()));
+    let mut at = Location::of_step(index, Some(step.id().clone()));
     let mut held = Held::Step(step);
     let mut inside = None;
     let mut parameter = None;
-    for (depth, segment) in place.path().iter().enumerate() {
+    for (depth, segment) in location.path().iter().enumerate() {
         held = match (held, segment) {
             (Held::Step(step), Segment::Parameter(name)) => {
                 parameter = Some(name.as_str());
@@ -105,7 +105,7 @@ fn follow<'a>(
             (Held::Value(Value::Expression(expression)), Segment::Start) => {
                 inside = Some(Inside {
                     expression,
-                    place: at.clone(),
+                    location: at.clone(),
                     link: None,
                     depth,
                 });
@@ -117,7 +117,7 @@ fn follow<'a>(
             (Held::Value(Value::Expression(expression)), Segment::Link(link)) => {
                 inside = Some(Inside {
                     expression,
-                    place: at.clone(),
+                    location: at.clone(),
                     link: Some(*link),
                     depth,
                 });
@@ -130,24 +130,24 @@ fn follow<'a>(
     Some((held, inside, parameter))
 }
 
-/// The case of a refusal at `place` of the step `step` reports, in `document`, where the step
+/// The case of a refusal at `location` of the step `step` reports, in `document`, where the step
 /// receives a table of the columns `received`: see the module's words. `at_end` is whether the
 /// expression there may not end where it does, and not that a call may not stand.
 pub(crate) fn case_of(
     document: &Document,
     step: &StepReport,
     received: &[ColumnDescription],
-    place: &Place,
+    location: &Location,
     at_end: bool,
 ) -> Option<CaseView> {
-    let (held, inside, parameter) = follow(document, place)?;
+    let (held, inside, parameter) = follow(document, location)?;
     // A column the walk refused the step for, where the place holds no name of it: the column a
     // Cast columns step casts, which one dtype for every column and a pair of several columns
     // do not tell by where they stand.
     if let Some(applied) = step
         .walk()
         .refusal()
-        .filter(|found| found.place() == place)
+        .filter(|found| found.location() == location)
         .and_then(WalkRefusal::column)
     {
         return Some(column(applied, received));
@@ -155,11 +155,11 @@ pub(crate) fn case_of(
     // An argument of the step's own call, or an item of one, read against the table the step
     // receives; not, say, the `name` of a `polars.col` in an expression read against another table.
     let own = matches!(
-        place.path(),
+        location.path(),
         [Segment::Parameter(_)] | [Segment::Parameter(_), Segment::Item(_)]
     );
     match held {
-        Held::Value(Value::Expression(expression)) => return whole(step, expression, place),
+        Held::Value(Value::Expression(expression)) => return whole(step, expression, location),
         Held::Column(name) if own => return Some(column(name, received)),
         Held::Value(Value::Columns(names)) if own => {
             if let [name] = names.as_slice() {
@@ -170,14 +170,14 @@ pub(crate) fn case_of(
     }
     let at_the_call = inside
         .as_ref()
-        .is_some_and(|inside| inside.depth + 1 == place.path().len());
+        .is_some_and(|inside| inside.depth + 1 == location.path().len());
     match inside {
         Some(inside) if at_the_call => match inside.link {
-            _ if at_end => whole(step, inside.expression, &inside.place),
+            _ if at_end => whole(step, inside.expression, &inside.location),
             None => {
                 let start = Expression::from_parts(inside.expression.start().clone(), Vec::new());
                 Some(CaseView {
-                    text: dageist_text::write_expression(&start, &inside.place).ok()?,
+                    text: dageist_text::write_expression(&start, &inside.location).ok()?,
                     dtype: None,
                 })
             }
@@ -187,8 +187,8 @@ pub(crate) fn case_of(
                     inside.expression.links().get(..link)?.to_vec(),
                 );
                 Some(CaseView {
-                    text: dageist_text::write_expression(&before, &inside.place).ok()?,
-                    dtype: dtype_after(step, &inside.place, link),
+                    text: dageist_text::write_expression(&before, &inside.location).ok()?,
+                    dtype: dtype_after(step, &inside.location, link),
                 })
             }
         },
@@ -210,22 +210,22 @@ fn column(name: &str, received: &[ColumnDescription]) -> CaseView {
     }
 }
 
-/// The case of the whole of `expression`, which stands at `place`.
-fn whole(step: &StepReport, expression: &Expression, place: &Place) -> Option<CaseView> {
+/// The case of the whole of `expression`, which stands at `location`.
+fn whole(step: &StepReport, expression: &Expression, location: &Location) -> Option<CaseView> {
     Some(CaseView {
-        text: dageist_text::write_expression(expression, place).ok()?,
-        dtype: dtype_after(step, place, expression.links().len()),
+        text: dageist_text::write_expression(expression, location).ok()?,
+        dtype: dtype_after(step, location, expression.links().len()),
     })
 }
 
-/// The dtype of the expression at `place` after what it begins with and its first `methods`
+/// The dtype of the expression at `location` after what it begins with and its first `methods`
 /// methods: the one the step was built with, and otherwise the class the walk reports there, a
 /// struct written with its fields where the walk knows them.
-fn dtype_after(step: &StepReport, place: &Place, methods: usize) -> Option<String> {
+fn dtype_after(step: &StepReport, location: &Location, methods: usize) -> Option<String> {
     let built = step
         .expressions()
         .iter()
-        .find(|expression| expression.place() == place)
+        .find(|expression| expression.location() == location)
         .and_then(|expression| match methods {
             0 => Some(expression.start()),
             _ => expression.links().get(methods - 1),
@@ -242,8 +242,8 @@ fn dtype_after(step: &StepReport, place: &Place, methods: usize) -> Option<Strin
             .walk()
             .expressions()
             .iter()
-            .find(|expression| expression.place() == place)?;
-        match walked.places().get(methods)?.as_ref()?.after() {
+            .find(|expression| expression.location() == location)?;
+        match walked.insertion_points().get(methods)?.as_ref()?.after() {
             After::Value {
                 dtype: Representative::Struct,
                 ..
@@ -371,10 +371,10 @@ mod tests {
         )
     }
 
-    fn at(path: Vec<Segment>) -> Place {
+    fn at(path: Vec<Segment>) -> Location {
         path.into_iter().fold(
-            Place::of_step(0, Some(StepId::new("adds").expect("a name"))),
-            Place::then,
+            Location::of_step(0, Some(StepId::new("adds").expect("a name"))),
+            Location::then,
         )
     }
 
@@ -387,8 +387,8 @@ mod tests {
     }
 
     /// The location of the item `item` of the list of column names the step `explodes` is given.
-    fn exploded(index: usize, item: usize) -> Place {
-        Place::of_step(index, Some(StepId::new("explodes").expect("a name")))
+    fn exploded(index: usize, item: usize) -> Location {
+        Location::of_step(index, Some(StepId::new("explodes").expect("a name")))
             .then(Segment::Parameter("columns".to_owned()))
             .then(Segment::Item(item))
     }
@@ -415,7 +415,7 @@ mod tests {
     }
 
     #[test]
-    fn a_method_refused_inside_an_argument_is_applied_to_the_expression_it_stands_in() {
+    fn a_method_refused_inside_an_argument_is_applied_to_the_expression_it_is_in() {
         // The value given to `fill_null` is an expression of its own, whose `sum` of a String is
         // refused; the case is that inner expression before `sum`, not the outer one.
         let inner = column(
@@ -459,12 +459,12 @@ mod tests {
     fn a_location_that_holds_no_expression_is_named_by_its_parameter() {
         let adding = document(&adds("total", &column("amount", &[])));
         let report = report(&adding);
-        let place = at(vec![
+        let location = at(vec![
             Segment::Parameter("named_exprs".to_owned()),
             Segment::Key(0),
         ]);
         assert_eq!(
-            case_of(&adding, &report.steps()[0], &source(), &place, false),
+            case_of(&adding, &report.steps()[0], &source(), &location, false),
             Some(CaseView {
                 text: "named_exprs".to_owned(),
                 dtype: None
@@ -531,7 +531,7 @@ mod tests {
         );
         let missing = document(&explodes(&["missing"]));
         let ran = report(&missing);
-        let whole = Place::of_step(0, Some(StepId::new("explodes").expect("a name")))
+        let whole = Location::of_step(0, Some(StepId::new("explodes").expect("a name")))
             .then(Segment::Parameter("columns".to_owned()));
         assert_eq!(
             case_of(&missing, &ran.steps()[0], &source(), &whole, false),
@@ -548,14 +548,14 @@ mod tests {
         // inside the step's arguments, not arguments of the step's own call.
         let adding = document(&adds("total", &column("amount", &[method("Expr.abs")])));
         let report = report(&adding);
-        let named = |text: &str, place: Place| {
+        let named = |text: &str, location: Location| {
             assert_eq!(
-                case_of(&adding, &report.steps()[0], &source(), &place, false),
+                case_of(&adding, &report.steps()[0], &source(), &location, false),
                 Some(CaseView {
                     text: text.to_owned(),
                     dtype: None
                 }),
-                "{place}"
+                "{location}"
             );
         };
         let start = vec![
@@ -600,14 +600,14 @@ mod tests {
                 Segment::Parameter("named_exprs".to_owned()),
                 Segment::Item(0),
             ]),
-            Place::of_step(3, None),
-            Place::of_step(0, Some(StepId::new("other").expect("a name"))),
+            Location::of_step(3, None),
+            Location::of_step(0, Some(StepId::new("other").expect("a name"))),
         ];
-        for place in lacking {
+        for location in lacking {
             assert_eq!(
-                case_of(&adding, step, &source(), &place, false),
+                case_of(&adding, step, &source(), &location, false),
                 None,
-                "{place}"
+                "{location}"
             );
         }
     }
@@ -620,20 +620,20 @@ mod tests {
             &column("amount", &[method("Expr.abs"), method("Expr.sqrt")]),
         ));
         let report = report(&adding);
-        let place = at(vec![
+        let location = at(vec![
             Segment::Parameter("named_exprs".to_owned()),
             Segment::Value(0),
             Segment::Link(1),
         ]);
         assert_eq!(
-            case_of(&adding, &report.steps()[0], &source(), &place, false),
+            case_of(&adding, &report.steps()[0], &source(), &location, false),
             Some(CaseView {
                 text: "pl.col(\"amount\").abs()".to_owned(),
                 dtype: Some("Int64".to_owned())
             })
         );
         assert_eq!(
-            case_of(&adding, &report.steps()[0], &source(), &place, true),
+            case_of(&adding, &report.steps()[0], &source(), &location, true),
             Some(CaseView {
                 text: "pl.col(\"amount\").abs().sqrt()".to_owned(),
                 dtype: Some("Float64".to_owned())

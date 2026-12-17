@@ -56,16 +56,16 @@ use dageist_catalog::Entry;
 use dageist_catalog::allowed::Outer;
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Scale, Verdicts};
 use dageist_polars_fuzz::axes;
+use dageist_polars_fuzz::contexts;
 use dageist_polars_fuzz::doc::{self, call, chain, column, many, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals::{self, Written};
-use dageist_polars_fuzz::places;
 use dageist_polars_fuzz::timezones;
 use dageist_polars_fuzz::world::{Column, World};
 use polars::prelude::{NamedFrom, Series, df};
 use serde_json::{Map, Value, json};
 
-use super::rolling::{Form, KEYS, NO_CLASS, Stand, given, known_unbuildable, select};
+use super::rolling::{ExpressionContext, Form, KEYS, NO_CLASS, given, known_unbuildable, select};
 
 /// What a string method makes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -455,7 +455,7 @@ struct Spec {
     form: Form,
     /// The base of `to_integer` where it is given as a column, and how it is given.
     base: Option<(Column, Form)>,
-    stand: Stand,
+    expression_context: ExpressionContext,
 }
 
 /// The first expression of the cell: the column, one value, the first row or a literal; where the
@@ -466,7 +466,12 @@ fn receiver_of(spec: &Spec) -> Result<(Value, Vec<Value>), String> {
     {
         return Ok((Written::String(sample.clone()).call(None), Vec::new()));
     }
-    given(&spec.receiver, spec.form, spec.stand, "as the receiver")
+    given(
+        &spec.receiver,
+        spec.form,
+        spec.expression_context,
+        "as the receiver",
+    )
 }
 
 /// The expression the cell asks.
@@ -474,7 +479,7 @@ fn expression(spec: &Spec) -> Result<Value, String> {
     let (start, mut links) = receiver_of(spec)?;
     let mut arguments = spec.arguments.clone();
     if let Some((base, form)) = &spec.base {
-        let (base_start, base_links) = given(base, *form, spec.stand, "as the base")?;
+        let (base_start, base_links) = given(base, *form, spec.expression_context, "as the base")?;
         arguments.insert("base".to_owned(), chain(base_start, base_links));
     }
     links.push(call(spec.method.id, Value::Object(arguments)));
@@ -497,11 +502,11 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
             .with_column(Series::new(spec.receiver.name.as_str().into(), values).into())
             .map_err(|error| format!("the text cannot be set: {error}"))?;
     }
-    match spec.stand {
-        Stand::Context(context) => places::at(context, held, working),
-        Stand::Window | Stand::WindowThatJoins => {
+    match spec.expression_context {
+        ExpressionContext::Context(context) => contexts::at(context, held, working),
+        ExpressionContext::Window | ExpressionContext::WindowThatJoins => {
             let mut over = json!({ "partition_by": many(vec![column("k")]) });
-            if spec.stand == Stand::WindowThatJoins {
+            if spec.expression_context == ExpressionContext::WindowThatJoins {
                 over["mapping_strategy"] = json!({ "choice": "join" });
             }
             Case::of_step(
@@ -511,7 +516,7 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
                 Connections::new(),
             )
         }
-        Stand::PivotAggregate => Case::of_step(
+        ExpressionContext::PivotAggregate => Case::of_step(
             "LazyFrame.pivot",
             json!({
                 "on": { "columns": ["k"] },
@@ -566,7 +571,7 @@ struct Point {
     receiver: Option<Column>,
     form: Option<Form>,
     base: Option<(Column, Form)>,
-    stand: Option<Stand>,
+    expression_context: Option<ExpressionContext>,
 }
 
 impl Point {
@@ -578,7 +583,7 @@ impl Point {
             receiver: self.receiver.clone().ok_or("no receiver")?,
             form: self.form.ok_or("no form")?,
             base: self.base.clone(),
-            stand: self.stand.unwrap_or_else(select),
+            expression_context: self.expression_context.unwrap_or_else(select),
         })
     }
 
@@ -615,7 +620,9 @@ impl Point {
 
 fn judged(point: &Point, question: &Question) -> Judged<Outcome> {
     let spec = point.spec();
-    let held = spec.as_ref().is_ok_and(|spec| spec.stand == select());
+    let held = spec
+        .as_ref()
+        .is_ok_and(|spec| spec.expression_context == select());
     let case = spec.and_then(|spec| case_of(&spec));
     let held_to_polars = case
         .as_ref()
@@ -671,9 +678,12 @@ const SELECT_ONLY_ARGUMENTS: &str = "every argument is crossed in a select only:
 fn receivers_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("string-conversion-receivers")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(methods("method", |_| true), |point, method| {
             point.call(method);
         })
@@ -686,7 +696,7 @@ fn receivers_grid() -> Verdicts<Outcome> {
 
 /// The grid of every context, for each method with its base arguments, over a string column and an
 /// integer column, which the grid of the receivers tells from every other class.
-fn places_grid() -> Verdicts<Outcome> {
+fn contexts_grid() -> Verdicts<Outcome> {
     let question = question();
     let receivers = Choices::of(
         "receiver",
@@ -700,10 +710,13 @@ fn places_grid() -> Verdicts<Outcome> {
         "a context does not read the class of a receiver: the grid of the receivers crosses every \
          class, and here the class of strings and one that is no string stand for the others",
     );
-    Grid::<Point>::new("string-conversion-places")
-        .axis(Stand::axis("place"), |point, stand| {
-            point.stand = Some(*stand);
-        })
+    Grid::<Point>::new("string-conversion-contexts")
+        .axis(
+            ExpressionContext::axis("context"),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(methods("method", |_| true), |point, method| {
             point.call(method);
         })
@@ -715,8 +728,8 @@ fn places_grid() -> Verdicts<Outcome> {
 }
 
 /// Whether a context is a join's key, on the left or nested in it.
-fn is_a_join_key(stand: &Stand) -> bool {
-    matches!(stand, Stand::Context(context) if context.outer() == Outer::JoinLeft)
+fn is_a_join_key(expression_context: &ExpressionContext) -> bool {
+    matches!(expression_context, ExpressionContext::Context(context) if context.outer() == Outer::JoinLeft)
 }
 
 /// The grid of a temporal method given no format, in each context of a join's key: the one spelling
@@ -727,15 +740,15 @@ fn join_keys_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("string-conversion-join-keys")
         .axis(
-            Stand::axis("place").keep_unless(|_, stand| {
-                (!is_a_join_key(stand)).then(|| {
+            ExpressionContext::axis("context").keep_unless(|_, expression_context| {
+                (!is_a_join_key(expression_context)).then(|| {
                     "a context that is no join's key: only a join's key refuses a call that reads \
                      no format, as the grid of the formats holds it where the call stands in a \
                      select"
                         .to_owned()
                 })
             }),
-            |point, stand| point.stand = Some(*stand),
+            |point, expression_context| point.expression_context = Some(*expression_context),
         )
         .axis(methods("method", Method::has_format), |point, method| {
             point.call(method);
@@ -763,9 +776,12 @@ fn join_keys_grid() -> Verdicts<Outcome> {
 fn formats_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("string-conversion-formats")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(format_calls("call"), |point, (method, exact)| {
             point.call(method);
             if let Some(exact) = exact {
@@ -875,9 +891,12 @@ fn datetime_formats() -> Choices<Format> {
 fn datetimes_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("string-conversion-datetimes")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(
             methods("method", |method| method.id == "Expr.str.to_datetime"),
             |point, method| point.call(method),
@@ -974,9 +993,12 @@ fn dtype_words(name: &'static str) -> Choices<String> {
 fn dtypes_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("string-conversion-dtypes")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(
             methods("method", |method| {
                 method.id == "Expr.str.strptime" && method.dtype == Some("Date")
@@ -1090,9 +1112,12 @@ fn bases(name: &'static str) -> Choices<Base> {
 fn bases_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("string-conversion-bases")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(
             methods("method", |method| method.makes == Makes::Integer),
             |point, method| point.call(method),
@@ -1167,9 +1192,12 @@ fn settings(name: &'static str) -> Choices<(Method, String, Map<String, Value>)>
 fn settings_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("string-conversion-settings")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(settings("setting"), |point, (method, _, given)| {
             point.call(method);
             for (parameter, value) in given {
@@ -1206,7 +1234,7 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new()
-                    .one_of("place", KEYS)
+                    .one_of("context", KEYS)
                     .one_of("form", ["one value", "a literal"])
                     .is("receiver", "Int64"),
                 "a key that is wholly one value, a literal or the one value of a column, is taken \
@@ -1217,7 +1245,7 @@ fn known() -> Vec<Known<Kind>> {
             ),
             Known::new(
                 Kind::WalkRefusesOnly,
-                Pattern::new().is("place", "pivot aggregate"),
+                Pattern::new().is("context", "pivot aggregate"),
                 "Polars lets an aggregation that gives a value for each row of its group stand in \
                  a pivot where the walk refuses it: stricter by design",
             )
@@ -1247,7 +1275,7 @@ fn every_receiver_of_a_string_conversion_is_what_polars_says() {
 
 #[test]
 fn a_string_conversion_is_what_polars_says_in_every_context() {
-    places_grid().assert_agree(&known(), 2_400);
+    contexts_grid().assert_agree(&known(), 2_400);
 }
 
 /// What the grid of a join's key says apart: Polars refuses a key that reads its format from the
@@ -1258,7 +1286,7 @@ fn known_join_keys() -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new()
-                .one_of("place", ["join_left", "join_left > condition.value"])
+                .one_of("context", ["join_left", "join_left > condition.value"])
                 .is("form", "a column")
                 .is("format", "none"),
             "a conversion of strings to a Date, a Datetime or a Time that is given no format reads \

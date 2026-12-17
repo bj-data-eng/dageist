@@ -93,9 +93,9 @@ pub const fn dageist::Session::graph_revision(&self) -> u64
 pub const fn dageist::Session::layout(&self) -> &dageist_graph::layout::Layout
 pub const fn dageist::Session::layout_revision(&self) -> u64
 pub fn dageist::Session::new(first_revision: u64) -> Self
-pub fn dageist::Session::place(&mut self, revision: u64, node: &dageist_graph::names::NodeId, frame: dageist_graph::layout::Frame) -> core::result::Result<core::result::Result<(), dageist_graph::layout::NotInGraph>, dageist::Stale>
 pub fn dageist::Session::same_work(&self, live: &Self) -> bool
 pub fn dageist::Session::saved(&self) -> dageist_workspace::Saved
+pub fn dageist::Session::set_bounds(&mut self, revision: u64, node: &dageist_graph::names::NodeId, bounds: dageist_graph::layout::NodeBounds) -> core::result::Result<core::result::Result<(), dageist_graph::layout::NotInGraph>, dageist::Stale>
 impl dageist::Session
 pub fn dageist::Session::work_out_cached(&self, context: dageist_engine_contract::execution::EngineContext<'_, dyn dageist_engine_contract::engine::GraphEngine>, cache: &dageist::WorkedCache) -> core::result::Result<(dageist::Workings, dageist::WorkedCacheStage), dageist_engine_contract::error::EngineError>
 pub fn dageist::Session::work_out_targets_cached_until(&self, context: dageist_engine_contract::execution::EngineContext<'_, dyn dageist_engine_contract::engine::GraphEngine>, targets: &[dageist_graph::names::NodeId], stop: &impl core::ops::function::Fn() -> bool, cache: &dageist::WorkedCache) -> core::result::Result<core::option::Option<(dageist::Workings, dageist::WorkedCacheStage)>, dageist_engine_contract::error::EngineError>
@@ -124,6 +124,6 @@ pub const dageist::WORKING_ROWS: usize
 pub const fn dageist::crate_name() -> &'static str
 pub const fn dageist::crate_version() -> &'static str
 pub fn dageist::graph_message(edit: &dageist_graph::edit::Edit, before: &dageist_graph::graph::Graph, after: &dageist_graph::graph::Graph) -> alloc::string::String
-pub fn dageist::place_message(graph: &dageist_graph::graph::Graph, node: &dageist_graph::names::NodeId) -> alloc::string::String
+pub fn dageist::move_message(graph: &dageist_graph::graph::Graph, node: &dageist_graph::names::NodeId) -> alloc::string::String
 pub fn dageist::steps_message(graph: &dageist_graph::graph::Graph, node: &dageist_graph::names::NodeId) -> alloc::string::String
 pub fn dageist::unsigned_author() -> dageist_workspace::store::Author

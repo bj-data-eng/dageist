@@ -20,11 +20,11 @@ use dageist_catalog::{Entry, Kind as ParameterKind};
 use dageist_fuzz::grid::{Choices, Grid, Known, Pattern};
 use dageist_polars::polars_types::from_polars_dtype;
 use dageist_polars_fuzz::axes::{self, Effect};
+use dageist_polars_fuzz::contexts;
 use dageist_polars_fuzz::doc::{boolean, call, chain, column, column_then, many, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Question};
 use dageist_polars_fuzz::lists;
 use dageist_polars_fuzz::literals;
-use dageist_polars_fuzz::places;
 use dageist_polars_fuzz::polars_example_dtype;
 use dageist_polars_fuzz::world::{Column, World};
 use polars::prelude::{DataFrame, DataType, Series, df};
@@ -261,7 +261,7 @@ fn receivers(name: &'static str) -> Choices<Column> {
 /// value: the walk judges `is_in` by what it gives, which only a join's key holds to be
 /// elementwise.
 fn value_or_key() -> Choices<Context> {
-    places::step_places("place")
+    contexts::step_contexts("context")
         .keep_unless(|_, context| {
             (!matches!(context.outer(), Outer::Select | Outer::JoinLeft)).then(|| {
                 "the walk judges is_in by what it gives, the same in every context of a value, \
@@ -288,7 +288,7 @@ struct Point {
     receiver: Option<Column>,
     form: Option<Form>,
     nulls_equal: bool,
-    place: Option<Context>,
+    context: Option<Context>,
 }
 
 fn is_in_case(point: &Point, right: &DataFrame) -> Result<Case, String> {
@@ -306,7 +306,7 @@ fn is_in_case(point: &Point, right: &DataFrame) -> Result<Case, String> {
     if let Some((name, list)) = &form.list {
         connections = connections.list(name, list.clone());
     }
-    match point.place.expect("a place").outer() {
+    match point.context.expect("a context").outer() {
         Outer::Select => Case::of_step(
             "LazyFrame.select",
             json!({ "exprs": many(vec![looked_up]) }),
@@ -386,7 +386,7 @@ fn known() -> Vec<Known<Kind>> {
     known.push(
         Known::new(
             Kind::PolarsRefusesOnly,
-            Pattern::new().is("place", "select").one_of(
+            Pattern::new().is("context", "select").one_of(
                 "form",
                 [
                     "1 a literal of Int64 then Expr.replace_strict, imploded",
@@ -409,7 +409,7 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::PolarsRefusesOnly,
                 Pattern::new()
-                    .is("place", "key")
+                    .is("context", "key")
                     .starts("receiver", receiver)
                     .starts("form", form),
                 "the deprecated form with a dtype of no class on one side: Polars gathers what is \
@@ -432,7 +432,9 @@ fn is_in_grid(name: &'static str, forms: Choices<Form>) -> Grid<Point> {
         .axis(booleans("nulls_equal"), |point, equal| {
             point.nulls_equal = *equal
         })
-        .axis(value_or_key(), |point, place| point.place = Some(*place))
+        .axis(value_or_key(), |point, context| {
+            point.context = Some(*context)
+        })
 }
 
 #[test]

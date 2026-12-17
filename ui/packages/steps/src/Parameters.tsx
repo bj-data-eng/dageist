@@ -25,7 +25,7 @@ import type {
   KindView,
   LiteralView,
   NoneView,
-  OfferPlaceView,
+  InsertionPointView,
   ParameterView,
   TypedKind,
   ValueRequest,
@@ -101,7 +101,7 @@ import {
   shownRows,
 } from './model/ordering';
 import type { PreparedOption, PreparedReading } from './model/offers';
-import { placeRequest, within } from './model/place';
+import { insertionPointRequest, within } from './model/insertionPoint';
 import type { Shown } from './model/values';
 import { shownOf } from './model/values';
 import { actionsOf, noAddition } from './model/words';
@@ -144,7 +144,7 @@ export interface Surroundings {
   readonly method?:
     | {
         readonly entry: string;
-        readonly place: OfferPlaceView | null;
+        readonly insertionPoint: InsertionPointView | null;
         /** The fields of the struct the method follows, where the engine knows them. */
         readonly fields: readonly FieldView[] | null;
       }
@@ -756,14 +756,14 @@ function OneDrawing({
   const outer = usePositions();
   // An expression a parameter holds stands where its position says, or else where the expression
   // that holds the parameter stands, and is the argument of the method the parameter is of.
-  const stands = within(outer, parameter.position);
+  const positionsOfParameter = within(outer, parameter.position);
   const asked: ArgumentRequest | null =
-    around.method?.place == null
+    around.method?.insertionPoint == null
       ? null
       : {
           entry: around.method.entry,
           parameter: parameter.name,
-          place: placeRequest(around.method.place),
+          insertionPoint: insertionPointRequest(around.method.insertionPoint),
         };
   const drawn = oneControlOf(kind);
   switch (drawn.control) {
@@ -775,7 +775,7 @@ function OneDrawing({
           path={path}
           frame={around.frame}
           label={describedAs}
-          positions={stands.length === 0 ? null : stands}
+          positions={positionsOfParameter.length === 0 ? null : positionsOfParameter}
           argument={asked}
           openId={openId}
           onRemove={onRemove}
@@ -919,7 +919,7 @@ function ManyDrawing({ parameter, argument, path, around }: ListProps): React.JS
   return (
     <Ordered
       list={`items:${step.id}:${pathKey(path)}`}
-      byPlace
+      byIndex
       onDrop={(dropped) => {
         const to = landing(dropped.from, dropped.to, items.length);
         return to === null
@@ -987,7 +987,7 @@ function ManyDrawing({ parameter, argument, path, around }: ListProps): React.JS
             if (argument === undefined) void edits.setArgument(path, listArgument([HOLE]));
             else void edits.insertItem(path, items.length, HOLE);
           } else {
-            drafts.set(draftAt, { kind: 'item', place: { step: step.id, path } });
+            drafts.set(draftAt, { kind: 'item', location: { step: step.id, path } });
           }
         }}
       />
@@ -1093,7 +1093,7 @@ function PairsDrawing({ parameter, argument, path, around }: ListProps): React.J
       const after = alter(held?.kind === 'entry' ? held.waiting : []);
       return after.length === 0
         ? undefined
-        : { kind: 'entry', waiting: after, place: { step: step.id, path } };
+        : { kind: 'entry', waiting: after, location: { step: step.id, path } };
     });
   };
   /** Puts an entry whose sides are both known in the document, after the entries it holds. */
@@ -1133,7 +1133,7 @@ function PairsDrawing({ parameter, argument, path, around }: ListProps): React.J
   return (
     <Ordered
       list={`entries:${step.id}:${pathKey(path)}`}
-      byPlace
+      byIndex
       onDrop={(dropped) => {
         const to = landing(dropped.from, dropped.to, entries.length);
         return to === null
@@ -1581,7 +1581,7 @@ export function useOptionToggle(
     fresh.mark(freshKey(step.id, path));
     void edits.addOption(callPath, parameter.name).then((sent) => {
       if (sent.status === 'refused' && handlingOf(sent.problem) === 'askForValue') {
-        drafts.set(draftAt, { kind: 'option', place: { step: step.id, path } });
+        drafts.set(draftAt, { kind: 'option', location: { step: step.id, path } });
       }
     });
   };

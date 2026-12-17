@@ -438,7 +438,7 @@ fn chains(repeated: bool, integers_only: bool) -> Choices<Chain> {
 
 /// Where the expression stands, and which of it is unresolved.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Place {
+enum LiteralContext {
     LeftOpen,
     RightOpen,
     BothOpen,
@@ -450,30 +450,33 @@ enum Place {
 
 /// The keys of a join: the expression of the literal unresolved on one side or both, against it
 /// with an explicit dtype, and with an explicit dtype on both sides, the control.
-fn keys() -> Choices<Place> {
+fn keys() -> Choices<LiteralContext> {
     Choices::of(
-        "place",
+        "context",
         [
-            ("a left key open, the right typed", Place::LeftOpen),
-            ("a right key open, the left typed", Place::RightOpen),
-            ("both keys open", Place::BothOpen),
-            ("both keys typed", Place::BothTyped),
+            ("a left key open, the right typed", LiteralContext::LeftOpen),
+            (
+                "a right key open, the left typed",
+                LiteralContext::RightOpen,
+            ),
+            ("both keys open", LiteralContext::BothOpen),
+            ("both keys typed", LiteralContext::BothTyped),
         ],
     )
 }
 
 /// The contexts a literal is resolved in where it ends: a select, a filter and a sort key,
 /// unresolved and with an explicit dtype.
-fn elsewhere() -> Choices<Place> {
+fn elsewhere() -> Choices<LiteralContext> {
     Choices::of(
-        "place",
+        "context",
         [
-            ("a select, open", Place::Select(false)),
-            ("a select, typed", Place::Select(true)),
-            ("a filter, open", Place::Filter(false)),
-            ("a filter, typed", Place::Filter(true)),
-            ("a sort key, open", Place::Sort(false)),
-            ("a sort key, typed", Place::Sort(true)),
+            ("a select, open", LiteralContext::Select(false)),
+            ("a select, typed", LiteralContext::Select(true)),
+            ("a filter, open", LiteralContext::Filter(false)),
+            ("a filter, typed", LiteralContext::Filter(true)),
+            ("a sort key, open", LiteralContext::Sort(false)),
+            ("a sort key, typed", LiteralContext::Sort(true)),
         ],
     )
 }
@@ -482,7 +485,7 @@ fn elsewhere() -> Choices<Place> {
 struct Point {
     number: Option<Written>,
     chain: Option<Chain>,
-    place: Option<Place>,
+    context: Option<LiteralContext>,
 }
 
 /// The literal, unresolved or of the class it falls back to.
@@ -553,22 +556,25 @@ fn expression(number: &Written, chosen: &Chain, typed: bool) -> Value {
 }
 
 fn case_of(point: &Point) -> Result<Case, String> {
-    let place = point.place.expect("a place");
+    let context = point.context.expect("a context");
     let number = point.number.as_ref().expect("a number");
     let chosen = point.chain.as_ref().expect("a chain");
     let world = World::get();
     let int64 = world.column("Int64");
     let key = |typed: bool| expression(number, chosen, typed);
-    let (entry, arguments) = match place {
-        Place::LeftOpen | Place::RightOpen | Place::BothOpen | Place::BothTyped => {
-            let (left, right) = match place {
-                Place::LeftOpen => (key(false), key(true)),
-                Place::RightOpen => (key(true), key(false)),
-                Place::BothOpen => (key(false), key(false)),
+    let (entry, arguments) = match context {
+        LiteralContext::LeftOpen
+        | LiteralContext::RightOpen
+        | LiteralContext::BothOpen
+        | LiteralContext::BothTyped => {
+            let (left, right) = match context {
+                LiteralContext::LeftOpen => (key(false), key(true)),
+                LiteralContext::RightOpen => (key(true), key(false)),
+                LiteralContext::BothOpen => (key(false), key(false)),
                 _ => (key(true), key(true)),
             };
             // The right key reads the other table, whose columns are the world's under other names.
-            let right = dageist_polars_fuzz::places::on_the_other_table(&right);
+            let right = dageist_polars_fuzz::contexts::on_the_other_table(&right);
             (
                 "LazyFrame.join",
                 json!({
@@ -578,18 +584,18 @@ fn case_of(point: &Point) -> Result<Case, String> {
                 }),
             )
         }
-        Place::Select(typed) => (
+        LiteralContext::Select(typed) => (
             "LazyFrame.select",
             json!({ "exprs": many(vec![key(typed)]) }),
         ),
-        Place::Filter(typed) => (
+        LiteralContext::Filter(typed) => (
             "LazyFrame.filter",
             json!({ "predicates": many(vec![column_then(
                 &int64.name,
                 vec![call("Expr.gt", json!({ "other": key(typed) }))],
             )]) }),
         ),
-        Place::Sort(typed) => ("LazyFrame.sort", json!({ "by": many(vec![key(typed)]) })),
+        LiteralContext::Sort(typed) => ("LazyFrame.sort", json!({ "by": many(vec![key(typed)]) })),
     };
     Case::of_step(
         entry,
@@ -603,7 +609,7 @@ fn grid(
     name: &'static str,
     repeated: bool,
     integers_only: bool,
-    places: Choices<Place>,
+    contexts: Choices<LiteralContext>,
 ) -> Grid<Point> {
     Grid::<Point>::new(name)
         .axis(numbers(integers_only), |point, written| {
@@ -612,7 +618,7 @@ fn grid(
         .axis(chains(repeated, integers_only), |point, chain| {
             point.chain = Some(chain.clone());
         })
-        .axis(places, |point, place| point.place = Some(*place))
+        .axis(contexts, |point, context| point.context = Some(*context))
 }
 
 fn question() -> Question {
@@ -640,8 +646,8 @@ fn integer_verdicts() -> Verdicts<Outcome> {
 /// after an integer, which the walk refuses in a key.
 fn not_elementwise() -> Vec<String> {
     use dageist_catalog::allowed::{Context, Outer, Shape};
-    use dageist_editor::allowed::{self, After, Chosen, OfferPlace as Standing};
-    let place = Standing::new(
+    use dageist_editor::allowed::{self, After, Chosen, InsertionPoint as WalkedCall};
+    let context = WalkedCall::new(
         Context::step(Outer::JoinLeft),
         After::Value {
             dtype: Representative::Int64,
@@ -654,7 +660,7 @@ fn not_elementwise() -> Vec<String> {
             matches!(
                 with_questions(|questions| allowed::offer(
                     entry,
-                    &place,
+                    &context,
                     &Chosen::default(),
                     questions
                 ))
@@ -706,7 +712,7 @@ fn known_keys() -> Vec<Known<Kind>> {
         .saying("must be elementwise"),
         Known::new(
             Kind::CannotTellPolarsAllows,
-            Pattern::new().is("place", "both keys open"),
+            Pattern::new().is("context", "both keys open"),
             "the walk judges each key apart, so where a key holds an unresolved literal it cannot \
              tell the key, though Polars matches the two keys that hold the same unresolved \
              literal, as `dyn float` is `dyn float` on both sides",
@@ -763,7 +769,7 @@ fn known_elsewhere() -> Vec<Known<Kind>> {
         known_bounds_of_a_condition(),
         Known::new(
             Kind::WalkRefusesOnly,
-            Pattern::new().starts("place", "a filter,").one_of(
+            Pattern::new().starts("context", "a filter,").one_of(
                 "chain",
                 [
                     "a struct of repeat of the number, Expr.arg_unique",
@@ -777,7 +783,7 @@ fn known_elsewhere() -> Vec<Known<Kind>> {
         .saying("rule values-meet-in-count"),
         Known::new(
             Kind::WalkRefusesOnly,
-            Pattern::new().starts("place", "a sort key,").one_of(
+            Pattern::new().starts("context", "a sort key,").one_of(
                 "chain",
                 [
                     "a struct of repeat of the number, Expr.arg_unique",
@@ -794,7 +800,7 @@ fn known_elsewhere() -> Vec<Known<Kind>> {
         .saying("cannot end in `sort"),
         Known::new(
             Kind::WalkRefusesOnly,
-            Pattern::new().starts("place", "a sort key,").one_of(
+            Pattern::new().starts("context", "a sort key,").one_of(
                 "chain",
                 [
                     "a struct of repeat of the number, Expr.bottom_k",
@@ -845,7 +851,7 @@ fn an_integer_literal_stays_unresolved_through_the_methods_only_integers_take() 
                     ["Expr.bitwise_and", "Expr.bitwise_or", "Expr.bitwise_xor"],
                 )
                 .one_of(
-                    "place",
+                    "context",
                     [
                         "a left key open, the right typed",
                         "a right key open, the left typed",
@@ -920,7 +926,7 @@ fn missing_verdicts() -> Verdicts<Outcome> {
             |point, first| point.first = *first,
         )
         .axis(
-            Choices::of("place", [("a select", false), ("a join's key", true)]),
+            Choices::of("context", [("a select", false), ("a join's key", true)]),
             |point, key| point.key = *key,
         );
     let question = Question::any_refusal().with_dtypes();

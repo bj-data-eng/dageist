@@ -39,15 +39,15 @@
 use dageist_catalog::Entry;
 use dageist_catalog::allowed::{Context, Outer};
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Scale, Verdicts};
+use dageist_polars_fuzz::contexts;
 use dageist_polars_fuzz::doc::{self, call, chain};
 use dageist_polars_fuzz::judge::{Case, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals::{self, Written};
-use dageist_polars_fuzz::places;
 use dageist_polars_fuzz::world::{Column, World};
 use polars::prelude::Engine;
 use serde_json::{Map, Value, json};
 
-use super::rolling::{Form, Stand, given, known_unbuildable};
+use super::rolling::{ExpressionContext, Form, given, known_unbuildable};
 use super::samples::known_a_sample_the_rows_decide;
 use super::value_methods::{dtype_polars_gives, integers, own_receiver};
 
@@ -253,7 +253,7 @@ fn expression(spec: &Spec) -> Result<Value, String> {
     let (start, mut links) = given(
         spec.receiver(),
         Form::Column,
-        Stand::Context(Context::step(Outer::Select)),
+        ExpressionContext::Context(Context::step(Outer::Select)),
         "as the receiver",
     )?;
     let mut arguments = Map::new();
@@ -267,7 +267,7 @@ fn expression(spec: &Spec) -> Result<Value, String> {
         let (key_start, key_links) = given(
             key(),
             Form::Column,
-            Stand::Context(Context::step(Outer::Select)),
+            ExpressionContext::Context(Context::step(Outer::Select)),
             "as the key",
         )?;
         arguments.insert("by".to_owned(), chain(key_start, key_links));
@@ -287,7 +287,7 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
     if spec.method.is_by() && spec.receiver().label != key().label {
         labels.push(key().label.as_str());
     }
-    places::at(Context::step(Outer::Select), held, World::get().of(&labels))
+    contexts::at(Context::step(Outer::Select), held, World::get().of(&labels))
 }
 
 fn question() -> Question {
@@ -339,7 +339,7 @@ const SELECT_ONLY_SEEDS: &str = "a seed is crossed in a select only: a context d
 fn seeds_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("seeds-of-the-catalogue")
-        .axis(Stand::select_only(SELECT_ONLY_SEEDS), |_, _| {})
+        .axis(ExpressionContext::select_only(SELECT_ONLY_SEEDS), |_, _| {})
         .axis(methods("method"), |point, method| {
             point.method = Some(method.clone());
         })

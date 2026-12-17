@@ -1,9 +1,9 @@
 //! Literals and the numeric literals without an explicit dtype, which take the dtype of the
 //! expression beside them.
 
-use super::{Cur, Operand, Standing};
+use super::{Cur, Operand, WalkedCall};
 use crate::allowed;
-use crate::allowed::{After, Chosen, Ending, Literal, OfferPlace, Unknown, Verdict};
+use crate::allowed::{After, Chosen, Ending, InsertionPoint, Literal, Unknown, Verdict};
 use dageist_catalog::allowed::{
     Context, ListElement, Loose, Outer, Representative, ResultDtype, Shape, operand_adapts,
     typed_list_dtype,
@@ -174,11 +174,11 @@ pub(super) fn open_after(
     arguments: &[(String, Operand)],
     follows_open: bool,
     receiver: Option<Representative>,
-    standing: &Standing,
+    walked_call: &WalkedCall,
     values_open: &[bool],
     questions: QuestionContext<'_>,
 ) -> Result<bool, EngineError> {
-    let allowance = standing.verdict().and_then(Verdict::allowance);
+    let allowance = walked_call.verdict().and_then(Verdict::allowance);
     if entry.id().as_str() == "Expr.struct.field"
         && matches!(
             allowance.map(allowed::Allowance::can_end),
@@ -264,7 +264,7 @@ fn gives_back_every_number(
         Representative::Int64,
         Representative::Float64,
     ] {
-        let place = OfferPlace::new(
+        let insertion_point = InsertionPoint::new(
             Context::step(Outer::Select),
             After::Value {
                 dtype: class,
@@ -272,7 +272,7 @@ fn gives_back_every_number(
             },
         );
         if let Verdict::Allowed(allowance) =
-            allowed::offer(entry, &place, &Chosen::default(), questions)?
+            allowed::offer(entry, &insertion_point, &Chosen::default(), questions)?
         {
             if allowance.result().and_then(ResultDtype::class) != Some(class) {
                 return Ok(false);

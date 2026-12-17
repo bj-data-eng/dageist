@@ -152,7 +152,7 @@ def check_run(state):
 def set_argument(state, index, parameter, value):
     return {
         "kind": "setArgument",
-        "place": {
+        "location": {
             "stepIndex": index,
             "stepId": steps(state)[index]["id"],
             "path": [{"kind": "parameter", "name": parameter}],

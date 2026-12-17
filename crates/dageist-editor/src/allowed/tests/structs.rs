@@ -3,7 +3,7 @@
 
 use super::local::offer;
 
-use crate::allowed::{After, Chosen, Ending, Fields, Input, OfferPlace, Verdict};
+use crate::allowed::{After, Chosen, Ending, Fields, Input, InsertionPoint, Verdict};
 use dageist_catalog::allowed::{Context, Nested, Outer, Representative, Shape};
 use dageist_engine_contract::{Dtype, Field, RefusalSource, Rule};
 
@@ -11,8 +11,8 @@ fn entry(id: &str) -> &'static dageist_catalog::Entry {
     dageist_catalog::entry(id).unwrap_or_else(|| panic!("no entry {id}"))
 }
 
-fn after_a_struct() -> OfferPlace {
-    OfferPlace::new(
+fn after_a_struct() -> InsertionPoint {
+    InsertionPoint::new(
         Context::step(Outer::Select),
         After::Value {
             dtype: Representative::Struct,
@@ -105,15 +105,15 @@ fn a_struct_that_keeps_its_unknown_fields_is_not_made_undecided_by_a_call_that_n
 }
 
 #[test]
-fn a_struct_made_of_the_other_tables_columns_may_stand_as_the_key_of_that_table() {
+fn a_struct_made_of_the_other_tables_columns_may_be_the_key_of_that_table() {
     // `polars.struct(ra)` is a struct of a field named `ra`, and the key it is matched with is the
     // dtype it has, as the key `a` is where the struct reads the left table's `a`.
     let inputs = [Input::new(Some("ra"), Some(Representative::Int64), None)];
     for outer in [Outer::JoinLeft, Outer::JoinRight] {
-        let place = OfferPlace::new(Context::step(outer), After::Start);
+        let insertion_point = InsertionPoint::new(Context::step(outer), After::Start);
         let verdict = offer(
             entry("polars.struct"),
-            &place,
+            &insertion_point,
             &Chosen::default().with_inputs(&inputs).giving_many(),
         );
         let allowance = verdict
@@ -142,7 +142,7 @@ fn a_field_read_of_a_boolean_may_end_a_filters_predicate_and_one_of_a_number_may
     // The tables measured a read of a numeric field, which a predicate refuses; what is read is the
     // field.
     let fields = a_struct_of(&[("s", Dtype::Boolean), ("n", Dtype::Int64)]);
-    let place = OfferPlace::new(
+    let insertion_point = InsertionPoint::new(
         Context::step(Outer::Filter),
         After::Value {
             dtype: Representative::Struct,
@@ -153,7 +153,7 @@ fn a_field_read_of_a_boolean_may_end_a_filters_predicate_and_one_of_a_number_may
         let names = [("name", name)];
         offer(
             entry("Expr.struct.field"),
-            &place,
+            &insertion_point,
             &Chosen::default()
                 .following_fields(Some(&fields))
                 .with_names(&names),
@@ -174,7 +174,7 @@ fn a_field_read_of_a_boolean_may_end_a_filters_predicate_and_one_of_a_number_may
 #[test]
 fn a_field_read_of_a_boolean_may_end_a_conditions_predicate() {
     let fields = a_struct_of(&[("s", Dtype::Boolean)]);
-    let place = OfferPlace::new(
+    let insertion_point = InsertionPoint::new(
         Context::inside(Outer::Select, Nested::ConditionPredicate),
         After::Value {
             dtype: Representative::Struct,
@@ -183,7 +183,7 @@ fn a_field_read_of_a_boolean_may_end_a_conditions_predicate() {
     );
     let verdict = offer(
         entry("Expr.struct.field"),
-        &place,
+        &insertion_point,
         &Chosen::default()
             .following_fields(Some(&fields))
             .with_names(&[("name", "s")]),
@@ -232,7 +232,7 @@ fn a_count_given_a_name_where_the_name_of_the_values_is_not_known_cannot_say_whe
 #[test]
 fn names_given_to_an_array_of_no_known_width_are_not_judged_and_fields_are_not_made_of_them() {
     // Polars counts the names against the width of the `Array`, which the expression may not know.
-    let place = OfferPlace::new(
+    let insertion_point = InsertionPoint::new(
         Context::step(Outer::Select),
         After::Value {
             dtype: Representative::Array(dageist_catalog::allowed::Inner::Int64),
@@ -241,7 +241,7 @@ fn names_given_to_an_array_of_no_known_width_are_not_judged_and_fields_are_not_m
     );
     let verdict = offer(
         entry("Expr.arr.to_struct"),
-        &place,
+        &insertion_point,
         &Chosen::default().with_names(&[("fields", "a")]),
     );
     let allowance = allowed(&verdict);
@@ -253,7 +253,7 @@ fn names_given_to_an_array_of_no_known_width_are_not_judged_and_fields_are_not_m
     // Where the width is known and is the number of the names, the fields are the names.
     let known = offer(
         entry("Expr.arr.to_struct"),
-        &place,
+        &insertion_point,
         &Chosen::default()
             .with_names(&[("fields", "a")])
             .following_width(Some(1)),
@@ -271,7 +271,7 @@ fn arithmetic_on_a_struct_is_refused_where_the_context_refuses_every_method() {
     // they follow refuses this one too.
     let context = Context::inside(Outer::JoinLeft, Nested::PartitionBy);
     let after = |dtype| {
-        OfferPlace::new(
+        InsertionPoint::new(
             context,
             After::Value {
                 dtype,
@@ -307,7 +307,7 @@ fn each_struct_call_the_walk_cannot_tell_says_why_in_words_of_its_own() {
     let none = Fields::of_dtype(&Dtype::Struct(Vec::new())).expect("a struct");
     let booleans = a_struct_of(&[("p", Dtype::Boolean), ("q", Dtype::Boolean)]);
     let select = after_a_struct();
-    let key = OfferPlace::new(
+    let key = InsertionPoint::new(
         Context::step(Outer::JoinLeft),
         After::Value {
             dtype: Representative::Struct,
@@ -346,7 +346,7 @@ fn each_struct_call_the_walk_cannot_tell_says_why_in_words_of_its_own() {
     assert_eq!(
         cannot_tell(&offer(
             entry("polars.struct"),
-            &OfferPlace::new(Context::step(Outer::JoinLeft), After::Start),
+            &InsertionPoint::new(Context::step(Outer::JoinLeft), After::Start),
             &Chosen::default().with_inputs(&open).giving_many(),
         )),
         "an integer or float literal without an explicit dtype keeps a dynamic dtype, such as `dyn float`, in a join key, which does not match the dtype of the other table's key; give the literal an explicit dtype"
@@ -355,7 +355,7 @@ fn each_struct_call_the_walk_cannot_tell_says_why_in_words_of_its_own() {
     assert_eq!(
         cannot_tell(&offer(
             entry("Expr.struct.field"),
-            &OfferPlace::new(
+            &InsertionPoint::new(
                 Context::step(Outer::PivotAggregate),
                 After::Value {
                     dtype: Representative::Struct,
@@ -372,7 +372,7 @@ fn each_struct_call_the_walk_cannot_tell_says_why_in_words_of_its_own() {
     assert_eq!(
         cannot_tell(&offer(
             entry("Expr.struct.unnest"),
-            &OfferPlace::new(
+            &InsertionPoint::new(
                 Context::step(Outer::Filter),
                 After::Value {
                     dtype: Representative::Struct,
@@ -408,8 +408,8 @@ fn each_struct_call_the_walk_cannot_tell_says_why_in_words_of_its_own() {
     );
 }
 
-fn after(dtype: Representative) -> OfferPlace {
-    OfferPlace::new(
+fn after(dtype: Representative) -> InsertionPoint {
+    InsertionPoint::new(
         Context::step(Outer::Select),
         After::Value {
             dtype,
@@ -418,10 +418,10 @@ fn after(dtype: Representative) -> OfferPlace {
     )
 }
 
-/// The names and the dtypes the walk writes of the fields of what `rle` gives after `place`, told
+/// The names and the dtypes the walk writes of the fields of what `rle` gives after `insertion_point`, told
 /// what it follows.
-fn rle_fields(place: &OfferPlace, chosen: &Chosen<'_>) -> Vec<(String, String)> {
-    let verdict = offer(entry("Expr.rle"), place, chosen);
+fn rle_fields(insertion_point: &InsertionPoint, chosen: &Chosen<'_>) -> Vec<(String, String)> {
+    let verdict = offer(entry("Expr.rle"), insertion_point, chosen);
     let fields = allowed(&verdict).fields().expect("rle gives a struct");
     fields
         .iter()
@@ -646,7 +646,7 @@ fn an_unnest_among_the_predicates_of_a_filter_is_refused_for_the_first_field_tha
     ]);
     let verdict = offer(
         entry("Expr.struct.unnest"),
-        &OfferPlace::new(
+        &InsertionPoint::new(
             Context::step(Outer::Filter),
             After::Value {
                 dtype: Representative::Struct,
@@ -672,7 +672,7 @@ fn an_unnest_among_the_predicates_of_a_filter_is_refused_for_the_first_field_tha
 #[test]
 fn a_struct_given_as_an_exponent_is_named_by_its_dtype_where_every_field_is_known_and_by_its_class_where_not()
  {
-    let place = OfferPlace::new(
+    let insertion_point = InsertionPoint::new(
         Context::step(Outer::Select),
         After::Value {
             dtype: Representative::Int64,
@@ -684,7 +684,7 @@ fn a_struct_given_as_an_exponent_is_named_by_its_dtype_where_every_field_is_know
         let held = [("exponent", fields)];
         let verdict = offer(
             entry("Expr.pow"),
-            &place,
+            &insertion_point,
             &Chosen::default()
                 .with_arguments(&arguments)
                 .with_argument_fields(&held),

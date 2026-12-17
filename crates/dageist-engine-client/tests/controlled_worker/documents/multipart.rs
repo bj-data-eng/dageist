@@ -16,8 +16,8 @@ use dageist_engine_contract::{
 };
 
 use dageist_engine_contract::{
-    AllowedStep, Call, DocumentExecution, DocumentGate, DocumentMode, Given, NativeOutcome, Place,
-    StepDecision, StepId, StepRows, Value, WalkTurn,
+    AllowedStep, Call, DocumentExecution, DocumentGate, DocumentMode, Given, Location,
+    NativeOutcome, StepDecision, StepId, StepRows, Value, WalkTurn,
 };
 
 use dageist_engine_contract::{Resolution, Segment};
@@ -303,8 +303,8 @@ fn a_multipart_document_terminal_preserves_the_ordered_report_and_output() {
         panic!("the report preserves the selected column's typed observation");
     };
     assert_eq!(
-        column.place(),
-        &Place::of_step(0, Some(steps[0].clone()))
+        column.location(),
+        &Location::of_step(0, Some(steps[0].clone()))
             .then(Segment::Parameter("exprs".to_owned()))
             .then(Segment::Item(0)),
     );

@@ -7,7 +7,7 @@
 
 pub(super) use dageist_catalog::call::{items_of, key_count, starred_after};
 use dageist_catalog::{DefaultValue, Entry, Role, Shape};
-use dageist_engine_contract::{Call, Expression, Place, Segment, Start, Value};
+use dageist_engine_contract::{Call, Expression, Location, Segment, Start, Value};
 
 use super::model::{Step, admitted_entry};
 
@@ -115,15 +115,15 @@ fn alone_in(expression: &Expression) -> Option<&Value> {
 }
 
 impl Step {
-    /// The `Place` of each argument in the step that is what its parameter
+    /// The `Location` of each argument in the step that is what its parameter
     /// holds when it is not given: see [`is_default`]. They are the step's own
     /// arguments and those of the calls on its group by, and those of the calls inside the
     /// expressions it holds, in the order the step is read. `index` is where the step is in
     /// its document.
     #[must_use]
-    pub fn at_default(&self, index: usize) -> Vec<Place> {
+    pub fn at_default(&self, index: usize) -> Vec<Location> {
         let mut found = Vec::new();
-        let base = Place::of_step(index, Some(self.id().clone()));
+        let base = Location::of_step(index, Some(self.id().clone()));
         in_call(self.call(), &base, &mut found);
         for (at, link) in self.links().iter().enumerate() {
             in_call(link, &base.clone().then(Segment::Link(at)), &mut found);
@@ -132,20 +132,20 @@ impl Step {
     }
 }
 
-fn in_call(call: &Call, at: &Place, found: &mut Vec<Place>) {
+fn in_call(call: &Call, at: &Location, found: &mut Vec<Location>) {
     let entry = admitted_entry(call);
     for given in call.arguments() {
-        let place = at
+        let location = at
             .clone()
             .then(Segment::Parameter(given.parameter().to_owned()));
         if is_default_for(call, entry, given.parameter()) {
-            found.push(place.clone());
+            found.push(location.clone());
         }
-        in_value(given.value(), &place, found);
+        in_value(given.value(), &location, found);
     }
 }
 
-fn in_value(value: &Value, at: &Place, found: &mut Vec<Place>) {
+fn in_value(value: &Value, at: &Location, found: &mut Vec<Location>) {
     match value {
         Value::Expression(expression) => {
             if let Start::Call(start) = expression.start() {

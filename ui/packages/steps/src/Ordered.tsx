@@ -73,7 +73,7 @@ interface OrderedProps {
    * indices, does not move them back, so the things are drawn again from scratch once the edit
    * has been made. Things drawn by what identifies them need no such thing.
    */
-  readonly byPlace?: boolean;
+  readonly byIndex?: boolean;
   readonly children: React.ReactNode;
 }
 
@@ -81,7 +81,7 @@ interface OrderedProps {
 export function Ordered({
   list,
   onDrop,
-  byPlace = false,
+  byIndex = false,
   children,
 }: OrderedProps): React.JSX.Element {
   const settings = useContext(DragSettingsContext);
@@ -94,7 +94,7 @@ export function Ordered({
   return (
     <ListContext.Provider value={list}>
       <DragDropProvider
-        key={byPlace ? round : 0}
+        key={byIndex ? round : 0}
         {...dragSettings}
         onDragEnd={(event) => {
           const dragged = event.operation.source;
@@ -108,7 +108,7 @@ export function Ordered({
             to: dragged.index,
             element: dragged.element,
           });
-          if (byPlace) {
+          if (byIndex) {
             const redraw = (): void => {
               setRound((before) => before + 1);
             };

@@ -71,16 +71,16 @@ use dageist_editor::document::WalkRefusal;
 use dageist_engine_contract::{RefusalSource, Rule};
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Scale, Verdicts};
 use dageist_polars_fuzz::axes;
+use dageist_polars_fuzz::contexts;
 use dageist_polars_fuzz::doc::{self, call, chain, column, many, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::lists;
 use dageist_polars_fuzz::literals::{self, Written};
-use dageist_polars_fuzz::places;
 use dageist_polars_fuzz::world::{Column, World};
 use polars::prelude::{Engine, df};
 use serde_json::{Map, Value, json};
 
-use super::rolling::{Form, Stand, given, known_unbuildable, select};
+use super::rolling::{ExpressionContext, Form, given, known_unbuildable, select};
 
 /// The entry the grids hold.
 const ID: &str = "Expr.reinterpret";
@@ -323,13 +323,15 @@ struct Spec {
     /// The methods between the base expression and the call.
     between: Vec<Value>,
     call: Given,
-    stand: Stand,
+    expression_context: ExpressionContext,
 }
 
 /// The expression the cell asks.
 fn expression(spec: &Spec) -> Result<Value, String> {
     let (start, mut links) = match &spec.start {
-        Start::Column(held, form) => given(held, *form, spec.stand, "as the receiver")?,
+        Start::Column(held, form) => {
+            given(held, *form, spec.expression_context, "as the receiver")?
+        }
         Start::Number(number, word) => (number.call(*word), Vec::new()),
     };
     links.extend(spec.between.iter().cloned());
@@ -342,11 +344,11 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
     let held = expression(spec)?;
     let receiver = spec.start.column();
     let working = World::get().of(&[receiver.label.as_str()]);
-    match spec.stand {
-        Stand::Context(context) => places::at(context, held, working),
-        Stand::Window | Stand::WindowThatJoins => {
+    match spec.expression_context {
+        ExpressionContext::Context(context) => contexts::at(context, held, working),
+        ExpressionContext::Window | ExpressionContext::WindowThatJoins => {
             let mut over = json!({ "partition_by": many(vec![column("k")]) });
-            if spec.stand == Stand::WindowThatJoins {
+            if spec.expression_context == ExpressionContext::WindowThatJoins {
                 over["mapping_strategy"] = json!({ "choice": "join" });
             }
             Case::of_step(
@@ -356,7 +358,7 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
                 Connections::new(),
             )
         }
-        Stand::PivotAggregate => Case::of_step(
+        ExpressionContext::PivotAggregate => Case::of_step(
             "LazyFrame.pivot",
             json!({
                 "on": { "columns": ["k"] },
@@ -398,7 +400,7 @@ struct Point {
     /// unresolved.
     keeps_open: bool,
     call: Option<Given>,
-    stand: Option<Stand>,
+    expression_context: Option<ExpressionContext>,
     engine: Option<Engine>,
 }
 
@@ -408,7 +410,7 @@ impl Point {
             start: self.start.clone().ok_or("no start")?,
             between: self.between.clone(),
             call: self.call.clone().ok_or("no call")?,
-            stand: self.stand.unwrap_or_else(select),
+            expression_context: self.expression_context.unwrap_or_else(select),
         })
     }
 }
@@ -492,9 +494,12 @@ fn receivers() -> Choices<(Column, Form)> {
 fn forms_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("reinterpret-forms")
-        .axis(Stand::select_only(SELECT_ONLY_FORMS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_FORMS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(receivers(), |point, (held, form)| {
             point.start = Some(Start::Column(held.clone(), *form));
         })
@@ -505,13 +510,13 @@ fn forms_grid() -> Verdicts<Outcome> {
 
 /// The columns of the grid of the contexts: an integer, an unsigned one, a float of 64 and of 16
 /// bits and a decimal, each width and each group of number the call reads differently.
-const PLACE_RECEIVERS: [&str; 5] = ["Int64", "UInt64", "Float64", "Float16", "Decimal(10, 2)"];
+const CONTEXT_RECEIVERS: [&str; 5] = ["Int64", "UInt64", "Float64", "Float16", "Decimal(10, 2)"];
 
 /// The receivers of the grid of the contexts, as an axis named `receiver`.
-fn place_receivers() -> Choices<Column> {
+fn context_receivers() -> Choices<Column> {
     let mut axis = Choices::new("receiver");
     for (label, held) in World::get().columns("receiver").iter() {
-        axis = if PLACE_RECEIVERS.contains(&label) {
+        axis = if CONTEXT_RECEIVERS.contains(&label) {
             axis.with(label, held.clone())
         } else if held.class.is_some_and(is_a_number) {
             axis.leave_out(
@@ -565,7 +570,7 @@ fn refused_forms(axis: Choices<Given>) -> Choices<Given> {
 /// The forms of the call the contexts are crossed with: `signed` true and false, and four dtypes,
 /// two of 64 bits that an integer and a float give each other, one of 16 bits and the widest, and
 /// the two calls Python refuses.
-fn place_forms() -> Choices<Given> {
+fn context_forms() -> Choices<Given> {
     let mut axis = Choices::new("call");
     for (label, signed) in [("signed=true", true), ("signed=false", false)] {
         axis = axis.with(
@@ -594,15 +599,18 @@ fn place_forms() -> Choices<Given> {
         )
 }
 
-/// The grid of every context, over the receivers `place_receivers` names, as a column and as one
+/// The grid of every context, over the receivers `context_receivers` names, as a column and as one
 /// value of it, for `signed` and four dtypes, in each engine.
-fn places_grid() -> Verdicts<Outcome> {
+fn contexts_grid() -> Verdicts<Outcome> {
     let question = question();
-    Grid::<Point>::new("reinterpret-places")
-        .axis(Stand::axis("place"), |point, stand| {
-            point.stand = Some(*stand);
-        })
-        .axis(place_receivers(), |point, held| {
+    Grid::<Point>::new("reinterpret-contexts")
+        .axis(
+            ExpressionContext::axis("context"),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
+        .axis(context_receivers(), |point, held| {
             point.start = Some(Start::Column(held.clone(), Form::Column));
         })
         .axis(
@@ -621,7 +629,9 @@ fn places_grid() -> Verdicts<Outcome> {
                 }
             },
         )
-        .axis(place_forms(), |point, call| point.call = Some(call.clone()))
+        .axis(context_forms(), |point, call| {
+            point.call = Some(call.clone())
+        })
         .axis(engines(), |point, engine| point.engine = Some(*engine))
         .judge(|point| judged(point, &question))
 }
@@ -800,14 +810,14 @@ fn numbers_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("reinterpret-open-numbers")
         .axis(
-            Stand::axis("place").keep_unless(|_, stand| {
-                (*stand == Stand::PivotAggregate).then(|| {
+            ExpressionContext::axis("context").keep_unless(|_, expression_context| {
+                (*expression_context == ExpressionContext::PivotAggregate).then(|| {
                     "a pivot's aggregate is evaluated on the values of each group, which a literal \
                      does not read; the grid of the contexts crosses it over columns"
                         .to_owned()
                 })
             }),
-            |point, stand| point.stand = Some(*stand),
+            |point, expression_context| point.expression_context = Some(*expression_context),
         )
         .axis(numbers(), |point, number| {
             point.start = Some(Start::Number(number.clone(), None));
@@ -912,14 +922,14 @@ const AFTER_ONE_VALUE: &str = "the option table was measured on a column, so aft
      follows or of what ends the expression in its context is needed (#258)";
 
 /// What the walk and Polars say apart in the grid of the contexts.
-fn known_of_the_places() -> Vec<Known<Kind>> {
+fn known_of_the_contexts() -> Vec<Known<Kind>> {
     let mut known = known_unbuildable();
     known.extend([
         Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new()
                 .is("form", "one value")
-                .one_of("call", calls_python_takes_but_signed_true(&place_forms())),
+                .one_of("call", calls_python_takes_but_signed_true(&context_forms())),
             AFTER_ONE_VALUE,
         )
         .saying_one_of(&[
@@ -931,10 +941,10 @@ fn known_of_the_places() -> Vec<Known<Kind>> {
             Kind::BuildRefusesOnly,
             Pattern::new()
                 .one_of(
-                    "place",
+                    "context",
                     ["join_left > over.partition_by", "join_left > over.order_by"],
                 )
-                .one_of("call", calls_python_refuses(&place_forms())),
+                .one_of("call", calls_python_refuses(&context_forms())),
             REFUSED_FIRST_FOR_ANOTHER_CAUSE,
         )
         .saying("reinterpret requires exactly one of"),
@@ -942,20 +952,20 @@ fn known_of_the_places() -> Vec<Known<Kind>> {
             Kind::BuildRefusesOnly,
             Pattern::new()
                 .one_of(
-                    "place",
+                    "context",
                     [
                         "aggregate > over.partition_by",
                         "having > over.partition_by",
                     ],
                 )
                 .is("form", "one value")
-                .one_of("call", calls_python_refuses(&place_forms())),
+                .one_of("call", calls_python_refuses(&context_forms())),
             REFUSED_FIRST_FOR_ANOTHER_CAUSE,
         )
         .saying("reinterpret requires exactly one of"),
         Known::new(
             Kind::WalkRefusesOnly,
-            Pattern::new().is("place", "pivot aggregate"),
+            Pattern::new().is("context", "pivot aggregate"),
             "Polars lets an aggregate that gives a value for each row of its group stand in a pivot \
              where the walk refuses it: stricter by design",
         )
@@ -1000,7 +1010,7 @@ fn known_of_the_numbers() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
-                .one_of("place", ORDER_KEYS)
+                .one_of("context", ORDER_KEYS)
                 .is("dtype", "without a dtype")
                 .one_of("call", ["signed=true", "signed=false"]),
             "a key that is one value, as a literal is, is taken whole by Polars as the key of a \
@@ -1013,7 +1023,7 @@ fn known_of_the_numbers() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
-                .one_of("place", ["aggregate > over.order_by", "join_left"])
+                .one_of("context", ["aggregate > over.order_by", "join_left"])
                 .is("between", "a running sum"),
             "Polars accepts a key that is wholly one value, a literal that a cumulative sum \
              follows, as a join's left key and as the key that orders a window in an aggregation \
@@ -1039,7 +1049,7 @@ fn known_of_the_numbers() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("dtype", "without a dtype")
                 .is("between", "a sum with a number typed in")
-                .one_of("place", ORDER_KEYS),
+                .one_of("context", ORDER_KEYS),
             "a literal without an explicit dtype that is added to another literal is the supertype \
              of the two, which Polars gives a dtype and the walk leaves not known (#227), so that \
              it stops before the reinterpretation and does not reach the rule that refuses it, \
@@ -1072,7 +1082,7 @@ fn known_of_the_numbers() -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new()
-                .is("place", "having > over.order_by")
+                .is("context", "having > over.order_by")
                 .is("dtype", "without a dtype")
                 .one_of("between", betweens_with_a_typed_operand()),
             "Polars refuses a window in the predicate of a group whatever literal orders it, as \
@@ -1088,7 +1098,7 @@ fn known_of_the_numbers() -> Vec<Known<Kind>> {
             Kind::BuildRefusesOnly,
             Pattern::new()
                 .one_of(
-                    "place",
+                    "context",
                     ["join_left > over.partition_by", "join_left > over.order_by"],
                 )
                 .one_of("call", calls_python_refuses(&number_forms())),
@@ -1099,7 +1109,7 @@ fn known_of_the_numbers() -> Vec<Known<Kind>> {
             Kind::BuildRefusesOnly,
             Pattern::new()
                 .one_of(
-                    "place",
+                    "context",
                     [
                         "join_left",
                         "join_left > condition.predicate",
@@ -1115,7 +1125,7 @@ fn known_of_the_numbers() -> Vec<Known<Kind>> {
             Kind::BuildRefusesOnly,
             Pattern::new()
                 .one_of(
-                    "place",
+                    "context",
                     [
                         "aggregate > over.partition_by",
                         "having > over.partition_by",
@@ -1140,7 +1150,7 @@ fn known_of_the_numbers() -> Vec<Known<Kind>> {
             Kind::BuildRefusesOnly,
             Pattern::new()
                 .one_of(
-                    "place",
+                    "context",
                     ["aggregate > over.order_by", "having > over.order_by"],
                 )
                 .is("between", "a running sum")
@@ -1169,7 +1179,7 @@ fn every_form_of_reinterpret_is_what_python_and_polars_say() {
 
 #[test]
 fn reinterpret_is_what_polars_says_in_every_context() {
-    places_grid().assert_agree(&known_of_the_places(), 8_940);
+    contexts_grid().assert_agree(&known_of_the_contexts(), 8_940);
 }
 
 #[test]

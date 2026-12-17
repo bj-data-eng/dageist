@@ -10,7 +10,7 @@ import { createContext, useContext, useState } from 'react';
 
 import type { PositionView } from '@dageist/host';
 
-import { NO_POSITIONS } from './model/place';
+import { NO_POSITIONS } from './model/insertionPoint';
 
 /** The positions that hold the expression being drawn, outermost first. Empty where none is known. */
 export const PositionsContext = createContext<readonly PositionView[]>(NO_POSITIONS);

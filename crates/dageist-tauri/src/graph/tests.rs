@@ -145,7 +145,7 @@ fn window(workspace: Workspace) -> WebviewWindow<MockRuntime> {
             crate::startup::retry_engine,
             crate::memory::engine_memory,
             super::edit_graph,
-            super::place_node,
+            super::set_node_bounds,
         ])
         .build(mock_context(noop_assets()))
         .expect("the mock application builds");
@@ -301,33 +301,33 @@ fn an_edit_against_another_revision_is_stale_and_an_id_that_is_not_one_is_unknow
 }
 
 #[test]
-fn placing_a_box_moves_the_layout_on_and_leaves_the_graph_where_it_was() {
+fn setting_the_bounds_of_a_box_moves_the_layout_on_and_leaves_the_graph_where_it_was() {
     let workspace = sample();
     let before = graph_view(&workspace).expect("the local graph view");
-    let placed = super::place_view(
+    let answered = super::set_bounds_view(
         &workspace,
         before.layout_revision,
         NODE,
-        super::FrameView {
+        super::BoundsView {
             x: 40,
             y: -20,
             width: Some(320),
             height: Some(400),
         },
     )
-    .expect("placed");
+    .expect("the bounds set");
     let after = graph_view(&workspace).expect("the local graph view");
-    assert_eq!(placed.layout_revision, before.layout_revision + 1);
+    assert_eq!(answered.layout_revision, before.layout_revision + 1);
     assert_eq!(after.revision, before.revision);
     let graph = serde_json::to_value(&after).expect("a view");
     assert_eq!(
-        node(&graph, NODE)["frame"],
+        node(&graph, NODE)["bounds"],
         json!({ "x": 40, "y": -20, "width": 320, "height": 400 })
     );
     let stale = invoke(
         sample(),
-        "place_node",
-        json!({ "revision": 99_999, "node": NODE, "frame": { "x": 0, "y": 0, "width": null, "height": null } }),
+        "set_node_bounds",
+        json!({ "revision": 99_999, "node": NODE, "bounds": { "x": 0, "y": 0, "width": null, "height": null } }),
     )
     .expect_err("a rejection");
     assert_eq!(stale["kind"], "stale");
@@ -386,13 +386,13 @@ fn a_size_needs_both_its_width_and_its_height() {
     let revision = graph_view(&workspace)
         .expect("the local graph view")
         .layout_revision;
-    let half = super::FrameView {
+    let half = super::BoundsView {
         x: 0,
         y: 0,
         width: Some(300),
         height: None,
     };
-    assert!(super::place_view(&workspace, revision, NODE, half).is_err());
+    assert!(super::set_bounds_view(&workspace, revision, NODE, half).is_err());
     assert_eq!(
         graph_view(&workspace)
             .expect("the local graph view")
@@ -543,18 +543,18 @@ fn a_graph_edit_keeps_separate_layout_and_document_edits_made_while_it_is_worked
         attempts.set(attempt + 1);
         match attempt {
             0 => {
-                super::place_view(
+                super::set_bounds_view(
                     &workspace,
                     before.layout_revision(),
                     NODE,
-                    super::FrameView {
+                    super::BoundsView {
                         x: 41,
                         y: -21,
                         width: None,
                         height: None,
                     },
                 )
-                .expect("placed during preparation");
+                .expect("the bounds set during preparation");
             }
             1 => {
                 crate::document::edit_view(
@@ -616,13 +616,13 @@ fn every_edit_the_host_makes_is_saved_as_a_commit_and_the_workspace_opens_as_it_
     let layout = graph_view(&workspace)
         .expect("the local graph view")
         .layout_revision;
-    let frame = super::FrameView {
+    let bounds = super::BoundsView {
         x: 40,
         y: -20,
         width: None,
         height: None,
     };
-    super::place_view(&workspace, layout, NODE, frame).expect("placed");
+    super::set_bounds_view(&workspace, layout, NODE, bounds).expect("the bounds set");
     // A refused edit makes no commit.
     let refused: super::GraphEditRequest =
         serde_json::from_value(json!({ "edit": "rename", "node": NODE, "name": "Documents" }))

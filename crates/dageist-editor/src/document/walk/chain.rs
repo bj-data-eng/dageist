@@ -1,7 +1,7 @@
 //! Walking an expression: its first call, then each method after it.
 
 use super::arguments::option_words;
-use super::by_place::{Picked, is_a_value_of_named_columns, is_by_place, picked};
+use super::by_index::{Picked, is_a_value_of_named_columns, is_by_index, picked};
 use super::conditions::{array_widths, arrays_of_other_widths, structs_of_other_fields, unify};
 use super::counts::{
     broadcast, differs_from_the_receiver_in_number, given_other_than_one_value,
@@ -25,11 +25,12 @@ use super::output_names::{
 use super::structs::{StructInput, width_after};
 use super::time::{Met, incompatible_bounds, is_folded_into_a_literal, range_class, unit_after};
 use super::{
-    Around, Cur, FieldsAt, NameAt, Operand, Standing, Taken, Valued, WalkedExpression, Walker, Zone,
+    Around, Cur, FieldsAt, NameAt, Operand, Taken, Valued, WalkedCall, WalkedExpression, Walker,
+    Zone,
 };
 use crate::allowed;
 use crate::allowed::{
-    After, Chosen, ConditionState, Ending, Fields, Input, OfferPlace, Unknown, Verdict,
+    After, Chosen, ConditionState, Ending, Fields, Input, InsertionPoint, Unknown, Verdict,
 };
 use crate::document::model::admitted_entry;
 use crate::document::ranges::{Made, made_by};
@@ -111,7 +112,7 @@ impl Walker<'_> {
                 .links()
                 .iter()
                 .all(|link| admitted_entry(link).applies() == Applies::Condition);
-        let place = self.here();
+        let location = self.here();
         let context = Context::from_positions(&self.slots);
         let unsaid = Operand {
             dtype: None,
@@ -139,7 +140,7 @@ impl Walker<'_> {
         // say.
         let from_a_list =
             matches!(expression.start(), Start::Input(name) if self.is_input_list(name));
-        let mut calls: Vec<Standing> = Vec::new();
+        let mut calls: Vec<WalkedCall> = Vec::new();
         let mut last_end: Option<Ending> = None;
         let mut cur = Cur::Dead;
         let mut start_given: Option<String> = None;
@@ -170,7 +171,7 @@ impl Walker<'_> {
         let Some(context) = context else {
             self.blind("the context of the expression is not known");
             self.walked.push(WalkedExpression {
-                place,
+                location,
                 context: None,
                 calls,
                 next: None,
@@ -320,7 +321,7 @@ impl Walker<'_> {
                     }
                     _ => allowed::offer(
                         entry,
-                        &OfferPlace::new(context, After::Start),
+                        &InsertionPoint::new(context, After::Start),
                         &chosen,
                         self.questions,
                     )?,
@@ -409,7 +410,7 @@ impl Walker<'_> {
                     if counted && allowance.shape() != Shape::Counted {
                         verdict = allowed::offer(
                             entry,
-                            &OfferPlace::new(context, After::Start),
+                            &InsertionPoint::new(context, After::Start),
                             &chosen.giving_shape(Shape::Counted),
                             self.questions,
                         )?;
@@ -488,7 +489,7 @@ impl Walker<'_> {
                         })
                     && let Verdict::Refused(refusal) = allowed::offer(
                         made_of,
-                        &OfferPlace::new(
+                        &InsertionPoint::new(
                             context,
                             After::Value {
                                 dtype: class,
@@ -532,7 +533,7 @@ impl Walker<'_> {
                     verdict = Verdict::Refused(refusal);
                 }
                 if !refused_by_a_rule(&verdict)
-                    && is_by_place(start.entry_id())
+                    && is_by_index(start.entry_id())
                     && picked(start, self.read_against(), self.in_a_pivot_aggregate())
                         == Some(Picked::ReadsAColumn)
                     && let Err(refusal) = rule_forbids_a_column_read_in_a_pivot()
@@ -651,7 +652,7 @@ impl Walker<'_> {
                         };
                     }
                 }
-                calls.push(Standing {
+                calls.push(WalkedCall {
                     follows: Some(After::Start),
                     verdict: Some(verdict),
                 });
@@ -659,7 +660,7 @@ impl Walker<'_> {
             }
             Start::Hole => {
                 // No function is picked, so no question is asked of what follows.
-                calls.push(Standing::not_asked());
+                calls.push(WalkedCall::not_asked());
                 cur = Cur::Value {
                     dtype: None,
                     shape: Shape::Many,
@@ -674,8 +675,8 @@ impl Walker<'_> {
                     count: Count::NotKnown,
                     taken: Taken::default(),
                 };
-                let standing = self.input_start(name, context, &mut cur, &mut last_end)?;
-                calls.push(standing);
+                let walked_call = self.input_start(name, context, &mut cur, &mut last_end)?;
+                calls.push(walked_call);
             }
         }
         // Values that are one expression make the condition that expression, and
@@ -726,9 +727,9 @@ impl Walker<'_> {
                     .start_dtype(start)
                     .and_then(|dtype| Fields::of_dtype(&dtype))
                     .or_else(|| {
-                        calls
-                            .first()
-                            .and_then(|standing| standing.verdict()?.allowance()?.fields().cloned())
+                        calls.first().and_then(|walked_call| {
+                            walked_call.verdict()?.allowance()?.fields().cloned()
+                        })
                     });
                 held.map(|found| self.hold(found))
             }
@@ -748,7 +749,7 @@ impl Walker<'_> {
         let mut listed: Option<Vec<String>> = match expression.start() {
             Start::Call(start) if start.entry_id() == "polars.col" => named_by_col(start),
             // The columns an index picks are named as the table names them, where it is known.
-            Start::Call(start) if is_by_place(start.entry_id()) => {
+            Start::Call(start) if is_by_index(start.entry_id()) => {
                 match picked(start, self.read_against(), self.in_a_pivot_aggregate()) {
                     Some(Picked::Columns(names)) => Some(names),
                     _ => None,
@@ -758,7 +759,7 @@ impl Walker<'_> {
         };
         let mut listed_is_open = picks_by_a_pattern(expression.start())
             || matches!(expression.start(), Start::Call(start)
-                if is_by_place(start.entry_id()) && listed.is_none());
+                if is_by_index(start.entry_id()) && listed.is_none());
         // What is given what gives no expression, and does not leave it out, gives no column.
         if start_given_none {
             listed = Some(Vec::new());
@@ -818,7 +819,7 @@ impl Walker<'_> {
             // What follows a first call, or a call given an expression, that gives no expression is
             // none either.
             if start_gives_none || arguments_gave_none {
-                calls.push(Standing::not_asked());
+                calls.push(WalkedCall::not_asked());
                 held_fields.push(None);
                 held_names.push(None);
                 cur = Cur::Dead;
@@ -831,7 +832,7 @@ impl Walker<'_> {
             if gives_none_given(link, &arguments, true) {
                 gives_no_expression = true;
                 arguments_gave_none = true;
-                calls.push(Standing::not_asked());
+                calls.push(WalkedCall::not_asked());
                 held_fields.push(None);
                 held_names.push(None);
                 cur = Cur::Dead;
@@ -904,7 +905,7 @@ impl Walker<'_> {
                 && (keeps_a_null(link) || entry.applies() == Applies::Condition))
                 || (link.entry_id() == "Expr.diff" && receiver_shape == Some(Shape::One));
             null_so_far = null_kept;
-            let (next, standing) = self.link(
+            let (next, walked_call) = self.link(
                 link,
                 &arguments,
                 context,
@@ -951,7 +952,7 @@ impl Walker<'_> {
             } else {
                 for_lookup
             };
-            let given_class = standing
+            let given_class = walked_call
                 .verdict()
                 .and_then(Verdict::allowance)
                 .and_then(allowed::Allowance::result)
@@ -970,7 +971,7 @@ impl Walker<'_> {
                 &arguments,
                 follows_open && !settled_by_an_aggregate,
                 receiver_class,
-                &standing,
+                &walked_call,
                 &values_open,
                 self.questions,
             )?;
@@ -994,14 +995,14 @@ impl Walker<'_> {
                 "Expr.cum_sum" => false,
                 _ => untyped_number && open,
             };
-            unit = unit_after(entry, unit, &standing);
+            unit = unit_after(entry, unit, &walked_call);
             // A field read of an array has the width the field holds.
-            width = standing
+            width = walked_call
                 .verdict()
                 .and_then(Verdict::allowance)
                 .and_then(allowed::Allowance::width)
-                .or_else(|| width_after(width, &standing));
-            zone = self.zone_after(entry, zone, &standing);
+                .or_else(|| width_after(width, &walked_call));
+            zone = self.zone_after(entry, zone, &walked_call);
             // A condition is named for its first value as that value is walked, where the walk gives the
             // value a name; where it gives none the name taken at the first call stands.
             if link.entry_id() == "When.then"
@@ -1026,7 +1027,7 @@ impl Walker<'_> {
             } else {
                 names_after(link, listed.as_deref(), fields_followed.as_ref(), &root)
             };
-            fields = self.fields_after(&standing);
+            fields = self.fields_after(&walked_call);
             held_fields.push(fields);
             held_names.push(listed.clone());
             widened = widens(entry, &arguments, receiver_shape, &next, widened);
@@ -1045,7 +1046,7 @@ impl Walker<'_> {
                 branches_are_one = false;
             }
             cur = next;
-            calls.push(standing);
+            calls.push(walked_call);
             self.path.pop();
         }
         // A condition that has no `otherwise` and holds a numeric literal without an explicit dtype
@@ -1066,7 +1067,7 @@ impl Walker<'_> {
                 }
             );
         if of_a_list {
-            self.of_lists.push(place.clone());
+            self.of_lists.push(location.clone());
         }
         // An unnest anywhere in a join's key, inside a condition too, leaves the key not told.
         if self.keyed_unnests > keyed_before && !matches!(last_end, Some(Ending::Refused(_))) {
@@ -1189,9 +1190,9 @@ impl Walker<'_> {
         }
         let held_here = held.is_some() && context == Context::step(Outer::Select);
         // The keys of a group by are as many as one another as the items of a select are.
-        let held_place = (held_here
+        let held_location = (held_here
             || (held.is_some() && context == Context::step(Outer::GroupKey)))
-        .then(|| place.clone());
+        .then(|| location.clone());
         let mut item_names = None;
         if held_here {
             let names = self.names_written(expression, &calls, name.as_ref());
@@ -1200,21 +1201,28 @@ impl Walker<'_> {
                 .links()
                 .iter()
                 .any(|link| matches!(link.entry_id(), "Expr.struct.field" | "Expr.struct.unnest"));
-            self.written.push((place.clone(), names, by_a_field));
+            self.written.push((location.clone(), names, by_a_field));
         }
         // The dtype in full of a column, a typed value or a call that gathers expressions, where
         // the expression is no more than it.
         let full_dtype = match expression.start() {
             Start::Call(start) if expression.links().is_empty() => match start.entry_id() {
-                "polars.concat_list" | "polars.concat_arr" => calls.first().and_then(|standing| {
-                    standing.verdict()?.allowance()?.result()?.dtype().cloned()
-                }),
+                "polars.concat_list" | "polars.concat_arr" => {
+                    calls.first().and_then(|walked_call| {
+                        walked_call
+                            .verdict()?
+                            .allowance()?
+                            .result()?
+                            .dtype()
+                            .cloned()
+                    })
+                }
                 _ => self.start_dtype(start).map(Cow::into_owned),
             },
             _ => None,
         };
         self.walked.push(WalkedExpression {
-            place,
+            location,
             context: Some(context),
             calls,
             next,
@@ -1341,11 +1349,11 @@ impl Walker<'_> {
             Cur::Dead => unsaid,
         };
         // What an item of a select gives is met by what the others give.
-        if let Some(place) = held_place
+        if let Some(location) = held_location
             && operand.known
             && operand.reliable
         {
-            self.selected.push((place, operand.shape, operand.count));
+            self.selected.push((location, operand.shape, operand.count));
         }
         Ok(operand)
     }
@@ -1359,10 +1367,10 @@ impl Walker<'_> {
         context: Context,
         cur: &mut Cur,
         last_end: &mut Option<Ending>,
-    ) -> Result<Standing, EngineError> {
+    ) -> Result<WalkedCall, EngineError> {
         let Some(literal) = self.inputs.literal(name) else {
             self.blind(format!("no connected input is named {name:?}"));
-            return Ok(Standing::not_asked());
+            return Ok(WalkedCall::not_asked());
         };
         let (dtype, shape) = match literal {
             InputLiteral::Value(dtype) => (dtype, Shape::One),
@@ -1372,10 +1380,10 @@ impl Walker<'_> {
             self.blind(format!(
                 "the dtype of the connected input {name:?} is not supported"
             ));
-            return Ok(Standing::not_asked());
+            return Ok(WalkedCall::not_asked());
         };
         let verdict = allowed::offer_input(
-            &OfferPlace::new(context, After::Start),
+            &InsertionPoint::new(context, After::Start),
             class,
             shape,
             self.questions,
@@ -1395,7 +1403,7 @@ impl Walker<'_> {
                 };
             }
         }
-        Ok(Standing {
+        Ok(WalkedCall {
             follows: Some(After::Start),
             verdict: Some(verdict),
         })
@@ -1411,7 +1419,7 @@ impl Walker<'_> {
         cur: Cur,
         last_end: &mut Option<Ending>,
         around: Around<'_>,
-    ) -> Result<(Cur, Standing), EngineError> {
+    ) -> Result<(Cur, WalkedCall), EngineError> {
         let Around {
             branches_are_one,
             receiver_loose,
@@ -1451,7 +1459,7 @@ impl Walker<'_> {
             self.refuse(&refusal, false);
             return Ok((
                 Cur::Dead,
-                Standing {
+                WalkedCall {
                     follows: None,
                     verdict: Some(Verdict::Refused(refusal)),
                 },
@@ -1549,7 +1557,7 @@ impl Walker<'_> {
             (other, _) => other,
         };
         let after = match &cur {
-            Cur::Dead => return Ok((Cur::Dead, Standing::not_asked())),
+            Cur::Dead => return Ok((Cur::Dead, WalkedCall::not_asked())),
             Cur::Value {
                 dtype: None,
                 shape,
@@ -1585,7 +1593,7 @@ impl Walker<'_> {
                     self.refuse(&refusal, false);
                     return Ok((
                         Cur::Dead,
-                        Standing {
+                        WalkedCall {
                             follows: None,
                             verdict: Some(Verdict::Refused(refusal)),
                         },
@@ -1603,7 +1611,7 @@ impl Walker<'_> {
                         count: *count,
                         taken: *taken,
                     },
-                    Standing::not_asked(),
+                    WalkedCall::not_asked(),
                 ));
             }
             Cur::Value {
@@ -1687,7 +1695,7 @@ impl Walker<'_> {
         let week_mask = week_mask_refused(link, entry);
         let replacement_lists = replacement_lists_refused(link, entry);
         let time_zones = time_zones(link, entry);
-        let place = OfferPlace::new(context, after);
+        let insertion_point = InsertionPoint::new(context, after);
         // Two arguments that are cast to the supertype of their dtypes are judged each apart, so
         // where their dtypes differ, whether Polars finds a supertype is not known, and what
         // the tables say of either beside a companion of the dtype of the other is not
@@ -1785,7 +1793,7 @@ impl Walker<'_> {
                 .collect();
             let verdict = allowed::offer(
                 entry,
-                &place,
+                &insertion_point,
                 &Chosen::default()
                     .with_open_numbers(&open_numbers)
                     .following_an_open_number(follows_open)
@@ -1828,7 +1836,7 @@ impl Walker<'_> {
                     .and_then(|number| {
                         allowed::refused_for_every_number(
                             entry,
-                            &place,
+                            &insertion_point,
                             &Chosen::default()
                                 .with_arguments(&given)
                                 .with_options(&words),
@@ -1837,7 +1845,9 @@ impl Walker<'_> {
                             self.questions,
                         )
                         .map(|refusal| {
-                            refusal.or_else(|| allowed::refused_as_ambiguous(entry, &place, name))
+                            refusal.or_else(|| {
+                                allowed::refused_as_ambiguous(entry, &insertion_point, name)
+                            })
                         })
                         .transpose()
                     })
@@ -1845,18 +1855,18 @@ impl Walker<'_> {
                 _ => None,
             };
             let verdict = refused_for_a_number.map_or(verdict, Verdict::Refused);
-            let standing = Standing {
+            let walked_call = WalkedCall {
                 follows: Some(after),
                 verdict: Some(verdict.clone()),
             };
             if let Verdict::Refused(refusal) = &verdict {
                 self.refuse_blind(refusal);
-                return Ok((Cur::Dead, standing));
+                return Ok((Cur::Dead, walked_call));
             }
             let same = match (&verdict, missing.as_slice()) {
                 (Verdict::Allowed(_), [name]) if only_a_number => allowed::same_for_any_number(
                     entry,
-                    &place,
+                    &insertion_point,
                     &Chosen::default()
                         .with_arguments(&given)
                         .with_options(&words),
@@ -1875,7 +1885,10 @@ impl Walker<'_> {
                 link,
                 arguments,
                 shape,
-                matches!(place.context().outer(), Outer::Aggregate | Outer::Having),
+                matches!(
+                    insertion_point.context().outer(),
+                    Outer::Aggregate | Outer::Having
+                ),
             );
             // What a method that takes some of the values gives of how many is the arguments' to
             // say, whether or not the dtype of one of them is known.
@@ -1897,7 +1910,10 @@ impl Walker<'_> {
                         receiver_dtype,
                         arguments,
                         allowance,
-                        matches!(place.context().outer(), Outer::Aggregate | Outer::Having),
+                        matches!(
+                            insertion_point.context().outer(),
+                            Outer::Aggregate | Outer::Having
+                        ),
                     )
                     .unwrap_or((shape, Count::NotKnown))
                 }
@@ -1915,7 +1931,7 @@ impl Walker<'_> {
                     count,
                     taken,
                 },
-                standing,
+                walked_call,
             ));
         }
         let statement = arguments
@@ -2005,7 +2021,7 @@ impl Walker<'_> {
             Some(dtype) => chosen.giving(dtype),
             None => chosen,
         };
-        let verdict = allowed::offer(entry, &place, &chosen, self.questions)?;
+        let verdict = allowed::offer(entry, &insertion_point, &chosen, self.questions)?;
         // A call that finds the supertype of two lists gives a list whose inner dtype has the unit,
         // the zone or the precision of that supertype, which the class the tables measured does not
         // say: the class is all that is known of it.
@@ -2035,14 +2051,14 @@ impl Walker<'_> {
         ) {
             self.keyed_unnests += 1;
         }
-        let mut standing = Standing {
+        let mut walked_call = WalkedCall {
             follows: Some(after),
             verdict: Some(verdict.clone()),
         };
         let allowance = match &verdict {
             Verdict::Refused(refusal) => {
                 self.refuse(refusal, false);
-                return Ok((Cur::Dead, standing));
+                return Ok((Cur::Dead, walked_call));
             }
             Verdict::Allowed(allowance) => allowance,
         };
@@ -2099,8 +2115,8 @@ impl Walker<'_> {
                 self.refuse(&refusal, false);
                 return Ok((
                     Cur::Dead,
-                    Standing {
-                        follows: standing.follows,
+                    WalkedCall {
+                        follows: walked_call.follows,
                         verdict: Some(Verdict::Refused(refusal)),
                     },
                 ));
@@ -2128,8 +2144,8 @@ impl Walker<'_> {
             self.refuse(&refusal, false);
             return Ok((
                 Cur::Dead,
-                Standing {
-                    follows: standing.follows,
+                WalkedCall {
+                    follows: walked_call.follows,
                     verdict: Some(Verdict::Refused(refusal)),
                 },
             ));
@@ -2144,8 +2160,8 @@ impl Walker<'_> {
             self.refuse(&refusal, false);
             return Ok((
                 Cur::Dead,
-                Standing {
-                    follows: standing.follows,
+                WalkedCall {
+                    follows: walked_call.follows,
                     verdict: Some(Verdict::Refused(refusal)),
                 },
             ));
@@ -2174,8 +2190,8 @@ impl Walker<'_> {
             self.refuse(&refusal, false);
             return Ok((
                 Cur::Dead,
-                Standing {
-                    follows: standing.follows,
+                WalkedCall {
+                    follows: walked_call.follows,
                     verdict: Some(Verdict::Refused(refusal)),
                 },
             ));
@@ -2190,8 +2206,8 @@ impl Walker<'_> {
             self.refuse(&refusal, false);
             return Ok((
                 Cur::Dead,
-                Standing {
-                    follows: standing.follows,
+                WalkedCall {
+                    follows: walked_call.follows,
                     verdict: Some(Verdict::Refused(refusal)),
                 },
             ));
@@ -2206,8 +2222,8 @@ impl Walker<'_> {
             self.refuse(&refusal, false);
             return Ok((
                 Cur::Dead,
-                Standing {
-                    follows: standing.follows,
+                WalkedCall {
+                    follows: walked_call.follows,
                     verdict: Some(Verdict::Refused(refusal)),
                 },
             ));
@@ -2228,7 +2244,10 @@ impl Walker<'_> {
                         receiver_dtype,
                         arguments,
                         allowance,
-                        matches!(place.context().outer(), Outer::Aggregate | Outer::Having),
+                        matches!(
+                            insertion_point.context().outer(),
+                            Outer::Aggregate | Outer::Having
+                        ),
                     ),
                     // The offers refuse a method of an expression after a condition before it is
                     // asked, so no count is given of it.
@@ -2238,7 +2257,7 @@ impl Walker<'_> {
                     // What a key drops of the values it reads is how many the data decide, as what
                     // a filter keeps is, where a group by meets it with the other keys and the rows.
                     Ok(_)
-                        if place.context() == Context::step(Outer::GroupKey)
+                        if insertion_point.context() == Context::step(Outer::GroupKey)
                             && matches!(
                                 entry.id().as_str(),
                                 "Expr.drop_nulls" | "Expr.drop_nans"
@@ -2256,20 +2275,24 @@ impl Walker<'_> {
                         self.refuse(&refusal, false);
                         return Ok((
                             Cur::Dead,
-                            Standing {
-                                follows: standing.follows,
+                            WalkedCall {
+                                follows: walked_call.follows,
                                 verdict: Some(Verdict::Refused(refusal)),
                             },
                         ));
                     }
                 };
                 if shape != allowance.shape() {
-                    let again =
-                        allowed::offer(entry, &place, &chosen.giving_shape(shape), self.questions)?;
+                    let again = allowed::offer(
+                        entry,
+                        &insertion_point,
+                        &chosen.giving_shape(shape),
+                        self.questions,
+                    )?;
                     if let Verdict::Allowed(refreshed) = &again {
                         *last_end = Some(refreshed.can_end().clone());
                     }
-                    standing.verdict = Some(again);
+                    walked_call.verdict = Some(again);
                 }
                 Cur::Value {
                     dtype: allowance.result().and_then(ResultDtype::class),
@@ -2327,8 +2350,8 @@ impl Walker<'_> {
                                 self.refuse(&refusal, false);
                                 return Ok((
                                     Cur::Dead,
-                                    Standing {
-                                        follows: standing.follows,
+                                    WalkedCall {
+                                        follows: walked_call.follows,
                                         verdict: Some(Verdict::Refused(refusal)),
                                     },
                                 ));
@@ -2375,8 +2398,8 @@ impl Walker<'_> {
                             self.refuse(&refusal, false);
                             return Ok((
                                 Cur::Dead,
-                                Standing {
-                                    follows: standing.follows,
+                                WalkedCall {
+                                    follows: walked_call.follows,
                                     verdict: Some(Verdict::Refused(refusal)),
                                 },
                             ));
@@ -2398,14 +2421,14 @@ impl Walker<'_> {
                         if shape != allowance.shape() {
                             let again = allowed::offer(
                                 entry,
-                                &place,
+                                &insertion_point,
                                 &chosen.giving_shape(shape),
                                 self.questions,
                             )?;
                             if let Verdict::Allowed(refreshed) = &again {
                                 *last_end = Some(refreshed.can_end().clone());
                             }
-                            standing.verdict = Some(again);
+                            walked_call.verdict = Some(again);
                         }
                         // Numeric literals without an explicit dtype that have no typed value
                         // beside them have none to give, and Polars cannot always resolve them
@@ -2420,7 +2443,7 @@ impl Walker<'_> {
                                 count,
                                 taken: taken.if_one(shape),
                             },
-                            standing,
+                            walked_call,
                         ));
                     }
                 };
@@ -2429,22 +2452,24 @@ impl Walker<'_> {
                 if matches!(
                     entry.id().as_str(),
                     "When.then" | "ChainedWhen.then" | "Then.when" | "ChainedThen.when"
-                ) && matches!(place.context().outer(), Outer::Aggregate | Outer::Having)
-                    && single
+                ) && matches!(
+                    insertion_point.context().outer(),
+                    Outer::Aggregate | Outer::Having
+                ) && single
                     && values_single
                     && meeting.0 != Shape::Counted
                     && allowance.shape() != Shape::One
                 {
                     let again = allowed::offer(
                         entry,
-                        &place,
+                        &insertion_point,
                         &chosen.giving_shape(Shape::One),
                         self.questions,
                     )?;
                     if let Verdict::Allowed(refreshed) = &again {
                         *last_end = Some(refreshed.can_end().clone());
                     }
-                    standing.verdict = Some(again);
+                    walked_call.verdict = Some(again);
                 }
                 Cur::Condition {
                     state,
@@ -2461,7 +2486,7 @@ impl Walker<'_> {
             }
             _ => Cur::Dead,
         };
-        Ok((next, standing))
+        Ok((next, walked_call))
     }
 }
 

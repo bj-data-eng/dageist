@@ -1,11 +1,11 @@
 //! The output names an expression is written under, and the checks that a join's keys
 //! or a select's items do not write the same name twice.
 
-use super::by_place::{Picked, is_by_place, picked};
+use super::by_index::{Picked, is_by_index, picked};
 use super::literals::is_a_number_of_a_dtype;
 use super::structs::struct_inputs;
 use super::time::{DATETIME_PARTS, PARTS_OF_A_LENGTH, all_parts_fold};
-use super::{Standing, WalkRefusal, Walker};
+use super::{WalkRefusal, WalkedCall, Walker};
 use crate::allowed::{Ending, Fields};
 use dageist_catalog::allowed::{
     Context, Outer, rule_forbids_a_name_written_twice, rule_forbids_a_repeated_pair_of_key_names,
@@ -13,7 +13,7 @@ use dageist_catalog::allowed::{
 };
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{
-    Call, EngineError, Expression, Place, Schema, Segment, Start, Value,
+    Call, EngineError, Expression, Location, Schema, Segment, Start, Value,
 };
 
 /// Whether the parameter `parameter` of `step` holds a list of keys, whose items
@@ -242,7 +242,7 @@ pub(super) fn root_through(expression: &Expression, links: usize, reading: Readi
                 {
                     Root::Unknown
                 }
-                Start::Call(call) if is_by_place(call.entry_id()) => {
+                Start::Call(call) if is_by_index(call.entry_id()) => {
                     match picked(call, reading.schema, reading.pivot) {
                         Some(Picked::Columns(mut names)) if names.len() == 1 => {
                             Root::Named(names.remove(0))
@@ -668,7 +668,7 @@ impl Walker<'_> {
         call: &Call,
         path: &[Segment],
         parameter: &str,
-    ) -> Vec<(Place, Option<String>)> {
+    ) -> Vec<(Location, Option<String>)> {
         let Some(Value::Many(items)) = call.argument(parameter) else {
             return Vec::new();
         };
@@ -677,17 +677,17 @@ impl Walker<'_> {
             .enumerate()
             .filter(|(_, item)| matches!(item, Value::Expression(_)))
             .map(|(at, _)| {
-                let place = path
+                let location = path
                     .iter()
                     .cloned()
                     .chain([Segment::Parameter(parameter.to_owned()), Segment::Item(at)])
-                    .fold(self.base.clone(), Place::then);
+                    .fold(self.base.clone(), Location::then);
                 let name = self
                     .walked
                     .iter()
-                    .find(|walked| walked.place == place)
+                    .find(|walked| walked.location == location)
                     .and_then(|walked| walked.output_name.clone());
-                (place, name)
+                (location, name)
             })
             .collect()
     }
@@ -699,7 +699,7 @@ impl Walker<'_> {
         call: &Call,
         path: &[Segment],
         parameter: &str,
-    ) -> Vec<(Place, Option<String>)> {
+    ) -> Vec<(Location, Option<String>)> {
         let Some(Value::Pairs(pairs)) = call.argument(parameter) else {
             return Vec::new();
         };
@@ -707,11 +707,11 @@ impl Walker<'_> {
             .iter()
             .enumerate()
             .map(|(at, (key, _))| {
-                let place = path
+                let location = path
                     .iter()
                     .cloned()
                     .chain([Segment::Parameter(parameter.to_owned()), Segment::Value(at)])
-                    .fold(self.base.clone(), Place::then);
+                    .fold(self.base.clone(), Location::then);
                 let name = match key {
                     Value::Columns(names) => match names.as_slice() {
                         [name] => Some(name.clone()),
@@ -719,7 +719,7 @@ impl Walker<'_> {
                     },
                     _ => None,
                 };
-                (place, name)
+                (location, name)
             })
             .collect()
     }
@@ -747,11 +747,11 @@ impl Walker<'_> {
                 if matches!(value, Value::Many(_)) {
                     path.push(Segment::Item(at));
                 }
-                let place = path.into_iter().fold(self.base.clone(), Place::then);
+                let location = path.into_iter().fold(self.base.clone(), Location::then);
                 self.walked
                     .iter()
                     .find(|walked| {
-                        walked.place == place && walked.context == Some(Context::step(side))
+                        walked.location == location && walked.context == Some(Context::step(side))
                     })
                     .and_then(|walked| walked.output_name.clone())
             })
@@ -808,19 +808,19 @@ impl Walker<'_> {
             if left_is_many(self.step, left_parameter) {
                 path.push(Segment::Item(at));
             }
-            let place = path.into_iter().fold(self.base.clone(), Place::then);
+            let location = path.into_iter().fold(self.base.clone(), Location::then);
             // A key already refused keeps its refusal: this one is the later reason.
             if let Some(walked) = self
                 .walked
                 .iter_mut()
-                .find(|walked| walked.place == place && walked.context == Some(context))
+                .find(|walked| walked.location == location && walked.context == Some(context))
                 && !matches!(walked.ending, Some(Ending::Refused(_)))
             {
                 walked.ending = Some(Ending::Refused(refusal.clone()));
             }
             if self.refusal.is_none() {
                 self.refusal = Some(WalkRefusal {
-                    place,
+                    location,
                     refusal,
                     at_end: true,
                     argument_unknown: false,
@@ -837,7 +837,7 @@ impl Walker<'_> {
     pub(super) fn names_written(
         &self,
         expression: &Expression,
-        calls: &[Standing],
+        calls: &[WalkedCall],
         name: Option<&String>,
     ) -> Option<Vec<String>> {
         let several = |link: &Call| match link.entry_id() {
@@ -866,7 +866,7 @@ impl Walker<'_> {
     /// every step gives ([#161](https://github.com/bj-data-eng/dageist/issues/161)).
     pub(super) fn written_names_are_distinct(&mut self) {
         let written = std::mem::take(&mut self.written);
-        for (at, (place, names, by_a_field)) in written.iter().enumerate() {
+        for (at, (location, names, by_a_field)) in written.iter().enumerate() {
             let Some(names) = names else { continue };
             for (_, before, before_by_a_field) in &written[..at] {
                 let Some(before) = before else { continue };
@@ -878,7 +878,7 @@ impl Walker<'_> {
                 };
                 if let Err(refusal) = rule_forbids_a_name_written_twice(clash) {
                     self.refusal.get_or_insert(WalkRefusal {
-                        place: place.clone(),
+                        location: location.clone(),
                         refusal,
                         at_end: true,
                         argument_unknown: false,

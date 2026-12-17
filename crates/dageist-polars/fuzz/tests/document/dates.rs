@@ -124,7 +124,7 @@ fn a_duration_literal_that_is_no_duration_is_refused_at_its_method_with_polars_w
         // The step is not built: it is refused where the walk found the refusal, at the method of
         // the duration, which is the step's expression and its method, with the walk's words.
         assert_eq!(
-            refusal.place().path(),
+            refusal.location().path(),
             [
                 Segment::Parameter("named_exprs".to_owned()),
                 Segment::Value(0),
@@ -133,7 +133,7 @@ fn a_duration_literal_that_is_no_duration_is_refused_at_its_method_with_polars_w
             "{id}"
         );
         let walked = step.walk().refusal().expect("the walk refuses it");
-        assert_eq!(refusal.place(), walked.place(), "{id}");
+        assert_eq!(refusal.location(), walked.location(), "{id}");
         assert!(
             matches!(refusal.cause(), RunCause::NotAllowed(said) if said == walked.refusal()),
             "{refusal}"
@@ -184,8 +184,8 @@ fn a_truncated_datetime_is_a_datetime_and_the_walk_says_so() {
         .iter()
         .find(|walked| walked.calls().len() == 2)
         .expect("the step's expression");
-    let standing = walked.calls().last().expect("the call stands");
-    let result = standing
+    let walked_call = walked.calls().last().expect("the call stands");
+    let result = walked_call
         .verdict()
         .and_then(|verdict| verdict.allowance())
         .and_then(|allowance| allowance.result())
@@ -335,9 +335,9 @@ fn an_unknown_time_zone_is_refused_at_its_method_with_polars_words() {
         };
         // The step is not built: it is refused where the walk found the refusal, at the method.
         let walked = step.walk().refusal().expect("the walk refuses it");
-        assert_eq!(refusal.place(), walked.place(), "{id}");
+        assert_eq!(refusal.location(), walked.location(), "{id}");
         assert_eq!(
-            refusal.place().path().last(),
+            refusal.location().path().last(),
             Some(&Segment::Link(0)),
             "{id}"
         );
@@ -382,8 +382,8 @@ fn no_time_zone_takes_the_zone_off_and_only_replace_takes_it() {
         .calls()
         .iter()
         .skip(1)
-        .map(|standing| {
-            standing
+        .map(|walked_call| {
+            walked_call
                 .verdict()
                 .and_then(|verdict| verdict.allowance())
                 .and_then(|allowance| allowance.result())
@@ -453,7 +453,7 @@ fn last_result_name(report: &Report) -> String {
     walked
         .calls()
         .last()
-        .and_then(|standing| standing.verdict())
+        .and_then(|walked_call| walked_call.verdict())
         .and_then(|verdict| verdict.allowance())
         .and_then(|allowance| allowance.result())
         .map(|result| result.to_string())

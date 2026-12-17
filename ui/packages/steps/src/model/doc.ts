@@ -9,7 +9,7 @@ import type {
   ArgumentView,
   CallView,
   DocumentStepView,
-  EditPlace,
+  EditLocation,
   SegmentView,
   StartView,
 } from '@dageist/host';
@@ -93,7 +93,7 @@ export interface StepAt {
 }
 
 /** Returns the location of `path` in the step `step`, as an edit names it. */
-export function placeOf(step: StepAt, path: Path): EditPlace {
+export function locationOf(step: StepAt, path: Path): EditLocation {
   return { stepIndex: step.index, stepId: step.id, path };
 }
 

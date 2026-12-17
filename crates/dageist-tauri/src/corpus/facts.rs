@@ -2,7 +2,7 @@
 //! expression, with the context and the value the walk says it follows and what it says of it. The
 //! tests hold these against the engine's own tables, not against what the corpus was made from.
 
-use dageist_engine_contract::{Place, Segment, Start, Value};
+use dageist_engine_contract::{Location, Segment, Start, Value};
 use serde_json::Value as Json;
 
 use super::Reported;
@@ -76,13 +76,13 @@ fn verdict_of(json: &Json) -> Verdict {
 }
 
 /// The location a report names, in the engine's terms.
-fn place_of(json: &Json) -> Place {
+fn location_of(json: &Json) -> Location {
     let index = usize::try_from(json["stepIndex"].as_u64().expect("a step")).expect("a number");
-    let mut place = Place::of_step(index, None);
+    let mut location = Location::of_step(index, None);
     for segment in json["path"].as_array().expect("a way") {
         let at =
             || usize::try_from(segment["index"].as_u64().expect("an index")).expect("a number");
-        place = place.then(match segment["kind"].as_str().expect("a kind") {
+        location = location.then(match segment["kind"].as_str().expect("a kind") {
             "parameter" => Segment::Parameter(word(&segment["name"])),
             "item" => Segment::Item(at()),
             "key" => Segment::Key(at()),
@@ -92,7 +92,7 @@ fn place_of(json: &Json) -> Place {
             other => panic!("a segment of kind {other}"),
         });
     }
-    place
+    location
 }
 
 /// Every call of every expression the walk of any step of `documents` reports.
@@ -101,8 +101,9 @@ pub(super) fn facts(documents: &[&Reported]) -> Vec<Fact> {
     for held in documents {
         for step in held.run["steps"].as_array().expect("steps") {
             for walked in step["walk"]["expressions"].as_array().expect("expressions") {
-                let place = place_of(&walked["place"]);
-                let Some(Held::Value(Value::Expression(expression))) = held_at(&held.model, &place)
+                let location = location_of(&walked["location"]);
+                let Some(Held::Value(Value::Expression(expression))) =
+                    held_at(&held.model, &location)
                 else {
                     continue;
                 };
@@ -120,7 +121,7 @@ pub(super) fn facts(documents: &[&Reported]) -> Vec<Fact> {
                     Start::Input(_) | Start::Hole => None,
                 };
                 let entries = std::iter::once(start).chain(expression.links().iter().map(Some));
-                for (call, standing) in entries.zip(calls) {
+                for (call, walked_call) in entries.zip(calls) {
                     let Some(call) = call else { continue };
                     found.push(Fact {
                         document: held.name.clone(),
@@ -129,8 +130,8 @@ pub(super) fn facts(documents: &[&Reported]) -> Vec<Fact> {
                             .id()
                             .as_str(),
                         context: context.clone(),
-                        follows: follows_of(&standing["follows"]),
-                        verdict: verdict_of(&standing["verdict"]),
+                        follows: follows_of(&walked_call["follows"]),
+                        verdict: verdict_of(&walked_call["verdict"]),
                     });
                 }
             }

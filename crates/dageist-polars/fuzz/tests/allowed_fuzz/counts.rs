@@ -127,7 +127,7 @@ fn with_another_count(call: &Call) -> Option<Call> {
     let made: Vec<(&str, i64)> = match Counting::of(entry, &[])? {
         Counting::AtMost(name) => vec![(name, 2)],
         Counting::EveryNth => vec![("n", 2), ("offset", 0)],
-        Counting::FromAPlace => vec![("offset", 0), ("length", 2)],
+        Counting::FromAnOffset => vec![("offset", 0), ("length", 2)],
         // A value repeated the number of times it is told to, and the ones or zeros made that many
         // times: the other ranges are made by bounds and a step, which a numeric literal alone does
         // not make another.
@@ -240,7 +240,7 @@ pub fn expressions_of(value: &Value) -> Vec<&Expression> {
 /// of its first call and its methods, counts, since what follows a count is made of it and the
 /// expression gives one count, and each expression a call of it is given, for that is a count of
 /// its own, meeting the expression's.
-fn counting_places_in(expression: &Expression) -> usize {
+fn count_locations_in(expression: &Expression) -> usize {
     let calls: Vec<&Call> = match expression.start() {
         Start::Call(start) => std::iter::once(start).chain(expression.links()).collect(),
         Start::Input(_) | Start::Hole => expression.links().iter().collect(),
@@ -250,18 +250,18 @@ fn counting_places_in(expression: &Expression) -> usize {
             .iter()
             .flat_map(|call| call.arguments())
             .flat_map(|given| expressions_of(given.value()))
-            .map(counting_places_in)
+            .map(count_locations_in)
             .sum::<usize>()
 }
 
 /// How many locations the step of the case holds a count in, in all the expressions it is given.
-fn counting_places(case: &Case) -> usize {
+fn count_locations(case: &Case) -> usize {
     case.document.steps()[0]
         .call()
         .arguments()
         .iter()
         .flat_map(|given| expressions_of(given.value()))
-        .map(counting_places_in)
+        .map(count_locations_in)
         .sum()
 }
 
@@ -271,7 +271,7 @@ fn counting_places(case: &Case) -> usize {
 pub fn only_the_item(case: &Case, refused: &Refused) -> Option<Case> {
     let step = &case.document.steps()[0];
     let call = step.call();
-    let [Segment::Parameter(name), Segment::Item(at), ..] = refused.place.path() else {
+    let [Segment::Parameter(name), Segment::Item(at), ..] = refused.location.path() else {
         return Some(case.clone());
     };
     let Some(Value::Many(items)) = call.argument(name) else {
@@ -305,7 +305,7 @@ pub fn only_the_item(case: &Case, refused: &Refused) -> Option<Case> {
 /// Whether the case holds a count in one location, Polars allows it on the sample's rows, and the
 /// tables refuse it for a count: the case a control may ask of the count that was refused.
 fn is_asked_of_one_count(case: &Case) -> bool {
-    counting_places(case) == 1
+    count_locations(case) == 1
         && observe(case).refusal.is_none()
         && matches!(&predict(case).verdict, Verdict::Refuses(refused) if is_a_count_refusal(refused))
 }
@@ -338,7 +338,7 @@ pub fn is_a_count_no_rows_change(
     // count another: Polars allowing the case with all of them changed shows that no count is the
     // rows by chance, whatever their number.
     let Some(item) = only_the_item(case, refused).filter(|item| {
-        counting_places(item) >= 1
+        count_locations(item) >= 1
             && observe(item).refusal.is_none()
             && matches!(&predict(item).verdict, Verdict::Refuses(refused) if is_a_count_refusal(refused))
     }) else {
@@ -384,7 +384,7 @@ pub fn settle(case: &Case, refused: &Refused) -> Option<Settled> {
         .or_else(|| {
             counts_alone(case, refused)
                 .iter()
-                .filter(|alone| counting_places(alone) == 1 && observe(alone).refusal.is_none())
+                .filter(|alone| count_locations(alone) == 1 && observe(alone).refusal.is_none())
                 .find_map(refused_for_lengths_once_the_count_is_another)
                 .map(|settled| Settled {
                     control: settled.control,
@@ -403,7 +403,7 @@ pub fn is_a_count_among_counts(case: &Case, refused: &Refused) -> bool {
         return false;
     }
     only_the_item(case, refused).is_some_and(|item| {
-        counting_places(&item) >= 2
+        count_locations(&item) >= 2
             && observe(&item).refusal.is_none()
             && matches!(&predict(&item).verdict, Verdict::Refuses(said) if is_a_count_refusal(said))
             && refused_for_lengths_once_the_count_is_another(&item).is_some()
@@ -412,7 +412,7 @@ pub fn is_a_count_among_counts(case: &Case, refused: &Refused) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use dageist_engine_contract::{Place, Segment, StepId};
+    use dageist_engine_contract::{Location, Segment, StepId};
 
     use super::super::predict::{Verdict, predict};
     use super::*;
@@ -502,7 +502,7 @@ mod tests {
             "by-design-a-count-typed-as-one-as-a-sort-key.case",
             "by-design-a-count-typed-as-one-beside-the-rows.case",
             "by-design-a-count-by-chance-in-a-sort-key-that-is-one-value.case",
-            "by-design-an-every-nth-value-from-a-place-by-chance.case",
+            "by-design-an-every-nth-value-from-an-offset-by-chance.case",
             "by-design-a-value-repeated-once.case",
         ] {
             let case = kept(name);
@@ -545,14 +545,14 @@ mod tests {
 
     /// `with_columns(a.arg_sort().mode())`: the indices that sort a column are all different, so
     /// the values that occur most are as many as the rows whatever the rows are.
-    const THE_MODE_OF_PLACES: &str = r#"{"a":"Date","b":"Date","revision":2}
+    const THE_MODE_OF_INDICES: &str = r#"{"a":"Date","b":"Date","revision":2}
 {"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.with_columns","arguments":{"exprs":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"then":[{"entry":"Expr.arg_sort","arguments":{}},{"entry":"Expr.mode","arguments":{}}]}}]}}}}]}"#;
 
     #[test]
     fn a_count_that_is_the_rows_whatever_they_are_is_not_settled() {
         // Polars allows it with any rows, so no control refuses it: it is no count by chance, and
         // the finding stays.
-        let case = Case::decode(THE_MODE_OF_PLACES.as_bytes()).expect("a case");
+        let case = Case::decode(THE_MODE_OF_INDICES.as_bytes()).expect("a case");
         assert_eq!(settle(&case, &refusal(&case)), None);
     }
 
@@ -579,7 +579,7 @@ mod tests {
                 "on twelve rows",
             ),
             (
-                "by-design-an-every-nth-value-from-a-place-by-chance.case",
+                "by-design-an-every-nth-value-from-an-offset-by-chance.case",
                 "with the number of each count made 2",
             ),
             (
@@ -673,7 +673,7 @@ mod tests {
             let refused = Refused {
                 source,
                 at: String::new(),
-                place: Place::of_step(0, StepId::new("s").ok())
+                location: Location::of_step(0, StepId::new("s").ok())
                     .then(Segment::Parameter("exprs".to_owned()))
                     .then(Segment::Item(0)),
                 stage: None,

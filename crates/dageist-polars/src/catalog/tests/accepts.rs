@@ -179,7 +179,7 @@ fn arguments_for(entry: &Entry, column: &str, operand: &str) -> Arguments {
                     if entry.id().as_str() == "Expr.list.gather"
                         && parameter.name() == "indices" =>
                 {
-                    expression_arg(concat_list([lit(0)]).expect("a list of one place"))
+                    expression_arg(concat_list([lit(0)]).expect("a list of one index"))
                 }
                 // The key a rolling window of a `Duration`, or an exponentially weighted method
                 // that follows time, follows: a `Datetime` of the table, which rises, whatever the

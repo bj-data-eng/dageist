@@ -6,7 +6,7 @@ use crate::support::{
     string_literal,
 };
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
-use dageist_editor::allowed::{After, OfferPlace};
+use dageist_editor::allowed::{After, InsertionPoint};
 use dageist_editor::document::{Cause, EditProblem, checked_call, field_expression, field_start};
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{Expression, RequestContext, Segment, Start};
@@ -23,19 +23,19 @@ fn select(item: Json) -> Json {
     )
 }
 
-/// The `Place` of the one expression of `calc`.
-fn item() -> dageist_engine_contract::Place {
+/// The `Location` of the one expression of `calc`.
+fn item() -> dageist_engine_contract::Location {
     inside(0, "calc", vec![parameter("exprs"), Segment::Item(0)])
 }
 
-/// The `Place` of the method `at` of the one expression of `calc`.
-fn link(at: usize) -> dageist_engine_contract::Place {
+/// The `Location` of the method `at` of the one expression of `calc`.
+fn link(at: usize) -> dageist_engine_contract::Location {
     item().then(Segment::Link(at))
 }
 
 /// Where a method added after a column of integers in a select would stand.
-fn after_integers() -> OfferPlace {
-    OfferPlace::new(
+fn after_integers() -> InsertionPoint {
+    InsertionPoint::new(
         Context::step(Outer::Select),
         After::Value {
             dtype: Representative::Int64,
@@ -142,12 +142,12 @@ fn a_method_is_no_first_call_of_an_expression() {
     let error = refused(read(vec![select(hole())]).start_with(&item(), "Expr.abs"));
     assert!(matches!(
         error.problem(),
-        EditProblem::Refused(Cause::WrongPlace {
+        EditProblem::Refused(Cause::WrongPosition {
             entry: "Expr.abs",
             ..
         })
     ));
-    assert_eq!(error.place(), &item().then(Segment::Start));
+    assert_eq!(error.location(), &item().then(Segment::Start));
 }
 
 #[test]
@@ -267,19 +267,19 @@ fn swapping_a_comparison_keeps_what_it_compares_with() {
             json!({ "predicates": many(vec![field_then("a", vec![call(entry, json!({ "other": other }))])]) }),
         )
     };
-    let place = inside(
+    let location = inside(
         0,
         "calc",
         vec![parameter("predicates"), Segment::Item(0), Segment::Link(0)],
     );
     let document = read(vec![compare("Expr.gt", integer_literal(3))]);
     let edited = document
-        .swap_link(&place, "Expr.le", None, questions)
+        .swap_link(&location, "Expr.le", None, questions)
         .expect("swapped");
     assert_steps(&edited, vec![compare("Expr.le", integer_literal(3))]);
     // A comparison with no value picked to compare with is added again.
     let unpicked = read(vec![compare("Expr.gt", hole())])
-        .swap_link(&place, "Expr.lt", None, questions)
+        .swap_link(&location, "Expr.lt", None, questions)
         .expect("swapped");
     assert_steps(&unpicked, vec![compare("Expr.lt", hole())]);
 }
@@ -346,7 +346,7 @@ fn a_method_is_taken_away_and_moved() {
 }
 
 #[test]
-fn a_method_of_a_condition_that_would_stand_out_of_order_is_refused_where_it_would_stand() {
+fn a_method_of_a_condition_that_would_be_out_of_order_is_refused_where_it_would_be() {
     let (start, links) = started_condition();
     let document = read(vec![select(chain(start, links))]);
     let error = refused(document.remove_link(&link(0)));
@@ -357,7 +357,7 @@ fn a_method_of_a_condition_that_would_stand_out_of_order_is_refused_where_it_wou
             ..
         })
     ));
-    assert_eq!(error.place(), &link(0));
+    assert_eq!(error.location(), &link(0));
 }
 
 #[test]
@@ -384,12 +384,12 @@ fn a_hole_that_is_set_to_a_function_call_that_cannot_begin_an_expression_is_refu
     let error = refused(document.set_start(&item(), Start::Call(call_of_abs)));
     assert!(matches!(
         error.problem(),
-        EditProblem::Refused(Cause::WrongPlace {
+        EditProblem::Refused(Cause::WrongPosition {
             entry: "Expr.abs",
             ..
         })
     ));
-    assert_eq!(error.place(), &item().then(Segment::Start));
+    assert_eq!(error.location(), &item().then(Segment::Start));
 }
 
 #[test]
@@ -466,7 +466,7 @@ fn the_first_call_that_reads_a_column_is_the_first_call_of_the_expression_that_r
 }
 
 #[test]
-fn swapping_a_method_where_the_tables_say_where_it_stands_gives_the_new_method_polars_default() {
+fn swapping_a_method_in_the_context_the_tables_say_gives_the_new_method_polars_default() {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(fixture_engine(), &request);
     let document = read(vec![select(field_then(
@@ -498,8 +498,8 @@ fn swapping_a_method_where_the_tables_say_where_it_stands_gives_the_new_method_p
     );
 }
 
-/// The `Place` of the first call of the one expression of `calc`.
-fn start() -> dageist_engine_contract::Place {
+/// The `Location` of the first call of the one expression of `calc`.
+fn start() -> dageist_engine_contract::Location {
     item().then(Segment::Start)
 }
 
@@ -700,7 +700,7 @@ fn a_function_that_takes_no_expression_cannot_wrap_an_expression() {
             entry: "polars.col"
         }
     ));
-    assert_eq!(error.place(), &link(0));
+    assert_eq!(error.location(), &link(0));
 }
 
 #[test]
@@ -709,12 +709,12 @@ fn a_method_is_no_function_to_wrap_an_expression_in() {
     let error = refused(document.wrap_chain(&start(), "Expr.abs"));
     assert!(matches!(
         error.problem(),
-        EditProblem::Refused(Cause::WrongPlace {
+        EditProblem::Refused(Cause::WrongPosition {
             entry: "Expr.abs",
             ..
         })
     ));
-    assert_eq!(error.place(), &start());
+    assert_eq!(error.location(), &start());
     let unknown = refused(document.wrap_chain(&start(), "polars.nothing"));
     assert!(matches!(unknown.problem(), EditProblem::UnknownEntry(_)));
 }
@@ -726,10 +726,10 @@ fn only_a_method_or_a_first_call_is_wrapped_and_a_method_that_is_not_there_is_no
         vec![call("Expr.abs", json!({}))],
     ))]);
     let error = refused(document.wrap_chain(&item(), "polars.coalesce"));
-    assert!(matches!(error.problem(), EditProblem::WrongPlace { .. }));
+    assert!(matches!(error.problem(), EditProblem::WrongLocation { .. }));
     let past = refused(document.wrap_chain(&link(3), "polars.coalesce"));
     assert!(matches!(past.problem(), EditProblem::Nothing));
-    assert_eq!(past.place(), &link(3));
+    assert_eq!(past.location(), &link(3));
 }
 
 #[test]

@@ -88,16 +88,16 @@ function parseTable(bytes: Uint8Array, names: readonly string[]): Table {
     );
   }
   fields.forEach((field, index) => {
-    const place = itemPath(fieldPath(ARROW, 'columns'), index);
+    const path = itemPath(fieldPath(ARROW, 'columns'), index);
     if (asked && field.name !== names[index]) {
       throw new DecodeError(
-        place,
+        path,
         `is the column ${JSON.stringify(field.name)}, not ${JSON.stringify(names[index])} as asked for`,
       );
     }
     if (!STRING_TYPES.includes(field.type.typeId)) {
       throw new DecodeError(
-        place,
+        path,
         `must be a string column, not of the Arrow type with the id ${String(field.type.typeId)}`,
       );
     }
@@ -107,8 +107,8 @@ function parseTable(bytes: Uint8Array, names: readonly string[]): Table {
 
 /** Refuses the cell at `row` of the column `name`, which is `value` and not a string or null. */
 function refuseCell(name: string, row: number, value: unknown): never {
-  const place = itemPath(fieldPath(fieldPath(ARROW, 'columns'), name), row);
-  throw new DecodeError(place, `must be a string or null, not ${kindOf(value)}`);
+  const path = itemPath(fieldPath(fieldPath(ARROW, 'columns'), name), row);
+  throw new DecodeError(path, `must be a string or null, not ${kindOf(value)}`);
 }
 
 /**

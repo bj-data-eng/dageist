@@ -13,9 +13,9 @@
 use dageist_catalog::allowed::Context;
 use dageist_catalog::allowed::Representative;
 use dageist_fuzz::grid::{Choices, Judged, Known, Pattern};
+use dageist_polars_fuzz::contexts::contexts;
 use dageist_polars_fuzz::doc::{call, chain, column, column_then, float_literal, integer_literal};
 use dageist_polars_fuzz::literals;
-use dageist_polars_fuzz::places::places;
 use dageist_polars_fuzz::world::World;
 use polars::prelude::{DataType, Expr, NULL, NamedFrom, Series, col, lit};
 use serde_json::{Value, json};
@@ -80,7 +80,7 @@ enum PaddedString {
 
 #[derive(Default)]
 struct Point {
-    place: Option<Context>,
+    context: Option<Context>,
     width: Option<Width>,
     source: Option<Source>,
     string: Option<PaddedString>,
@@ -208,7 +208,7 @@ fn widths_held(width: Width) -> Series {
 }
 
 fn cell(point: &Point) -> Result<Cell, String> {
-    let context = point.place.expect("a place");
+    let context = point.context.expect("a context");
     let width = point.width.expect("a width");
     let source = point.source.expect("a source");
     let string = point.string.expect("a string");
@@ -220,7 +220,7 @@ fn cell(point: &Point) -> Result<Cell, String> {
 }
 
 fn judged(point: &Point) -> Judged<Verdict> {
-    let context = point.place.expect("a place");
+    let context = point.context.expect("a context");
     let width = point.width.expect("a width");
     let cell = match cell(point) {
         Ok(cell) => cell,
@@ -323,7 +323,7 @@ fn known() -> Vec<Known<Kind>> {
         .saying("conversion from"),
         Known::new(
             Kind::Stricter,
-            Pattern::new().starts("place", "having").is("table", "no rows"),
+            Pattern::new().starts("context", "having").is("table", "no rows"),
             "a table of zero rows has no group to evaluate a having's predicate for, so that \
              Polars accepts a predicate that gives a list for each group, and the walk refuses it \
              by the rule having-gives-one-value, whatever it holds: stricter by design, where \
@@ -332,7 +332,7 @@ fn known() -> Vec<Known<Kind>> {
         .saying("having-gives-one-value"),
         Known::new(
             Kind::Stricter,
-            Pattern::new().is("place", "filter > condition.value"),
+            Pattern::new().is("context", "filter > condition.value"),
             "the walk refuses a condition that gives the predicate of a filter and a null for the \
              other rows by the rule filter-predicate-is-boolean, at every width, the call's own or \
              none: Polars accepts the condition as a Boolean, and no width is why it is refused",
@@ -353,7 +353,7 @@ fn known_joins_of_no_rows_in_the_worker() -> [Known<Kind>; 2] {
         Known::new(
             Kind::WorkerDiffers,
             pattern
-                .one_of("place", ["join_left", "join_left > condition.predicate"])
+                .one_of("context", ["join_left", "join_left > condition.predicate"])
                 .is("table", "no rows"),
             "the engine in process refuses by its limit a width made of numeric literals as a \
              join's key over tables of zero rows, which is stricter by design, and the worker, \
@@ -390,8 +390,8 @@ fn a_string_padded_with_zeros_past_the_width_polars_writes_is_held_to_polars_in_
     support::in_fresh_process(TEST, Vec::new, || {
         std::panic::set_hook(Box::new(|_| {}));
         let verdicts = super::panic_support::grid_in_a_process_of_its_own::<Point>("zfill-width")
-            .axis(places("place"), |point, context| {
-                point.place = Some(*context)
+            .axis(contexts("context"), |point, context| {
+                point.context = Some(*context)
             })
             .axis(widths(), |point, width| point.width = Some(*width))
             .axis(sources(), |point, source| point.source = Some(*source))

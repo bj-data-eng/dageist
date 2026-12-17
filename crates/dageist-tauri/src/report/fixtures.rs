@@ -37,7 +37,7 @@ pub(crate) fn vocabulary() -> serde_json::Value {
 /// together, so that the view's decoders are tested on each of them. It is not
 /// something the engine reports; it is what the host would send if it did.
 pub(crate) fn variants() -> RunView {
-    let place = |path: Vec<SegmentView>| PlaceView {
+    let location = |path: Vec<SegmentView>| LocationView {
         step_index: Some(0),
         step_id: Some("variants".to_owned()),
         path,
@@ -68,7 +68,7 @@ pub(crate) fn variants() -> RunView {
         summary: "by a".to_owned(),
         lazy: true,
         outcome: OutcomeView::Refused {
-            place: PlaceView {
+            location: LocationView {
                 step_index: Some(1),
                 step_id: Some(id.to_owned()),
                 path: vec![SegmentView::Start],
@@ -133,7 +133,7 @@ pub(crate) fn variants() -> RunView {
             }],
         },
         expressions: vec![ExpressionDtypesView {
-            place: place(path.clone()),
+            location: location(path.clone()),
             start: ResolutionView::Several {
                 dtypes: vec!["Int64".to_owned(), "String".to_owned()],
             },
@@ -143,25 +143,25 @@ pub(crate) fn variants() -> RunView {
         }],
         walk: WalkView {
             expressions: vec![WalkedExpressionView {
-                place: place(path.clone()),
+                location: location(path.clone()),
                 context: Some(context_view(Context::inside(
                     Outer::Filter,
                     Nested::OrderBy,
                 ))),
                 calls: vec![
-                    StandingView {
+                    WalkedCallView {
                         follows: Some(after_view(After::Condition(ConditionState::ChainedWhen))),
                         verdict: Some(VerdictView::Refused {
                             refusal: refusal(RefusalSourceView::Structure),
                         }),
                     },
-                    StandingView {
+                    WalkedCallView {
                         follows: Some(after_view(After::Condition(ConditionState::ChainedThen))),
                         verdict: None,
                     },
                 ],
-                places: vec![
-                    Some(OfferPlaceView {
+                insertion_points: vec![
+                    Some(InsertionPointView {
                         context: context_view(Context::step(Outer::Sort)),
                         after: after_view(After::Condition(ConditionState::ChainedThen)),
                     }),
@@ -185,7 +185,7 @@ pub(crate) fn variants() -> RunView {
                 }),
             }],
             refusal: Some(WalkRefusalView {
-                place: place(path),
+                location: location(path),
                 refusal: refusal(RefusalSourceView::Polars {
                     stage: StageView::Empty,
                 }),
@@ -195,10 +195,10 @@ pub(crate) fn variants() -> RunView {
             not_known: Some("why".to_owned()),
         },
         at_default: vec![
-            place(vec![SegmentView::Parameter {
+            location(vec![SegmentView::Parameter {
                 name: "descending".to_owned(),
             }]),
-            place(vec![
+            location(vec![
                 SegmentView::Parameter {
                     name: "named_exprs".to_owned(),
                 },
@@ -253,7 +253,7 @@ pub(crate) fn variants() -> RunView {
         },
     );
     at_the_step.outcome = OutcomeView::Refused {
-        place: PlaceView {
+        location: LocationView {
             step_index: Some(1),
             step_id: Some("at_the_step".to_owned()),
             path: Vec::new(),
@@ -271,7 +271,7 @@ pub(crate) fn variants() -> RunView {
         },
     );
     parameter.outcome = OutcomeView::Refused {
-        place: PlaceView {
+        location: LocationView {
             step_index: Some(1),
             step_id: Some("parameter".to_owned()),
             path: vec![SegmentView::Parameter {

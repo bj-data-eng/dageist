@@ -13,7 +13,7 @@ use dageist_catalog::{ArgumentError, ArgumentPart, Entry, Kind, ValueType};
 
 use crate::allowed::Literal;
 
-use super::error::{CallPosition, Cause, DocumentRefusal, Place, Segment};
+use super::error::{CallPosition, Cause, DocumentRefusal, Location, Segment};
 use super::{MAX_NESTING, write};
 
 use dageist_engine_contract::{Call, Expression, Given, Start, StepId, Value};
@@ -23,7 +23,7 @@ use dageist_engine_contract::{Call, Expression, Given, Start, StepId, Value};
 /// # Errors
 ///
 /// When an argument is unknown, repeated or does not fit its parameter,
-/// a number is not finite, or a nested expression is refused. The `Place`
+/// a number is not finite, or a nested expression is refused. The `Location`
 /// can include an item or a pair entry.
 pub fn checked_call<'a>(
     entry: &'static Entry,
@@ -96,7 +96,7 @@ pub(super) fn check_position(position: CallPosition, entry: &'static Entry) -> R
     if position.accepts(entry) {
         Ok(())
     } else {
-        Err(Cause::WrongPlace {
+        Err(Cause::WrongPosition {
             entry: entry.id().as_str(),
             applies: entry.applies(),
             position,
@@ -191,7 +191,7 @@ fn hole_in_expression(expression: &Expression, path: &mut Vec<Segment>) -> bool 
 ///
 /// When a call or its arguments are refused, a method of a `pl.when` expression does not
 /// follow what comes before it, or the expression ends in a condition that
-/// still lacks its `then`. The `Place` is `start` or the method.
+/// still lacks its `then`. The `Location` is `start` or the method.
 pub fn checked_expression(start: Start, links: Vec<Call>) -> Result<Expression, DocumentRefusal> {
     check_expression(&start, &links)?;
     Ok(Expression::from_parts(start, links))
@@ -260,7 +260,7 @@ impl Step {
     /// When the call's entry is not a method of a lazy frame, a call in `links` is not a call of a
     /// group by, those calls do not follow one another as Python's calls do, with at most one
     /// `having` and then exactly one call that finishes the grouping, or `group_by` is not
-    /// finished. The `Place` is that call, or the last call when the step stops before it is
+    /// finished. The `Location` is that call, or the last call when the step stops before it is
     /// finished.
     pub fn chain(id: StepId, call: Call, links: Vec<Call>) -> Result<Self, DocumentRefusal> {
         let entry = checked_entry(&call)?;
@@ -331,19 +331,19 @@ impl Document {
     ///
     /// When two steps have the same identifier, or a step would be written
     /// with arrays and objects nested deeper than [`MAX_NESTING`] allows
-    /// inside the document. The `Place` is the later step, or the deep one.
+    /// inside the document. The `Location` is the later step, or the deep one.
     pub fn new(steps: Vec<Step>) -> Result<Self, DocumentRefusal> {
         for (at, step) in steps.iter().enumerate() {
             // The document's object and its `steps` array are open around the step.
             if write::depth_within(step, MAX_NESTING - 2).is_none() {
                 return Err(DocumentRefusal::at(
-                    Place::of_step(at, Some(step.id.clone())),
+                    Location::of_step(at, Some(step.id.clone())),
                     Cause::TooDeep,
                 ));
             }
             if steps[..at].iter().any(|before| before.id == step.id) {
                 return Err(DocumentRefusal::at(
-                    Place::of_step(at, Some(step.id.clone())),
+                    Location::of_step(at, Some(step.id.clone())),
                     Cause::DuplicateStep(step.id.clone()),
                 ));
             }
@@ -456,7 +456,7 @@ mod tests {
         assert!(
             matches!(root.cause(), Cause::UnknownEntry(id) if id == "polars.unknown_test_call")
         );
-        assert!(root.place().path().is_empty());
+        assert!(root.location().path().is_empty());
 
         let expression = Expression::from_parts(Start::Call(unknown()), Vec::new());
         let select = Call::from_parts(
@@ -471,7 +471,7 @@ mod tests {
             matches!(nested.cause(), Cause::UnknownEntry(id) if id == "polars.unknown_test_call")
         );
         assert_eq!(
-            nested.place().path(),
+            nested.location().path(),
             &[
                 Segment::Parameter("exprs".to_owned()),
                 Segment::Item(0),
@@ -493,7 +493,7 @@ mod tests {
         .expect_err("argument shape is checked before numeric finiteness");
         assert!(matches!(refused.cause(), Cause::Arguments(_)));
         assert_eq!(
-            refused.place().path(),
+            refused.location().path(),
             &[Segment::Parameter("unknown".to_owned())]
         );
 
@@ -501,7 +501,7 @@ mod tests {
             .expect_err("nonfinite number is refused after its shape is accepted");
         assert!(matches!(refused.cause(), Cause::NotFinite));
         assert_eq!(
-            refused.place().path(),
+            refused.location().path(),
             &[Segment::Parameter("value".to_owned())]
         );
     }

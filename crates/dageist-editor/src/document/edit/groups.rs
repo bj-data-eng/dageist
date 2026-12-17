@@ -1,12 +1,12 @@
 //! Edits of the calls that follow `group_by` in a step that groups: filtering the groups with
 //! `having`, and which call finishes the grouping.
 //!
-//! The `Place` of a call is the `Place` of its step and one more segment, the call's: a
+//! The `Location` of a call is the `Location` of its step and one more segment, the call's: a
 //! [`Segment::Link`], counted from the first call after `group_by`. The calls of a step are held
-//! as the methods of an expression are, so the arguments of a call are edited at the `Place` of the
+//! as the methods of an expression are, so the arguments of a call are edited at the `Location` of the
 //! call and the way down into them, by the edits of arguments.
 
-use super::super::error::{Place, Segment};
+use super::super::error::{Location, Segment};
 use super::super::model::{Document, Step};
 use super::error::{EditError, EditProblem, Thing, Wanted};
 use super::path::Fault;
@@ -24,12 +24,12 @@ impl Document {
     ///
     /// # Errors
     ///
-    /// When the `Place` names no step, `entry` is not in the catalogue or is no call of a group by,
+    /// When the `Location` names no step, `entry` is not in the catalogue or is no call of a group by,
     /// `at` is out of bounds, or the model refuses the result: the step does not group, has its
     /// `having` already, or would hold two calls that finish it.
     pub fn insert_group_call(
         &self,
-        step: &Place,
+        step: &Location,
         at: usize,
         entry: &str,
     ) -> Result<Self, EditError> {
@@ -59,10 +59,10 @@ impl Document {
     ///
     /// # Errors
     ///
-    /// When the `Place` names no call of a step, `entry` is not in the catalogue or is no call of a
+    /// When the `Location` names no call of a step, `entry` is not in the catalogue or is no call of a
     /// group by, or the model refuses the result: `having` for the call that finishes the
     /// grouping, or a call that finishes it for `having`, which leaves the grouping unfinished.
-    pub fn swap_group_call(&self, call: &Place, entry: &str) -> Result<Self, EditError> {
+    pub fn swap_group_call(&self, call: &Location, entry: &str) -> Result<Self, EditError> {
         let (index, held, at) = self.group_call_named(call)?;
         let entry = entry_named(entry, call)?;
         let old = held
@@ -81,9 +81,9 @@ impl Document {
     ///
     /// # Errors
     ///
-    /// When the `Place` names no call of a step, or the model refuses what is left: a grouping that
+    /// When the `Location` names no call of a step, or the model refuses what is left: a grouping that
     /// no call finishes.
-    pub fn remove_group_call(&self, call: &Place) -> Result<Self, EditError> {
+    pub fn remove_group_call(&self, call: &Location) -> Result<Self, EditError> {
         let (index, held, at) = self.group_call_named(call)?;
         let mut links = held.links().to_vec();
         if at >= links.len() {
@@ -95,11 +95,11 @@ impl Document {
 
     /// The step `call` is a call of, where it is, and the call's position among the calls after
     /// `group_by`.
-    fn group_call_named(&self, call: &Place) -> Result<(usize, &Step, usize), EditError> {
+    fn group_call_named(&self, call: &Location) -> Result<(usize, &Step, usize), EditError> {
         let wrong = |found| {
             EditError::new(
                 call.clone(),
-                EditProblem::WrongPlace {
+                EditProblem::WrongLocation {
                     needs: Wanted::GroupCall,
                     found,
                 },

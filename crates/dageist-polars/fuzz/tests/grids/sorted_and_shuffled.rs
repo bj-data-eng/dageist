@@ -82,10 +82,10 @@ use dageist_catalog::Entry;
 use dageist_catalog::allowed::{Context, Outer};
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
 use dageist_polars_fuzz::axes::{self, Does};
+use dageist_polars_fuzz::contexts;
 use dageist_polars_fuzz::doc::{self, call, chain, column, column_then, many, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals::{self, Written};
-use dageist_polars_fuzz::places;
 use dageist_polars_fuzz::world::{Column, World};
 use polars::prelude::{DataFrame, Engine, IntoSeries, NamedFrom, Series, SortOptions, df};
 use serde_json::{Map, Value, json};
@@ -93,7 +93,9 @@ use serde_json::{Map, Value, json};
 use super::explode_elements::{
     by_engine, in_memory_line, rows_dtype_differ_from_the_plan, streaming_line,
 };
-use super::rolling::{COUNTED_KEYS, Form, NO_CLASS, Stand, given, keys, known_unbuildable, select};
+use super::rolling::{
+    COUNTED_KEYS, ExpressionContext, Form, NO_CLASS, given, keys, known_unbuildable, select,
+};
 use super::value_methods::dtype_polars_gives;
 
 /// A method of the batch.
@@ -321,7 +323,7 @@ fn table_of(column: &Column, data: Data, setting: Setting) -> Result<DataFrame, 
 }
 
 /// The table `working` as the other table of a join takes it: each column under the name that
-/// `places::at_with` reads on the right.
+/// `contexts::at_with` reads on the right.
 fn other_of(working: &DataFrame) -> DataFrame {
     let mut other = working.clone();
     let names: Vec<String> = other
@@ -355,7 +357,7 @@ const OWN_RECEIVERS: [&str; 6] = [
 #[derive(Debug, Clone, Copy)]
 enum Crossed {
     /// A context with no call after.
-    AtAPlace,
+    InAContext,
     /// A call after the method, in a context or in a select.
     AfterACall,
 }
@@ -372,7 +374,7 @@ impl Crossed {
             None => (format!("no column of the group {kind} is crossed here"), ""),
         };
         match self {
-            Self::AtAPlace => format!(
+            Self::InAContext => format!(
                 "{stands}; the grid of the receivers crosses it in a select, and no grid crosses it \
                  in another context{why}"
             ),
@@ -655,12 +657,17 @@ struct Spec {
     data: Data,
     /// The methods that follow the call.
     after: Vec<Value>,
-    stand: Stand,
+    expression_context: ExpressionContext,
 }
 
 /// The expression the cell asks.
 fn expression(spec: &Spec) -> Result<Value, String> {
-    let (start, mut links) = given(&spec.receiver, spec.form, spec.stand, "as the receiver")?;
+    let (start, mut links) = given(
+        &spec.receiver,
+        spec.form,
+        spec.expression_context,
+        "as the receiver",
+    )?;
     links.push(call(
         spec.called.which.id(),
         Value::Object(spec.called.setting.arguments()),
@@ -674,11 +681,11 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
     let held = expression(spec)?;
     let working = table_of(&spec.receiver, spec.data, spec.called.setting)?;
     let other = other_of(&working);
-    match spec.stand {
-        Stand::Context(context) => places::at_with(context, held, working, other),
-        Stand::Window | Stand::WindowThatJoins => {
+    match spec.expression_context {
+        ExpressionContext::Context(context) => contexts::at_with(context, held, working, other),
+        ExpressionContext::Window | ExpressionContext::WindowThatJoins => {
             let mut over = json!({ "partition_by": many(vec![column("k")]) });
-            if spec.stand == Stand::WindowThatJoins {
+            if spec.expression_context == ExpressionContext::WindowThatJoins {
                 over["mapping_strategy"] = json!({ "choice": "join" });
             }
             Case::of_step(
@@ -688,7 +695,7 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
                 Connections::new(),
             )
         }
-        Stand::PivotAggregate => Case::of_step(
+        ExpressionContext::PivotAggregate => Case::of_step(
             "LazyFrame.pivot",
             json!({
                 "on": { "columns": ["k"] },
@@ -719,7 +726,7 @@ struct Point {
     form: Option<Form>,
     data: Option<Data>,
     after: Vec<Value>,
-    stand: Option<Stand>,
+    expression_context: Option<ExpressionContext>,
     engine: Option<Engine>,
 }
 
@@ -731,7 +738,7 @@ impl Point {
             form: self.form.ok_or("no form")?,
             data: self.data.unwrap_or(Data::Rows),
             after: self.after.clone(),
-            stand: self.stand.unwrap_or_else(select),
+            expression_context: self.expression_context.unwrap_or_else(select),
         })
     }
 }
@@ -742,7 +749,9 @@ impl Point {
 fn judged(point: &Point, question: &Question) -> Judged<Outcome> {
     let question = point.engine.map_or(*question, |engine| question.on(engine));
     let spec = point.spec();
-    let held = spec.as_ref().is_ok_and(|spec| spec.stand == select());
+    let held = spec
+        .as_ref()
+        .is_ok_and(|spec| spec.expression_context == select());
     let case = spec.as_ref().map_err(Clone::clone).and_then(case_of);
     let held_to_polars = case.as_ref().ok().filter(|_| held).map(dtype_polars_gives);
     let judged = question.judge(case);
@@ -774,9 +783,12 @@ const SELECT_ONLY_SETTINGS: &str = "every setting is crossed in a select only: a
 fn receivers_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("sorted-and-shuffled-receivers")
-        .axis(Stand::select_only(SELECT_ONLY_SETTINGS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_SETTINGS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(calls("call"), |point, called| point.called = Some(*called))
         .axis(receivers(), |point, (receiver, form)| {
             point.receiver = Some(receiver.clone());
@@ -804,16 +816,16 @@ fn receivers_grid() -> Verdicts<Outcome> {
 
 /// The grid of every context, for each method with four settings, over the receivers
 /// `own_receivers` names, as a column and as one value of it, in each engine.
-fn places_grid() -> Verdicts<Outcome> {
+fn contexts_grid() -> Verdicts<Outcome> {
     let question = question();
-    Grid::<Point>::new("sorted-and-shuffled-places")
-        .axis(Stand::axis("place"), |point, stand| {
-            point.stand = Some(*stand);
+    Grid::<Point>::new("sorted-and-shuffled-contexts")
+        .axis(ExpressionContext::axis("context"), |point, expression_context| {
+            point.expression_context = Some(*expression_context);
         })
         .axis(own_calls("call"), |point, called| {
             point.called = Some(*called)
         })
-        .axis(own_receivers(Crossed::AtAPlace), |point, receiver| {
+        .axis(own_receivers(Crossed::InAContext), |point, receiver| {
             point.receiver = Some(receiver.clone());
         })
         .axis(
@@ -863,8 +875,8 @@ fn receivers_after() -> Choices<Column> {
 fn after_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("sorted-and-shuffled-calls-after")
-        .axis(Stand::axis("place"), |point, stand| {
-            point.stand = Some(*stand);
+        .axis(ExpressionContext::axis("context"), |point, expression_context| {
+            point.expression_context = Some(*expression_context);
         })
         .axis(own_calls("call"), |point, called| point.called = Some(*called))
         .axis(afters(), |point, after| point.after.clone_from(&after.links))
@@ -904,9 +916,12 @@ fn after_grid() -> Verdicts<Outcome> {
 fn after_data_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("sorted-and-shuffled-calls-after-data")
-        .axis(Stand::select_only(SELECT_ONLY_SETTINGS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_SETTINGS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(own_calls("call"), |point, called| {
             point.called = Some(*called)
         })
@@ -1131,7 +1146,7 @@ fn key_case_of(spec: &KeySpec) -> Result<Case, String> {
             .with_column(series.into_series().into())
             .map_err(|error| format!("the rows cannot be set: {error}"))?;
     }
-    places::at(Context::step(Outer::Select), held, working)
+    contexts::at(Context::step(Outer::Select), held, working)
 }
 
 /// One cell of the grid of the keys.
@@ -1318,7 +1333,7 @@ fn known_of_the_calls_after() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
-                .is("place", "sort")
+                .is("context", "sort")
                 .one_of("engine", ["streaming", "the one Polars picks"])
                 .is("call after", "Expr.slice(1, 1)"),
             "a slice of one value is one value, which the streaming engine of Polars, and the one \
@@ -1330,7 +1345,7 @@ fn known_of_the_calls_after() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
-                .is("place", "sort")
+                .is("context", "sort")
                 .one_of("engine", ["streaming", "the one Polars picks"])
                 .is("call after", "Expr.mode")
                 .is("receiver", "Boolean"),
@@ -1368,7 +1383,7 @@ fn known_of_the_calls_after() -> Vec<Known<Kind>> {
                     ],
                 )
                 .one_of(
-                    "place",
+                    "context",
                     [
                         "group_key",
                         "group_key > over.partition_by",
@@ -1390,7 +1405,7 @@ fn known_of_the_calls_after() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("call after", "Expr.search_sorted(1)")
                 .one_of(
-                    "place",
+                    "context",
                     [
                         "sort > over.order_by",
                         "select > over.order_by",
@@ -1413,7 +1428,7 @@ fn known_of_the_calls_after() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("call after", "Expr.search_sorted(1)")
                 .one_of(
-                    "place",
+                    "context",
                     ["aggregate", "aggregate > condition.value", "having"],
                 ),
             "at the `search_sorted` method, Polars gives a list of insertion positions for each \
@@ -1423,7 +1438,7 @@ fn known_of_the_calls_after() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
-                .one_of("place", SORT_KEYS)
+                .one_of("context", SORT_KEYS)
                 .one_of("call after", one_value_calls()),
             "a key that is wholly one value, as an aggregation of the values is, is taken whole by \
              Polars as the key of the `sort` step and as the key that orders a window inside it, \
@@ -1436,7 +1451,7 @@ fn known_of_the_calls_after() -> Vec<Known<Kind>> {
             Kind::WalkRefusesOnly,
             Pattern::new()
                 .starts("call", "Expr.shuffle")
-                .one_of("place", EVALUATED_KEYS)
+                .one_of("context", EVALUATED_KEYS)
                 .one_of("call after", one_value_calls()),
             "Polars evaluates a key that is wholly one value, a `shuffle` followed by a call that \
              gives one value, as `shuffle(1).max()` is, as a join's left key and as the key that \
@@ -1467,7 +1482,7 @@ fn known() -> Vec<Known<Kind>> {
             .saying("is not known"),
             Known::new(
                 Kind::WalkRefusesOnly,
-                Pattern::new().is("place", "pivot aggregate"),
+                Pattern::new().is("context", "pivot aggregate"),
                 "Polars lets an aggregation that gives a value for each row of its group, as the \
                  values of a column in another order or marked as in order do, stand in a pivot \
                  where the walk refuses it: stricter by design",
@@ -1477,7 +1492,7 @@ fn known() -> Vec<Known<Kind>> {
                 Kind::WalkRefusesOnly,
                 Pattern::new()
                     .starts("call", "Expr.shuffle")
-                    .one_of("place", EVALUATED_KEYS)
+                    .one_of("context", EVALUATED_KEYS)
                     .is("form", "one value"),
                 "Polars evaluates a key that is wholly one value, the first value of a column that \
                  `shuffle` follows, as a join's left key and as the key that orders a window in an \
@@ -1498,7 +1513,7 @@ fn known() -> Vec<Known<Kind>> {
             .saying("is not supported"),
             Known::new(
                 Kind::WalkRefusesOnly,
-                Pattern::new().is("place", "filter > condition.value"),
+                Pattern::new().is("context", "filter > condition.value"),
                 "the walk refuses a condition that gives the predicate of a filter and a null for \
                  the other rows by the rule filter-predicate-is-boolean, whatever the call is: \
                  Polars accepts the condition as a Boolean, and the call is not why it is refused",
@@ -1747,11 +1762,11 @@ fn known_of_the_assertions() -> Vec<Known<Kind>> {
          has; a release build does not check it, so that a claim that is false of the rows is the \
          data's",
     ));
-    let backward_fill = |places: &[&str]| {
+    let backward_fill = |contexts: &[&str]| {
         Pattern::new()
             .starts("call", "Expr.set_sorted")
             .is("call after", "Expr.backward_fill")
-            .one_of("place", places.iter().copied())
+            .one_of("context", contexts.iter().copied())
             .one_of("data", ROWS_WITH_A_NULL_BETWEEN)
             .one_of("receiver", not_boolean.clone())
     };
@@ -1834,7 +1849,7 @@ fn every_receiver_of_set_sorted_and_shuffle_is_what_polars_says() {
 
 #[test]
 fn set_sorted_and_shuffle_are_what_polars_says_in_every_context() {
-    places_grid().assert_agree(&known(), 8_208);
+    contexts_grid().assert_agree(&known(), 8_208);
 }
 
 #[test]

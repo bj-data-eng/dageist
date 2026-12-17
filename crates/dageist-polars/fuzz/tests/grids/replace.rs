@@ -51,10 +51,10 @@
 
 use dageist_catalog::allowed::{Context, Outer, Representative};
 use dageist_fuzz::grid::{Choices, Grid, Known, Pattern, Scale, Verdicts};
+use dageist_polars_fuzz::contexts;
 use dageist_polars_fuzz::doc::{call, chain, column, column_call, many, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals::{self, Literal};
-use dageist_polars_fuzz::places;
 use dageist_polars_fuzz::world::{Column, KIND_OF_COLUMN, World};
 use polars::prelude::df;
 use serde_json::{Value, json};
@@ -165,7 +165,7 @@ enum Arg {
 
 /// Where the expression stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Stand {
+enum ExpressionContext {
     /// A context of the tables.
     Context(Context),
     /// A window over the groups of a column, which gives a value for each row.
@@ -176,7 +176,7 @@ enum Stand {
     PivotAggregate,
 }
 
-impl Stand {
+impl ExpressionContext {
     /// Every context of the tables, a window that does not join and one that does, and a pivot's
     /// aggregate, which stands by itself: a window or a condition inside it is left out.
     fn axis(name: &'static str) -> Choices<Self> {
@@ -205,7 +205,7 @@ impl Stand {
 
     /// A select, and every other context left out for `reason`.
     fn select_only(reason: &'static str) -> Choices<Self> {
-        let mut axis = Choices::of("place", [("select", select())]);
+        let mut axis = Choices::of("context", [("select", select())]);
         for context in Context::all() {
             if context != Context::step(Outer::Select) {
                 axis = axis.leave_out(context.name(), reason);
@@ -242,7 +242,7 @@ struct Spec {
     new: Arg,
     default: Arg,
     return_dtype: Option<String>,
-    stand: Stand,
+    expression_context: ExpressionContext,
     /// Whether an aggregation follows the replacement, which makes what a context reads one value.
     aggregate: bool,
     /// A replacement of the receiver's own values that the replacement of the cell follows.
@@ -272,8 +272,8 @@ fn class_of_literals(receiver: &Column) -> Option<Representative> {
 /// The call that begins an expression with the values of the column, where the context gives them,
 /// or with the column.
 fn source(spec: &Spec, name: &str) -> Value {
-    match spec.stand {
-        Stand::PivotAggregate => call("polars.element", json!({})),
+    match spec.expression_context {
+        ExpressionContext::PivotAggregate => call("polars.element", json!({})),
         _ => column_call(name),
     }
 }
@@ -307,7 +307,7 @@ fn argument(spec: &Spec, arg: &Arg) -> Result<Option<Value>, String> {
             vec![call("Expr.head", json!({ "n": integer_literal(2) }))],
         ),
         Arg::Literal(literal) => literal.expression(),
-        Arg::Other(other) if spec.stand == Stand::PivotAggregate => {
+        Arg::Other(other) if spec.expression_context == ExpressionContext::PivotAggregate => {
             return Err(format!(
                 "a pivot's aggregate reads the values of its group only: no column {}",
                 other.label
@@ -398,11 +398,11 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
         }
     }
     let working = World::get().of(&labels);
-    match spec.stand {
-        Stand::Context(context) => places::at(context, held, working),
-        Stand::Window | Stand::WindowThatJoins => {
+    match spec.expression_context {
+        ExpressionContext::Context(context) => contexts::at(context, held, working),
+        ExpressionContext::Window | ExpressionContext::WindowThatJoins => {
             let mut over = json!({ "partition_by": many(vec![column("k")]) });
-            if spec.stand == Stand::WindowThatJoins {
+            if spec.expression_context == ExpressionContext::WindowThatJoins {
                 over["mapping_strategy"] = json!({ "choice": "join" });
             }
             Case::of_step(
@@ -412,7 +412,7 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
                 Connections::new(),
             )
         }
-        Stand::PivotAggregate => Case::of_step(
+        ExpressionContext::PivotAggregate => Case::of_step(
             "LazyFrame.pivot",
             json!({
                 "on": { "columns": ["k"] },
@@ -462,7 +462,7 @@ impl Param {
 struct Point {
     receiver: Option<Column>,
     form: Option<Form>,
-    stand: Option<Stand>,
+    expression_context: Option<ExpressionContext>,
     old: Option<Given>,
     new: Option<Given>,
     default: Option<Given>,
@@ -487,7 +487,7 @@ impl Point {
             new: Arg::Given(Given::Column),
             default: Arg::Given(Given::Omitted),
             return_dtype: self.return_dtype.clone(),
-            stand: self.stand.unwrap_or_else(select),
+            expression_context: self.expression_context.unwrap_or_else(select),
             aggregate: self.aggregate,
             first: None,
         })
@@ -570,8 +570,8 @@ impl Point {
     }
 }
 
-fn select() -> Stand {
-    Stand::Context(Context::step(Outer::Select))
+fn select() -> ExpressionContext {
+    ExpressionContext::Context(Context::step(Outer::Select))
 }
 
 /// A named case: the three arguments of a replacement of a form that the grids of every shape do
@@ -682,9 +682,10 @@ fn scenarios() -> Choices<Scenario> {
 
 fn shaped_grid(name: &'static str, strict: bool) -> Verdicts<Outcome> {
     let mut grid = Grid::<Point>::new(name)
-        .axis(Stand::select_only(SELECT_ONLY_SHAPES), |point, stand| {
-            point.stand = Some(*stand)
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_SHAPES),
+            |point, expression_context| point.expression_context = Some(*expression_context),
+        )
         .axis(receivers(), |point, receiver| {
             point.receiver = Some(receiver.clone());
         })
@@ -707,9 +708,12 @@ fn shaped_grid(name: &'static str, strict: bool) -> Verdicts<Outcome> {
 fn scenic_grid(name: &'static str, strict: bool) -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new(name)
-        .axis(Stand::axis("place"), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::axis("context"),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(receivers(), |point, receiver| {
             point.receiver = Some(receiver.clone());
         })
@@ -736,9 +740,12 @@ fn scenic_grid(name: &'static str, strict: bool) -> Verdicts<Outcome> {
 fn chained_grid(name: &'static str, strict: bool) -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new(name)
-        .axis(Stand::select_only(SELECT_ONLY_CHAINED), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_CHAINED),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(receivers(), |point, receiver| {
             point.receiver = Some(receiver.clone());
         })
@@ -778,9 +785,12 @@ fn chained_grid(name: &'static str, strict: bool) -> Verdicts<Outcome> {
 fn literal_grid(name: &'static str, strict: bool) -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new(name)
-        .axis(Stand::select_only(SELECT_ONLY_LITERALS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_LITERALS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(receivers(), |point, receiver| {
             point.receiver = Some(receiver.clone());
         })
@@ -809,10 +819,16 @@ fn literal_grid(name: &'static str, strict: bool) -> Verdicts<Outcome> {
 }
 
 /// The grid of a column of every class given as one argument.
-fn column_grid(name: &'static str, strict: bool, places: Choices<Stand>) -> Verdicts<Outcome> {
+fn column_grid(
+    name: &'static str,
+    strict: bool,
+    contexts: Choices<ExpressionContext>,
+) -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new(name)
-        .axis(places, |point, stand| point.stand = Some(*stand))
+        .axis(contexts, |point, expression_context| {
+            point.expression_context = Some(*expression_context)
+        })
         .axis(receivers(), |point, receiver| {
             point.receiver = Some(receiver.clone());
         })
@@ -844,9 +860,12 @@ fn column_grid(name: &'static str, strict: bool, places: Choices<Stand>) -> Verd
 fn return_dtype_grid(name: &'static str) -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new(name)
-        .axis(Stand::select_only(SELECT_ONLY_RETURN), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_RETURN),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(receivers(), |point, receiver| {
             point.receiver = Some(receiver.clone());
         })
@@ -1013,7 +1032,7 @@ fn known() -> Vec<Known<Kind>> {
             .saying("to List(Datetime("),
             Known::new(
                 Kind::PolarsRefusesOnly,
-                Pattern::new().one_of("place", ["window", "window that joins"]),
+                Pattern::new().one_of("context", ["window", "window that joins"]),
                 "a replacement of a literal by values for each row of a group is not implemented by \
                  Polars where a window evaluates it, as it is not in `agg` and in `having`, where \
                  the rule literal-beside-values-in-a-group refuses it; the rule does not read a \
@@ -1024,7 +1043,7 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::PolarsRefusesOnly,
                 Pattern::new()
-                    .is("place", "window that joins")
+                    .is("context", "window that joins")
                     .is("form", "a literal")
                     .is("scenario", ONE_VALUE_FOR_A_DEFAULT),
                 "a literal given a default of one value of the group, where a window that joins \
@@ -1036,7 +1055,7 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::PolarsRefusesOnly,
                 Pattern::new()
-                    .one_of("place", AN_AGGREGATE_FOLLOWS)
+                    .one_of("context", AN_AGGREGATE_FOLLOWS)
                     .is("form", "a literal")
                     .is("scenario", ONE_VALUE_FOR_A_DEFAULT)
                     .is("then", "an aggregate"),
@@ -1057,7 +1076,7 @@ fn known() -> Vec<Known<Kind>> {
             .saying("`default` input for `replace_strict` must have the same length"),
             Known::new(
                 Kind::WalkRefusesOnly,
-                Pattern::new().is("place", "filter > condition.value"),
+                Pattern::new().is("context", "filter > condition.value"),
                 "the walk refuses a condition that gives the predicate of a filter and a null for \
                  the other rows by the rule filter-predicate-is-boolean, whatever the call is: \
                  Polars accepts the condition as a Boolean, and the replacement is not why it is \
@@ -1066,7 +1085,7 @@ fn known() -> Vec<Known<Kind>> {
             .saying("rule filter-predicate-is-boolean"),
             Known::new(
                 Kind::WalkRefusesOnly,
-                Pattern::new().is("place", "having"),
+                Pattern::new().is("context", "having"),
                 "a literal, or one value, replaced by a null is a null whatever its dtype is, \
                  which Polars accepts as the predicate of a `having`, where the walk reads the \
                  dtype of what is replaced and refuses a string, a date or a time (#228)",
@@ -1133,7 +1152,7 @@ fn known_stricter() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
-                .one_of("place", KEYS.into_iter().chain(["join_left"]))
+                .one_of("context", KEYS.into_iter().chain(["join_left"]))
                 .is("then", "an aggregate"),
             "a key that an aggregation makes one value is taken whole by Polars, in a sort, an \
              order key of a window and a join's key, and is not evaluated, whatever the \
@@ -1143,7 +1162,7 @@ fn known_stricter() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
-                .one_of("place", KEYS)
+                .one_of("context", KEYS)
                 .one_of("form", ["one value", "a literal"]),
             "a key that is wholly one value, a literal or the one value of a column, is taken \
              whole by Polars whatever methods it holds, as a sort key, an order key of a window or \
@@ -1469,14 +1488,14 @@ fn a_strict_replacement_of_every_shape_is_what_polars_says_in_a_select() {
 
 #[test]
 fn a_replacement_is_what_polars_says_in_every_context() {
-    scenic_grid("replace-places", false).assert_agree(&known(), 299_394);
+    scenic_grid("replace-contexts", false).assert_agree(&known(), 299_394);
 }
 
 #[test]
 fn a_strict_replacement_is_what_polars_says_in_every_context() {
     let mut known = known();
     known.extend(known_unknown_dtypes());
-    scenic_grid("replace-strict-places", true).assert_agree(&known, 299_394);
+    scenic_grid("replace-strict-contexts", true).assert_agree(&known, 299_394);
 }
 
 #[test]
@@ -1511,7 +1530,7 @@ fn a_column_of_every_class_given_to_a_replacement_is_what_polars_says() {
     column_grid(
         "replace-columns",
         false,
-        Stand::select_only(SELECT_ONLY_COLUMNS),
+        ExpressionContext::select_only(SELECT_ONLY_COLUMNS),
     )
     .assert_agree(&known(), 40_716);
 }
@@ -1523,7 +1542,7 @@ fn a_column_of_every_class_given_to_a_strict_replacement_is_what_polars_says() {
     column_grid(
         "replace-strict-columns",
         true,
-        Stand::select_only(SELECT_ONLY_COLUMNS),
+        ExpressionContext::select_only(SELECT_ONLY_COLUMNS),
     )
     .assert_agree(&known, 61_074);
 }

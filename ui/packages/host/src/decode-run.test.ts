@@ -31,7 +31,7 @@ function stepNamed(run: RunView, id: string): StepReportView {
 /** The dtypes of the expression of `step` that is the argument at `path`. */
 function expressionAt(step: StepReportView, path: readonly SegmentView[]): ExpressionDtypesView {
   const found = step.expressions.find(
-    (expression) => JSON.stringify(expression.place.path) === JSON.stringify(path),
+    (expression) => JSON.stringify(expression.location.path) === JSON.stringify(path),
   );
   if (found === undefined) throw new Error(`no expression at ${JSON.stringify(path)}`);
   return found;
@@ -136,7 +136,7 @@ describe('the report of running the document-timing steps', () => {
   it('gives the dtype after each method of an expression and where the expression is', () => {
     // `days_open` takes the difference of two timestamps, a duration, and its total days.
     expect(expressionAt(stepNamed(run, 'days_open'), FIRST_VALUE)).toEqual({
-      place: {
+      location: {
         stepIndex: 5,
         stepId: 'days_open',
         path: [
@@ -204,7 +204,7 @@ describe('the report of running the document-timing steps', () => {
       shape: 'one',
       ending: { kind: 'allowed' },
     });
-    expect(walked?.places).toEqual([
+    expect(walked?.insertionPoints).toEqual([
       {
         context: { outer: 'select', nested: null },
         after: { kind: 'value', dtype: 'Date', shape: 'counted' },
@@ -267,10 +267,10 @@ describe('the arguments of a step that are at their default', () => {
 describe('the report of a document with a step the tables refuse', () => {
   const run = decodeRun(refused);
 
-  it('places the refusal at the method, with the words the tables recorded of Polars', () => {
+  it('locates the refusal at the method, with the words the tables recorded of Polars', () => {
     const outcome = stepNamed(run, 'total').outcome;
     if (outcome.status !== 'refused') throw new Error('the step was not refused');
-    expect(outcome.place).toEqual({
+    expect(outcome.location).toEqual({
       stepIndex: 1,
       stepId: 'total',
       path: [
@@ -307,7 +307,7 @@ describe('the report of a document with a step the tables refuse', () => {
   it('gives the refusal the tables found and who made it', () => {
     const walk = stepNamed(run, 'total').walk;
     expect(walk.refusal).toEqual({
-      place: {
+      location: {
         stepIndex: 1,
         stepId: 'total',
         path: [
@@ -339,7 +339,7 @@ describe('the report of a document with a step that holds something still to be 
     expect(steps.map((step) => step.outcome.status)).toEqual(['valid', 'incomplete', 'notRun']);
     expect(steps[1]?.outcome).toEqual({
       status: 'incomplete',
-      place: {
+      location: {
         stepIndex: 1,
         stepId: 'later',
         path: [
@@ -359,9 +359,9 @@ describe('the report of a document with a step that holds something still to be 
 
   it('walks the incomplete step up to the hole: the shift stands after a timestamp', () => {
     const value = steps[1]?.walk.expressions.find(
-      (expression) => expression.place.path.length === 2,
+      (expression) => expression.location.path.length === 2,
     );
-    expect(value?.places[0]).toEqual({
+    expect(value?.insertionPoints[0]).toEqual({
       context: { outer: 'select', nested: null },
       after: { kind: 'value', dtype: 'Datetime(us)', shape: 'many' },
     });
@@ -380,7 +380,7 @@ describe('the report built by hand for the variants no document gives together',
 
   it('reads a first call that has several columns', () => {
     expect(stepNamed(run, 'variants').expressions[0]).toEqual({
-      place: {
+      location: {
         stepIndex: 0,
         stepId: 'variants',
         path: [
@@ -413,7 +413,7 @@ describe('the report built by hand for the variants no document gives together',
       },
       { follows: { kind: 'condition', state: 'chainedThen' }, verdict: null },
     ]);
-    expect(walked?.places).toEqual([
+    expect(walked?.insertionPoints).toEqual([
       {
         context: { outer: 'sort', nested: null },
         after: { kind: 'condition', state: 'chainedThen' },
@@ -481,16 +481,16 @@ describe('the report built by hand for the variants no document gives together',
     expect(caseOf('parameter')).toEqual({ text: 'other', dtype: null });
     expect(caseOf('at_the_step')).toBeNull();
     const atTheStep = stepNamed(run, 'at_the_step').outcome;
-    expect(atTheStep.status === 'refused' && atTheStep.place.path).toEqual([]);
+    expect(atTheStep.status === 'refused' && atTheStep.location.path).toEqual([]);
     expect(stepNamed(run, 'variants').walk.refusal?.case).toEqual({
       text: 'pl.col("a")',
       dtype: 'Int64',
     });
   });
 
-  it('places a refusal at the beginning of an expression', () => {
+  it('locates a refusal at the beginning of an expression', () => {
     const outcome = stepNamed(run, 'build').outcome;
-    expect(outcome.status === 'refused' && outcome.place).toEqual({
+    expect(outcome.status === 'refused' && outcome.location).toEqual({
       stepIndex: 1,
       stepId: 'build',
       path: [{ kind: 'start' }],
@@ -517,11 +517,14 @@ describe('a report that is not what the host sends', () => {
 
   it('is refused where a position is not a non-negative integer', () => {
     expect(
-      refusal(replaced(report, ['steps', 4, 'expressions', 0, 'place', 'path', 1, 'index'], -1))
+      refusal(replaced(report, ['steps', 4, 'expressions', 0, 'location', 'path', 1, 'index'], -1))
         .message,
-    ).toBe('$.steps[4].expressions[0].place.path[1].index: must be a non-negative integer, not -1');
+    ).toBe(
+      '$.steps[4].expressions[0].location.path[1].index: must be a non-negative integer, not -1',
+    );
     expect(
-      refusal(replaced(report, ['steps', 4, 'expressions', 0, 'place', 'stepIndex'], 1.5)).problem,
+      refusal(replaced(report, ['steps', 4, 'expressions', 0, 'location', 'stepIndex'], 1.5))
+        .problem,
     ).toBe('must be a non-negative integer, not 1.5');
   });
 

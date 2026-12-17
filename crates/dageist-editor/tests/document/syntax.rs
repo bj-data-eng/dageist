@@ -14,7 +14,7 @@ fn syntax(text: &str) -> (SyntaxProblem, usize, usize) {
 }
 
 #[test]
-fn a_trailing_comma_is_refused_where_it_stands() {
+fn a_trailing_comma_is_refused_where_it_is() {
     assert_eq!(
         syntax("{\n  \"version\": 1,\n  \"steps\": [1,]\n}"),
         (SyntaxProblem::Unexpected(']'), 3, 15)

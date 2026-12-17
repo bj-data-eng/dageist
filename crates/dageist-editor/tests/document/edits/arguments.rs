@@ -774,7 +774,7 @@ fn an_option_that_polars_refuses_every_other_word_of_cannot_be_added_and_says_wh
     );
     assert!(!refusal.reason().is_empty());
     assert_eq!(
-        error.place(),
+        error.location(),
         &inside(0, "joined", vec![parameter("validate")])
     );
 }
@@ -821,7 +821,7 @@ fn an_option_that_takes_a_literal_cannot_be_added_until_it_has_a_value() {
         EditProblem::NeedsValue { parameter: "name" }
     ));
     assert_eq!(
-        error.place(),
+        error.location(),
         &inside(0, "indexed", vec![parameter("name")])
     );
     // It is given its value in the same way as any other argument.
@@ -851,7 +851,7 @@ fn an_option_the_entry_does_not_have_is_refused_by_name() {
     };
     assert_eq!(parameter, "colour");
     assert_eq!(
-        error.place(),
+        error.location(),
         &inside(0, "order", vec![parameter_named("colour")])
     );
 }
@@ -1011,7 +1011,7 @@ fn an_item_is_not_moved_to_a_position_that_is_not_one_or_from_a_position_that_is
     let first = list.clone().then(Segment::Item(0));
     let error = refused(document.move_item(&first, 2));
     // The position is the list's to refuse, so the error is at the list.
-    assert_eq!(error.place(), &list);
+    assert_eq!(error.location(), &list);
     assert!(matches!(
         error.problem(),
         EditProblem::OutOfRange { index: 2, len: 2 }
@@ -1023,7 +1023,7 @@ fn an_item_is_not_moved_to_a_position_that_is_not_one_or_from_a_position_that_is
     ));
     assert!(matches!(
         refused(document.move_item(&list, 0)).problem(),
-        EditProblem::WrongPlace { .. }
+        EditProblem::WrongLocation { .. }
     ));
 }
 
@@ -1150,7 +1150,7 @@ fn an_argument_of_the_wrong_type_is_refused_at_the_item_it_was_put_in() {
         })) if parameter.as_ref() == "columns"
     ));
     assert_eq!(
-        error.place(),
+        error.location(),
         &inside(0, "dropped", vec![parameter("columns"), Segment::Item(0)])
     );
 }
@@ -1195,9 +1195,12 @@ fn an_integer_list_literal_is_held_as_the_list_by_a_parameter_that_takes_one() {
     let list = |items: Vec<Literal>| {
         Value::Expression(literal_expression(&Literal::List(items)).expect("a list"))
     };
-    let place = inside(0, "gathered", vec![parameter("indices")]);
+    let location = inside(0, "gathered", vec![parameter("indices")]);
     let edited = document
-        .set_argument(&place, list(vec![Literal::Integer(1), Literal::Integer(3)]))
+        .set_argument(
+            &location,
+            list(vec![Literal::Integer(1), Literal::Integer(3)]),
+        )
         .expect("set");
     assert_steps(
         &edited,
@@ -1209,7 +1212,7 @@ fn an_integer_list_literal_is_held_as_the_list_by_a_parameter_that_takes_one() {
     // A list that holds more than integers stays the literal, which the walk refuses there.
     let kept = document
         .set_argument(
-            &place,
+            &location,
             list(vec![Literal::Integer(1), Literal::String("a".to_owned())]),
         )
         .expect("set");

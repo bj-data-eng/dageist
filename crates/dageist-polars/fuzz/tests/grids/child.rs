@@ -422,7 +422,7 @@ fn plain_cell() -> (Cell, Context) {
         .find(|held| {
             held.outer() == dageist_catalog::allowed::Outer::Select && held.nested().is_none()
         })
-        .expect("the place of a select");
+        .expect("the context of a select");
     let made = Made {
         json: column("n"),
         native: Box::new(|prefix| col(format!("{prefix}n"))),

@@ -473,8 +473,8 @@ fn arg_true_gives_the_indices_of_the_true_values() {
     let built = method("Expr.arg_true", col("p"), &Arguments::new()).unwrap();
     let found = selected(table(), built);
     assert_eq!(found.column("out").unwrap().dtype(), &DataType::UInt32);
-    let places: Vec<Option<u32>> = found.column("out").unwrap().u32().unwrap().iter().collect();
-    assert_eq!(places, [Some(0), Some(3), Some(4)]);
+    let indices: Vec<Option<u32>> = found.column("out").unwrap().u32().unwrap().iter().collect();
+    assert_eq!(indices, [Some(0), Some(3), Some(4)]);
 }
 
 /// The refusal of the query `built` runs as, which the engine gives where Polars would panic.

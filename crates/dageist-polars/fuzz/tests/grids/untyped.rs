@@ -242,8 +242,8 @@ fn judge(point: &Point, working: &DataFrame) -> (Claim, Option<Case>) {
     let walked = walk
         .expressions()
         .last()
-        .and_then(|expression| expression.places().last().copied().flatten())
-        .and_then(|place| match place.after() {
+        .and_then(|expression| expression.insertion_points().last().copied().flatten())
+        .and_then(|context| match context.after() {
             After::Value { dtype, .. } => Some(dtype),
             _ => None,
         });

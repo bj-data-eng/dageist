@@ -200,7 +200,7 @@ describe('the dtype the editor shows after each method of an expression', () => 
       source: 'String',
       links: ['UInt32', 'UInt32'],
       // After a string, then after a count, for each row, twice.
-      places: [
+      insertionPoints: [
         selectAfter('String', 'many'),
         selectAfter('UInt32', 'many'),
         selectAfter('UInt32', 'many'),
@@ -233,7 +233,7 @@ describe('the dtype the editor shows after each method of an expression', () => 
       source: 'Date',
       links: ['UInt32'],
       // A list of dates is a count of values of its own; its length is one value.
-      places: [selectAfter('Date', 'counted'), selectAfter('UInt32', 'one')],
+      insertionPoints: [selectAfter('Date', 'counted'), selectAfter('UInt32', 'one')],
       fields: [null, null],
     });
   });
@@ -302,7 +302,7 @@ describe('a refusal', () => {
     const refusedChain = stepOf(run, 'total').chains.get(pathKey(COLUMN));
 
     // The sum of a string column: the walk puts the sum after a value of dtype String.
-    expect(refusedChain?.places[0]).toEqual(selectAfter('String', 'many'));
+    expect(refusedChain?.insertionPoints[0]).toEqual(selectAfter('String', 'many'));
     expect(linkHint(refusedChain, 0)).toBe('after a value of dtype String');
   });
 
@@ -310,7 +310,7 @@ describe('a refusal', () => {
     const chain: ChainDtypes = {
       source: null,
       links: [],
-      places: [selectAfter('Struct(x: Int64, y: String)', 'many')],
+      insertionPoints: [selectAfter('Struct(x: Int64, y: String)', 'many')],
       fields: [
         {
           dtype: 'Struct(document_id: String, count: UInt32)',
@@ -402,7 +402,7 @@ describe('a step with a parameter that is not set', () => {
 
   it('keeps the positions of the expression before the hole, where the argument would stand', () => {
     // The shift stands after the timestamp, for each row.
-    expect(stepOf(run, 'later').chains.get(pathKey(COLUMN))?.places[0]).toEqual(
+    expect(stepOf(run, 'later').chains.get(pathKey(COLUMN))?.insertionPoints[0]).toEqual(
       selectAfter('Datetime(us)', 'many'),
     );
   });
@@ -424,7 +424,7 @@ describe('a step that is incomplete at a location that names no parameter', () =
       step.outcome.status === 'incomplete'
         ? {
             ...step,
-            outcome: { ...step.outcome, place: { ...step.outcome.place, path: [] } },
+            outcome: { ...step.outcome, location: { ...step.outcome.location, path: [] } },
           }
         : step,
     ),

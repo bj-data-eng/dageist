@@ -237,7 +237,7 @@ describe('an action that is several edits', () => {
       status: 'refused',
       revision: 1,
       index: 1,
-      place: { stepIndex: 0, stepId: 'sort', path: [] },
+      location: { stepIndex: 0, stepId: 'sort', path: [] },
       problem: { kind: 'nothing' },
       message: 'nothing is there',
     };
@@ -262,7 +262,7 @@ describe('an action that is several edits', () => {
       status: 'refused',
       revision: 1,
       index: 0,
-      place: { stepIndex: 0, stepId: 'sort', path: [] },
+      location: { stepIndex: 0, stepId: 'sort', path: [] },
       problem: { kind: 'needsValue', parameter: 'descending' },
       message: 'descending needs a value',
     };

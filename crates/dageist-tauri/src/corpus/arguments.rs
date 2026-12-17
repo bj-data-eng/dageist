@@ -8,7 +8,7 @@ use dageist_editor::allowed::{self, Literal};
 use dageist_editor::document::Document;
 use dageist_editor::document::{checked_call, checked_expression, field_start, literal_expression};
 use dageist_engine_contract::DocumentDtype;
-use dageist_engine_contract::{Call, Place, Segment, Start, TimeZonePolicy, Value};
+use dageist_engine_contract::{Call, Location, Segment, Start, TimeZonePolicy, Value};
 
 use super::documents::{call_at, entry, field, field_name, hole};
 use super::source::{OTHER, column_of, report};
@@ -91,11 +91,11 @@ fn must_be_given(parameter: &Parameter) -> bool {
     parameter.default() == ParameterDefault::Required || parameter.is_needed()
 }
 
-/// The document with each parameter of the call at `place` that it must be given and that is no
+/// The document with each parameter of the call at `location` that it must be given and that is no
 /// expression given a value of its kind, and a window given the key it needs. A parameter that is
 /// an expression is a hole, which [`settle`] fills.
-pub(super) fn with_required(document: &Document, place: &Place, outer: Outer) -> Document {
-    let call = call_at(document, place);
+pub(super) fn with_required(document: &Document, location: &Location, outer: Outer) -> Document {
+    let call = call_at(document, location);
     let mut document = document.clone();
     for parameter in entry(call.entry_id()).parameters() {
         if !must_be_given(parameter) || call.argument(parameter.name()).is_some() {
@@ -114,26 +114,38 @@ pub(super) fn with_required(document: &Document, place: &Place, outer: Outer) ->
         } else {
             sample_for(parameter, outer)
         };
-        document = give(&document, place, parameter.name(), value);
+        document = give(&document, location, parameter.name(), value);
     }
     // A window needs at least one key: what to group by, or what to order by.
     if call.entry_id() == "Expr.over"
         && call.argument("partition_by").is_none()
         && call.argument("order_by").is_none()
     {
-        document = give(&document, place, "partition_by", Value::Many(vec![hole()]));
+        document = give(
+            &document,
+            location,
+            "partition_by",
+            Value::Many(vec![hole()]),
+        );
     }
     document
 }
 
-/// The document with `value` given for `parameter` of the call at `place`.
-pub(super) fn give(document: &Document, place: &Place, parameter: &str, value: Value) -> Document {
+/// The document with `value` given for `parameter` of the call at `location`.
+pub(super) fn give(
+    document: &Document,
+    location: &Location,
+    parameter: &str,
+    value: Value,
+) -> Document {
     document
         .set_argument(
-            &place.clone().then(Segment::Parameter(parameter.to_owned())),
+            &location
+                .clone()
+                .then(Segment::Parameter(parameter.to_owned())),
             value,
         )
-        .unwrap_or_else(|error| panic!("{parameter} is not given at {place:?}: {error}"))
+        .unwrap_or_else(|error| panic!("{parameter} is not given at {location:?}: {error}"))
 }
 
 /// What an argument still to be picked is given, in the order the choices are tried.
@@ -242,9 +254,9 @@ fn value_of(
     }
 }
 
-/// The expression parameters of the call at `place` that are still to be picked.
-fn unpicked(document: &Document, place: &Place) -> Vec<&'static Parameter> {
-    let call = call_at(document, place);
+/// The expression parameters of the call at `location` that are still to be picked.
+fn unpicked(document: &Document, location: &Location) -> Vec<&'static Parameter> {
+    let call = call_at(document, location);
     entry(call.entry_id())
         .parameters()
         .iter()
@@ -255,7 +267,7 @@ fn unpicked(document: &Document, place: &Place) -> Vec<&'static Parameter> {
 
 /// Whether the engine's walk says the call numbered `index` of the expression at `expression`
 /// may stand where it does, counting the expression's first call as the first.
-fn is_allowed(document: &Document, expression: &Place, index: usize) -> bool {
+fn is_allowed(document: &Document, expression: &Location, index: usize) -> bool {
     let reported = report(document);
     reported
         .steps()
@@ -263,44 +275,44 @@ fn is_allowed(document: &Document, expression: &Place, index: usize) -> bool {
         .into_iter()
         .flat_map(|step| step.walk().expressions())
         .filter(|walked| {
-            walked.place().step_index() == expression.step_index()
-                && walked.place().path() == expression.path()
+            walked.location().step_index() == expression.step_index()
+                && walked.location().path() == expression.path()
         })
         .find_map(|walked| {
             walked
                 .calls()
                 .get(index)
-                .and_then(dageist_editor::document::Standing::verdict)
+                .and_then(dageist_editor::document::WalkedCall::verdict)
                 .map(allowed::Verdict::is_allowed)
         })
         .unwrap_or(false)
 }
 
-/// The document with the arguments of the call at `place` that are still to be picked given
+/// The document with the arguments of the call at `location` that are still to be picked given
 /// expressions that the walk allows the call with, where some are. The call is the `index`th of
 /// the expression at `expression`, counting its first call as the first. `receiver` is the class of
 /// the value it follows.
 pub(super) fn settle(
     document: &Document,
-    expression: &Place,
+    expression: &Location,
     index: usize,
-    place: &Place,
+    location: &Location,
     receiver: Option<Representative>,
     outer: Outer,
 ) -> Document {
-    let parameters = unpicked(document, place);
+    let parameters = unpicked(document, location);
     if parameters.is_empty() {
         return document.clone();
     }
     let mut first: Option<Document> = None;
     // A collection of the receiver's own dtype is the form of `is_in` that Polars has deprecated,
     // so the only argument tried is a list.
-    let is_in = call_at(document, place).entry_id() == "Expr.is_in";
+    let is_in = call_at(document, location).entry_id() == "Expr.is_in";
     let tried = if is_in { vec![Fill::Argument] } else { fills() };
     if is_in
         && receiver
             .and_then(|receiver| {
-                let call = call_at(document, place);
+                let call = call_at(document, location);
                 allowed_class(call, parameters.first()?, receiver)
             })
             .is_none()
@@ -310,9 +322,9 @@ pub(super) fn settle(
     for fill in tried {
         let mut filled = document.clone();
         for parameter in &parameters {
-            let call = call_at(&filled, place);
+            let call = call_at(&filled, location);
             let value = value_of(fill, call, parameter, receiver, outer);
-            filled = give(&filled, place, parameter.name(), value);
+            filled = give(&filled, location, parameter.name(), value);
         }
         if is_allowed(&filled, expression, index) {
             return filled;

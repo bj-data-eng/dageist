@@ -94,11 +94,11 @@ fn equals(constraints: Vec<(&str, Argument)>) -> Argument {
     )
 }
 
-fn places(places: &[i64]) -> Argument {
+fn indices(indices: &[i64]) -> Argument {
     many(
-        places
+        indices
             .iter()
-            .map(|place| Argument::Integer(*place))
+            .map(|index| Argument::Integer(*index))
             .collect(),
     )
 }
@@ -220,7 +220,7 @@ fn a_remove_takes_a_comparison_of_a_number_as_a_predicate() {
 fn gather_takes_the_rows_at_the_indices_of_a_list_in_its_order() {
     let frame = stepped(
         "LazyFrame.gather",
-        &Arguments::new().with("indices", places(&[0, 2])),
+        &Arguments::new().with("indices", indices(&[0, 2])),
     );
     assert_eq!(dtypes(&frame), own_dtypes());
     assert_eq!(integers(&frame, "i"), [Some(1), Some(3)]);
@@ -231,7 +231,7 @@ fn gather_takes_the_rows_at_the_indices_of_a_list_in_its_order() {
     // `gather([3, 0, 0])`: an index may come twice, and the order is the list's.
     let frame = stepped(
         "LazyFrame.gather",
-        &Arguments::new().with("indices", places(&[3, 0, 0])),
+        &Arguments::new().with("indices", indices(&[3, 0, 0])),
     );
     assert_eq!(integers(&frame, "i"), [Some(4), Some(1), Some(1)]);
     assert_eq!(small(&frame, "u"), [Some(4), Some(1), Some(1)]);
@@ -242,12 +242,12 @@ fn gather_takes_the_rows_at_the_indices_of_a_list_in_its_order() {
 fn gather_counts_a_negative_index_from_the_last_row() {
     let last = stepped(
         "LazyFrame.gather",
-        &Arguments::new().with("indices", places(&[-1])),
+        &Arguments::new().with("indices", indices(&[-1])),
     );
     assert_eq!(integers(&last, "i"), [Some(4)]);
     let first = stepped(
         "LazyFrame.gather",
-        &Arguments::new().with("indices", places(&[-4])),
+        &Arguments::new().with("indices", indices(&[-4])),
     );
     assert_eq!(integers(&first, "i"), [Some(1)]);
 }
@@ -257,7 +257,7 @@ fn gather_counts_a_negative_index_from_the_last_row() {
 fn gather_of_no_index_gives_no_row_and_the_columns() {
     let frame = stepped(
         "LazyFrame.gather",
-        &Arguments::new().with("indices", places(&[])),
+        &Arguments::new().with("indices", indices(&[])),
     );
     assert_eq!(names(&frame), ["i", "s", "b", "u"]);
     assert_eq!(dtypes(&frame), own_dtypes());
@@ -270,7 +270,7 @@ fn gather_of_no_index_gives_no_row_and_the_columns() {
 #[test]
 fn gather_gives_a_row_of_nulls_for_an_index_out_of_bounds_only_where_asked() {
     let asked = Arguments::new()
-        .with("indices", places(&[1, 7]))
+        .with("indices", indices(&[1, 7]))
         .with("null_on_oob", boolean(true));
     let frame = stepped("LazyFrame.gather", &asked);
     assert_eq!(dtypes(&frame), own_dtypes());
@@ -280,23 +280,23 @@ fn gather_gives_a_row_of_nulls_for_an_index_out_of_bounds_only_where_asked() {
     assert_eq!(small(&frame, "u"), [Some(2), None]);
 
     let past = Arguments::new()
-        .with("indices", places(&[-9, 1]))
+        .with("indices", indices(&[-9, 1]))
         .with("null_on_oob", boolean(true));
     let frame = stepped("LazyFrame.gather", &past);
     assert_eq!(booleans(&frame, "b"), [None, Some(false)]);
     assert_eq!(small(&frame, "u"), [None, Some(2)]);
 
     for refused in [
-        Arguments::new().with("indices", places(&[1, 7])),
+        Arguments::new().with("indices", indices(&[1, 7])),
         Arguments::new()
-            .with("indices", places(&[1, 7]))
+            .with("indices", indices(&[1, 7]))
             .with("null_on_oob", boolean(false)),
-        Arguments::new().with("indices", places(&[-5])),
+        Arguments::new().with("indices", indices(&[-5])),
     ] {
         let error = step("LazyFrame.gather", table(), &refused)
             .unwrap()
             .collect()
-            .expect_err("a place past the rows");
+            .expect_err("an index past the rows");
         assert!(
             error
                 .to_string()
@@ -310,7 +310,7 @@ fn gather_gives_a_row_of_nulls_for_an_index_out_of_bounds_only_where_asked() {
 /// selected from the table, and its values are the indices, whatever integer dtype it has: the
 /// `UInt8` column less one is `[0, 1, 2, 3]`, every row; an integer is the row at it.
 #[test]
-fn gather_takes_the_places_an_expression_gives_of_any_integer_dtype() {
+fn gather_takes_the_indices_an_expression_gives_of_any_integer_dtype() {
     let by_column = Arguments::new().with("indices", expression_arg(col("u") - lit(1_u8)));
     let frame = stepped("LazyFrame.gather", &by_column);
     assert_eq!(dtypes(&frame), own_dtypes());
@@ -457,7 +457,7 @@ fn the_schemas_the_steps_plan_are_the_dtypes_they_run_to() {
         ("LazyFrame.remove", none()),
         (
             "LazyFrame.gather",
-            Arguments::new().with("indices", places(&[0, 2])),
+            Arguments::new().with("indices", indices(&[0, 2])),
         ),
         (
             "LazyFrame.gather",

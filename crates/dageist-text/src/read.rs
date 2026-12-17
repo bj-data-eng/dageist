@@ -86,7 +86,7 @@ pub fn read(text: &str, policy: TimeZonePolicy) -> Result<Document, ReadError> {
             }
         }
         let step = Step::chain(placeholder, call, linked).map_err(|refusal| {
-            let span = match refusal.place().path().first() {
+            let span = match refusal.location().path().first() {
                 Some(Segment::Link(link)) => groups
                     .get(first + 1 + link)
                     .map_or_else(|| group.name_span(), Group::name_span),
@@ -116,7 +116,7 @@ pub fn read(text: &str, policy: TimeZonePolicy) -> Result<Document, ReadError> {
     }
     Document::new(steps).map_err(|refusal| {
         let span = refusal
-            .place()
+            .location()
             .step_index()
             .and_then(|at| {
                 made.get(at).map(|(_, given, first)| {
@@ -481,7 +481,7 @@ fn bind(
     };
     match checked_call(entry, given) {
         Ok(call) => Ok((call, spans)),
-        Err(refusal) => Err(refused(spans.locate(refusal.place().path()), refusal)),
+        Err(refusal) => Err(refused(spans.locate(refusal.location().path()), refusal)),
     }
 }
 
@@ -909,7 +909,7 @@ fn chain_expression(
     };
     match checked_expression(start, links) {
         Ok(expression) => Ok((expression, spans)),
-        Err(refusal) => Err(refused(spans.locate(refusal.place().path()), refusal)),
+        Err(refusal) => Err(refused(spans.locate(refusal.location().path()), refusal)),
     }
 }
 

@@ -116,15 +116,15 @@ pub enum dageist_graph::Slot
 pub dageist_graph::Slot::Input(dageist_graph::InputName)
 pub dageist_graph::Slot::Start
 pub dageist_graph::Slot::Written
+pub struct dageist_graph::CanvasPosition
+pub dageist_graph::CanvasPosition::x: i32
+pub dageist_graph::CanvasPosition::y: i32
 pub struct dageist_graph::Edited
 pub dageist_graph::Edited::added: core::option::Option<dageist_graph::NodeId>
 pub dageist_graph::Edited::graph: dageist_graph::Graph
 pub struct dageist_graph::File
 pub dageist_graph::File::format: dageist_graph::Format
 pub dageist_graph::File::path: alloc::string::String
-pub struct dageist_graph::Frame
-pub dageist_graph::Frame::place: dageist_graph::Place
-pub dageist_graph::Frame::size: core::option::Option<dageist_graph::Size>
 pub struct dageist_graph::Graph
 impl dageist_graph::Graph
 pub fn dageist_graph::Graph::edit(&self, edit: &dageist_graph::Edit) -> core::result::Result<dageist_graph::Edited, dageist_graph::EditError>
@@ -150,11 +150,11 @@ impl core::fmt::Display for dageist_graph::InputName
 pub fn dageist_graph::InputName::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct dageist_graph::Layout
 impl dageist_graph::Layout
-pub fn dageist_graph::Layout::frame(&self, node: &dageist_graph::NodeId) -> core::option::Option<dageist_graph::Frame>
-pub fn dageist_graph::Layout::frames(&self) -> impl core::iter::traits::iterator::Iterator<Item = (&dageist_graph::NodeId, &dageist_graph::Frame)>
+pub fn dageist_graph::Layout::all_bounds(&self) -> impl core::iter::traits::iterator::Iterator<Item = (&dageist_graph::NodeId, &dageist_graph::NodeBounds)>
+pub fn dageist_graph::Layout::bounds(&self, node: &dageist_graph::NodeId) -> core::option::Option<dageist_graph::NodeBounds>
 pub fn dageist_graph::Layout::keep_to(&mut self, graph: &dageist_graph::Graph)
 pub fn dageist_graph::Layout::new() -> Self
-pub fn dageist_graph::Layout::set(&mut self, graph: &dageist_graph::Graph, node: &dageist_graph::NodeId, frame: dageist_graph::Frame) -> core::result::Result<(), dageist_graph::NotInGraph>
+pub fn dageist_graph::Layout::set(&mut self, graph: &dageist_graph::Graph, node: &dageist_graph::NodeId, bounds: dageist_graph::NodeBounds) -> core::result::Result<(), dageist_graph::NotInGraph>
 pub struct dageist_graph::Name(_)
 impl dageist_graph::Name
 pub fn dageist_graph::Name::as_str(&self) -> &str
@@ -176,6 +176,9 @@ pub const fn dageist_graph::Node::name(&self) -> &dageist_graph::Name
 pub fn dageist_graph::Node::references(&self) -> impl core::iter::traits::iterator::Iterator<Item = &dageist_graph::Reference>
 pub fn dageist_graph::Node::slot_kind(&self, slot: &dageist_graph::Slot) -> core::option::Option<dageist_graph::InputKind>
 pub fn dageist_graph::Node::slots(&self) -> alloc::vec::Vec<(dageist_graph::Slot, dageist_graph::InputKind, core::option::Option<&dageist_graph::Reference>)>
+pub struct dageist_graph::NodeBounds
+pub dageist_graph::NodeBounds::position: dageist_graph::CanvasPosition
+pub dageist_graph::NodeBounds::size: core::option::Option<dageist_graph::Size>
 pub struct dageist_graph::NodeId(_)
 impl dageist_graph::NodeId
 pub fn dageist_graph::NodeId::as_str(&self) -> &str
@@ -196,9 +199,6 @@ pub fn dageist_graph::ParameterName::as_str(&self) -> &str
 pub fn dageist_graph::ParameterName::new(text: impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, dageist_graph::NameError>
 impl core::fmt::Display for dageist_graph::ParameterName
 pub fn dageist_graph::ParameterName::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub struct dageist_graph::Place
-pub dageist_graph::Place::x: i32
-pub dageist_graph::Place::y: i32
 pub struct dageist_graph::Size
 pub dageist_graph::Size::height: u32
 pub dageist_graph::Size::width: u32

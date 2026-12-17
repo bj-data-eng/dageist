@@ -86,7 +86,7 @@ fn a_cast_is_allowed_as_polars_allows_it_and_gives_the_dtype_it_is_given_after_a
     use polars::prelude::{DataType, Expr, col};
 
     use dageist_catalog::allowed::{Context, Outer, Shape};
-    use dageist_editor::allowed::{After, Chosen, OfferPlace, Verdict};
+    use dageist_editor::allowed::{After, Chosen, InsertionPoint, Verdict};
     use dageist_engine_contract::RefusalSource;
 
     use super::probe::measure;
@@ -97,7 +97,7 @@ fn a_cast_is_allowed_as_polars_allows_it_and_gives_the_dtype_it_is_given_after_a
         .into_iter()
         .filter(|class| class.is_nested())
     {
-        let place = OfferPlace::new(
+        let insertion_point = InsertionPoint::new(
             Context::step(Outer::Select),
             After::Value {
                 dtype: receiver,
@@ -120,7 +120,7 @@ fn a_cast_is_allowed_as_polars_allows_it_and_gives_the_dtype_it_is_given_after_a
             );
             let verdict = offer(
                 cast,
-                &place,
+                &insertion_point,
                 &Chosen::default().with_options(&[("dtype", given.name())]),
             );
             let said = match (&verdict, &polars) {
@@ -159,7 +159,7 @@ fn a_cast_is_allowed_as_polars_allows_it_and_gives_the_dtype_it_is_given_after_a
 #[test]
 fn a_refusal_read_from_the_class_that_stands_for_a_list_names_the_dtype_that_was_asked() {
     use dageist_catalog::allowed::{Context, Outer, Shape};
-    use dageist_editor::allowed::{After, Chosen, OfferPlace, Verdict};
+    use dageist_editor::allowed::{After, Chosen, InsertionPoint, Verdict};
     // Polars refuses `approx_n_unique` of an array, in words that name the dtype of the array.
     let entry = dageist_catalog::entry("Expr.approx_n_unique").expect("an entry");
     for asked in [
@@ -167,14 +167,14 @@ fn a_refusal_read_from_the_class_that_stands_for_a_list_names_the_dtype_that_was
         Representative::Array(Inner::DatetimeZoned),
         Representative::Array(Inner::String),
     ] {
-        let place = OfferPlace::new(
+        let insertion_point = InsertionPoint::new(
             Context::step(Outer::Select),
             After::Value {
                 dtype: asked,
                 shape: Shape::Many,
             },
         );
-        let Verdict::Refused(refusal) = offer(entry, &place, &Chosen::default()) else {
+        let Verdict::Refused(refusal) = offer(entry, &insertion_point, &Chosen::default()) else {
             panic!("Polars refuses it of {asked}");
         };
         let measured = polars_example_dtype(Representative::Array(Inner::Int64)).to_string();

@@ -50,7 +50,7 @@ fn positions(frame: &DataFrame, expression: Expr) -> Vec<Option<u32>> {
         .column("out")
         .expect("a column")
         .u32()
-        .expect("places")
+        .expect("indices")
         .iter()
         .collect()
 }

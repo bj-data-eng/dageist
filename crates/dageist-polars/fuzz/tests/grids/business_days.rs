@@ -35,7 +35,7 @@ use dageist_polars_fuzz::world::{Column, World};
 use polars::prelude::{DataFrame, df};
 use serde_json::{Map, Value, json};
 
-use super::rolling::{Form, NO_CLASS, Stand, given, known_unbuildable, select};
+use super::rolling::{ExpressionContext, Form, NO_CLASS, given, known_unbuildable, select};
 
 /// Which of the three entries a cell asks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -296,7 +296,7 @@ struct Point {
     roll: Option<Option<&'static str>>,
     mask: Option<Option<Mask>>,
     holidays: Option<Holidays>,
-    stand: Option<Stand>,
+    expression_context: Option<ExpressionContext>,
     /// The methods that follow `start` and `end` of a count, which say how many values each is.
     start_links: Vec<Value>,
     end_links: Vec<Value>,
@@ -309,7 +309,7 @@ fn expression(point: &Point) -> Result<(Value, Vec<String>), String> {
     let mut labels = vec![receiver.label.clone()];
     let mut arguments = Map::new();
     // A pivot's aggregate reads the values of its group, which `element()` stands for.
-    let pivot = point.stand == Some(Stand::PivotAggregate);
+    let pivot = point.expression_context == Some(ExpressionContext::PivotAggregate);
     let form = point.receiver_form.unwrap_or(Form::Column);
     let (receiver_call, receiver_links) = if pivot {
         (call("polars.element", json!({})), Vec::new())
@@ -410,9 +410,11 @@ fn working(labels: &[String]) -> DataFrame {
 fn case_of(point: &Point) -> Result<Case, String> {
     let (held, labels) = expression(point)?;
     let working = working(&labels);
-    match point.stand.unwrap_or_else(select) {
-        Stand::Context(context) => dageist_polars_fuzz::places::at(context, held, working),
-        Stand::Window | Stand::WindowThatJoins => Case::of_step(
+    match point.expression_context.unwrap_or_else(select) {
+        ExpressionContext::Context(context) => {
+            dageist_polars_fuzz::contexts::at(context, held, working)
+        }
+        ExpressionContext::Window | ExpressionContext::WindowThatJoins => Case::of_step(
             "LazyFrame.select",
             json!({ "exprs": many(vec![dageist_polars_fuzz::doc::then(
                 held,
@@ -421,7 +423,7 @@ fn case_of(point: &Point) -> Result<Case, String> {
             working,
             Connections::new(),
         ),
-        Stand::PivotAggregate => Case::of_step(
+        ExpressionContext::PivotAggregate => Case::of_step(
             "LazyFrame.pivot",
             json!({
                 "on": { "columns": ["k"] },
@@ -594,7 +596,7 @@ fn known() -> Vec<Known<Kind>> {
     known.push(
         Known::new(
             Kind::WalkRefusesOnly,
-            Pattern::new().is("place", "filter > condition.value"),
+            Pattern::new().is("context", "filter > condition.value"),
             "the walk refuses a condition that gives the predicate of a filter and a null for the \
              other rows by the rule filter-predicate-is-boolean, whatever the call is: Polars \
              takes the condition as a Boolean, and the call is not why it is refused",
@@ -605,7 +607,7 @@ fn known() -> Vec<Known<Kind>> {
     known.push(
         Known::new(
             Kind::WalkRefusesOnly,
-            Pattern::new().is("place", "pivot aggregate"),
+            Pattern::new().is("context", "pivot aggregate"),
             "Polars lets an aggregate that gives a value for each row of its group stand in a pivot \
              where the walk refuses it: stricter by design",
         )
@@ -864,10 +866,10 @@ fn the_holidays_in_every_form_are_what_polars_says_beside_a_receiver_of_every_fo
 }
 
 #[test]
-fn each_entry_stands_in_every_context_as_polars_says() {
+fn each_entry_is_in_every_context_as_polars_says() {
     let question = question();
     base_grid(
-        "business-days-places",
+        "business-days-contexts",
         World::get().classes("receiver").keep_unless(|_, held| {
             (held.class != Some(Representative::Date)).then(|| {
                 "a context does not read the receiver differently: the grid of the receivers \
@@ -876,9 +878,10 @@ fn each_entry_stands_in_every_context_as_polars_says() {
             })
         }),
     )
-    .axis(Stand::axis("place"), |point, stand| {
-        point.stand = Some(*stand)
-    })
+    .axis(
+        ExpressionContext::axis("context"),
+        |point, expression_context| point.expression_context = Some(*expression_context),
+    )
     .axis(
         Choices::of("roll", [("forward", Some("forward"))]),
         |point, roll| point.roll = Some(*roll),

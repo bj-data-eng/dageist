@@ -92,7 +92,7 @@ fn main() -> Result<(), EngineError> {
         stored.height(),
         started.elapsed()
     );
-    for (place, offset) in [
+    for (position, offset) in [
         ("start", 0),
         ("middle", stored.height() / 2),
         ("end", stored.height().saturating_sub(VISIBLE_ROWS)),
@@ -106,7 +106,7 @@ fn main() -> Result<(), EngineError> {
                 .len();
         }
         println!(
-            "read {VISIBLE_ROWS} rows x {VISIBLE_COLUMNS} columns from Parquet at the {place}: {bytes} bytes, {:.1?} each",
+            "read {VISIBLE_ROWS} rows x {VISIBLE_COLUMNS} columns from Parquet at the {position}: {bytes} bytes, {:.1?} each",
             started.elapsed() / rounds as u32
         );
     }

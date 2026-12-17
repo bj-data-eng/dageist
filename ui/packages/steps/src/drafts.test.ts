@@ -10,8 +10,8 @@ import { itemSegment, linkSegment, parameterSegment, valueSegment } from './mode
 const { document } = decodeDocumentState(documentFixture);
 
 /** A draft of an item of a list, waiting in the step `step` for the parameter at `path`. */
-function item(step: string, path: Draft['place']['path']): Draft {
-  return { kind: 'item', place: { step, path } };
+function item(step: string, path: Draft['location']['path']): Draft {
+  return { kind: 'item', location: { step, path } };
 }
 
 describe('a draft that is half done', () => {
@@ -57,7 +57,7 @@ describe('a draft that is half done', () => {
   it('is an option no longer once the document gives the parameter', () => {
     const option: Draft = {
       kind: 'option',
-      place: { step: 'join', path: [parameterSegment('how')] },
+      location: { step: 'join', path: [parameterSegment('how')] },
     };
 
     expect(stillWanted(document, option)).toBe(false);

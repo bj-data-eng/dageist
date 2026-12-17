@@ -16,14 +16,14 @@ use dageist_catalog::allowed::{
     Context, Nested, Outer, Representative, ResultDtype, Shape, dtype_name,
 };
 use dageist_editor::allowed::{
-    After, ConditionState, Ending, Fields, OfferPlace, Verdict, refusal_parts,
+    After, ConditionState, Ending, Fields, InsertionPoint, Verdict, refusal_parts,
 };
 use dageist_editor::document::{
     Document, Outcome, Report, StepReport, Walk, WalkRefusal, WalkedExpression,
 };
 use dageist_engine_contract::FirstValues;
 use dageist_engine_contract::{
-    Change, ColumnChange, ColumnDescription, ColumnValues, EmptyStepId, ExpressionDtypes, Place,
+    Change, ColumnChange, ColumnDescription, ColumnValues, EmptyStepId, ExpressionDtypes, Location,
     Refusal, RefusalSource, Resolution, RunCause, Segment, Stage, StepId, StepRows,
 };
 use serde::{Deserialize, Serialize};
@@ -186,7 +186,7 @@ fn segment_view(segment: &Segment) -> SegmentView {
 /// Both are absent for a location in the document outside its steps.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct PlaceView {
+pub struct LocationView {
     step_index: Option<usize>,
     step_id: Option<String>,
     path: Vec<SegmentView>,
@@ -197,23 +197,23 @@ pub struct PlaceView {
 /// that names no step, or names one without its identifier, is not a request.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub(crate) struct EditPlace {
+pub(crate) struct EditLocation {
     step_index: usize,
     step_id: String,
     path: Vec<SegmentView>,
 }
 
-impl EditPlace {
+impl EditLocation {
     /// The location this view names.
     ///
     /// # Errors
     ///
     /// When it names a step by an empty identifier.
-    pub(crate) fn place(&self) -> Result<Place, EmptyStepId> {
+    pub(crate) fn location(&self) -> Result<Location, EmptyStepId> {
         let id = StepId::new(&self.step_id)?;
-        let place = Place::of_step(self.step_index, Some(id));
-        Ok(self.path.iter().fold(place, |place, segment| {
-            place.then(match segment {
+        let location = Location::of_step(self.step_index, Some(id));
+        Ok(self.path.iter().fold(location, |location, segment| {
+            location.then(match segment {
                 SegmentView::Parameter { name } => Segment::Parameter(name.clone()),
                 SegmentView::Item { index } => Segment::Item(*index),
                 SegmentView::Key { index } => Segment::Key(*index),
@@ -225,11 +225,11 @@ impl EditPlace {
     }
 }
 
-pub(crate) fn place_view(place: &Place) -> PlaceView {
-    PlaceView {
-        step_index: place.step_index(),
-        step_id: place.step_id().map(|id| id.as_str().to_owned()),
-        path: place.path().iter().map(segment_view).collect(),
+pub(crate) fn location_view(location: &Location) -> LocationView {
+    LocationView {
+        step_index: location.step_index(),
+        step_id: location.step_id().map(|id| id.as_str().to_owned()),
+        path: location.path().iter().map(segment_view).collect(),
     }
 }
 
@@ -269,14 +269,14 @@ fn resolution_view(resolution: &Resolution) -> ResolutionView {
 /// The dtype of an expression after its first call and after each of its methods.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 struct ExpressionDtypesView {
-    place: PlaceView,
+    location: LocationView,
     start: ResolutionView,
     links: Vec<ResolutionView>,
 }
 
 fn expression_dtypes_view(expression: &ExpressionDtypes) -> ExpressionDtypesView {
     ExpressionDtypesView {
-        place: place_view(expression.place()),
+        location: location_view(expression.location()),
         start: resolution_view(expression.start()),
         links: expression.links().iter().map(resolution_view).collect(),
     }
@@ -366,17 +366,17 @@ pub(crate) fn context_view(context: Context) -> ContextView {
     }
 }
 
-/// Where a call would stand: in which context, and after what.
+/// An insertion point: in which context, and after what.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub(crate) struct OfferPlaceView {
+pub(crate) struct InsertionPointView {
     context: ContextView,
     after: AfterView,
 }
 
-pub(crate) fn offer_place_view(place: &OfferPlace) -> OfferPlaceView {
-    OfferPlaceView {
-        context: context_view(place.context()),
-        after: after_view(place.after()),
+pub(crate) fn insertion_point_view(insertion_point: &InsertionPoint) -> InsertionPointView {
+    InsertionPointView {
+        context: context_view(insertion_point.context()),
+        after: after_view(insertion_point.after()),
     }
 }
 
@@ -498,29 +498,30 @@ pub(crate) fn verdict_view(verdict: &Verdict) -> VerdictView {
 /// A call of an expression: what it follows, and whether it may stand there.
 /// Both are absent where the tables were not asked.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-struct StandingView {
+struct WalkedCallView {
     follows: Option<AfterView>,
     verdict: Option<VerdictView>,
 }
 
 /// An expression of a step, as the tables see it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 struct WalkedExpressionView {
-    place: PlaceView,
+    location: LocationView,
     context: Option<ContextView>,
     /// The first call, then each method.
-    calls: Vec<StandingView>,
+    calls: Vec<WalkedCallView>,
     /// Where each method stands, and after them where a method added at the
     /// end would stand; absent where the context or what comes before is not
     /// known.
-    places: Vec<Option<OfferPlaceView>>,
-    /// The struct each of the `places` follows, in the same order, written as the engine writes
+    insertion_points: Vec<Option<InsertionPointView>>,
+    /// The struct each of the `insertion_points` follows, in the same order, written as the engine writes
     /// it with its fields where the walk knows them; `None` where the value there is no struct.
     fields: Vec<Option<StructView>>,
     ending: Option<EndingView>,
 }
 
-/// A struct one of the `places` follows: the dtype as the engine writes it, which is `Struct` alone
+/// A struct one of the `insertion_points` follows: the dtype as the engine writes it, which is `Struct` alone
 /// where the walk does not know what it holds, and its fields.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 struct StructView {
@@ -548,28 +549,28 @@ fn struct_view(held: Option<&Fields>) -> StructView {
 
 fn walked_expression_view(expression: &WalkedExpression) -> WalkedExpressionView {
     WalkedExpressionView {
-        place: place_view(expression.place()),
+        location: location_view(expression.location()),
         context: expression.context().map(context_view),
         calls: expression
             .calls()
             .iter()
-            .map(|standing| StandingView {
-                follows: standing.follows().map(after_view),
-                verdict: standing.verdict().map(verdict_view),
+            .map(|walked_call| WalkedCallView {
+                follows: walked_call.follows().map(after_view),
+                verdict: walked_call.verdict().map(verdict_view),
             })
             .collect(),
-        places: expression
-            .places()
+        insertion_points: expression
+            .insertion_points()
             .iter()
-            .map(|place| place.as_ref().map(offer_place_view))
+            .map(|insertion_point| insertion_point.as_ref().map(insertion_point_view))
             .collect(),
         fields: expression
-            .places()
+            .insertion_points()
             .iter()
             .zip(expression.fields())
-            .map(|(place, held)| {
+            .map(|(insertion_point, held)| {
                 let follows_a_struct = matches!(
-                    place.as_ref().map(OfferPlace::after),
+                    insertion_point.as_ref().map(InsertionPoint::after),
                     Some(After::Value {
                         dtype: Representative::Struct,
                         ..
@@ -586,7 +587,7 @@ fn walked_expression_view(expression: &WalkedExpression) -> WalkedExpressionView
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct WalkRefusalView {
-    place: PlaceView,
+    location: LocationView,
     refusal: RefusalView,
     /// Whether the expression there may not end where it does, and not that a
     /// call may not stand.
@@ -603,10 +604,16 @@ fn walk_refusal_view(
     received: &[ColumnDescription],
 ) -> WalkRefusalView {
     WalkRefusalView {
-        place: place_view(refusal.place()),
+        location: location_view(refusal.location()),
         refusal: refusal_view(refusal.refusal()),
         at_end: refusal.at_end(),
-        case: case_of(document, step, received, refusal.place(), refusal.at_end()),
+        case: case_of(
+            document,
+            step,
+            received,
+            refusal.location(),
+            refusal.at_end(),
+        ),
     }
 }
 
@@ -687,13 +694,13 @@ enum OutcomeView {
     /// applied to, with its dtype; `None` where the location is the step itself.
     #[serde(rename_all = "camelCase")]
     Refused {
-        place: PlaceView,
+        location: LocationView,
         cause: CauseView,
         case: Option<CaseView>,
     },
     /// The step holds something still to be picked, here, so it was walked up
     /// to it and not built.
-    Incomplete { place: PlaceView },
+    Incomplete { location: LocationView },
     /// A step before it was refused or incomplete, so it was not run.
     #[serde(rename_all = "camelCase")]
     NotRun { blocked_by: String },
@@ -714,15 +721,15 @@ fn outcome_view(
             let at_end = step
                 .walk()
                 .refusal()
-                .is_some_and(|found| found.place() == refusal.place() && found.at_end());
+                .is_some_and(|found| found.location() == refusal.location() && found.at_end());
             OutcomeView::Refused {
-                place: place_view(refusal.place()),
+                location: location_view(refusal.location()),
                 cause: cause_view(refusal.cause()),
-                case: case_of(document, step, received, refusal.place(), at_end),
+                case: case_of(document, step, received, refusal.location(), at_end),
             }
         }
-        Outcome::Incomplete { place } => OutcomeView::Incomplete {
-            place: place_view(place),
+        Outcome::Incomplete { location } => OutcomeView::Incomplete {
+            location: location_view(location),
         },
         Outcome::NotRun { blocked_by } => OutcomeView::NotRun {
             blocked_by: blocked_by.as_str().to_owned(),
@@ -750,7 +757,7 @@ pub struct StepReportView {
     walk: WalkView,
     /// The locations of the step's arguments that are what their parameter holds
     /// when it is not given, whether or not the step ran.
-    at_default: Vec<PlaceView>,
+    at_default: Vec<LocationView>,
 }
 
 /// The view of `step` of `document`, which receives a table of the columns `received`.
@@ -771,7 +778,7 @@ fn step_report_view(
             .map(expression_dtypes_view)
             .collect(),
         walk: walk_view(step.walk(), step, document, received),
-        at_default: step.at_default().iter().map(place_view).collect(),
+        at_default: step.at_default().iter().map(location_view).collect(),
     }
 }
 

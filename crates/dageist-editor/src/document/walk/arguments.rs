@@ -1,6 +1,6 @@
 //! Walking the arguments of a call, and what the tables are told of them.
 
-use super::by_place::{Picked, picked};
+use super::by_index::{Picked, picked};
 use super::counts::imploded;
 use super::literals::{literal_class, typed_list_of};
 use super::output_names::Reading;
@@ -179,7 +179,7 @@ impl Walker<'_> {
             }
             // `on` is the keys of both tables: Polars evaluates it against the other
             // one as well, so what the tables say of it there is asked too. Its
-            // expressions are the left's first, at the same `Place`s.
+            // expressions are the left's first, at the same `Location`s.
             if slot == Some(Slot::Outer(Outer::JoinLeft)) && given.parameter() == "on" {
                 self.slots.pop();
                 self.slots.push(Slot::Outer(Outer::JoinRight));

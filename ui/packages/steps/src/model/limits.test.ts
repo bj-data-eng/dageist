@@ -60,8 +60,8 @@ describe('the declared gaps', () => {
   });
 
   it('are keyed by what they cover, so that two positions or two parameters are two gaps', () => {
-    expect(coverKey({ kind: 'place', outer: 'select', nested: null })).not.toBe(
-      coverKey({ kind: 'place', outer: 'select', nested: 'over.order_by' }),
+    expect(coverKey({ kind: 'context', outer: 'select', nested: null })).not.toBe(
+      coverKey({ kind: 'context', outer: 'select', nested: 'over.order_by' }),
     );
     expect(coverKey({ kind: 'parameter', entry: 'a', parameter: 'b' })).not.toBe(
       coverKey({ kind: 'parameter', entry: 'a', parameter: 'c' }),

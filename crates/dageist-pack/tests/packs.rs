@@ -94,10 +94,10 @@ fn objects(versions: &[Vec<u8>], chained: bool) -> Vec<Object<'_>> {
     versions
         .iter()
         .enumerate()
-        .map(|(place, data)| Object {
+        .map(|(index, data)| Object {
             kind: Kind::Blob,
             data,
-            base: (chained && place > 0).then(|| place - 1),
+            base: (chained && index > 0).then(|| index - 1),
         })
         .collect()
 }
@@ -110,9 +110,9 @@ fn every_object_reads_back_through_gix_as_it_was_given() {
         .expect("the pack is written");
     assert_eq!(written.deltas, 39);
     let read = read_back(&written);
-    for (place, (kind, data)) in read.iter().enumerate() {
+    for (index, (kind, data)) in read.iter().enumerate() {
         assert_eq!(*kind, Kind::Blob);
-        assert_eq!(data, &versions[place], "version {place}");
+        assert_eq!(data, &versions[index], "version {index}");
     }
 }
 
