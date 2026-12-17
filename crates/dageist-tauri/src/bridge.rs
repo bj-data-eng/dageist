@@ -48,8 +48,8 @@ use crate::graph::{
 use crate::identity::identity_view;
 use crate::node::{node_view, rows_view};
 use crate::offers::{
-    AfterRequest, ArgumentRequest, CandidateRequest, ChosenOptionRequest, PositionRequest,
-    TypedRequest, fits_answer, offers_answer, options_view, readings_answer, step_entries_view,
+    AfterRequest, ArgumentRequest, CandidateRequest, ChosenOptionRequest, LiteralTargetRequest,
+    PositionRequest, fits_answer, offers_answer, options_view, readings_answer, step_entries_view,
     wraps_answer,
 };
 use crate::sample_table::open_table::OpenTable;
@@ -174,9 +174,9 @@ struct FitsArguments {
 
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
-struct TypedArguments {
+struct ReadLiteralArguments {
     text: String,
-    typed: TypedRequest,
+    target: LiteralTargetRequest,
     start: Option<Vec<PositionRequest>>,
     argument: Option<ArgumentRequest>,
 }
@@ -263,7 +263,7 @@ enum Command {
     OffersAt,
     WrapsAt,
     CandidateFits,
-    ReadTyped,
+    ReadLiteral,
     OptionOffers,
     StepEntries,
     OpenSampleWindow,
@@ -291,7 +291,7 @@ impl Command {
         Self::OffersAt,
         Self::WrapsAt,
         Self::CandidateFits,
-        Self::ReadTyped,
+        Self::ReadLiteral,
         Self::OptionOffers,
         Self::StepEntries,
         Self::OpenSampleWindow,
@@ -319,7 +319,7 @@ impl Command {
             Self::OffersAt => "offers_at",
             Self::WrapsAt => "wraps_at",
             Self::CandidateFits => "candidate_fits",
-            Self::ReadTyped => "read_typed",
+            Self::ReadLiteral => "read_literal",
             Self::OptionOffers => "option_offers",
             Self::StepEntries => "step_entries",
             Self::OpenSampleWindow => "open_sample_window",
@@ -438,17 +438,17 @@ impl Command {
                     &candidates,
                 )?)
             }
-            Self::ReadTyped => {
-                let TypedArguments {
+            Self::ReadLiteral => {
+                let ReadLiteralArguments {
                     text,
-                    typed,
+                    target,
                     start,
                     argument,
                 } = arguments(body)?;
                 json(&readings_answer(
                     &session.workspace,
                     &text,
-                    typed,
+                    target,
                     start.as_deref(),
                     argument.as_ref(),
                 )?)

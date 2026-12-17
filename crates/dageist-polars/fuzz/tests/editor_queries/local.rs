@@ -5,7 +5,8 @@ use std::sync::OnceLock;
 use dageist_catalog::Entry;
 use dageist_catalog::allowed::Representative;
 use dageist_editor::allowed::{
-    self, Candidate, Chosen, Fit, InsertionPoint, Literal, Read, Slot, Typed, Unread, Verdict,
+    self, Candidate, Chosen, Fit, InsertionPoint, Literal, LiteralTarget, Read, Slot, Unread,
+    Verdict,
 };
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{EngineError, RequestContext};
@@ -38,6 +39,6 @@ pub(super) fn fit(candidate: &Candidate, slot: &Slot<'_>) -> Option<Fit> {
     ask(|questions| allowed::fit(candidate, slot, questions))
 }
 
-pub(super) fn read_typed(text: &str, typed: Typed) -> Vec<Result<Read, Unread>> {
-    ask(|questions| allowed::read_typed(text, typed, questions))
+pub(super) fn read_literal(text: &str, target: LiteralTarget) -> Vec<Result<Read, Unread>> {
+    ask(|questions| allowed::read_literal(text, target, questions))
 }

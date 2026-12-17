@@ -1,8 +1,8 @@
 //! In-process answer helpers for the measured behavior tests.
 
 use crate::allowed::{
-    self, Candidate, Chosen, DefaultArgument, Fit, InsertionPoint, Offer, Read, Slot, Typed,
-    Unread, Verdict,
+    self, Candidate, Chosen, DefaultArgument, Fit, InsertionPoint, LiteralTarget, Offer, Read,
+    Slot, Unread, Verdict,
 };
 use dageist_catalog::Entry;
 use dageist_engine_contract::polars::{
@@ -201,6 +201,6 @@ pub(super) fn default_argument(
     ask(|questions| allowed::default_argument(entry, insertion_point, questions))
 }
 
-pub(super) fn read_typed(text: &str, typed: Typed) -> Vec<Result<Read, Unread>> {
-    ask(|questions| allowed::read_typed(text, typed, questions))
+pub(super) fn read_literal(text: &str, target: LiteralTarget) -> Vec<Result<Read, Unread>> {
+    ask(|questions| allowed::read_literal(text, target, questions))
 }

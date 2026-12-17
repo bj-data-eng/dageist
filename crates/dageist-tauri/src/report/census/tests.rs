@@ -11,7 +11,7 @@ use dageist_engine_contract::RequestContext;
 use dageist_engine_contract::polars::QuestionContext;
 use serde_json::{Value, json};
 
-use super::{census, typed_readings, typed_values};
+use super::{census, literal_readings, literal_values};
 use crate::snapshot::{self, committed};
 
 /// Set to rewrite the snapshot instead of checking it.
@@ -377,7 +377,7 @@ fn every_first_call_is_a_column_an_input_a_literal_a_function_or_a_hole() {
 fn a_literal_is_a_number_string_boolean_or_list_and_the_host_parses_each_of_them() {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(crate::test_support::fixture_engine().as_ref(), &request);
-    let values = typed_values(questions);
+    let values = literal_values(questions);
     let words: Vec<(&str, bool)> = values
         .iter()
         .map(|value| {
@@ -406,12 +406,12 @@ fn a_literal_is_a_number_string_boolean_or_list_and_the_host_parses_each_of_them
 }
 
 #[test]
-fn a_typed_string_is_parsed_as_a_boolean_only_as_python_writes_one_and_never_as_a_datetime_the_document_cannot_hold()
+fn an_entered_string_is_parsed_as_a_boolean_only_as_python_writes_one_and_never_as_a_datetime_the_document_cannot_hold()
  {
     // What the host parses of the words that would be a `Datetime` is a string, in every slot, and
     // of a Boolean written in any case but Python's.
     for text in ["true", "TRUE", "2026-03-10T10:00:00", "10:00:00"] {
-        for reading in typed_readings_of(text) {
+        for reading in literal_readings_of(text) {
             assert!(
                 ["integer", "float", "string"].contains(&reading.as_str()) || reading == "unread",
                 "{text}: {reading}"
@@ -421,32 +421,33 @@ fn a_typed_string_is_parsed_as_a_boolean_only_as_python_writes_one_and_never_as_
 }
 
 #[test]
-fn a_typed_string_parses_as_a_boolean_where_python_writes_one_and_a_list_where_python_writes_one() {
+fn an_entered_string_parses_as_a_boolean_where_python_writes_one_and_a_list_where_python_writes_one()
+ {
     for slot in ["expression", "any", "anyorlist"] {
         assert!(
-            typed_readings_of_in("True", slot).contains(&"boolean".to_owned()),
+            literal_readings_of_in("True", slot).contains(&"boolean".to_owned()),
             "{slot}"
         );
     }
-    assert!(typed_readings_of_in("[1, 2]", "expression").contains(&"list".to_owned()));
-    assert!(typed_readings_of_in("[1, 2]", "anyorlist").contains(&"list".to_owned()));
+    assert!(literal_readings_of_in("[1, 2]", "expression").contains(&"list".to_owned()));
+    assert!(literal_readings_of_in("[1, 2]", "anyorlist").contains(&"list".to_owned()));
     // A value of any type takes no list, and a slot of one kind parses neither.
-    assert!(!typed_readings_of_in("[1, 2]", "any").contains(&"list".to_owned()));
+    assert!(!literal_readings_of_in("[1, 2]", "any").contains(&"list".to_owned()));
     for slot in ["integer", "float", "string", "date"] {
-        let read = typed_readings_of_in("True", slot);
+        let read = literal_readings_of_in("True", slot);
         assert!(!read.contains(&"boolean".to_owned()), "{slot}: {read:?}");
     }
 }
 
 /// How the slot named `slot` parses `text`: the kind of literal, or `unread`.
-fn typed_readings_of_in(text: &str, slot: &str) -> Vec<String> {
-    use crate::offers::{TypedRequest, ValueTypeRequest, read_view};
+fn literal_readings_of_in(text: &str, slot: &str) -> Vec<String> {
+    use crate::offers::{LiteralTargetRequest, ValueTypeRequest, read_view};
 
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(crate::test_support::fixture_engine().as_ref(), &request);
-    let value = |value_type| TypedRequest::Value { value_type };
+    let value = |value_type| LiteralTargetRequest::Value { value_type };
     let slot = match slot {
-        "expression" => TypedRequest::Expression,
+        "expression" => LiteralTargetRequest::Expression,
         "any" => value(ValueTypeRequest::Any),
         "anyorlist" => value(ValueTypeRequest::AnyOrList),
         "integer" => value(ValueTypeRequest::Integer),
@@ -475,20 +476,20 @@ fn typed_readings_of_in(text: &str, slot: &str) -> Vec<String> {
 }
 
 /// How each slot parses `text`: the kind of literal, or `unread`.
-fn typed_readings_of(text: &str) -> Vec<String> {
-    use crate::offers::{TypedRequest, ValueTypeRequest, read_view};
+fn literal_readings_of(text: &str) -> Vec<String> {
+    use crate::offers::{LiteralTargetRequest, ValueTypeRequest, read_view};
 
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(crate::test_support::fixture_engine().as_ref(), &request);
     let slots = [
-        TypedRequest::Expression,
-        TypedRequest::Value {
+        LiteralTargetRequest::Expression,
+        LiteralTargetRequest::Value {
             value_type: ValueTypeRequest::Any,
         },
-        TypedRequest::Value {
+        LiteralTargetRequest::Value {
             value_type: ValueTypeRequest::String,
         },
-        TypedRequest::Pattern,
+        LiteralTargetRequest::Pattern,
     ];
     slots
         .into_iter()
@@ -515,10 +516,10 @@ fn typed_readings_of(text: &str) -> Vec<String> {
 }
 
 #[test]
-fn every_reading_the_host_wrote_of_a_typed_string_is_among_the_census_readings() {
+fn every_reading_the_host_wrote_of_an_entered_string_is_among_the_census_readings() {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(crate::test_support::fixture_engine().as_ref(), &request);
-    let readings = typed_readings(questions);
+    let readings = literal_readings(questions);
     let pairs: BTreeSet<(String, String)> = readings
         .iter()
         .filter(|reading| !reading["literal"].is_null())
@@ -703,7 +704,7 @@ fn every_resolution_default_and_answer_the_host_reported_is_in_the_census() {
 
 #[test]
 fn the_words_written_by_hand_are_those_the_host_wrote_in_its_snapshots() {
-    // `kind_word`, `value_type_word`, `shape_word`, `typed_word`, `literal_word`, `before_word`
+    // `kind_word`, `value_type_word`, `shape_word`, `held_literal_word`, `literal_word`, `before_word`
     // and `slot_json` are exhaustive matches that write a word; the snapshots of the catalogue,
     // the readings of typed strings and the reports hold the words the host serializes.
     let held = census();
@@ -771,7 +772,7 @@ fn the_words_written_by_hand_are_those_the_host_wrote_in_its_snapshots() {
     .collect();
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(crate::test_support::fixture_engine().as_ref(), &request);
-    let census_literals: BTreeSet<String> = typed_values(questions)
+    let census_literals: BTreeSet<String> = literal_values(questions)
         .iter()
         .filter(|value| value["readable"] == true)
         .map(|value| value["literal"].as_str().expect("a word").to_owned())

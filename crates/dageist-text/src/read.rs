@@ -3,7 +3,7 @@
 use std::str::FromStr;
 
 use dageist_catalog::{Applies, Entry, EntryKind, Kind, Parameter, Shape, ValueType, Variadic};
-use dageist_editor::allowed::Literal as Typed;
+use dageist_editor::allowed::Literal as EditorLiteral;
 use dageist_editor::document::{
     Document, DocumentRefusal, Step, checked_call, checked_expression, value_from_literal,
 };
@@ -495,10 +495,10 @@ fn read_bound(
 ) -> Result<Bound, ReadError> {
     // Python takes a list of plain values given where another list or a list of indices is taken
     // as one list literal, `pl.lit` of it, and not as one expression for each value of the list.
-    let typed = takes_a_list_typed_in(entry, parameter)
-        .then(|| typed_list(entry, written))
+    let list_literal_expression = takes_a_list_literal(entry, parameter)
+        .then(|| list_literal(entry, written))
         .flatten();
-    let written = typed.as_ref().unwrap_or(written);
+    let written = list_literal_expression.as_ref().unwrap_or(written);
     let (value, spans) = match (parameter.shape(), &written.kind) {
         // The indices `LazyFrame.gather` takes as a list of integers, which Python makes a
         // `Series` of.
@@ -531,7 +531,7 @@ fn read_bound(
 /// literal that `pl.lit` of it is: the other list of `list.concat` and the `list.set_*` methods,
 /// the indices `list.gather` takes, the other array of `arr.dot`, and the patterns, and their
 /// replacements, that a `str` method matches many of at once.
-fn takes_a_list_typed_in(entry: &Entry, parameter: &Parameter) -> bool {
+fn takes_a_list_literal(entry: &Entry, parameter: &Parameter) -> bool {
     matches!(
         (entry.id().as_str(), parameter.name()),
         (
@@ -559,7 +559,7 @@ fn takes_a_list_typed_in(entry: &Entry, parameter: &Parameter) -> bool {
 /// `pl.lit(list).list.to_array(len(list))`. A list that `concat` is given whose first item is a
 /// string is a list of column names, which Python reads as columns, so it is none of these; the
 /// list of an `Expr` or a `Series` is no list of plain values.
-fn typed_list(entry: &Entry, written: &Expr) -> Option<Expr> {
+fn list_literal(entry: &Entry, written: &Expr) -> Option<Expr> {
     let ExprKind::List(items) = &written.kind else {
         return None;
     };
@@ -775,18 +775,18 @@ fn literal_value(kind: Kind, value: &LiteralValue, written: &Expr) -> Result<Val
             let number = i64::from_str(digits).map_err(|_| {
                 ReadError::new(written.span, Problem::NumberOutOfRange(digits.clone()))
             })?;
-            value_from_literal(&Typed::Integer(number), kind)
+            value_from_literal(&EditorLiteral::Integer(number), kind)
         }
         LiteralValue::Float(digits) => {
             // The syntax gives a float's digits as Rust reads them; one too large is infinite,
             // which the catalogue refuses.
             let number = f64::from_str(digits).unwrap_or(f64::NAN);
-            value_from_literal(&Typed::Float(number), kind)
+            value_from_literal(&EditorLiteral::Float(number), kind)
         }
         LiteralValue::String(string) => match kind {
             Kind::Column => Value::Columns(vec![string.clone()]),
             Kind::Choice(_) => Value::Choice(string.clone()),
-            _ => value_from_literal(&Typed::String(string.clone()), kind),
+            _ => value_from_literal(&EditorLiteral::String(string.clone()), kind),
         },
         LiteralValue::True => Value::Boolean(Some(true)),
         LiteralValue::False => Value::Boolean(Some(false)),

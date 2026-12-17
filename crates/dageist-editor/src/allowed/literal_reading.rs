@@ -1,9 +1,9 @@
 //! What a string entered for an argument reads as: a number, a Boolean, a list, a date, a
 //! duration or a string, as the engine reads it, with the dtype Polars gives the result.
 //!
-//! A step document holds a typed value as one of its types of argument, so what the editor
+//! A step document holds a literal as one of its types of argument, so what the editor
 //! needs from the engine is which of them the string it was given is. A string is read as each
-//! parameter that takes a typed value would read it:
+//! parameter that takes a literal would read it:
 //!
 //! - **A number** as the document's own JSON reader reads one, so what it reads
 //!   here is what the document holds once it is written: an integer an
@@ -61,10 +61,10 @@ use dageist_catalog::allowed::Representative;
 /// every integer below it.
 pub const MAX_SAFE_INTEGER: i64 = (1 << 53) - 1;
 
-/// What a string is entered for: a parameter or an expression that takes a typed value.
+/// What a string is entered for: a parameter or an expression that takes a literal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Typed {
-    /// An expression, where a typed value stands as an expression of one
+pub enum LiteralTarget {
+    /// An expression, where a literal stands as an expression of one
     /// literal: a numeric or string literal.
     Expression,
     /// A parameter that takes a literal of a type.
@@ -108,7 +108,7 @@ impl Read {
     }
 
     /// A reading that has no dtype of its own.
-    const fn untyped(literal: Literal) -> Self {
+    const fn without_dtype(literal: Literal) -> Self {
         Self {
             literal,
             dtype: None,
@@ -167,7 +167,7 @@ impl fmt::Display for Unread {
 
 impl std::error::Error for Unread {}
 
-/// What `text` reads as where it is entered for `typed`: each way the parameter
+/// What `text` reads as where it is entered for `target`: each way the parameter
 /// or expression reads it, in the order it offers them, a [`Read`] or why it is
 /// not that. The string is read as it is entered, white space included, except
 /// that a number may have white space around it. No value is read of an empty
@@ -179,16 +179,16 @@ impl std::error::Error for Unread {}
 /// # Errors
 ///
 /// When the engine could not answer a question about a reading.
-pub fn read_typed(
+pub fn read_literal(
     text: &str,
-    typed: Typed,
+    target: LiteralTarget,
     questions: QuestionContext<'_>,
 ) -> Result<Vec<Result<Read, Unread>>, EngineError> {
     if text.is_empty() {
         return Ok(Vec::new());
     }
-    Ok(match typed {
-        Typed::Expression | Typed::Value(ValueType::Any | ValueType::AnyOrList) => {
+    Ok(match target {
+        LiteralTarget::Expression | LiteralTarget::Value(ValueType::Any | ValueType::AnyOrList) => {
             let mut readings = Vec::new();
             if let Ok(number) = number(text) {
                 readings.push(Ok(Read::of_literal(number, questions)?));
@@ -196,7 +196,7 @@ pub fn read_typed(
             if let Some(boolean) = boolean(text) {
                 readings.push(Ok(Read::of_literal(boolean, questions)?));
             }
-            if !matches!(typed, Typed::Value(ValueType::Any))
+            if !matches!(target, LiteralTarget::Value(ValueType::Any))
                 && let Some(list) = list(text)
             {
                 readings.push(list_reading(list, questions)?);
@@ -207,22 +207,22 @@ pub fn read_typed(
             )?));
             readings
         }
-        Typed::Value(ValueType::Integer) => {
+        LiteralTarget::Value(ValueType::Integer) => {
             vec![read_number_as_literal(integer_literal(text), questions)?]
         }
-        Typed::Value(ValueType::Float) => {
+        LiteralTarget::Value(ValueType::Float) => {
             vec![read_number_as_literal(float_number(text), questions)?]
         }
-        Typed::Value(ValueType::String) => {
+        LiteralTarget::Value(ValueType::String) => {
             vec![Ok(Read::of_literal(
                 Literal::String(text.to_owned()),
                 questions,
             )?)]
         }
-        Typed::Value(ValueType::Date) => vec![date(text, questions)?],
-        Typed::Duration => vec![duration(text, questions)?],
-        Typed::Pattern | Typed::TimeZone | Typed::Path => {
-            vec![Ok(Read::untyped(Literal::String(text.to_owned())))]
+        LiteralTarget::Value(ValueType::Date) => vec![date(text, questions)?],
+        LiteralTarget::Duration => vec![duration(text, questions)?],
+        LiteralTarget::Pattern | LiteralTarget::TimeZone | LiteralTarget::Path => {
+            vec![Ok(Read::without_dtype(Literal::String(text.to_owned())))]
         }
     })
 }
@@ -385,7 +385,7 @@ fn duration(
         DurationUse::Offset,
         &TemporalDtype::Unknown,
     ) {
-        Ok(()) => Ok(Ok(Read::untyped(Literal::String(text.to_owned())))),
+        Ok(()) => Ok(Ok(Read::without_dtype(Literal::String(text.to_owned())))),
         Err(QueryError::Rejected(error)) => {
             Ok(Err(Unread::NotADuration(error.reason().to_owned())))
         }

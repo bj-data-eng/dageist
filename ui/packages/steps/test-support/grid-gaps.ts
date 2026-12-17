@@ -20,12 +20,12 @@ import catalogueFixture from '../../host/fixtures/catalogue.json';
 import censusFixture from '../../host/fixtures/census.json';
 import gridFixture from '../../host/fixtures/offers-grid.json';
 import nodeInputsFixture from '../../host/fixtures/node-inputs.json';
-import typedDateFixture from '../../host/fixtures/typed-date.json';
-import typedExpressionFixture from '../../host/fixtures/typed-expression.json';
-import typedBooleanFixture from '../../host/fixtures/typed-boolean.json';
-import typedListFixture from '../../host/fixtures/typed-list.json';
-import typedSampleValuesFixture from '../../host/fixtures/typed-sample-values.json';
-import typedIntegerFixture from '../../host/fixtures/typed-integer.json';
+import literalDateFixture from '../../host/fixtures/typed-date.json';
+import literalExpressionFixture from '../../host/fixtures/typed-expression.json';
+import literalBooleanFixture from '../../host/fixtures/typed-boolean.json';
+import literalListFixture from '../../host/fixtures/typed-list.json';
+import literalSampleValuesFixture from '../../host/fixtures/typed-sample-values.json';
+import literalIntegerFixture from '../../host/fixtures/typed-integer.json';
 import { decodeCensus } from '../../host/test-support/census';
 import { allowedAt, decodeGrid } from '../../host/test-support/grid';
 import type { Grid } from '../../host/test-support/grid';
@@ -75,32 +75,32 @@ function valueAfter(
  * parsings the host wrote for an integer, for a float, for a string, a date, a Boolean and a list,
  * each with the class of dtype the engine gave it and the string typed to make it.
  */
-const TYPED: ReadonlyMap<
+const LITERALS: ReadonlyMap<
   RootKind,
   { readonly literal: LiteralView; readonly dtypes: ReadonlySet<string> }
-> = typedReadings();
+> = literalReadings();
 
 /**
  * Reads the parsings of every `typed-*.json` the host wrote, by the kind each makes an expression
  * begin with.
  */
-function typedReadings(): ReadonlyMap<
+function literalReadings(): ReadonlyMap<
   RootKind,
   { readonly literal: LiteralView; readonly dtypes: ReadonlySet<string> }
 > {
   const made = new Map<RootKind, { literal: LiteralView; dtypes: Set<string> }>();
   const fixtures: unknown[] = [
-    typedIntegerFixture,
-    typedExpressionFixture,
-    typedDateFixture,
-    typedBooleanFixture,
-    typedListFixture,
-    ...Object.values(typedSampleValuesFixture),
+    literalIntegerFixture,
+    literalExpressionFixture,
+    literalDateFixture,
+    literalBooleanFixture,
+    literalListFixture,
+    ...Object.values(literalSampleValuesFixture),
   ];
   for (const fixture of fixtures) {
     for (const reading of decodeReadings(fixture).readings) {
       if (reading.kind !== 'read' || reading.dtype === null) continue;
-      const kind = typedRootOf(reading.literal);
+      const kind = literalRootKindOf(reading.literal);
       const held = made.get(kind) ?? { literal: reading.literal, dtypes: new Set<string>() };
       held.dtypes.add(reading.dtype);
       made.set(kind, held);
@@ -110,18 +110,18 @@ function typedReadings(): ReadonlyMap<
 }
 
 /** Returns the kind a numeric, string, Boolean or list literal makes an expression begin with. */
-function typedRootOf(literal: LiteralView): RootKind {
+function literalRootKindOf(literal: LiteralView): RootKind {
   switch (literal.kind) {
     case 'integer':
-      return 'typedInteger';
+      return 'literalInteger';
     case 'float':
-      return 'typedFloat';
+      return 'literalFloat';
     case 'string':
-      return 'typedString';
+      return 'literalString';
     case 'boolean':
-      return 'typedBoolean';
+      return 'literalBoolean';
     case 'list':
-      return 'typedList';
+      return 'literalList';
     default:
       return literal satisfies never;
   }
@@ -148,8 +148,8 @@ function argumentOf(literal: LiteralView): ArgumentView {
  * Returns what an expression begins with that holds what was typed as `kind` parses, which the
  * host's parsings say.
  */
-function typedRoot(kind: RootKind): Root {
-  const found = TYPED.get(kind);
+function literalRoot(kind: RootKind): Root {
+  const found = LITERALS.get(kind);
   if (found === undefined) throw new Error(`the host wrote no reading of ${kind}`);
   const { literal, dtypes } = found;
   const value = argumentOf(literal);
@@ -204,11 +204,11 @@ export const ROOTS: readonly Root[] = [
     // The values of another table: a count of their own, and not the rows of this one.
     leads: valueAfter(null, 'counted'),
   },
-  typedRoot('typedInteger'),
-  typedRoot('typedFloat'),
-  typedRoot('typedString'),
-  typedRoot('typedBoolean'),
-  typedRoot('typedList'),
+  literalRoot('literalInteger'),
+  literalRoot('literalFloat'),
+  literalRoot('literalString'),
+  literalRoot('literalBoolean'),
+  literalRoot('literalList'),
   // What a function gives is the engine's to say, so a function leads to every value position.
   ...FUNCTIONS.map((entry): Root => ({
     kind: 'function',

@@ -10,12 +10,12 @@ import { useEffect, useRef } from 'react';
 import { cx } from './cx';
 
 /** What is typed into a block: a name, a string shown between quotation marks, or a number. */
-export type TypedKind = 'name' | 'string' | 'number';
+export type TokenInputKind = 'name' | 'string' | 'number';
 
-/** What a typed block shows and reports. */
-export interface TypedBlockProps {
+/** What a token input shows and reports. */
+export interface TokenInputProps {
   readonly value: string;
-  readonly kind: TypedKind;
+  readonly kind: TokenInputKind;
   /** What the block is, for assistive technology. */
   readonly label: string;
   /** Whether what the block holds cannot be worked out. */
@@ -23,7 +23,7 @@ export interface TypedBlockProps {
   /** Whether to start typing in the block as soon as it is shown. */
   readonly focusNow?: boolean;
   /** Reports whether typed input may be kept. Input that may not is put back as it was. */
-  readonly accepts?: (typed: string) => boolean;
+  readonly accepts?: (input: string) => boolean;
   readonly onCommit: (value: string) => void;
 }
 
@@ -32,7 +32,7 @@ function widthOf(text: string): string {
 }
 
 /** Shows `value` in a block that can be typed in, and calls `onCommit` when an edit is finished. */
-export function TypedBlock({
+export function TokenInput({
   value,
   kind,
   label,
@@ -40,7 +40,7 @@ export function TypedBlock({
   focusNow = false,
   accepts,
   onCommit,
-}: TypedBlockProps): React.JSX.Element {
+}: TokenInputProps): React.JSX.Element {
   const field = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (!focusNow) return;
@@ -49,7 +49,7 @@ export function TypedBlock({
   }, [focusNow]);
 
   return (
-    <label data-kind={kind} className={cx('dg-type', wrong && 'dg-wrong')}>
+    <label data-kind={kind} className={cx('dg-token-input', wrong && 'dg-wrong')}>
       <input
         // Remounting on a new value discards any unfinished edit.
         key={value}
@@ -62,23 +62,23 @@ export function TypedBlock({
         style={{ width: widthOf(value) }}
         onInput={(event) => {
           // The input stays as wide as what it holds, and says so when that cannot be taken.
-          const typed = event.currentTarget;
-          typed.style.width = widthOf(typed.value);
-          typed.setAttribute(
+          const input = event.currentTarget;
+          input.style.width = widthOf(input.value);
+          input.setAttribute(
             'aria-invalid',
-            String(accepts !== undefined && !accepts(typed.value)),
+            String(accepts !== undefined && !accepts(input.value)),
           );
         }}
         onBlur={(event) => {
-          const typed = event.currentTarget;
-          if (typed.value === value) return;
-          if (accepts !== undefined && !accepts(typed.value)) {
-            typed.value = value;
-            typed.style.width = widthOf(value);
-            typed.setAttribute('aria-invalid', 'false');
+          const input = event.currentTarget;
+          if (input.value === value) return;
+          if (accepts !== undefined && !accepts(input.value)) {
+            input.value = value;
+            input.style.width = widthOf(value);
+            input.setAttribute('aria-invalid', 'false');
             return;
           }
-          onCommit(typed.value);
+          onCommit(input.value);
         }}
         onKeyDown={(event) => {
           if (event.key === 'Escape') event.currentTarget.value = value;

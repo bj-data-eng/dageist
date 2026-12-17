@@ -46,7 +46,7 @@ const WANTED: Wanted = {
   roots: census.roots.map((root) => {
     switch (root.kind) {
       case 'literal':
-        return `typed ${root.literal}`;
+        return `literal ${root.literal}`;
       case 'function':
         return `function ${root.entry}`;
       case 'column':

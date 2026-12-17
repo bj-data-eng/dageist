@@ -46,7 +46,7 @@ import {
   Word,
 } from '@dageist/design';
 
-import { useCandidateFits, useOffers, useOptions, useReadTyped, useWraps } from './ask';
+import { useCandidateFits, useOffers, useOptions, useReadLiteral, useWraps } from './ask';
 import type { FitSlot } from './ask';
 import { useStepAt, useStepEdits } from './editor';
 import { useCatalogue, useNode } from './EngineProvider';
@@ -293,8 +293,8 @@ function ArgumentSlot({
                 },
         };
   const fits = useCandidateFits(slot, list.open, frame, node);
-  const readings = useReadTyped(
-    list.open ? { text: list.typed, typed: { kind: 'expression' }, slot } : null,
+  const readings = useReadLiteral(
+    list.open ? { text: list.typed, target: { kind: 'expression' }, slot } : null,
   );
   /** Puts what was picked where the argument is, or makes the argument if it was not given. */
   const set = (request: ValueRequest): void => {
@@ -694,11 +694,11 @@ export function ExpressionBlocks({
   );
   // What is typed into the list of a literal the expression begins with is parsed as the literal
   // it is retyped as.
-  const rootReadings = useReadTyped(
-    rootList.open && expressionBody.body === 'typed'
+  const rootReadings = useReadLiteral(
+    rootList.open && expressionBody.body === 'literal'
       ? {
           text: rootList.typed,
-          typed: { kind: 'expression' },
+          target: { kind: 'expression' },
           slot: rootKnown ? { start: positions, argument: null } : null,
         }
       : null,
@@ -1029,7 +1029,7 @@ export function ExpressionBlocks({
         methods={methods.length > 0 ? methodsDrawn : null}
       />
     );
-  } else if (expressionBody.body === 'typed') {
+  } else if (expressionBody.body === 'literal') {
     // A literal is drawn as the word it is shown by, with its methods after it.
     body = (
       <>

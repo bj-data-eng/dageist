@@ -212,7 +212,7 @@
 
 /* Something that is missing or cannot be worked out is in the colour of a mistake. */
 .dg-block.dg-wrong,
-.dg-type.dg-wrong {
+.dg-token-input.dg-wrong {
   --tone: var(--color-wrong);
 
   text-decoration: underline dotted;
@@ -244,7 +244,7 @@
 }
 
 /* ------------------------------------------------------------------ */
-/* The word that is typed in                                           */
+/* The token input                                                     */
 /* ------------------------------------------------------------------ */
 
 /*
@@ -253,7 +253,7 @@
  * typed. Typing underlines it, and what cannot be taken turns it the colour
  * of a mistake.
  */
-.dg-type {
+.dg-token-input {
   --tone: var(--color-value);
 
   display: inline-block;
@@ -265,19 +265,19 @@
   cursor: text;
 }
 
-.dg-type:hover {
+.dg-token-input:hover {
   background-color: var(--hover);
 }
 
-.dg-type[data-kind='name'] {
+.dg-token-input[data-kind='name'] {
   --tone: var(--color-ink);
 }
 
-.dg-type:has(input[aria-invalid='true']) {
+.dg-token-input:has(input[aria-invalid='true']) {
   --tone: var(--color-wrong);
 }
 
-.dg-type input {
+.dg-token-input input {
   appearance: none;
   box-sizing: content-box;
   margin: 0;
@@ -292,12 +292,12 @@
   caret-color: var(--color-accent);
 }
 
-.dg-type[data-kind='string']::before,
-.dg-type[data-kind='string']::after {
+.dg-token-input[data-kind='string']::before,
+.dg-token-input[data-kind='string']::after {
   content: '"';
 }
 
-.dg-type:focus-within input {
+.dg-token-input:focus-within input {
   box-shadow: 0 1px 0 var(--tone);
 }
 

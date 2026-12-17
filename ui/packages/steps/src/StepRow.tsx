@@ -35,7 +35,7 @@ import {
   SyntaxUnit,
   Popover,
   Slot,
-  TypedBlock,
+  TokenInput,
   Word,
 } from '@dageist/design';
 
@@ -254,7 +254,7 @@ function NamedExpression({
   const dtype = prepared === null || name === '' ? null : outputDtypeOf(prepared, name);
   return (
     <>
-      <TypedBlock
+      <TokenInput
         value={name}
         kind="name"
         label={`Name of the ${words.named}`}

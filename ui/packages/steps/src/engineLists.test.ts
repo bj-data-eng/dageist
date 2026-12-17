@@ -4,9 +4,9 @@ import type { OfferGroup } from '@dageist/design';
 import { decodeCatalogue, decodeReadings, decodeWraps } from '@dageist/host';
 
 import catalogueFixture from '../../host/fixtures/catalogue.json';
-import typedBooleanFixture from '../../host/fixtures/typed-boolean.json';
-import typedListUnreadFixture from '../../host/fixtures/typed-list-unread.json';
-import typedListFixture from '../../host/fixtures/typed-list.json';
+import literalBooleanFixture from '../../host/fixtures/typed-boolean.json';
+import literalListUnreadFixture from '../../host/fixtures/typed-list-unread.json';
+import literalListFixture from '../../host/fixtures/typed-list.json';
 import wrapsValueFixture from '../../host/fixtures/wraps-value.json';
 import type { Maker, Makers } from './engineLists';
 import { listedGroups, readingRows, wrapFunctions } from './engineLists';
@@ -161,7 +161,7 @@ function rowsOf(typed: string, fixture: unknown, starts = false) {
 
 describe('the rows that offer what was typed as the engine parsed it', () => {
   it('has a row for a Boolean, in the colour of a value, and one for the string, each by its own id', () => {
-    const rows = rowsOf('True', typedBooleanFixture);
+    const rows = rowsOf('True', literalBooleanFixture);
     expect(rows.map((row) => [row.id, row.label, row.look, row.note])).toEqual([
       ['boolean', 'True', 'plain', 'Boolean'],
       ['string', 'True', 'quoted', 'String'],
@@ -169,7 +169,7 @@ describe('the rows that offer what was typed as the engine parsed it', () => {
   });
 
   it('has a row for a list as the engine wrote it, with its dtype, and one for the string, which is refused where a list is looked up', () => {
-    const rows = rowsOf('[1, 2]', typedListFixture);
+    const rows = rowsOf('[1, 2]', literalListFixture);
     expect(rows.map((row) => [row.id, row.label, row.look, row.note])).toEqual([
       ['list', '[1, 2]', 'plain', 'List(Int64)'],
       ['string', '[1, 2]', 'quoted', 'String'],
@@ -184,7 +184,7 @@ describe('the rows that offer what was typed as the engine parsed it', () => {
       '[1, "a"]',
       {
         state: 'ready',
-        answer: prepareReadings(decodeReadings(typedListUnreadFixture), false),
+        answer: prepareReadings(decodeReadings(literalListUnreadFixture), false),
       },
       (literal) => {
         picked.push(literal.shown);

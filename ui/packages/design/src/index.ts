@@ -41,8 +41,8 @@ export { ManySlot, Slot, entriesInView } from './Slot';
 export type { Entry, EntryWrapProps, ManySlotProps, SlotProps } from './Slot';
 export { ToggleButton } from './ToggleButton';
 export type { ToggleButtonProps } from './ToggleButton';
-export { TypedBlock } from './TypedBlock';
-export type { TypedBlockProps, TypedKind } from './TypedBlock';
+export { TokenInput } from './TokenInput';
+export type { TokenInputProps, TokenInputKind } from './TokenInput';
 export { cx } from './cx';
 export { singleFlight } from './singleFlight';
 

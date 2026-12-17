@@ -2,7 +2,7 @@
 //! a JSON number (RFC 8259), the formats Polars lists for reading a date and the units it lists for
 //! a duration, and Polars run on the same string.
 
-use super::local::read_typed;
+use super::local::read_literal;
 
 use polars::prelude::{
     DataFrame, DataType, Duration, IntoLazy, NamedFrom, PlSmallStr, Series, StrptimeOptions,
@@ -11,12 +11,15 @@ use polars::prelude::{
 
 use dageist_catalog::ValueType;
 use dageist_catalog::allowed::Representative;
-use dageist_editor::allowed::{Literal, Read, Typed, Unread};
+use dageist_editor::allowed::{Literal, LiteralTarget, Read, Unread};
 
 /// The readings of `text` typed into `typed`, each by its literal and the name of its dtype, or
 /// by why it is not read.
-fn readings(text: &str, typed: Typed) -> Vec<Result<(Literal, Option<&'static str>), Unread>> {
-    read_typed(text, typed)
+fn readings(
+    text: &str,
+    target: LiteralTarget,
+) -> Vec<Result<(Literal, Option<&'static str>), Unread>> {
+    read_literal(text, target)
         .into_iter()
         .map(|reading| {
             reading.map(|read: Read| {
@@ -31,10 +34,10 @@ fn readings(text: &str, typed: Typed) -> Vec<Result<(Literal, Option<&'static st
 
 #[test]
 fn a_date_parses_as_polars_parses_one_given_no_format_and_is_written_as_the_day() {
-    let date = Typed::Value(ValueType::Date);
+    let date = LiteralTarget::Value(ValueType::Date);
     let day = |value: &str| Ok((Literal::String(value.to_owned()), Some("Date")));
     // Year, month, day with each separator Polars lists, and day, month, year.
-    for typed in [
+    for entered in [
         "2026-03-10",
         "2026/03/10",
         "2026.03.10",
@@ -42,27 +45,27 @@ fn a_date_parses_as_polars_parses_one_given_no_format_and_is_written_as_the_day(
         "10/03/2026",
         "10.03.2026",
     ] {
-        assert_eq!(readings(typed, date), [day("2026-03-10")], "{typed}");
+        assert_eq!(readings(entered, date), [day("2026-03-10")], "{entered}");
     }
 }
 
 #[test]
 fn a_string_that_is_no_date_to_polars_is_refused_with_its_reason() {
-    let date = Typed::Value(ValueType::Date);
+    let date = LiteralTarget::Value(ValueType::Date);
     // A month that does not exist, a day that does not exist, a word, and a `Datetime`, which is
     // not a `Date`.
-    for typed in [
+    for entered in [
         "2026-13-01",
         "2026-02-30",
         "yesterday",
         "2026-03-10 12:30:00",
         "2026",
     ] {
-        let read = readings(typed, date);
+        let read = readings(entered, date);
         let [Err(Unread::NotADate(reason))] = read.as_slice() else {
-            panic!("{typed} is no date");
+            panic!("{entered} is no date");
         };
-        assert!(!reason.is_empty(), "{typed}");
+        assert!(!reason.is_empty(), "{entered}");
     }
 }
 
@@ -71,7 +74,7 @@ fn a_date_is_parsed_as_polars_parses_it_from_a_string_column() {
     // The same strings given to `str.to_date` as a column executed by Polars: it parses exactly
     // those that the typed string is read as.
     let options = || StrptimeOptions::default();
-    for typed in [
+    for entered in [
         "2026-03-10",
         "2026/03/10",
         "10-03-2026",
@@ -83,49 +86,52 @@ fn a_date_is_parsed_as_polars_parses_it_from_a_string_column() {
         "10 March 2026",
         " 2026-03-10",
     ] {
-        let frame = DataFrame::new(1, vec![Series::new(PlSmallStr::from("t"), [typed]).into()])
-            .expect("a frame");
+        let frame = DataFrame::new(
+            1,
+            vec![Series::new(PlSmallStr::from("t"), [entered]).into()],
+        )
+        .expect("a frame");
         let run = frame
             .lazy()
             .select([col("t").str().to_date(options())])
             .collect();
-        let read = read_typed(typed, Typed::Value(ValueType::Date));
-        assert_eq!(read[0].is_ok(), run.is_ok(), "{typed}: {run:?}");
+        let read = read_literal(entered, LiteralTarget::Value(ValueType::Date));
+        assert_eq!(read[0].is_ok(), run.is_ok(), "{entered}: {run:?}");
     }
 }
 
 #[test]
 fn a_duration_parses_as_polars_parses_a_duration_string() {
-    let duration = Typed::Duration;
+    let duration = LiteralTarget::Duration;
     let kept = |value: &str| Ok((Literal::String(value.to_owned()), None));
     // Whole amounts of units one after another, each of the units Polars lists, a sign in front.
-    for typed in [
+    for entered in [
         "1d", "2d12h", "1mo", "-1y", "1w", "3q", "15m", "30s", "500ms", "7us", "9ns", "1i",
         "1y2mo3d",
     ] {
-        assert_eq!(readings(typed, duration), [kept(typed)], "{typed}");
+        assert_eq!(readings(entered, duration), [kept(entered)], "{entered}");
     }
     // No unit, a unit that is not one, a fraction, a space, a second sign, and no amount.
-    for typed in [
+    for entered in [
         "1", "1x", "1.5d", "1d 2h", "1d-2h", "--1d", "d", "abc", "1D",
     ] {
-        let read = readings(typed, duration);
+        let read = readings(entered, duration);
         let [Err(Unread::NotADuration(reason))] = read.as_slice() else {
-            panic!("{typed} is no duration");
+            panic!("{entered} is no duration");
         };
-        assert!(!reason.is_empty(), "{typed}");
+        assert!(!reason.is_empty(), "{entered}");
     }
 }
 
 #[test]
 fn an_amount_too_large_for_polars_to_hold_is_no_duration_and_does_not_stop_the_engine() {
-    for typed in ["99999999999999999999d", "9999999999999999h"] {
+    for entered in ["99999999999999999999d", "9999999999999999h"] {
         assert!(
             matches!(
-                readings(typed, Typed::Duration).as_slice(),
+                readings(entered, LiteralTarget::Duration).as_slice(),
                 [Err(Unread::NotADuration(_))]
             ),
-            "{typed}"
+            "{entered}"
         );
     }
 }
@@ -134,7 +140,7 @@ fn an_amount_too_large_for_polars_to_hold_is_no_duration_and_does_not_stop_the_e
 fn a_duration_is_parsed_as_polars_parses_the_string_given_to_offset_by() {
     // The strings a person types as a duration, given to `dt.offset_by` as a literal and executed
     // on a timestamp: Polars accepts those that are read as durations and refuses the rest.
-    for typed in [
+    for entered in [
         "1d", "2d12h", "1mo", "-1y", "1w", "15m", "1", "1x", "1.5d", "1d 2h", "abc",
     ] {
         let frame = DataFrame::new(1, vec![Series::new(PlSmallStr::from("t"), [0_i64]).into()])
@@ -142,10 +148,10 @@ fn a_duration_is_parsed_as_polars_parses_the_string_given_to_offset_by() {
         let datetime = col("t").cast(DataType::Datetime(TimeUnit::Microseconds, None));
         let run = frame
             .lazy()
-            .select([datetime.dt().offset_by(lit(typed))])
+            .select([datetime.dt().offset_by(lit(entered))])
             .collect();
-        let read = read_typed(typed, Typed::Duration);
-        assert_eq!(read[0].is_ok(), run.is_ok(), "{typed}: {run:?}");
+        let read = read_literal(entered, LiteralTarget::Duration);
+        assert_eq!(read[0].is_ok(), run.is_ok(), "{entered}: {run:?}");
     }
 }
 
@@ -163,7 +169,7 @@ fn an_amount_that_does_not_fit_in_nanoseconds_is_no_duration_whatever_the_build(
     let day_at_most = 25 * hour + 1;
     let week_at_most = 6 * day + day_at_most;
     assert!(day_at_most > day && week_at_most > week);
-    let read = |text: &str| readings(text, Typed::Duration);
+    let read = |text: &str| readings(text, LiteralTarget::Duration);
     let kept = |text: &str| Ok((Literal::String(text.to_owned()), None));
     for (unit, per) in [
         ("ns", ns),
@@ -258,7 +264,7 @@ fn a_duration_that_is_parsed_converts_to_nanoseconds_in_both_counts_without_over
         "1w1d1h1m1s1ms1us1ns".to_owned(),
     ] {
         assert!(
-            matches!(readings(&text, Typed::Duration).as_slice(), [Ok(_)]),
+            matches!(readings(&text, LiteralTarget::Duration).as_slice(), [Ok(_)]),
             "{text}"
         );
         let parsed = Duration::try_parse(&text).expect("Polars parses it");

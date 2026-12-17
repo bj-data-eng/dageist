@@ -6,7 +6,7 @@ import memoryFixture from '../fixtures/memory.json';
 import nodeFixture from '../fixtures/node-inputs.json';
 import offersFixture from '../fixtures/offers-value.json';
 import optionsFixture from '../fixtures/options.json';
-import typedFixture from '../fixtures/typed-expression.json';
+import literalFixture from '../fixtures/typed-expression.json';
 import documentFixture from '../fixtures/node-document.json';
 import editedFixture from '../fixtures/edit-edited.json';
 import stepEntriesFixture from '../fixtures/step-entries.json';
@@ -197,11 +197,11 @@ describe('the host that calls the bridge', () => {
     expect(sent[0]).toMatchObject({ path: '/bridge/step_entries', body: request });
   });
 
-  it('sends a typed string with what it is typed into and the slot it stands in', async () => {
-    bridgeAnswers(() => jsonResponse(typedFixture));
+  it('sends an entered string with the literal target it is entered for and the slot it stands in', async () => {
+    bridgeAnswers(() => jsonResponse(literalFixture));
     const request = {
       text: '1.5',
-      typed: { kind: 'expression' },
+      target: { kind: 'expression' },
       start: null,
       argument: {
         entry: 'Expr.dt.offset_by',
@@ -213,10 +213,10 @@ describe('the host that calls the bridge', () => {
       },
     } as const;
 
-    const read = await bridgeHost().readTyped(request);
+    const read = await bridgeHost().readLiteral(request);
 
     expect(read.readings).toHaveLength(2);
-    expect(sent[0]).toMatchObject({ path: '/bridge/read_typed', body: request });
+    expect(sent[0]).toMatchObject({ path: '/bridge/read_literal', body: request });
   });
 
   it('sends the position of the offers as the named positions and what the expression has', async () => {

@@ -219,14 +219,14 @@ export function fieldNameOf(call: CallView): string | null {
 }
 
 /** A numeric, string, Boolean or list literal, as the words the editor shows it by. */
-export type Typed = Extract<Shape, { readonly kind: 'literal' }>;
+export type LiteralShape = Extract<Shape, { readonly kind: 'literal' }>;
 
 /**
  * Returns the numeric, string, Boolean or list literal a call of `polars.lit` holds alone, as it is
  * shown, or `null` where the call is another, holds no value the editor shows a word for, such as
  * a Boolean that is unset, or holds a list of more than integers, floats, strings and Booleans.
  */
-export function typedOf(call: CallView): Typed | null {
+export function literalShapeOf(call: CallView): LiteralShape | null {
   if (call.entry !== LITERAL_ID || call.arguments.length !== 1) return null;
   const value = call.arguments[0]?.value;
   const shown = shownOf(value);
@@ -248,7 +248,7 @@ export function typedOf(call: CallView): Typed | null {
  * the list itself, as the indices of a gather do, in the words it is shown by, or `null` where the
  * argument is no list the editor shows a word for.
  */
-export function listedOf(argument: ArgumentView | undefined): Typed | null {
+export function listedOf(argument: ArgumentView | undefined): LiteralShape | null {
   if (argument?.kind !== 'list') return null;
   const shown = shownOf(argument);
   return shown === null ? null : { kind: 'literal', ...shown };
@@ -266,7 +266,7 @@ export function shapeOf(expression: ExpressionView): Shape {
     case 'call': {
       const name = fieldNameOf(root.call);
       if (name !== null) return { kind: 'column', name };
-      return typedOf(root.call) ?? { kind: 'expression' };
+      return literalShapeOf(root.call) ?? { kind: 'expression' };
     }
     default:
       return root satisfies never;

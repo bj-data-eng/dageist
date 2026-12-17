@@ -7,7 +7,7 @@
  * lacks, is refused here.
  */
 
-import type { TypedKind } from '../src/contract';
+import type { LiteralTargetKind } from '../src/contract';
 import type { Decode } from '../src/decode';
 import {
   ROOT,
@@ -46,7 +46,7 @@ export type CensusRoot =
   | { readonly kind: 'function'; readonly entry: string };
 
 /** A numeric, string or Boolean literal a document holds. */
-export interface CensusTypedValue {
+export interface CensusLiteralValue {
   readonly literal: string;
   /** The class of dtype Polars gives it. */
   readonly dtype: string | null;
@@ -56,7 +56,7 @@ export interface CensusTypedValue {
 
 /** How a slot parses a string typed into it: as a literal of a kind, or not at all. */
 export interface CensusReading {
-  readonly slot: TypedKind;
+  readonly slot: LiteralTargetKind;
   readonly literal: string | null;
   readonly dtype: string | null;
 }
@@ -86,8 +86,8 @@ export interface CensusState {
 /** Every variant the step editor has to handle. */
 export interface Census {
   readonly roots: readonly CensusRoot[];
-  readonly typedValues: readonly CensusTypedValue[];
-  readonly typedReadings: readonly CensusReading[];
+  readonly literalValues: readonly CensusLiteralValue[];
+  readonly literalReadings: readonly CensusReading[];
   readonly parameterKinds: readonly string[];
   readonly valueTypes: readonly string[];
   readonly parameterShapes: readonly string[];
@@ -186,7 +186,7 @@ const readRoot: Decode<CensusRoot> = readTagged<CensusRoot>('kind', {
   },
 });
 
-const readTypedValue: Decode<CensusTypedValue> = readRecord(
+const readLiteralValue: Decode<CensusLiteralValue> = readRecord(
   ['literal', 'dtype', 'readable'],
   (fields, path) => ({
     literal: readField(fields, path, 'literal', readString),
@@ -195,7 +195,7 @@ const readTypedValue: Decode<CensusTypedValue> = readRecord(
   }),
 );
 
-const readSlot: Decode<TypedKind> = readTagged<TypedKind>('kind', {
+const readSlot: Decode<LiteralTargetKind> = readTagged<LiteralTargetKind>('kind', {
   expression: { fields: [], read: () => ({ kind: 'expression' }) },
   value: {
     fields: ['type'],
@@ -252,8 +252,8 @@ const readState: Decode<CensusState> = readRecord(
 const readCensus: Decode<Census> = readRecord(
   [
     'roots',
-    'typedValues',
-    'typedReadings',
+    'literalValues',
+    'literalReadings',
     'parameterKinds',
     'valueTypes',
     'parameterShapes',
@@ -286,8 +286,8 @@ const readCensus: Decode<Census> = readRecord(
   ],
   (fields, path) => ({
     roots: readField(fields, path, 'roots', readList(readRoot)),
-    typedValues: readField(fields, path, 'typedValues', readList(readTypedValue)),
-    typedReadings: readField(fields, path, 'typedReadings', readList(readReading)),
+    literalValues: readField(fields, path, 'literalValues', readList(readLiteralValue)),
+    literalReadings: readField(fields, path, 'literalReadings', readList(readReading)),
     parameterKinds: readField(fields, path, 'parameterKinds', readWords),
     valueTypes: readField(fields, path, 'valueTypes', readWords),
     parameterShapes: readField(fields, path, 'parameterShapes', readWords),

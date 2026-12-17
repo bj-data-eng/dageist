@@ -18,8 +18,8 @@ import type {
   OffersView,
   InsertionPointRequest,
   StepEntriesRequest,
-  TypedKind,
-  TypedRequest,
+  LiteralTargetKind,
+  LiteralTargetRequest,
   WrapsView,
 } from '@dageist/host';
 import { HostError, engineStateOf } from '@dageist/host';
@@ -242,11 +242,11 @@ export function useCandidateFits(
 /**
  * What the input typed into a list is asked about: what it is typed into, and where it would stand.
  */
-export interface TypedAsk {
+export interface LiteralAsk {
   /** What is typed into the list's search box. */
   readonly text: string;
   /** What the list takes: an expression, or a literal of a kind. */
-  readonly typed: TypedKind;
+  readonly target: LiteralTargetKind;
   /** Where the readings would be given, or `null` where only the typed input is parsed. */
   readonly slot: FitSlot | null;
 }
@@ -257,17 +257,17 @@ export interface TypedAsk {
  * input is and their dtypes, or why it is not what is wanted; nothing here
  * works that out.
  */
-export function useReadTyped(ask: TypedAsk | null): Asked<readonly PreparedReading[]> {
-  const request: TypedRequest | null =
+export function useReadLiteral(ask: LiteralAsk | null): Asked<readonly PreparedReading[]> {
+  const request: LiteralTargetRequest | null =
     ask === null || ask.text === ''
       ? null
       : {
           text: ask.text,
-          typed: ask.typed,
+          target: ask.target,
           start: ask.slot?.start ?? null,
           argument: ask.slot?.argument ?? null,
         };
-  return useAsk<TypedRequest, readonly PreparedReading[]>(request, async (host, asked) =>
-    prepareReadings(await host.readTyped(asked), asked.start !== null),
+  return useAsk<LiteralTargetRequest, readonly PreparedReading[]>(request, async (host, asked) =>
+    prepareReadings(await host.readLiteral(asked), asked.start !== null),
   );
 }
