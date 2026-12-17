@@ -346,9 +346,9 @@ fails and names the file that differs. Nineteen files in
 `ui/packages/host/fixtures/` are written by it: `offers-root.json`,
 `offers-value.json` and `offers-condition.json` from `offers_at`,
 `fits-root.json` and `fits-argument.json` from `candidate_fits`,
-`typed-expression.json`, `typed-root-and-argument.json`, `typed-integer.json`,
-`typed-date.json`, `typed-unread.json`, `typed-boolean.json`, `typed-list.json`,
-`typed-list-unread.json` and `typed-sample-values.json` from `read_typed`,
+`literal-expression.json`, `literal-root-and-argument.json`, `literal-integer.json`,
+`literal-date.json`, `literal-unread.json`, `literal-boolean.json`, `literal-list.json`,
+`literal-list-unread.json` and `literal-sample-values.json` from `read_literal`,
 `options.json` from `option_offers`, `step-entries.json` from
 `step_entries`, `wraps-value.json` and `wraps-root.json` from `wraps_at`, the
 functions that can take the expression so far in a parameter, where it has a value and where
@@ -1198,9 +1198,9 @@ that they do not run the document. Some never build one: they ask the engine of 
 of a time zone, a join's keys taken apart, a shift's fill or a window's value. The grids of the ranges and the
 column slices do build documents that select, and still compare the walk with Polars' acceptance of a slice or a count
 without running their rows, so that the worker would be given a document that makes a range no one has counted. The 22
-are `column-direct-cuts`, `datetime-edges`, `durations-typed-in`, `join-keys-plan`, `range-column-expression-cuts`,
-`range-counts-typed-in`, `range-direct-cuts`, `range-foldable-chain-cuts`, `range-intrinsic-refusals`,
-`range-literal-expression-cuts`, `range-ordinary-chain-cuts`, `range-parameter-contexts`, `range-typed-counts`,
+are `column-direct-cuts`, `datetime-edges`, `durations-strings`, `join-keys-plan`, `range-column-expression-cuts`,
+`range-counts-literals`, `range-direct-cuts`, `range-foldable-chain-cuts`, `range-intrinsic-refusals`,
+`range-literal-expression-cuts`, `range-ordinary-chain-cuts`, `range-parameter-contexts`, `range-literal-counts`,
 `taken-scalar-parameters`, `taken-shift-fill`, `taken-window`, `timezone-names-bypass`,
 `timezone-names-validated`, `timezone-offsets-bypass`, `timezone-offsets-decorated-bypass`,
 `timezone-offsets-decorated-validated` and `timezone-offsets-validated`. For the other three, `group-window`,

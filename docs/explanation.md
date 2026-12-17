@@ -1719,11 +1719,11 @@ holds that to the released Python, element by element:
   each as Python makes it.
 - Python casts a string given to `Duration` to null, silently, where the engine refuses it by the same rule: it is
   stricter by design. No cell of a grid names the difference, since the walk and the engine both refuse; a test in
-  `typed_lists.rs` holds those cells as cells both refuse. The words of that refusal are the engine's own, as are those
+  `list_literals.rs` holds those cells as cells both refuse. The words of that refusal are the engine's own, as are those
   for a float or a mix of strings and numbers given to `Date`, `Datetime`, `Time` or `Duration`, where Python's
   differ. A document holds no `Array` dtype, so none is given to a list; the grids leave it out of the axis and say so.
 
-The three rules are held by the grids of `typed_lists.rs` over every sequence of element dtypes, every value at the
+The three rules are held by the grids of `list_literals.rs` over every sequence of element dtypes, every value at the
 edges of the classes, the strings a `Datetime` is parsed from, every context and every parameter that takes an
 expression, and the editor's own tests hold the walk's answers to the document. What a list is made of is the walk's to
 tell, for the rules ask the dtypes of the elements and never their values, and so never need the rows.
@@ -2866,7 +2866,7 @@ answer:
   expression's `start`, as a method's `argument` or both. A `start` is offered a
   connected input where the engine allows a literal of its dtype, which is what
   a run makes of an input.
-- `read_typed` says how a string entered into a slot reads, which is the
+- `read_literal` says how a string entered into a slot reads, which is the
   engine's to say and not the view's; see [How an entered string is
   read](#how-an-entered-string-is-read).
 - `option_offers` says what the Boolean and choice parameters of an entry may be
@@ -3084,7 +3084,7 @@ The view sends the string it was given with what it is entered into, which is
 the parameter kind as the catalogue writes it (an expression, a literal of a
 type, a duration, a pattern or a path) and, for an expression, the slot it
 stands in. It holds no pattern of a number, a date or a duration and no word for
-a dtype. The engine's `read_typed` answers with each way the slot reads the
+a dtype. The engine's `read_literal` answers with each way the slot reads the
 string, in the order the slot offers them: the literal the document would hold,
 the dtype Polars gives it and, where a slot was named, what the tables say of it
 there; or, for a string the slot does not take, why not. An empty string has no
@@ -3149,7 +3149,7 @@ and not about whether the call's result may end the expression the call stands
 in.
 
 The reading of a string is made by plain functions in the engine's
-[allowed/typed.rs](../crates/dageist-editor/src/allowed/typed.rs), served by the
+[allowed/literal_reading.rs](../crates/dageist-editor/src/allowed/literal_reading.rs), served by the
 Tauri command and by the bridge through one function in the host's
 [offers.rs](../crates/dageist-tauri/src/offers.rs). The view asks it with the
 scheduler of the other lists and prepares the answer in
@@ -4783,7 +4783,7 @@ what it holds:
 | `the-fields-of-a-struct` | A field read, a drop or a rename follows a struct whose fields the expression lost, as a condition of structs or the values of a pivot's group are, so whether the names are fields cannot be said. |
 | `an-unnest-as-a-key` | It writes a column for each field, and how many keys the other table expands to is not known. An unnest anywhere in a join's key, inside the value of a condition too, leaves the key not told. |
 | `an-unnest-of-no-field` | It expands to no expression. A function that flattens its inputs leaves it out and is judged by the rest, and gives no expression where every input gives none; a call that joins more than one predicate or constraint leaves it out; any other call given one gives no expression and is not judged. |
-| `an-open-number-in-a-key` | A numeric literal without an explicit dtype whose dynamic dtype, such as `dyn float`, a join's key keeps, which Polars does not match with the dtype the other table's key resolves to: the literal after a call that gives back the dtype it follows, `repeat` of one, the values of a condition that are all literals without an explicit dtype, and a struct made of one, or the counts of one, which hold it as the field of their values, or a field read from either. |
+| `a-literal-without-dtype-in-a-key` | A numeric literal without an explicit dtype whose dynamic dtype, such as `dyn float`, a join's key keeps, which Polars does not match with the dtype the other table's key resolves to: the literal after a call that gives back the dtype it follows, `repeat` of one, the values of a condition that are all literals without an explicit dtype, and a struct made of one, or the counts of one, which hold it as the field of their values, or a field read from either. |
 | `several-columns-of-a-field-read` | A field read by several names gives several columns, which are no value of one dtype outside a select or a sort. |
 | `an-unnest-among-predicates` | An unnest that is one of several predicates of a filter expands to a predicate for each field, or to none, which Polars takes as they come. |
 | `arithmetic-on-a-struct` | It is done field by field, by the dtype of each field and of what meets it, and Polars does it irregularly: a sum with a string, a `Duration` times a number and a struct against a struct are the rest after the rule below. |
@@ -4980,7 +4980,7 @@ The grids are in `crates/dageist-polars/fuzz/tests/grids/`:
   column of every class and dtype, imploded once and twice, a literal and a null of every class, a literal followed by
   each call that keeps it, a connected list), with `nulls_equal` both ways, as a value and as a join's key, and
   `implode` of every column with the dtype it gives in each context.
-- `typed_lists.rs` holds `polars.lit` of a list literal: every sequence of dtypes of element, of zero to three and the
+- `list_literals.rs` holds `polars.lit` of a list literal: every sequence of dtypes of element, of zero to three and the
   first of the longer ones, with every dtype of an element a document writes as a list and as one value; one element
   at the edges of every class; the strings a `Date`, a `Datetime` or a `Time` is parsed from; every context an expression
   stands in; every parameter that takes an expression, in a select and in a window; and a `shift` filled with a list.
@@ -5053,13 +5053,13 @@ The grids are in `crates/dageist-polars/fuzz/tests/grids/`:
   none, beside a select of the same as the control: the key of a window in every form, every expression parameter of
   every method with a receiver of the class the method first accepts and an argument that are each a column, an
   aggregate, a literal or a null, and a condition whose predicate the tables refuse.
-- `open.rs` holds a numeric literal without an explicit dtype, below.
+- `literals_without_dtype.rs` holds a numeric literal without an explicit dtype, below.
 
 What the grids leave is named in each test with its reason, as the walk refusing by design what the data decide, a
 limit of the tables measured as columns where a cell gives a literal, a check of a debug build, or a difference to
 settle, which says so.
 
-`grids/open.rs` holds the grids of a numeric literal without an explicit dtype, which Polars keeps in the dynamic dtype
+`grids/literals_without_dtype.rs` holds the grids of a numeric literal without an explicit dtype, which Polars keeps in the dynamic dtype
 `dyn int` or `dyn float`. They cross such a literal, at the edges of the dtypes it falls back to and
 past them, with how it stands (alone, repeated, the values of a condition, one of them without an explicit dtype, a struct's field,
 a struct of its absolute value or of a repeat, the structs or the counts of it as the values of a condition) and the
@@ -5069,7 +5069,7 @@ gives it back, it gives it back for some, or it changes it. They are crossed as 
 of the first two kinds, the first of each family of them with every call that changes the class, and every expression of
 three of the first of each family, beside a few given an operand or a value, which are named cases. One grid puts the expressions as a join's key, without an explicit dtype on either side against a key of the literal with
 an explicit dtype, without one on both sides and with one on both: where Polars refuses the key the walk must say that it cannot tell it, in the words of
-`an-open-number-in-a-key`, and where Polars takes the key with an explicit dtype on both sides it must tell it; the other puts them in a
+`a-literal-without-dtype-in-a-key`, and where Polars takes the key with an explicit dtype on both sides it must tell it; the other puts them in a
 select, a filter and a sort key, without and with an explicit dtype, where no expression is refused for the literal and the dtypes at each location are
 Polars'. A key that the walk cannot tell for another reason is not counted as agreeing, and is named where Polars
 refuses it. What the grid of the keys leaves is named in the test: a key that holds a call that is no elementwise one by the
@@ -5087,7 +5087,7 @@ follows it, aggregates included, and
 through the same calls of a `repeat` and of the values of a condition; it resolves it through a call that gives a float
 for an integer, as a square root and the mean do. The walk follows that by what the expression begins with and by what
 the tables say the call after it gives. Calls that only integers take are crossed with integers alone, in a grid of
-their own. `open.rs` also crosses a column of every integer class with the comparisons that compare missing values, in
+their own. `literals_without_dtype.rs` also crosses a column of every integer class with the comparisons that compare missing values, in
 both orders, with the numbers at the edges, as a join's key and in a select, and holds the dtype at the first call and
 after the call to Polars'.
 
@@ -5290,7 +5290,7 @@ A runtime `Dtype` carries integer and float widths, `Boolean`, `String`, `Null`,
 
 `DocumentDtype` validates the subset a document can write. It preserves the existing names, their offered order, canonical temporal spellings and the 32-level list limit. Runtime schemas and transport decoding have their own bounds. The dtype printed in a block, the catalogue's short dtype name and the dtype spelling in a document retain their existing forms. [Document dtype grammar](../crates/dageist-engine-contract/src/dtype.rs), [block metadata](../crates/dageist-polars/src/block.rs)
 
-An authored `LiteralValue` holds a finite number, a string, a Boolean or a null without an explicit dtype. The text editor keeps its existing candidate order and authored number formatting. A resolved `Scalar` couples a dtype with its checked payload, including the dtype of a null. It preserves signed and unsigned widths through 128 bits and the exact bits of half, single and double precision floats, including negative zero and observed nonfinite values. Dates use days, times use nanoseconds, and datetimes and durations specify their tick units. Supported literal lists use checked recursive values. Other table values stay with the adapter, which supplies previews and opaque Arrow blocks. Constructors and decoders enforce the same dtype and payload invariants. On the wire, fixed-width values use checked conversions and scalar integers and float bits use lossless decimal or hexadecimal strings. Scalar equality has explicit bit semantics for floats. [Literal casting](../crates/dageist-polars/src/catalog/builders.rs), [typed text](../crates/dageist-editor/src/allowed/typed.rs)
+An authored `LiteralValue` holds a finite number, a string, a Boolean or a null without an explicit dtype. The text editor keeps its existing candidate order and authored number formatting. A resolved `Scalar` couples a dtype with its checked payload, including the dtype of a null. It preserves signed and unsigned widths through 128 bits and the exact bits of half, single and double precision floats, including negative zero and observed nonfinite values. Dates use days, times use nanoseconds, and datetimes and durations specify their tick units. Supported literal lists use checked recursive values. Other table values stay with the adapter, which supplies previews and opaque Arrow blocks. Constructors and decoders enforce the same dtype and payload invariants. On the wire, fixed-width values use checked conversions and scalar integers and float bits use lossless decimal or hexadecimal strings. Scalar equality has explicit bit semantics for floats. [Literal casting](../crates/dageist-polars/src/catalog/builders.rs), [typed text](../crates/dageist-editor/src/allowed/literal_reading.rs)
 
 ### Timezone validation
 
@@ -5305,7 +5305,7 @@ The answers to these questions depend on their inputs and the pinned backend. Th
 | Operation | Inputs after the request context | Success and domain rejection |
 | --- | --- | --- |
 | `literal_dtype` | `&LiteralValue` | `Option<Dtype>`, `LiteralError` |
-| `typed_literal` | `&LiteralValue`, `&DocumentDtype` | `Scalar`, `LiteralError` |
+| `cast_literal` | `&LiteralValue`, `&DocumentDtype` | `Scalar`, `LiteralError` |
 | `read_date` | `&str` | Canonical date string, `DateReadError` |
 | `check_pattern` | `&str` | `()`, `PatternError` |
 | `check_json_path` | `&str` | `()`, `PatternError` |
@@ -5315,7 +5315,7 @@ The answers to these questions depend on their inputs and the pinned backend. Th
 
 The backend methods return `Result<T, QueryError<E>>`. `QueryError::Rejected(E)` preserves the semantic reason and existing wording, including Polars' message where that is its only diagnostic. `QueryError::Engine(EngineError)` covers transport, deadline, cancellation and epoch failures. The caller propagates those failures separately from an unknown dtype or count and from a refused edit. The client caches bounded pure answers by exact typed question and verified engine build, including ordinary query rejections. [Current walk](../crates/dageist-editor/src/document/walk.rs), [pure answer cache](../crates/dageist-engine-client/src/pure_answers.rs)
 
-The literal dtype comes from asking for the schema of the literal without an explicit dtype alone. That answer and whether the literal keeps a dynamic dtype are separate facts. Literals with an explicit dtype use the existing strict cast of a one-row series, including nulls with an explicit dtype and large numbers written as strings. The date reader uses the existing format-less Polars date parser and returns the canonical string. Number syntax and candidate ordering stay local. Pattern checking uses the existing builder probe. JSON path checking runs `json_path_match` on a `String` column of one row, because Polars compiles the path with its own parser at execution, with or without rows, and so refuses a path it cannot read in its own words, which the question answers as a pattern error does. Group names come from the String fields of the output schema in order, including numeric names for unnamed groups. A pattern given `literal=True` bypasses the check in the same calls as today. [Literal dtype](../crates/dageist-polars/src/questions/literal.rs), [typed text](../crates/dageist-editor/src/allowed/typed.rs), [patterns and groups](../crates/dageist-polars/src/questions/pattern.rs)
+The literal dtype comes from asking for the schema of the literal without an explicit dtype alone. That answer and whether the literal keeps a dynamic dtype are separate facts. Literals with an explicit dtype use the existing strict cast of a one-row series, including nulls with an explicit dtype and large numbers written as strings. The date reader uses the existing format-less Polars date parser and returns the canonical string. Number syntax and candidate ordering stay local. Pattern checking uses the existing builder probe. JSON path checking runs `json_path_match` on a `String` column of one row, because Polars compiles the path with its own parser at execution, with or without rows, and so refuses a path it cannot read in its own words, which the question answers as a pattern error does. Group names come from the String fields of the output schema in order, including numeric names for unnamed groups. A pattern given `literal=True` bypasses the check in the same calls as today. [Literal dtype](../crates/dageist-polars/src/questions/literal.rs), [typed text](../crates/dageist-editor/src/allowed/literal_reading.rs), [patterns and groups](../crates/dageist-polars/src/questions/pattern.rs)
 
 A duration is checked as `Offset`, `Cut` or `Round` against a `Date` or a `Datetime` with its specified time unit and time zone. The probe keeps the overflow check and defaults to a nanosecond `Datetime` when the receiver is unknown. It retains named time zones, including UTC where the measured rules already choose it. The range request covers Integer, LinearSpace, Repeat, Date, Datetime and Time. Bounds distinguish omitted, dynamic and constant. The temporal constants are the currently recognized literals and date, datetime and time constructors, with their time units, optional time zones and closure or ambiguity choices where applicable. Counting preserves the one-bound integer rule, step and dtype-width checks, and the 32-bit row limit. It keeps the default intervals of one day for dates and datetimes and one hour for times, along with the existing default clock bounds, full-day and unit checks, and the one-million-value temporal probe cap. `RangeCount::Unknown` covers dynamic inputs and bounds beyond the probe cap. The Polars probe keeps calendar and daylight-saving semantics. [Duration checking](../crates/dageist-polars/src/questions/duration.rs), [range counting](../crates/dageist-polars/src/questions/range.rs)
 
@@ -6049,7 +6049,7 @@ Paths in this table start at `crates/dageist-polars/src/`. The test module decla
 | `allowed/tests/nested.rs` | `dageist-catalog` for class, width, time zone, refusal and measured sibling rules. `dageist-polars-fuzz` for `a_cast_is_allowed_as_polars_allows_it_and_gives_the_dtype_it_is_given_after_any_list_or_array`. |
 | `allowed/tests/candidates.rs` | Move the fit, ordered candidates and editor argument traversal tests to `dageist-editor`. Check shared eligibility by rule and stable entry ID in the catalogue. Keep the cases paired with native `polars_dtype` and `polars_dtype_after` in `dageist-polars-fuzz`. |
 | `allowed/tests/{offers,nulls,structs,text}.rs` | Move calls to editor `offers` or `fit`, including their null, struct and string controls, to `dageist-editor`. Keep shared eligibility assertions in the catalogue and paired Polars oracles in `dageist-polars-fuzz`. |
-| `allowed/tests/typed.rs` | `dageist-editor` for candidate order, local number and string reading, path/pattern handling and displayed unread reasons. The adapter keeps the date and duration probes, including overflow bounds. The two tests comparing date reading with raw string execution and duration reading with `offset_by` stay in the harness. |
+| `allowed/tests/literal_reading.rs` | `dageist-editor` for candidate order, local number and string reading, path/pattern handling and displayed unread reasons. The adapter keeps the date and duration probes, including overflow bounds. The two tests comparing date reading with raw string execution and duration reading with `offset_by` stay in the harness. |
 | `document/tests/aggregates.rs`, `document/tests/conditions.rs` | `dageist-editor` for the two comparisons of walk cardinality with measured tables. `dageist-polars-fuzz` for the condition-state transition census `the_table_of_methods_matches_what_the_catalogue_builds`, which exercises both the editor's table and actual builders. |
 | Inline `frame.rs` and `startup.rs` tests | `dageist-polars`, together with the file-format and initialization behavior they exercise. |
 
@@ -6068,11 +6068,11 @@ Paths in the first table start at `crates/dageist-editor/tests/document/`. `main
 | `lists.rs` | `dageist-catalog` for the 40-entry census. `dageist-editor` for walked classes and array widths. The harness keeps all direct Polars comparisons and no-panic sweeps, including the cases of two nested receiver or argument levels, the exact refusal location and wording in `a_refused_method_of_lists_is_reported_at_its_location_with_the_words_of_the_walk`, and the checks that execution never reaches a refused call. |
 | `counts.rs`, `documents.rs`, `preview.rs` | `dageist-polars-fuzz`. Keep document runs, previews, counted rows, results, failures and skipped steps through the engine interface. Their expected values read the timing corpus in `dageist-test-support`, whose hand-computed dates, checked-in Parquet data and step document are shared with the adapter's, the editor's and the host's tests. |
 | `dates.rs`, `frames.rs`, `membership.rs`, `temporals.rs`, `order.rs`, `patterns.rs`, `pivot_groups.rs`, `statistics.rs`, `strings.rs` | `dageist-polars-fuzz` for report and row tests of the document with the real adapter. Keep the standalone walk checks from `dates.rs` for time zone compatibility, from `frames.rs` for the refused `drop_nans` column, from `order.rs` for shape and count location, and from `statistics.rs` for aggregate/running shapes in `dageist-editor`. Keep membership warning controls, actual string and pivot rows, and standalone native value controls in the harness. |
-| `not_run.rs`, `ranges.rs`, `refusals.rs`, `structs.rs`, `untyped.rs` | `dageist-polars-fuzz`. Keep paired walk, plan, row and refusal assertions together, including the raw Polars calls in the tests that have them. Preserve the empty/populated struct report fixtures, refusal positions and named rules, and the existing distinction between a known refusal, an unknown result and a skipped execution. The editor's own Polars-free `tests/document/ranges.rs` holds what the walk asks of the engine for a range or a repeat, with a fake that records each request. |
+| `not_run.rs`, `ranges.rs`, `refusals.rs`, `structs.rs`, `literals_without_dtype.rs` | `dageist-polars-fuzz`. Keep paired walk, plan, row and refusal assertions together, including the raw Polars calls in the tests that have them. Preserve the empty/populated struct report fixtures, refusal positions and named rules, and the existing distinction between a known refusal, an unknown result and a skipped execution. The editor's own Polars-free `tests/document/ranges.rs` holds what the walk asks of the engine for a range or a repeat, with a fake that records each request. |
 
 The adapter owns `crates/dageist-polars/tests/{allocator,frames,sample_generation,sample_window,startup,stored_table}.rs` and the helpers they share with other packages' tests in `dageist-test-support`, along with `examples/measure.rs`. The block text and startup entry tests, which share native fixtures with the editor's previews and documents, are in the harness's `tests/adapter_clients/`. The allocator check covers every executable linked against Polars, including the host/core tests that choose the in-process adapter. [Current adapter tests](../crates/dageist-polars/tests/), [table timing example](../crates/dageist-polars/examples/measure.rs)
 
-The entire engine fuzz package moves to `crates/dageist-polars/fuzz/`. Its `tests/ask.rs` stays with the raw oracle and `tests/framework/main.rs` stays with the adapter-facing case and axis checks. The `grids/` target carries `main.rs` and `{group,join_keys,kernels,lists,literal,membership,null_legacy,nulls,open,ranges,taken,untyped}.rs`. The `allowed_fuzz/` target carries `main.rs` and `{asked,campaign,case,counts,frames,generate,limits,literal,masks,observe,predict,probe,reduce,structs,target,timeout,watchdog}.rs` with `descriptor.toml`, `probes/`, `regressions/` and the fixed campaign seed. Keep these as the owners of Known scopes, retained cases, reduction and watchdog evidence. The notation target at `crates/dageist-syntax/tests/notation_fuzz/` and the framework's own `crates/dageist-fuzz/tests/` stay with their existing packages. [Oracle and grids](../crates/dageist-polars/fuzz/tests/), [notation target](../crates/dageist-syntax/tests/notation_fuzz/), [framework tests](../crates/dageist-fuzz/tests/)
+The entire engine fuzz package moves to `crates/dageist-polars/fuzz/`. Its `tests/ask.rs` stays with the raw oracle and `tests/framework/main.rs` stays with the adapter-facing case and axis checks. The `grids/` target carries `main.rs` and `{group,join_keys,kernels,lists,literal,literal_dtype_claims,literals_without_dtype,membership,null_legacy,nulls,ranges,taken}.rs`. The `allowed_fuzz/` target carries `main.rs` and `{asked,campaign,case,counts,frames,generate,limits,literal,masks,observe,predict,probe,reduce,structs,target,timeout,watchdog}.rs` with `descriptor.toml`, `probes/`, `regressions/` and the fixed campaign seed. Keep these as the owners of Known scopes, retained cases, reduction and watchdog evidence. The notation target at `crates/dageist-syntax/tests/notation_fuzz/` and the framework's own `crates/dageist-fuzz/tests/` stay with their existing packages. [Oracle and grids](../crates/dageist-polars/fuzz/tests/), [notation target](../crates/dageist-syntax/tests/notation_fuzz/), [framework tests](../crates/dageist-fuzz/tests/)
 
 #### Core, host, text and tooling tests
 
