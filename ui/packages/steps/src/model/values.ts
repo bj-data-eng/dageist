@@ -49,11 +49,11 @@ function itemWord(item: ArgumentView): string | null {
     case 'float':
       return item.shown;
     case 'string': {
-      const cut =
+      const truncated =
         item.value.length > LIST_STRING_SHOWN
           ? `${item.value.slice(0, LIST_STRING_SHOWN)}…`
           : item.value;
-      return `"${cut}"`;
+      return `"${truncated}"`;
     }
     case 'boolean':
       return item.value === null

@@ -34,7 +34,7 @@ fn only_the_duration_of_a_method_that_parses_a_string_as_one_is_a_duration_strin
     let mut expected: Vec<(&str, &str, DurationUse)> = vec![
         ("Expr.dt.offset_by", "by", DurationUse::Offset),
         ("Expr.dt.round", "every", DurationUse::Round),
-        ("Expr.dt.truncate", "every", DurationUse::Cut),
+        ("Expr.dt.truncate", "every", DurationUse::Truncate),
     ];
     expected.extend(
         windows

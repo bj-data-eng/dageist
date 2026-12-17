@@ -493,7 +493,7 @@ fn a_duration_of_a_null_is_named_by_its_first_part_as_polars_does_not_fold_it() 
 
 /// Fixed answers for the duration inputs of the truncation rule below.
 fn truncate_reply(text: &str, using: DurationUse, on: &TemporalDtype) -> Result<(), DurationError> {
-    assert_eq!(using, DurationUse::Cut);
+    assert_eq!(using, DurationUse::Truncate);
     let TemporalDtype::Datetime(TimeUnit::Microseconds, Some(zone)) = on else {
         panic!("unexpected duration receiver {on:?}");
     };

@@ -1751,7 +1751,7 @@ pub fn forbids_constants(
 /// offset counting from the end of the array. `width` is that of the array it follows. `None`
 /// where a value is no constant.
 #[must_use]
-pub fn width_of_an_array_cut(
+pub fn width_of_an_array_slice(
     entry: &str,
     constants: &[(&str, Constant)],
     width: usize,
@@ -1797,7 +1797,7 @@ pub fn width_of_an_array_cut(
 /// line for `as_array`. The refusal is the rule alone: the dtype at fault is the receiver's, which
 /// the case line shows.
 #[must_use]
-pub fn forbids_an_array_cut_of(
+pub fn forbids_an_array_slice_of(
     entry: &str,
     options: &[(&str, &str)],
     receiver: &Dtype,

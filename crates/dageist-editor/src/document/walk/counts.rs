@@ -23,7 +23,7 @@ impl Walker<'_> {
     /// Asks whether the table is sliced by numbers Polars cannot slice it by: every 0th row, and a
     /// slice that is given a length whose offset and length together run past the last row number
     /// that Polars counts, which is an integer of 63 bits. A slice given no length runs to the end.
-    pub(super) fn cut_by_a_number(&mut self) {
+    pub(super) fn sliced_by_a_number(&mut self) {
         let (parameter, said) = match self.step.entry_id() {
             "LazyFrame.gather_every" => match self.step.argument("n") {
                 Some(Value::Integer(0)) => (
@@ -435,7 +435,7 @@ fn is_broadcast_by_its_dtype(entry: &Entry, name: &str, operand: &Operand) -> bo
 /// a non-zero fractional part, which Polars refuses as no integer, whatever its value is. The
 /// number is read as the step engine makes it, so a float or a string given the dtype of integers
 /// is the integer it casts to.
-pub(super) fn cut_below_nothing(
+pub(super) fn negative_or_float_slice_length(
     method: &Call,
     questions: QuestionContext<'_>,
 ) -> Result<Option<String>, EngineError> {
@@ -453,21 +453,21 @@ pub(super) fn cut_below_nothing(
         _ => return Ok(None),
     };
     for parameter in parameters {
-        let Some(number) = cut_number(method, parameter, questions)? else {
+        let Some(number) = slice_number(method, parameter, questions)? else {
             continue;
         };
         match number {
-            CutNumber::Integer(number) if number < 0 && *parameter != "offset" => {
+            SliceNumber::Integer(number) if number < 0 && *parameter != "offset" => {
                 return Ok(Some(format!(
                     "values cannot be cut by {parameter} {number}: Polars cannot extract a length below nothing from them"
                 )));
             }
-            CutNumber::Float => {
+            SliceNumber::Float => {
                 return Ok(Some(format!(
                     "values cannot be cut by {parameter} given as a number with a fraction: Polars needs it to be integral"
                 )));
             }
-            CutNumber::Integer(_) => {}
+            SliceNumber::Integer(_) => {}
         }
     }
     Ok(None)
@@ -573,7 +573,7 @@ fn half_value(bits: u16) -> f64 {
 }
 
 /// A numeric literal that a slice reads.
-enum CutNumber {
+enum SliceNumber {
     /// An integer, as written or as a dtype of integers makes it.
     Integer(i128),
     /// A float literal without an explicit dtype, which Polars does not read as an integer.
@@ -581,13 +581,13 @@ enum CutNumber {
 }
 
 /// The number the call is given for `parameter` where it is a literal alone, and what it is.
-fn cut_number(
+fn slice_number(
     method: &Call,
     parameter: &str,
     questions: QuestionContext<'_>,
-) -> Result<Option<CutNumber>, EngineError> {
+) -> Result<Option<SliceNumber>, EngineError> {
     let literal = match method.argument(parameter) {
-        Some(Value::Integer(number)) => return Ok(Some(CutNumber::Integer(i128::from(*number)))),
+        Some(Value::Integer(number)) => return Ok(Some(SliceNumber::Integer(i128::from(*number)))),
         Some(Value::Expression(expression)) if expression.methods().is_empty() => {
             match expression.root() {
                 Root::Call(root) if root.entry_id() == "polars.lit" => root,
@@ -600,11 +600,11 @@ fn cut_number(
         return Ok(None);
     };
     Ok(match (literal.argument("dtype"), value) {
-        (None, Value::Integer(number)) => Some(CutNumber::Integer(i128::from(*number))),
-        (None, Value::Float(_)) => Some(CutNumber::Float),
+        (None, Value::Integer(number)) => Some(SliceNumber::Integer(i128::from(*number))),
+        (None, Value::Float(_)) => Some(SliceNumber::Float),
         (Some(Value::Dtype(dtype)), value) => cast_literal(value, dtype, questions)?
             .and_then(|scalar| integer_value(scalar.value()))
-            .map(CutNumber::Integer),
+            .map(SliceNumber::Integer),
         _ => None,
     })
 }

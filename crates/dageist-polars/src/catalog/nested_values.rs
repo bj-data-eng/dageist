@@ -47,12 +47,12 @@ fn is_literal_expression(expression: &Expr) -> bool {
 /// the offset and the length of from the expressions as they are written. An offset or a length
 /// that Polars cannot read so is Polars' own refusal, which names which of the two it is, and is
 /// located at the call.
-fn cut(
+fn slice(
     arguments: &Arguments,
     offset: &Expr,
     length: &Expr,
     parameters: (&'static str, &'static str),
-    cut: impl FnOnce(bool) -> PolarsResult<Expr>,
+    slice: impl FnOnce(bool) -> PolarsResult<Expr>,
 ) -> Built {
     let as_array = arguments.boolean("as_array", false)?;
     if as_array {
@@ -66,7 +66,7 @@ fn cut(
             }
         }
     }
-    cut(as_array).map_err(backend_error)
+    slice(as_array).map_err(backend_error)
 }
 
 /// `concat`, which Python builds as `concat_list([self, *other])`.
@@ -250,7 +250,7 @@ pub(super) fn arr_get(expr: Expr, arguments: &Arguments) -> Built {
 
 pub(super) fn arr_head(expr: Expr, arguments: &Arguments) -> Built {
     let n = count(arguments)?;
-    cut(arguments, &lit(0), &n, ("n", "n"), |as_array| {
+    slice(arguments, &lit(0), &n, ("n", "n"), |as_array| {
         expr.arr().head(n.clone(), as_array)
     })
 }
@@ -275,7 +275,7 @@ pub(super) fn arr_slice(expr: Expr, arguments: &Arguments) -> Built {
     let length = arguments
         .expression("length")?
         .unwrap_or_else(|| lit(i64::MAX));
-    cut(
+    slice(
         arguments,
         &offset,
         &length,
@@ -287,7 +287,7 @@ pub(super) fn arr_slice(expr: Expr, arguments: &Arguments) -> Built {
 pub(super) fn arr_tail(expr: Expr, arguments: &Arguments) -> Built {
     let n = count(arguments)?;
     let start = lit(0_i64) - n.clone().cast(DataType::Int64);
-    cut(arguments, &start, &n, ("n", "n"), |as_array| {
+    slice(arguments, &start, &n, ("n", "n"), |as_array| {
         // Polars subtracts the count from zero unchecked to find where the slice starts, which
         // overflows, and panics in a build that checks, for the smallest integer; the slice it
         // makes where the build does not check is the one from that integer as the start.

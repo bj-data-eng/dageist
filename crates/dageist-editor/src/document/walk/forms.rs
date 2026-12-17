@@ -9,7 +9,9 @@ use dageist_catalog::allowed::{
 use dageist_catalog::call::week_mask_refused;
 use dageist_engine_contract::{Call, EngineError, Refusal, Rule, Value};
 
-use super::counts::{cut_below_nothing, extension_count_unreadable, given_values_beside_a_literal};
+use super::counts::{
+    extension_count_unreadable, given_values_beside_a_literal, negative_or_float_slice_length,
+};
 use super::integers::reads_another_integer;
 use super::{Around, Cur, Operand, Taken, Walker};
 use crate::document::model::admitted_entry;
@@ -71,7 +73,7 @@ impl Walker<'_> {
         }
         // Polars cannot extract the length that slices a value from a negative number, whatever
         // the value and its dtype are, so it is said first.
-        if let Some(said) = cut_below_nothing(method, self.questions)?
+        if let Some(said) = negative_or_float_slice_length(method, self.questions)?
             && let Err(refusal) = rule_forbids_a_range_that_cannot_be_made(&said)
         {
             return Ok(Some(refusal));

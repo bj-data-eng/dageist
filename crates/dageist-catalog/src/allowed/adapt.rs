@@ -78,9 +78,9 @@ impl LiteralWithoutDtype {
     /// truncates to an integer, that class too. An integer the class cannot hold is refused at
     /// execution, where an operand's would widen the dtype, so the tables cannot say what it
     /// gives, and neither can they beside a non-numeric value.
-    pub fn cut_to(self, other: Representative) -> Option<Representative> {
-        let cut = matches!(self.0, Number::Float) && is_integer(other);
-        (self.fits(other) || cut).then_some(other)
+    pub fn as_bound_of(self, other: Representative) -> Option<Representative> {
+        let truncates = matches!(self.0, Number::Float) && is_integer(other);
+        (self.fits(other) || truncates).then_some(other)
     }
 }
 
@@ -246,7 +246,7 @@ pub fn adapted_dtype(
         return Some(Representative::Boolean);
     }
     if role(entry, name) == Some(Role::Bound) {
-        return number.cut_to(receiver);
+        return number.as_bound_of(receiver);
     }
     // The element counted in a `List` or an `Array` is a literal beside the inner dtype.
     if role(entry, name) == Some(Role::Element) {

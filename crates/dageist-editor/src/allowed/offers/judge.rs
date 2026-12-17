@@ -14,7 +14,7 @@ use dageist_catalog::allowed::table::{
 use dageist_catalog::allowed::{
     Inner, Outer, ReceiverFit, Representative, ResultDtype, boolean_needed, check_conversions,
     check_options, count_refusal, default_word, forbids_end, on_receiver, options, read_as_of,
-    recorded_refusal, rule_refusal, rule_refusal_because, width_of_an_array_cut,
+    recorded_refusal, rule_refusal, rule_refusal_because, width_of_an_array_slice,
 };
 use dageist_catalog::datetime::nanosecond_refusal;
 use dageist_catalog::{Applies, Entry, Kind};
@@ -856,20 +856,20 @@ pub(super) fn judge(
     // A slice of an `Array` that makes an `Array` is written at the width Polars gives it, from the
     // constants it is sliced by and the width of the `Array`; where the expression does not know
     // them, the `Array` it makes is of no dtype the walk can write.
-    let cut_as_an_array = chosen
+    let sliced_as_an_array = chosen
         .options
         .iter()
         .any(|(name, word)| *name == "as_array" && *word == "true");
-    let cut_width = cut_as_an_array
+    let sliced_width = sliced_as_an_array
         .then_some(chosen.width)
         .flatten()
-        .and_then(|width| width_of_an_array_cut(id, chosen.constants, width));
-    if cut_as_an_array {
-        result = cut_width
+        .and_then(|width| width_of_an_array_slice(id, chosen.constants, width));
+    if sliced_as_an_array {
+        result = sliced_width
             .zip(result.as_ref())
             .and_then(|(width, found)| found.made_an_array_of_width(width));
     }
-    let width = struct_gives.width().or(made_width).or(cut_width);
+    let width = struct_gives.width().or(made_width).or(sliced_width);
     if struct_arithmetic {
         result = None;
         ending = Ending::NotKnown(Unknown::ArithmeticOnAStruct);

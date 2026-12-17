@@ -242,7 +242,7 @@ pub enum WireDurationUse {
     /// The offset a `Date` or `Datetime` is shifted by.
     Offset,
     /// The periods a `Date` or `Datetime` is truncated to.
-    Cut,
+    Truncate,
     /// The periods a `Date` or `Datetime` is rounded to.
     Round,
     /// The length of the window of a rolling method over a time-based window.
@@ -255,7 +255,7 @@ impl From<DurationUse> for WireDurationUse {
     fn from(using: DurationUse) -> Self {
         match using {
             DurationUse::Offset => Self::Offset,
-            DurationUse::Cut => Self::Cut,
+            DurationUse::Truncate => Self::Truncate,
             DurationUse::Round => Self::Round,
             DurationUse::Window => Self::Window,
             DurationUse::HalfLife => Self::HalfLife,
@@ -267,7 +267,7 @@ impl From<WireDurationUse> for DurationUse {
     fn from(using: WireDurationUse) -> Self {
         match using {
             WireDurationUse::Offset => Self::Offset,
-            WireDurationUse::Cut => Self::Cut,
+            WireDurationUse::Truncate => Self::Truncate,
             WireDurationUse::Round => Self::Round,
             WireDurationUse::Window => Self::Window,
             WireDurationUse::HalfLife => Self::HalfLife,

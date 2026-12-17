@@ -74,7 +74,11 @@ mod tests {
             ),
         ];
         for (on, native) in receivers {
-            for using in [DurationUse::Offset, DurationUse::Cut, DurationUse::Round] {
+            for using in [
+                DurationUse::Offset,
+                DurationUse::Truncate,
+                DurationUse::Round,
+            ] {
                 for text in [
                     "1d",
                     "2d12h",

@@ -237,7 +237,7 @@ fn a_question_accepts_only_an_answer_of_its_own_type() {
             },
             WireQuery::CheckDuration {
                 duration: "3h".into(),
-                using: DurationUse::Cut.into(),
+                using: DurationUse::Truncate.into(),
                 on: WireTemporalDtype::from(&TemporalDtype::Datetime(
                     TimeUnit::Milliseconds,
                     Some("UTC".into()),

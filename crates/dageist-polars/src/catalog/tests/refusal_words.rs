@@ -98,7 +98,7 @@ fn sort_directions_of_another_length_name_a_list_of_booleans() {
 }
 
 #[test]
-fn a_slice_of_an_array_that_polars_cannot_cut_is_refused_in_polars_words_at_the_call() {
+fn a_slice_of_an_array_that_polars_cannot_slice_is_refused_in_polars_words_at_the_call() {
     for (entry, given, said) in [
         (
             "Expr.arr.slice",

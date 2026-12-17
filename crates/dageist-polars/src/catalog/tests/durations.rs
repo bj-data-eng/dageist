@@ -9,7 +9,11 @@ use crate::catalog::{any_datetime, check_duration};
 
 #[test]
 fn a_duration_string_is_integer_amounts_of_units_and_is_refused_in_the_words_polars_gives() {
-    for using in [DurationUse::Offset, DurationUse::Cut, DurationUse::Round] {
+    for using in [
+        DurationUse::Offset,
+        DurationUse::Truncate,
+        DurationUse::Round,
+    ] {
         for text in ["1d", "1h", "30m", "1mo", "1w", "1y", "500ms", "+1d", "1q"] {
             assert_eq!(
                 check_duration(text, using, &any_datetime()),
@@ -62,7 +66,7 @@ fn a_duration_that_is_parsed_is_still_refused_where_the_method_cannot_truncate_o
     );
     for (using, said) in [
         (
-            DurationUse::Cut,
+            DurationUse::Truncate,
             "cannot truncate a Datetime to a negative duration",
         ),
         (
@@ -80,19 +84,20 @@ fn what_a_method_refuses_of_a_duration_depends_on_the_dtype_of_what_it_is_given_
     // A `Datetime` is truncated by a duration of days and hours together; a date has no hours to
     // truncate by.
     assert_eq!(
-        check_duration("2d12h", DurationUse::Cut, &any_datetime()),
+        check_duration("2d12h", DurationUse::Truncate, &any_datetime()),
         Ok(())
     );
-    let error = check_duration("2d12h", DurationUse::Cut, &DataType::Date).expect_err("a date");
+    let error =
+        check_duration("2d12h", DurationUse::Truncate, &DataType::Date).expect_err("a date");
     assert_eq!(
         error.reason(),
         "cannot mix month, week, day, and sub-daily units for this operation"
     );
     // A duration of zero is a period of no length to a date, and a `Time` is truncated by it.
-    let error = check_duration("0d", DurationUse::Cut, &DataType::Date).expect_err("a date");
+    let error = check_duration("0d", DurationUse::Truncate, &DataType::Date).expect_err("a date");
     assert_eq!(error.reason(), "duration cannot be zero");
     assert_eq!(
-        check_duration("0d", DurationUse::Cut, &any_datetime()),
+        check_duration("0d", DurationUse::Truncate, &any_datetime()),
         Ok(())
     );
 }
@@ -116,7 +121,7 @@ fn a_duration_of_nanoseconds_is_parsed_for_a_datetime_counted_in_them_and_refuse
         "interval 1ns is too small for time unit us and was rounded down to zero"
     );
     // The offsets and the truncation by such a duration are executed, which Polars says nothing of.
-    for using in [DurationUse::Offset, DurationUse::Cut] {
+    for using in [DurationUse::Offset, DurationUse::Truncate] {
         assert_eq!(
             check_duration("1ns", using, &counted(TimeUnit::Microseconds)),
             Ok(()),
@@ -160,7 +165,7 @@ fn a_round_by_a_duration_of_zero_is_refused_where_polars_divides_by_it_and_nowhe
     let error = check_duration("0d", DurationUse::Round, &berlin).expect_err("a length of nothing");
     assert_eq!(error.reason(), "duration cannot be zero");
     // The truncation by a duration of zero leaves the `Datetime` as it is.
-    assert_eq!(check_duration("0d", DurationUse::Cut, &utc), Ok(()));
+    assert_eq!(check_duration("0d", DurationUse::Truncate, &utc), Ok(()));
 }
 
 #[test]

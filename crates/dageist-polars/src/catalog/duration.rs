@@ -98,7 +98,7 @@ fn ask_polars(text: &str, using: DurationUse, on: &DataType) -> Result<(), Strin
     let temporal = col("t");
     let asked = match using {
         DurationUse::Offset => temporal.dt().offset_by(lit(text)),
-        DurationUse::Cut => temporal.dt().truncate(lit(text)),
+        DurationUse::Truncate => temporal.dt().truncate(lit(text)),
         DurationUse::Round => temporal.dt().round(lit(text)),
         // The key is the temporal value, and the value the window follows is one integer beside it.
         DurationUse::Window => {

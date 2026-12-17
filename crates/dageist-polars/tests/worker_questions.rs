@@ -213,8 +213,8 @@ fn native_worker_refuses_a_duration_polars_panics_on_and_keeps_answering() {
     let microseconds = datetime(TimeUnit::Microseconds, None);
     agrees(
         "cut microseconds by a nanosecond",
-        in_process.check_duration(&request, "1ns", DurationUse::Cut, &microseconds),
-        worker.check_duration(&request, "1ns", DurationUse::Cut, &microseconds),
+        in_process.check_duration(&request, "1ns", DurationUse::Truncate, &microseconds),
+        worker.check_duration(&request, "1ns", DurationUse::Truncate, &microseconds),
         (),
     );
     agrees(
@@ -2464,15 +2464,15 @@ fn durations_and_ranges(
     let interval = "2d12h";
     agrees(
         "cut UTC by days and hours",
-        local.check_duration(request, interval, DurationUse::Cut, &utc),
-        worker.check_duration(request, interval, DurationUse::Cut, &utc),
+        local.check_duration(request, interval, DurationUse::Truncate, &utc),
+        worker.check_duration(request, interval, DurationUse::Truncate, &utc),
         (),
     );
     let day = TemporalDtype::Date;
     let error = agrees_on_refusal(
         "cut a date by days and hours",
-        local.check_duration(request, interval, DurationUse::Cut, &day),
-        worker.check_duration(request, interval, DurationUse::Cut, &day),
+        local.check_duration(request, interval, DurationUse::Truncate, &day),
+        worker.check_duration(request, interval, DurationUse::Truncate, &day),
     );
     assert_eq!(
         error.reason(),

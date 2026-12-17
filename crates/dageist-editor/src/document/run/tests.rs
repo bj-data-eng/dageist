@@ -198,7 +198,7 @@ impl LocalPolarsQuestions for DurationProbe<'_> {
     ) -> Result<(), QueryError<DurationError>> {
         assert!(std::ptr::eq(request, self.request));
         assert_eq!(text, "2d12h");
-        assert_eq!(using, DurationUse::Cut);
+        assert_eq!(using, DurationUse::Truncate);
         assert_eq!(
             on,
             &TemporalDtype::Datetime(TimeUnit::Microseconds, Some("UTC".to_owned()))

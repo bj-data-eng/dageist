@@ -254,7 +254,7 @@ fn polars_says(using: DurationUse, dtype: &DataType, string: &str) -> Polars {
         let receiver = col("t");
         let asked = match using {
             DurationUse::Offset => receiver.dt().offset_by(lit(string)),
-            DurationUse::Cut => receiver.dt().truncate(lit(string)),
+            DurationUse::Truncate => receiver.dt().truncate(lit(string)),
             DurationUse::Round => receiver.dt().round(lit(string)),
             DurationUse::Window | DurationUse::HalfLife => {
                 unreachable!("the methods of a key are left out of this grid")

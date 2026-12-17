@@ -131,7 +131,7 @@ impl LocalPolarsQuestions for Questions<'_> {
     ) -> Result<(), QueryError<DurationError>> {
         self.record(context, "check duration");
         assert_eq!(text, "3h");
-        assert_eq!(using, DurationUse::Cut);
+        assert_eq!(using, DurationUse::Truncate);
         assert_eq!(
             on,
             &TemporalDtype::Datetime(TimeUnit::Milliseconds, Some("UTC".into()))
@@ -181,7 +181,7 @@ fn queries() -> [WireQuery; 8] {
         },
         WireQuery::CheckDuration {
             duration: "3h".into(),
-            using: DurationUse::Cut.into(),
+            using: DurationUse::Truncate.into(),
             on: WireTemporalDtype::from(&TemporalDtype::Datetime(
                 TimeUnit::Milliseconds,
                 Some("UTC".into()),

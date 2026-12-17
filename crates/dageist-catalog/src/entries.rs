@@ -1519,7 +1519,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         DATE_PART,
         // `str | timedelta | Expr`: a duration string is the expression that holds it.
         &[required("every", Kind::Expression(STRING), Shape::One)
-            .holding_a_duration_string(DurationUse::Cut)],
+            .holding_a_duration_string(DurationUse::Truncate)],
     ),
     temporal("Expr.dt.week", DATE_PART, &[]),
     temporal("Expr.dt.weekday", DATE_PART, &[]),

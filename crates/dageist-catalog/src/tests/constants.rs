@@ -5,7 +5,7 @@ use dageist_engine_contract::{
     Call, DocumentDtype, Dtype, Expression, NamedArgument, Root, TimeZonePolicy, Value,
 };
 
-use crate::allowed::{forbids_an_array_cut_of, forbids_constants, width_of_an_array_cut};
+use crate::allowed::{forbids_an_array_slice_of, forbids_constants, width_of_an_array_slice};
 use crate::call::{Constant, constants};
 use crate::entry;
 use dageist_engine_contract::Rule;
@@ -172,7 +172,7 @@ fn the_width_of_a_slice_of_an_array_is_what_polars_gave_for_arrays_of_three() {
             .iter()
             .map(|(name, number)| (*name, Constant::LiteralWithoutDtype(*number)))
             .collect();
-        width_of_an_array_cut(entry, &given, 3)
+        width_of_an_array_slice(entry, &given, 3)
     };
     for (n, width) in [(5, 3), (0, 0), (-1, 2), (2, 2)] {
         assert_eq!(by("Expr.arr.head", &[("n", n)]), Some(width), "head {n}");
@@ -198,7 +198,7 @@ fn the_width_of_a_slice_of_an_array_is_what_polars_gave_for_arrays_of_three() {
     assert_eq!(by("Expr.arr.slice", &[("offset", 1)]), Some(2));
     assert_eq!(by("Expr.arr.head", &[]), Some(3));
     assert_eq!(
-        width_of_an_array_cut("Expr.arr.head", &head(Some(Constant::NotConstant)), 3),
+        width_of_an_array_slice("Expr.arr.head", &head(Some(Constant::NotConstant)), 3),
         None
     );
 }
@@ -336,23 +336,23 @@ fn an_array_of_an_inner_dtype_stored_as_another_dtype_is_not_sliced_as_an_array(
         Dtype::Decimal(10, 2),
     ] {
         assert_eq!(
-            forbids_an_array_cut_of("Expr.arr.head", &set, &array(element.clone())),
+            forbids_an_array_slice_of("Expr.arr.head", &set, &array(element.clone())),
             Some(Rule::ArrayCutKeepsItsDtype),
             "{element:?}"
         );
         assert_eq!(
-            forbids_an_array_cut_of("Expr.arr.head", &[("as_array", "false")], &array(element)),
+            forbids_an_array_slice_of("Expr.arr.head", &[("as_array", "false")], &array(element)),
             None
         );
     }
     for element in [Dtype::Int64, Dtype::String, Dtype::Boolean, Dtype::Float32] {
         assert_eq!(
-            forbids_an_array_cut_of("Expr.arr.slice", &set, &array(element)),
+            forbids_an_array_slice_of("Expr.arr.slice", &set, &array(element)),
             None
         );
     }
     assert_eq!(
-        forbids_an_array_cut_of("Expr.arr.get", &set, &array(Dtype::Date)),
+        forbids_an_array_slice_of("Expr.arr.get", &set, &array(Dtype::Date)),
         None
     );
 }
