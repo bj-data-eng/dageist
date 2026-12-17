@@ -298,7 +298,7 @@ enum Receiver {
     /// A column of the world, as `Form` gives it.
     Column(Column, Form),
     /// A numeric literal, given the dtype `word` where it has one.
-    Number(Written, Option<&'static str>),
+    Literal(Written, Option<&'static str>),
 }
 
 impl Receiver {
@@ -306,13 +306,13 @@ impl Receiver {
     fn column(&self) -> Column {
         match self {
             Self::Column(column, _) => column.clone(),
-            Self::Number(..) => World::get().column("Int64").clone(),
+            Self::Literal(..) => World::get().column("Int64").clone(),
         }
     }
 
     /// Whether the literal is without an explicit dtype.
     const fn is_without_dtype(&self) -> bool {
-        matches!(self, Self::Number(_, None))
+        matches!(self, Self::Literal(_, None))
     }
 }
 
@@ -332,7 +332,7 @@ fn expression(spec: &Spec) -> Result<Value, String> {
         Receiver::Column(held, form) => {
             given(held, *form, spec.expression_context, "as the receiver")?
         }
-        Receiver::Number(number, word) => (number.call(*word), Vec::new()),
+        Receiver::Literal(number, word) => (number.call(*word), Vec::new()),
     };
     methods.extend(spec.between.iter().cloned());
     methods.push(call(ID, Value::Object(spec.call.arguments())));
@@ -645,15 +645,15 @@ const POWER_WITH_AN_EXPLICIT_EXPONENT: &str = "a power given a typed exponent";
 /// What stands between a numeric literal and the call.
 #[derive(Debug, Clone, Copy)]
 enum Between {
-    Nothing,
+    NoMethod,
     Absolute,
     Negated,
     AddIntegerWithoutDtype,
-    Running,
+    CumSum,
     FillNullIntegerWithoutDtype,
     CastToInt64,
     Summed,
-    Greatest,
+    Max,
     First,
     AbsoluteThenSummed,
     NegatedThenMax,
@@ -667,21 +667,21 @@ impl Between {
     fn methods(self, word: &str) -> Vec<Value> {
         let abs = || call("Expr.abs", json!({}));
         match self {
-            Self::Nothing => Vec::new(),
+            Self::NoMethod => Vec::new(),
             Self::Absolute => vec![abs()],
             Self::Negated => vec![call("Expr.neg", json!({}))],
             Self::AddIntegerWithoutDtype => vec![call(
                 "Expr.add",
                 json!({ "other": Written::Integer(1).expression(None) }),
             )],
-            Self::Running => vec![call("Expr.cum_sum", json!({}))],
+            Self::CumSum => vec![call("Expr.cum_sum", json!({}))],
             Self::FillNullIntegerWithoutDtype => vec![call(
                 "Expr.fill_null",
                 json!({ "value": Written::Integer(0).expression(None) }),
             )],
             Self::CastToInt64 => vec![call("Expr.cast", json!({ "dtype": doc::dtype("Int64") }))],
             Self::Summed => vec![call("Expr.sum", json!({}))],
-            Self::Greatest => vec![call("Expr.max", json!({}))],
+            Self::Max => vec![call("Expr.max", json!({}))],
             Self::First => vec![call("Expr.first", json!({}))],
             Self::AbsoluteThenSummed => vec![abs(), call("Expr.sum", json!({}))],
             Self::NegatedThenMax => {
@@ -704,7 +704,7 @@ impl Between {
     const fn keeps_no_dtype(self) -> bool {
         matches!(
             self,
-            Self::Nothing
+            Self::NoMethod
                 | Self::Absolute
                 | Self::Negated
                 | Self::AddIntegerWithoutDtype
@@ -724,21 +724,21 @@ fn betweens() -> Choices<Between> {
     Choices::of(
         "between",
         [
-            ("nothing", Between::Nothing),
+            ("no method", Between::NoMethod),
             ("its absolute value", Between::Absolute),
             ("its negation", Between::Negated),
             (
                 "a sum with a number typed in",
                 Between::AddIntegerWithoutDtype,
             ),
-            ("a running sum", Between::Running),
+            ("a cumulative sum", Between::CumSum),
             (
                 "a fill with a number typed in",
                 Between::FillNullIntegerWithoutDtype,
             ),
             ("a cast to Int64", Between::CastToInt64),
             ("its sum", Between::Summed),
-            ("its greatest value", Between::Greatest),
+            ("its maximum", Between::Max),
             ("its first value", Between::First),
             (
                 "its absolute value, then its sum",
@@ -768,7 +768,7 @@ fn betweens() -> Choices<Between> {
 
 /// The numeric literals, as an axis named `number`: a quick run keeps one of each class Polars
 /// falls back to where the literal has no explicit dtype.
-fn numbers() -> Choices<Written> {
+fn numeric_literals() -> Choices<Written> {
     literals::edge_integers()
         .and(literals::edge_floats())
         .named("number")
@@ -828,8 +828,8 @@ fn numeric_literals_grid() -> Verdicts<Outcome> {
             }),
             |point, expression_context| point.expression_context = Some(*expression_context),
         )
-        .axis(numbers(), |point, number| {
-            point.receiver = Some(Receiver::Number(number.clone(), None));
+        .axis(numeric_literals(), |point, number| {
+            point.receiver = Some(Receiver::Literal(number.clone(), None));
         })
         .axis(
             Choices::of(
@@ -837,7 +837,7 @@ fn numeric_literals_grid() -> Verdicts<Outcome> {
                 [("without a dtype", false), ("as its own dtype", true)],
             ),
             |point, explicit| {
-                if let Some(Receiver::Number(number, word)) = &mut point.receiver {
+                if let Some(Receiver::Literal(number, word)) = &mut point.receiver {
                     *word = explicit.then_some(match number {
                         Written::Float(_) => "Float64",
                         _ => "Int64",
@@ -846,7 +846,7 @@ fn numeric_literals_grid() -> Verdicts<Outcome> {
             },
         )
         .axis(betweens(), |point, between| {
-            let Some(Receiver::Number(number, _)) = &point.receiver else {
+            let Some(Receiver::Literal(number, _)) = &point.receiver else {
                 unreachable!("the axis of the numbers is applied before the axis of what follows");
             };
             let word = literals::falls_back_to(number)
@@ -996,7 +996,7 @@ const ORDER_KEYS: [&str; 6] = [
 
 /// The labels of the literals whose class Polars falls back to is a float.
 fn literals_of_a_float() -> Vec<String> {
-    numbers()
+    numeric_literals()
         .iter()
         .filter(|(_, written)| {
             literals::falls_back_to(written)
@@ -1033,7 +1033,7 @@ fn known_of_the_numeric_literals() -> Vec<Known<Kind>> {
             Kind::WalkRefusesOnly,
             Pattern::new()
                 .one_of("context", ["aggregate > over.order_by", "join_left"])
-                .is("between", "a running sum"),
+                .is("between", "a cumulative sum"),
             "Polars accepts a key that is wholly one value, a literal that a cumulative sum \
              follows, as a join's left key and as the key that orders a window in an aggregation \
              of a group, where the walk refuses the cumulative sum with the tables' words for a \
@@ -1125,7 +1125,7 @@ fn known_of_the_numeric_literals() -> Vec<Known<Kind>> {
                         "join_left > condition.value",
                     ],
                 )
-                .is("between", "a running sum")
+                .is("between", "a cumulative sum")
                 .one_of("call", calls_python_refuses(&numeric_literal_forms())),
             REFUSED_FIRST_FOR_ANOTHER_CAUSE,
         )
@@ -1143,9 +1143,9 @@ fn known_of_the_numeric_literals() -> Vec<Known<Kind>> {
                 .one_of(
                     "between",
                     [
-                        "a running sum",
+                        "a cumulative sum",
                         "its sum",
-                        "its greatest value",
+                        "its maximum",
                         "its first value",
                         "its absolute value, then its sum",
                         "its negation, then its greatest value",
@@ -1162,7 +1162,7 @@ fn known_of_the_numeric_literals() -> Vec<Known<Kind>> {
                     "context",
                     ["aggregate > over.order_by", "having > over.order_by"],
                 )
-                .is("between", "a running sum")
+                .is("between", "a cumulative sum")
                 .one_of("call", calls_python_refuses(&numeric_literal_forms())),
             REFUSED_FIRST_FOR_ANOTHER_CAUSE,
         )

@@ -491,7 +491,7 @@ fn one_line(text: &str) -> String {
 /// Polars may refuse one of those calls where the tables say nothing.
 fn is_a_later_method_of_the_expression(why: &str, refused: &str) -> bool {
     let method_of = |location: &str| -> Option<(String, usize)> {
-        let (base, number) = location.rsplit_once(", link ")?;
+        let (base, number) = location.rsplit_once(", method ")?;
         Some((base.to_owned(), number.parse().ok()?))
     };
     let Some((location, _)) = why.split_once(": ") else {
@@ -581,11 +581,11 @@ fn dtype_difference(case: &Case, prediction: &Prediction, observed: &Observed) -
                 _ => None,
             }
         };
-        if let Some(difference) = compare("at the start".to_owned(), expected.root, &seen.root) {
+        if let Some(difference) = compare("at the root".to_owned(), expected.root, &seen.root) {
             return Some(difference);
         }
         for (at, (predicted, found)) in expected.methods.iter().zip(&seen.methods).enumerate() {
-            if let Some(difference) = compare(format!("after link {}", at + 1), *predicted, found) {
+            if let Some(difference) = compare(format!("after method {}", at + 1), *predicted, found) {
                 return Some(difference);
             }
         }
@@ -1476,11 +1476,11 @@ mod tests {
 
     #[test]
     fn a_refusal_is_taken_for_the_calls_after_the_one_the_tables_cannot_be_asked_of() {
-        let blind = "step \"s\", exprs item 1, the start, predicates item 1, link 1: the dtype of an argument is not known";
+        let blind = "step \"s\", exprs item 1, the root, predicates item 1, method 1: the dtype of an argument is not known";
         // The call itself and the ones after it in the expression that holds it.
         for refused in [
-            "step \"s\", exprs item 1, the start, predicates item 1, link 1",
-            "step \"s\", exprs item 1, the start, predicates item 1, link 2",
+            "step \"s\", exprs item 1, the root, predicates item 1, method 1",
+            "step \"s\", exprs item 1, the root, predicates item 1, method 2",
         ] {
             assert!(
                 is_a_later_method_of_the_expression(blind, refused),
@@ -1489,9 +1489,9 @@ mod tests {
         }
         // One before it, one of another expression, and a first call have none to be taken for.
         for refused in [
-            "step \"s\", exprs item 1, the start, predicates item 1, link 0",
-            "step \"s\", exprs item 2, the start, predicates item 1, link 2",
-            "step \"s\", exprs item 1, the start, predicates item 1, the start",
+            "step \"s\", exprs item 1, the root, predicates item 1, method 0",
+            "step \"s\", exprs item 2, the root, predicates item 1, method 2",
+            "step \"s\", exprs item 1, the root, predicates item 1, the root",
         ] {
             assert!(
                 !is_a_later_method_of_the_expression(blind, refused),
@@ -1645,7 +1645,7 @@ mod tests {
         // one: the prefix is refused where the tables gave it a dtype.
         let mut elsewhere = observed.clone();
         let refusal = elsewhere.refusal.as_mut().expect("Polars refuses the case");
-        refusal.at = "step \"s\", exprs item 1, link 1".to_owned();
+        refusal.at = "step \"s\", exprs item 1, method 1".to_owned();
         let difference = dtype_difference(&case, &prediction, &elsewhere).expect("a difference");
         assert!(difference.contains("Polars refuses it"), "{difference}");
         // And a refusal of the rows is no refusal of the schema the tables were asked about.
@@ -1978,19 +1978,19 @@ mod tests {
         assert!(
             is_inside_an_expression_that_may_not_end_for_all_the_tables_know(
                 why,
-                "step \"s\", exprs item 1, the start"
+                "step \"s\", exprs item 1, the root"
             )
         );
         assert!(
             is_inside_an_expression_that_may_not_end_for_all_the_tables_know(
                 why,
-                "step \"s\", exprs item 1, link 3"
+                "step \"s\", exprs item 1, method 3"
             )
         );
         // Another item, another location of the same one, and another reason are no explanation.
         for refused in [
-            "step \"s\", exprs item 2, the start",
-            "step \"s\", exprs item 12, the start",
+            "step \"s\", exprs item 2, the root",
+            "step \"s\", exprs item 12, the root",
             "step \"s\", exprs item 1",
         ] {
             assert!(
@@ -2001,7 +2001,7 @@ mod tests {
         assert!(
             !is_inside_an_expression_that_may_not_end_for_all_the_tables_know(
                 "step \"s\", exprs item 1: a count that may not end",
-                "step \"s\", exprs item 1, the start"
+                "step \"s\", exprs item 1, the root"
             )
         );
     }

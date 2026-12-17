@@ -436,7 +436,7 @@ fn operand(class: Representative, kind: Operand, receiver: bool) -> Result<Value
 
 #[derive(Clone, Copy)]
 enum LegacyFamily {
-    Number,
+    Numeric,
     String,
     Date,
 }
@@ -541,7 +541,7 @@ fn given_case(point: &Given) -> Result<Case, String> {
     {
         Some(LegacyFamily::Date)
     } else if class == Representative::Int64 && id != "Expr.filter" {
-        Some(LegacyFamily::Number)
+        Some(LegacyFamily::Numeric)
     } else {
         None
     };
@@ -582,7 +582,7 @@ fn given_case(point: &Given) -> Result<Case, String> {
     // What stands beside an aggregate is met by it, as one operand is by another.
     let value = if point.stands_as_an_operand {
         let (left, combine) = match legacy {
-            Some(LegacyFamily::Number) => ("m".to_owned(), "Expr.add"),
+            Some(LegacyFamily::Numeric) => ("m".to_owned(), "Expr.add"),
             Some(LegacyFamily::String) => ("t".to_owned(), "Expr.eq"),
             Some(LegacyFamily::Date) => ("d".to_owned(), "Expr.eq"),
             None => (column_of(class, false), "Expr.eq"),

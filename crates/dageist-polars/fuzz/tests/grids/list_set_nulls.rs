@@ -263,7 +263,7 @@ impl Tail {
 
 /// Where the call stands: a context of the framework's, or one of the three the grid adds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Where {
+enum CallContext {
     ExpressionContext(ExpressionContext),
     /// The step `with_columns`.
     WithColumns,
@@ -279,7 +279,7 @@ struct Point {
     side: Option<Side>,
     given: Option<Given>,
     method: Option<&'static str>,
-    context: Option<Where>,
+    context: Option<CallContext>,
     tail: Option<Tail>,
 }
 
@@ -400,12 +400,12 @@ fn side_of(given: Given, pivot: bool) -> Value {
 }
 
 /// The call the cell asks, with what follows it, and whether the context holds a predicate.
-fn held(point: &Point, context: Where) -> Result<Value, String> {
+fn held(point: &Point, context: CallContext) -> Result<Value, String> {
     let side = point.side.ok_or("no side")?;
     let given = point.given.ok_or("no null")?;
     let method = point.method.ok_or("no method")?;
     let tail = point.tail.ok_or("no tail")?;
-    let pivot = context == Where::ExpressionContext(ExpressionContext::PivotAggregate);
+    let pivot = context == CallContext::ExpressionContext(ExpressionContext::PivotAggregate);
     let nulled = side_of(given, pivot);
     // What stands on the other side is the column of lists the world holds, or the values of the
     // group in a pivot's aggregate.
@@ -421,8 +421,8 @@ fn held(point: &Point, context: Where) -> Result<Value, String> {
 }
 
 /// What a context that needs a predicate, or one value for each group, follows the call with.
-fn predicate_methods(context: Where) -> Vec<Value> {
-    let Where::ExpressionContext(ExpressionContext::Context(context)) = context else {
+fn predicate_methods(context: CallContext) -> Vec<Value> {
+    let CallContext::ExpressionContext(ExpressionContext::Context(context)) = context else {
         return Vec::new();
     };
     let tested = || call("Expr.is_not_null", json!({}));
@@ -456,14 +456,14 @@ fn case_of(point: &Point) -> Result<Case, String> {
     let held = held(point, context)?;
     let working = working();
     match context {
-        Where::ExpressionContext(ExpressionContext::Context(context)) => {
+        CallContext::ExpressionContext(ExpressionContext::Context(context)) => {
             contexts::at(context, held, working)
         }
-        Where::ExpressionContext(
+        CallContext::ExpressionContext(
             ExpressionContext::Window | ExpressionContext::WindowThatJoins,
         ) => {
             let mut over = json!({ "partition_by": many(vec![column("k")]) });
-            if context == Where::ExpressionContext(ExpressionContext::WindowThatJoins) {
+            if context == CallContext::ExpressionContext(ExpressionContext::WindowThatJoins) {
                 over["mapping_strategy"] = json!({ "choice": "join" });
             }
             Case::of_step(
@@ -473,7 +473,7 @@ fn case_of(point: &Point) -> Result<Case, String> {
                 Connections::new(),
             )
         }
-        Where::ExpressionContext(ExpressionContext::PivotAggregate) => Case::of_step(
+        CallContext::ExpressionContext(ExpressionContext::PivotAggregate) => Case::of_step(
             "LazyFrame.pivot",
             json!({
                 "on": { "columns": ["k"] },
@@ -485,13 +485,13 @@ fn case_of(point: &Point) -> Result<Case, String> {
             working,
             Connections::new().table("on_k", df!("k" => ["a", "b"]).expect("the values")),
         ),
-        Where::WithColumns => Case::of_step(
+        CallContext::WithColumns => Case::of_step(
             "LazyFrame.with_columns",
             json!({ "exprs": many(vec![held]) }),
             working,
             Connections::new(),
         ),
-        Where::GroupWithNoKey => Case::of_grouping(
+        CallContext::GroupWithNoKey => Case::of_grouping(
             json!({}),
             vec![call(
                 "LazyGroupBy.agg",
@@ -500,7 +500,7 @@ fn case_of(point: &Point) -> Result<Case, String> {
             working,
             Connections::new(),
         ),
-        Where::WindowOverAScalar => Case::of_step(
+        CallContext::WindowOverAScalar => Case::of_step(
             "LazyFrame.select",
             json!({ "exprs": many(vec![then(
                 held,
@@ -524,7 +524,7 @@ fn pivot_values(point: &Point) -> String {
 fn judged(point: &Point, question: &Question) -> Judged<Outcome> {
     let case = case_of(point);
     let select = point.context
-        == Some(Where::ExpressionContext(ExpressionContext::Context(
+        == Some(CallContext::ExpressionContext(ExpressionContext::Context(
             Context::step(Outer::Select),
         )));
     let held_to_polars = case
@@ -539,15 +539,15 @@ fn judged(point: &Point, question: &Question) -> Judged<Outcome> {
     }
 }
 
-fn contexts_of_the_cell() -> Choices<Where> {
+fn contexts_of_the_cell() -> Choices<CallContext> {
     ExpressionContext::axis("context")
-        .map(Where::ExpressionContext)
+        .map(CallContext::ExpressionContext)
         .and(Choices::of(
             "context",
             [
-                ("with_columns", Where::WithColumns),
-                ("group by with no key", Where::GroupWithNoKey),
-                ("window over one value", Where::WindowOverAScalar),
+                ("with_columns", CallContext::WithColumns),
+                ("group by with no key", CallContext::GroupWithNoKey),
+                ("window over one value", CallContext::WindowOverAScalar),
             ],
         ))
 }

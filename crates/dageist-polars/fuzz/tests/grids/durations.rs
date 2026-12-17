@@ -37,7 +37,7 @@ struct Receiver {
 
 /// A string, and what its units add up to where it is a duration of integer amounts of units.
 #[derive(Clone)]
-struct Length {
+struct DurationString {
     string: String,
     /// The amounts and the units they are of, where the string is made of them.
     parts: Vec<(u64, &'static str)>,
@@ -47,7 +47,7 @@ struct Length {
 struct Point {
     method: Option<(&'static Entry, DurationUse)>,
     receiver: Option<Receiver>,
-    length: Option<Length>,
+    duration: Option<DurationString>,
 }
 
 /// How a unit of a duration counts, in nanoseconds, as Polars converts it: its length, and the
@@ -77,18 +77,18 @@ fn counts_of(unit: &str) -> (i128, i128) {
     }
 }
 
-impl Length {
+impl DurationString {
     /// Whether Polars cannot hold the length in the nanoseconds it adds its parts up in, either as
     /// long as it is or as long as it may be.
     fn overflows(&self) -> bool {
-        let (mut length, mut longest) = (0_i128, 0_i128);
+        let (mut duration, mut longest) = (0_i128, 0_i128);
         for (amount, unit) in &self.parts {
             let (short, long) = counts_of(unit);
-            length += i128::from(*amount) * short;
+            duration += i128::from(*amount) * short;
             longest += i128::from(*amount) * long;
         }
         let most = i128::from(i64::MAX);
-        length > most || longest > most
+        duration > most || longest > most
     }
 }
 
@@ -133,18 +133,18 @@ const OTHER_STRINGS: [&str; 15] = [
     "", "-", "+", "d", "1", "1x", "1d-1h", "1.5d", "1 d", "1D", "+1ns", "-1ns", "-0d", "+0d", "-1d",
 ];
 
-fn lengths() -> Choices<Length> {
-    let mut made: Vec<Length> = Vec::new();
+fn duration_strings() -> Choices<DurationString> {
+    let mut made: Vec<DurationString> = Vec::new();
     for unit in UNITS {
         for amount in AMOUNTS {
-            made.push(Length {
+            made.push(DurationString {
                 string: format!("{amount}{unit}"),
                 parts: vec![(amount, unit)],
             });
         }
     }
     for parts in COMPOUNDS {
-        made.push(Length {
+        made.push(DurationString {
             string: parts
                 .iter()
                 .map(|(amount, unit)| format!("{amount}{unit}"))
@@ -153,20 +153,20 @@ fn lengths() -> Choices<Length> {
         });
     }
     for string in OTHER_STRINGS {
-        made.push(Length {
+        made.push(DurationString {
             string: string.to_owned(),
             parts: Vec::new(),
         });
     }
     Choices::of(
-        "length",
-        made.into_iter().map(|length| {
-            let label = if length.overflows() {
-                format!("{} [too large]", length.string)
+        "duration",
+        made.into_iter().map(|duration| {
+            let label = if duration.overflows() {
+                format!("{} [too large]", duration.string)
             } else {
-                length.string.clone()
+                duration.string.clone()
             };
-            (label, length)
+            (label, duration)
         }),
     )
 }
@@ -293,7 +293,7 @@ enum Kind {
     Agreed,
     /// Polars panics, and the engine refuses before it is asked, in words of its own.
     Prevented,
-    /// The length overflows, which Polars is not asked.
+    /// The duration overflows, which Polars is not asked.
     NotAsked,
     Differs,
 }
@@ -347,19 +347,19 @@ fn unit_word(dtype: &DataType) -> &'static str {
 fn judge(point: &Point) -> Judged<Verdict> {
     let (_, using) = point.method.expect("a method");
     let receiver = point.receiver.as_ref().expect("a receiver");
-    let length = point.length.as_ref().expect("a length");
-    let engine = check_duration(&length.string, using, &receiver.dtype);
+    let duration = point.duration.as_ref().expect("a duration");
+    let engine = check_duration(&duration.string, using, &receiver.dtype);
     let said = |kind, words: String| Judged::new(Verdict(kind, words));
-    if length.overflows() {
+    if duration.overflows() {
         return match engine {
             Err(error) if error.reason() == TOO_LARGE => said(Kind::NotAsked, TOO_LARGE.to_owned()),
             other => said(
                 Kind::Differs,
-                format!("the length overflows; the engine says {other:?}"),
+                format!("the duration overflows; the engine says {other:?}"),
             ),
         };
     }
-    let polars = polars_says(using, &receiver.dtype, &length.string);
+    let polars = polars_says(using, &receiver.dtype, &duration.string);
     let verdict = match (&engine, &polars) {
         (Ok(()), Polars::Runs) => Verdict(Kind::Agreed, String::new()),
         (Err(error), Polars::Refuses(reason)) if error.reason() == reason => {
@@ -376,7 +376,7 @@ fn judge(point: &Point) -> Judged<Verdict> {
             // receiver is the one thing that does, so that the words are the ones of that refusal.
             let expected = format!(
                 "interval {} is too small for time unit {} and was rounded down to zero",
-                length.string,
+                duration.string,
                 unit_word(&receiver.dtype)
             );
             if error.reason() == expected {
@@ -421,13 +421,13 @@ fn a_duration_string_is_held_to_polars_on_every_receiver_and_never_asked_to_pani
     support::in_fresh_process(TEST, Vec::new, || {
         // Polars panics on some cells, and the default hook would print each of them.
         std::panic::set_hook(Box::new(|_| {}));
-        let lengths = lengths();
-        let (length_count, receiver_count, method_count) =
-            (lengths.len(), receivers().len(), methods().len());
+        let duration_strings = duration_strings();
+        let (duration_count, receiver_count, method_count) =
+            (duration_strings.len(), receivers().len(), methods().len());
         assert_eq!(method_count, 3, "offset_by, round and truncate");
         let known = [Known::new(
             Kind::NotAsked,
-            Pattern::new().contains_one_of("length", ["[too large]"]),
+            Pattern::new().contains_one_of("duration", ["[too large]"]),
             "the amounts of the duration add up to more than an i64 of nanoseconds, in the length of \
              it or in the longest it may be. Polars adds them unchecked, so that a build with overflow \
              checks panics and one without wraps around to another duration; the engine refuses it \
@@ -440,10 +440,10 @@ fn a_duration_string_is_held_to_polars_on_every_receiver_and_never_asked_to_pani
                 .axis(receivers(), |point, receiver| {
                     point.receiver = Some(receiver.clone())
                 })
-                .axis(lengths, |point, length| point.length = Some(length.clone()))
+                .axis(duration_strings, |point, duration| point.duration = Some(duration.clone()))
                 .judge(|point| judge(point).second_judge(parity::unwired()));
         // What fails the run is said by the default hook.
         drop(std::panic::take_hook());
-        verdicts.assert_agree(&known, method_count * receiver_count * length_count / 2);
+        verdicts.assert_agree(&known, method_count * receiver_count * duration_count / 2);
     });
 }

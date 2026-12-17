@@ -713,25 +713,25 @@ fn the_indices_of_a_gather_of_every_class_are_what_polars_says() {
 /// The indices a document writes: each integer at the edges, and lists of them.
 #[derive(Debug, Clone)]
 enum Indices {
-    Number(i64),
+    Integer(i64),
     List(Vec<i64>),
 }
 
 impl Indices {
     fn written(&self) -> Value {
         match self {
-            Self::Number(number) => expression_from(
-                call("polars.lit", json!({ "value": { "integer": number } })),
+            Self::Integer(index) => expression_from(
+                call("polars.lit", json!({ "value": { "integer": index } })),
                 Vec::new(),
             ),
-            Self::List(numbers) => many(numbers.iter().map(|number| integer(*number)).collect()),
+            Self::List(indices) => many(indices.iter().map(|index| integer(*index)).collect()),
         }
     }
 
-    fn numbers(&self) -> Vec<i64> {
+    fn indices(&self) -> Vec<i64> {
         match self {
-            Self::Number(number) => vec![*number],
-            Self::List(numbers) => numbers.clone(),
+            Self::Integer(index) => vec![*index],
+            Self::List(indices) => indices.clone(),
         }
     }
 }
@@ -743,9 +743,9 @@ fn indices() -> Choices<Indices> {
     let mut axis = Choices::new("indices");
     let mut every: Vec<i64> = Vec::new();
     for (_, written) in literals::edge_integers().iter() {
-        if let Written::Integer(number) = written {
-            every.push(*number);
-            axis = axis.with(format!("{number}"), Indices::Number(*number));
+        if let Written::Integer(index) = written {
+            every.push(*index);
+            axis = axis.with(format!("{index}"), Indices::Integer(*index));
         }
     }
     for number in every {
@@ -769,7 +769,7 @@ fn indices() -> Choices<Indices> {
         "a document holds no null among the integers of a list literal",
     )
     .leave_out(
-        "a list of whole numbers of another dtype than Int64",
+        "a list of whole indices of another dtype than Int64",
         "Python makes every list an Int64 series, so no list has another dtype",
     )
     .leave_out(LAZY_FRAME_OF_INDICES.0, LAZY_FRAME_OF_INDICES.1)
@@ -794,7 +794,7 @@ fn gather_indices_verdicts() -> Verdicts<Outcome> {
         .axis(indices(), |point, indices| {
             point.set("indices", indices.written());
             point.native = Some(Native::Gather {
-                by: By::Indices(indices.numbers().into_iter().map(Some).collect()),
+                by: By::Indices(indices.indices().into_iter().map(Some).collect()),
                 null_on_oob: false,
             });
         })
@@ -1440,7 +1440,7 @@ fn judged_with_dtypes(point: &Point, question: &Question) -> Judged<Outcome> {
 // A select after each step, on the table the step gives
 
 /// The calls a select after a step makes of a column: no call, one that every dtype takes, one that
-/// reads the value, and one that only numbers take.
+/// reads the value, and one that only indices take.
 fn selects() -> Choices<Option<&'static str>> {
     let mut axis = Choices::new("select").with("the column alone", None);
     for entry in ["Expr.is_null", "Expr.first", "Expr.max", "Expr.abs"] {
@@ -1450,7 +1450,7 @@ fn selects() -> Choices<Option<&'static str>> {
         "every other call",
         "the grids of the calls hold each on a column of every dtype; a select after a step reads \
          the dtype the step gives, which these four calls tell apart: one every dtype takes, one \
-         that reads a value, one that reads the order of the values and one that only numbers take",
+         that reads a value, one that reads the order of the values and one that only indices take",
     )
 }
 
@@ -1609,7 +1609,7 @@ fn known_remove_predicate() -> Vec<Known<Kind>> {
 }
 
 /// The classes `all_horizontal` casts to a Boolean when it combines the predicates of a remove, and
-/// that are not a Boolean: the numbers and the dtype Null, which Polars 2.2.0 casts on every table.
+/// that are not a Boolean: the indices and the dtype Null, which Polars 2.2.0 casts on every table.
 const CASTS_TO_BOOLEAN: [&str; 5] = ["Int8", "UInt8", "Float16", "Decimal(10, 2)", "Null"];
 
 /// The forms of a predicate other than a numeric literal, which is of no class of a column.

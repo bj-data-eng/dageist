@@ -1557,13 +1557,13 @@ enum Need {
     /// What is put between the elements joined: a string.
     String,
     /// An integer literal, which is no expression and no column.
-    Number,
+    Integer,
 }
 
 /// What a parameter is about, from its parameter kind and its name in Python.
 fn need_of(parameter: &Parameter) -> Need {
     if matches!(parameter.kind(), dageist_catalog::Kind::Value(_)) {
-        return Need::Number;
+        return Need::Integer;
     }
     match parameter.name() {
         "item" | "element" => Need::Elements,
@@ -1908,7 +1908,7 @@ fn source_of(need: Need, held: &Held) -> Result<String, String> {
             .ok_or_else(|| "the column holds no scalar elements to look for".to_owned()),
         Need::IndexOrCount => Ok("a".to_owned()),
         Need::String => Ok("g".to_owned()),
-        Need::Number => Err("a number typed in is no column".to_owned()),
+        Need::Integer => Err("an integer literal is no column".to_owned()),
     }
 }
 
@@ -1933,7 +1933,7 @@ const WIDTH_TOO_WIDE: &str = "a width too wide to ask Polars for";
 /// The argument a parameter is given in a cell, `None` where it is left to its default.
 fn argument_of(point: &ValuePoint, need: Need) -> Result<Option<Value>, String> {
     let (given, held) = (point.given(), &point.column);
-    if need == Need::Number {
+    if need == Need::Integer {
         return match given {
             Given::Literal => match point.literal.written() {
                 Written::Integer(number)
@@ -2017,7 +2017,7 @@ fn case_of(point: &ValuePoint) -> Result<Case, String> {
         arguments.insert(
             other.name().to_owned(),
             match need_of(other) {
-                Need::Number => doc::integer(1),
+                Need::Integer => doc::integer(1),
                 _ => integer_literal(0),
             },
         );
@@ -2075,9 +2075,9 @@ fn known_literals() -> Vec<Known<Kind>> {
              foretell it by casting the value as the catalogue does (#225)",
         )
         .saying_one_of(&[
-            "the start: conversion from `",
-            "the start: casting from ",
-            "the start: cannot cast ",
+            "the root: conversion from `",
+            "the root: casting from ",
+            "the root: cannot cast ",
         ]),
         Known::new(
             Kind::PolarsRefusesOnly,
@@ -2640,7 +2640,7 @@ fn integers_of_run() -> Choices<Option<Written>> {
 
 #[test]
 fn each_method_that_takes_a_value_is_what_polars_says_in_a_select() {
-    let calls = value_calls(|need| need != Need::Number);
+    let calls = value_calls(|need| need != Need::Integer);
     let mut known = known_unbuildable(&calls, "given");
     known.extend(known_values());
     given_grid(
@@ -2661,7 +2661,7 @@ fn each_method_that_takes_a_value_is_what_polars_says_in_each_context() {
         .into_iter()
         .filter(|context| *context != Context::Select)
         .collect();
-    let calls = value_calls(|need| need != Need::Number);
+    let calls = value_calls(|need| need != Need::Integer);
     let mut known = known_unbuildable(&calls, "given");
     known.extend(known_values());
     given_grid(
@@ -2678,7 +2678,7 @@ fn each_method_that_takes_a_value_is_what_polars_says_in_each_context() {
 
 #[test]
 fn each_literal_a_list_method_takes_is_what_polars_says_in_a_select() {
-    let calls = value_calls(|need| need != Need::Number);
+    let calls = value_calls(|need| need != Need::Integer);
     let mut known = known_literals();
     known.extend(known_values());
     literal_grid(
@@ -2700,7 +2700,7 @@ fn each_literal_a_list_method_takes_is_what_polars_says_in_each_context() {
         .into_iter()
         .filter(|context| *context != Context::Select)
         .collect();
-    let calls = value_calls(|need| need != Need::Number);
+    let calls = value_calls(|need| need != Need::Integer);
     let mut known = known_literals();
     known.extend(known_values());
     literal_grid(
@@ -2718,7 +2718,7 @@ fn each_literal_a_list_method_takes_is_what_polars_says_in_each_context() {
 
 #[test]
 fn each_number_a_list_method_takes_is_what_polars_says() {
-    let calls = value_calls(|need| need == Need::Number);
+    let calls = value_calls(|need| need == Need::Integer);
     let mut known = known_unbuildable(&calls, "value");
     known.extend(shared_among(known_literals()));
     known.push(

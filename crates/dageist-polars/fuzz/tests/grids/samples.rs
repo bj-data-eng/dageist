@@ -228,7 +228,7 @@ fn scalar_forms() -> Vec<(&'static str, Value)> {
     vec![
         ("n=a column", column("n")),
         (
-            "n=a cut of one value",
+            "n=a head of one value",
             column_then(
                 "n",
                 vec![call("Expr.head", json!({ "n": doc::integer_literal(1) }))],
@@ -441,7 +441,7 @@ enum Beside {
         n: Option<i64>,
         replaces: bool,
     },
-    Cut(i64),
+    Head(i64),
     Column,
 }
 
@@ -466,7 +466,7 @@ impl Beside {
                     ),
                 )],
             ),
-            Self::Cut(n) => column_then("n", vec![call("Expr.head", json!({ "n": small(*n) }))]),
+            Self::Head(n) => column_then("n", vec![call("Expr.head", json!({ "n": small(*n) }))]),
             Self::Column => column("n"),
         }
     }
@@ -664,7 +664,7 @@ fn forms_cells() -> Grid<Point> {
 
 /// The numeric literals given as `n` and as `fraction`, with each dtype a literal is given, with
 /// and without replacement, as an axis named `size`.
-fn numbers() -> Choices<Given> {
+fn numeric_literals() -> Choices<Given> {
     let values = literals::values_of_run(8);
     let words = literals::dtype_words_of_run();
     let mut axis = Choices::new("size");
@@ -696,11 +696,11 @@ fn numbers() -> Choices<Given> {
 }
 
 fn numeric_literals_cells() -> Grid<Point> {
-    Grid::<Point>::new("samples-numbers")
+    Grid::<Point>::new("samples-numeric-literals")
         .axis(methods(), |point, method| {
             point.method = Some(method.clone())
         })
-        .axis(numbers(), |point, given| point.given = Some(given.clone()))
+        .axis(numeric_literals(), |point, given| point.given = Some(given.clone()))
         .axis(engines(), |point, engine| point.engine = Some(*engine))
 }
 
@@ -895,7 +895,7 @@ fn besides() -> Choices<Beside> {
         );
     }
     for n in 1..=4 {
-        axis = axis.with(format!("a cut of {n}"), Beside::Cut(n));
+        axis = axis.with(format!("a head of {n}"), Beside::Head(n));
     }
     axis.with("a column", Beside::Column)
 }
@@ -1356,10 +1356,10 @@ const BESIDE: [(&str, usize, Beside2); 12] = [
     ("a sample of 2, with replacement", 2, Beside2::Sample),
     ("a sample of 3, with replacement", 3, Beside2::Sample),
     ("a sample of 4, with replacement", 4, Beside2::Sample),
-    ("a cut of 1", 1, Beside2::Cut),
-    ("a cut of 2", 2, Beside2::Cut),
-    ("a cut of 3", 3, Beside2::Cut),
-    ("a cut of 4", 3, Beside2::Cut),
+    ("a head of 1", 1, Beside2::Head),
+    ("a head of 2", 2, Beside2::Head),
+    ("a head of 3", 3, Beside2::Head),
+    ("a head of 4", 3, Beside2::Head),
     ("a column", 3, Beside2::Column),
 ];
 
@@ -1367,7 +1367,7 @@ const BESIDE: [(&str, usize, Beside2); 12] = [
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Beside2 {
     Sample,
-    Cut,
+    Head,
     Column,
 }
 
@@ -1401,7 +1401,7 @@ fn known_of_the_counts_it_refuses(context: &'static str, reason: &'static str) -
                 (_, Beside2::Column) => matches!(*first, 1 | 3),
                 // A `head` of more than one value is a count the walk allows beside a sample of one
                 // value, and refuses where the `head` is one value and the sample is not.
-                (_, Beside2::Cut) => count == 1 && *first != 1,
+                (_, Beside2::Head) => count == 1 && *first != 1,
                 (_, Beside2::Sample) => *first != count && (*first == 1 || count == 1),
             });
             (!besides.is_empty()).then(|| {
@@ -1514,7 +1514,7 @@ fn known_of_the_counts() -> Vec<Known<Kind>> {
     known.extend([
         Known::new(
             Kind::PolarsRefusesOnly,
-            Pattern::new().starts("beside", "a cut of"),
+            Pattern::new().starts("beside", "a head of"),
             "a `head` keeps as many values as it is given or the table's three rows, whichever is \
              fewer, which differs from the count of a sample beside it where the `head` is given \
              more values than the rows, or a sample is given fewer values than the `head` keeps, \

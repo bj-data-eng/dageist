@@ -4,7 +4,7 @@
 //!
 //! The functions are `polars.len`, which gives the number of rows of its context as one value;
 //! `polars.concat_list` and `polars.concat_arr`, which gather the values of each row of several
-//! expressions into a list or into an array whose width is the sum of the widths of its parts;
+//! expressions into a list or into an array whose width is the sum of the widths of its arguments;
 //! `polars.format`, which writes a string from a template and the values of its expressions;
 //! `polars.arg_where`, which gives the indices where a condition is true, and `polars.arg_sort_by`,
 //! which gives, for each position in the order the rows would take if they were sorted by several
@@ -187,7 +187,7 @@ fn expressing(name: &'static str) -> Choices<Which> {
 
 /// An expression a call is given.
 #[derive(Debug, Clone)]
-enum Part {
+enum Argument {
     /// An operand, and the methods after it.
     Of(Operand, Vec<Value>),
     /// The count of the rows, `polars.len`.
@@ -209,7 +209,7 @@ enum Wrap {
     Array,
 }
 
-impl Part {
+impl Argument {
     fn column(column: &Column) -> Self {
         Self::Of(Operand::Column(column.clone(), Form::Column), Vec::new())
     }
@@ -229,7 +229,7 @@ enum Beside {
 struct Spec {
     which: Which,
     /// The expressions the function is given, in order.
-    parts: Vec<Part>,
+    arguments: Vec<Argument>,
     /// The template of `format`, where the cell sets it: a `{}` for each expression otherwise.
     template: Option<String>,
     descending: Option<bool>,
@@ -275,10 +275,10 @@ fn gathered(held: Vec<Value>) -> Value {
     Value::Object(arguments)
 }
 
-/// The expression a part is, as an argument of the call at `expression_context`.
-fn argument_expression(part: &Part, expression_context: ExpressionContext) -> Result<Value, String> {
-    match part {
-        Part::Of(operand, methods) => {
+/// The expression a argument is, as an argument of the call at `expression_context`.
+fn argument_expression(argument: &Argument, expression_context: ExpressionContext) -> Result<Value, String> {
+    match argument {
+        Argument::Of(operand, methods) => {
             let held = operand_expression(operand, expression_context)?;
             Ok(if methods.is_empty() {
                 held
@@ -286,8 +286,8 @@ fn argument_expression(part: &Part, expression_context: ExpressionContext) -> Re
                 then(held, methods.clone())
             })
         }
-        Part::Len => Ok(expression_from(call("polars.len", json!({})), Vec::new())),
-        Part::Nested(held, wraps) => {
+        Argument::Len => Ok(expression_from(call("polars.len", json!({})), Vec::new())),
+        Argument::Nested(held, wraps) => {
             let mut held = operand_expression(
                 &Operand::Column(held.clone(), Form::Column),
                 expression_context,
@@ -306,7 +306,7 @@ fn argument_expression(part: &Part, expression_context: ExpressionContext) -> Re
             }
             Ok(held)
         }
-        Part::Array(held, width) => {
+        Argument::Array(held, width) => {
             let mut items = Vec::new();
             for _ in 0..*width {
                 items.push(operand_expression(
@@ -322,21 +322,21 @@ fn argument_expression(part: &Part, expression_context: ExpressionContext) -> Re
     }
 }
 
-/// The column a part reads, where it reads one.
-fn argument_column(part: &Part) -> Option<&Column> {
-    match part {
-        Part::Of(Operand::Column(held, _), _) | Part::Array(held, _) | Part::Nested(held, _) => {
+/// The column a argument reads, where it reads one.
+fn argument_column(argument: &Argument) -> Option<&Column> {
+    match argument {
+        Argument::Of(Operand::Column(held, _), _) | Argument::Array(held, _) | Argument::Nested(held, _) => {
             Some(held)
         }
-        Part::Of(Operand::Literal(..), _) | Part::Len => None,
+        Argument::Of(Operand::Literal(..), _) | Argument::Len => None,
     }
 }
 
 /// The expression the cell asks.
 fn expression(spec: &Spec) -> Result<Value, String> {
     let mut held = Vec::new();
-    for part in &spec.parts {
-        held.push(argument_expression(part, spec.expression_context)?);
+    for argument in &spec.arguments {
+        held.push(argument_expression(argument, spec.expression_context)?);
     }
     for (zone, at) in [(spec.first_zone, 0), (spec.second_zone, 1)] {
         if let (Some(zone), Some(held)) = (zone, held.get_mut(at)) {
@@ -364,7 +364,7 @@ fn expression(spec: &Spec) -> Result<Value, String> {
             let template = spec
                 .template
                 .clone()
-                .unwrap_or_else(|| "{}".repeat(spec.parts.len()));
+                .unwrap_or_else(|| "{}".repeat(spec.arguments.len()));
             arguments.insert("f_string".to_owned(), doc::string(&template));
             if !held.is_empty() {
                 arguments.insert("args".to_owned(), many(held));
@@ -398,8 +398,8 @@ fn select_context() -> dageist_catalog::allowed::Context {
 fn case_of(spec: &Spec) -> Result<Case, String> {
     let held = expression(spec)?;
     let mut labels: Vec<&str> = Vec::new();
-    for part in &spec.parts {
-        if let Some(held) = argument_column(part) {
+    for argument in &spec.arguments {
+        if let Some(held) = argument_column(argument) {
             labels.push(held.label.as_str());
         }
     }
@@ -466,7 +466,7 @@ fn question() -> Question {
 /// One cell of the grids.
 struct Point {
     which: Option<Which>,
-    parts: Vec<Part>,
+    arguments: Vec<Argument>,
     template: Option<String>,
     descending: Option<bool>,
     nulls_last: Option<bool>,
@@ -482,7 +482,7 @@ impl Default for Point {
     fn default() -> Self {
         Self {
             which: None,
-            parts: Vec::new(),
+            arguments: Vec::new(),
             template: None,
             descending: None,
             nulls_last: None,
@@ -500,7 +500,7 @@ impl Point {
     fn spec(&self) -> Result<Spec, String> {
         Ok(Spec {
             which: self.which.ok_or("no function")?,
-            parts: self.parts.clone(),
+            arguments: self.arguments.clone(),
             template: self.template.clone(),
             descending: self.descending,
             nulls_last: self.nulls_last,
@@ -521,31 +521,31 @@ impl Point {
         self.maintain_order = None;
     }
 
-    /// The expression at `at` is `part`, instead of what it was, and the ones before it are the
+    /// The expression at `at` is `argument`, instead of what it was, and the ones before it are the
     /// column of `Int64` where there are none.
-    fn give(&mut self, at: usize, part: Part) {
-        while self.parts.len() <= at {
-            self.parts.push(base_argument());
+    fn give(&mut self, at: usize, argument: Argument) {
+        while self.arguments.len() <= at {
+            self.arguments.push(base_argument());
         }
-        self.parts[at] = part;
+        self.arguments[at] = argument;
     }
 
     /// The first expression is `column`, a column.
     fn receive(&mut self, column: &Column) {
-        self.give(0, Part::column(column));
+        self.give(0, Argument::column(column));
     }
 
     /// The first expression is given as `form`, where it is a column.
     fn form(&mut self, form: Form) {
-        if let Some(Part::Of(Operand::Column(_, held), _)) = self.parts.first_mut() {
+        if let Some(Argument::Of(Operand::Column(_, held), _)) = self.arguments.first_mut() {
             *held = form;
         }
     }
 }
 
 /// What an expression is by default: a column of `Int64`.
-fn base_argument() -> Part {
-    Part::column(World::get().column("Int64"))
+fn base_argument() -> Argument {
+    Argument::column(World::get().column("Int64"))
 }
 
 fn judged(point: &Point, question: &Question) -> Judged<Outcome> {
@@ -619,7 +619,7 @@ fn no_expressions_grid() -> Verdicts<Outcome> {
             ),
             |point, which| {
                 point.call(*which);
-                point.parts.clear();
+                point.arguments.clear();
             },
         )
         .judge(|point| judged(point, &question))
@@ -654,7 +654,7 @@ fn pairs_grid() -> Verdicts<Outcome> {
         .axis(several("function"), |point, which| point.call(*which))
         .axis(receivers(), |point, first| point.receive(first))
         .axis(World::get().columns_of_run("operand"), |point, second| {
-            point.give(1, Part::column(second));
+            point.give(1, Argument::column(second));
         })
         .judge(|point| judged(point, &question))
 }
@@ -673,7 +673,7 @@ fn forms_grid() -> Verdicts<Outcome> {
         .axis(own_receivers(), |point, first| point.receive(first))
         .axis(operand_forms(), |point, form| point.form(*form))
         .axis(operands("operand"), |point, second| {
-            point.give(1, Part::Of(second.clone(), Vec::new()));
+            point.give(1, Argument::Of(second.clone(), Vec::new()));
         })
         .judge(|point| judged(point, &question))
 }
@@ -704,8 +704,8 @@ fn zones_grid() -> Verdicts<Outcome> {
                 ),
             |point, (first, second)| {
                 let datetime = World::get().column("Datetime(us, UTC)").clone();
-                point.give(0, Part::column(&datetime));
-                point.give(1, Part::column(&datetime));
+                point.give(0, Argument::column(&datetime));
+                point.give(1, Argument::column(&datetime));
                 point.first_zone = *first;
                 point.second_zone = *second;
             },
@@ -729,7 +729,7 @@ fn units_grid() -> Verdicts<Outcome> {
             point.receive(first);
         })
         .axis(second_of_every_unit(), |point, second| {
-            point.give(1, Part::Of(second.clone(), Vec::new()));
+            point.give(1, Argument::Of(second.clone(), Vec::new()));
         })
         .judge(|point| judged(point, &question))
 }
@@ -748,14 +748,14 @@ fn nestings() -> [(&'static str, Vec<Wrap>); 5] {
 
 /// A column of every unit, zone and precision, as it is, in an array, in a list and in each inside
 /// the other: the dtype that a list or an array gathers has them at every depth.
-fn nested(name: &'static str) -> Choices<Part> {
+fn nested(name: &'static str) -> Choices<Argument> {
     let mut axis = Choices::new(name);
     for label in OF_EVERY_UNIT {
         let column = World::get().column(label);
         for (how, wraps) in nestings() {
             axis = axis.with(
                 format!("{label} {how}"),
-                Part::Nested(column.clone(), wraps),
+                Argument::Nested(column.clone(), wraps),
             );
         }
     }
@@ -763,7 +763,7 @@ fn nested(name: &'static str) -> Choices<Part> {
 }
 
 /// The nestings and the elements an axis of lists and arrays leaves out, each with why.
-fn left_out_of_the_nestings(axis: Choices<Part>) -> Choices<Part> {
+fn left_out_of_the_nestings(axis: Choices<Argument>) -> Choices<Argument> {
     axis.leave_out(
         "a zone other than UTC",
         "the time zone is read where the tables measure the datetimes in a list or an array, as \
@@ -835,50 +835,50 @@ fn nested_grid() -> Verdicts<Outcome> {
             ),
             |point, which| point.call(*which),
         )
-        .axis(nested("first"), |point, part| point.give(0, part.clone()))
-        .axis(nested("second"), |point, part| point.give(1, part.clone()))
+        .axis(nested("first"), |point, argument| point.give(0, argument.clone()))
+        .axis(nested("second"), |point, argument| point.give(1, argument.clone()))
         .judge(|point| judged(point, &question))
 }
 
 /// An expression for the grid of the widths: a column, an array of the world, an array of a width
 /// that `concat_arr` makes of copies of a column, a list and a null.
-fn widths(name: &'static str) -> Choices<Part> {
+fn widths(name: &'static str) -> Choices<Argument> {
     let world = World::get();
     Choices::new(name)
-        .with("whole numbers", Part::column(world.column("Int64")))
+        .with("integers", Argument::column(world.column("Int64")))
         .with(
-            "an array of 2 whole numbers",
-            Part::column(world.column("Array(Int64, 2)")),
+            "an array of 2 integers",
+            Argument::column(world.column("Array(Int64, 2)")),
         )
         .with(
             "an array of 1 whole number",
-            Part::Array(world.column("Int64").clone(), 1),
+            Argument::Array(world.column("Int64").clone(), 1),
         )
         .with(
-            "an array of 3 whole numbers",
-            Part::Array(world.column("Int64").clone(), 3),
+            "an array of 3 integers",
+            Argument::Array(world.column("Int64").clone(), 3),
         )
         .with(
-            "an array of 5 whole numbers",
-            Part::Array(world.column("Int64").clone(), 5),
+            "an array of 5 integers",
+            Argument::Array(world.column("Int64").clone(), 5),
         )
         .with(
             "an array of 3 floats",
-            Part::Array(world.column("Float64").clone(), 3),
+            Argument::Array(world.column("Float64").clone(), 3),
         )
         .with(
             "an array of 3 texts",
-            Part::Array(world.column("String").clone(), 3),
+            Argument::Array(world.column("String").clone(), 3),
         )
         .with(
             "an array of 3 flags",
-            Part::Array(world.column("Boolean").clone(), 3),
+            Argument::Array(world.column("Boolean").clone(), 3),
         )
         .with(
-            "a list of whole numbers",
-            Part::column(world.column("List(Int64)")),
+            "a list of integers",
+            Argument::column(world.column("List(Int64)")),
         )
-        .with("a null", Part::column(world.column("Null")))
+        .with("a null", Argument::column(world.column("Null")))
 }
 
 /// The grid of arrays of widths that differ, beside integers, arrays of other inner dtypes, a list
@@ -901,8 +901,8 @@ fn widths_grid() -> Verdicts<Outcome> {
             ),
             |point, which| point.call(*which),
         )
-        .axis(widths("first"), |point, part| point.give(0, part.clone()))
-        .axis(widths("second"), |point, part| point.give(1, part.clone()))
+        .axis(widths("first"), |point, argument| point.give(0, argument.clone()))
+        .axis(widths("second"), |point, argument| point.give(1, argument.clone()))
         .judge(|point| judged(point, &question))
 }
 
@@ -918,13 +918,13 @@ fn threes_grid() -> Verdicts<Outcome> {
         )
         .axis(several("function"), |point, which| point.call(*which))
         .axis(of_each_dtype("first"), |point, column| {
-            point.give(0, Part::column(column));
+            point.give(0, Argument::column(column));
         })
         .axis(of_each_dtype("second"), |point, column| {
-            point.give(1, Part::column(column));
+            point.give(1, Argument::column(column));
         })
         .axis(of_each_dtype("third"), |point, column| {
-            point.give(2, Part::column(column));
+            point.give(2, Argument::column(column));
         })
         .judge(|point| judged(point, &question))
 }
@@ -934,9 +934,9 @@ fn many_expressions() -> Choices<Vec<&'static str>> {
     let mut axis = Choices::new("expressions");
     for count in [4_usize, 5, 8] {
         for (label, classes) in [
-            ("whole numbers", vec!["Int64"]),
-            ("whole numbers and floats", vec!["Int64", "Float64"]),
-            ("whole numbers and text", vec!["Int64", "String"]),
+            ("integers", vec!["Int64"]),
+            ("integers and floats", vec!["Int64", "Float64"]),
+            ("integers and text", vec!["Int64", "String"]),
             ("flags", vec!["Boolean"]),
             ("moments", vec!["Datetime(us)"]),
             (
@@ -982,9 +982,9 @@ fn many_grid() -> Verdicts<Outcome> {
         )
         .axis(several("function"), |point, which| point.call(*which))
         .axis(many_expressions(), |point, classes| {
-            point.parts = classes
+            point.arguments = classes
                 .iter()
-                .map(|label| Part::column(World::get().column(label)))
+                .map(|label| Argument::column(World::get().column(label)))
                 .collect();
         })
         .judge(|point| judged(point, &question))
@@ -1053,7 +1053,7 @@ fn boolean_parameters_grid() -> Verdicts<Outcome> {
         )
         .axis(receivers(), |point, first| point.receive(first))
         .axis(World::get().columns_of_run("operand"), |point, second| {
-            point.give(1, Part::column(second));
+            point.give(1, Argument::column(second));
         })
         .judge(|point| judged(point, &question))
 }
@@ -1124,7 +1124,7 @@ fn brace_shapes() -> Vec<(&'static str, &'static str)> {
         ("a space between the braces", "{ }"),
         ("a name of a letter outside ASCII", "{é}"),
         ("a specification of digits", "{:.2f}"),
-        ("a specification of whole numbers", "{:d}"),
+        ("a specification of integers", "{:d}"),
         ("a specification of text", "{:s}"),
         ("an empty specification", "{:}"),
         ("a specification that is none", "{:zz}"),
@@ -1179,7 +1179,7 @@ fn templates_grid() -> Verdicts<Outcome> {
             point.template = Some(template.clone());
         })
         .axis(expression_counts(), |point, count| {
-            point.parts = (0..*count).map(|_| base_argument()).collect();
+            point.arguments = (0..*count).map(|_| base_argument()).collect();
         })
         .judge(|point| judged(point, &question))
 }
@@ -1220,12 +1220,12 @@ fn template_classes_grid() -> Verdicts<Outcome> {
 }
 
 /// How many values an expression is, with the count of the rows beside them.
-fn counted(name: &'static str) -> Choices<Part> {
+fn counted(name: &'static str) -> Choices<Argument> {
     let mut axis = Choices::new(name);
     for (label, (operand, methods)) in counts(name).iter() {
-        axis = axis.with(label.to_owned(), Part::Of(operand.clone(), methods.clone()));
+        axis = axis.with(label.to_owned(), Argument::Of(operand.clone(), methods.clone()));
     }
-    axis.with("the count of the rows", Part::Len)
+    axis.with("the count of the rows", Argument::Len)
 }
 
 /// What stands beside the call, in `select` and in `with_columns`: no item, or a column of the
@@ -1254,8 +1254,8 @@ fn counts_grid() -> Verdicts<Outcome> {
             },
         )
         .axis(several("function"), |point, which| point.call(*which))
-        .axis(counted("first"), |point, part| point.give(0, part.clone()))
-        .axis(counted("second"), |point, part| point.give(1, part.clone()))
+        .axis(counted("first"), |point, argument| point.give(0, argument.clone()))
+        .axis(counted("second"), |point, argument| point.give(1, argument.clone()))
         .axis(steps(), |point, (beside, with_columns)| {
             point.beside = *beside;
             point.with_columns = *with_columns;
@@ -1265,10 +1265,10 @@ fn counts_grid() -> Verdicts<Outcome> {
 
 /// How many values a condition is: a Boolean for each row, one value, its first row, two values,
 /// one value that a call gives, a literal and a null.
-fn counted_conditions(name: &'static str) -> Choices<Part> {
+fn counted_conditions(name: &'static str) -> Choices<Argument> {
     let booleans = || World::get().column("Boolean").clone();
     let held =
-        |form: Form, methods: Vec<Value>| Part::Of(Operand::Column(booleans(), form), methods);
+        |form: Form, methods: Vec<Value>| Argument::Of(Operand::Column(booleans(), form), methods);
     Choices::new(name)
         .with("a column", held(Form::Column, Vec::new()))
         .with("one value", held(Form::Scalar, Vec::new()))
@@ -1306,8 +1306,8 @@ fn condition_counts_grid() -> Verdicts<Outcome> {
             ),
             |point, which| point.call(*which),
         )
-        .axis(counted_conditions("condition"), |point, part| {
-            point.give(0, part.clone());
+        .axis(counted_conditions("condition"), |point, argument| {
+            point.give(0, argument.clone());
         })
         .axis(steps(), |point, (beside, with_columns)| {
             point.beside = *beside;
@@ -1335,7 +1335,7 @@ fn len_grid() -> Verdicts<Outcome> {
             ),
             |point, which| {
                 point.call(*which);
-                point.parts.clear();
+                point.arguments.clear();
             },
         )
         .axis(steps(), |point, (beside, with_columns)| {
@@ -1524,7 +1524,7 @@ fn len_contexts_grid() -> Verdicts<Outcome> {
             ),
             |point, which| {
                 point.call(*which);
-                point.parts.clear();
+                point.arguments.clear();
             },
         )
         .judge(|point| judged(point, &question))
@@ -1868,7 +1868,7 @@ fn every_unit_zone_and_precision_is_what_polars_says() {
 /// The lists and the arrays of a datetime, a duration and a decimal of every time unit, time zone
 /// and precision the world stores as columns, each as one: what a column of a table is, which a
 /// call that gathers is given as it is and not made of what it gathers.
-fn stored(name: &'static str) -> Choices<Part> {
+fn stored(name: &'static str) -> Choices<Argument> {
     let world = World::get();
     let columns = world.columns("column");
     let mut axis = Choices::new(name);
@@ -1878,7 +1878,7 @@ fn stored(name: &'static str) -> Choices<Part> {
             .map(|(_, column)| column)
             .find(|column| column.dtype == dtype)
             .unwrap_or_else(|| panic!("the world stores no column of {label}"));
-        axis = axis.with(label, Part::column(column));
+        axis = axis.with(label, Argument::column(column));
     }
     left_out_of_the_nestings(axis).leave_out(
         "a stored list or array of a date, a whole number or a float",
@@ -1904,8 +1904,8 @@ fn stored_grid() -> Verdicts<Outcome> {
             ),
             |point, which| point.call(*which),
         )
-        .axis(stored("first"), |point, part| point.give(0, part.clone()))
-        .axis(stored("second"), |point, part| point.give(1, part.clone()))
+        .axis(stored("first"), |point, argument| point.give(0, argument.clone()))
+        .axis(stored("second"), |point, argument| point.give(1, argument.clone()))
         .judge(|point| judged(point, &question))
 }
 

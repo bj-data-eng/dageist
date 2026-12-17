@@ -1145,7 +1145,7 @@ fn names_difference(
             };
             if walked != said && difference.is_none() {
                 let location = if at == 0 {
-                    format!("{} at the start", expression.location())
+                    format!("{} at the root", expression.location())
                 } else {
                     format!("{} after link {at}", expression.location())
                 };
@@ -1225,7 +1225,7 @@ fn dtype_difference(
             }
         };
         let (root, methods) = ask::claimed_classes(step, expression);
-        if let Some(difference) = differs("at the start".to_owned(), root, &trace.root) {
+        if let Some(difference) = differs("at the root".to_owned(), root, &trace.root) {
             return Some(difference);
         }
         for (at, said) in trace.methods.iter().enumerate() {

@@ -51,7 +51,7 @@
 //! - the Boolean parameters are crossed in a select only, for the same reason;
 //! - the bound of a numeric literal is crossed with the methods that come between, the literal
 //!   given a dtype or not, in a select only: the grids of the open numbers hold it in every
-//!   context, and a quick run keeps one number of each sign and class;
+//!   context, and a quick run keeps one literal of each sign and class;
 //! - the classes of `other` of `dot` and the classes of receiver of `index_of` are crossed with a
 //!   column alone, and the forms of each with a receiver of a few classes: the class decides which
 //!   pairs Polars multiplies and which values it looks up, and the form decides how many.
@@ -449,7 +449,7 @@ fn contexts_grid() -> Verdicts<Outcome> {
 enum Between {
     Nothing,
     Absolute,
-    Running,
+    CumSum,
     CumSumThenAbsolute,
     CumProd,
     CumMax,
@@ -467,7 +467,7 @@ impl Between {
         match self {
             Self::Nothing => Vec::new(),
             Self::Absolute => vec![call("Expr.abs", json!({}))],
-            Self::Running => vec![call("Expr.cum_sum", json!({}))],
+            Self::CumSum => vec![call("Expr.cum_sum", json!({}))],
             Self::CumSumThenAbsolute => {
                 vec![call("Expr.cum_sum", json!({})), call("Expr.abs", json!({}))]
             }
@@ -507,19 +507,19 @@ fn betweens() -> Choices<Between> {
         [
             ("nothing", Between::Nothing),
             ("its absolute value", Between::Absolute),
-            ("a running sum", Between::Running),
+            ("a cumulative sum", Between::CumSum),
             (
-                "a running sum, then its absolute value",
+                "a cumulative sum, then its absolute value",
                 Between::CumSumThenAbsolute,
             ),
             ("a running product", Between::CumProd),
             ("a running greatest", Between::CumMax),
             (
-                "a sum with a number typed in",
+                "a sum with a literal",
                 Between::AddIntegerWithoutDtype,
             ),
             (
-                "a fill with a number typed in",
+                "a fill with a literal",
                 Between::FillNullIntegerWithoutDtype,
             ),
             ("a fill from the row before", Between::FilledForward),
@@ -550,7 +550,7 @@ fn betweens_of_a_bound() -> Choices<Between> {
 #[derive(Default)]
 struct LiteralPoint {
     which: Option<Which>,
-    number: Option<Written>,
+    literal: Option<Written>,
     with_dtype: bool,
     between: Option<Between>,
     expression_context: Option<ExpressionContext>,
@@ -565,24 +565,24 @@ const SELECT_ONLY_LITERALS: &str = "a numeric literal is crossed in a select onl
 /// between it and the bound.
 fn literals_grid() -> Verdicts<Outcome> {
     let question = question();
-    // At a quick run, one number of each class the walk and Polars tell apart: an integer by its
+    // At a quick run, one literal of each class the walk and Polars tell apart: an integer by its
     // sign and the smallest integer dtype that holds it, and a float by its sign and by whether it
     // has a fraction or is zero.
     let numbers = literals::edge_integers()
         .and(literals::edge_floats())
-        .named("number")
+        .named("literal")
         .one_of_each(
             Scale::of_run(),
-            "the sign and class of a whole number, and the sign, fraction and zero of a float",
+            "the sign and class of an integer, and the sign, fraction and zero of a float",
             |_, written| match written {
-                Written::Integer(number) => {
-                    format!("{:?}", literals::sign_and_dtype_of_integer(*number))
+                Written::Integer(literal) => {
+                    format!("{:?}", literals::sign_and_dtype_of_integer(*literal))
                 }
-                Written::Float(number) => format!(
+                Written::Float(literal) => format!(
                     "float {} {} {}",
-                    number.is_sign_negative(),
-                    number.fract() != 0.0,
-                    *number == 0.0
+                    literal.is_sign_negative(),
+                    literal.fract() != 0.0,
+                    *literal == 0.0
                 ),
                 other => other.label(),
             },
@@ -600,7 +600,7 @@ fn literals_grid() -> Verdicts<Outcome> {
             }),
             |point, which| point.which = Some(*which),
         )
-        .axis(numbers, |point, number| point.number = Some(number.clone()))
+        .axis(numbers, |point, literal| point.literal = Some(literal.clone()))
         .axis(
             Choices::of(
                 "dtype",
@@ -612,25 +612,25 @@ fn literals_grid() -> Verdicts<Outcome> {
         .judge(|point| {
             let (
                 Some(which),
-                Some(number),
+                Some(literal),
                 Some(between),
                 Some(ExpressionContext::Context(context)),
             ) = (
                 point.which,
-                &point.number,
+                &point.literal,
                 point.between,
                 point.expression_context,
             )
             else {
                 return Judged::new(Outcome::Unbuildable("a cell holds no choice".to_owned()));
             };
-            let word = point.with_dtype.then_some(match number {
+            let word = point.with_dtype.then_some(match literal {
                 Written::Float(_) => "Float64",
                 _ => "Int64",
             });
             let mut methods = between.methods();
             methods.push(call(which.id(), json!({})));
-            let held = expression_from(number.call(word), methods);
+            let held = expression_from(literal.call(word), methods);
             let case = contexts::at(context, held, World::get().of(&["Int64"]));
             let in_a_select = context == Context::step(Outer::Select);
             let held_to_polars = case
@@ -1160,7 +1160,7 @@ fn known() -> Vec<Known<Kind>> {
                 Kind::CannotTellPolarsAllows,
                 Pattern::new()
                     .is("dtype", "without a dtype")
-                    .is("between", "a fill with a number typed in"),
+                    .is("between", "a fill with a literal"),
                 "a numeric literal without an explicit dtype that is filled with another numeric \
                  literal is the supertype of the two, which Polars gives a dtype and the walk \
                  leaves not known, as it leaves the dtype of such a literal beside another operand \
