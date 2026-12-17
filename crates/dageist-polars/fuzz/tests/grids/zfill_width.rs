@@ -13,9 +13,9 @@
 use dageist_catalog::allowed::Context;
 use dageist_catalog::allowed::Representative;
 use dageist_fuzz::grid::{Choices, Judged, Known, Pattern};
+use dageist_polars_fuzz::contexts::contexts;
 use dageist_polars_fuzz::doc::{call, chain, column, column_then, float_literal, integer_literal};
 use dageist_polars_fuzz::literals;
-use dageist_polars_fuzz::places::places;
 use dageist_polars_fuzz::world::World;
 use polars::prelude::{DataType, Expr, NULL, NamedFrom, Series, col, lit};
 use serde_json::{Value, json};
@@ -80,7 +80,7 @@ enum PaddedString {
 
 #[derive(Default)]
 struct Point {
-    place: Option<Context>,
+    context: Option<Context>,
     width: Option<Width>,
     source: Option<Source>,
     string: Option<PaddedString>,
@@ -208,7 +208,7 @@ fn widths_held(width: Width) -> Series {
 }
 
 fn cell(point: &Point) -> Result<Cell, String> {
-    let context = point.place.expect("a place");
+    let context = point.context.expect("a place");
     let width = point.width.expect("a width");
     let source = point.source.expect("a source");
     let string = point.string.expect("a string");
@@ -220,7 +220,7 @@ fn cell(point: &Point) -> Result<Cell, String> {
 }
 
 fn judged(point: &Point) -> Judged<Verdict> {
-    let context = point.place.expect("a place");
+    let context = point.context.expect("a place");
     let width = point.width.expect("a width");
     let cell = match cell(point) {
         Ok(cell) => cell,
@@ -390,8 +390,8 @@ fn a_string_padded_with_zeros_past_the_width_polars_writes_is_held_to_polars_in_
     support::in_fresh_process(TEST, Vec::new, || {
         std::panic::set_hook(Box::new(|_| {}));
         let verdicts = super::panic_support::grid_in_a_process_of_its_own::<Point>("zfill-width")
-            .axis(places("place"), |point, context| {
-                point.place = Some(*context)
+            .axis(contexts("place"), |point, context| {
+                point.context = Some(*context)
             })
             .axis(widths(), |point, width| point.width = Some(*width))
             .axis(sources(), |point, source| point.source = Some(*source))

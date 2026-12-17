@@ -58,15 +58,15 @@
 
 use dageist_catalog::allowed::{Context, Outer};
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Scale, Verdicts};
+use dageist_polars_fuzz::contexts;
 use dageist_polars_fuzz::doc::{self, call, chain, column, many, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals::{self, Written};
-use dageist_polars_fuzz::places;
 use dageist_polars_fuzz::world::{Column, World};
 use polars::prelude::df;
 use serde_json::{Map, Value, json};
 
-use super::rolling::{Form, KEYS, NO_CLASS, Stand, given, known_unbuildable, select};
+use super::rolling::{ExpressionContext, Form, KEYS, NO_CLASS, given, known_unbuildable, select};
 use super::value_methods::{Operand, dtype_polars_gives, operand_forms, operands};
 
 /// A method of the batch.
@@ -200,16 +200,16 @@ struct Spec {
     /// The key, the other expression, the element or the count that the cell gives, and the name of
     /// the parameter it is given as.
     operands: Vec<(&'static str, Given)>,
-    stand: Stand,
+    expression_context: ExpressionContext,
     /// The methods between the receiver and the call: no method, or a bound and what follows it.
     before: Vec<Value>,
 }
 
-/// The expression of an operand given as the parameter `name` of the call at `stand`.
+/// The expression of an operand given as the parameter `name` of the call at `expression_context`.
 fn operand_expression(spec: &Spec, given_as: &Given) -> Result<Value, String> {
     match given_as {
         Given::Operand(Operand::Column(column, form)) => {
-            let (start, links) = given(column, *form, spec.stand, "as the operand")?;
+            let (start, links) = given(column, *form, spec.expression_context, "as the operand")?;
             Ok(chain(start, links))
         }
         Given::Operand(Operand::Literal(written, word)) => Ok(written.expression(word.as_deref())),
@@ -221,8 +221,12 @@ fn operand_expression(spec: &Spec, given_as: &Given) -> Result<Value, String> {
             match own {
                 Some(literal) => Ok(literal.expression()),
                 None => {
-                    let (start, links) =
-                        given(&spec.receiver, Form::OneValue, spec.stand, "as the element")?;
+                    let (start, links) = given(
+                        &spec.receiver,
+                        Form::OneValue,
+                        spec.expression_context,
+                        "as the element",
+                    )?;
                     Ok(chain(start, links))
                 }
             }
@@ -232,7 +236,12 @@ fn operand_expression(spec: &Spec, given_as: &Given) -> Result<Value, String> {
 
 /// The expression the cell asks.
 fn expression(spec: &Spec) -> Result<Value, String> {
-    let (start, mut links) = given(&spec.receiver, spec.form, spec.stand, "as the receiver")?;
+    let (start, mut links) = given(
+        &spec.receiver,
+        spec.form,
+        spec.expression_context,
+        "as the receiver",
+    )?;
     links.extend(spec.before.iter().cloned());
     let mut arguments = spec.arguments.clone();
     for (name, given_as) in &spec.operands {
@@ -260,11 +269,11 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
         }
     }
     let working = World::get().of(&labels);
-    match spec.stand {
-        Stand::Context(context) => places::at(context, held, working),
-        Stand::Window | Stand::WindowThatJoins => {
+    match spec.expression_context {
+        ExpressionContext::Context(context) => contexts::at(context, held, working),
+        ExpressionContext::Window | ExpressionContext::WindowThatJoins => {
             let mut over = json!({ "partition_by": many(vec![column("k")]) });
-            if spec.stand == Stand::WindowThatJoins {
+            if spec.expression_context == ExpressionContext::WindowThatJoins {
                 over["mapping_strategy"] = json!({ "choice": "join" });
             }
             Case::of_step(
@@ -274,7 +283,7 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
                 Connections::new(),
             )
         }
-        Stand::PivotAggregate => Case::of_step(
+        ExpressionContext::PivotAggregate => Case::of_step(
             "LazyFrame.pivot",
             json!({
                 "on": { "columns": ["k"] },
@@ -324,7 +333,7 @@ struct Point {
     receiver: Option<Column>,
     form: Option<Form>,
     operands: Vec<(&'static str, Given)>,
-    stand: Option<Stand>,
+    expression_context: Option<ExpressionContext>,
     before: Vec<Value>,
 }
 
@@ -336,7 +345,7 @@ impl Point {
             receiver: self.receiver.clone().ok_or("no receiver")?,
             form: self.form.ok_or("no form")?,
             operands: self.operands.clone(),
-            stand: self.stand.unwrap_or_else(select),
+            expression_context: self.expression_context.unwrap_or_else(select),
             before: self.before.clone(),
         })
     }
@@ -372,7 +381,9 @@ impl Point {
 
 fn judged(point: &Point, question: &Question) -> Judged<Outcome> {
     let spec = point.spec();
-    let held = spec.as_ref().is_ok_and(|spec| spec.stand == select());
+    let held = spec
+        .as_ref()
+        .is_ok_and(|spec| spec.expression_context == select());
     let case = spec.and_then(|spec| case_of(&spec));
     let held_to_polars = case.as_ref().ok().filter(|_| held).map(dtype_polars_gives);
     let judged = question.judge(case);
@@ -396,9 +407,12 @@ fn forms() -> Choices<Form> {
 fn receivers_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("by-and-bounds-receivers")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(methods("method", |_| true), |point, which| {
             point.call(*which)
         })
@@ -411,12 +425,15 @@ fn receivers_grid() -> Verdicts<Outcome> {
 
 /// The grid of every context, for each method with its base arguments, over a column of an integer,
 /// of a string, of a float and of a date.
-fn places_grid() -> Verdicts<Outcome> {
+fn contexts_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("by-and-bounds-places")
-        .axis(Stand::axis("place"), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::axis("place"),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(methods("method", |_| true), |point, which| {
             point.call(*which)
         })
@@ -530,7 +547,7 @@ struct UntypedPoint {
     number: Option<Written>,
     typed: bool,
     between: Option<Between>,
-    stand: Option<Stand>,
+    expression_context: Option<ExpressionContext>,
 }
 
 /// Why the grid of the bound of a numeric literal stands in a select only.
@@ -565,9 +582,12 @@ fn untyped_grid() -> Verdicts<Outcome> {
             },
         );
     Grid::<UntypedPoint>::new("by-and-bounds-untyped")
-        .axis(Stand::select_only(SELECT_ONLY_NUMBERS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_NUMBERS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(
             methods("method", |which| {
                 matches!(which, Which::LowerBound | Which::UpperBound)
@@ -584,8 +604,17 @@ fn untyped_grid() -> Verdicts<Outcome> {
         )
         .axis(betweens(), |point, between| point.between = Some(*between))
         .judge(|point| {
-            let (Some(which), Some(number), Some(between), Some(Stand::Context(context))) =
-                (point.which, &point.number, point.between, point.stand)
+            let (
+                Some(which),
+                Some(number),
+                Some(between),
+                Some(ExpressionContext::Context(context)),
+            ) = (
+                point.which,
+                &point.number,
+                point.between,
+                point.expression_context,
+            )
             else {
                 return Judged::new(Outcome::Unbuildable("a cell holds no choice".to_owned()));
             };
@@ -596,7 +625,7 @@ fn untyped_grid() -> Verdicts<Outcome> {
             let mut links = between.links();
             links.push(call(which.id(), json!({})));
             let held = chain(number.call(word), links);
-            let case = places::at(context, held, World::get().of(&["Int64"]));
+            let case = contexts::at(context, held, World::get().of(&["Int64"]));
             let in_a_select = context == Context::step(Outer::Select);
             let held_to_polars = case
                 .as_ref()
@@ -620,9 +649,12 @@ fn untyped_grid() -> Verdicts<Outcome> {
 fn chained_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("by-and-bounds-chained")
-        .axis(Stand::axis("place"), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::axis("place"),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(
             methods("outer bound", |which| {
                 matches!(which, Which::LowerBound | Which::UpperBound)
@@ -671,9 +703,12 @@ fn boolean_parameters_grid() -> Verdicts<Outcome> {
         }
     }
     Grid::<Point>::new("by-and-bounds-boolean-parameters")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(settings, |point, (which, boolean, set)| {
             point.call(*which);
             point
@@ -711,9 +746,12 @@ fn operands_grid(
 ) -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new(name)
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(methods("method", keep), |point, which| point.call(*which))
         .axis(
             given_operands("operand", parameter),
@@ -754,9 +792,12 @@ fn elements_grid() -> Verdicts<Outcome> {
     let mut operands = given_operands("operand", "element");
     operands = operands.with("the value of the receiver", ("element", Given::OfReceiver));
     Grid::<Point>::new("by-and-bounds-elements")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(
             methods("method", |which| which.looks_for_one()),
             |point, which| point.call(*which),
@@ -790,9 +831,12 @@ fn pairs_grid() -> Verdicts<Outcome> {
         );
     }
     Grid::<Point>::new("by-and-bounds-pairs")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(
             methods("method", |which| which.other().is_some()),
             |point, which| point.call(*which),
@@ -828,9 +872,12 @@ fn forms_grid() -> Verdicts<Outcome> {
         }
     }
     Grid::<Point>::new("by-and-bounds-forms")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(
             methods("method", |which| {
                 which.key().is_some() || which.other().is_some()
@@ -1168,7 +1215,7 @@ fn every_receiver_of_a_by_or_a_bound_is_what_polars_says() {
 
 #[test]
 fn a_by_or_a_bound_is_what_polars_says_in_every_context() {
-    places_grid().assert_agree(&known(), 1_000);
+    contexts_grid().assert_agree(&known(), 1_000);
 }
 
 #[test]

@@ -13,11 +13,11 @@ use dageist_engine_contract::limits::Limit;
 use dageist_engine_contract::{Inputs, ListOrigin, RefusalSource, RunCause, StepRows};
 use dageist_fuzz::grid::{Grid, Judged, Kind as GridKind, Outcome};
 use dageist_polars_fuzz::ask::{Connected, collect, collect_on};
+use dageist_polars_fuzz::contexts;
 use dageist_polars_fuzz::doc::{call, chain, integer_literal};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth};
 use dageist_polars_fuzz::panics;
 use dageist_polars_fuzz::parity::{self, Difference};
-use dageist_polars_fuzz::places;
 use dageist_polars_fuzz::world::World;
 use dageist_polars_fuzz::{fixture_engine, with_engine};
 use polars::prelude::{
@@ -162,7 +162,7 @@ pub(super) fn at(
     } else {
         made
     };
-    let case = places::at(context, made.json.clone(), table.clone())?;
+    let case = contexts::at(context, made.json.clone(), table.clone())?;
     let native = native_at(context, &made, &table, &other)?;
     Ok(Cell {
         document: case.document,
@@ -190,14 +190,14 @@ pub(super) fn asked_at(
     } else {
         json
     };
-    let case = places::at(context, json.clone(), table.clone())?;
+    let case = contexts::at(context, json.clone(), table.clone())?;
     let reference = if context.outer() == Outer::GroupKey {
         let select = Context::all()
             .into_iter()
             .find(|held| held.outer() == Outer::Select && held.nested() == context.nested())
             .ok_or_else(|| format!("no select stands for the place {context}"))?;
         Some(Reference {
-            document: places::at(select, json, table.clone())?.document,
+            document: contexts::at(select, json, table.clone())?.document,
             keys: 1,
         })
     } else {
@@ -578,7 +578,7 @@ pub(super) fn values_agree(
     if engine.width() != polars.width() {
         return Err("the engine's columns are not those of Polars".to_owned());
     }
-    let by_place = |mut frame: DataFrame| {
+    let by_position = |mut frame: DataFrame| {
         let names: Vec<String> = (0..frame.width()).map(|at| format!("c{at}")).collect();
         frame
             .set_column_names(&names)
@@ -595,7 +595,7 @@ pub(super) fn values_agree(
             .sort(names, SortMultipleOptions::default().with_nulls_last(true))
             .unwrap_or(frame)
     };
-    let (engine, polars) = (by_place(engine), by_place(polars.clone()));
+    let (engine, polars) = (by_position(engine), by_position(polars.clone()));
     let ordered = matches!(context.outer(), Outer::Select | Outer::Filter | Outer::Sort);
     let agree = if ordered {
         engine.equals_missing(&polars)

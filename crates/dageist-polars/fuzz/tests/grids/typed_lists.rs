@@ -33,14 +33,14 @@
 use dageist_fuzz::grid::Scale;
 use dageist_fuzz::grid::{Choices, Grid, Known, Outcome, Pattern};
 use dageist_polars_fuzz::axes::{self, Param};
+use dageist_polars_fuzz::contexts;
 use dageist_polars_fuzz::doc::{call, chain, column, column_call, integer_literal, many};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Question};
 use dageist_polars_fuzz::lists::{self, Element, Listed};
-use dageist_polars_fuzz::places;
 use dageist_polars_fuzz::world::{Column, World};
 use serde_json::{Value, json};
 
-use super::rolling::{Stand, known_unbuildable};
+use super::rolling::{ExpressionContext, known_unbuildable};
 
 /// What a list is asked beside: no column, or an integer column.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -446,25 +446,29 @@ fn lists_of_each_kind() -> Choices<(Listed, Option<&'static str>)> {
 }
 
 #[derive(Default)]
-struct Placed {
-    stand: Option<Stand>,
+struct InContext {
+    expression_context: Option<ExpressionContext>,
     list: Option<(Listed, Option<&'static str>)>,
 }
 
-fn placed_case(point: &Placed) -> Result<Case, String> {
+fn context_case(point: &InContext) -> Result<Case, String> {
     let (list, word) = point.list.as_ref().ok_or("no list")?;
     let held = list.expression(*word);
     let working = World::get().of(&["Int64"]);
-    case_at(point.stand.ok_or("no place")?, held, working)
+    case_at(point.expression_context.ok_or("no place")?, held, working)
 }
 
-/// The case of `held` at `stand`.
-fn case_at(stand: Stand, held: Value, working: polars::prelude::DataFrame) -> Result<Case, String> {
-    match stand {
-        Stand::Context(context) => places::at(context, held, working),
-        Stand::Window | Stand::WindowThatJoins => {
+/// The case of `held` at `expression_context`.
+fn case_at(
+    expression_context: ExpressionContext,
+    held: Value,
+    working: polars::prelude::DataFrame,
+) -> Result<Case, String> {
+    match expression_context {
+        ExpressionContext::Context(context) => contexts::at(context, held, working),
+        ExpressionContext::Window | ExpressionContext::WindowThatJoins => {
             let mut over = json!({ "partition_by": many(vec![column("k")]) });
-            if stand == Stand::WindowThatJoins {
+            if expression_context == ExpressionContext::WindowThatJoins {
                 over["mapping_strategy"] = json!({ "choice": "join" });
             }
             Case::of_step(
@@ -477,7 +481,7 @@ fn case_at(stand: Stand, held: Value, working: polars::prelude::DataFrame) -> Re
                 Connections::new(),
             )
         }
-        Stand::PivotAggregate => Case::of_step(
+        ExpressionContext::PivotAggregate => Case::of_step(
             "LazyFrame.pivot",
             json!({
                 "on": { "columns": ["k"] },
@@ -498,14 +502,17 @@ fn case_at(stand: Stand, held: Value, working: polars::prelude::DataFrame) -> Re
 #[test]
 fn a_list_stands_in_every_context_as_polars_says() {
     let question = question();
-    Grid::<Placed>::new("typed-list-places")
-        .axis(Stand::axis("place"), |point, stand| {
-            point.stand = Some(*stand);
-        })
+    Grid::<InContext>::new("typed-list-places")
+        .axis(
+            ExpressionContext::axis("place"),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(lists_of_each_kind(), |point, list| {
             point.list = Some(list.clone());
         })
-        .judge(|point| question.judge(placed_case(point)))
+        .judge(|point| question.judge(context_case(point)))
         .assert_agree(&known_values(), 200);
 }
 
@@ -531,12 +538,12 @@ fn parameter_case(point: &Parameter) -> Result<Case, String> {
         )],
     );
     let working = World::get().of(&[&column_held.label]);
-    let stand = if point.window {
-        Stand::Window
+    let expression_context = if point.window {
+        ExpressionContext::Window
     } else {
         super::rolling::select()
     };
-    case_at(stand, item, working)
+    case_at(expression_context, item, working)
 }
 
 /// Every expression parameter of the catalogue, which a quick run keeps one of for each way the
@@ -588,7 +595,7 @@ fn a_list_given_as_any_expression_parameter_is_what_polars_says_in_a_select_and_
 struct Shifted {
     column: Option<Column>,
     list: Option<(Listed, Option<&'static str>)>,
-    stand: Option<Stand>,
+    expression_context: Option<ExpressionContext>,
 }
 
 fn shifted_case(point: &Shifted) -> Result<Case, String> {
@@ -602,7 +609,7 @@ fn shifted_case(point: &Shifted) -> Result<Case, String> {
         )],
     );
     case_at(
-        point.stand.ok_or("no place")?,
+        point.expression_context.ok_or("no place")?,
         item,
         World::get().of(&[&held.label]),
     )
@@ -619,12 +626,15 @@ fn a_shift_filled_with_a_list_is_what_polars_says_for_every_column() {
             point.list = Some(list.clone());
         })
         .axis(
-            Stand::select_only(
+            ExpressionContext::select_only(
                 "the fill is crossed in a select and in a window: a context does not read it \
                  differently",
             )
-            .and(Choices::of("place", [("window", Stand::Window)])),
-            |point, stand| point.stand = Some(*stand),
+            .and(Choices::of(
+                "place",
+                [("window", ExpressionContext::Window)],
+            )),
+            |point, expression_context| point.expression_context = Some(*expression_context),
         )
         .judge(|point| question.judge(shifted_case(point)))
         .assert_agree(&known_fills(), 100);

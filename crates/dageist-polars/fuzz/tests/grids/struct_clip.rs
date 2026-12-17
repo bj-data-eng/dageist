@@ -20,7 +20,7 @@ use serde_json::{Value, json};
 
 /// Where the clip is evaluated.
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Place {
+enum Context {
     /// A select.
     Select,
     /// The aggregates of a group by whose key is a column.
@@ -29,7 +29,7 @@ enum Place {
 
 #[derive(Default)]
 struct Point {
-    place: Option<Place>,
+    context: Option<Context>,
     held: Option<&'static str>,
     literal: Option<Value>,
     bound: Option<&'static str>,
@@ -75,12 +75,12 @@ fn working() -> DataFrame {
     .expect("a table of three rows")
 }
 
-fn places() -> Choices<Place> {
+fn contexts() -> Choices<Context> {
     Choices::of(
         "place",
         [
-            ("a select", Place::Select),
-            ("an aggregate of a group", Place::Aggregate),
+            ("a select", Context::Select),
+            ("an aggregate of a group", Context::Aggregate),
         ],
     )
 }
@@ -144,16 +144,16 @@ fn clip(point: &Point) -> Result<Value, String> {
 }
 
 fn case(point: &Point) -> Result<Case, String> {
-    let place = point.place.ok_or("no place")?;
+    let context = point.context.ok_or("no place")?;
     let item = clip(point)?;
-    match place {
-        Place::Select => Case::of_step(
+    match context {
+        Context::Select => Case::of_step(
             "LazyFrame.select",
             json!({ "named_exprs": named(vec![("out", item)]) }),
             working(),
             Connections::new(),
         ),
-        Place::Aggregate => Case::of_grouping(
+        Context::Aggregate => Case::of_grouping(
             json!({ "by": json!({ "many": [column("n")] }) }),
             vec![call(
                 "LazyGroupBy.agg",
@@ -173,7 +173,7 @@ fn known() -> Vec<Known<Kind>> {
 fn a_clip_by_a_struct_and_of_one_is_what_polars_says_for_every_literal() {
     let question = Question::any_refusal().at(Depth::Rows);
     Grid::<Point>::new("struct-clip")
-        .axis(places(), |point, place| point.place = Some(*place))
+        .axis(contexts(), |point, context| point.context = Some(*context))
         .axis(columns(), |point, held| point.held = Some(*held))
         .axis(literal_values(), |point, literal| {
             point.literal = Some(literal.clone());

@@ -62,15 +62,15 @@
 //!   column, where the tables have no class for it and the walk says it cannot tell (#237).
 
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
+use dageist_polars_fuzz::contexts;
 use dageist_polars_fuzz::doc::{self, call, chain, column, column_then, many, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals::Written;
-use dageist_polars_fuzz::places;
 use dageist_polars_fuzz::world::{Column, World};
 use polars::prelude::{Engine, df};
 use serde_json::{Map, Value, json};
 
-use super::rolling::{Form, KEYS, NO_CLASS, Stand, given, known_unbuildable, select};
+use super::rolling::{ExpressionContext, Form, KEYS, NO_CLASS, given, known_unbuildable, select};
 use super::value_methods::{Operand, dtype_polars_gives, operands};
 
 /// A method of the batch.
@@ -463,12 +463,17 @@ struct Spec {
     after: Vec<Value>,
     /// What the receiver is made into first.
     wrap: Wrap,
-    stand: Stand,
+    expression_context: ExpressionContext,
 }
 
 /// The expression the cell asks.
 fn expression(spec: &Spec) -> Result<Value, String> {
-    let (mut start, mut links) = given(&spec.receiver, spec.form, spec.stand, "as the receiver")?;
+    let (mut start, mut links) = given(
+        &spec.receiver,
+        spec.form,
+        spec.expression_context,
+        "as the receiver",
+    )?;
     for _ in 0..match spec.wrap {
         Wrap::Nothing => 0,
         Wrap::Struct => 1,
@@ -482,7 +487,7 @@ fn expression(spec: &Spec) -> Result<Value, String> {
     if let Some(index) = &spec.index {
         let held = match index {
             Index::Given(Operand::Column(column, form)) => {
-                let (start, links) = given(column, *form, spec.stand, "as the index")?;
+                let (start, links) = given(column, *form, spec.expression_context, "as the index")?;
                 chain(start, links)
             }
             Index::Given(Operand::Literal(written, word)) => written.expression(word.as_deref()),
@@ -503,11 +508,11 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
         labels.push(index.label.as_str());
     }
     let working = World::get().of(&labels);
-    match spec.stand {
-        Stand::Context(context) => places::at(context, held, working),
-        Stand::Window | Stand::WindowThatJoins => {
+    match spec.expression_context {
+        ExpressionContext::Context(context) => contexts::at(context, held, working),
+        ExpressionContext::Window | ExpressionContext::WindowThatJoins => {
             let mut over = json!({ "partition_by": many(vec![column("k")]) });
-            if spec.stand == Stand::WindowThatJoins {
+            if spec.expression_context == ExpressionContext::WindowThatJoins {
                 over["mapping_strategy"] = json!({ "choice": "join" });
             }
             Case::of_step(
@@ -517,7 +522,7 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
                 Connections::new(),
             )
         }
-        Stand::PivotAggregate => Case::of_step(
+        ExpressionContext::PivotAggregate => Case::of_step(
             "LazyFrame.pivot",
             json!({
                 "on": { "columns": ["k"] },
@@ -618,7 +623,7 @@ struct Point {
     index: Option<Index>,
     after: Vec<Value>,
     wrap: Option<Wrap>,
-    stand: Option<Stand>,
+    expression_context: Option<ExpressionContext>,
     engine: Option<Engine>,
 }
 
@@ -632,7 +637,7 @@ impl Point {
             index: self.index.clone(),
             after: self.after.clone(),
             wrap: self.wrap.unwrap_or(Wrap::Nothing),
-            stand: self.stand.unwrap_or_else(select),
+            expression_context: self.expression_context.unwrap_or_else(select),
         })
     }
 
@@ -711,7 +716,9 @@ fn rows_dtype_differ_from_the_plan(case: &Case, engine: Engine) -> Option<String
 fn judged(point: &Point, question: &Question) -> Judged<dageist_polars_fuzz::judge::Outcome> {
     let question = point.engine.map_or(*question, |engine| question.on(engine));
     let spec = point.spec();
-    let held = spec.as_ref().is_ok_and(|spec| spec.stand == select());
+    let held = spec
+        .as_ref()
+        .is_ok_and(|spec| spec.expression_context == select());
     let case = spec.and_then(|spec| case_of(&spec));
     let held_to_polars = case.as_ref().ok().filter(|_| held).map(dtype_polars_gives);
     let judged = question.judge(case);
@@ -752,9 +759,12 @@ const SELECT_ONLY_ARGUMENTS: &str = "every Boolean parameter and every index is 
 fn receivers_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("value-reads-receivers")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(methods("method", |_| true), |point, which| {
             point.call(*which);
         })
@@ -768,12 +778,15 @@ fn receivers_grid() -> Verdicts<Outcome> {
 
 /// The grid of every context, for each method with its base arguments, over the receivers of the
 /// groups the methods read differently, in each engine.
-fn places_grid() -> Verdicts<Outcome> {
+fn contexts_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("value-reads-places")
-        .axis(Stand::axis("place"), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::axis("context"),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(methods("method", |_| true), |point, which| {
             point.call(*which);
         })
@@ -790,9 +803,12 @@ fn places_grid() -> Verdicts<Outcome> {
 fn after_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("value-reads-calls-after")
-        .axis(Stand::axis("place"), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::axis("context"),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(afters(), |point, after| {
             point.call(after.which);
             point.after.clone_from(&after.links);
@@ -827,14 +843,14 @@ struct Stored {
 fn stored_elements() -> Choices<Stored> {
     let world = World::get();
     let plain = |id: &str| call(id, json!({}));
-    let place = |id: &str| call(id, json!({ "index": doc::integer_literal(0) }));
+    let get_at_index = |id: &str| call(id, json!({ "index": doc::integer_literal(0) }));
     let mut axis = Choices::new("read");
     for label in ["List(Date)", "List(Datetime(us))"] {
         for (read, link) in [
             ("list.sum", plain("Expr.list.sum")),
             ("list.first", plain("Expr.list.first")),
             ("list.max", plain("Expr.list.max")),
-            ("list.get", place("Expr.list.get")),
+            ("list.get", get_at_index("Expr.list.get")),
         ] {
             axis = axis.with(
                 format!("{label} then {read}"),
@@ -851,7 +867,7 @@ fn stored_elements() -> Choices<Stored> {
             ("arr.sum", plain("Expr.arr.sum")),
             ("arr.first", plain("Expr.arr.first")),
             ("arr.max", plain("Expr.arr.max")),
-            ("arr.get", place("Expr.arr.get")),
+            ("arr.get", get_at_index("Expr.arr.get")),
         ] {
             axis = axis.with(
                 format!("{label} then {read}"),
@@ -966,16 +982,16 @@ fn stored_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("value-reads-stored-elements")
         .axis(
-            Stand::axis("place").keep_unless(|_, stand| {
-                (*stand == Stand::PivotAggregate).then(|| {
+            ExpressionContext::axis("context").keep_unless(|_, expression_context| {
+                (*expression_context == ExpressionContext::PivotAggregate).then(|| {
                     "a pivot's aggregate begins with element(), whose class the walk does not \
                      know, so a call that reads what `to_physical` stores of it cannot be told: \
                      the grid of the contexts crosses it with no call after"
                         .to_owned()
                 })
             }),
-            |point, stand| {
-                point.stand = Some(*stand);
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
             },
         )
         .axis(
@@ -1005,9 +1021,12 @@ fn stored_grid() -> Verdicts<Outcome> {
 fn structs_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("value-reads-structs")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(methods("method", |_| true), |point, which| {
             point.call(*which);
         })
@@ -1041,9 +1060,12 @@ fn structs_grid() -> Verdicts<Outcome> {
 fn sorted_boolean_parameters_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("value-reads-boolean-parameters-of-is-sorted")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(
             methods("method", |which| which == Which::IsSorted),
             |point, which| point.call(*which),
@@ -1079,20 +1101,23 @@ fn set_boolean_parameter(point: &mut Point, name: &str, how: Option<Option<bool>
 
 /// The indexes `get` reads in the grid of its Boolean parameter: two that a table of three rows
 /// holds, counted from the start and from the end, and two it does not.
-const PLACES: [i64; 4] = [0, -1, 5, -5];
+const INDICES: [i64; 4] = [0, -1, 5, -5];
 
 /// The grid of `null_on_oob` of `get`, not set, true and false, beside the indexes a table of three
 /// rows holds and does not, and every class of receiver, in each engine.
 fn get_null_on_oob_grid() -> Verdicts<Outcome> {
     let question = question();
-    let mut places = Choices::new("index");
-    for place in PLACES {
-        places = places.with(place.to_string(), place);
+    let mut indices = Choices::new("index");
+    for index in INDICES {
+        indices = indices.with(index.to_string(), index);
     }
     Grid::<Point>::new("value-reads-boolean-parameters-of-get")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(
             methods("method", |which| which == Which::Get),
             |point, which| point.call(*which),
@@ -1100,9 +1125,9 @@ fn get_null_on_oob_grid() -> Verdicts<Outcome> {
         .axis(boolean_settings("null_on_oob", false), |point, how| {
             set_boolean_parameter(point, "null_on_oob", *how)
         })
-        .axis(places, |point, place| {
+        .axis(indices, |point, index| {
             point.index = Some(Index::Given(Operand::Literal(
-                Written::Integer(*place),
+                Written::Integer(*index),
                 None,
             )));
         })
@@ -1130,8 +1155,8 @@ fn get_null_on_oob_grid() -> Verdicts<Outcome> {
 fn indexes_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("value-reads-indexes")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
+        .axis(ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS), |point, expression_context| {
+            point.expression_context = Some(*expression_context);
         })
         .axis(
             methods("method", |which| which == Which::Get),
@@ -1176,9 +1201,12 @@ fn made_indexes_grid() -> Verdicts<Outcome> {
         shapes = shapes.with(made.label(), made);
     }
     Grid::<Point>::new("value-reads-made-indexes")
-        .axis(Stand::axis("place"), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::axis("context"),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(
             methods("method", |which| which == Which::Get),
             |point, which| point.call(*which),
@@ -1221,7 +1249,7 @@ fn made_indexes_grid() -> Verdicts<Outcome> {
 /// have no class of. Every line is shared, for the eight grids of this file use one list, and a
 /// grid that holds no cell of a line (the Boolean parameters of `is_sorted` hold no first row of a
 /// form it does not cross) would call it stale.
-fn known_of_the_places() -> Vec<Known<Kind>> {
+fn known_of_the_contexts() -> Vec<Known<Kind>> {
     [
         Known::new(
             Kind::CannotTellPolarsAllows,
@@ -1244,7 +1272,7 @@ fn known_of_the_places() -> Vec<Known<Kind>> {
         ]),
         Known::new(
             Kind::WalkRefusesOnly,
-            Pattern::new().is("place", "pivot aggregate"),
+            Pattern::new().is("context", "pivot aggregate"),
             "Polars lets an aggregation that gives a value for each row of its group stand in a \
              pivot where the walk refuses it: stricter by design",
         )
@@ -1258,10 +1286,10 @@ fn known_of_the_places() -> Vec<Known<Kind>> {
 /// `rle` with the fields of its struct in the other order, `value` before `len`.
 const STREAMS: [&str; 2] = ["streaming", "the one Polars picks"];
 
-/// What the walk and Polars say apart of the indexes `get` reads, of the runs `rle` gives, of the
+/// What the walk and Polars say apart of the indices `get` reads, of the runs `rle` gives, of the
 /// lists and arrays `to_physical` is refused for and of the slices of an array, as lines for each
 /// grid: `axis` is the axis that names the method, or the call after it, whose label holds the
-/// method's id. Every line is shared, for the same reason as those of `known_of_the_places`.
+/// method's id. Every line is shared, for the same reason as those of `known_of_the_contexts`.
 fn known_of_get_and_rle(axis: &'static str) -> Vec<Known<Kind>> {
     let rle = || Pattern::new().contains_one_of(axis, ["Expr.rle"]);
     let mut known: Vec<Known<Kind>> = [
@@ -1354,7 +1382,7 @@ fn known_of_get_and_rle(axis: &'static str) -> Vec<Known<Kind>> {
             Kind::PolarsPanicked,
             rle()
                 .one_of("engine", STREAMS)
-                .is("place", "group_key")
+                .is("context", "group_key")
                 .is("form", "a literal"),
             "the streaming engine of Polars 2.2.0 panics on the runs of a literal as the key of a \
              group; Polars' main branch answers it (#292)",
@@ -1362,7 +1390,7 @@ fn known_of_get_and_rle(axis: &'static str) -> Vec<Known<Kind>> {
         .saying("called `Option::unwrap()` on a `None` value"),
         Known::new(
             Kind::WalkRefusesOnly,
-            Pattern::new().one_of("place", KEYS).contains_one_of(
+            Pattern::new().one_of("context", KEYS).contains_one_of(
                 "call after",
                 [
                     "Expr.get then",
@@ -1441,7 +1469,7 @@ fn known_of_get_and_rle(axis: &'static str) -> Vec<Known<Kind>> {
                     "call after",
                     ["Expr.arr.reverse then head", "Expr.arr.reverse then tail"],
                 )
-                .is("place", "group_key")
+                .is("context", "group_key")
                 .is("engine", "in memory"),
             "the first or the last two rows of a column of three are two values, which the \
              in-memory engine of Polars refuses as the key of a group of three rows at execution, \
@@ -1494,7 +1522,7 @@ fn known_of_get_and_rle(axis: &'static str) -> Vec<Known<Kind>> {
 /// the first of `known_arguments` (a filter's predicate), the lines of `known_operands` that name
 /// the casts of a numeric literal, and no other.
 fn known_of_the_methods() -> Vec<Known<Kind>> {
-    let mut known = known_of_the_places();
+    let mut known = known_of_the_contexts();
     known.extend(super::value_methods::known_arguments());
     known.extend(super::value_methods::known_operands());
     for axis in ["method", "call after"] {
@@ -1517,7 +1545,7 @@ fn every_receiver_of_the_value_reads_is_what_polars_says() {
 
 #[test]
 fn a_value_read_is_what_polars_says_in_every_context() {
-    places_grid().assert_agree(&known(), 1_000);
+    contexts_grid().assert_agree(&known(), 1_000);
 }
 
 #[test]

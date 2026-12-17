@@ -1334,10 +1334,10 @@ impl Gen<'_> {
                 // index past the rows is Polars' to refuse as the rows decide, and the grids hold
                 // it.
                 let count = self.draw.pick(&[0_usize, 1, 2, 3]);
-                let places = (0..count)
+                let indices = (0..count)
                     .map(|_| Value::Integer(self.draw.pick(&[0_i64, 1, 2, -1, -2, 7])))
                     .collect();
-                given.push(("indices", Value::Many(places)));
+                given.push(("indices", Value::Many(indices)));
                 given.push(("null_on_oob", Value::Boolean(Some(true))));
             }
             Plain::GatherEvery => {

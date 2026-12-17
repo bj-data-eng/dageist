@@ -562,7 +562,7 @@ impl<'a> Asking<'a> {
     /// Whether the function an expression begins with may stand in the named positions that hold
     /// the expression: `element` stands only in a pivot's aggregate, and Polars panics where it
     /// stands anywhere else.
-    fn stands_here(&self, call: &Call) -> Result<(), Stop> {
+    fn allowed_in_context(&self, call: &Call) -> Result<(), Stop> {
         let Some(context) = Context::from_positions(&self.positions) else {
             return Ok(());
         };
@@ -737,7 +737,7 @@ impl<'a> Asking<'a> {
         self.path.push(Segment::Start);
         let mut state = match expression.start() {
             Start::Call(call) => {
-                self.stands_here(call)?;
+                self.allowed_in_context(call)?;
                 let arguments = self.arguments(call)?;
                 let entry = entry_of(call);
                 match (entry.kind(), builder(&entry.id())) {

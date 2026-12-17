@@ -1158,13 +1158,13 @@ fn a_parameter_that_polars_reads_as_one_value_is_given_one_as_polars_asks_in_a_s
             ("the rows", ArgumentForm::Rows),
         ],
     );
-    let places = Choices::of("place", [("select", false), ("window", true)]);
+    let contexts = Choices::of("place", [("select", false), ("window", true)]);
     Grid::<ScalarPoint>::new("taken-scalar-parameters")
         .axis(parameters, |point, parameter| {
             point.parameter = Some(*parameter)
         })
         .axis(forms, |point, form| point.form = Some(*form))
-        .axis(places, |point, windowed| point.windowed = *windowed)
+        .axis(contexts, |point, windowed| point.windowed = *windowed)
         .judge(|point| Judged::new(scalar_verdict(point, &frame)).second_judge(parity::unwired()))
         .assert_agree(
             &[Known::new(

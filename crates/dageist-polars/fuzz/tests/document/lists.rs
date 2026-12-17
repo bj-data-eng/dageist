@@ -242,18 +242,18 @@ fn polars_says(report: &Report) -> Said {
 
 /// Where the expression under test stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-enum Place {
+enum Context {
     Select,
     Sort,
     PivotAggregate,
 }
 
 /// The step that holds the expression, and the way from the step to the expression.
-fn step_of(place: Place, column: &str, links: Vec<Value>) -> (Value, Vec<Segment>) {
+fn step_of(context: Context, column: &str, links: Vec<Value>) -> (Value, Vec<Segment>) {
     let held = || chain(col_call(column), links.clone());
     let item = |parameter: &str| vec![Segment::Parameter(parameter.to_owned()), Segment::Item(0)];
-    match place {
-        Place::Select => (
+    match context {
+        Context::Select => (
             step(
                 "s",
                 "LazyFrame.select",
@@ -261,11 +261,11 @@ fn step_of(place: Place, column: &str, links: Vec<Value>) -> (Value, Vec<Segment
             ),
             item("exprs"),
         ),
-        Place::Sort => (
+        Context::Sort => (
             step("s", "LazyFrame.sort", json!({ "by": many(vec![held()]) })),
             item("by"),
         ),
-        Place::PivotAggregate => (
+        Context::PivotAggregate => (
             step(
                 "s",
                 "LazyFrame.pivot",
@@ -430,10 +430,10 @@ fn no_method_followed_by_any_call_is_run_into_a_panic_of_polars() {
         for (namespace, name, arguments) in methods() {
             let base = call(&format!("Expr.{namespace}.{name}"), arguments.clone());
             for (follower, link) in &followers {
-                for place in [Place::Select, Place::Sort, Place::PivotAggregate] {
+                for context in [Context::Select, Context::Sort, Context::PivotAggregate] {
                     // The contexts are asked of the calls that slice or aggregate: a sort key and a
                     // pivot's aggregate are one value or the rows.
-                    if place != Place::Select
+                    if context != Context::Select
                         && ![
                             "first", "last", "head", "tail", "n_unique", "sum", "min", "unique",
                         ]
@@ -444,7 +444,7 @@ fn no_method_followed_by_any_call_is_run_into_a_panic_of_polars() {
                     }
                     asked += 1;
                     let links = vec![base.clone(), link.clone()];
-                    let (value, _) = step_of(place, &column, links);
+                    let (value, _) = step_of(context, &column, links);
                     let Ok(document) =
                         Document::read(&document(vec![value]), TimeZonePolicy::Validate)
                     else {
@@ -463,7 +463,7 @@ fn no_method_followed_by_any_call_is_run_into_a_panic_of_polars() {
                         panicked
                             .entry(format!("{namespace}.{name} {arguments} then {follower}"))
                             .or_default()
-                            .push(format!("{column} in {place:?}"));
+                            .push(format!("{column} in {context:?}"));
                     }
                 }
             }
@@ -522,7 +522,7 @@ fn claimed_and_given(expression: Value) -> (Option<Representative>, Option<DataT
         .iter()
         .find(|walked| walked.location().path() == path)
         .and_then(|walked| walked.insertion_points().last().copied().flatten())
-        .and_then(|place| match place.after() {
+        .and_then(|insertion_point| match insertion_point.after() {
             After::Value { dtype, .. } => Some(dtype),
             _ => None,
         });
@@ -800,11 +800,11 @@ fn no_receiver_of_two_levels_is_run_into_a_panic_of_polars() {
             }
             for (start, before) in &starts {
                 for (label, link) in &calls {
-                    for (place, after) in [
-                        (Place::Select, None),
-                        (Place::Select, Some(call("Expr.first", json!({})))),
+                    for (context, after) in [
+                        (Context::Select, None),
+                        (Context::Select, Some(call("Expr.first", json!({})))),
                         // A pivot's aggregate is one value of the values of a group.
-                        (Place::PivotAggregate, Some(call("Expr.first", json!({})))),
+                        (Context::PivotAggregate, Some(call("Expr.first", json!({})))),
                     ] {
                         // The first of the runs of any column panics where Polars streams, as the
                         // streaming engine runs `rle` with the fields of its struct in the other
@@ -817,7 +817,7 @@ fn no_receiver_of_two_levels_is_run_into_a_panic_of_polars() {
                         let mut links = before.clone();
                         links.push(link.clone());
                         links.extend(after);
-                        let (value, _) = step_of(place, &column, links);
+                        let (value, _) = step_of(context, &column, links);
                         let Ok(document) =
                             Document::read(&document(vec![value]), TimeZonePolicy::Validate)
                         else {
@@ -836,7 +836,7 @@ fn no_receiver_of_two_levels_is_run_into_a_panic_of_polars() {
                             panicked
                                 .entry(format!("{start} then {label}"))
                                 .or_default()
-                                .push(format!("{column} in {place:?}"));
+                                .push(format!("{column} in {context:?}"));
                         }
                     }
                 }
@@ -1022,17 +1022,17 @@ fn no_argument_of_two_levels_is_run_into_a_panic_of_polars() {
         for receiver in &receivers {
             for (what, link) in &calls {
                 let sensitive = SENSITIVE_METHODS.iter().any(|name| what.starts_with(name));
-                for place in [Place::Select, Place::PivotAggregate] {
-                    if place == Place::PivotAggregate && !sensitive {
+                for context in [Context::Select, Context::PivotAggregate] {
+                    if context == Context::PivotAggregate && !sensitive {
                         continue;
                     }
                     asked += 1;
-                    let links = if place == Place::PivotAggregate {
+                    let links = if context == Context::PivotAggregate {
                         vec![link.clone(), call("Expr.first", json!({}))]
                     } else {
                         vec![link.clone()]
                     };
-                    let (value, _) = step_of(place, receiver, links);
+                    let (value, _) = step_of(context, receiver, links);
                     let Ok(document) =
                         Document::read(&document(vec![value]), TimeZonePolicy::Validate)
                     else {
@@ -1052,7 +1052,7 @@ fn no_argument_of_two_levels_is_run_into_a_panic_of_polars() {
                         Err(_) => panicked
                             .entry(key)
                             .or_default()
-                            .push(format!("{receiver} in {place:?}")),
+                            .push(format!("{receiver} in {context:?}")),
                         Ok(Ok(report))
                             // `is_in` is looked up in a collection of lists, which Polars accepts or
                             // refuses and does not panic on, as this test shows: the engine leaves
@@ -1065,7 +1065,7 @@ fn no_argument_of_two_levels_is_run_into_a_panic_of_polars() {
                             accepted
                                 .entry(key)
                                 .or_default()
-                                .push(format!("{receiver} in {place:?}"));
+                                .push(format!("{receiver} in {context:?}"));
                         }
                         Ok(_) => {}
                     }
@@ -1077,7 +1077,7 @@ fn no_argument_of_two_levels_is_run_into_a_panic_of_polars() {
         found
             .iter()
             .take(40)
-            .map(|(chain, places)| format!("{chain}: {}", places.join(", ")))
+            .map(|(chain, contexts)| format!("{chain}: {}", contexts.join(", ")))
             .collect::<Vec<_>>()
             .join("\n")
     };
@@ -1350,7 +1350,7 @@ fn a_refused_call_after_a_list_or_an_array_is_not_run_into_a_panic_of_polars() {
 fn a_refused_method_of_lists_is_reported_where_it_stands_with_the_words_of_the_walk() {
     let column = column_of(Representative::Array(Inner::Int64));
     let (value, path) = step_of(
-        Place::Select,
+        Context::Select,
         &column,
         vec![call("Expr.list.max", json!({}))],
     );
@@ -1394,7 +1394,7 @@ fn a_set_of_a_list_of_integers_and_a_list_of_one_field_structs_is_refused_where_
     let integers = column_of(Representative::List(Inner::Int64));
     let run_set = |receiver: &str, other: &str| {
         let (value, _) = step_of(
-            Place::Select,
+            Context::Select,
             receiver,
             vec![call(
                 "Expr.list.set_union",

@@ -304,15 +304,15 @@ pub fn has_several_steps(text: &str) -> bool {
 /// a number it writes or a value of a column, and a cast keeps the size of both, so it is worth the
 /// same wherever it stands, in a group or in a window as in a `select`.
 #[must_use]
-pub fn is_worth_the_same_wherever_it_stands(value: &Value) -> bool {
+pub fn is_worth_the_same_in_every_context(value: &Value) -> bool {
     match value {
         Value::Object(map) => {
             map.get("entry")
                 .and_then(Value::as_str)
                 .is_none_or(|entry| matches!(entry, "polars.lit" | "polars.col" | "Expr.cast"))
-                && map.values().all(is_worth_the_same_wherever_it_stands)
+                && map.values().all(is_worth_the_same_in_every_context)
         }
-        Value::Array(items) => items.iter().all(is_worth_the_same_wherever_it_stands),
+        Value::Array(items) => items.iter().all(is_worth_the_same_in_every_context),
         _ => true,
     }
 }
@@ -379,15 +379,15 @@ mod tests {
 
     #[test]
     fn a_count_of_literals_columns_and_casts_is_worth_the_same_wherever_it_stands() {
-        assert!(is_worth_the_same_wherever_it_stands(&integer_literal(5)));
-        assert!(is_worth_the_same_wherever_it_stands(&column("a")));
-        assert!(is_worth_the_same_wherever_it_stands(&then(
+        assert!(is_worth_the_same_in_every_context(&integer_literal(5)));
+        assert!(is_worth_the_same_in_every_context(&column("a")));
+        assert!(is_worth_the_same_in_every_context(&then(
             column("a"),
             [call("Expr.cast", json!({ "dtype": dtype("Int64") }))]
         )));
         for entry in ["Expr.sum", "Expr.len", "Expr.mul", "Expr.first"] {
             assert!(
-                !is_worth_the_same_wherever_it_stands(&then(column("a"), [call(entry, json!({}))])),
+                !is_worth_the_same_in_every_context(&then(column("a"), [call(entry, json!({}))])),
                 "{entry}"
             );
         }

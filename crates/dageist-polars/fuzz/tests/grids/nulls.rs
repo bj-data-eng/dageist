@@ -10,10 +10,10 @@ use dageist_catalog::allowed::{Context, Outer, Representative};
 use dageist_engine_contract::{RefusalSource, Rule};
 use dageist_fuzz::grid::{Choices, Grid, Known, Pattern, Verdicts};
 use dageist_polars_fuzz::axes::{self, Param};
+use dageist_polars_fuzz::contexts;
 use dageist_polars_fuzz::doc::{call, column, many, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals::{self, Literal, Written};
-use dageist_polars_fuzz::places;
 use dageist_polars_fuzz::world::{Column, World};
 use polars::prelude::{Engine, IntoLazy, col, df};
 use serde_json::{Value, json};
@@ -95,7 +95,7 @@ fn verdicts() -> Verdicts<Outcome> {
     grid().judge(|point| {
         let column = point.column.as_ref().expect("a column");
         question.judge(compared_key(point, column).and_then(|key| {
-            places::at(
+            contexts::at(
                 Context::step(Outer::JoinLeft),
                 key,
                 World::get().of(&[&column.label]),

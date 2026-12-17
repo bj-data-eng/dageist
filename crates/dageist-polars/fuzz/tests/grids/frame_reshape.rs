@@ -1482,7 +1482,7 @@ fn with_pick(point: &mut Point, at: usize, pick: &Pick) {
 }
 
 /// `on` as the positions `a`, `b`, `c`, `d` up to the `count`th.
-fn on_places(count: usize) -> Vec<String> {
+fn on_columns(count: usize) -> Vec<String> {
     ["a", "b", "c", "d"][..count]
         .iter()
         .map(|name| (*name).to_owned())
@@ -1504,7 +1504,7 @@ fn unpivot_three_verdicts() -> Verdicts<Outcome> {
         })
         .axis(meeting_picks("third column"), |point, third| {
             with_pick(point, 2, third);
-            set_unpivot(point, Some(on_places(3)), vec!["n".to_owned()]);
+            set_unpivot(point, Some(on_columns(3)), vec!["n".to_owned()]);
         })
         .axis(
             helper_n(
@@ -1556,7 +1556,7 @@ fn unpivot_four_verdicts() -> Verdicts<Outcome> {
         })
         .axis(four_picks("fourth column"), |point, fourth| {
             with_pick(point, 3, fourth);
-            set_unpivot(point, Some(on_places(4)), vec!["n".to_owned()]);
+            set_unpivot(point, Some(on_columns(4)), vec!["n".to_owned()]);
         })
         .axis(
             helper_n(
@@ -1726,7 +1726,7 @@ fn unpivot_three_parameterised_verdicts() -> Verdicts<Outcome> {
         )
         .axis(three_parameterised_picks("third column"), |point, third| {
             with_pick(point, 2, third);
-            set_unpivot(point, Some(on_places(3)), vec!["n".to_owned()]);
+            set_unpivot(point, Some(on_columns(3)), vec!["n".to_owned()]);
         })
         .axis(
             helper_n(

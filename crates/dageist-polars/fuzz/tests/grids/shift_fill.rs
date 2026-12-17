@@ -24,7 +24,7 @@ use super::open;
 
 /// Where the shift is evaluated.
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Place {
+enum Context {
     /// A select.
     Select,
     /// The aggregates of a group by whose key is a column.
@@ -33,18 +33,18 @@ enum Place {
 
 #[derive(Default)]
 struct Point {
-    place: Option<Place>,
+    context: Option<Context>,
     column: Option<Column>,
     fill: Option<Value>,
     count: Option<Option<i64>>,
 }
 
-fn places() -> Choices<Place> {
+fn contexts() -> Choices<Context> {
     Choices::of(
         "place",
         [
-            ("a select", Place::Select),
-            ("an aggregate of a group", Place::Aggregate),
+            ("a select", Context::Select),
+            ("an aggregate of a group", Context::Aggregate),
         ],
     )
 }
@@ -142,7 +142,7 @@ pub(super) fn counts() -> Choices<Option<i64>> {
 }
 
 fn case(point: &Point) -> Result<Case, String> {
-    let place = point.place.ok_or("no place")?;
+    let context = point.context.ok_or("no place")?;
     let held = point.column.as_ref().ok_or("no column")?;
     let mut arguments = json!({ "fill_value": point.fill.clone().ok_or("no fill")? });
     if let Some(count) = point.count.ok_or("no count")? {
@@ -150,14 +150,14 @@ fn case(point: &Point) -> Result<Case, String> {
     }
     let shifted = chain(column_call(&held.name), vec![call("Expr.shift", arguments)]);
     let working = World::get().of(&[&held.label]);
-    match place {
-        Place::Select => Case::of_step(
+    match context {
+        Context::Select => Case::of_step(
             "LazyFrame.select",
             json!({ "named_exprs": named(vec![("out", shifted)]) }),
             working,
             Connections::new(),
         ),
-        Place::Aggregate => Case::of_grouping(
+        Context::Aggregate => Case::of_grouping(
             json!({ "by": json!({ "many": [column("n")] }) }),
             vec![call(
                 "LazyGroupBy.agg",
@@ -205,7 +205,7 @@ fn known() -> Vec<Known<Kind>> {
 fn a_shift_filled_with_an_unresolved_literal_is_what_polars_says_for_every_column() {
     let question = Question::any_refusal().at(Depth::Rows);
     Grid::<Point>::new("shift-fill")
-        .axis(places(), |point, place| point.place = Some(*place))
+        .axis(contexts(), |point, context| point.context = Some(*context))
         .axis(columns(), |point, held| point.column = Some(held.clone()))
         .axis(fills(), |point, fill| point.fill = Some(fill.clone()))
         .axis(counts(), |point, count| point.count = Some(*count))

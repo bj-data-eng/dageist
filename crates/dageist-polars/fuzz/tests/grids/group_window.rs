@@ -48,7 +48,7 @@ static HAVING_CELLS: Cells = Cells::new(HAVING_GRID, HAVING_SERVES);
 struct Point {
     keys: Option<usize>,
     window: Option<usize>,
-    standing: Option<usize>,
+    aggregate_form: Option<usize>,
     finish: Option<usize>,
     rows: Option<usize>,
 }
@@ -269,9 +269,9 @@ pub(super) fn finishes() -> Choices<Vec<Value>> {
 }
 
 /// Where the window stands in the aggregates.
-fn standings() -> Choices<usize> {
+fn aggregate_forms() -> Choices<usize> {
     Choices::of(
-        "standing",
+        "aggregate_form",
         [
             ("a named aggregate", 0),
             ("a positional aggregate", 1),
@@ -281,7 +281,7 @@ fn standings() -> Choices<usize> {
     )
 }
 
-fn standing_finish(at: usize, window: &Value) -> Vec<Value> {
+fn finish_of_the_form(at: usize, window: &Value) -> Vec<Value> {
     let sum_of_a_column = || column_then("m", vec![call("Expr.sum", json!({}))]);
     vec![call(
         "LazyGroupBy.agg",
@@ -446,7 +446,10 @@ fn id_of(point: &Point) -> String {
         "{},{},{},{},{}",
         point.keys.expect("keys"),
         point.window.expect("a window"),
-        point.standing.or(point.finish).expect("where it stands"),
+        point
+            .aggregate_form
+            .or(point.finish)
+            .expect("where it stands"),
         point.rows.expect("a table"),
         usize::from(point.finish.is_some()),
     )
@@ -454,7 +457,7 @@ fn id_of(point: &Point) -> String {
 
 /// The id of the cell of the keys, the window and what finishes the group by with these labels,
 /// over `rows` rows, the window in the aggregates.
-fn id_named(keys: &str, window: &str, standing: usize, rows: usize) -> String {
+fn id_named(keys: &str, window: &str, aggregate_form: usize, rows: usize) -> String {
     let at = |labels: Vec<&str>, label: &str| {
         labels
             .iter()
@@ -466,18 +469,18 @@ fn id_named(keys: &str, window: &str, standing: usize, rows: usize) -> String {
         WINDOWS.iter().map(|(label, _)| label.as_str()).collect(),
         window,
     );
-    format!("{keys},{window},{standing},{rows},0")
+    format!("{keys},{window},{aggregate_form},{rows},0")
 }
 
 fn cell_of(id: &str) -> Result<(Cell, Context), String> {
     let at: Vec<usize> = id.split(',').filter_map(|part| part.parse().ok()).collect();
-    let [keys, window, standing, rows, having] = at[..] else {
+    let [keys, window, aggregate_form, rows, having] = at[..] else {
         return Err(format!("not a cell: {id}"));
     };
     let (_, keys) = &KEYS[keys];
     let (_, window) = &WINDOWS[window];
     let steps = if having == 1 {
-        let (_, finish) = &FINISHES[standing];
+        let (_, finish) = &FINISHES[aggregate_form];
         let condition = then(
             window.clone(),
             [call("Expr.gt", json!({ "other": integer_literal(0) }))],
@@ -489,7 +492,7 @@ fn cell_of(id: &str) -> Result<(Cell, Context), String> {
         steps.extend(finish.clone());
         steps
     } else {
-        standing_finish(standing, window)
+        finish_of_the_form(aggregate_form, window)
     };
     let (table, other) = tables(&[], &[], 3);
     let (table, other) = (table.head(Some(rows)), other.head(Some(rows)));
@@ -563,7 +566,7 @@ fn known_of_the_rule() -> Vec<Known<Kind>> {
         Known::new(
             Kind::Stricter,
             stands(call_labels(), &["3 rows"])
-                .one_of("standing", ["a named aggregate", "a positional aggregate"]),
+                .one_of("aggregate_form", ["a named aggregate", "a positional aggregate"]),
             "the calls make three groups, and a table of three rows has no fewer rows than groups,  \
                  which Polars plans a window for and takes; the engine does not know how many rows the  \
                  table has where the group by is built, so it refuses the window whatever they are:  \
@@ -579,7 +582,7 @@ fn known_of_the_rule() -> Vec<Known<Kind>> {
                 ],
                 &["1 row", "2 rows", "3 rows"],
             )
-            .one_of("standing", ["a named aggregate", "a positional aggregate"]),
+            .one_of("aggregate_form", ["a named aggregate", "a positional aggregate"]),
             "the keys make one group, and a table of a row or more has no fewer rows than groups,  \
                  which Polars plans a window for and takes; the engine does not know how many rows the  \
                  table has where the group by is built, so it refuses the window whatever they are:  \
@@ -590,7 +593,7 @@ fn known_of_the_rule() -> Vec<Known<Kind>> {
             Kind::Stricter,
             Pattern::new()
                 .is("keys", "polars.int_range of none")
-                .one_of("standing", ["a named aggregate", "a positional aggregate"]),
+                .one_of("aggregate_form", ["a named aggregate", "a positional aggregate"]),
             "the keys make no group, so that Polars evaluates no window of the aggregates and takes  \
                  the group by, whatever the table is; the engine does not know how many rows the table  \
                  has where the group by is built, so it refuses the window whatever they are: stricter by  \
@@ -758,8 +761,8 @@ fn a_window_in_the_aggregates_of_a_group_by_is_held_to_polars_over_every_count_o
         .axis(windows_of_run(), |point, window| {
             point.window = Some(*window)
         })
-        .axis(standings(), |point, standing| {
-            point.standing = Some(*standing);
+        .axis(aggregate_forms(), |point, aggregate_form| {
+            point.aggregate_form = Some(*aggregate_form);
         })
         .axis(rows(), |point, rows| point.rows = Some(*rows))
         .judge(judged);

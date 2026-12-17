@@ -12,12 +12,12 @@ use dageist_catalog::Entry;
 use dageist_catalog::allowed::{Context, Inner, Representative};
 use dageist_fuzz::grid::{Choices, Judged, Known, Pattern, Scale};
 use dageist_polars_fuzz::axes::{self, Does, Effect};
+use dageist_polars_fuzz::contexts::contexts;
 use dageist_polars_fuzz::doc::{
     call, chain, column, column_then, dtype, float_literal, integer_literal, many, string_literal,
     then,
 };
 use dageist_polars_fuzz::literals;
-use dageist_polars_fuzz::places::places;
 use serde_json::{Value, json};
 
 use super::panic_support::{
@@ -27,7 +27,7 @@ use super::support;
 
 #[derive(Default)]
 struct Point {
-    place: Option<Context>,
+    context: Option<Context>,
     value: Option<Value>,
     list: Option<Value>,
     then: Option<Option<Value>>,
@@ -426,7 +426,7 @@ fn rows() -> Choices<usize> {
 }
 
 fn cell(point: &Point) -> Result<Cell, String> {
-    let context = point.place.expect("a place");
+    let context = point.context.expect("a place");
     let value = point.value.clone().expect("a value");
     let list = point.list.clone().expect("a list");
     let rows = point.rows.expect("a table");
@@ -438,7 +438,7 @@ fn cell(point: &Point) -> Result<Cell, String> {
 }
 
 fn judged(point: &Point) -> Judged<Verdict> {
-    let context = point.place.expect("a place");
+    let context = point.context.expect("a place");
     let cell = match cell(point) {
         Ok(cell) => cell,
         Err(reason) => return Judged::new(Verdict(Kind::Unbuildable, reason)),
@@ -535,8 +535,8 @@ fn another_integer() -> Vec<String> {
 
 /// The contexts whose order is one expression: the key a table is sorted by and the order of a
 /// window.
-fn ordering_places() -> Vec<String> {
-    places("place")
+fn ordering_contexts() -> Vec<String> {
+    contexts("place")
         .iter()
         .map(|(label, _)| label.to_owned())
         .filter(|label| label == "sort" || label.ends_with("over.order_by"))
@@ -546,7 +546,7 @@ fn ordering_places() -> Vec<String> {
 /// The contexts of a group by that evaluate for each group, and of a window, which evaluates for
 /// each partition: a table of zero rows has no group and no partition.
 fn of_groups_and_windows() -> Vec<String> {
-    places("place")
+    contexts("place")
         .iter()
         .map(|(label, _)| label.to_owned())
         .filter(|label| {
@@ -557,7 +557,7 @@ fn of_groups_and_windows() -> Vec<String> {
 
 /// The contexts of a value a condition takes, which a table of zero rows has no row to take.
 fn of_a_value_a_condition_takes() -> Vec<String> {
-    places("place")
+    contexts("place")
         .iter()
         .map(|(label, _)| label.to_owned())
         .filter(|label| {
@@ -569,7 +569,7 @@ fn of_a_value_a_condition_takes() -> Vec<String> {
 /// The contexts that evaluate for each row.
 fn of_rows() -> Vec<String> {
     let (groups, values) = (of_groups_and_windows(), of_a_value_a_condition_takes());
-    places("place")
+    contexts("place")
         .iter()
         .map(|(label, _)| label.to_owned())
         .filter(|label| !groups.contains(label) && !values.contains(label))
@@ -661,7 +661,7 @@ fn column_known() -> Vec<Known<Kind>> {
                         .filter(|label| label.contains(", then ")),
                 )
                 .one_of("list", open_lists())
-                .one_of("place", ordering_places())
+                .one_of("place", ordering_contexts())
                 .is("table", "3 rows"),
             "the value a column is aggregated to is one value, which as the key a table is sorted \
              by or as the order of a window orders no row, so that Polars accepts it without \
@@ -920,8 +920,8 @@ fn a_value_looked_up_in_a_list_of_unresolved_integer_literals_is_held_to_polars_
     support::in_fresh_process(TEST, Vec::new, || {
         std::panic::set_hook(Box::new(|_| {}));
         let verdicts = super::panic_support::grid_in_a_process_of_its_own::<Point>("lookup-open")
-            .axis(places("place"), |point, context| {
-                point.place = Some(*context)
+            .axis(contexts("place"), |point, context| {
+                point.context = Some(*context)
             })
             .axis(values(), |point, value| point.value = Some(value.clone()))
             .axis(lists(), |point, list| point.list = Some(list.clone()))

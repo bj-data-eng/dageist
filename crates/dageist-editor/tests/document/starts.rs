@@ -1,7 +1,7 @@
 //! What the walk says of the six functions that name the column they give or select columns by
 //! index: `polars.row_index`, `ones`, `zeros`, `first`, `last` and `nth`. The dtype, the name and
 //! the number of values each gives, and the refusals that are its own, are what Python Polars 2.2.0
-//! gives; the engine-fuzz grid `named_and_placed` holds the same functions to Polars cell by cell.
+//! gives; the engine-fuzz grid `named_and_indexed` holds the same functions to Polars cell by cell.
 
 use crate::support::{
     FixtureEngine, RequestContext, call, chain, document, field, integer_literal, many, schema,

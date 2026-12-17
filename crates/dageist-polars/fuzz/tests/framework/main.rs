@@ -11,13 +11,13 @@ use dageist_catalog::{Applies, Kind, Role};
 use dageist_engine_contract::EngineError;
 use dageist_fuzz::grid::{Choices, Kind as _, Outcome as _};
 use dageist_polars_fuzz::axes::{self, Effect};
+use dageist_polars_fuzz::contexts;
 use dageist_polars_fuzz::doc::{
     call, chain, column_then, float_literal, integer_literal, many, then,
 };
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Outcome, Question};
 use dageist_polars_fuzz::literals::{self, Written};
 use dageist_polars_fuzz::parity;
-use dageist_polars_fuzz::places;
 use dageist_polars_fuzz::polars_example_dtype;
 use dageist_polars_fuzz::world::{World, dtypes_without_a_class};
 use serde_json::json;
@@ -178,7 +178,7 @@ fn every_scalar_class_is_a_dtype_a_literal_is_given_or_is_named_as_left_out() {
 
 #[test]
 fn every_context_the_tables_measure_is_on_the_axis_or_named_as_left_out() {
-    let axis = places::places("place");
+    let axis = contexts::contexts("context");
     for context in Context::all() {
         assert!(accounted(&axis, &context.name()), "{context}");
     }
@@ -191,8 +191,8 @@ fn an_integer_column_is_allowed_in_every_context_that_takes_a_value() {
     // filter, a having and a condition's predicate need a Boolean, and refuse it, a condition's
     // predicate only at execution.
     let question = Question::any_refusal().at(Depth::Rows);
-    for (label, context) in places::places("place").iter() {
-        let case = places::at(
+    for (label, context) in contexts::contexts("context").iter() {
+        let case = contexts::at(
             *context,
             dageist_polars_fuzz::doc::column("n"),
             World::get().of(&[]),

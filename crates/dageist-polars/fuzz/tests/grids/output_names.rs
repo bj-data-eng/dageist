@@ -79,12 +79,12 @@
 use dageist_catalog::allowed::{Context, Outer, Representative};
 use dageist_engine_contract::{RefusalSource, Rule};
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
+use dageist_polars_fuzz::contexts;
 use dageist_polars_fuzz::doc::{
     boolean, call, chain, column, column_call, column_then, columns, dtype, integer_literal, many,
     named, pattern, string,
 };
 use dageist_polars_fuzz::judge::{Case, Depth, Kind, Outcome, Question};
-use dageist_polars_fuzz::places;
 use dageist_polars_fuzz::world::{Column, World, values_of};
 use polars::prelude::{DataFrame, DataType, Engine, IntoSeries, NamedFrom, Series, StructChunked};
 use serde_json::{Value, json};
@@ -985,7 +985,7 @@ struct Point {
     after: Vec<Value>,
     table: Option<Table>,
     engine: Option<Engine>,
-    place: Option<Context>,
+    context: Option<Context>,
     /// Why the cell cannot be made, where an axis could not build its part.
     unbuildable: Option<String>,
 }
@@ -1012,12 +1012,14 @@ fn case(point: &Point) -> Result<Case, String> {
         return Err(reason.clone());
     }
     let expression = expression(point)?;
-    let place = point.place.unwrap_or_else(|| Context::step(Outer::Select));
+    let context = point
+        .context
+        .unwrap_or_else(|| Context::step(Outer::Select));
     for naming in &point.calls {
         dageist_catalog::entry(naming.entry())
             .ok_or_else(|| format!("the catalogue holds no entry {}", naming.entry()))?;
     }
-    places::at(place, expression, working_of(point)?)
+    contexts::at(context, expression, working_of(point)?)
 }
 
 fn question() -> Question {
@@ -1039,8 +1041,8 @@ fn question_of(point: &Point) -> Question {
 fn judged(point: &Point) -> Judged<Outcome> {
     let built = case(point);
     let select = point
-        .place
-        .is_none_or(|place| place == Context::step(Outer::Select));
+        .context
+        .is_none_or(|context| context == Context::step(Outer::Select));
     let in_full = built
         .as_ref()
         .ok()
@@ -1446,7 +1448,7 @@ fn a_call_after_a_name_method_is_named_as_polars_names_it() {
 // ---------------------------------------------------------------------------
 // the context an expression stands in
 
-fn place_verdicts() -> Verdicts<Outcome> {
+fn context_verdicts() -> Verdicts<Outcome> {
     let calls = namings(&[StringArgument::StartOfName], false);
     Grid::<Point>::new("output-names-places")
         .axis(
@@ -1459,14 +1461,14 @@ fn place_verdicts() -> Verdicts<Outcome> {
         .axis(calls_axis("call", calls), |point, naming| {
             point.calls = vec![naming.clone()];
         })
-        .axis(places::places("place"), |point, place| point.place = Some(*place))
+        .axis(contexts::contexts("place"), |point, context| point.context = Some(*context))
         .axis(engines(), |point, engine| point.engine = Some(*engine))
         .judge(judged)
 }
 
 #[test]
 fn a_name_method_in_every_context_is_what_polars_says() {
-    place_verdicts().assert_agree(&known(), 400);
+    context_verdicts().assert_agree(&known(), 400);
 }
 
 // ---------------------------------------------------------------------------
@@ -1750,7 +1752,7 @@ enum Keys {
     On,
 }
 
-fn key_places() -> Choices<Keys> {
+fn key_parameters() -> Choices<Keys> {
     Choices::of(
         "keys",
         [
@@ -1943,7 +1945,7 @@ fn join_key_verdicts() -> Verdicts<Outcome> {
         .axis(key_shapes(), |point, shape| {
             point.shape = Some(shape.clone())
         })
-        .axis(key_places(), |point, keys| point.keys = Some(*keys))
+        .axis(key_parameters(), |point, keys| point.keys = Some(*keys))
         .judge(|point| {
             let alias = point.shape.as_ref().is_some_and(KeyShape::has_an_alias);
             let question = if alias {

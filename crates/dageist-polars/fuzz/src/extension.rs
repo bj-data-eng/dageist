@@ -24,7 +24,7 @@
 //!   list, a rolling or dynamic group, or beside keys that call `extend_constant`, no count is
 //!   worked out and the case is held back, whatever number the count would be. A count of a
 //!   literal, a column and a cast is worth the same wherever it stands
-//!   ([`doc::is_worth_the_same_wherever_it_stands`]) and is read as the next item says;
+//!   ([`doc::is_worth_the_same_in_every_context`]) and is read as the next item says;
 //! - the count calls more than `polars.lit`, is held back by no item above, and Polars, asked what it
 //!   is alone in a `select` of the same rows, gives a value of more than that.
 //!
@@ -46,7 +46,7 @@ use crate::ask::{self, Connected};
 use crate::doc::{
     calls_only_literals, changes_it_beyond_a_group_by, changes_what_a_count_reads,
     counts_of_extension, has_several_steps, is_past_what_is_asked,
-    is_worth_the_same_wherever_it_stands, many, numbers_written, step,
+    is_worth_the_same_in_every_context, many, numbers_written, step,
 };
 use crate::{doc, panics};
 
@@ -83,8 +83,7 @@ pub fn past_what_is_asked(
             None
         } else if has_several_steps(text) {
             Some(Held::InAContext)
-        } else if !changes_what_a_count_reads(text) || is_worth_the_same_wherever_it_stands(&count)
-        {
+        } else if !changes_what_a_count_reads(text) || is_worth_the_same_in_every_context(&count) {
             calculated(&select_of(&count), working, connected).map(Held::Past)
         } else if let Some(group) = a_group_by_of_counts(text) {
             calculated(&aggregate_of(&group, &count), working, connected).map(Held::Past)

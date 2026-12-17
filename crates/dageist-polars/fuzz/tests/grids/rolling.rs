@@ -53,10 +53,10 @@ use dageist_engine_contract::DocumentDtype;
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Scale, Verdicts};
 use dageist_polars::polars_types::from_polars_dtype;
 use dageist_polars_fuzz::axes;
+use dageist_polars_fuzz::contexts;
 use dageist_polars_fuzz::doc::{call, chain, column, column_call, many, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals;
-use dageist_polars_fuzz::places;
 use dageist_polars_fuzz::world::{Column, KIND_OF_COLUMN, World};
 use polars::prelude::df;
 use serde_json::{Map, Value, json};
@@ -341,7 +341,7 @@ impl Form {
 
 /// Where the expression stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Stand {
+pub(super) enum ExpressionContext {
     /// A context of the tables.
     Context(Context),
     /// A window over the groups of a column, which gives a value for each row.
@@ -352,11 +352,11 @@ pub(super) enum Stand {
     PivotAggregate,
 }
 
-pub(super) fn select() -> Stand {
-    Stand::Context(Context::step(Outer::Select))
+pub(super) fn select() -> ExpressionContext {
+    ExpressionContext::Context(Context::step(Outer::Select))
 }
 
-impl Stand {
+impl ExpressionContext {
     /// Every context of the tables, a window that does not join and one that does, and a pivot's
     /// aggregate.
     pub(super) fn axis(name: &'static str) -> Choices<Self> {
@@ -421,14 +421,14 @@ struct Spec {
     /// The string the window of a method of `_by` is written as, where the cell says: the key's
     /// own.
     window: Option<String>,
-    stand: Stand,
+    expression_context: ExpressionContext,
 }
 
 /// The base expression that reads `column` as `form` gives it, with the methods after it.
 pub(super) fn given(
     column: &Column,
     form: Form,
-    stand: Stand,
+    expression_context: ExpressionContext,
     what: &str,
 ) -> Result<(Value, Vec<Value>), String> {
     let start = match form {
@@ -451,7 +451,9 @@ pub(super) fn given(
                 .call()
         }
         Form::OpenNumber => literals::Written::Integer(1).call(None),
-        _ if stand == Stand::PivotAggregate => call("polars.element", json!({})),
+        _ if expression_context == ExpressionContext::PivotAggregate => {
+            call("polars.element", json!({}))
+        }
         _ => column_call(&column.name),
     };
     Ok((start, form.links()))
@@ -469,11 +471,16 @@ fn window_of(key: &Column) -> String {
 
 /// The expression the cell asks.
 fn expression(spec: &Spec) -> Result<Value, String> {
-    let (start, mut links) = given(&spec.receiver, spec.form, spec.stand, "as the receiver")?;
+    let (start, mut links) = given(
+        &spec.receiver,
+        spec.form,
+        spec.expression_context,
+        "as the receiver",
+    )?;
     let mut arguments = spec.call.arguments.clone();
     if let Some((key, form)) = &spec.by {
-        let (key_start, mut key_links) = given(key, *form, spec.stand, "as the key")?;
-        if spec.stand == Stand::PivotAggregate {
+        let (key_start, mut key_links) = given(key, *form, spec.expression_context, "as the key")?;
+        if spec.expression_context == ExpressionContext::PivotAggregate {
             // The group's values are all a pivot's aggregate reads, so its key is those values, cast
             // to the dtype of the key.
             let word = DocumentDtype::new(
@@ -504,11 +511,11 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
         labels.push(key.label.as_str());
     }
     let working = World::get().of(&labels);
-    match spec.stand {
-        Stand::Context(context) => places::at(context, held, working),
-        Stand::Window | Stand::WindowThatJoins => {
+    match spec.expression_context {
+        ExpressionContext::Context(context) => contexts::at(context, held, working),
+        ExpressionContext::Window | ExpressionContext::WindowThatJoins => {
             let mut over = json!({ "partition_by": many(vec![column("k")]) });
-            if spec.stand == Stand::WindowThatJoins {
+            if spec.expression_context == ExpressionContext::WindowThatJoins {
                 over["mapping_strategy"] = json!({ "choice": "join" });
             }
             Case::of_step(
@@ -518,7 +525,7 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
                 Connections::new(),
             )
         }
-        Stand::PivotAggregate => Case::of_step(
+        ExpressionContext::PivotAggregate => Case::of_step(
             "LazyFrame.pivot",
             json!({
                 "on": { "columns": ["k"] },
@@ -580,7 +587,7 @@ struct Point {
     form: Option<Form>,
     by: Option<Column>,
     by_form: Option<Form>,
-    stand: Option<Stand>,
+    expression_context: Option<ExpressionContext>,
     window: Option<String>,
 }
 
@@ -603,7 +610,7 @@ impl Point {
             form: self.form.ok_or("no form")?,
             by,
             window: self.window.clone(),
-            stand: self.stand.unwrap_or_else(select),
+            expression_context: self.expression_context.unwrap_or_else(select),
         })
     }
 }
@@ -616,9 +623,12 @@ fn judged(point: &Point, question: &Question) -> Judged<Outcome> {
 fn settings_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("rolling-settings")
-        .axis(Stand::select_only(SELECT_ONLY_SETTINGS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_SETTINGS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(calls("call", false), |point, call| {
             point.call = Some(call.clone());
         })
@@ -633,9 +643,12 @@ fn settings_grid() -> Verdicts<Outcome> {
 fn by_settings_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("rolling-by-settings")
-        .axis(Stand::select_only(SELECT_ONLY_SETTINGS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_SETTINGS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(calls("call", true), |point, call| {
             point.call = Some(call.clone());
         })
@@ -650,9 +663,12 @@ fn by_settings_grid() -> Verdicts<Outcome> {
 fn keys_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("rolling-keys")
-        .axis(Stand::select_only(SELECT_ONLY_KEYS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_KEYS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(defaults("method", true), |point, call| {
             point.call = Some(call.clone());
         })
@@ -708,9 +724,12 @@ pub(super) fn lengths(name: &'static str) -> Choices<String> {
 fn windows_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("rolling-windows")
-        .axis(Stand::select_only(SELECT_ONLY_WINDOWS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_WINDOWS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(defaults("method", true), |point, call| {
             point.call = Some(call.clone());
         })
@@ -759,12 +778,15 @@ pub(super) fn key_forms() -> Choices<(Form, Form)> {
 
 /// The grid of every context, over every receiver and each method that follows one column with its
 /// defaults, and with more samples than its window holds.
-fn places_grid() -> Verdicts<Outcome> {
+fn contexts_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("rolling-places")
-        .axis(Stand::axis("place"), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::axis("place"),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(defaults_and_set_off("method"), |point, call| {
             point.call = Some(call.clone());
         })
@@ -777,12 +799,15 @@ fn places_grid() -> Verdicts<Outcome> {
 
 /// The grid of every context, over every receiver and each method of `_by` with its defaults, given
 /// a key of one class.
-fn by_places_grid() -> Verdicts<Outcome> {
+fn by_contexts_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("rolling-by-places")
-        .axis(Stand::axis("place"), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::axis("place"),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(defaults("method", true), |point, call| {
             point.call = Some(call.clone());
         })
@@ -1076,10 +1101,10 @@ fn every_length_of_a_window_is_what_polars_says_of_a_key_of_every_class() {
 
 #[test]
 fn a_rolling_method_is_what_polars_says_in_every_context() {
-    places_grid().assert_agree(&known(), 109_000);
+    contexts_grid().assert_agree(&known(), 109_000);
 }
 
 #[test]
 fn a_rolling_method_of_a_key_is_what_polars_says_in_every_context() {
-    by_places_grid().assert_agree(&known(), 89_000);
+    by_contexts_grid().assert_agree(&known(), 89_000);
 }

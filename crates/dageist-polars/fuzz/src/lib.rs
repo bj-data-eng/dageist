@@ -40,6 +40,7 @@ use std::sync::OnceLock;
 
 pub mod ask;
 pub mod axes;
+pub mod contexts;
 pub mod doc;
 pub mod extension;
 pub mod judge;
@@ -47,7 +48,6 @@ pub mod lists;
 pub mod literals;
 pub mod panics;
 pub mod parity;
-pub mod places;
 pub mod sample;
 pub mod timezones;
 pub mod world;

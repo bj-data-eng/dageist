@@ -220,7 +220,7 @@ enum Native {
 #[derive(Clone)]
 enum By {
     /// Integer literals, which Python makes an `Int64` series.
-    Places(Vec<Option<i64>>),
+    Indices(Vec<Option<i64>>),
     /// An expression selected from the table.
     Expression(Expr),
 }
@@ -711,12 +711,12 @@ fn the_indices_of_a_gather_of_every_class_are_what_polars_says() {
 
 /// The indices a document writes: each integer at the edges, and lists of them.
 #[derive(Debug, Clone)]
-enum Places {
+enum Indices {
     Number(i64),
     List(Vec<i64>),
 }
 
-impl Places {
+impl Indices {
     fn written(&self) -> Value {
         match self {
             Self::Number(number) => chain(
@@ -738,17 +738,17 @@ impl Places {
 /// Every integer the framework's edges hold, written alone, and each of them as a list of one; then
 /// the lists that tell apart what a list does: an empty list, indices in the rows, the same index
 /// twice, negative indices, indices out of bounds, and an index in and one out.
-fn places() -> Choices<Places> {
-    let mut axis = Choices::new("places");
+fn indices() -> Choices<Indices> {
+    let mut axis = Choices::new("indices");
     let mut every: Vec<i64> = Vec::new();
     for (_, written) in literals::edge_integers().iter() {
         if let Written::Integer(number) = written {
             every.push(*number);
-            axis = axis.with(format!("{number}"), Places::Number(*number));
+            axis = axis.with(format!("{number}"), Indices::Number(*number));
         }
     }
     for number in every {
-        axis = axis.with(format!("[{number}]"), Places::List(vec![number]));
+        axis = axis.with(format!("[{number}]"), Indices::List(vec![number]));
     }
     for (label, list) in [
         ("[]", vec![]),
@@ -761,7 +761,7 @@ fn places() -> Choices<Places> {
         ("[3, 0]", vec![3, 0]),
         ("[2, 9]", vec![2, 9]),
     ] {
-        axis = axis.with(label, Places::List(list));
+        axis = axis.with(label, Indices::List(list));
     }
     axis.leave_out(
         "a list with a null",
@@ -775,8 +775,8 @@ fn places() -> Choices<Places> {
     .leave_out(SERIES_OF_INDICES.0, SERIES_OF_INDICES.1)
 }
 
-fn gather_places_verdicts() -> Verdicts<Outcome> {
-    Grid::<Point>::new("frame-gather-places")
+fn gather_indices_verdicts() -> Verdicts<Outcome> {
+    Grid::<Point>::new("frame-gather-indices")
         .axis(
             Choices::of("column", [("the helpers and a text", ())]).leave_out(
                 "a column of every class",
@@ -790,10 +790,10 @@ fn gather_places_verdicts() -> Verdicts<Outcome> {
                 point.base = Some(World::get().of(&["String"]));
             },
         )
-        .axis(places(), |point, places| {
-            point.set("indices", places.written());
+        .axis(indices(), |point, indices| {
+            point.set("indices", indices.written());
             point.native = Some(Native::Gather {
-                by: By::Places(places.numbers().into_iter().map(Some).collect()),
+                by: By::Indices(indices.numbers().into_iter().map(Some).collect()),
                 null_on_oob: false,
             });
         })
@@ -807,7 +807,7 @@ fn gather_places_verdicts() -> Verdicts<Outcome> {
 
 #[test]
 fn the_literal_indices_of_a_gather_are_what_polars_says() {
-    gather_places_verdicts().assert_agree(&known_gather_places(), 1_000);
+    gather_indices_verdicts().assert_agree(&known_gather_indices(), 1_000);
 }
 
 /// An expression of integers that tells apart what the indices are made of: the columns of indices
@@ -910,7 +910,7 @@ fn gather_expression_verdicts() -> Verdicts<Outcome> {
 
 #[test]
 fn an_expression_of_indices_is_what_polars_says() {
-    gather_expression_verdicts().assert_agree(&known_gather_places(), 200);
+    gather_expression_verdicts().assert_agree(&known_gather_indices(), 200);
 }
 
 /// What a table that holds a column of a class is asked to give: the rows `remove` takes of it, or
@@ -922,10 +922,10 @@ struct Rows {
     native: Native,
 }
 
-fn gathered(label: &'static str, places: &[i64], null_on_oob: Option<bool>) -> Rows {
+fn gathered(label: &'static str, indices: &[i64], null_on_oob: Option<bool>) -> Rows {
     let mut arguments = vec![(
         "indices",
-        many(places.iter().map(|place| integer(*place)).collect()),
+        many(indices.iter().map(|index| integer(*index)).collect()),
     )];
     if let Some(boolean) = null_on_oob {
         arguments.push(("null_on_oob", json!({ "boolean": boolean })));
@@ -935,7 +935,7 @@ fn gathered(label: &'static str, places: &[i64], null_on_oob: Option<bool>) -> R
         entry: GATHER,
         arguments,
         native: Native::Gather {
-            by: By::Places(places.iter().copied().map(Some).collect()),
+            by: By::Indices(indices.iter().copied().map(Some).collect()),
             null_on_oob: null_on_oob.unwrap_or(false),
         },
     }
@@ -943,29 +943,29 @@ fn gathered(label: &'static str, places: &[i64], null_on_oob: Option<bool>) -> R
 
 fn rows_taken() -> Vec<Rows> {
     vec![
-        gathered("places in the rows", &[0, 2], None),
+        gathered("indices in the rows", &[0, 2], None),
         gathered(
-            "places in the rows, null_on_oob true",
+            "indices in the rows, null_on_oob true",
             &[2, 0, 0],
             Some(true),
         ),
-        gathered("a negative place", &[-1, 1], None),
+        gathered("a negative index", &[-1, 1], None),
         gathered(
-            "a negative place past the rows, null_on_oob true",
+            "a negative index past the rows, null_on_oob true",
             &[-4, 0],
             Some(true),
         ),
         gathered(
-            "a place past the rows, null_on_oob true",
+            "an index past the rows, null_on_oob true",
             &[0, 3],
             Some(true),
         ),
         gathered(
-            "a place past the rows, null_on_oob false",
+            "an index past the rows, null_on_oob false",
             &[0, 3],
             Some(false),
         ),
-        gathered("no place", &[], None),
+        gathered("no index", &[], None),
         Rows {
             label: "a flag column removed by",
             entry: REMOVE,
@@ -1237,8 +1237,8 @@ fn native(point: &Point, frame: &DataFrame) -> Result<Option<DataFrame>, String>
             By::Expression(expression) => lazy
                 .clone()
                 .gather(lazy.select([expression.clone()]), *null_on_oob),
-            By::Places(places) => {
-                return by_hand(frame, places, *null_on_oob).map(Some);
+            By::Indices(indices) => {
+                return by_hand(frame, indices, *null_on_oob).map(Some);
             }
         },
         Native::Sibling(sibling) => {
@@ -1271,19 +1271,19 @@ fn native(point: &Point, frame: &DataFrame) -> Result<Option<DataFrame>, String>
 /// a row of nulls, and one out of bounds is otherwise refused.
 fn by_hand(
     frame: &DataFrame,
-    places: &[Option<i64>],
+    indices: &[Option<i64>],
     null_on_oob: bool,
 ) -> Result<DataFrame, String> {
     let height = i64::try_from(frame.height()).map_err(|error| error.to_string())?;
-    let mut taken: Vec<Option<IdxSize>> = Vec::with_capacity(places.len());
-    for place in places {
-        taken.push(match place {
+    let mut taken: Vec<Option<IdxSize>> = Vec::with_capacity(indices.len());
+    for index in indices {
+        taken.push(match index {
             None => None,
-            Some(place) => {
-                let at = if *place < 0 {
-                    place.saturating_add(height)
+            Some(index) => {
+                let at = if *index < 0 {
+                    index.saturating_add(height)
                 } else {
-                    *place
+                    *index
                 };
                 if (0..height).contains(&at) {
                     Some(IdxSize::try_from(at).map_err(|error| error.to_string())?)
@@ -1416,13 +1416,13 @@ fn judged_with_dtypes(point: &Point, question: &Question) -> Judged<Outcome> {
             match case(point).and_then(|case| native(point, &case.working)) {
                 Err(words) if words.contains("out of bounds") => Ok(()),
                 Err(words) => Err(format!(
-                    "Polars says a place is out of bounds, where its own method says {words}"
+                    "Polars says an index is out of bounds, where its own method says {words}"
                 )),
                 // No method of Polars' own is asked of a form that is a literal, whose index the
                 // grid of the literal indices tells by hand.
                 Ok(None) => Ok(()),
                 Ok(Some(_)) => Err(
-                    "Polars says a place is out of bounds, where its own method gives the rows"
+                    "Polars says an index is out of bounds, where its own method gives the rows"
                         .to_owned(),
                 ),
             }
@@ -1765,9 +1765,9 @@ fn known_rows_taken() -> Vec<Known<Kind>> {
             Pattern::new().one_of(
                 "rows",
                 [
-                    "places in the rows",
-                    "a negative place",
-                    "a place past the rows, null_on_oob false",
+                    "indices in the rows",
+                    "a negative index",
+                    "an index past the rows, null_on_oob false",
                 ],
             ),
             "an index out of bounds of the table is refused where `null_on_oob` is not true, which \
@@ -1798,7 +1798,7 @@ fn known_gather_class() -> Vec<Known<Kind>> {
 
 /// What Polars' `gather` and the walk say apart in the literal indices and in an expression of
 /// them.
-fn known_gather_places() -> Vec<Known<Kind>> {
+fn known_gather_indices() -> Vec<Known<Kind>> {
     let mut known = known_unbuildable();
     known.push(out_of_bounds());
     known

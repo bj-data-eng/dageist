@@ -71,16 +71,16 @@
 //! - what each axis that chooses its own classes leaves out, which it names itself.
 
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Scale, Verdicts};
+use dageist_polars_fuzz::contexts;
 use dageist_polars_fuzz::doc::{self, call, chain, column, many, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals::{self, Written};
-use dageist_polars_fuzz::places;
 use dageist_polars_fuzz::timezones;
 use dageist_polars_fuzz::world::{Column, World};
 use polars::prelude::{DataFrame, Engine, Series, df};
 use serde_json::{Map, Value, json};
 
-use super::rolling::{Form, NO_CLASS, Stand, given, known_unbuildable, select};
+use super::rolling::{ExpressionContext, Form, NO_CLASS, given, known_unbuildable, select};
 use super::two_expressions::{OF_EVERY_UNIT, SELECT_ONLY_ARGUMENTS, question as asked};
 use super::value_methods::{Operand, operand_forms, operands};
 
@@ -304,13 +304,16 @@ struct Spec {
     /// What follows the call, where the cell asks of the table it gives or of the value it gives.
     after: Vec<Value>,
     table: Table,
-    stand: Stand,
+    expression_context: ExpressionContext,
 }
 
-fn key_expression(operand: &Operand, stand: Stand) -> Result<Value, String> {
+fn key_expression(
+    operand: &Operand,
+    expression_context: ExpressionContext,
+) -> Result<Value, String> {
     match operand {
         Operand::Column(column, form) => {
-            let (start, links) = given(column, *form, stand, "as a key")?;
+            let (start, links) = given(column, *form, expression_context, "as a key")?;
             Ok(chain(start, links))
         }
         Operand::Literal(written, word) => Ok(written.expression(word.as_deref())),
@@ -324,7 +327,7 @@ fn arguments(spec: &Spec) -> Result<Map<String, Value>, String> {
     let keys: Vec<Value> = spec
         .keys
         .iter()
-        .map(|key| key_expression(key, spec.stand))
+        .map(|key| key_expression(key, spec.expression_context))
         .collect::<Result<_, _>>()?;
     let mut arguments = Map::new();
     if which.keys_in_one_parameter() {
@@ -359,7 +362,10 @@ fn arguments(spec: &Spec) -> Result<Map<String, Value>, String> {
     match (&spec.count, which.takes_k()) {
         (Count::Omitted, _) | (_, false) => {}
         (Count::Expression(operand), _) => {
-            arguments.insert("k".to_owned(), key_expression(operand, spec.stand)?);
+            arguments.insert(
+                "k".to_owned(),
+                key_expression(operand, spec.expression_context)?,
+            );
         }
         (Count::Integer(number), _) => {
             arguments.insert("k".to_owned(), doc::integer(*number));
@@ -376,7 +382,8 @@ fn expression(spec: &Spec) -> Result<Value, String> {
     let arguments = Value::Object(arguments(spec)?);
     let held = match &spec.receiver {
         Some(Receiver::Column(held, form)) => {
-            let (start, mut links) = given(held, *form, spec.stand, "as the receiver")?;
+            let (start, mut links) =
+                given(held, *form, spec.expression_context, "as the receiver")?;
             links.push(call(spec.which.id(), arguments));
             chain(start, links)
         }
@@ -392,7 +399,12 @@ fn expression(spec: &Spec) -> Result<Value, String> {
             vec![call(spec.which.id(), arguments)],
         ),
         Some(Receiver::Zoned(held, zone)) => {
-            let (start, mut links) = given(held, Form::Column, spec.stand, "as the receiver")?;
+            let (start, mut links) = given(
+                held,
+                Form::Column,
+                spec.expression_context,
+                "as the receiver",
+            )?;
             links.push(call(
                 "Expr.dt.convert_time_zone",
                 json!({ "time_zone": { "time_zone": zone } }),
@@ -449,11 +461,11 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
         );
     }
     let held = expression(spec)?;
-    match spec.stand {
-        Stand::Context(context) => places::at(context, held, working),
-        Stand::Window | Stand::WindowThatJoins => {
+    match spec.expression_context {
+        ExpressionContext::Context(context) => contexts::at(context, held, working),
+        ExpressionContext::Window | ExpressionContext::WindowThatJoins => {
             let mut over = json!({ "partition_by": many(vec![column("k")]) });
-            if spec.stand == Stand::WindowThatJoins {
+            if spec.expression_context == ExpressionContext::WindowThatJoins {
                 over["mapping_strategy"] = json!({ "choice": "join" });
             }
             Case::of_step(
@@ -463,7 +475,7 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
                 Connections::new(),
             )
         }
-        Stand::PivotAggregate => Case::of_step(
+        ExpressionContext::PivotAggregate => Case::of_step(
             "LazyFrame.pivot",
             json!({
                 "on": { "columns": ["k"] },
@@ -491,7 +503,7 @@ struct Point {
     boolean_parameters: [Setting; 2],
     after: Vec<Value>,
     table: Option<Table>,
-    stand: Option<Stand>,
+    expression_context: Option<ExpressionContext>,
     /// The engine that executes the query, where a grid asks for one: Polars' own choice otherwise.
     engine: Option<Engine>,
 }
@@ -527,7 +539,7 @@ impl Point {
             boolean_parameters: self.boolean_parameters.clone(),
             after: self.after.clone(),
             table: self.table.unwrap_or(Table::Rows),
-            stand: self.stand.unwrap_or_else(select),
+            expression_context: self.expression_context.unwrap_or_else(select),
         })
     }
 
@@ -544,7 +556,9 @@ impl Point {
 fn judged(point: &Point, question: &Question) -> Judged<Outcome> {
     let question = &question.on(point.engine.unwrap_or(Engine::Auto));
     let spec = point.spec();
-    let held = spec.as_ref().is_ok_and(|spec| spec.stand == select());
+    let held = spec
+        .as_ref()
+        .is_ok_and(|spec| spec.expression_context == select());
     let case = spec.and_then(|spec| case_of(&spec));
     // The dtype a call gives is held to Polars in full where the call makes it: the first method of
     // a ranking that follows a column, and the call of `arg_sort_by`. A step gives no dtype but the
@@ -758,9 +772,12 @@ fn known() -> Vec<Known<Kind>> {
 fn receivers_verdicts() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("keys-receivers")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(
             methods(&[Which::TopKBy, Which::BottomKBy]),
             |point, which| point.which = Some(*which),
@@ -776,9 +793,12 @@ fn receivers_verdicts() -> Verdicts<Outcome> {
 fn own_verdicts() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("keys-one-key")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(
             methods(&[Which::ArgSortBy, Which::TopK, Which::BottomK]),
             |point, which| point.which = Some(*which),
@@ -804,9 +824,12 @@ fn a_key_of_every_class_of_each_other_entry_is_what_polars_says() {
 fn pairs_verdicts() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("keys-pairs")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(methods(&Which::NEW), |point, which| {
             point.which = Some(*which)
         })
@@ -825,9 +848,12 @@ fn pairs_verdicts() -> Verdicts<Outcome> {
 fn triples_verdicts() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("keys-triples")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(methods(&Which::NEW), |point, which| {
             point.which = Some(*which)
         })
@@ -868,9 +894,12 @@ fn forms_verdicts() -> Verdicts<Outcome> {
          the grid of the pairs crosses every class as a column",
     );
     Grid::<Point>::new("keys-forms")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(methods(&Which::NEW), |point, which| {
             point.which = Some(*which)
         })
@@ -908,9 +937,12 @@ fn boolean_parameters_verdicts(keys: usize, two_parameters: bool) -> Verdicts<Ou
         .filter(|which| (which.boolean_parameters().len() == 2) == two_parameters)
         .collect();
     let grid = Grid::<Point>::new(name)
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(methods(&methods_of_the_grid), |point, which| {
             point.which = Some(*which)
         })
@@ -979,9 +1011,12 @@ fn expression_counts() -> Choices<Count> {
 fn counts_verdicts() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("keys-counts")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(
             methods(&[Which::TopKBy, Which::BottomKBy]),
             |point, which| point.which = Some(*which),
@@ -1000,9 +1035,12 @@ fn counts_verdicts() -> Verdicts<Outcome> {
 fn step_counts_verdicts() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("keys-step-counts")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(methods(&[Which::TopK, Which::BottomK]), |point, which| {
             point.which = Some(*which);
         })
@@ -1034,9 +1072,12 @@ fn every_count_of_a_step_is_what_polars_says() {
 fn tables_verdicts() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("keys-tables")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(methods(&Which::NEW), |point, which| {
             point.which = Some(*which)
         })
@@ -1144,9 +1185,12 @@ fn afters() -> Choices<Vec<Value>> {
 fn dtypes_verdicts() -> Verdicts<Outcome> {
     let question = question().with_dtypes();
     Grid::<Point>::new("keys-dtypes")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(
             methods(&[Which::TopKBy, Which::BottomKBy]),
             |point, which| point.which = Some(*which),
@@ -1164,12 +1208,15 @@ fn dtypes_verdicts() -> Verdicts<Outcome> {
 
 /// `arg_sort_by` gives the indices as `UInt32`, whatever its keys are, and the calls that follow
 /// meet them as such.
-fn places_verdicts() -> Verdicts<Outcome> {
+fn contexts_verdicts() -> Verdicts<Outcome> {
     let question = question().with_dtypes();
     Grid::<Point>::new("keys-places-dtype")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(methods(&[Which::ArgSortBy]), |point, which| {
             point.which = Some(*which);
         })
@@ -1189,7 +1236,7 @@ fn the_dtype_a_ranking_method_gives_is_what_polars_resolves() {
 
 #[test]
 fn the_dtype_arg_sort_by_gives_is_what_polars_resolves() {
-    places_verdicts().assert_agree(&known(), 126);
+    contexts_verdicts().assert_agree(&known(), 126);
 }
 
 // ---------------------------------------------------------------------------
@@ -1279,12 +1326,15 @@ fn the_schema_a_step_gives_is_the_one_of_the_table() {
 // ---------------------------------------------------------------------------
 // Every context
 
-fn places_grid() -> Verdicts<Outcome> {
+fn contexts_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("keys-places")
-        .axis(Stand::axis("place"), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::axis("place"),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(
             methods(&[Which::TopKBy, Which::BottomKBy, Which::ArgSortBy]),
             |point, which| point.which = Some(*which),
@@ -1302,7 +1352,7 @@ fn places_grid() -> Verdicts<Outcome> {
 
 #[test]
 fn an_entry_of_keys_is_what_polars_says_in_every_context() {
-    places_grid().assert_agree(&known(), 12312);
+    contexts_grid().assert_agree(&known(), 12312);
 }
 
 // ---------------------------------------------------------------------------
@@ -1333,9 +1383,12 @@ fn engines() -> Choices<Engine> {
 fn no_keys_verdicts() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("keys-none")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(
             methods(&[Which::TopKBy, Which::BottomKBy, Which::TopK, Which::BottomK]),
             |point, which| point.which = Some(*which),

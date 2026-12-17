@@ -5042,15 +5042,15 @@ fn applies(
         (Limit::ABitwiseCallOnANull, Disagreement::PolarsRefuses(refusal)) => {
             let reason = refusal.reason.as_str();
             let origin = Location::of_step(0, Some(case.document.steps()[0].id().clone()));
-            let placed = located_operands(step, &origin);
+            let located = located_operands(step, &origin);
             let negated = reason.contains("dtype Null not supported in 'not' operation")
-                && placed
+                && located
                     .iter()
                     .any(|(_, at, held)| negates_a_bitwise_call_on_a_null(prediction, held, at));
             let filtered = reason
                 .contains("filter predicate must be of type `Boolean`, got `Null`")
                 && is(step, "LazyFrame.filter")
-                && placed.iter().any(|(parameter, at, held)| {
+                && located.iter().any(|(parameter, at, held)| {
                     *parameter == "predicates"
                         && gives_a_predicate_the_dtype_null(prediction, held, at)
                 });
@@ -5264,11 +5264,11 @@ fn applies(
             // is within them. The gather is the cause where Polars stops refusing for an index out
             // of bounds once each gather is told to give a null for one, as the tables measured it.
             (has_no_location(refusal) && matches!(refusal.stage, Stage::Rows | Stage::Empty))
-                && says_a_place_is_out_of_bounds(&refusal.reason)
+                && says_an_index_is_out_of_bounds(&refusal.reason)
                 && held
                     .iter()
                     .any(|(_, held)| any_call(held, &is_a_gather_that_may_refuse))
-                && refused_for_a_place_out_of_bounds_with_gathers_that_give_nulls(case)
+                && refused_for_an_index_out_of_bounds_with_gathers_that_give_nulls(case)
                     == Some(false)
         }
         (Limit::AnArrayWidthTheListsDoNotHave, Disagreement::PolarsRefuses(refusal)) => {
@@ -5617,14 +5617,14 @@ fn refused_for_a_cast_of_a_string_without_the_json(case: &Case) -> Option<bool> 
 
 /// What Polars refuses a gather, and a list's or an array's `get`, with when an index is beyond
 /// what it follows.
-const PLACES_OUT_OF_BOUNDS: [&str; 2] = [
+const INDICES_OUT_OF_BOUNDS: [&str; 2] = [
     "gather indices are out of bounds",
     "get index is out of bounds",
 ];
 
 /// Whether the reason is Polars' for an index beyond what a gather or a `get` follows.
-fn says_a_place_is_out_of_bounds(reason: &str) -> bool {
-    PLACES_OUT_OF_BOUNDS
+fn says_an_index_is_out_of_bounds(reason: &str) -> bool {
+    INDICES_OUT_OF_BOUNDS
         .iter()
         .any(|words| reason.contains(words))
 }
@@ -5661,12 +5661,12 @@ fn case_with_gathers_that_give_nulls(case: &Case) -> Option<Case> {
 
 /// Whether Polars refuses the case for an index out of bounds still when each gather gives a null
 /// for one: the gather is then no cause of the refusal. `None` where no gather can be told to.
-fn refused_for_a_place_out_of_bounds_with_gathers_that_give_nulls(case: &Case) -> Option<bool> {
+fn refused_for_an_index_out_of_bounds_with_gathers_that_give_nulls(case: &Case) -> Option<bool> {
     changed(case_with_gathers_that_give_nulls(case), case).map(|control| {
         (0..RUNS).any(|_| {
             observe(&control)
                 .refusal
-                .is_some_and(|refusal| says_a_place_is_out_of_bounds(&refusal.reason))
+                .is_some_and(|refusal| says_an_index_is_out_of_bounds(&refusal.reason))
         })
     })
 }
@@ -11606,9 +11606,9 @@ mod tests {
             polars_refuses(&case, None, Stage::Empty, reason, Vec::new()),
             vec![]
         );
-        let placed = at(&[parameter("aggregate_function"), Segment::Link(0)]);
+        let refusal_at = at(&[parameter("aggregate_function"), Segment::Link(0)]);
         assert_eq!(
-            polars_refuses(&case, Some(placed), Stage::Rows, reason, Vec::new()),
+            polars_refuses(&case, Some(refusal_at), Stage::Rows, reason, Vec::new()),
             vec![]
         );
         assert_eq!(
@@ -13827,7 +13827,7 @@ mod tests {
     }
     // ----- A gather beyond the rows
 
-    const A_PLACE_OUT_OF_BOUNDS_SAID: &str = "gather indices are out of bounds";
+    const AN_INDEX_OUT_OF_BOUNDS_SAID: &str = "gather indices are out of bounds";
 
     #[test]
     fn an_index_out_of_bounds_is_excused_where_each_gather_is_why_in_a_select_a_filter_and_a_pivot()
@@ -13856,7 +13856,7 @@ mod tests {
                 &no_gather,
                 None,
                 Stage::Rows,
-                A_PLACE_OUT_OF_BOUNDS_SAID,
+                AN_INDEX_OUT_OF_BOUNDS_SAID,
                 Vec::new()
             ),
             Vec::<Limit>::new()
@@ -13894,7 +13894,7 @@ mod tests {
                 &telling,
                 None,
                 Stage::Rows,
-                A_PLACE_OUT_OF_BOUNDS_SAID,
+                AN_INDEX_OUT_OF_BOUNDS_SAID,
                 Vec::new()
             ),
             Vec::<Limit>::new()

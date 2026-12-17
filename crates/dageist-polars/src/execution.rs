@@ -583,7 +583,7 @@ impl Builder<'_> {
     /// more methods follow. Where no named position holds the expression,
     /// there is nothing to ask. Polars decides the rest when the step is
     /// built.
-    fn stands_here(&self, entry: &Entry) -> Result<(), Stop> {
+    fn allowed_in_context(&self, entry: &Entry) -> Result<(), Stop> {
         let Some(context) = Context::from_positions(&self.positions) else {
             return Ok(());
         };
@@ -980,7 +980,7 @@ impl Builder<'_> {
             }
             Start::Call(call) => {
                 let (entry, build) = self.operation(call)?;
-                self.stands_here(entry)?;
+                self.allowed_in_context(entry)?;
                 let arguments = self.arguments(call, entry)?;
                 match build {
                     Build::Function(build) => Built::Expr(self.built(build(&arguments))?),

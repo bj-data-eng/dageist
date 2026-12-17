@@ -75,7 +75,7 @@ use dageist_polars_fuzz::world::{Column, World};
 use polars::prelude::Engine;
 use serde_json::{Map, Value, json};
 
-use super::rolling::{Form, Stand, given, known_unbuildable, select};
+use super::rolling::{ExpressionContext, Form, given, known_unbuildable, select};
 
 /// The entries the grids hold.
 const SAMPLE: &str = "Expr.sample";
@@ -421,7 +421,7 @@ enum Asks {
         method: Method,
         start: Start,
         given: Given,
-        stand: Stand,
+        expression_context: ExpressionContext,
     },
     /// Two values beside one another in a context that meets their counts.
     Pair {
@@ -515,19 +515,19 @@ fn case_of(asks: &Asks) -> Result<Case, String> {
             method,
             start: Start(held, form),
             given: arguments,
-            stand,
+            expression_context,
         } => {
-            let (start, mut links) = given(held, *form, *stand, "as the receiver")?;
+            let (start, mut links) = given(held, *form, *expression_context, "as the receiver")?;
             links.push(call(method.id, Value::Object(arguments.arguments())));
             let expression = chain(start, links);
             let working = World::get().of(&[held.label.as_str()]);
-            match stand {
-                Stand::Context(context) => {
-                    dageist_polars_fuzz::places::at(*context, expression, working)
+            match expression_context {
+                ExpressionContext::Context(context) => {
+                    dageist_polars_fuzz::contexts::at(*context, expression, working)
                 }
-                Stand::Window | Stand::WindowThatJoins => {
+                ExpressionContext::Window | ExpressionContext::WindowThatJoins => {
                     let mut over = json!({ "partition_by": many(vec![column("k")]) });
-                    if *stand == Stand::WindowThatJoins {
+                    if *expression_context == ExpressionContext::WindowThatJoins {
                         over["mapping_strategy"] = json!({ "choice": "join" });
                     }
                     Case::of_step(
@@ -537,7 +537,7 @@ fn case_of(asks: &Asks) -> Result<Case, String> {
                         Connections::new(),
                     )
                 }
-                Stand::PivotAggregate => Case::of_step(
+                ExpressionContext::PivotAggregate => Case::of_step(
                     "LazyFrame.pivot",
                     json!({
                         "on": { "columns": ["k"] },
@@ -590,7 +590,7 @@ struct Point {
     method: Option<Method>,
     start: Option<Start>,
     given: Option<Given>,
-    stand: Option<Stand>,
+    expression_context: Option<ExpressionContext>,
     second: Option<Beside>,
     side_by_side: Option<SideBySide>,
     engine: Option<Engine>,
@@ -615,7 +615,7 @@ impl Point {
             method,
             start,
             given,
-            stand: self.stand.unwrap_or_else(select),
+            expression_context: self.expression_context.unwrap_or_else(select),
         })
     }
 }
@@ -641,9 +641,12 @@ const SELECT_ONLY_FORMS: &str = "every form of the call is crossed in a select o
 
 fn forms_cells() -> Grid<Point> {
     Grid::<Point>::new("samples-forms")
-        .axis(Stand::select_only(SELECT_ONLY_FORMS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_FORMS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(methods(), |point, method| {
             point.method = Some(method.clone())
         })
@@ -765,7 +768,7 @@ fn boolean_parameters_cells() -> Grid<Point> {
 }
 
 /// The calls a context is crossed with, as an axis named `call`.
-fn place_calls() -> Choices<Given> {
+fn context_calls() -> Choices<Given> {
     let call_of =
         |n: Option<Value>, fraction: Option<Value>, replacement: BooleanParameter| Given {
             n,
@@ -811,7 +814,7 @@ fn place_calls() -> Choices<Given> {
 
 /// The calls of the grid of the contexts that give no replacement: not set, as every call but the
 /// last is.
-const PLACE_CALLS_WITHOUT_REPLACEMENT: [&str; 7] = [
+const CONTEXT_CALLS_WITHOUT_REPLACEMENT: [&str; 7] = [
     "sample()",
     "sample(1)",
     "sample(2)",
@@ -821,11 +824,12 @@ const PLACE_CALLS_WITHOUT_REPLACEMENT: [&str; 7] = [
     "sample(n=1, fraction=0.5)",
 ];
 
-fn places_cells() -> Grid<Point> {
+fn contexts_cells() -> Grid<Point> {
     Grid::<Point>::new("samples-places")
-        .axis(Stand::axis("place"), |point, stand| {
-            point.stand = Some(*stand)
-        })
+        .axis(
+            ExpressionContext::axis("place"),
+            |point, expression_context| point.expression_context = Some(*expression_context),
+        )
         .axis(methods(), |point, method| {
             point.method = Some(method.clone())
         })
@@ -851,7 +855,7 @@ fn places_cells() -> Grid<Point> {
                 point.start = Some(Start(World::get().column(receiver).clone(), *form));
             },
         )
-        .axis(place_calls(), |point, given| {
+        .axis(context_calls(), |point, given| {
             point.given = Some(given.clone())
         })
         .axis(engines(), |point, engine| point.engine = Some(*engine))
@@ -1211,9 +1215,9 @@ fn known_of_the_walk_counts() -> Vec<Known<Kind>> {
 }
 
 /// What the walk and Polars say apart in the grid of the contexts.
-fn known_of_the_places() -> Vec<Known<Kind>> {
+fn known_of_the_contexts() -> Vec<Known<Kind>> {
     let mut known =
-        known_shared(|pattern| vec![pattern.one_of("call", PLACE_CALLS_WITHOUT_REPLACEMENT)]);
+        known_shared(|pattern| vec![pattern.one_of("call", CONTEXT_CALLS_WITHOUT_REPLACEMENT)]);
     known.push(known_of_a_count_the_arguments_fix(
         Pattern::new()
             .is("method", SAMPLE)
@@ -1551,7 +1555,7 @@ fn the_boolean_parameters_and_the_seed_of_a_sample_are_what_python_and_polars_sa
 
 #[test]
 fn a_sample_is_what_polars_says_in_every_context() {
-    grid_of(places_cells()).assert_agree(&known_of_the_places(), 5_412);
+    grid_of(contexts_cells()).assert_agree(&known_of_the_contexts(), 5_412);
 }
 
 #[test]
@@ -1607,13 +1611,13 @@ fn the_line_of_a_count_the_arguments_fix_names_only_the_cells_of_a_count_literal
     });
     assert!(expected > 0);
     assert_eq!(line_of(&known_of_the_forms(), &forms), expected);
-    let places = grid_of(places_cells());
-    let expected = cells_where_a_count_literal_is_beyond_what_a_sample_follows(&places, |cell| {
+    let contexts = grid_of(contexts_cells());
+    let expected = cells_where_a_count_literal_is_beyond_what_a_sample_follows(&contexts, |cell| {
         matches!(cell.label("form"), Some("one value" | "the first row"))
             && cell.label("call") == Some("sample(2)")
     });
     assert!(expected > 0);
-    assert_eq!(line_of(&known_of_the_places(), &places), expected);
+    assert_eq!(line_of(&known_of_the_contexts(), &contexts), expected);
 }
 
 #[test]
@@ -1647,7 +1651,7 @@ fn no_cell_of_the_grids_of_the_samples_is_held_back() {
         forms_cells(),
         numbers_cells(),
         boolean_parameters_cells(),
-        places_cells(),
+        contexts_cells(),
         counts_cells(),
     ] {
         let name = cells.name();

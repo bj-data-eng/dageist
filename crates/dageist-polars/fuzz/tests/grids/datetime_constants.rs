@@ -60,7 +60,7 @@ enum DatetimeArguments {
 
 /// Where the datetime stands.
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Place {
+enum Usage {
     Alone,
     BothBoundsOfARange,
 }
@@ -70,7 +70,7 @@ struct Point {
     datetime: Option<DatetimeArguments>,
     unit: Option<&'static str>,
     zone: Option<&'static str>,
-    place: Option<Place>,
+    usage: Option<Usage>,
 }
 
 /// The datetimes, each with its label: the edges of the nanoseconds, the edges of the dates chrono
@@ -176,12 +176,12 @@ fn zones() -> Choices<&'static str> {
     )
 }
 
-fn places_of() -> Choices<Place> {
+fn usages() -> Choices<Usage> {
     Choices::of(
         "place",
         [
-            ("alone", Place::Alone),
-            ("both bounds of a range", Place::BothBoundsOfARange),
+            ("alone", Usage::Alone),
+            ("both bounds of a range", Usage::BothBoundsOfARange),
         ],
     )
 }
@@ -231,9 +231,9 @@ fn working() -> DataFrame {
 
 fn case(point: &Point) -> Result<Case, String> {
     let made = made_datetime(point);
-    let expression = match point.place.expect("a place") {
-        Place::Alone => made,
-        Place::BothBoundsOfARange => chain(
+    let expression = match point.usage.expect("a place") {
+        Usage::Alone => made,
+        Usage::BothBoundsOfARange => chain(
             call(
                 "polars.datetime_range",
                 json!({ "start": made, "end": made, "interval": { "duration": "1d" } }),
@@ -257,7 +257,7 @@ fn verdicts() -> Verdicts<Outcome> {
         })
         .axis(units(), |point, unit| point.unit = Some(*unit))
         .axis(zones(), |point, zone| point.zone = Some(*zone))
-        .axis(places_of(), |point, place| point.place = Some(*place))
+        .axis(usages(), |point, usage| point.usage = Some(*usage))
         .judge(|point| question.judge(case(point)))
 }
 

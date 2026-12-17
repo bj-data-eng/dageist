@@ -127,7 +127,7 @@ fn with_another_count(call: &Call) -> Option<Call> {
     let made: Vec<(&str, i64)> = match Counting::of(entry, &[])? {
         Counting::AtMost(name) => vec![(name, 2)],
         Counting::EveryNth => vec![("n", 2), ("offset", 0)],
-        Counting::FromAPlace => vec![("offset", 0), ("length", 2)],
+        Counting::FromAnOffset => vec![("offset", 0), ("length", 2)],
         // A value repeated the number of times it is told to, and the ones or zeros made that many
         // times: the other ranges are made by bounds and a step, which a numeric literal alone does
         // not make another.
@@ -545,14 +545,14 @@ mod tests {
 
     /// `with_columns(a.arg_sort().mode())`: the indices that sort a column are all different, so
     /// the values that occur most are as many as the rows whatever the rows are.
-    const THE_MODE_OF_PLACES: &str = r#"{"a":"Date","b":"Date","revision":2}
+    const THE_MODE_OF_INDICES: &str = r#"{"a":"Date","b":"Date","revision":2}
 {"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.with_columns","arguments":{"exprs":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"then":[{"entry":"Expr.arg_sort","arguments":{}},{"entry":"Expr.mode","arguments":{}}]}}]}}}}]}"#;
 
     #[test]
     fn a_count_that_is_the_rows_whatever_they_are_is_not_settled() {
         // Polars allows it with any rows, so no control refuses it: it is no count by chance, and
         // the finding stays.
-        let case = Case::decode(THE_MODE_OF_PLACES.as_bytes()).expect("a case");
+        let case = Case::decode(THE_MODE_OF_INDICES.as_bytes()).expect("a case");
         assert_eq!(settle(&case, &refusal(&case)), None);
     }
 

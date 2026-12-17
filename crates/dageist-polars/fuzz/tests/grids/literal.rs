@@ -51,12 +51,12 @@ use dageist_catalog::allowed::{Context, Nested, Outer, Representative};
 use dageist_catalog::{Applies, Family, Kind as ParameterKind, ValueType};
 use dageist_fuzz::grid::{Choices, Grid, Known, Pattern, Scale, Verdicts};
 use dageist_polars_fuzz::axes::{self, Param};
+use dageist_polars_fuzz::contexts;
 use dageist_polars_fuzz::doc::{
     call, chain, column, column_call, column_then, integer, integer_literal, many,
 };
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Question};
 use dageist_polars_fuzz::literals::{self, Literal, Written};
-use dageist_polars_fuzz::places;
 use dageist_polars_fuzz::world::{Column, World};
 use serde_json::{Map, Value, json};
 
@@ -344,13 +344,13 @@ fn temporal_grid() -> Verdicts<dageist_polars_fuzz::judge::Outcome> {
 #[derive(Default)]
 struct Compared {
     given: Given,
-    place: Option<Context>,
+    context: Option<Context>,
 }
 
 /// The contexts that read a predicate: a filter, a group's `having` and a condition's predicate in
 /// a select.
-fn predicate_places() -> Choices<Context> {
-    places::places("place").keep_unless(|_, context| {
+fn predicate_contexts() -> Choices<Context> {
+    contexts::contexts("place").keep_unless(|_, context| {
         let reads = matches!(
             (context.outer(), context.nested()),
             (Outer::Filter | Outer::Having, None)
@@ -374,8 +374,8 @@ fn comparison_grid(depth: Depth) -> Verdicts<dageist_polars_fuzz::judge::Outcome
     } else {
         "literal-comparisons"
     })
-    .axis(predicate_places(), |point, place| {
-        point.place = Some(*place)
+    .axis(predicate_contexts(), |point, context| {
+        point.context = Some(*context)
     })
     .axis(columns(), |point, column| {
         point.given.column = Some(column.clone())
@@ -396,8 +396,8 @@ fn comparison_grid(depth: Depth) -> Verdicts<dageist_polars_fuzz::judge::Outcome
     grid.judge(|point| {
         let column = point.given.column.as_ref().expect("a column");
         question.judge(given_item(&point.given).and_then(|item| {
-            places::at(
-                point.place.expect("a place"),
+            contexts::at(
+                point.context.expect("a place"),
                 item,
                 World::get().of(&[&column.label]),
             )
@@ -603,7 +603,7 @@ fn made_expression(point: &Made) -> Result<Value, String> {
 }
 
 fn made_case(point: &Made) -> Result<Case, String> {
-    places::at(
+    contexts::at(
         Context::step(Outer::JoinLeft),
         made_expression(point)?,
         World::get().of(&[]),

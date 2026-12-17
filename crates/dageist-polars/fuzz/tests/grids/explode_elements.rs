@@ -74,17 +74,17 @@
 use dageist_catalog::Entry;
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
 use dageist_polars_fuzz::axes::{self, Does};
+use dageist_polars_fuzz::contexts;
 use dageist_polars_fuzz::doc::{self, call, chain, column, column_then, many, named, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals;
-use dageist_polars_fuzz::places;
 use dageist_polars_fuzz::world::{self, Column, World};
 use polars::prelude::{
     DataFrame, DataType, Engine, IntoSeries, ListChunked, Series, StructChunked, df,
 };
 use serde_json::{Map, Value, json};
 
-use super::rolling::{Form, NO_CLASS, Stand, given, known_unbuildable, select};
+use super::rolling::{ExpressionContext, Form, NO_CLASS, given, known_unbuildable, select};
 use super::samples::known_a_sample_the_rows_decide;
 use super::value_methods::dtype_polars_gives;
 
@@ -689,7 +689,7 @@ struct Spec {
     form: Form,
     /// The methods that follow the call.
     after: Vec<Value>,
-    stand: Stand,
+    expression_context: ExpressionContext,
     beside: Beside,
 }
 
@@ -698,7 +698,7 @@ fn expression(spec: &Spec) -> Result<Value, String> {
     let (start, mut links) = given(
         &spec.receiver.column,
         spec.form,
-        spec.stand,
+        spec.expression_context,
         "as the receiver",
     )?;
     links.push(call(
@@ -714,11 +714,11 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
     let held = expression(spec)?;
     let working = spec.receiver.working();
     let other = other_of(&working);
-    match (spec.stand, spec.beside) {
-        (Stand::Context(context), Beside::Nothing) => {
-            places::at_with(context, held, working, other)
+    match (spec.expression_context, spec.beside) {
+        (ExpressionContext::Context(context), Beside::Nothing) => {
+            contexts::at_with(context, held, working, other)
         }
-        (Stand::Context(_), beside) if spec.stand == select() => {
+        (ExpressionContext::Context(_), beside) if spec.expression_context == select() => {
             let beside_a_column =
                 |link: Value| json!({ "exprs": many(vec![column_then("n", vec![link])]) });
             let (step, arguments) = match beside {
@@ -773,12 +773,12 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
             };
             Case::of_step(step, arguments, working, Connections::new())
         }
-        (Stand::Context(context), _) => Err(format!(
+        (ExpressionContext::Context(context), _) => Err(format!(
             "a value beside another stands in a select, not at {context}"
         )),
-        (Stand::Window | Stand::WindowThatJoins, _) => {
+        (ExpressionContext::Window | ExpressionContext::WindowThatJoins, _) => {
             let mut over = json!({ "partition_by": many(vec![column("k")]) });
-            if spec.stand == Stand::WindowThatJoins {
+            if spec.expression_context == ExpressionContext::WindowThatJoins {
                 over["mapping_strategy"] = json!({ "choice": "join" });
             }
             Case::of_step(
@@ -788,7 +788,7 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
                 Connections::new(),
             )
         }
-        (Stand::PivotAggregate, _) => Case::of_step(
+        (ExpressionContext::PivotAggregate, _) => Case::of_step(
             "LazyFrame.pivot",
             json!({
                 "on": { "columns": ["k"] },
@@ -819,7 +819,7 @@ struct Point {
     receiver: Option<Receiver>,
     form: Option<Form>,
     after: Vec<Value>,
-    stand: Option<Stand>,
+    expression_context: Option<ExpressionContext>,
     beside: Option<Beside>,
     engine: Option<Engine>,
 }
@@ -832,7 +832,7 @@ impl Point {
             receiver: self.receiver.clone().ok_or("no receiver")?,
             form: self.form.ok_or("no form")?,
             after: self.after.clone(),
-            stand: self.stand.unwrap_or_else(select),
+            expression_context: self.expression_context.unwrap_or_else(select),
             beside: self.beside.unwrap_or(Beside::Nothing),
         })
     }
@@ -899,7 +899,7 @@ fn judged(point: &Point, question: &Question) -> Judged<Outcome> {
     let spec = point.spec();
     let held = spec
         .as_ref()
-        .is_ok_and(|spec| spec.stand == select() && spec.beside == Beside::Nothing);
+        .is_ok_and(|spec| spec.expression_context == select() && spec.beside == Beside::Nothing);
     let case = spec.and_then(|spec| case_of(&spec));
     let held_to_polars = case.as_ref().ok().filter(|_| held).map(dtype_polars_gives);
     let judged = question.judge(case);
@@ -941,9 +941,9 @@ fn receivers_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("explode-elements-receivers")
         .axis(
-            Stand::select_only(SELECT_ONLY_BOOLEAN_PARAMETERS),
-            |point, stand| {
-                point.stand = Some(*stand);
+            ExpressionContext::select_only(SELECT_ONLY_BOOLEAN_PARAMETERS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
             },
         )
         .axis(methods("method"), |point, which| point.which = Some(*which))
@@ -961,9 +961,9 @@ fn boolean_parameters_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("explode-elements-boolean-parameters")
         .axis(
-            Stand::select_only(SELECT_ONLY_BOOLEAN_PARAMETERS),
-            |point, stand| {
-                point.stand = Some(*stand);
+            ExpressionContext::select_only(SELECT_ONLY_BOOLEAN_PARAMETERS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
             },
         )
         .axis(methods("method"), |point, which| point.which = Some(*which))
@@ -995,12 +995,15 @@ fn boolean_parameters_grid() -> Verdicts<Outcome> {
 /// The grid of every context, for each method, over the receivers `own_receivers` names, as a
 /// column and as one value of it, with the four settings of the Boolean parameters `boolean_parameter_pairs`
 /// names, in each engine.
-fn places_grid() -> Verdicts<Outcome> {
+fn contexts_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("explode-elements-places")
-        .axis(Stand::axis("place"), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::axis("place"),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(methods("method"), |point, which| point.which = Some(*which))
         .axis(boolean_parameter_pairs(), |point, boolean_parameters| {
             point.boolean_parameters = *boolean_parameters
@@ -1030,9 +1033,12 @@ fn places_grid() -> Verdicts<Outcome> {
 fn after_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("explode-elements-calls-after")
-        .axis(Stand::axis("place"), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::axis("place"),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(methods("method"), |point, which| point.which = Some(*which))
         .axis(afters(), |point, after| {
             point.after.clone_from(&after.links);
@@ -1065,11 +1071,11 @@ fn beside_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("explode-elements-beside")
         .axis(
-            Stand::select_only(
+            ExpressionContext::select_only(
                 "a value beside another stands in a select, `with_columns`, a key or an operand: \
                  the grid of the contexts crosses the explode alone in every other context",
             ),
-            |point, stand| point.stand = Some(*stand),
+            |point, expression_context| point.expression_context = Some(*expression_context),
         )
         .axis(Beside::axis(), |point, beside| point.beside = Some(*beside))
         .axis(methods("method"), |point, which| point.which = Some(*which))
@@ -1105,7 +1111,7 @@ const COLUMN_EXPLODES: [&str; 2] = ["Expr.explode", "Expr.list.explode"];
 
 /// What the walk and Polars say apart where the call is not why: a class the tables have no class
 /// of. Every line is shared, for the grids of this file use one list.
-fn known_of_the_places() -> Vec<Known<Kind>> {
+fn known_of_the_contexts() -> Vec<Known<Kind>> {
     [Known::new(
         Kind::CannotTellPolarsAllows,
         Pattern::new().one_of("receiver", NO_CLASS),
@@ -1816,7 +1822,7 @@ fn known_of_a_filter() -> Vec<Known<Kind>> {
 /// What the walk and Polars say apart over the methods of the batch, which each test names as it
 /// settles it.
 fn known_of_the_methods() -> Vec<Known<Kind>> {
-    let mut known = known_of_the_places();
+    let mut known = known_of_the_contexts();
     known.extend(known_of_the_elements());
     known.extend(known_of_the_counts());
     known.extend(known_of_a_claim_of_an_order());
@@ -1863,7 +1869,7 @@ fn every_boolean_parameter_of_the_explodes_is_what_polars_says() {
 
 #[test]
 fn an_explode_is_what_polars_says_in_every_context() {
-    places_grid().assert_agree(&known(), 49_248);
+    contexts_grid().assert_agree(&known(), 49_248);
 }
 
 #[test]

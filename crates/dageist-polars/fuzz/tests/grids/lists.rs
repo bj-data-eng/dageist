@@ -529,7 +529,7 @@ impl Receiver {
 
 /// Where the expression under test stands.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-enum Place {
+enum Context {
     #[default]
     Select,
     WithColumns,
@@ -543,7 +543,7 @@ enum Place {
     PivotAggregate,
 }
 
-impl Place {
+impl Context {
     const ALL: [Self; 10] = [
         Self::Select,
         Self::WithColumns,
@@ -559,35 +559,35 @@ impl Place {
 }
 
 /// The methods of the expression: the receiver's, the method, and what the context needs after it.
-fn links_of(receiver: Receiver, entry: &str, arguments: &Value, place: Place) -> Vec<Value> {
+fn links_of(receiver: Receiver, entry: &str, arguments: &Value, context: Context) -> Vec<Value> {
     let mut links = receiver.links();
     links.push(call(entry, arguments.clone()));
-    match place {
-        Place::FilterContinued => links.push(call("Expr.is_not_null", json!({}))),
-        Place::JoinKey => links.push(call("Expr.cast", json!({ "dtype": { "dtype": "Int64" } }))),
-        Place::Window => links.push(call(
+    match context {
+        Context::FilterContinued => links.push(call("Expr.is_not_null", json!({}))),
+        Context::JoinKey => links.push(call("Expr.cast", json!({ "dtype": { "dtype": "Int64" } }))),
+        Context::Window => links.push(call(
             "Expr.over",
             json!({ "partition_by": many(vec![field("k")]) }),
         )),
-        Place::WindowThatJoins => links.push(call(
+        Context::WindowThatJoins => links.push(call(
             "Expr.over",
             json!({
                 "partition_by": many(vec![field("k")]),
                 "mapping_strategy": { "choice": "join" },
             }),
         )),
-        Place::PivotAggregate => links.push(call("Expr.first", json!({}))),
+        Context::PivotAggregate => links.push(call("Expr.first", json!({}))),
         _ => {}
     }
     links
 }
 
 /// The step that holds the expression, and the way from the step to the expression.
-fn step_of(place: Place, column: &str, links: Vec<Value>) -> (Value, Vec<Segment>) {
+fn step_of(context: Context, column: &str, links: Vec<Value>) -> (Value, Vec<Segment>) {
     let held = || chain(col_call(column), links.clone());
     let item = |parameter: &str| vec![Segment::Parameter(parameter.to_owned()), Segment::Item(0)];
-    match place {
-        Place::Select => (
+    match context {
+        Context::Select => (
             step(
                 "s",
                 "LazyFrame.select",
@@ -595,7 +595,7 @@ fn step_of(place: Place, column: &str, links: Vec<Value>) -> (Value, Vec<Segment
             ),
             item("exprs"),
         ),
-        Place::WithColumns => (
+        Context::WithColumns => (
             step(
                 "s",
                 "LazyFrame.with_columns",
@@ -606,7 +606,7 @@ fn step_of(place: Place, column: &str, links: Vec<Value>) -> (Value, Vec<Segment
                 Segment::Item(0),
             ],
         ),
-        Place::FilterContinued | Place::FilterEnds => (
+        Context::FilterContinued | Context::FilterEnds => (
             step(
                 "s",
                 "LazyFrame.filter",
@@ -614,11 +614,11 @@ fn step_of(place: Place, column: &str, links: Vec<Value>) -> (Value, Vec<Segment
             ),
             item("predicates"),
         ),
-        Place::Sort => (
+        Context::Sort => (
             step("s", "LazyFrame.sort", json!({ "by": many(vec![held()]) })),
             item("by"),
         ),
-        Place::JoinKey => (
+        Context::JoinKey => (
             step(
                 "s",
                 "LazyFrame.join",
@@ -630,7 +630,7 @@ fn step_of(place: Place, column: &str, links: Vec<Value>) -> (Value, Vec<Segment
             ),
             item("left_on"),
         ),
-        Place::Window | Place::WindowThatJoins => (
+        Context::Window | Context::WindowThatJoins => (
             step(
                 "s",
                 "LazyFrame.select",
@@ -638,7 +638,7 @@ fn step_of(place: Place, column: &str, links: Vec<Value>) -> (Value, Vec<Segment
             ),
             item("exprs"),
         ),
-        Place::ShiftFill => (
+        Context::ShiftFill => (
             step(
                 "s",
                 "LazyFrame.select",
@@ -654,7 +654,7 @@ fn step_of(place: Place, column: &str, links: Vec<Value>) -> (Value, Vec<Segment
                 Segment::Parameter("fill_value".to_owned()),
             ],
         ),
-        Place::PivotAggregate => (
+        Context::PivotAggregate => (
             step(
                 "s",
                 "LazyFrame.pivot",
@@ -677,7 +677,7 @@ fn step_of(place: Place, column: &str, links: Vec<Value>) -> (Value, Vec<Segment
 /// One document of the sweep: where it stands, what it holds, and the string to say so.
 #[derive(Default)]
 struct Case {
-    place: Place,
+    context: Context,
     column: String,
     receiver: Receiver,
     entry: &'static str,
@@ -686,8 +686,8 @@ struct Case {
 
 impl Case {
     fn document(&self) -> (Value, Vec<Segment>) {
-        let links = links_of(self.receiver, self.entry, &self.arguments, self.place);
-        step_of(self.place, &self.column, links)
+        let links = links_of(self.receiver, self.entry, &self.arguments, self.context);
+        step_of(self.context, &self.column, links)
     }
 }
 
@@ -818,7 +818,7 @@ fn ask(case: &Case) -> Result<Found, String> {
         .iter()
         .find(|expression| expression.location().path() == path)
         .and_then(|expression| expression.insertion_points().last().copied().flatten())
-        .map(|place| place.after());
+        .map(|context| context.after());
     let walked_count = report.steps()[0]
         .walk()
         .expressions()
@@ -832,7 +832,7 @@ fn ask(case: &Case) -> Result<Found, String> {
         .find(|expression| expression.location().path() == path)
         .and_then(|expression| expression.calls().last()?.verdict()?.allowance())
         .and_then(|allowance| allowance.result().map(ToString::to_string));
-    let polars_values = (case.place == Place::Select)
+    let polars_values = (case.context == Context::Select)
         .then(|| {
             rows.as_ref().map(|rows| {
                 fixture_engine()
@@ -1010,8 +1010,8 @@ fn judge_namespace(case: &Case) -> Judged<Verdict> {
 /// differ from the schema Polars gives it, in the contexts that show it.
 fn schema_difference(case: &Case, said: &Found) -> Option<Verdict> {
     if !matches!(
-        case.place,
-        Place::Select | Place::Window | Place::WindowThatJoins
+        case.context,
+        Context::Select | Context::Window | Context::WindowThatJoins
     ) {
         return None;
     }
@@ -1034,7 +1034,7 @@ fn schema_difference(case: &Case, said: &Found) -> Option<Verdict> {
         ));
     }
     // What the walk does not know after a window of one value that joins is no claim.
-    let silent = case.place != Place::Select && walked_class.is_none() && dtype.is_some();
+    let silent = case.context != Context::Select && walked_class.is_none() && dtype.is_some();
     (!silent && walked_class != dtype).then(|| {
         Verdict(
             Kind::Dtype,
@@ -1081,7 +1081,7 @@ fn compare_namespace(case: &Case, said: &Found) -> Verdict {
     if let Some(difference) = schema_difference(case, said) {
         return difference;
     }
-    if case.place == Place::Select {
+    if case.context == Context::Select {
         let walked_shape = match said.walked {
             Some(After::Value { shape, .. }) => Some(shape),
             _ => None,
@@ -1151,14 +1151,16 @@ fn compare_namespace(case: &Case, said: &Found) -> Verdict {
     Verdict::agrees()
 }
 
-fn namespace_grid(name: &'static str, places: &[Place], columns: Vec<String>) -> Grid<Case> {
+fn namespace_grid(name: &'static str, contexts: &[Context], columns: Vec<String>) -> Grid<Case> {
     Grid::<Case>::new(name)
         .axis(
             Choices::of(
-                "place",
-                places.iter().map(|place| (format!("{place:?}"), *place)),
+                "context",
+                contexts
+                    .iter()
+                    .map(|context| (format!("{context:?}"), *context)),
             ),
-            |case, place| case.place = *place,
+            |case, context| case.context = *context,
         )
         .axis(
             Choices::of(
@@ -1197,7 +1199,7 @@ fn each_method_on_each_class_is_what_polars_says_in_a_select() {
     )];
     namespace_grid(
         "list-and-array-methods-in-select",
-        &[Place::Select],
+        &[Context::Select],
         columns,
     )
     .judge(judge_namespace)
@@ -1215,7 +1217,7 @@ fn known_outside_select() -> Vec<Known<Kind>> {
         vec![
         Known::new(
             Kind::WalkRefusesOnly,
-            Pattern::new().is("place", "Sort").is("receiver", "OneValue"),
+            Pattern::new().is("context", "Sort").is("receiver", "OneValue"),
             "Polars drops a scalar sort key without evaluating it, and the walk checks the key",
         )
         .saying_one_of(&[
@@ -1230,7 +1232,7 @@ fn known_outside_select() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
-                .is("place", "JoinKey")
+                .is("context", "JoinKey")
                 .is("column", column_of(Representative::List(Inner::String)))
                 .one_of("receiver", ["Column", "OneValue"])
                 .one_of("method", EXTREMES),
@@ -1241,7 +1243,7 @@ fn known_outside_select() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
-                .is("place", "ShiftFill")
+                .is("context", "ShiftFill")
                 .is("column", column_of(Representative::List(Inner::Null)))
                 .is("receiver", "OneValue")
                 .one_of("method", EXTREMES.into_iter().chain(["list.sum {}"])),
@@ -1270,8 +1272,8 @@ fn known_outside_select() -> Vec<Known<Kind>> {
         ]),
     );
     let list_statistics = ["list.std ", "list.var "];
-    let places = ["FilterContinued", "JoinKey", "ShiftFill", "Sort"];
-    for (class, methods, places, refusal) in [
+    let contexts = ["FilterContinued", "JoinKey", "ShiftFill", "Sort"];
+    for (class, methods, contexts, refusal) in [
         (
             Representative::List(Inner::String),
             &list_statistics[..],
@@ -1281,13 +1283,13 @@ fn known_outside_select() -> Vec<Known<Kind>> {
         (
             Representative::List(Inner::Null),
             &list_statistics[..],
-            &places[..],
+            &contexts[..],
             "the schema says Null and the rows give Float64",
         ),
         (
             Representative::Array(Inner::Date),
             &["arr.mean ", "arr.median ", "arr.std ", "arr.var "][..],
-            &places[..],
+            &contexts[..],
             "the schema says Datetime(us) and the rows give Float64",
         ),
     ] {
@@ -1295,7 +1297,7 @@ fn known_outside_select() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new()
-                    .one_of("place", places)
+                    .one_of("context", contexts)
                     .is("column", column_of(class))
                     .one_of("receiver", ["Column", "OneValue"])
                     .contains_one_of("method", methods),
@@ -1310,13 +1312,17 @@ fn known_outside_select() -> Vec<Known<Kind>> {
 
 #[test]
 fn each_method_is_what_polars_says_in_each_context() {
-    let places: Vec<_> = Place::ALL
+    let contexts: Vec<_> = Context::ALL
         .into_iter()
-        .filter(|place| *place != Place::Select)
+        .filter(|context| *context != Context::Select)
         .collect();
-    namespace_grid("list-and-array-methods-outside-select", &places, sampled())
-        .judge(judge_namespace)
-        .assert_agree(&known_outside_select(), 14_094);
+    namespace_grid(
+        "list-and-array-methods-outside-select",
+        &contexts,
+        sampled(),
+    )
+    .judge(judge_namespace)
+    .assert_agree(&known_outside_select(), 14_094);
 }
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -1433,7 +1439,7 @@ fn polars_and_walk_say(
     column: &str,
     links: Vec<Value>,
 ) -> Result<(Said, Said, Option<Dtype>), String> {
-    let (value, path) = step_of(Place::Select, column, links);
+    let (value, path) = step_of(Context::Select, column, links);
     let document = Document::read(&document(vec![value]), asked_policy())
         .map_err(|error| error.to_string())?;
     let ran = panics::watch(|| {
@@ -1498,7 +1504,7 @@ fn judge_width(point: &WidthPoint) -> Judged<Verdict> {
     };
     let crashed = met == Said::Refuses(POLARS_PANICKED.to_owned());
     with_worker(
-        step_of(Place::Select, &receiver, call.links(&other)).0,
+        step_of(Context::Select, &receiver, call.links(&other)).0,
         crashed,
         Judged::new(verdict),
     )
@@ -1542,7 +1548,7 @@ enum Need {
     /// The element the method looks for in each list, which is of the dtype the lists hold.
     Elements,
     /// An index or a count of elements: an integer.
-    Places,
+    IndexOrCount,
     /// What is put between the elements joined: a string.
     String,
     /// An integer literal, which is no expression and no column.
@@ -1557,7 +1563,7 @@ fn need_of(parameter: &Parameter) -> Need {
     match parameter.name() {
         "item" | "element" => Need::Elements,
         "separator" => Need::String,
-        _ => Need::Places,
+        _ => Need::IndexOrCount,
     }
 }
 
@@ -1865,7 +1871,7 @@ fn held_among(all: Vec<String>, kept: &[String], why: &'static str) -> Choices<H
 /// One cell of the grids of the methods that take a value.
 #[derive(Default)]
 struct ValuePoint {
-    place: Place,
+    context: Context,
     column: Held,
     receiver: Receiver,
     call: Option<ValueCall>,
@@ -1895,7 +1901,7 @@ fn source_of(need: Need, held: &Held) -> Result<String, String> {
             .element
             .map(element_column)
             .ok_or_else(|| "the column holds no scalar elements to look for".to_owned()),
-        Need::Places => Ok("a".to_owned()),
+        Need::IndexOrCount => Ok("a".to_owned()),
         Need::String => Ok("g".to_owned()),
         Need::Number => Err("a number typed in is no column".to_owned()),
     }
@@ -1957,9 +1963,9 @@ fn argument_of(point: &ValuePoint, need: Need) -> Result<Option<Value>, String> 
             col_call(&source_of(need, held)?),
             vec![call("Expr.head", json!({ "n": integer_literal(2) }))],
         )),
-        Given::Struct if need == Need::Places => Some(field(STRUCT)),
+        Given::Struct if need == Need::IndexOrCount => Some(field(STRUCT)),
         Given::Struct => return Err("a struct is read as a place only".to_owned()),
-        Given::Calculation(operator) if need == Need::Places => {
+        Given::Calculation(operator) if need == Need::IndexOrCount => {
             let parameter = if operator == "Expr.pow" {
                 "exponent"
             } else {
@@ -1971,12 +1977,12 @@ fn argument_of(point: &ValuePoint, need: Need) -> Result<Option<Value>, String> 
             ))
         }
         Given::Calculation(_) => return Err("a calculation is read as a place only".to_owned()),
-        Given::Cast(dtype) if need == Need::Places => Some(chain(
+        Given::Cast(dtype) if need == Need::IndexOrCount => Some(chain(
             call("polars.lit", json!({ "value": { "integer": 1 } })),
             vec![call("Expr.cast", json!({ "dtype": { "dtype": dtype } }))],
         )),
         Given::Cast(_) => return Err("a cast is read as a place only".to_owned()),
-        Given::Difference(left, right) if need == Need::Places => Some(chain(
+        Given::Difference(left, right) if need == Need::IndexOrCount => Some(chain(
             call("polars.lit", json!({ "value": { "integer": left } })),
             vec![call("Expr.sub", json!({ "other": integer_literal(right) }))],
         )),
@@ -2017,7 +2023,7 @@ fn case_of(point: &ValuePoint) -> Result<Case, String> {
         return Err(format!("{} must be given", parameter.name()));
     }
     Ok(Case {
-        place: point.place,
+        context: point.context,
         column: point.column.name.clone(),
         receiver: point.receiver,
         entry: entry.id().as_str(),
@@ -2117,7 +2123,7 @@ fn known_literals() -> Vec<Known<Kind>> {
         Known::new(
             Kind::Panics,
             Pattern::new()
-                .is("place", "PivotAggregate")
+                .is("context", "PivotAggregate")
                 .is("dtype", "Date"),
             "an integer at the edge of the days a Date holds names no date, which Polars casts to \
              one as it resolves a pivot's aggregate and panics on, with 'out-of-range date', \
@@ -2129,7 +2135,7 @@ fn known_literals() -> Vec<Known<Kind>> {
         Known::new(
             Kind::Unknown,
             Pattern::new()
-                .contains_one_of("call", PLACES)
+                .contains_one_of("call", INDEX_AND_COUNT_PARAMETERS)
                 .one_of("value", floats_typed_in()),
             "a float given as an index or a count is no count: Polars casts it to an integer or \
              refuses it by what the rows hold, and the walk does not tell the dtype it takes \
@@ -2177,7 +2183,7 @@ fn shared_among(lines: Vec<Known<Kind>>) -> Vec<Known<Kind>> {
 
 /// The calls that take an index or a count: the first and the last values, a slice, a shift, a
 /// step, an index read and the width of an array.
-const PLACES: [&str; 5] = ["(n)", "(index)", "(offset)", "(length)", "(width)"];
+const INDEX_AND_COUNT_PARAMETERS: [&str; 5] = ["(n)", "(index)", "(offset)", "(length)", "(width)"];
 
 /// The lines that hold for the cells of every grid of the methods that take a value: what its axes
 /// cannot give, what the walk is stricter in by design, and the failures the data decide, each
@@ -2238,7 +2244,7 @@ fn known_values() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::PolarsRefusesOnly,
                 Pattern::new()
-                    .is("place", "PivotAggregate")
+                    .is("context", "PivotAggregate")
                     .is("receiver", "OneValue")
                     .contains_one_of("call", ["as_array true"]),
                 "the first value of the group a pivot's aggregate slices as an array is the null \
@@ -2249,7 +2255,7 @@ fn known_values() -> Vec<Known<Kind>> {
         ),
         shared(Known::new(
             Kind::WalkRefusesOnly,
-            Pattern::new().is("place", "Sort").is("receiver", "OneValue"),
+            Pattern::new().is("context", "Sort").is("receiver", "OneValue"),
             "Polars drops a scalar sort key without evaluating it, and the walk checks the key",
         )),
         shared(
@@ -2325,7 +2331,7 @@ fn known_values() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::PolarsRefusesOnly,
                 Pattern::new()
-                    .is("place", "PivotAggregate")
+                    .is("context", "PivotAggregate")
                     .is("receiver", "OneValue")
                     .contains_one_of("call", ["diff(n)"]),
                 "the diff of a null list in a pivot's aggregate is typed as a list of Null by the \
@@ -2345,7 +2351,7 @@ fn known_values() -> Vec<Known<Kind>> {
         shared(
             Known::new(
                 Kind::WalkRefusesOnly,
-                Pattern::new().is("place", "JoinKey"),
+                Pattern::new().is("context", "JoinKey"),
                 "the sampled numeric strings cast to the join key's integer dtype; the duration \
                  string used to measure the table does not",
             )
@@ -2355,7 +2361,7 @@ fn known_values() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new()
-                    .contains_one_of("call", PLACES)
+                    .contains_one_of("call", INDEX_AND_COUNT_PARAMETERS)
                     .is("value", "null"),
                 "a null as an index or a count gives a null for each list, which Polars takes \
                  where the tables, measured with numbers, say the lists of the inner dtype are not \
@@ -2371,8 +2377,8 @@ fn known_values() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new()
-                    .is("place", "JoinKey")
-                    .contains_one_of("call", PLACES),
+                    .is("context", "JoinKey")
+                    .contains_one_of("call", INDEX_AND_COUNT_PARAMETERS),
                 "an index or a count given as a string, or as a float its dtype cannot hold, is \
                  cast to an integer as null by Polars, which gives a null for each list that it \
                  takes as a join's key, where the walk reads the lists of the inner dtype it \
@@ -2384,7 +2390,7 @@ fn known_values() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new()
-                    .one_of("place", ["FilterContinued", "WindowThatJoins"])
+                    .one_of("context", ["FilterContinued", "WindowThatJoins"])
                     .contains_one_of("call", ["as_array true"]),
                 "an array of dates, times, datetimes or durations sliced as an array is sliced in \
                  a filter's predicate, which only tests it for a null, so that the dtype of its \
@@ -2398,7 +2404,7 @@ fn known_values() -> Vec<Known<Kind>> {
         shared(
             Known::new(
                 Kind::WalkRefusesOnly,
-                Pattern::new().contains_one_of("call", PLACES),
+                Pattern::new().contains_one_of("call", INDEX_AND_COUNT_PARAMETERS),
                 "a method that depends on the element is not run on one the tables do not measure, \
                  which Polars may panic on; a null count makes no list of one (#228)",
             )
@@ -2425,7 +2431,7 @@ fn known_values() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::PolarsRefusesOnly,
                 Pattern::new()
-                    .one_of("place", ["Window", "WindowThatJoins"])
+                    .one_of("context", ["Window", "WindowThatJoins"])
                     .is("receiver", "OneValue")
                     .contains_one_of(
                         "call",
@@ -2445,7 +2451,7 @@ fn known_values() -> Vec<Known<Kind>> {
 /// a column, in each context.
 fn value_grid(
     name: &'static str,
-    places: &[Place],
+    contexts: &[Context],
     columns: Choices<Held>,
     receivers: &[Receiver],
     calls: Choices<ValueCall>,
@@ -2453,10 +2459,12 @@ fn value_grid(
     Grid::<ValuePoint>::new(name)
         .axis(
             Choices::of(
-                "place",
-                places.iter().map(|place| (format!("{place:?}"), *place)),
+                "context",
+                contexts
+                    .iter()
+                    .map(|context| (format!("{context:?}"), *context)),
             ),
-            |point, place| point.place = *place,
+            |point, context| point.context = *context,
         )
         .axis(columns, |point, column| point.column = column.clone())
         .axis(
@@ -2474,13 +2482,13 @@ fn value_grid(
 /// The grid of a way to give a parameter, which is no literal.
 fn given_grid(
     name: &'static str,
-    places: &[Place],
+    contexts: &[Context],
     columns: Choices<Held>,
     receivers: &[Receiver],
     calls: Choices<ValueCall>,
     givings: Choices<Given>,
 ) -> Grid<ValuePoint> {
-    value_grid(name, places, columns, receivers, calls)
+    value_grid(name, contexts, columns, receivers, calls)
         .axis(givings, |point, given| point.given = Some(given.clone()))
 }
 
@@ -2488,14 +2496,14 @@ fn given_grid(
 /// dtype it is written with, a null among them typed as every dtype.
 fn literal_grid(
     name: &'static str,
-    places: &[Place],
+    contexts: &[Context],
     columns: Choices<Held>,
     receivers: &[Receiver],
     calls: Choices<ValueCall>,
     values: Choices<Written>,
     words: Choices<Option<String>>,
 ) -> Grid<ValuePoint> {
-    value_grid(name, places, columns, receivers, calls)
+    value_grid(name, contexts, columns, receivers, calls)
         .axis(values, |point, value| {
             point.literal.value = Some(value.clone());
         })
@@ -2564,9 +2572,9 @@ fn thinned_values() -> Choices<Written> {
         };
         let mut seen = seen.borrow_mut();
         let at = seen.entry(kind.to_owned()).or_default();
-        let place = *at;
+        let context = *at;
         *at += 1;
-        (!place.is_multiple_of(6) && !FIRST_LITERALS.contains(&label)).then(|| {
+        (!context.is_multiple_of(6) && !FIRST_LITERALS.contains(&label)).then(|| {
             format!("{THINNED_FOR_COST}: one value in six of {kind} stands for the others")
         })
     })
@@ -2632,7 +2640,7 @@ fn each_method_that_takes_a_value_is_what_polars_says_in_a_select() {
     known.extend(known_values());
     given_grid(
         "list-and-array-values-in-select",
-        &[Place::Select],
+        &[Context::Select],
         held(every_list_column()),
         &[Receiver::Column],
         calls,
@@ -2644,16 +2652,16 @@ fn each_method_that_takes_a_value_is_what_polars_says_in_a_select() {
 
 #[test]
 fn each_method_that_takes_a_value_is_what_polars_says_in_each_context() {
-    let places: Vec<_> = Place::ALL
+    let contexts: Vec<_> = Context::ALL
         .into_iter()
-        .filter(|place| *place != Place::Select)
+        .filter(|context| *context != Context::Select)
         .collect();
     let calls = value_calls(|need| need != Need::Number);
     let mut known = known_unbuildable(&calls, "given");
     known.extend(known_values());
     given_grid(
         "list-and-array-values-outside-select",
-        &places,
+        &contexts,
         sampled_columns(),
         &Receiver::ALL,
         calls_of_run(calls),
@@ -2670,7 +2678,7 @@ fn each_literal_a_list_method_takes_is_what_polars_says_in_a_select() {
     known.extend(known_values());
     literal_grid(
         "list-and-array-literals-in-select",
-        &[Place::Select],
+        &[Context::Select],
         held(every_list_column()),
         &[Receiver::Column],
         calls_of_run(calls),
@@ -2683,16 +2691,16 @@ fn each_literal_a_list_method_takes_is_what_polars_says_in_a_select() {
 
 #[test]
 fn each_literal_a_list_method_takes_is_what_polars_says_in_each_context() {
-    let places: Vec<_> = Place::ALL
+    let contexts: Vec<_> = Context::ALL
         .into_iter()
-        .filter(|place| *place != Place::Select)
+        .filter(|context| *context != Context::Select)
         .collect();
     let calls = value_calls(|need| need != Need::Number);
     let mut known = known_literals();
     known.extend(known_values());
     literal_grid(
         "list-and-array-literals-outside-select",
-        &places,
+        &contexts,
         sampled_columns(),
         &Receiver::ALL,
         calls_of_run(calls),
@@ -2721,7 +2729,7 @@ fn each_number_a_list_method_takes_is_what_polars_says() {
     known.extend(known_values());
     value_grid(
         "list-and-array-numbers",
-        &Place::ALL,
+        &Context::ALL,
         sampled_columns(),
         &Receiver::ALL,
         calls,
@@ -2735,11 +2743,11 @@ fn each_number_a_list_method_takes_is_what_polars_says() {
 
 #[test]
 fn a_struct_is_no_index_for_a_list_method_as_polars_says() {
-    let calls = value_calls(|need| need == Need::Places);
+    let calls = value_calls(|need| need == Need::IndexOrCount);
     let known = known_values();
     given_grid(
-        "list-and-array-struct-places",
-        &Place::ALL,
+        "list-and-array-struct-indices",
+        &Context::ALL,
         sampled_columns(),
         &Receiver::ALL,
         calls,
@@ -2761,12 +2769,12 @@ fn known_calculations() -> Known<Kind> {
 
 #[test]
 fn a_calculation_is_an_index_for_a_list_method_as_polars_says() {
-    let calls = value_calls(|need| need == Need::Places);
+    let calls = value_calls(|need| need == Need::IndexOrCount);
     let mut known = known_values();
     known.push(known_calculations());
     given_grid(
-        "list-and-array-calculated-places",
-        &[Place::Select],
+        "list-and-array-calculated-indices",
+        &[Context::Select],
         sampled_columns(),
         &[Receiver::Column],
         calls,
@@ -2779,7 +2787,7 @@ fn a_calculation_is_an_index_for_a_list_method_as_polars_says() {
 /// The calls of a grid that crosses the slices of an array that make an array, or the `get` of an
 /// array, which `wanted` says by the call's label, the others left out with why.
 fn calls_among(wanted: impl Fn(&str) -> bool) -> Choices<ValueCall> {
-    value_calls(|need| need == Need::Places).keep_unless(|label, _| {
+    value_calls(|need| need == Need::IndexOrCount).keep_unless(|label, _| {
         (!wanted(label)).then(|| {
             "this grid holds the slices of an array that make an array and the index `get` reads \
              of an array: the grids of the contexts hold the other calls"
@@ -2846,7 +2854,7 @@ fn the_cuts() -> Choices<ValueCall> {
     calls_among(|label| label.contains("as_array true"))
 }
 
-fn the_places_get_reads() -> Choices<ValueCall> {
+fn the_get_indices() -> Choices<ValueCall> {
     calls_among(|label| label.starts_with("Expr.arr.get(index)"))
 }
 
@@ -2860,7 +2868,7 @@ fn known_cuts() -> Vec<Known<Kind>> {
 fn an_array_sliced_as_an_array_by_an_integer_literal_is_what_polars_says() {
     literal_grid(
         "list-and-array-cuts-by-numbers",
-        &[Place::Select],
+        &[Context::Select],
         array_columns(),
         &CUT_RECEIVERS,
         the_cuts(),
@@ -2875,7 +2883,7 @@ fn an_array_sliced_as_an_array_by_an_integer_literal_is_what_polars_says() {
 fn an_array_sliced_as_an_array_by_every_integer_literal_is_what_polars_says() {
     literal_grid(
         "list-and-array-cuts-by-every-number",
-        &[Place::Select],
+        &[Context::Select],
         few_arrays(),
         &CUT_RECEIVERS,
         the_cuts(),
@@ -2891,8 +2899,8 @@ fn an_array_sliced_as_an_array_by_a_column_or_a_calculation_is_what_polars_says(
     let mut known = known_cuts();
     known.push(known_calculations());
     given_grid(
-        "list-and-array-cuts-by-places",
-        &[Place::Select],
+        "list-and-array-slices-by-expressions",
+        &[Context::Select],
         array_columns(),
         &CUT_RECEIVERS,
         the_cuts(),
@@ -2911,11 +2919,11 @@ fn an_array_sliced_as_an_array_by_a_column_or_a_calculation_is_what_polars_says(
 #[test]
 fn the_index_get_reads_of_an_array_is_within_its_width_as_polars_says() {
     literal_grid(
-        "array-places-in-the-width",
-        &[Place::Select],
+        "array-get-indices-in-the-width",
+        &[Context::Select],
         array_columns(),
         &CUT_RECEIVERS,
-        the_places_get_reads(),
+        the_get_indices(),
         thinned_values(),
         thinned_words(),
     )
@@ -2926,11 +2934,11 @@ fn the_index_get_reads_of_an_array_is_within_its_width_as_polars_says() {
 #[test]
 fn every_index_get_reads_of_an_array_is_within_its_width_as_polars_says() {
     literal_grid(
-        "array-places-of-every-number",
-        &[Place::Select],
+        "array-get-indices-of-every-integer",
+        &[Context::Select],
         few_arrays(),
         &CUT_RECEIVERS,
-        the_places_get_reads(),
+        the_get_indices(),
         literals::values_of_run(8),
         literals::dtype_words_of_run(),
     )

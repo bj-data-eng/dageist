@@ -60,10 +60,10 @@ fn a_step_report_carries_the_default_locations_whether_or_not_the_step_ran() {
         .into_iter()
         .enumerate()
     {
-        let places = reported.at_default();
-        assert_eq!(places.len(), 1);
-        assert_eq!(places[0].step_id().map(|step| step.as_str()), Some(id));
-        assert_eq!(places[0].step_index(), Some(index));
-        assert_eq!(words(&places[0]), "descending");
+        let locations = reported.at_default();
+        assert_eq!(locations.len(), 1);
+        assert_eq!(locations[0].step_id().map(|step| step.as_str()), Some(id));
+        assert_eq!(locations[0].step_index(), Some(index));
+        assert_eq!(words(&locations[0]), "descending");
     }
 }

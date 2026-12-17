@@ -61,15 +61,15 @@
 //!   the pairs crosses every class beside every class.
 
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
+use dageist_polars_fuzz::contexts;
 use dageist_polars_fuzz::doc::{self, call, chain, column, many, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals;
-use dageist_polars_fuzz::places;
 use dageist_polars_fuzz::world::{Column, World};
 use polars::prelude::df;
 use serde_json::{Map, Value, json};
 
-use super::rolling::{Form, NO_CLASS, Stand, given, known_unbuildable, select};
+use super::rolling::{ExpressionContext, Form, NO_CLASS, given, known_unbuildable, select};
 use super::value_methods::{Operand, operand_forms, operands};
 
 /// The functions a call of no expression is written for: Python takes all their expressions as
@@ -175,18 +175,21 @@ struct Spec {
     separator: Option<String>,
     /// The expressions the function is given, in order.
     given: Vec<Operand>,
-    stand: Stand,
+    expression_context: ExpressionContext,
     /// The time zone `dt.convert_time_zone` gives the first expression, where it is given one.
     first_zone: Option<&'static str>,
     /// The time zone `dt.convert_time_zone` gives the second expression, where it is given one.
     second_zone: Option<&'static str>,
 }
 
-/// The expression an operand is, as an argument of the call at `stand`.
-fn operand_expression(operand: &Operand, stand: Stand) -> Result<Value, String> {
+/// The expression an operand is, as an argument of the call at `expression_context`.
+fn operand_expression(
+    operand: &Operand,
+    expression_context: ExpressionContext,
+) -> Result<Value, String> {
     match operand {
         Operand::Column(column, form) => {
-            let (start, links) = given(column, *form, stand, "as an expression")?;
+            let (start, links) = given(column, *form, expression_context, "as an expression")?;
             Ok(chain(start, links))
         }
         Operand::Literal(written, word) => Ok(written.expression(word.as_deref())),
@@ -197,7 +200,7 @@ fn operand_expression(operand: &Operand, stand: Stand) -> Result<Value, String> 
 fn expression(spec: &Spec) -> Result<Value, String> {
     let mut held = Vec::new();
     for operand in &spec.given {
-        held.push(operand_expression(operand, spec.stand)?);
+        held.push(operand_expression(operand, spec.expression_context)?);
     }
     for (zone, at) in [(spec.first_zone, 0), (spec.second_zone, 1)] {
         if let (Some(zone), Some(held)) = (zone, held.get_mut(at)) {
@@ -248,11 +251,11 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
         .first()
         .map_or("n", |label| World::get().column(label).name.as_str());
     let working = World::get().of(&labels);
-    match spec.stand {
-        Stand::Context(context) => places::at(context, held, working),
-        Stand::Window | Stand::WindowThatJoins => {
+    match spec.expression_context {
+        ExpressionContext::Context(context) => contexts::at(context, held, working),
+        ExpressionContext::Window | ExpressionContext::WindowThatJoins => {
             let mut over = json!({ "partition_by": many(vec![column("k")]) });
-            if spec.stand == Stand::WindowThatJoins {
+            if spec.expression_context == ExpressionContext::WindowThatJoins {
                 over["mapping_strategy"] = json!({ "choice": "join" });
             }
             Case::of_step(
@@ -262,7 +265,7 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
                 Connections::new(),
             )
         }
-        Stand::PivotAggregate => Case::of_step(
+        ExpressionContext::PivotAggregate => Case::of_step(
             "LazyFrame.pivot",
             json!({
                 "on": { "columns": ["k"] },
@@ -292,7 +295,7 @@ struct Point {
     boolean: Option<bool>,
     separator: Option<String>,
     given: Vec<Operand>,
-    stand: Option<Stand>,
+    expression_context: Option<ExpressionContext>,
     first_zone: Option<&'static str>,
     second_zone: Option<&'static str>,
 }
@@ -304,7 +307,7 @@ impl Point {
             boolean: self.boolean,
             separator: self.separator.clone(),
             given: self.given.clone(),
-            stand: self.stand.unwrap_or_else(select),
+            expression_context: self.expression_context.unwrap_or_else(select),
             first_zone: self.first_zone,
             second_zone: self.second_zone,
         })
@@ -334,7 +337,9 @@ fn base_operand() -> Operand {
 
 fn judged(point: &Point, question: &Question) -> Judged<Outcome> {
     let spec = point.spec();
-    let held = spec.as_ref().is_ok_and(|spec| spec.stand == select());
+    let held = spec
+        .as_ref()
+        .is_ok_and(|spec| spec.expression_context == select());
     let case = spec.and_then(|spec| case_of(&spec));
     let held_to_polars = case
         .as_ref()
@@ -416,9 +421,12 @@ fn of_each_kind(name: &'static str) -> Choices<Column> {
 fn none_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("horizontal-none")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(
             functions(
                 "function",
@@ -438,9 +446,12 @@ fn none_grid() -> Verdicts<Outcome> {
 fn ones_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("horizontal-ones")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(every_function("function"), |point, which| {
             point.call(*which)
         })
@@ -459,9 +470,12 @@ fn ones_grid() -> Verdicts<Outcome> {
 fn pairs_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("horizontal-pairs")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(every_function("function"), |point, which| {
             point.call(*which)
         })
@@ -478,9 +492,12 @@ fn pairs_grid() -> Verdicts<Outcome> {
 fn forms_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("horizontal-forms")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(every_function("function"), |point, which| {
             point.call(*which)
         })
@@ -503,9 +520,12 @@ fn forms_grid() -> Verdicts<Outcome> {
 fn zones_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("horizontal-zones")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(every_function("function"), |point, which| {
             point.call(*which)
         })
@@ -721,9 +741,12 @@ fn second_of_every_unit() -> Choices<Operand> {
 fn units_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("horizontal-units")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(every_function("function"), |point, which| {
             point.call(*which)
         })
@@ -740,9 +763,12 @@ fn units_grid() -> Verdicts<Outcome> {
 fn threes_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("horizontal-threes")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(every_function("function"), |point, which| {
             point.call(*which)
         })
@@ -801,9 +827,12 @@ fn many_expressions() -> Choices<Vec<&'static str>> {
 fn many_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("horizontal-many")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(every_function("function"), |point, which| {
             point.call(*which)
         })
@@ -821,9 +850,12 @@ fn many_grid() -> Verdicts<Outcome> {
 fn boolean_parameters_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("horizontal-boolean-parameters")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(
             functions(
                 "function",
@@ -875,9 +907,12 @@ fn separators_grid() -> Verdicts<Outcome> {
         separators = separators.with(label.to_owned(), string.clone());
     }
     Grid::<Point>::new("horizontal-separators")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(
             functions(
                 "function",
@@ -901,12 +936,15 @@ fn separators_grid() -> Verdicts<Outcome> {
 
 /// The grid of every context, for each function with two expressions of a few classes in every form
 /// of the first.
-fn places_grid() -> Verdicts<Outcome> {
+fn contexts_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("horizontal-places")
-        .axis(Stand::axis("place"), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            ExpressionContext::axis("place"),
+            |point, expression_context| {
+                point.expression_context = Some(*expression_context);
+            },
+        )
         .axis(every_function("function"), |point, which| {
             point.call(*which)
         })
@@ -1162,5 +1200,5 @@ fn every_separator_is_what_polars_says() {
 
 #[test]
 fn a_horizontal_function_is_what_polars_says_in_every_context() {
-    places_grid().assert_agree(&known(), 1_000);
+    contexts_grid().assert_agree(&known(), 1_000);
 }

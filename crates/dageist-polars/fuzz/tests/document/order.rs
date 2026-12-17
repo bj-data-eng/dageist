@@ -291,8 +291,8 @@ fn a_rank_is_the_index_in_order_and_the_method_says_how_ties_share_it() {
     };
     let first = seeded();
     assert_eq!(dtype_of(&first), DataType::UInt32);
-    let places = cells(&first);
-    assert_eq!(places, cells(&seeded()));
+    let ranks = cells(&first);
+    assert_eq!(ranks, cells(&seeded()));
     let shared: [&[&str]; 7] = [
         &["1", "2"],
         &["4", "5", "6", "7"],
@@ -302,14 +302,11 @@ fn a_rank_is_the_index_in_order_and_the_method_says_how_ties_share_it() {
         &["4", "5", "6", "7"],
         &["3"],
     ];
-    for (place, allowed) in places.iter().zip(shared) {
-        let place = place.as_deref().expect("a place");
-        assert!(
-            allowed.contains(&place),
-            "{place} is not one of {allowed:?}"
-        );
+    for (rank, allowed) in ranks.iter().zip(shared) {
+        let rank = rank.as_deref().expect("a rank");
+        assert!(allowed.contains(&rank), "{rank} is not one of {allowed:?}");
     }
-    let mut sorted = places.clone();
+    let mut sorted = ranks.clone();
     sorted.sort();
     assert_eq!(sorted, strings(&["1", "2", "3", "4", "5", "6", "7"]));
 }

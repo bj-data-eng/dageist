@@ -678,7 +678,7 @@ fn counted_by(link: &Call, counting: Counting, held: Option<Count>) -> Count {
             };
             given.map_or_else(|| at_most(None), fixed)
         }
-        Counting::FromAPlace => {
+        Counting::FromAnOffset => {
             let offset = natural(integer_literal(link, "offset"));
             let length = natural(integer_literal(link, "length"));
             match (held, offset, length) {
