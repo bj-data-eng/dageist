@@ -1033,7 +1033,7 @@ fn case(point: &Point) -> Result<Case, String> {
 
 fn question() -> Question {
     Question::any_refusal()
-        .at(Depth::Rows)
+        .at(Depth::Execution)
         .with_dtypes()
         .with_names()
         .cannot_tell(|_| true)

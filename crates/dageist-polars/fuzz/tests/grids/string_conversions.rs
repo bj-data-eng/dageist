@@ -534,7 +534,7 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
 
 fn question() -> Question {
     Question::any_refusal()
-        .at(Depth::Rows)
+        .at(Depth::Execution)
         .with_the_empty_table()
         .with_dtypes_beyond_the_rows()
         .cannot_tell(|_| true)
@@ -653,7 +653,7 @@ fn unit_and_zone_polars_gives(case: &Case) -> Option<String> {
     let claimed = dageist_catalog::call::parsed_dtype(made, dageist_polars_fuzz::entry_of(made))?;
     let no_tables = |_: &str| None;
     let planned = dageist_polars_fuzz::panics::watch(|| {
-        dageist_polars_fuzz::ask::plan(
+        dageist_polars_fuzz::ask::resolve_schema(
             step,
             0,
             &case.working,
@@ -667,7 +667,7 @@ fn unit_and_zone_polars_gives(case: &Case) -> Option<String> {
         return None;
     };
     let claimed = dageist_catalog::allowed::dtype_name(&claimed);
-    (claimed != *said).then(|| format!("the call makes {claimed}, Polars plans {said}"))
+    (claimed != *said).then(|| format!("the call makes {claimed}, Polars resolves {said}"))
 }
 
 /// Why the grids that cross the arguments stand in a select only.
@@ -974,7 +974,7 @@ fn dtype_words(name: &'static str) -> Choices<String> {
     }
     axis.one_of_each(
         Scale::of_run(),
-        "kind of class, each moment its own",
+        "dtype group of class, each Datetime class its own",
         |label, _| {
             if label.starts_with("Datetime") || label == "Date" || label == "Time" {
                 label.to_owned()

@@ -545,7 +545,7 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
 
 fn question() -> Question {
     Question::any_refusal()
-        .at(Depth::Rows)
+        .at(Depth::Execution)
         .with_the_empty_table()
         .with_dtypes_beyond_the_rows()
         .cannot_tell(|_| true)
@@ -562,7 +562,7 @@ pub(super) fn dtype_group_of_key(key: &Column) -> String {
     if COUNTED_KEYS.contains(&key.label.as_str()) {
         key.label.clone()
     } else {
-        key.kind()
+        key.dtype_group()
     }
 }
 

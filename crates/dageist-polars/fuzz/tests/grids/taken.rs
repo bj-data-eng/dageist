@@ -218,7 +218,7 @@ fn polars_says(document: &Document, frame: &DataFrame) -> Said {
     let connected = Connected::tables(&nothing);
     let step = &document.steps()[0];
     ask::guarded(step, || {
-        let Some(planned) = ask::plan(step, 0, frame, connected) else {
+        let Some(planned) = ask::resolve_schema(step, 0, frame, connected) else {
             return Said::Other("not run".to_owned());
         };
         if let Err(refused) = planned.schema {

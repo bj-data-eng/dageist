@@ -799,7 +799,7 @@ fn observe_on(case: &Case, tables: Tables, check: bool) -> Observed {
         let plan = native.get_or_init(|| {
             let table = |name: &str| initial.table(name, false);
             catch_unwind(AssertUnwindSafe(|| {
-                ask_polars::plan(
+                ask_polars::resolve_schema(
                     &case.document.steps()[0],
                     0,
                     &initial.rows,

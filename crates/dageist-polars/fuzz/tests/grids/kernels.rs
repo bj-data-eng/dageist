@@ -375,7 +375,7 @@ fn windowed_known() -> Vec<Known<Kind>> {
 
 #[test]
 fn the_key_of_a_window_in_agg_and_in_having_is_what_polars_says() {
-    let question = Question::any_refusal().at(Depth::Rows);
+    let question = Question::any_refusal().at(Depth::Execution);
     Grid::<Windowed>::new("kernel-window-keys")
         .axis(contexts(false), |point, context| {
             point.context = Some(*context)
@@ -1019,7 +1019,7 @@ fn given_known() -> Vec<Known<Kind>> {
 
 #[test]
 fn a_method_given_values_beside_what_it_follows_in_a_group_is_what_polars_says() {
-    let question = Question::any_refusal().at(Depth::Rows);
+    let question = Question::any_refusal().at(Depth::Execution);
     let mut known = given_known();
     known.extend(super::by_and_bounds::known_in_the_grids_of_every_method(
         "method",
@@ -1100,7 +1100,7 @@ fn a_condition_given_a_predicate_the_tables_refuse_is_what_polars_says_in_a_grou
             ),
         ],
     );
-    let question = Question::any_refusal().at(Depth::Rows);
+    let question = Question::any_refusal().at(Depth::Execution);
     Grid::<Conditioned>::new("kernel-conditions")
         .axis(contexts(true), |point, context| point.context = Some(*context))
         .axis(keyed(), |point, keyed| point.keyed = *keyed)

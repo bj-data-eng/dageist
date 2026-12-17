@@ -36,7 +36,7 @@ use dageist_polars_fuzz::axes::{self, Param};
 use dageist_polars_fuzz::contexts;
 use dageist_polars_fuzz::doc::{call, column, column_call, expression_from, integer_literal, many};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Question};
-use dageist_polars_fuzz::lists::{self, Element, Listed};
+use dageist_polars_fuzz::lists::{self, ElementDtype, Listed};
 use dageist_polars_fuzz::world::{Column, World};
 use serde_json::{Value, json};
 
@@ -53,7 +53,7 @@ enum Beside {
 
 fn question() -> Question {
     Question::any_refusal()
-        .at(Depth::Rows)
+        .at(Depth::Execution)
         .with_dtypes()
         .with_the_empty_table()
 }
@@ -386,10 +386,10 @@ fn a_string_in_a_list_literal_of_durations_is_refused_by_both() {
         "no list of `Duration` among the dtypes"
     );
     for items in [
-        vec![Element::String],
-        vec![Element::String, Element::String],
-        vec![Element::String, Element::Null],
-        vec![Element::Null, Element::String],
+        vec![ElementDtype::String],
+        vec![ElementDtype::String, ElementDtype::String],
+        vec![ElementDtype::String, ElementDtype::Null],
+        vec![ElementDtype::Null, ElementDtype::String],
     ] {
         let list = Listed::of(items.iter().map(|item| item.written()).collect());
         for word in &durations {

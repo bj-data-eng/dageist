@@ -251,7 +251,7 @@ impl Point {
 
 fn question() -> Question {
     Question::any_refusal()
-        .at(Depth::Rows)
+        .at(Depth::Execution)
         .cannot_tell(|_| true)
 }
 

@@ -252,7 +252,7 @@ fn case(point: &Point) -> Result<Case, String> {
 }
 
 fn verdicts() -> Verdicts<Outcome> {
-    let question = Question::any_refusal().at(Depth::Rows);
+    let question = Question::any_refusal().at(Depth::Execution);
     super::panic_support::grid_in_a_process_of_its_own::<Point>("datetime-constants")
         .axis(datetimes(), |point, datetime| {
             point.datetime = Some(*datetime)

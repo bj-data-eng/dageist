@@ -410,8 +410,8 @@ fn receivers() -> Choices<Receiver> {
     }
     axis.one_of_each(
         Scale::of_run(),
-        "form of a column and kind of column: one column of each kind of class or dtype with no class",
-        |_, Receiver(held, form)| format!("{} {form:?}", held.kind()),
+        "form of a column and kind of column: one column of each dtype group or dtype with no class",
+        |_, Receiver(held, form)| format!("{} {form:?}", held.dtype_group()),
     )
 }
 
@@ -581,7 +581,7 @@ fn refused_by_the_rule(refusal: &WalkRefusal) -> bool {
 
 fn question() -> Question {
     Question::any_refusal()
-        .at(Depth::Rows)
+        .at(Depth::Execution)
         .with_the_empty_table()
         .with_dtypes_beyond_the_rows()
         .cannot_tell(|_| true)

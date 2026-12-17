@@ -964,7 +964,7 @@ fn the_worker_is_not_asked_of_a_sample_with_replacement_past_what_is_asked() {
                 working: working.clone(),
                 connections: Connections::new(),
             };
-            let second = second_judge(&case, Depth::Rows, false);
+            let second = second_judge(&case, Depth::Execution, false);
             assert_eq!(
                 second.words,
                 crate::doc::SAMPLE_NOT_ASKED,

@@ -229,7 +229,7 @@ impl Point {
 
 fn question() -> Question {
     Question::any_refusal()
-        .at(Depth::Rows)
+        .at(Depth::Execution)
         .cannot_tell(|_| true)
 }
 
@@ -2323,7 +2323,7 @@ fn taken_by(step: &Reshape) -> Choices<Column> {
         "Polars refuses the step at execution or at schema resolution, or panics on it, so the \
          step gives no table for a select to read",
     )
-    .one_of_each(Scale::of_run(), DTYPE_GROUP_OF_COLUMN, |_, column| column.kind())
+    .one_of_each(Scale::of_run(), DTYPE_GROUP_OF_COLUMN, |_, column| column.dtype_group())
 }
 
 fn then_verdicts(step: &'static Reshape, name: &'static str) -> Verdicts<Outcome> {

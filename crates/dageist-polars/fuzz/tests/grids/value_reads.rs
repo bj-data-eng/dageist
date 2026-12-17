@@ -540,7 +540,7 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
 
 fn question() -> Question {
     Question::any_refusal()
-        .at(Depth::Rows)
+        .at(Depth::Execution)
         .with_the_empty_table()
         .with_dtypes_beyond_the_rows()
         .cannot_tell(|_| true)
@@ -583,15 +583,15 @@ fn own_receivers() -> Choices<Column> {
             if OWN_RECEIVERS.contains(&label) {
                 return None;
             }
-            let kind = column.kind();
+            let dtype_group = column.dtype_group();
             let standing = OWN_RECEIVERS
                 .iter()
-                .find(|kept| World::get().column(kept).kind() == kind);
+                .find(|kept| World::get().column(kept).dtype_group() == dtype_group);
             Some(match standing {
                 Some(kept) => format!(
-                    "`{kept}` stands for the group {kind}; the grid of the receivers crosses it"
+                    "`{kept}` stands for the dtype group {dtype_group}; the grid of the receivers crosses it"
                 ),
-                None => format!("the grid of the receivers alone crosses the group {kind}"),
+                None => format!("the grid of the receivers alone crosses the dtype group {dtype_group}"),
             })
         })
         .leave_out("a table with equal neighbours", NO_EQUAL_NEIGHBOURS)
@@ -664,7 +664,7 @@ fn schema_dtype(case: &Case) -> Option<String> {
     let step = &case.document.steps()[0];
     let no_tables = |_: &str| None;
     let planned = dageist_polars_fuzz::panics::watch(|| {
-        dageist_polars_fuzz::ask::plan(
+        dageist_polars_fuzz::ask::resolve_schema(
             step,
             0,
             &case.working,
@@ -707,7 +707,7 @@ fn execution_dtype_differs_from_schema(case: &Case, engine: Engine) -> Option<St
         );
         if given != planned {
             return Some(format!(
-                "{label} give {given} in {engine:?}, Polars plans {planned}"
+                "{label} give {given} in {engine:?}, Polars resolves {planned}"
             ));
         }
     }

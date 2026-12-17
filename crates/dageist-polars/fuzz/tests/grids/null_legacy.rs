@@ -219,7 +219,7 @@ fn judge(trial: &Trial) -> Judged<Outcome> {
         working: trial.source.clone(),
         connections: Connections::new().table("other", other()),
     };
-    parity::second_judge(&case, Depth::Rows, false).apply(judged, Outcome::from)
+    parity::second_judge(&case, Depth::Execution, false).apply(judged, Outcome::from)
 }
 
 fn judge_named(

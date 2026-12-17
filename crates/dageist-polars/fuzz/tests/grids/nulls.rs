@@ -28,8 +28,8 @@ struct Point {
 
 fn integer_columns() -> Choices<Column> {
     World::get().classes("column").keep_unless(|_, column| {
-        let kind = axes::dtype_group_of_class(column.class.expect("a class"));
-        (!kind.ends_with("whole number")).then(|| "no integer class".to_owned())
+        let dtype_group = axes::dtype_group_of_class(column.class.expect("a class"));
+        (!dtype_group.ends_with("integer")).then(|| "no integer class".to_owned())
     })
 }
 
@@ -64,7 +64,7 @@ fn key_question() -> Question {
             )
         },
         polars_counts: |reason| reason.contains("elementwise"),
-        depth: Depth::Plan,
+        depth: Depth::SchemaResolution,
         dtypes: false,
         cannot_tell_counts: |_| false,
         empty_table: false,
@@ -249,11 +249,11 @@ fn original_literals() -> Choices<Literal> {
         "340282366920938463463374607431768211455",
     ];
     let dtypes = literals::dtype_words().keep_unless(|label, word| {
-        let kind = Representative::from_name(label).map(axes::dtype_group_of_class);
+        let dtype_group = Representative::from_name(label).map(axes::dtype_group_of_class);
         (word.is_some()
             && !matches!(
-                kind,
-                Some("signed whole number" | "unsigned whole number" | "float" | "flag")
+                dtype_group,
+                Some("signed integer" | "unsigned integer" | "float" | "Boolean")
             ))
         .then(|| "the original comparisons use only numeric and Boolean dtype words".to_owned())
     });

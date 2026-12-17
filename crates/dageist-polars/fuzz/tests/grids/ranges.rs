@@ -130,7 +130,7 @@ fn polars_asked(document: &Document, rows: bool) -> (Said, Option<usize>, &'stat
     let connected = Connected::new(&tables, &literals);
     let step = &document.steps()[0];
     ask::guarded(step, || {
-        let Some(planned) = ask::plan(step, 0, &frame(), connected) else {
+        let Some(planned) = ask::resolve_schema(step, 0, &frame(), connected) else {
             return (
                 Said::Refuses("the step cannot be asked".to_owned()),
                 None,

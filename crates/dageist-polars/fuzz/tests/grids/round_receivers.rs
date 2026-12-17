@@ -60,7 +60,7 @@ fn case(point: &Point) -> Result<Case, String> {
 }
 
 fn verdicts() -> Verdicts<Outcome> {
-    let question = Question::any_refusal().at(Depth::Rows);
+    let question = Question::any_refusal().at(Depth::Execution);
     Grid::<Point>::new("round-in-a-pivot-aggregate")
         .axis(
             Choices::of(

@@ -203,7 +203,7 @@ fn known() -> Vec<Known<Kind>> {
 
 #[test]
 fn a_shift_filled_with_an_unresolved_literal_is_what_polars_says_for_every_column() {
-    let question = Question::any_refusal().at(Depth::Rows);
+    let question = Question::any_refusal().at(Depth::Execution);
     Grid::<Point>::new("shift-fill")
         .axis(contexts(), |point, context| point.context = Some(*context))
         .axis(columns(), |point, held| point.column = Some(held.clone()))

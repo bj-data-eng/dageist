@@ -137,11 +137,11 @@ pub fn takes_only_nested(entry: &Entry) -> bool {
 pub fn dtype_group_of_run(class: Representative) -> &'static str {
     use Representative as R;
     match class {
-        R::Date => "date",
-        R::Time => "time of day",
-        R::Datetime => "moment",
-        R::DatetimeZoned => "moment in a time zone",
-        R::Duration => "length of time",
+        R::Date => "Date",
+        R::Time => "Time",
+        R::Datetime => "naive Datetime",
+        R::DatetimeZoned => "time-zone-aware Datetime",
+        R::Duration => "Duration",
         other => dtype_group_of_class(other),
     }
 }
@@ -152,12 +152,12 @@ pub fn dtype_group_of_run(class: Representative) -> &'static str {
 pub fn dtype_group_of_class(class: Representative) -> &'static str {
     use Representative as R;
     match class {
-        R::Int8 | R::Int16 | R::Int32 | R::Int64 | R::Int128 => "signed whole number",
-        R::UInt8 | R::UInt16 | R::UInt32 | R::UInt64 | R::UInt128 => "unsigned whole number",
+        R::Int8 | R::Int16 | R::Int32 | R::Int64 | R::Int128 => "signed integer",
+        R::UInt8 | R::UInt16 | R::UInt32 | R::UInt64 | R::UInt128 => "unsigned integer",
         R::Float16 | R::Float32 | R::Float64 => "float",
-        R::Boolean => "flag",
-        R::String => "text",
-        R::Date | R::Datetime | R::DatetimeZoned | R::Time | R::Duration => "moment",
+        R::Boolean => "Boolean",
+        R::String => "string",
+        R::Date | R::Datetime | R::DatetimeZoned | R::Time | R::Duration => "temporal",
         R::Decimal => "decimal",
         R::Null => "null",
         R::Struct | R::List(_) | R::Array(_) => "nested",

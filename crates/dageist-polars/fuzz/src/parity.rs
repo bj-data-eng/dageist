@@ -915,7 +915,7 @@ impl Worker {
         let local = EngineContext::new(fixture_engine(), &request);
         let remote = EngineContext::new(&self.client, &request);
         let (found, expected) = match depth {
-            Depth::Plan => {
+            Depth::SchemaResolution => {
                 let found =
                     case.document
                         .run_frame_until(&worker_inputs, worker_frame, &|| false, remote);
@@ -935,7 +935,7 @@ impl Worker {
                     })?,
                 )
             }
-            Depth::Rows => {
+            Depth::Execution => {
                 let found = case
                     .document
                     .run_on(&worker_inputs, worker_rows, remote)
@@ -958,7 +958,7 @@ impl Worker {
         match (expected, found) {
             (Ok(Some(expected)), Ok(Some(found))) => {
                 compare_reports(&expected, &found, &mut leniency)?;
-                if depth == Depth::Rows
+                if depth == Depth::Execution
                     && let Some(last) = expected.steps().last()
                     && let StepRows::Counted(counted) = last.rows()
                 {

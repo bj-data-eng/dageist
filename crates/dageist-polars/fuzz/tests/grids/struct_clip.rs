@@ -171,7 +171,7 @@ fn known() -> Vec<Known<Kind>> {
 
 #[test]
 fn a_clip_by_a_struct_and_of_one_is_what_polars_says_for_every_literal() {
-    let question = Question::any_refusal().at(Depth::Rows);
+    let question = Question::any_refusal().at(Depth::Execution);
     Grid::<Point>::new("struct-clip")
         .axis(contexts(), |point, context| point.context = Some(*context))
         .axis(columns(), |point, held| point.held = Some(*held))

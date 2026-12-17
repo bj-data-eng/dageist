@@ -153,7 +153,7 @@ fn given_grid(
 /// The grid of the literals by their role, asked Polars as far as `depth`.
 fn literal_grid(depth: Depth) -> Verdicts<dageist_polars_fuzz::judge::Outcome> {
     let grid = given_grid(
-        if depth == Depth::Rows {
+        if depth == Depth::Execution {
             "literal-at-the-rows"
         } else {
             "literal"
@@ -273,7 +273,7 @@ fn slice_with_default_length_or_offset_one() -> Verdicts<dageist_polars_fuzz::ju
         numeric_and_string_values(),
         default_argument_words(),
     );
-    let question = Question::any_refusal().at(Depth::Rows);
+    let question = Question::any_refusal().at(Depth::Execution);
     grid.judge(|point| {
         let mut arguments = Map::new();
         if point.param.as_ref().expect("a parameter").name() == "length" {
@@ -306,7 +306,7 @@ fn count_grid() -> Verdicts<dageist_polars_fuzz::judge::Outcome> {
         literals::values_of_run(4),
         literals::dtype_words_of_run(),
     );
-    let question = Question::any_refusal().at(Depth::Rows);
+    let question = Question::any_refusal().at(Depth::Execution);
     grid.judge(|point| question.judge(given_case(point)))
 }
 
@@ -314,7 +314,7 @@ fn count_grid() -> Verdicts<dageist_polars_fuzz::judge::Outcome> {
 /// a time, asked the rows of every cell.
 fn temporal_grid() -> Verdicts<dageist_polars_fuzz::judge::Outcome> {
     let columns = columns().keep_unless(|_, column| {
-        (dtype_group_of(column) != "moment").then(|| "no date, datetime, duration or time".to_owned())
+        (dtype_group_of(column) != "temporal").then(|| "no date, datetime, duration or time".to_owned())
     });
     let words = literals::dtype_words().keep_unless(|label, _| {
         (label != "none").then(|| {
@@ -333,7 +333,7 @@ fn temporal_grid() -> Verdicts<dageist_polars_fuzz::judge::Outcome> {
             .thin(Scale::of_run(), 8),
         words,
     );
-    let question = Question::any_refusal().at(Depth::Rows);
+    let question = Question::any_refusal().at(Depth::Execution);
     grid.judge(|point| question.judge(given_case(point)))
 }
 
@@ -369,7 +369,7 @@ fn comparisons() -> Choices<Param> {
 
 /// The grid of the comparisons with a literal, asked Polars as far as `depth`.
 fn comparison_grid(depth: Depth) -> Verdicts<dageist_polars_fuzz::judge::Outcome> {
-    let grid = Grid::<Compared>::new(if depth == Depth::Rows {
+    let grid = Grid::<Compared>::new(if depth == Depth::Execution {
         "literal-comparisons-at-the-rows"
     } else {
         "literal-comparisons"
@@ -410,7 +410,7 @@ fn comparison_grid(depth: Depth) -> Verdicts<dageist_polars_fuzz::judge::Outcome
 fn same_branch_comparison_grid(depth: Depth) -> Verdicts<dageist_polars_fuzz::judge::Outcome> {
     let parameters = comparisons().keep_unless(|_, param| {
         let included = matches!(param.method(), "Expr.eq" | "Expr.eq_missing" | "Expr.gt")
-            || (depth == Depth::Rows
+            || (depth == Depth::Execution
                 && matches!(
                     param.method(),
                     "Expr.ne" | "Expr.ne_missing" | "Expr.ge" | "Expr.lt" | "Expr.le"
@@ -420,7 +420,7 @@ fn same_branch_comparison_grid(depth: Depth) -> Verdicts<dageist_polars_fuzz::ju
         })
     });
     let grid = given_grid(
-        if depth == Depth::Rows {
+        if depth == Depth::Execution {
             "literal-comparisons-equal-branches-at-the-rows"
         } else {
             "literal-comparisons-equal-branches"
@@ -550,7 +550,7 @@ fn counted_grid() -> Verdicts<dageist_polars_fuzz::judge::Outcome> {
                 point.number = Some(number.clone());
             },
         );
-    let question = Question::any_refusal().at(Depth::Rows);
+    let question = Question::any_refusal().at(Depth::Execution);
     grid.judge(|point| question.judge(counted_case(point)))
 }
 
@@ -2542,7 +2542,7 @@ fn literal_receiver_of_a_nested_method_grid() -> Verdicts<dageist_polars_fuzz::j
         literals::values_of_run(8),
         literals::dtype_words_of_run(),
     );
-    let question = Question::any_refusal().at(Depth::Plan);
+    let question = Question::any_refusal().at(Depth::SchemaResolution);
     grid.judge(|point| question.judge(given_case(point)))
 }
 
@@ -2579,7 +2579,7 @@ fn the_walk_takes_clip_with_one_bound_as_polars_does() {
         "literal-clip-one-bound",
         "Expr.clip",
         axes::orders("order"),
-        Depth::Plan,
+        Depth::SchemaResolution,
     )
     .assert_agree(&known_one_bound_clip(), 9_000);
 }
@@ -2600,7 +2600,7 @@ fn at_the_rows_of_every_cell_the_walk_takes_clip_with_one_bound_as_polars_does()
         "literal-clip-one-bound-at-the-rows",
         "Expr.clip",
         axes::orders("order"),
-        Depth::Rows,
+        Depth::Execution,
     )
     .assert_agree(&known, 30_000);
 }
@@ -2619,7 +2619,7 @@ fn the_walk_takes_shift_with_one_argument_as_polars_does() {
         "literal-shift-one-argument",
         "Expr.shift",
         column_first(),
-        Depth::Plan,
+        Depth::SchemaResolution,
     )
     .assert_agree(&known_shift_with_one_argument(), 5_000);
 }
@@ -2630,7 +2630,7 @@ fn at_the_rows_of_every_cell_the_walk_takes_shift_with_one_argument_as_polars_do
         "literal-shift-one-argument-at-the-rows",
         "Expr.shift",
         column_first(),
-        Depth::Rows,
+        Depth::Execution,
     )
     .assert_agree(&known_shift_with_one_argument(), 15_000);
 }
@@ -2702,7 +2702,7 @@ fn the_walk_takes_slice_to_the_end_or_from_one_as_polars_does() {
 
 #[test]
 fn the_walk_takes_a_literal_by_the_role_of_its_parameter_as_polars_does() {
-    literal_grid(Depth::Plan).assert_agree(&known_literal_grid(), 100_000);
+    literal_grid(Depth::SchemaResolution).assert_agree(&known_literal_grid(), 100_000);
 }
 
 /// The counts of `extend_constant` that Polars reads and builds a column of at once, which no grid
@@ -2786,7 +2786,7 @@ fn a_numeric_literal_without_a_dtype_beside_a_datetime_is_taken_as_polars_takes_
 
 #[test]
 fn the_walk_takes_a_comparison_with_a_literal_in_a_predicate_as_polars_does() {
-    comparison_grid(Depth::Plan).assert_agree(&known_comparison_grid(), 50_000);
+    comparison_grid(Depth::SchemaResolution).assert_agree(&known_comparison_grid(), 50_000);
 }
 
 /// Every line of the grid of the comparisons with a literal.
@@ -2811,7 +2811,7 @@ fn known_comparison_grid() -> Vec<Known<Kind>> {
 fn the_walk_takes_a_comparison_in_a_condition_with_equal_branches_as_polars_does() {
     let mut known = known_casts();
     known.push(known_null_with_dtype_folded().shared());
-    same_branch_comparison_grid(Depth::Plan).assert_agree(&known, 40_000);
+    same_branch_comparison_grid(Depth::SchemaResolution).assert_agree(&known, 40_000);
 }
 
 #[test]
@@ -2827,7 +2827,7 @@ fn at_the_rows_of_every_cell_a_comparison_in_a_condition_with_equal_branches_agr
         )
         .saying("cannot compare string with numeric"),
     );
-    same_branch_comparison_grid(Depth::Rows).assert_agree(&known, 200_000);
+    same_branch_comparison_grid(Depth::Execution).assert_agree(&known, 200_000);
 }
 
 #[test]
@@ -2860,7 +2860,7 @@ fn a_frame_slice_with_or_without_a_length_takes_an_offset_as_polars_does() {
             Choices::of("length", [("omitted", false), ("1", true)]),
             |point, length_one| point.length_one = *length_one,
         );
-    let question = Question::any_refusal().at(Depth::Rows);
+    let question = Question::any_refusal().at(Depth::Execution);
     grid.judge(|point| {
         let param = point.param.as_ref().expect("a parameter");
         let offset = point.number.as_ref().expect("an offset");
@@ -2904,12 +2904,12 @@ fn at_the_rows_of_every_cell_the_walk_takes_a_literal_by_the_role_of_its_paramet
     known.push(super::samples::known_a_sample_the_rows_decide(
         Pattern::new().one_of("parameter", ["Expr.sample(n)", "Expr.sample(fraction)"]),
     ));
-    literal_grid(Depth::Rows).assert_agree(&known, 1_000_000);
+    literal_grid(Depth::Execution).assert_agree(&known, 1_000_000);
 }
 
 #[test]
 fn at_the_rows_of_every_cell_the_walk_takes_a_comparison_with_a_literal_as_polars_does() {
     let mut known = known_comparison_grid();
     known.extend(known_comparison_refused_at_execution());
-    comparison_grid(Depth::Rows).assert_agree(&known, 200_000);
+    comparison_grid(Depth::Execution).assert_agree(&known, 200_000);
 }

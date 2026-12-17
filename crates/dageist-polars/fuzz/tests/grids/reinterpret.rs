@@ -144,7 +144,7 @@ impl Given {
 fn is_numeric(class: Representative) -> bool {
     matches!(
         axes::dtype_group_of_class(class),
-        "signed whole number" | "unsigned whole number" | "float" | "decimal"
+        "signed integer" | "unsigned integer" | "float" | "decimal"
     )
 }
 
@@ -268,7 +268,7 @@ fn forms(name: &'static str) -> Choices<Given> {
     .one_of_each(
         Scale::of_run(),
         "form of a call and dtype it is given: each number its own, each list the tables measure \
-         its own and one of each other kind of class",
+         its own and one of each other dtype group",
         |label, given| {
             let shape = format!("{:?} {}", given.signed, given.dtype.is_some());
             let target = label
@@ -385,7 +385,7 @@ fn refused_by_the_rule_of_a_literal_without_dtype(refusal: &WalkRefusal) -> bool
 
 fn question() -> Question {
     Question::any_refusal()
-        .at(Depth::Rows)
+        .at(Depth::Execution)
         .with_the_empty_table()
         .with_dtypes_beyond_the_rows()
         .cannot_tell(|_| true)
@@ -478,12 +478,12 @@ fn receivers() -> Choices<(Column, Form)> {
     axis.one_of_each(
         Scale::of_run(),
         "form of a column and kind of column: every column whose class is a whole number, a float \
-         or a decimal, and one column of each other kind of class or dtype with no class",
+         or a decimal, and one column of each other dtype group or dtype with no class",
         |label, (held, form)| {
             if held.class.is_some_and(is_numeric) {
                 label.to_owned()
             } else {
-                format!("{} {form:?}", held.kind())
+                format!("{} {form:?}", held.dtype_group())
             }
         },
     )

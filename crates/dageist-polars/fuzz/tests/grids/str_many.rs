@@ -77,7 +77,7 @@ use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
 use dageist_polars_fuzz::contexts;
 use dageist_polars_fuzz::doc::{self, call, column, expression_from, many, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Kind, Outcome, Question};
-use dageist_polars_fuzz::lists::{self, Element, Listed};
+use dageist_polars_fuzz::lists::{self, ElementDtype, Listed};
 use dageist_polars_fuzz::literals::{self, Written};
 use dageist_polars_fuzz::world::{Column, World};
 use polars::prelude::{DataType, NamedFrom, Series, df};
@@ -554,7 +554,7 @@ struct Point {
 
 /// The string that a pattern list holds where a cell varies nothing: a string of the framework.
 fn a_string() -> Written {
-    Element::String.written()
+    ElementDtype::String.written()
 }
 
 /// The list of patterns a call is given where a cell varies nothing: one string.
@@ -742,7 +742,7 @@ fn list_literals() -> Choices<Held> {
          a null, and a longer one adds none",
     )
     .leave_out(
-        "a list of two kinds of element or more given a dtype word",
+        "a list of two element dtypes or more given a dtype word",
         "the grid of the lists given every dtype word crosses every sequence of the classes of \
          their elements, to three, beside the dtypes of the run; a list of one element of each \
          class is given its own word here",
@@ -914,27 +914,27 @@ const LIST_OF_STRINGS: &str = "List(String)";
 /// else of the two lists.
 fn lengths(name: &'static str) -> Choices<Held> {
     let mut axis = Choices::new(name);
-    let mut sequences: Vec<Vec<Element>> = vec![Vec::new()];
+    let mut sequences: Vec<Vec<ElementDtype>> = vec![Vec::new()];
     let mut last = sequences.clone();
     for _ in 0..3 {
         let mut next = Vec::new();
-        for kinds in &last {
-            for kind in [Element::String, Element::Null] {
-                let mut longer = kinds.clone();
-                longer.push(kind);
+        for element_dtypes in &last {
+            for element_dtype in [ElementDtype::String, ElementDtype::Null] {
+                let mut longer = element_dtypes.clone();
+                longer.push(element_dtype);
                 next.push(longer);
             }
         }
         sequences.extend(next.clone());
         last = next;
     }
-    for kinds in sequences {
-        let list = Listed::of(kinds.iter().map(|kind| kind.written()).collect());
+    for element_dtypes in sequences {
+        let list = Listed::of(element_dtypes.iter().map(|element_dtype| element_dtype.written()).collect());
         axis = axis.with(
             format!("typed {}", list.label()),
             Held::ListLiteral(list.clone(), None),
         );
-        if !kinds.contains(&Element::String) {
+        if !element_dtypes.contains(&ElementDtype::String) {
             axis = axis.with(
                 format!("typed {}", list.label_as(Some(LIST_OF_STRINGS))),
                 Held::ListLiteral(list, Some(LIST_OF_STRINGS.to_owned())),
@@ -1107,7 +1107,7 @@ fn replacement_forms_grid() -> Verdicts<Outcome> {
                     (
                         "typed [a, null]",
                         Held::ListLiteral(
-                            Listed::of(vec![a_string(), Element::Null.written()]),
+                            Listed::of(vec![a_string(), ElementDtype::Null.written()]),
                             None,
                         ),
                     ),

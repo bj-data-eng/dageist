@@ -57,7 +57,7 @@ fn called(entry: &'static Entry, column: &Column) -> Result<Value, String> {
 }
 
 fn question() -> Question {
-    Question::any_refusal().at(Depth::Rows)
+    Question::any_refusal().at(Depth::Execution)
 }
 
 // ---------------------------------------------------------------------------

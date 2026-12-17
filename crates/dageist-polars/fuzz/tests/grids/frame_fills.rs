@@ -291,7 +291,7 @@ impl Point {
 }
 
 fn question() -> Question {
-    Question::any_refusal().at(Depth::Rows)
+    Question::any_refusal().at(Depth::Execution)
 }
 
 /// The question a cell asks: in the engine it names, or the one Polars picks.
@@ -419,7 +419,7 @@ fn dtype_group_of_word(word: Option<&str>) -> &'static str {
 /// integer among them; and for a literal given a dtype, the kind of its value and of the dtype.
 fn kind_of_operand(operand: &Operand) -> String {
     match operand {
-        Operand::Column(held, form) => format!("{form:?} of {}", held.kind()),
+        Operand::Column(held, form) => format!("{form:?} of {}", held.dtype_group()),
         Operand::Literal(written, word) => {
             let kind = match (written, word) {
                 (Written::Integer(number), None) => {

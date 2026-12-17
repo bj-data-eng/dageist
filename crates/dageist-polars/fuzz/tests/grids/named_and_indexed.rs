@@ -575,7 +575,7 @@ fn prefixed(frame: &DataFrame) -> DataFrame {
 
 fn question() -> Question {
     Question::any_refusal()
-        .at(Depth::Rows)
+        .at(Depth::Execution)
         .with_dtypes()
         .with_names()
         .cannot_tell(|_| true)
@@ -791,7 +791,7 @@ fn dtype_group_of(label: &str, _: &Option<String>) -> String {
 fn made_dtypes_of_run() -> Choices<Option<String>> {
     made_dtypes().one_of_each(
         Scale::of_run(),
-        "kind of class, each class of moment its own, of the elements of a list or an array, and each list of lists",
+        "dtype group of class, each Datetime class its own, of the elements of a list or an array, and each list of lists",
         dtype_group_of,
     )
 }

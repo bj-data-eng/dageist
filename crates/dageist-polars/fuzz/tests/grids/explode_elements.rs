@@ -58,7 +58,7 @@
 //!   `own_receivers` names, which hold an integer, a string, a date, a datetime in a time zone,
 //!   lists and arrays of integers, strings, dates and datetimes, a struct, and the tables of
 //!   integers in `OWN_TABLES`, and no float, each other column standing as the named column of its
-//!   kind (`Column::kind`); the grid of the receivers crosses every column;
+//!   dtype group (`Column::dtype_group`); the grid of the receivers crosses every column;
 //! - the calls after a method that the framework's axes leave out, which the axis names one by one:
 //!   those that need a parameter, the methods of the output's names, the bounds of a dtype, and
 //!   every call that gives another class or a count of integers;
@@ -406,7 +406,7 @@ fn receivers() -> Choices<Receiver> {
 /// beside: one integer, string, date, datetime in a time zone, list of integers, of strings and of
 /// datetimes, array of integers and of dates, and a struct, so that the dtypes the methods read
 /// differently are each met; no float. Every other column of the world is left out by name, with
-/// the column of its kind (`Column::kind`) that stands for it where there is one; the grid of the
+/// the column of its dtype group (`Column::dtype_group`) that stands for it where there is one; the grid of the
 /// receivers crosses every column.
 const OWN_RECEIVERS: [&str; 10] = [
     "Int64",
@@ -442,19 +442,19 @@ fn own_receivers() -> Choices<Receiver> {
             axis = axis.with(label, receiver.clone());
             continue;
         }
-        let kind = receiver.column.kind();
+        let dtype_group = receiver.column.dtype_group();
         let standing = OWN_RECEIVERS
             .iter()
-            .find(|kept| World::get().column(kept).kind() == kind);
+            .find(|kept| World::get().column(kept).dtype_group() == dtype_group);
         axis = axis.leave_out(
             label,
             match standing {
                 Some(kept) => {
                     format!(
-                        "`{kept}` stands for the kind {kind}; the grid of the receivers crosses it"
+                        "`{kept}` stands for the dtype group {dtype_group}; the grid of the receivers crosses it"
                     )
                 }
-                None => format!("the grid of the receivers alone crosses the kind {kind}"),
+                None => format!("the grid of the receivers alone crosses the dtype group {dtype_group}"),
             },
         );
     }
@@ -807,7 +807,7 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
 
 fn question() -> Question {
     Question::any_refusal()
-        .at(Depth::Rows)
+        .at(Depth::Execution)
         .with_the_empty_table()
         .with_dtypes_beyond_the_rows()
         .cannot_tell(|_| true)
@@ -846,7 +846,7 @@ pub(super) fn schema_dtype(case: &Case) -> Option<String> {
     let step = &case.document.steps()[0];
     let no_tables = |_: &str| None;
     let planned = dageist_polars_fuzz::panics::watch(|| {
-        dageist_polars_fuzz::ask::plan(
+        dageist_polars_fuzz::ask::resolve_schema(
             step,
             0,
             &case.working,
@@ -889,7 +889,7 @@ pub(super) fn execution_dtype_differs_from_schema(case: &Case, engine: Engine) -
         );
         if given != planned {
             return Some(format!(
-                "{label} give {given} in {engine:?}, Polars plans {planned}"
+                "{label} give {given} in {engine:?}, Polars resolves {planned}"
             ));
         }
     }

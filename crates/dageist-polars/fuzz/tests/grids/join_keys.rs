@@ -103,7 +103,7 @@ impl Join {
         let tables = |name: &str| (name == "other").then(|| self.right.clone().lazy());
         let step = &case.document.steps()[0];
         let Some(planned) = ask::guarded(step, || {
-            ask::plan(step, 0, &case.working, Connected::tables(&tables))
+            ask::resolve_schema(step, 0, &case.working, Connected::tables(&tables))
         }) else {
             return SchemaOutcome::Unexpected("Polars cannot plan the join".to_owned());
         };

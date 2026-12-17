@@ -1,7 +1,7 @@
 //! The list literals a document writes: `polars.lit` of a list of values, which is one value of the
 //! dtype `List(T)`, and the axes the grids of them are built from.
 //!
-//! A list literal is made of the elements the editor writes, the value types of [`Element`], each a
+//! A list literal is made of the elements the editor writes, the value types of [`ElementDtype`], each a
 //! literal the framework gives ([`literals::one_of`]). The sequences of value types are every order
 //! of them, since Python infers the dtype of a list from the first element that is not null and
 //! from what follows it, and the first is not the last. The values at the edges of every class are
@@ -20,7 +20,7 @@ use crate::literals::{self, Written};
 
 /// The value type of an element a list literal holds: one of the value types a document writes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum Element {
+pub enum ElementDtype {
     /// An integer.
     Integer,
     /// A float.
@@ -33,7 +33,7 @@ pub enum Element {
     Null,
 }
 
-impl Element {
+impl ElementDtype {
     /// Every value type of an element, in the order the axes list them.
     pub const ALL: [Self; 5] = [
         Self::Integer,
@@ -89,15 +89,15 @@ impl Listed {
 
     /// The value type of each element, in order.
     #[must_use]
-    pub fn kinds(&self) -> Vec<Element> {
+    pub fn element_dtypes(&self) -> Vec<ElementDtype> {
         self.items
             .iter()
             .map(|item| match item {
-                Written::Integer(_) => Element::Integer,
-                Written::Float(_) => Element::Float,
-                Written::String(_) => Element::String,
-                Written::Boolean(_) => Element::Boolean,
-                Written::Null => Element::Null,
+                Written::Integer(_) => ElementDtype::Integer,
+                Written::Float(_) => ElementDtype::Float,
+                Written::String(_) => ElementDtype::String,
+                Written::Boolean(_) => ElementDtype::Boolean,
+                Written::Null => ElementDtype::Null,
             })
             .collect()
     }
@@ -148,15 +148,15 @@ impl Listed {
 }
 
 /// Every sequence of value types of an element, of no element to `longest`.
-fn every_sequence(longest: usize) -> Vec<Vec<Element>> {
-    let mut all: Vec<Vec<Element>> = vec![Vec::new()];
+fn every_sequence(longest: usize) -> Vec<Vec<ElementDtype>> {
+    let mut all: Vec<Vec<ElementDtype>> = vec![Vec::new()];
     let mut last = all.clone();
     for _ in 0..longest {
         let mut next = Vec::new();
-        for kinds in &last {
-            for kind in Element::ALL {
-                let mut longer = kinds.clone();
-                longer.push(kind);
+        for element_dtypes in &last {
+            for element_dtype in ElementDtype::ALL {
+                let mut longer = element_dtypes.clone();
+                longer.push(element_dtype);
                 next.push(longer);
             }
         }
@@ -170,8 +170,8 @@ fn every_sequence(longest: usize) -> Vec<Vec<Element>> {
 #[must_use]
 pub fn sequences(longest: usize) -> Choices<Listed> {
     let mut axis = Choices::new("elements");
-    for kinds in every_sequence(longest) {
-        let list = Listed::of(kinds.iter().map(|kind| kind.written()).collect());
+    for element_dtypes in every_sequence(longest) {
+        let list = Listed::of(element_dtypes.iter().map(|element_dtype| element_dtype.written()).collect());
         axis = axis.with(list.label(), list);
     }
     axis.leave_out(
@@ -193,11 +193,11 @@ pub const QUICK_LONGEST: usize = 3;
 pub fn sequences_of_run(longest: usize) -> Choices<Listed> {
     sequences(longest).one_of_each(
         Scale::of_run(),
-        "sequence of at most three kinds of element, and the first of the longer ones",
+        "sequence of at most three element dtypes, and the first of the longer ones",
         |_, list| {
-            let kinds = list.kinds();
-            if kinds.len() <= QUICK_LONGEST {
-                (false, kinds)
+            let element_dtypes = list.element_dtypes();
+            if element_dtypes.len() <= QUICK_LONGEST {
+                (false, element_dtypes)
             } else {
                 (true, Vec::new())
             }
@@ -283,7 +283,7 @@ pub fn dtype_words() -> Choices<Option<String>> {
 pub fn dtype_words_of_run() -> Choices<Option<String>> {
     dtype_words().one_of_each(
         Scale::of_run(),
-        "kind of class of the element dtype, each class of moment its own, as a list and as itself",
+        "dtype group of the class of the element dtype, each Datetime class its own, as a list and as itself",
         |label, _| {
             let (itself, inner) = label
                 .strip_suffix(" itself")

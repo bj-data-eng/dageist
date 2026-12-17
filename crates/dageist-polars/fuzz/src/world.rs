@@ -51,7 +51,7 @@ impl Column {
     /// [`dtype_group_of_run`](crate::axes::dtype_group_of_run) says, that of a list or an array by the dtype
     /// group of its inner dtype, and its own label where the tables have no class of its dtype.
     #[must_use]
-    pub fn kind(&self) -> String {
+    pub fn dtype_group(&self) -> String {
         match self.class {
             Some(Representative::List(inner)) => {
                 format!("a list of {}", crate::axes::dtype_group_of_run(inner.class()))
@@ -65,8 +65,8 @@ impl Column {
     }
 }
 
-/// What a quick run keeps one column of, as [`Column::kind`] says.
-pub const DTYPE_GROUP_OF_COLUMN: &str = "kind of class, each class of moment its own, of the elements \
+/// What a quick run keeps one column of, as [`Column::dtype_group`] says.
+pub const DTYPE_GROUP_OF_COLUMN: &str = "dtype group of class, each Datetime class its own, of the elements \
      of a list or an array, and every dtype with no class";
 
 /// The name of the column `label`: `c_` and the label, with what a name cannot hold made `_`.
@@ -430,11 +430,11 @@ impl World {
     }
 
     /// Every column of [`columns`](Self::columns) at the run's [`Scale`]: a quick run keeps the
-    /// first column of each [`Column::kind`].
+    /// first column of each [`Column::dtype_group`].
     #[must_use]
     pub fn columns_of_run(&self, name: &'static str) -> Choices<Column> {
         self.columns(name)
-            .one_of_each(Scale::of_run(), DTYPE_GROUP_OF_COLUMN, |_, column| column.kind())
+            .one_of_each(Scale::of_run(), DTYPE_GROUP_OF_COLUMN, |_, column| column.dtype_group())
     }
 
     /// A list of the values of `class` connected as an input, as the run builds it, named

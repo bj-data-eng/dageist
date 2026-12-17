@@ -250,7 +250,7 @@ fn known() -> Vec<Known<Kind>> {
 
 #[test]
 fn a_floor_division_by_a_null_is_what_polars_says_for_every_receiver() {
-    let question = Question::any_refusal().at(Depth::Rows);
+    let question = Question::any_refusal().at(Depth::Execution);
     Grid::<Point>::new("floor-division-by-a-null")
         .axis(divisions(), |point, division| {
             point.division = Some(*division)

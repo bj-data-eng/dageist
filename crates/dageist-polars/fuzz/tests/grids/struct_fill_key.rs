@@ -204,7 +204,7 @@ fn known() -> Vec<Known<Kind>> {
 
 #[test]
 fn a_filled_column_as_a_key_is_what_polars_says_for_every_fill() {
-    let question = Question::any_refusal().at(Depth::Rows);
+    let question = Question::any_refusal().at(Depth::Execution);
     Grid::<Point>::new("struct-fill-key")
         .axis(columns(), |point, held| point.held = Some(*held))
         .axis(fills(), |point, fill| point.fill = Some(fill.clone()))

@@ -299,7 +299,7 @@ fn compare(
             let judged = Judged::new(claim).decided_by("the schema");
             match case {
                 Some(case) => {
-                    parity::second_judge(&case, Depth::Plan, false).apply(judged, Claim::from)
+                    parity::second_judge(&case, Depth::SchemaResolution, false).apply(judged, Claim::from)
                 }
                 None => judged,
             }

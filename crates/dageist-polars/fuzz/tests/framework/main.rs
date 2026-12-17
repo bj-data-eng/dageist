@@ -190,7 +190,7 @@ fn an_integer_column_is_allowed_in_every_context_that_takes_a_value() {
     // `n` is an integer column with a repeat: Polars takes it as a value, a key and a sort key; a
     // filter, a having and a condition's predicate need a Boolean, and refuse it, a condition's
     // predicate only at execution.
-    let question = Question::any_refusal().at(Depth::Rows);
+    let question = Question::any_refusal().at(Depth::Execution);
     for (label, context) in contexts::contexts("context").iter() {
         let case = contexts::at(
             *context,
@@ -346,7 +346,7 @@ fn the_other_names_of_a_step_are_held_where_an_item_gives_no_expression_and_pola
 
 #[test]
 fn a_built_cell_is_given_to_the_worker_the_run_asks_for_and_the_tally_says_what_became_of_it() {
-    let question = Question::any_refusal().at(Depth::Rows);
+    let question = Question::any_refusal().at(Depth::Execution);
     let case = || {
         let column = World::get().column("Int64");
         Case::of_step(
@@ -660,7 +660,7 @@ fn a_step_that_panics_polars() -> Result<Case, String> {
 #[test]
 fn a_panic_polars_catches_on_a_thread_of_its_own_is_the_outcome_polars_panicked_in_process() {
     let judged = Question::any_refusal()
-        .at(Depth::Rows)
+        .at(Depth::Execution)
         .judge(a_step_that_panics_polars());
     let outcome = judged.outcome();
     assert_eq!(outcome.kind().words(), "Polars panicked", "{outcome:?}");
@@ -686,7 +686,7 @@ fn a_cell_that_panics_polars_in_the_worker_is_answered_as_a_panic_and_the_next_c
     );
     let ended = parity::second_judge(
         &a_cell_that_panics_polars().expect("a cell"),
-        Depth::Rows,
+        Depth::Execution,
         false,
     );
     // The worker answers that Polars panicked, with where, and the cell is no agreement. The
@@ -701,7 +701,7 @@ fn a_cell_that_panics_polars_in_the_worker_is_answered_as_a_panic_and_the_next_c
     assert_eq!(ended.words, parity::PANICKED_IN_WORKER);
     assert!(ended.restarted);
     // The worker is replaced, and answers the cell after it.
-    let next = parity::second_judge(&one_cell("Int64"), Depth::Rows, false);
+    let next = parity::second_judge(&one_cell("Int64"), Depth::Execution, false);
     assert!(next.differs.is_none(), "{}", next.words);
     assert_eq!(next.words, parity::JUDGED);
 }
@@ -840,7 +840,7 @@ fn a_dtype_the_walk_claims_that_polars_does_not_resolve_is_a_difference_in_words
     ] {
         assert_eq!(
             exact_dtype_difference(claimed, planned),
-            Some(format!("the walk gives {claimed}, Polars plans {planned}")),
+            Some(format!("the walk gives {claimed}, Polars resolves {planned}")),
             "{claimed} against {planned}"
         );
     }

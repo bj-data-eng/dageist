@@ -411,12 +411,12 @@ fn own_receivers(crossed: Crossed) -> Choices<Column> {
             axis = axis.with(label, column.clone());
             continue;
         }
-        let kind = column.kind();
+        let dtype_group = column.dtype_group();
         let standing = OWN_RECEIVERS
             .iter()
-            .find(|kept| World::get().column(kept).kind() == kind)
+            .find(|kept| World::get().column(kept).dtype_group() == dtype_group)
             .copied();
-        axis = axis.leave_out(label, crossed.reason(standing, &kind.to_string()));
+        axis = axis.leave_out(label, crossed.reason(standing, &dtype_group.to_string()));
     }
     for left in World::get().columns("receiver").left_out() {
         axis = axis.leave_out(left.label.clone(), left.reason.clone());
@@ -723,7 +723,7 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
 
 fn question() -> Question {
     Question::any_refusal()
-        .at(Depth::Rows)
+        .at(Depth::Execution)
         .with_the_empty_table()
         .with_dtypes_beyond_the_rows()
         .cannot_tell(|_| true)

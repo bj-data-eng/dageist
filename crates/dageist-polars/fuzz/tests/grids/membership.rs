@@ -439,7 +439,7 @@ fn is_in_grid(name: &'static str, forms: Choices<Form>) -> Grid<Point> {
 
 #[test]
 fn is_in_given_each_form_of_other_is_what_polars_says_as_a_value_and_as_a_key() {
-    let question = Question::any_refusal().at(Depth::Rows);
+    let question = Question::any_refusal().at(Depth::Execution);
     is_in_grid("is-in", forms())
         .judge(|point| question.judge(is_in_case(point, World::get().other())))
         .assert_agree(&known(), 10_000);
@@ -448,7 +448,7 @@ fn is_in_given_each_form_of_other_is_what_polars_says_as_a_value_and_as_a_key() 
 #[test]
 fn is_in_given_empty_lists_or_a_cast_or_summed_literal_agrees_with_polars() {
     let right = df!("rf" => [true, false, true]).expect("the other table");
-    let question = Question::any_refusal().at(Depth::Rows);
+    let question = Question::any_refusal().at(Depth::Execution);
     let known: Vec<_> = known().into_iter().map(Known::shared).collect();
     is_in_grid("is-in-original-operands", original_forms())
         .judge(|point| question.judge(is_in_case(point, &right)))
@@ -492,7 +492,7 @@ fn implode_is_refused_where_polars_refuses_it_and_gives_the_dtype_polars_gives()
             |point, times| point.times = *times,
         )
         .axis(maintain_order(), |point, order| point.order = *order);
-    let question = Question::any_refusal().at(Depth::Rows).with_dtypes();
+    let question = Question::any_refusal().at(Depth::Execution).with_dtypes();
     grid.judge(|point| {
         question.judge((|| {
             let receiver = point.receiver.as_ref().ok_or("no receiver")?;

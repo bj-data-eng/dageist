@@ -514,7 +514,7 @@ pub fn dtype_words_of_run() -> Choices<Option<String>> {
 pub fn words_of_run(words: Choices<Option<String>>) -> Choices<Option<String>> {
     words.one_of_each(
         Scale::of_run(),
-        "kind of class, each class of moment its own",
+        "dtype group of class, each Datetime class its own",
         |label, _| Representative::from_name(label).map_or("none", crate::axes::dtype_group_of_run),
     )
 }

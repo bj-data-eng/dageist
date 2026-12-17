@@ -104,7 +104,7 @@ pub fn ask(document: &Document, frames: &Frames) -> Option<Observed> {
     let rows_tables = |name: &str| frames.table(name, false);
     let connected = Connected::tables(&rows_tables);
     let planned = catch_unwind(AssertUnwindSafe(|| {
-        ask_polars::plan(step, 0, &frames.rows, connected)
+        ask_polars::resolve_schema(step, 0, &frames.rows, connected)
     }));
     let planned = match planned {
         Err(payload) => {

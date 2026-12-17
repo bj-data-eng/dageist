@@ -191,41 +191,41 @@ struct Found<'a> {
     on_the_other_table: bool,
 }
 
-enum Node<'a> {
+enum Entered<'a> {
     Call(&'a Call),
     Value(&'a Value),
     Expression(&'a Expression),
 }
 
-fn enter(value: &Value) -> Node<'_> {
+fn enter(value: &Value) -> Entered<'_> {
     match value {
-        Value::Expression(expression) => Node::Expression(expression),
-        other => Node::Value(other),
+        Value::Expression(expression) => Entered::Expression(expression),
+        other => Entered::Value(other),
     }
 }
 
 fn find<'a>(case: &'a Case, location: &'a Location) -> Option<Found<'a>> {
     let path = location.path();
     let step = case.document.steps()[0].call();
-    let mut node = Node::Call(step);
+    let mut node = Entered::Call(step);
     let mut held: Option<(&Expression, usize)> = None;
     let mut levels: Vec<(&Expression, usize)> = Vec::new();
     for (at, segment) in path.iter().enumerate() {
         node = match (node, segment) {
-            (Node::Call(call), Segment::Parameter(name)) => enter(call.argument(name)?),
-            (Node::Value(Value::List(items)), Segment::Item(item)) => enter(items.get(*item)?),
-            (Node::Value(Value::Pairs(pairs)), Segment::Key(item)) => enter(&pairs.get(*item)?.0),
-            (Node::Value(Value::Pairs(pairs)), Segment::Value(item)) => enter(&pairs.get(*item)?.1),
-            (Node::Expression(expression), Segment::Root) => match expression.root() {
-                Root::Call(call) => Node::Call(call),
+            (Entered::Call(call), Segment::Parameter(name)) => enter(call.argument(name)?),
+            (Entered::Value(Value::List(items)), Segment::Item(item)) => enter(items.get(*item)?),
+            (Entered::Value(Value::Pairs(pairs)), Segment::Key(item)) => enter(&pairs.get(*item)?.0),
+            (Entered::Value(Value::Pairs(pairs)), Segment::Value(item)) => enter(&pairs.get(*item)?.1),
+            (Entered::Expression(expression), Segment::Root) => match expression.root() {
+                Root::Call(call) => Entered::Call(call),
                 Root::Input(_) | Root::Hole => return None,
             },
-            (Node::Expression(expression), Segment::Method(method)) => {
-                Node::Call(expression.methods().get(*method)?)
+            (Entered::Expression(expression), Segment::Method(method)) => {
+                Entered::Call(expression.methods().get(*method)?)
             }
             _ => return None,
         };
-        if let Node::Expression(expression) = &node {
+        if let Entered::Expression(expression) = &node {
             held = Some((expression, at + 1));
             levels.push((expression, at + 1));
         }

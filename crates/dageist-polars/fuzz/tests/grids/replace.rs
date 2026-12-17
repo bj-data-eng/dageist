@@ -431,7 +431,7 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
 
 fn question() -> Question {
     Question::any_refusal()
-        .at(Depth::Rows)
+        .at(Depth::Execution)
         .with_the_empty_table()
         .with_dtypes_beyond_the_rows()
         .cannot_tell(|_| true)
@@ -772,7 +772,7 @@ fn after_a_replacement_grid(name: &'static str, strict: bool) -> Verdicts<Outcom
                 .one_of_each(Scale::of_run(), DTYPE_GROUP_OF_COLUMN, |label, column| {
                     column
                         .as_ref()
-                        .map_or_else(|| label.to_owned(), Column::kind)
+                        .map_or_else(|| label.to_owned(), Column::dtype_group)
                 }),
             |point, old| point.first_old.clone_from(old),
         )

@@ -273,7 +273,7 @@ struct Point {
 }
 
 fn question() -> Question {
-    Question::any_refusal().at(Depth::Rows)
+    Question::any_refusal().at(Depth::Execution)
 }
 
 /// The entry the cell asks about, if the catalogue holds it.

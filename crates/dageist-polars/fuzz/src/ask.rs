@@ -142,7 +142,7 @@ pub struct Refused {
 
 /// What Polars did at the schema resolution of the step.
 #[derive(Debug, Clone)]
-pub struct Planned {
+pub struct Resolved {
     /// The schema of the table the step gives, or why Polars refused to work it out.
     pub schema: Result<SchemaRef, Refused>,
     /// The expressions of the step, those inside another expression's arguments first.
@@ -186,39 +186,39 @@ pub fn first_line(text: &str) -> String {
 /// arguments of its call, or of a call that follows it, and the items of the lists and the
 /// expressions that they hold.
 pub fn expression_at<'a>(step: &'a Step, location: &Location) -> Option<&'a Expression> {
-    enum Node<'a> {
+    enum Entered<'a> {
         Call(&'a Call),
         Value(&'a Value),
         Expression(&'a Expression),
     }
-    fn enter(value: &Value) -> Node<'_> {
+    fn enter(value: &Value) -> Entered<'_> {
         match value {
-            Value::Expression(expression) => Node::Expression(expression),
-            other => Node::Value(other),
+            Value::Expression(expression) => Entered::Expression(expression),
+            other => Entered::Value(other),
         }
     }
-    let mut node = Node::Call(step.call());
+    let mut node = Entered::Call(step.call());
     for (at, segment) in location.path().iter().enumerate() {
         node = match (node, segment) {
-            (Node::Call(call), Segment::Parameter(name)) => enter(call.argument(name)?),
-            (Node::Call(_), Segment::Method(method)) if at == 0 => {
-                Node::Call(step.methods().get(*method)?)
+            (Entered::Call(call), Segment::Parameter(name)) => enter(call.argument(name)?),
+            (Entered::Call(_), Segment::Method(method)) if at == 0 => {
+                Entered::Call(step.methods().get(*method)?)
             }
-            (Node::Value(Value::List(items)), Segment::Item(item)) => enter(items.get(*item)?),
-            (Node::Value(Value::Pairs(pairs)), Segment::Key(item)) => enter(&pairs.get(*item)?.0),
-            (Node::Value(Value::Pairs(pairs)), Segment::Value(item)) => enter(&pairs.get(*item)?.1),
-            (Node::Expression(expression), Segment::Root) => match expression.root() {
-                Root::Call(call) => Node::Call(call),
+            (Entered::Value(Value::List(items)), Segment::Item(item)) => enter(items.get(*item)?),
+            (Entered::Value(Value::Pairs(pairs)), Segment::Key(item)) => enter(&pairs.get(*item)?.0),
+            (Entered::Value(Value::Pairs(pairs)), Segment::Value(item)) => enter(&pairs.get(*item)?.1),
+            (Entered::Expression(expression), Segment::Root) => match expression.root() {
+                Root::Call(call) => Entered::Call(call),
                 Root::Input(_) | Root::Hole => return None,
             },
-            (Node::Expression(expression), Segment::Method(method)) => {
-                Node::Call(expression.methods().get(*method)?)
+            (Entered::Expression(expression), Segment::Method(method)) => {
+                Entered::Call(expression.methods().get(*method)?)
             }
             _ => return None,
         };
     }
     match node {
-        Node::Expression(expression) => Some(expression),
+        Entered::Expression(expression) => Some(expression),
         _ => None,
     }
 }
@@ -328,9 +328,9 @@ fn held_back_sample(step: &Step, index: usize) -> Refused {
 
 /// Resolves the schema of `step`, the `index`th of a document, on `source`, and the dtypes of its
 /// expressions; `None` for a step that cannot be asked.
-pub fn plan(step: &Step, index: usize, source: &DataFrame, tables: Tables) -> Option<Planned> {
+pub fn resolve_schema(step: &Step, index: usize, source: &DataFrame, tables: Tables) -> Option<Resolved> {
     if crate::sample::past_what_is_asked_of_step(step, source, tables) {
-        return Some(Planned {
+        return Some(Resolved {
             schema: Err(held_back_sample(step, index)),
             traces: Vec::new(),
         });
@@ -340,7 +340,7 @@ pub fn plan(step: &Step, index: usize, source: &DataFrame, tables: Tables) -> Op
         Ok(frame) => frame,
         Err(Stop::CannotAsk) => return None,
         Err(Stop::Refused(refused)) => {
-            return Some(Planned {
+            return Some(Resolved {
                 schema: Err(refused),
                 traces: asking.traces,
             });
@@ -350,7 +350,7 @@ pub fn plan(step: &Step, index: usize, source: &DataFrame, tables: Tables) -> Op
         .clone()
         .collect_schema()
         .map_err(|error| asking.polars_refusal(&error));
-    Some(Planned {
+    Some(Resolved {
         schema,
         traces: asking.traces,
     })
@@ -431,8 +431,8 @@ pub fn refusal_of(
     working: &DataFrame,
     tables: Tables,
 ) -> Option<String> {
-    let planned = plan(step, index, working, tables)?;
-    if let Err(refused) = planned.schema {
+    let resolved = resolve_schema(step, index, working, tables)?;
+    if let Err(refused) = resolved.schema {
         return Some(refused.reason);
     }
     collect(step, index, working, tables, 100).err()

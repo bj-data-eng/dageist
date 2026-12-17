@@ -439,7 +439,7 @@ fn direct_answer(
     let connected = direct::Connected::tables(&table);
     let asked = panics::watch(|| {
         direct::guarded(step, || {
-            let planned = direct::plan(step, 0, frame(), connected)
+            let planned = direct::resolve_schema(step, 0, frame(), connected)
                 .ok_or("the direct Polars oracle could not build the step")?;
             let schema = match planned.schema {
                 Ok(schema) => schema,
@@ -984,7 +984,7 @@ fn with_worker(value: Value, crashed: bool, judged: Judged<Verdict>) -> Judged<V
         working: frame().clone(),
         connections: connected(),
     };
-    parity::second_judge(&case, Depth::Rows, crashed).apply(judged, Verdict::from)
+    parity::second_judge(&case, Depth::Execution, crashed).apply(judged, Verdict::from)
 }
 
 fn judge_namespace(case: &Case) -> Judged<Verdict> {
@@ -2586,14 +2586,14 @@ fn thinned_values() -> Choices<Written> {
 }
 
 /// The dtype words that cross more columns, contexts and receivers: the literal given no explicit
-/// dtype and the first dtype of each kind of class.
+/// dtype and the first dtype of each dtype group.
 fn thinned_words() -> Choices<Option<String>> {
     let seen = std::cell::RefCell::new(std::collections::BTreeSet::<&'static str>::new());
     literals::dtype_words_of_run().keep_unless(|label, _| {
         let kind = Representative::from_name(label).map_or("none", axes::dtype_group_of_class);
         (!seen.borrow_mut().insert(kind)).then(|| {
             format!(
-                "{THINNED_FOR_COST}: the first dtype of each kind of class stands for the others"
+                "{THINNED_FOR_COST}: the first dtype of each dtype group stands for the others"
             )
         })
     })

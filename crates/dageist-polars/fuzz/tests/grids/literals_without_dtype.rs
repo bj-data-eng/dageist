@@ -922,8 +922,8 @@ fn missing_comparisons() -> Choices<Param> {
 
 fn missing_verdicts() -> Verdicts<Outcome> {
     let integer = World::get().classes("column").keep_unless(|_, column| {
-        let kind = axes::dtype_group_of_class(column.class.expect("a class"));
-        (!kind.ends_with("whole number")).then(|| "no integer class".to_owned())
+        let dtype_group = axes::dtype_group_of_class(column.class.expect("a class"));
+        (!dtype_group.ends_with("integer")).then(|| "no integer class".to_owned())
     });
     let numbers = literals::edge_integers()
         .and(literals::edge_floats())

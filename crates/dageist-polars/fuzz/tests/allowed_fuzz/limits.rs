@@ -1655,7 +1655,7 @@ struct Locus<'a> {
     locations: Vec<Location>,
 }
 
-enum Node<'a> {
+enum Entered<'a> {
     Call(&'a Call),
     Value(&'a Value),
     Expression(&'a Expression),
@@ -1690,49 +1690,49 @@ fn locate<'a>(case: &'a Case, location: &Location) -> Locus<'a> {
         reach: Vec::new(),
         locations: Vec::new(),
     };
-    let mut node = Node::Call(case.document.steps()[0].call());
+    let mut node = Entered::Call(case.document.steps()[0].call());
     let mut here = Location::of_step(0, Some(case.document.steps()[0].id().clone()));
     for segment in location.path() {
         here = here.then(segment.clone());
         let value = match (&node, segment) {
-            (Node::Call(call), Segment::Parameter(name)) => call.argument(name),
-            (Node::Value(Value::List(items)), Segment::Item(at)) => items.get(*at),
+            (Entered::Call(call), Segment::Parameter(name)) => call.argument(name),
+            (Entered::Value(Value::List(items)), Segment::Item(at)) => items.get(*at),
             // A call that follows the step's own, as the calls after `group_by` do.
-            (Node::Call(_), Segment::Method(at))
+            (Entered::Call(_), Segment::Method(at))
                 if locus.locations.is_empty() && locus.top.is_none() =>
             {
                 node = match case.document.steps()[0].methods().get(*at) {
-                    Some(call) => Node::Call(call),
+                    Some(call) => Entered::Call(call),
                     None => return locus,
                 };
                 continue;
             }
-            (Node::Value(Value::Pairs(pairs)), Segment::Key(at)) => {
+            (Entered::Value(Value::Pairs(pairs)), Segment::Key(at)) => {
                 pairs.get(*at).map(|(key, _)| key)
             }
-            (Node::Value(Value::Pairs(pairs)), Segment::Value(at)) => {
+            (Entered::Value(Value::Pairs(pairs)), Segment::Value(at)) => {
                 pairs.get(*at).map(|(_, entry)| entry)
             }
-            (Node::Expression(expression), Segment::Root) => {
+            (Entered::Expression(expression), Segment::Root) => {
                 locus.expression = Some(expression);
                 locus.index = None;
                 if let Some(last) = locus.reach.last_mut() {
                     *last = Reach::Root;
                 }
                 node = match expression.root() {
-                    Root::Call(call) => Node::Call(call),
+                    Root::Call(call) => Entered::Call(call),
                     Root::Input(_) | Root::Hole => return locus,
                 };
                 continue;
             }
-            (Node::Expression(expression), Segment::Method(at)) => {
+            (Entered::Expression(expression), Segment::Method(at)) => {
                 locus.expression = Some(expression);
                 locus.index = Some(*at);
                 if let Some(last) = locus.reach.last_mut() {
                     *last = Reach::Operand(*at);
                 }
                 node = match expression.methods().get(*at) {
-                    Some(call) => Node::Call(call),
+                    Some(call) => Entered::Call(call),
                     None => return locus,
                 };
                 continue;
@@ -1748,22 +1748,22 @@ fn locate<'a>(case: &'a Case, location: &Location) -> Locus<'a> {
                 // Which call of this expression the location is at is not known until the way says;
                 // it is not the method of the expression that holds this one.
                 locus.index = None;
-                Node::Expression(expression)
+                Entered::Expression(expression)
             }
-            Some(other) => Node::Value(other),
+            Some(other) => Entered::Value(other),
             None => return locus,
         };
     }
     // The path ends at a call: the innermost expression is reached at it.
-    if let (Node::Call(_), Some(Reach::Operand(at)), Some(last)) =
+    if let (Entered::Call(_), Some(Reach::Operand(at)), Some(last)) =
         (&node, locus.reach.last().copied(), locus.reach.last_mut())
     {
         *last = Reach::At(at);
     }
     match node {
-        Node::Call(call) => locus.call = Some(call),
-        Node::Expression(expression) => locus.expression = Some(expression),
-        Node::Value(_) => {}
+        Entered::Call(call) => locus.call = Some(call),
+        Entered::Expression(expression) => locus.expression = Some(expression),
+        Entered::Value(_) => {}
     }
     locus
 }
