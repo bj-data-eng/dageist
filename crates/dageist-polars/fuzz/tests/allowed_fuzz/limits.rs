@@ -14285,9 +14285,7 @@ mod tests {
             vec![Limit::ANullElementOfACount]
         );
         assert_eq!(
-            excused_by_kept(
-                "uncovered-a-null-element-of-a-count--a-null-typed-as-another-dtype.case"
-            ),
+            excused_by_kept("uncovered-a-null-element-of-a-count--a-null-with-another-dtype.case"),
             vec![Limit::ANullElementOfACount]
         );
     }

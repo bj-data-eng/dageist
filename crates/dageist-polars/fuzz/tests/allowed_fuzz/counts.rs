@@ -499,8 +499,8 @@ mod tests {
         // part that Polars drops as a sort key is one the part alone shows.
         for name in [
             "by-design-the-values-that-occur-most-are-one-by-chance.case",
-            "by-design-a-count-typed-as-one-as-a-sort-key.case",
-            "by-design-a-count-typed-as-one-beside-the-rows.case",
+            "by-design-a-count-given-as-one-as-a-sort-key.case",
+            "by-design-a-count-given-as-one-beside-the-rows.case",
             "by-design-a-count-by-chance-in-a-sort-key-that-is-one-value.case",
             "by-design-an-every-nth-value-from-an-offset-by-chance.case",
             "by-design-a-value-repeated-once.case",
@@ -567,11 +567,11 @@ mod tests {
                 "on four rows that tie",
             ),
             (
-                "by-design-a-count-typed-as-one-as-a-sort-key.case",
+                "by-design-a-count-given-as-one-as-a-sort-key.case",
                 "with the number of each count made 2",
             ),
             (
-                "by-design-a-count-typed-as-one-beside-the-rows.case",
+                "by-design-a-count-given-as-one-beside-the-rows.case",
                 "with the number of each count made 2",
             ),
             (
