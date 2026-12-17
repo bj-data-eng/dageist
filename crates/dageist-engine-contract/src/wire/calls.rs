@@ -14,12 +14,12 @@ const MODEL: &str = "call";
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WireCall {
-    nodes: Vec<Node>,
+    nodes: Vec<CallNode>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
-enum Node {
+enum CallNode {
     Call {
         entry_id: String,
         arguments: u64,
@@ -113,37 +113,37 @@ impl WireCall {
     }
 }
 
-fn encode_call(call: &Call, depth: usize, nodes: &mut Vec<Node>) -> Result<(), ModelError> {
+fn encode_call(call: &Call, depth: usize, nodes: &mut Vec<CallNode>) -> Result<(), ModelError> {
     check_depth(depth)?;
     for named_argument in call.arguments() {
         check_depth(depth + 1)?;
         encode_value(named_argument.value(), depth + 2, nodes)?;
-        nodes.push(Node::NamedArgument {
+        nodes.push(CallNode::NamedArgument {
             parameter: named_argument.parameter().to_owned(),
         });
     }
-    nodes.push(Node::Call {
+    nodes.push(CallNode::Call {
         entry_id: call.entry_id().to_owned(),
         arguments: encode_count("call arguments", call.arguments().len())?,
     });
     Ok(())
 }
 
-fn encode_root(root: &Root, depth: usize, nodes: &mut Vec<Node>) -> Result<(), ModelError> {
+fn encode_root(root: &Root, depth: usize, nodes: &mut Vec<CallNode>) -> Result<(), ModelError> {
     check_depth(depth)?;
     let node = match root {
         Root::Call(call) => {
             encode_call(call, depth + 1, nodes)?;
-            Node::RootCall {}
+            CallNode::RootCall {}
         }
-        Root::Input(name) => Node::RootInput { name: name.clone() },
-        Root::Hole => Node::RootHole {},
+        Root::Input(name) => CallNode::RootInput { name: name.clone() },
+        Root::Hole => CallNode::RootHole {},
     };
     nodes.push(node);
     Ok(())
 }
 
-fn encode_value(value: &Value, depth: usize, nodes: &mut Vec<Node>) -> Result<(), ModelError> {
+fn encode_value(value: &Value, depth: usize, nodes: &mut Vec<CallNode>) -> Result<(), ModelError> {
     check_depth(depth)?;
     let node = match value {
         Value::Expression(expression) => {
@@ -151,41 +151,41 @@ fn encode_value(value: &Value, depth: usize, nodes: &mut Vec<Node>) -> Result<()
             for method in expression.methods() {
                 encode_call(method, depth + 1, nodes)?;
             }
-            Node::Expression {
+            CallNode::Expression {
                 methods: encode_count("expression links", expression.methods().len())?,
             }
         }
-        Value::Columns(names) => Node::Columns {
+        Value::Columns(names) => CallNode::Columns {
             names: names.clone(),
         },
-        Value::Field(name) => Node::Field { name: name.clone() },
-        Value::Integer(value) => Node::Integer {
+        Value::Field(name) => CallNode::Field { name: name.clone() },
+        Value::Integer(value) => CallNode::Integer {
             value: value.to_string(),
         },
-        Value::Float(value) => Node::Float {
+        Value::Float(value) => CallNode::Float {
             bits: encode_hex(&value.to_bits().to_be_bytes()),
         },
-        Value::String(value) => Node::String {
+        Value::String(value) => CallNode::String {
             value: value.clone(),
         },
-        Value::Boolean(value) => Node::Boolean { value: *value },
-        Value::Choice(value) => Node::Choice {
+        Value::Boolean(value) => CallNode::Boolean { value: *value },
+        Value::Choice(value) => CallNode::Choice {
             value: value.clone(),
         },
-        Value::Dtype(value) => Node::Dtype {
+        Value::Dtype(value) => CallNode::Dtype {
             value: WireDocumentDtype::from_model(value)?,
         },
-        Value::Duration(value) => Node::Duration {
+        Value::Duration(value) => CallNode::Duration {
             value: value.clone(),
         },
-        Value::Pattern(value) => Node::Pattern {
+        Value::Pattern(value) => CallNode::Pattern {
             value: value.clone(),
         },
-        Value::TimeZone(value) => Node::TimeZone {
+        Value::TimeZone(value) => CallNode::TimeZone {
             value: value.clone(),
         },
-        Value::Table(name) => Node::Table { name: name.clone() },
-        Value::Path(value) => Node::Path {
+        Value::Table(name) => CallNode::Table { name: name.clone() },
+        Value::Path(value) => CallNode::Path {
             value: value.clone(),
         },
         Value::Pairs(entries) => {
@@ -193,7 +193,7 @@ fn encode_value(value: &Value, depth: usize, nodes: &mut Vec<Node>) -> Result<()
                 encode_value(key, depth + 1, nodes)?;
                 encode_value(value, depth + 1, nodes)?;
             }
-            Node::Pairs {
+            CallNode::Pairs {
                 entries: encode_count("pairs entries", entries.len())?,
             }
         }
@@ -201,7 +201,7 @@ fn encode_value(value: &Value, depth: usize, nodes: &mut Vec<Node>) -> Result<()
             for item in items {
                 encode_value(item, depth + 1, nodes)?;
             }
-            Node::List {
+            CallNode::List {
                 items: encode_count("many items", items.len())?,
             }
         }
@@ -255,7 +255,7 @@ impl Branch {
     }
 }
 
-impl Node {
+impl CallNode {
     fn decode(
         self,
         stack: &mut Postorder<Branch>,
