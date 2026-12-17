@@ -1490,12 +1490,12 @@ mod tests {
             (
                 &unknown,
                 &[][..],
-                "exprs item 1, the start: there is no entry",
+                "exprs item 1, the root: there is no entry",
             ),
             (
                 &wrong_condition,
                 &[][..],
-                "exprs item 1, link 1: When.then needs `when`",
+                "exprs item 1, method 1: When.then needs `when`",
             ),
             (
                 &wrong_position,
@@ -1510,7 +1510,7 @@ mod tests {
             (
                 &group,
                 &methods[..],
-                "link 2: LazyGroupBy.having needs `group_by`",
+                "method 2: LazyGroupBy.having needs `group_by`",
             ),
         ] {
             let result = run(call, methods, 0);
