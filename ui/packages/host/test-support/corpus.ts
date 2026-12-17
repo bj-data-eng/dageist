@@ -32,16 +32,16 @@ export interface CorpusPart {
 
 const readCorpusDocument: Decode<CorpusDocument> = readRecord(
   ['name', 'document', 'run'],
-  (fields, path) => ({
-    name: readProperty(fields, path, 'name', readString),
-    document: readProperty(fields, path, 'document', readDocument),
-    run: readProperty(fields, path, 'run', readRun),
+  (properties, path) => ({
+    name: readProperty(properties, path, 'name', readString),
+    document: readProperty(properties, path, 'document', readDocument),
+    run: readProperty(properties, path, 'run', readRun),
   }),
 );
 
-const readPart: Decode<CorpusPart> = readRecord(['inputs', 'documents'], (fields, path) => ({
-  inputs: readProperty(fields, path, 'inputs', readList(readInput)),
-  documents: readProperty(fields, path, 'documents', readList(readCorpusDocument)),
+const readPart: Decode<CorpusPart> = readRecord(['inputs', 'documents'], (properties, path) => ({
+  inputs: readProperty(properties, path, 'inputs', readList(readInput)),
+  documents: readProperty(properties, path, 'documents', readList(readCorpusDocument)),
 }));
 
 /**

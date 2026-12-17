@@ -27,13 +27,13 @@ export class DecodeError extends Error {
 /** Reads `value`, found at `path`, as a `T`, or refuses it with a `DecodeError`. */
 export type Decode<T> = (value: unknown, path: string) => T;
 
-/** The fields of a JSON object, each one still unread. */
+/** The properties of a JSON object, each one still unread. */
 export type Properties = Readonly<Record<string, unknown>>;
 
 /** The path of the whole value. */
 export const ROOT = '$';
 
-/** The path of the field `name` of the object at `path`. */
+/** The path of the property `name` of the object at `path`. */
 export function propertyPath(path: string, name: string): string {
   return `${path}.${name}`;
 }
@@ -138,7 +138,7 @@ export function readWord<W extends string>(words: readonly W[]): Decode<W> {
   };
 }
 
-/** Reads an object that has exactly the fields `names`. */
+/** Reads an object that has exactly the properties `names`. */
 export function readProperties(value: unknown, path: string, names: readonly string[]): Properties {
   if (!isObject(value)) return refuseShape(path, 'an object', value);
   for (const name of names) {
@@ -154,27 +154,27 @@ export function readProperties(value: unknown, path: string, names: readonly str
   return value;
 }
 
-/** Reads the field `name` of `fields`, found under `path`, with `each`. */
+/** Reads the property `name` of `properties`, found under `path`, with `each`. */
 export function readProperty<T>(
-  fields: Properties,
+  properties: Properties,
   path: string,
   name: string,
   each: Decode<T>,
 ): T {
-  return each(fields[name], propertyPath(path, name));
+  return each(properties[name], propertyPath(path, name));
 }
 
 /** One way an object tagged with a word can be, and how it is read. */
 export interface Variant<T> {
-  /** The fields it has besides the tag. */
-  readonly fields: readonly string[];
-  /** Reads it, once its fields are known to be exactly those. */
-  readonly read: (fields: Properties, path: string) => T;
+  /** The properties it has besides the tag. */
+  readonly properties: readonly string[];
+  /** Reads it, once its properties are known to be exactly those. */
+  readonly read: (properties: Properties, path: string) => T;
 }
 
 /**
- * Reads an object whose field `tag` names which of `variants` it is, and
- * which then has exactly that variant's fields.
+ * Reads an object whose property `tag` names which of `variants` it is, and
+ * which then has exactly that variant's properties.
  */
 export function readTagged<T>(
   tag: string,
@@ -191,14 +191,14 @@ export function readTagged<T>(
     if (variant === undefined) {
       throw new DecodeError(path, `has no variant ${JSON.stringify(word)}`);
     }
-    return variant.read(readProperties(value, path, [tag, ...variant.fields]), path);
+    return variant.read(readProperties(value, path, [tag, ...variant.properties]), path);
   };
 }
 
-/** Reads an object that has exactly the fields `names`, with `read`. */
+/** Reads an object that has exactly the properties `names`, with `read`. */
 export function readRecord<T>(
   names: readonly string[],
-  read: (fields: Properties, path: string) => T,
+  read: (properties: Properties, path: string) => T,
 ): Decode<T> {
   return (value, path) => read(readProperties(value, path, names), path);
 }

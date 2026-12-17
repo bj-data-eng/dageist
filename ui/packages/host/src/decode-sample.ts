@@ -16,31 +16,37 @@ import {
   readString,
 } from './decode';
 
-const readIdentity: Decode<IdentityView> = readRecord(['name', 'version'], (fields, path) => ({
-  name: readProperty(fields, path, 'name', readString),
-  version: readProperty(fields, path, 'version', readString),
+const readIdentity: Decode<IdentityView> = readRecord(['name', 'version'], (properties, path) => ({
+  name: readProperty(properties, path, 'name', readString),
+  version: readProperty(properties, path, 'version', readString),
 }));
 
-const readColumn: Decode<ColumnView> = readRecord(['name', 'dtype', 'numeric'], (fields, path) => ({
-  name: readProperty(fields, path, 'name', readString),
-  dtype: readProperty(fields, path, 'dtype', readString),
-  numeric: readProperty(fields, path, 'numeric', readBoolean),
-}));
-
-const readFigures: Decode<FiguresView> = readRecord(
-  ['rows', 'columns', 'opened'],
-  (fields, path) => ({
-    rows: readProperty(fields, path, 'rows', readString),
-    columns: readProperty(fields, path, 'columns', readString),
-    opened: readProperty(fields, path, 'opened', readString),
+const readColumn: Decode<ColumnView> = readRecord(
+  ['name', 'dtype', 'numeric'],
+  (properties, path) => ({
+    name: readProperty(properties, path, 'name', readString),
+    dtype: readProperty(properties, path, 'dtype', readString),
+    numeric: readProperty(properties, path, 'numeric', readBoolean),
   }),
 );
 
-const readTable: Decode<TableView> = readRecord(['rows', 'columns', 'figures'], (fields, path) => ({
-  rows: readProperty(fields, path, 'rows', readCount),
-  columns: readProperty(fields, path, 'columns', readList(readColumn)),
-  figures: readProperty(fields, path, 'figures', readFigures),
-}));
+const readFigures: Decode<FiguresView> = readRecord(
+  ['rows', 'columns', 'opened'],
+  (properties, path) => ({
+    rows: readProperty(properties, path, 'rows', readString),
+    columns: readProperty(properties, path, 'columns', readString),
+    opened: readProperty(properties, path, 'opened', readString),
+  }),
+);
+
+const readTable: Decode<TableView> = readRecord(
+  ['rows', 'columns', 'figures'],
+  (properties, path) => ({
+    rows: readProperty(properties, path, 'rows', readCount),
+    columns: readProperty(properties, path, 'columns', readList(readColumn)),
+    figures: readProperty(properties, path, 'figures', readFigures),
+  }),
+);
 
 /**
  * Reads what the host's `core_identity` command sent.

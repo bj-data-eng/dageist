@@ -25,11 +25,11 @@ export interface Grid {
 
 const readGrid: Decode<Grid> = readRecord(
   ['entries', 'contexts', 'afters', 'allowed'],
-  (fields, path) => ({
-    entries: readProperty(fields, path, 'entries', readList(readString)),
-    contexts: readProperty(fields, path, 'contexts', readList(readContext)),
-    afters: readProperty(fields, path, 'afters', readList(readAfter)),
-    allowed: readProperty(fields, path, 'allowed', readList(readList(readList(readCount)))),
+  (properties, path) => ({
+    entries: readProperty(properties, path, 'entries', readList(readString)),
+    contexts: readProperty(properties, path, 'contexts', readList(readContext)),
+    afters: readProperty(properties, path, 'afters', readList(readAfter)),
+    allowed: readProperty(properties, path, 'allowed', readList(readList(readList(readCount)))),
   }),
 );
 

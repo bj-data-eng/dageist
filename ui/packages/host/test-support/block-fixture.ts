@@ -25,10 +25,10 @@ export interface BlockFixture {
 
 const readRequest: Decode<BlockRequest> = readRecord(
   ['offset', 'length', 'columns'],
-  (fields, path) => ({
-    offset: readProperty(fields, path, 'offset', readCount),
-    length: readProperty(fields, path, 'length', readCount),
-    columns: readProperty(fields, path, 'columns', readList(readString)),
+  (properties, path) => ({
+    offset: readProperty(properties, path, 'offset', readCount),
+    length: readProperty(properties, path, 'length', readCount),
+    columns: readProperty(properties, path, 'columns', readList(readString)),
   }),
 );
 
@@ -41,8 +41,8 @@ export function bytesOfHex(text: string): ArrayBuffer {
 
 /** Reads a block fixture. */
 export function readBlockFixture(value: unknown): BlockFixture {
-  return readRecord(['request', 'frame'], (fields, path) => ({
-    request: readProperty(fields, path, 'request', readRequest),
-    frame: bytesOfHex(readProperty(fields, path, 'frame', readString)),
+  return readRecord(['request', 'frame'], (properties, path) => ({
+    request: readProperty(properties, path, 'request', readRequest),
+    frame: bytesOfHex(readProperty(properties, path, 'frame', readString)),
   }))(value, ROOT);
 }

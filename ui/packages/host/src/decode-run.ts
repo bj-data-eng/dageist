@@ -61,84 +61,84 @@ import { readNamedDtype, readValues } from './decode-node';
 
 const readSegment: Decode<SegmentView> = readTagged<SegmentView>('kind', {
   parameter: {
-    fields: ['name'],
-    read: (fields, path) => ({
+    properties: ['name'],
+    read: (properties, path) => ({
       kind: 'parameter',
-      name: readProperty(fields, path, 'name', readString),
+      name: readProperty(properties, path, 'name', readString),
     }),
   },
   item: {
-    fields: ['index'],
-    read: (fields, path) => ({
+    properties: ['index'],
+    read: (properties, path) => ({
       kind: 'item',
-      index: readProperty(fields, path, 'index', readCount),
+      index: readProperty(properties, path, 'index', readCount),
     }),
   },
   key: {
-    fields: ['index'],
-    read: (fields, path) => ({
+    properties: ['index'],
+    read: (properties, path) => ({
       kind: 'key',
-      index: readProperty(fields, path, 'index', readCount),
+      index: readProperty(properties, path, 'index', readCount),
     }),
   },
   value: {
-    fields: ['index'],
-    read: (fields, path) => ({
+    properties: ['index'],
+    read: (properties, path) => ({
       kind: 'value',
-      index: readProperty(fields, path, 'index', readCount),
+      index: readProperty(properties, path, 'index', readCount),
     }),
   },
-  root: { fields: [], read: () => ({ kind: 'root' }) },
+  root: { properties: [], read: () => ({ kind: 'root' }) },
   method: {
-    fields: ['index'],
-    read: (fields, path) => ({
+    properties: ['index'],
+    read: (properties, path) => ({
       kind: 'method',
-      index: readProperty(fields, path, 'index', readCount),
+      index: readProperty(properties, path, 'index', readCount),
     }),
   },
 });
 
 export const readLocation: Decode<LocationView> = readRecord(
   ['stepIndex', 'stepId', 'path'],
-  (fields, path) => ({
-    stepIndex: readProperty(fields, path, 'stepIndex', readNullable(readCount)),
-    stepId: readProperty(fields, path, 'stepId', readNullable(readString)),
-    path: readProperty(fields, path, 'path', readList(readSegment)),
+  (properties, path) => ({
+    stepIndex: readProperty(properties, path, 'stepIndex', readNullable(readCount)),
+    stepId: readProperty(properties, path, 'stepId', readNullable(readString)),
+    path: readProperty(properties, path, 'path', readList(readSegment)),
   }),
 );
 
 const readResolution: Decode<ResolutionView> = readTagged<ResolutionView>('kind', {
   dtype: {
-    fields: ['dtype'],
-    read: (fields, path) => ({
+    properties: ['dtype'],
+    read: (properties, path) => ({
       kind: 'dtype',
-      dtype: readProperty(fields, path, 'dtype', readString),
+      dtype: readProperty(properties, path, 'dtype', readString),
     }),
   },
   several: {
-    fields: ['dtypes'],
-    read: (fields, path) => ({
+    properties: ['dtypes'],
+    read: (properties, path) => ({
       kind: 'several',
-      dtypes: readProperty(fields, path, 'dtypes', readList(readString)),
+      dtypes: readProperty(properties, path, 'dtypes', readList(readString)),
     }),
   },
-  unfinished: { fields: [], read: () => ({ kind: 'unfinished' }) },
-  noContext: { fields: [], read: () => ({ kind: 'noContext' }) },
+  unfinished: { properties: [], read: () => ({ kind: 'unfinished' }) },
+  noContext: { properties: [], read: () => ({ kind: 'noContext' }) },
   refused: {
-    fields: ['reason'],
-    read: (fields, path) => ({
+    properties: ['reason'],
+    read: (properties, path) => ({
       kind: 'refused',
-      reason: readProperty(fields, path, 'reason', readString),
+      reason: readProperty(properties, path, 'reason', readString),
     }),
   },
 });
 
 const readExpressionDtypes: Decode<ExpressionDtypesView> = readRecord(
   ['location', 'root', 'methods'],
-  (fields, path) => ({
-    location: readProperty(fields, path, 'location', readLocation),
-    root: readProperty(fields, path, 'root', readResolution),
-    methods: readProperty(fields, path, 'methods', readList(readResolution)),
+  (properties, path) => ({
+    location: readProperty(properties, path, 'location', readLocation),
+    root: readProperty(properties, path, 'root', readResolution),
+    methods: readProperty(properties, path, 'methods', readList(readResolution)),
   }),
 );
 
@@ -147,20 +147,20 @@ const readResultLength: Decode<ResultLengthView> = readWord(RESULT_LENGTHS);
 const readConditionState: Decode<ConditionStateView> = readWord(CONDITION_STATES);
 
 export const readAfter: Decode<AfterView> = readTagged<AfterView>('kind', {
-  root: { fields: [], read: () => ({ kind: 'root' }) },
+  root: { properties: [], read: () => ({ kind: 'root' }) },
   value: {
-    fields: ['dtype', 'resultLength'],
-    read: (fields, path) => ({
+    properties: ['dtype', 'resultLength'],
+    read: (properties, path) => ({
       kind: 'value',
-      dtype: readProperty(fields, path, 'dtype', readString),
-      resultLength: readProperty(fields, path, 'resultLength', readResultLength),
+      dtype: readProperty(properties, path, 'dtype', readString),
+      resultLength: readProperty(properties, path, 'resultLength', readResultLength),
     }),
   },
   condition: {
-    fields: ['state'],
-    read: (fields, path) => ({
+    properties: ['state'],
+    read: (properties, path) => ({
       kind: 'condition',
-      state: readProperty(fields, path, 'state', readConditionState),
+      state: readProperty(properties, path, 'state', readConditionState),
     }),
   },
 });
@@ -169,16 +169,19 @@ const readOuter: Decode<OuterContextPosition> = readWord(OUTER_CONTEXT_POSITIONS
 
 const readNested: Decode<NestedContextPosition> = readWord(NESTED_CONTEXT_POSITIONS);
 
-export const readContext: Decode<ContextView> = readRecord(['outer', 'nested'], (fields, path) => ({
-  outer: readProperty(fields, path, 'outer', readOuter),
-  nested: readProperty(fields, path, 'nested', readNullable(readNested)),
-}));
+export const readContext: Decode<ContextView> = readRecord(
+  ['outer', 'nested'],
+  (properties, path) => ({
+    outer: readProperty(properties, path, 'outer', readOuter),
+    nested: readProperty(properties, path, 'nested', readNullable(readNested)),
+  }),
+);
 
 export const readInsertionPoint: Decode<InsertionPointView> = readRecord(
   ['context', 'after'],
-  (fields, path) => ({
-    context: readProperty(fields, path, 'context', readContext),
-    after: readProperty(fields, path, 'after', readAfter),
+  (properties, path) => ({
+    context: readProperty(properties, path, 'context', readContext),
+    after: readProperty(properties, path, 'after', readAfter),
   }),
 );
 
@@ -188,254 +191,257 @@ const readRule: Decode<RuleName> = readWord(RULE_NAMES);
 
 const readRefusalSource: Decode<RefusalSourceView> = readTagged<RefusalSourceView>('by', {
   polars: {
-    fields: ['stage'],
-    read: (fields, path) => ({
+    properties: ['stage'],
+    read: (properties, path) => ({
       by: 'polars',
-      stage: readProperty(fields, path, 'stage', readStage),
+      stage: readProperty(properties, path, 'stage', readStage),
     }),
   },
   rule: {
-    fields: ['rule'],
-    read: (fields, path) => ({ by: 'rule', rule: readProperty(fields, path, 'rule', readRule) }),
+    properties: ['rule'],
+    read: (properties, path) => ({
+      by: 'rule',
+      rule: readProperty(properties, path, 'rule', readRule),
+    }),
   },
-  structure: { fields: [], read: () => ({ by: 'structure' }) },
+  structure: { properties: [], read: () => ({ by: 'structure' }) },
 });
 
 export const readRefusal: Decode<RefusalView> = readRecord(
   ['source', 'reason', 'statement', 'detail', 'polars'],
-  (fields, path) => ({
-    source: readProperty(fields, path, 'source', readRefusalSource),
-    reason: readProperty(fields, path, 'reason', readString),
-    statement: readProperty(fields, path, 'statement', readNullable(readString)),
-    detail: readProperty(fields, path, 'detail', readNullable(readString)),
-    polars: readProperty(fields, path, 'polars', readNullable(readString)),
+  (properties, path) => ({
+    source: readProperty(properties, path, 'source', readRefusalSource),
+    reason: readProperty(properties, path, 'reason', readString),
+    statement: readProperty(properties, path, 'statement', readNullable(readString)),
+    detail: readProperty(properties, path, 'detail', readNullable(readString)),
+    polars: readProperty(properties, path, 'polars', readNullable(readString)),
   }),
 );
 
-const readCase: Decode<CaseView> = readRecord(['text', 'dtype'], (fields, path) => ({
-  text: readProperty(fields, path, 'text', readString),
-  dtype: readProperty(fields, path, 'dtype', readNullable(readString)),
+const readCase: Decode<CaseView> = readRecord(['text', 'dtype'], (properties, path) => ({
+  text: readProperty(properties, path, 'text', readString),
+  dtype: readProperty(properties, path, 'dtype', readNullable(readString)),
 }));
 
 const readEnding: Decode<EndingView> = readTagged<EndingView>('kind', {
-  allowed: { fields: [], read: () => ({ kind: 'allowed' }) },
+  allowed: { properties: [], read: () => ({ kind: 'allowed' }) },
   refused: {
-    fields: ['refusal'],
-    read: (fields, path) => ({
+    properties: ['refusal'],
+    read: (properties, path) => ({
       kind: 'refused',
-      refusal: readProperty(fields, path, 'refusal', readRefusal),
+      refusal: readProperty(properties, path, 'refusal', readRefusal),
     }),
   },
   notKnown: {
-    fields: ['because'],
-    read: (fields, path) => ({
+    properties: ['because'],
+    read: (properties, path) => ({
       kind: 'notKnown',
-      because: readProperty(fields, path, 'because', readString),
+      because: readProperty(properties, path, 'because', readString),
     }),
   },
 });
 
 export const readVerdict: Decode<VerdictView> = readTagged<VerdictView>('kind', {
   allowed: {
-    fields: ['result', 'resultLength', 'ending'],
-    read: (fields, path) => ({
+    properties: ['result', 'resultLength', 'ending'],
+    read: (properties, path) => ({
       kind: 'allowed',
-      result: readProperty(fields, path, 'result', readNullable(readString)),
-      resultLength: readProperty(fields, path, 'resultLength', readResultLength),
-      ending: readProperty(fields, path, 'ending', readEnding),
+      result: readProperty(properties, path, 'result', readNullable(readString)),
+      resultLength: readProperty(properties, path, 'resultLength', readResultLength),
+      ending: readProperty(properties, path, 'ending', readEnding),
     }),
   },
   refused: {
-    fields: ['refusal'],
-    read: (fields, path) => ({
+    properties: ['refusal'],
+    read: (properties, path) => ({
       kind: 'refused',
-      refusal: readProperty(fields, path, 'refusal', readRefusal),
+      refusal: readProperty(properties, path, 'refusal', readRefusal),
     }),
   },
 });
 
 const readWalkedCall: Decode<WalkedCallView> = readRecord(
   ['follows', 'verdict'],
-  (fields, path) => ({
-    follows: readProperty(fields, path, 'follows', readNullable(readAfter)),
-    verdict: readProperty(fields, path, 'verdict', readNullable(readVerdict)),
+  (properties, path) => ({
+    follows: readProperty(properties, path, 'follows', readNullable(readAfter)),
+    verdict: readProperty(properties, path, 'verdict', readNullable(readVerdict)),
   }),
 );
 
-const readStruct: Decode<StructView> = readRecord(['dtype', 'fields'], (fields, path) => ({
-  dtype: readProperty(fields, path, 'dtype', readString),
-  fields: readProperty(fields, path, 'fields', readNullable(readList(readNamedDtype))),
+const readStruct: Decode<StructView> = readRecord(['dtype', 'fields'], (properties, path) => ({
+  dtype: readProperty(properties, path, 'dtype', readString),
+  fields: readProperty(properties, path, 'fields', readNullable(readList(readNamedDtype))),
 }));
 
 const readWalkedExpression: Decode<WalkedExpressionView> = readRecord(
   ['location', 'context', 'calls', 'insertionPoints', 'fields', 'ending'],
-  (fields, path) => ({
-    location: readProperty(fields, path, 'location', readLocation),
-    context: readProperty(fields, path, 'context', readNullable(readContext)),
-    calls: readProperty(fields, path, 'calls', readList(readWalkedCall)),
+  (properties, path) => ({
+    location: readProperty(properties, path, 'location', readLocation),
+    context: readProperty(properties, path, 'context', readNullable(readContext)),
+    calls: readProperty(properties, path, 'calls', readList(readWalkedCall)),
     insertionPoints: readProperty(
-      fields,
+      properties,
       path,
       'insertionPoints',
       readList(readNullable(readInsertionPoint)),
     ),
-    fields: readProperty(fields, path, 'fields', readList(readNullable(readStruct))),
-    ending: readProperty(fields, path, 'ending', readNullable(readEnding)),
+    fields: readProperty(properties, path, 'fields', readList(readNullable(readStruct))),
+    ending: readProperty(properties, path, 'ending', readNullable(readEnding)),
   }),
 );
 
 const readWalkRefusal: Decode<WalkRefusalView> = readRecord(
   ['location', 'refusal', 'atEnd', 'case'],
-  (fields, path) => ({
-    location: readProperty(fields, path, 'location', readLocation),
-    refusal: readProperty(fields, path, 'refusal', readRefusal),
-    atEnd: readProperty(fields, path, 'atEnd', readBoolean),
-    case: readProperty(fields, path, 'case', readNullable(readCase)),
+  (properties, path) => ({
+    location: readProperty(properties, path, 'location', readLocation),
+    refusal: readProperty(properties, path, 'refusal', readRefusal),
+    atEnd: readProperty(properties, path, 'atEnd', readBoolean),
+    case: readProperty(properties, path, 'case', readNullable(readCase)),
   }),
 );
 
 const readWalk: Decode<WalkView> = readRecord(
   ['expressions', 'refusal', 'notKnown'],
-  (fields, path) => ({
-    expressions: readProperty(fields, path, 'expressions', readList(readWalkedExpression)),
-    refusal: readProperty(fields, path, 'refusal', readNullable(readWalkRefusal)),
-    notKnown: readProperty(fields, path, 'notKnown', readNullable(readString)),
+  (properties, path) => ({
+    expressions: readProperty(properties, path, 'expressions', readList(readWalkedExpression)),
+    refusal: readProperty(properties, path, 'refusal', readNullable(readWalkRefusal)),
+    notKnown: readProperty(properties, path, 'notKnown', readNullable(readString)),
   }),
 );
 
 const readCause: Decode<CauseView> = readTagged<CauseView>('kind', {
   unknownTable: {
-    fields: ['name'],
-    read: (fields, path) => ({
+    properties: ['name'],
+    read: (properties, path) => ({
       kind: 'unknownTable',
-      name: readProperty(fields, path, 'name', readString),
+      name: readProperty(properties, path, 'name', readString),
     }),
   },
   unknownInput: {
-    fields: ['name'],
-    read: (fields, path) => ({
+    properties: ['name'],
+    read: (properties, path) => ({
       kind: 'unknownInput',
-      name: readProperty(fields, path, 'name', readString),
+      name: readProperty(properties, path, 'name', readString),
     }),
   },
   build: {
-    fields: ['reason'],
-    read: (fields, path) => ({
+    properties: ['reason'],
+    read: (properties, path) => ({
       kind: 'build',
-      reason: readProperty(fields, path, 'reason', readString),
+      reason: readProperty(properties, path, 'reason', readString),
     }),
   },
   notAllowed: {
-    fields: ['refusal'],
-    read: (fields, path) => ({
+    properties: ['refusal'],
+    read: (properties, path) => ({
       kind: 'notAllowed',
-      refusal: readProperty(fields, path, 'refusal', readRefusal),
+      refusal: readProperty(properties, path, 'refusal', readRefusal),
     }),
   },
   polars: {
-    fields: ['reason'],
-    read: (fields, path) => ({
+    properties: ['reason'],
+    read: (properties, path) => ({
       kind: 'polars',
-      reason: readProperty(fields, path, 'reason', readString),
+      reason: readProperty(properties, path, 'reason', readString),
     }),
   },
 });
 
 const readColumnChange: Decode<ColumnChangeView> = readRecord(
   ['name', 'change'],
-  (fields, path) => ({
-    name: readProperty(fields, path, 'name', readString),
-    change: readProperty(fields, path, 'change', readWord(CHANGES)),
+  (properties, path) => ({
+    name: readProperty(properties, path, 'name', readString),
+    change: readProperty(properties, path, 'change', readWord(CHANGES)),
   }),
 );
 
 const readColumnValues: Decode<ColumnValuesView> = readRecord(
   ['name', 'values'],
-  (fields, path) => ({
-    name: readProperty(fields, path, 'name', readString),
-    values: readProperty(fields, path, 'values', readValues),
+  (properties, path) => ({
+    name: readProperty(properties, path, 'name', readString),
+    values: readProperty(properties, path, 'values', readValues),
   }),
 );
 
 const readCountView: Decode<CountView> = readTagged<CountView>('kind', {
-  notCounted: { fields: [], read: () => ({ kind: 'notCounted' }) },
+  notCounted: { properties: [], read: () => ({ kind: 'notCounted' }) },
   notReached: {
-    fields: ['failed'],
-    read: (fields, path) => ({
+    properties: ['failed'],
+    read: (properties, path) => ({
       kind: 'notReached',
-      failed: readProperty(fields, path, 'failed', readString),
+      failed: readProperty(properties, path, 'failed', readString),
     }),
   },
   counted: {
-    fields: ['received', 'kept', 'first'],
-    read: (fields, path) => ({
+    properties: ['received', 'kept', 'first'],
+    read: (properties, path) => ({
       kind: 'counted',
-      received: readProperty(fields, path, 'received', readCount),
-      kept: readProperty(fields, path, 'kept', readCount),
-      first: readProperty(fields, path, 'first', readList(readColumnValues)),
+      received: readProperty(properties, path, 'received', readCount),
+      kept: readProperty(properties, path, 'kept', readCount),
+      first: readProperty(properties, path, 'first', readList(readColumnValues)),
     }),
   },
   failed: {
-    fields: ['reason'],
-    read: (fields, path) => ({
+    properties: ['reason'],
+    read: (properties, path) => ({
       kind: 'failed',
-      reason: readProperty(fields, path, 'reason', readString),
+      reason: readProperty(properties, path, 'reason', readString),
     }),
   },
 });
 
 const readOutcome: Decode<OutcomeView> = readTagged<OutcomeView>('status', {
   valid: {
-    fields: ['columns', 'changes'],
-    read: (fields, path) => ({
+    properties: ['columns', 'changes'],
+    read: (properties, path) => ({
       status: 'valid',
-      columns: readProperty(fields, path, 'columns', readList(readNamedDtype)),
-      changes: readProperty(fields, path, 'changes', readList(readColumnChange)),
+      columns: readProperty(properties, path, 'columns', readList(readNamedDtype)),
+      changes: readProperty(properties, path, 'changes', readList(readColumnChange)),
     }),
   },
   refused: {
-    fields: ['location', 'cause', 'case'],
-    read: (fields, path) => ({
+    properties: ['location', 'cause', 'case'],
+    read: (properties, path) => ({
       status: 'refused',
-      location: readProperty(fields, path, 'location', readLocation),
-      cause: readProperty(fields, path, 'cause', readCause),
-      case: readProperty(fields, path, 'case', readNullable(readCase)),
+      location: readProperty(properties, path, 'location', readLocation),
+      cause: readProperty(properties, path, 'cause', readCause),
+      case: readProperty(properties, path, 'case', readNullable(readCase)),
     }),
   },
   incomplete: {
-    fields: ['location'],
-    read: (fields, path) => ({
+    properties: ['location'],
+    read: (properties, path) => ({
       status: 'incomplete',
-      location: readProperty(fields, path, 'location', readLocation),
+      location: readProperty(properties, path, 'location', readLocation),
     }),
   },
   notRun: {
-    fields: ['blockedBy'],
-    read: (fields, path) => ({
+    properties: ['blockedBy'],
+    read: (properties, path) => ({
       status: 'notRun',
-      blockedBy: readProperty(fields, path, 'blockedBy', readString),
+      blockedBy: readProperty(properties, path, 'blockedBy', readString),
     }),
   },
 });
 
 const readStepReport: Decode<StepReportView> = readRecord(
   ['id', 'summary', 'lazy', 'outcome', 'count', 'expressions', 'walk', 'atDefault'],
-  (fields, path) => ({
-    id: readProperty(fields, path, 'id', readString),
-    summary: readProperty(fields, path, 'summary', readString),
-    lazy: readProperty(fields, path, 'lazy', readBoolean),
-    outcome: readProperty(fields, path, 'outcome', readOutcome),
-    count: readProperty(fields, path, 'count', readCountView),
-    expressions: readProperty(fields, path, 'expressions', readList(readExpressionDtypes)),
-    walk: readProperty(fields, path, 'walk', readWalk),
-    atDefault: readProperty(fields, path, 'atDefault', readList(readLocation)),
+  (properties, path) => ({
+    id: readProperty(properties, path, 'id', readString),
+    summary: readProperty(properties, path, 'summary', readString),
+    lazy: readProperty(properties, path, 'lazy', readBoolean),
+    outcome: readProperty(properties, path, 'outcome', readOutcome),
+    count: readProperty(properties, path, 'count', readCountView),
+    expressions: readProperty(properties, path, 'expressions', readList(readExpressionDtypes)),
+    walk: readProperty(properties, path, 'walk', readWalk),
+    atDefault: readProperty(properties, path, 'atDefault', readList(readLocation)),
   }),
 );
 
 /** Reads what running a document reported: the columns it begins from, and each step. */
-export const readRun: Decode<RunView> = readRecord(['source', 'steps'], (fields, path) => ({
-  source: readProperty(fields, path, 'source', readList(readNamedDtype)),
-  steps: readProperty(fields, path, 'steps', readList(readStepReport)),
+export const readRun: Decode<RunView> = readRecord(['source', 'steps'], (properties, path) => ({
+  source: readProperty(properties, path, 'source', readList(readNamedDtype)),
+  steps: readProperty(properties, path, 'steps', readList(readStepReport)),
 }));
 
 /**

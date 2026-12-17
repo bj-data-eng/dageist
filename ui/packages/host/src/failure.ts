@@ -123,9 +123,9 @@ export interface Failure {
   readonly message: string;
 }
 
-const readFailure = readRecord(['kind', 'message'], (fields, path): Failure => ({
-  kind: readProperty(fields, path, 'kind', readWord(ERROR_KINDS)),
-  message: readProperty(fields, path, 'message', readString),
+const readFailure = readRecord(['kind', 'message'], (properties, path): Failure => ({
+  kind: readProperty(properties, path, 'kind', readWord(ERROR_KINDS)),
+  message: readProperty(properties, path, 'message', readString),
 }));
 
 /**

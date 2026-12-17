@@ -41,9 +41,9 @@ interface Header {
   readonly report: string;
 }
 
-const readHeader: Decode<Header> = readRecord(['numbers', 'report'], (fields, path) => ({
-  numbers: readProperty(fields, path, 'numbers', readList(readString)),
-  report: readProperty(fields, path, 'report', readString),
+const readHeader: Decode<Header> = readRecord(['numbers', 'report'], (properties, path) => ({
+  numbers: readProperty(properties, path, 'numbers', readList(readString)),
+  report: readProperty(properties, path, 'report', readString),
 }));
 
 /** What went wrong, as a phrase for a reason. */
