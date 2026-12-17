@@ -21,7 +21,7 @@
 //! variant, read from the serialized sample. The words of a few engine types are written here by
 //! an exhaustive `match`, which a test holds against the committed fixtures of the host:
 //! `kind_word`, `value_type_word`, `shape_word`, `held_literal_word`, `literal_word`, `before_word` and
-//! `slot_json`.
+//! `target_json`.
 
 use dageist_editor::document::{checked_call, column_expression};
 use std::collections::BTreeSet;
@@ -173,7 +173,7 @@ fn outcomes() -> Vec<OutcomeView> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Before {
     /// There is no step before, or it was accepted and its rows were counted or not read.
-    Nothing,
+    Clear,
     /// It was refused, so what follows is not run.
     Refused,
     /// It holds something still to be picked, so what follows is not run.
@@ -188,7 +188,7 @@ enum Before {
 /// Every state of what came before, from the one definition that names them.
 fn befores() -> Vec<Before> {
     every_variant!(Before;
-        Nothing => [Before::Nothing],
+        Clear => [Before::Clear],
         Refused => [Before::Refused],
         Incomplete => [Before::Incomplete],
         Failed => [Before::Failed],
@@ -198,7 +198,7 @@ fn befores() -> Vec<Before> {
 
 const fn before_word(before: Before) -> &'static str {
     match before {
-        Before::Nothing => "nothing",
+        Before::Clear => "clear",
         Before::Refused => "refused",
         Before::Incomplete => "incomplete",
         Before::Failed => "failed",
@@ -214,7 +214,7 @@ const fn follows(outcome: &OutcomeView, before: Before) -> bool {
         OutcomeView::Valid { .. }
         | OutcomeView::Refused { .. }
         | OutcomeView::Incomplete { .. } => {
-            matches!(before, Before::Nothing | Before::Failed)
+            matches!(before, Before::Clear | Before::Failed)
         }
         OutcomeView::NotRun { .. } => {
             matches!(
@@ -235,7 +235,7 @@ const fn counts_as(outcome: &OutcomeView, before: Before, count: &CountView) -> 
         CountView::NotCounted => !(accepted && matches!(before, Before::Failed)),
         CountView::NotReached { .. } => accepted && matches!(before, Before::Failed),
         CountView::Counted { .. } | CountView::Failed { .. } => {
-            accepted && matches!(before, Before::Nothing)
+            accepted && matches!(before, Before::Clear)
         }
     }
 }
@@ -479,7 +479,7 @@ fn literal_values(questions: QuestionContext<'_>) -> Vec<Value> {
 
 // What a typed string is parsed as.
 
-/// The types of literal a slot may take, from the one definition that names them.
+/// The types of literal a literal target may take, from the one definition that names them.
 fn value_types() -> Vec<ValueTypeRequest> {
     every_variant!(ValueTypeRequest;
         Integer => [ValueTypeRequest::Integer],
@@ -502,8 +502,8 @@ fn literal_targets() -> Vec<LiteralTargetRequest> {
     )
 }
 
-/// The slot a string is typed into, as the contract names it.
-fn slot_json(target: LiteralTargetRequest) -> Value {
+/// The literal target a string is typed into, as the contract names it.
+fn target_json(target: LiteralTargetRequest) -> Value {
     match target {
         LiteralTargetRequest::Expression => json!({ "kind": "expression" }),
         LiteralTargetRequest::Value { value_type } => json!({
@@ -524,7 +524,7 @@ fn slot_json(target: LiteralTargetRequest) -> Value {
     }
 }
 
-/// Strings typed into a slot, one for each way the slot can parse, or fail to parse, what is typed.
+/// Strings typed into a literal target, one for each way the target can parse, or fail to parse, what is typed.
 const fn texts(target: LiteralTargetRequest) -> &'static [&'static str] {
     match target {
         LiteralTargetRequest::Expression
@@ -550,7 +550,7 @@ const fn texts(target: LiteralTargetRequest) -> &'static [&'static str] {
     }
 }
 
-/// How each slot that takes a typed string parses it: the kind of literal and the class of dtype of
+/// How each literal target that takes a typed string parses it: the kind of literal and the class of dtype of
 /// each reading, or `None` for a string it does not parse.
 fn literal_readings(questions: QuestionContext<'_>) -> Vec<Value> {
     let mut found: Vec<Value> = Vec::new();
@@ -561,12 +561,12 @@ fn literal_readings(questions: QuestionContext<'_>) -> Vec<Value> {
             for reading in readings["readings"].as_array().expect("a list") {
                 let one = if reading["kind"] == "read" {
                     json!({
-                        "slot": slot_json(target),
+                        "target": target_json(target),
                         "literal": reading["literal"]["kind"],
                         "dtype": reading["dtype"],
                     })
                 } else {
-                    json!({ "slot": slot_json(target), "literal": null, "dtype": null })
+                    json!({ "target": target_json(target), "literal": null, "dtype": null })
                 };
                 if !found.contains(&one) {
                     found.push(one);
@@ -740,7 +740,7 @@ fn after_word(after: After) -> String {
 /// What a cell of the rows is: a string, or null, which has no string.
 const fn cell_word(cell: &Option<String>) -> &'static str {
     match cell {
-        Some(_) => "text",
+        Some(_) => "string",
         None => "null",
     }
 }

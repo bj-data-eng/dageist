@@ -56,12 +56,12 @@ describe('the census the host wrote', () => {
     expect(census.outcomes).toEqual(['valid', 'refused', 'incomplete', 'notRun']);
     expect(census.rowsStates).toEqual(['notCounted', 'notReached', 'counted', 'failed']);
     expect(census.inputKinds).toEqual(['table', 'value', 'list']);
-    expect(census.cells).toEqual(['text', 'null']);
+    expect(census.cells).toEqual(['string', 'null']);
   });
 
   it('holds a state of a step after one that was refused and after one that failed on the rows', () => {
     const after = new Set(census.states.map((state) => state.after));
-    expect(after).toEqual(new Set(['nothing', 'refused', 'incomplete', 'failed', 'notRun']));
+    expect(after).toEqual(new Set(['clear', 'refused', 'incomplete', 'failed', 'notRun']));
     expect(
       census.states.some(
         (state) =>
@@ -103,14 +103,14 @@ describe('the census the host wrote', () => {
     expect(census.defaultKinds).toHaveLength(8);
   });
 
-  it('parses the entered input of a date and of a duration where a slot takes one, and no other temporal value', () => {
-    // A date is parsed as the string of the day with the class Date, in a slot that takes a date; a
+  it('parses the entered input of a date and of a duration where a literal target takes one, and no other temporal value', () => {
+    // A date is parsed as the string of the day with the class Date, in a literal target that takes a date; a
     // duration has no class. Neither begins an expression: the literal an expression begins with is
     // an integer, a float, a string, a Boolean or a list.
-    const slots = census.literalReadings.map((reading) => reading.slot.kind);
-    expect(slots).toContain('duration');
+    const targets = census.literalReadings.map((reading) => reading.target.kind);
+    expect(targets).toContain('duration');
     expect(census.literalReadings).toContainEqual({
-      slot: { kind: 'value', type: 'date' },
+      target: { kind: 'value', type: 'date' },
       literal: 'string',
       dtype: 'Date',
     });
@@ -188,11 +188,11 @@ describe('a variant the census gains that the editor lacks', () => {
   it('fails the check where it is an outcome, a rows state or a state of a step the editor has no words for', () => {
     expect(
       planFor(
-        plus('states', { outcome: 'paused', cause: null, rows: 'notCounted', after: 'nothing' }),
+        plus('states', { outcome: 'paused', cause: null, rows: 'notCounted', after: 'clear' }),
       ).unplanned,
     ).toEqual([expect.stringContaining('state paused')]);
     expect(
-      planFor(plus('states', { outcome: 'valid', cause: null, rows: 'partly', after: 'nothing' }))
+      planFor(plus('states', { outcome: 'valid', cause: null, rows: 'partly', after: 'clear' }))
         .unplanned,
     ).toEqual([expect.stringContaining('state valid')]);
   });

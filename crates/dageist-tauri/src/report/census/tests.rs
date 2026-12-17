@@ -61,7 +61,7 @@ fn variants() -> Value {
 /// What the steps before `at` of `steps` say of how the step at `at` is run, in the census's words.
 fn after_of(steps: &[Value], at: usize) -> &'static str {
     let Some(before) = at.checked_sub(1).map(|previous| &steps[previous]) else {
-        return "nothing";
+        return "clear";
     };
     match before["outcome"]["status"].as_str().expect("a status") {
         "refused" => "refused",
@@ -71,7 +71,7 @@ fn after_of(steps: &[Value], at: usize) -> &'static str {
             let failed = steps[..at]
                 .iter()
                 .any(|step| step["count"]["kind"] == "failed");
-            if failed { "failed" } else { "nothing" }
+            if failed { "failed" } else { "clear" }
         }
     }
 }
@@ -126,7 +126,7 @@ fn a_step_is_counted_or_fails_on_its_rows_only_when_it_is_accepted_after_steps_t
             assert_eq!(state["after"], "failed", "{state}");
         } else if state["rows"] != "notCounted" {
             assert_eq!(state["outcome"], "valid", "{state}");
-            assert_eq!(state["after"], "nothing", "{state}");
+            assert_eq!(state["after"], "clear", "{state}");
         } else {
             // A step Polars accepts after one that failed is not reached, not left uncounted.
             assert!(
@@ -319,7 +319,7 @@ fn the_kinds_of_input_and_origin_are_those_the_sample_node_reports() {
     assert_eq!(listed(&held, "inputKinds").len(), 3);
     assert_eq!(
         listed(&held, "cells"),
-        BTreeSet::from(["null".to_owned(), "text".to_owned()])
+        BTreeSet::from(["null".to_owned(), "string".to_owned()])
     );
 }
 

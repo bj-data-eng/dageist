@@ -54,9 +54,9 @@ export interface CensusLiteralValue {
   readonly readable: boolean;
 }
 
-/** How a slot parses a string typed into it: as a literal of a kind, or not at all. */
+/** How a literal target parses a string typed into it: as a literal of a kind, or not at all. */
 export interface CensusReading {
-  readonly slot: LiteralTargetKind;
+  readonly target: LiteralTargetKind;
   readonly literal: string | null;
   readonly dtype: string | null;
 }
@@ -79,7 +79,7 @@ export interface CensusState {
   /** The cause of the refusal, where the step was refused. */
   readonly cause: string | null;
   readonly rows: string;
-  /** What came before it: `nothing`, `refused`, `incomplete`, `failed` or `notRun`. */
+  /** What came before it: `clear`, `refused`, `incomplete`, `failed` or `notRun`. */
   readonly after: string;
 }
 
@@ -221,9 +221,9 @@ const readLiteralTarget: Decode<LiteralTargetKind> = readTagged<LiteralTargetKin
 });
 
 const readReading: Decode<CensusReading> = readRecord(
-  ['slot', 'literal', 'dtype'],
+  ['target', 'literal', 'dtype'],
   (fields, path) => ({
-    slot: readProperty(fields, path, 'slot', readLiteralTarget),
+    target: readProperty(fields, path, 'target', readLiteralTarget),
     literal: readProperty(fields, path, 'literal', readNullable(readString)),
     dtype: readProperty(fields, path, 'dtype', readNullable(readString)),
   }),

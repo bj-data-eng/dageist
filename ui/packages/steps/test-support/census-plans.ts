@@ -171,13 +171,13 @@ function formWords(form: CensusForm): string {
   return `${form.shape} of ${form.kind.kind}`;
 }
 
-/** Returns the slot of typed input as the kind of parameter it is typed into. */
-function slotKind(slot: LiteralTargetKind): ParameterKindView {
-  switch (slot.kind) {
+/** Returns the literal target of typed input as the kind of parameter it is typed into. */
+function targetKind(target: LiteralTargetKind): ParameterKindView {
+  switch (target.kind) {
     case 'expression':
       return { kind: 'expression' };
     case 'value':
-      return { kind: 'value', type: slot.type };
+      return { kind: 'value', type: target.type };
     case 'duration':
       return { kind: 'duration' };
     case 'pattern':
@@ -187,7 +187,7 @@ function slotKind(slot: LiteralTargetKind): ParameterKindView {
     case 'path':
       return { kind: 'path' };
     default:
-      return slot satisfies never;
+      return target satisfies never;
   }
 }
 
@@ -273,8 +273,8 @@ function planLiterals(census: Census, found: Findings): void {
     else if (shownOf(held) === null) found.gap({ kind: 'shown', what: `literal ${value.literal}` });
   }
   for (const reading of census.literalReadings) {
-    const words = `reading ${JSON.stringify(reading.slot)} ${reading.literal ?? 'unread'}`;
-    if (oneControlOf(slotKind(reading.slot)).control === 'none') {
+    const words = `reading ${JSON.stringify(reading.target)} ${reading.literal ?? 'unread'}`;
+    if (oneControlOf(targetKind(reading.target)).control === 'none') {
       found.lacks(`${words}: no control`);
     }
     if (reading.literal === null) continue;
@@ -283,7 +283,7 @@ function planLiterals(census: Census, found: Findings): void {
       : undefined;
     if (kind === undefined) {
       found.lacks(`${words}: no root`);
-    } else if (reading.slot.kind === 'expression' && reading.dtype !== null) {
+    } else if (reading.target.kind === 'expression' && reading.dtype !== null) {
       // A string typed where an expression begins is a first call, which leads to the dtype the
       // host gave it.
       const { dtype } = reading;
@@ -461,7 +461,7 @@ function runOf(state: CensusState): RunView | { readonly problem: string } {
   const before: RawStep[] = [];
   let blocker = 'before';
   switch (state.after) {
-    case 'nothing':
+    case 'clear':
       break;
     case 'refused':
       before.push(
@@ -595,7 +595,7 @@ function planReports(census: Census, found: Findings): void {
       // A step accepted that was not counted, with no step before it that failed, has nothing to
       // say: the run read no rows.
       const readNoRows =
-        state.outcome === 'valid' && state.rows === 'notCounted' && state.after === 'nothing';
+        state.outcome === 'valid' && state.rows === 'notCounted' && state.after === 'clear';
       if (!readNoRows) found.lacks(`${words}: says nothing`);
     }
   }
@@ -1006,8 +1006,8 @@ function planRows(census: Census, found: Findings): void {
   }
   for (const cell of census.cells) {
     switch (cell) {
-      case 'text':
-        if (cellText('a value') !== 'a value') found.lacks('cell text');
+      case 'string':
+        if (cellText('a value') !== 'a value') found.lacks('cell string');
         break;
       case 'null':
         if (cellText(null) !== NULL_DASH) found.lacks('cell null');
