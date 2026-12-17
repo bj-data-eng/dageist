@@ -370,7 +370,7 @@ the editor is to draw what the engine allows. Never edit the files by hand.
 
 ### Refresh The Census Snapshot
 
-After a change to a variant the step editor has to handle, such as a variant of an expression's first call (`start`), a kind of
+After a change to a variant the step editor has to handle, such as a variant of an expression's root (`root`), a kind of
 parameter, a class of dtype, a cause or rule of a refusal, a state of a step or of its rows or a
 kind of input, `report::census::tests::the_snapshot_is_what_the_host_reports` fails and names
 `ui/packages/host/fixtures/census.json`. The census lists every such variant from the Rust types:
@@ -416,11 +416,11 @@ fails and names the file of `ui/packages/host/fixtures/corpus-*.json` that diffe
 step documents the engine made by its own edits and the report the host gives of each, written by
 `crates/dageist-tauri/src/corpus/`: an expression of methods that stands after each shape of value the
 engine allows each method after, each function an expression can begin with, each variant of an
-expression's first call (`start`), each step of the catalogue with each parameter it has, a refusal
+expression's root (`root`), each step of the catalogue with each parameter it has, a refusal
 for each cause and for each rule and stage the tables give a call, and an expression in each of the
 45 contexts. The other tests of the module hold what
 it holds against the engine's own tables, so a catalogue entry, a step, a parameter, a context or a
-variant of `start` that no document holds fails there, naming it. Write the files, then run the view's
+variant of `root` that no document holds fails there, naming it. Write the files, then run the view's
 tests, which rebuild every document:
 
 ```sh
@@ -690,13 +690,13 @@ numeric arguments and options in `struct_arguments` of the same file, with the n
 and it is focused on as `struct.,value_counts,rle,to_physical,str.split_exact,str.splitn,list.to_struct,arr.to_struct,struct` is.
 A method that follows a list or an array is measured on the classes `measured_classes` in
 `crates/dageist-catalog/src/allowed/table.rs` names: the 26 of `Representative::MEASURED`, to which `Representative::sibling` maps a list or an
-array of another element dtype; those and the lists and arrays of
-the core element dtypes, for a method `SENSITIVE` names, whose answer depends on the element dtype; and every
+array of another inner dtype; those and the lists and arrays of
+the core inner dtypes, for a method `SENSITIVE` names, whose answer depends on the inner dtype; and every
 class, for a method of the `list` or the `arr` namespace and for `Expr.explode`, the native explode that
 `Expr.list.explode` is, which gives the elements of a list or an array whatever their dtype. The test
 `allowed::tests::siblings` runs Polars on every combination that is mapped to another and fails with the
 methods that need to be named, or that are named and need not be, so a new method is held to the claim by
-running it. A method that Polars panics on for an element dtype says so in `Rule::forbids_receiver`, which
+running it. A method that Polars panics on for an inner dtype says so in `Rule::forbids_receiver`, which
 the tables, the offers and a run of a document read before they ask Polars, and `allowed::tests::panics`
 runs the combination in a process of its own to show it.
 A method that Python takes one of two parameters of, as `fill_null` takes a `value` or a `strategy` and `reinterpret`
@@ -846,14 +846,14 @@ the target draws for itself, as it holds no expression (`reverse`, `head`, `limi
 `median`, `sum`, `std`, `var`, `quantile`, `null_count` and `count`), is named by
 its identifier, `LazyFrame.head`, and `LazyFrame.` names all of them, for a name such as `reverse` is that
 of the method of an expression. The pivot, whose aggregate is evaluated against the values of a group and so
-has `element` as its first call most of the time, is named by `LazyFrame.pivot` alone. A step that groups, whose keys, aggregates
+has `element` as its root most of the time, is named by `LazyFrame.pivot` alone. A step that groups, whose keys, aggregates
 and `having` predicates are expressions and whose shortcuts are steps of their own, is named by `LazyFrame.group_by` alone:
 the target draws it only where it is named, for a campaign without a focus finds the disagreements that the
 [grids of the grouping](explanation.md#grids-settle-what-a-campaign-does-not-reach) and the limits do not settle. A
 campaign focused on steps draws one of them for six cases of ten.
 
 Every case of a focused campaign then holds at least one of them. Where an expression draws
-another method, or draws its first call, it draws one of them instead one time in four, and the
+another method, or draws its root, it draws one of them instead one time in four, and the
 rest of the case is drawn as without a focus. A case that still holds none is drawn again, and the tally
 counts how many were, and so is a case written in more than the 65536 bytes the target admits. Unset or empty, the variable names no focus, and a seed makes the
 same cases as without it. A name that is no method, function or step the variable may name is
