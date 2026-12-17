@@ -161,7 +161,7 @@ fn predicate_forms() -> Choices<Form> {
 
 /// What a grid of a predicate leaves out: Python reads a series or an array of Booleans as a mask.
 const MASK: (&str, &str) = (
-    "a series or an array of flags as a mask",
+    "a series or an array of Booleans as a mask",
     "Python reads a series or an array of Booleans given as a predicate as a Boolean for each row \
      of the table, and a document holds none: it writes no series and no array, its predicates are \
      expressions, and several of them are the items of the parameter",
@@ -461,35 +461,35 @@ fn several_forms() -> Vec<Several> {
             kept: [true; 3],
         },
         Several {
-            label: "a flag column",
+            label: "a Boolean column",
             predicates: Some(vec![f()]),
             constraints: None,
             own: Some(col("f")),
             kept: [false, true, true],
         },
         Several {
-            label: "a flag column and a literal true",
+            label: "a Boolean column and a literal true",
             predicates: Some(vec![f(), boolean_literal(true)]),
             constraints: None,
             own: Some(all_of(vec![col("f"), lit(true)])),
             kept: [false, true, true],
         },
         Several {
-            label: "a literal true and a flag column",
+            label: "a literal true and a Boolean column",
             predicates: Some(vec![boolean_literal(true), f()]),
             constraints: None,
             own: Some(all_of(vec![lit(true), col("f")])),
             kept: [false, true, true],
         },
         Several {
-            label: "a flag column and a literal false",
+            label: "a Boolean column and a literal false",
             predicates: Some(vec![f(), boolean_literal(false)]),
             constraints: None,
             own: Some(all_of(vec![col("f"), lit(false)])),
             kept: [true; 3],
         },
         Several {
-            label: "a literal false and a flag column",
+            label: "a literal false and a Boolean column",
             predicates: Some(vec![boolean_literal(false), f()]),
             constraints: None,
             own: Some(all_of(vec![lit(false), col("f")])),
@@ -503,7 +503,7 @@ fn several_forms() -> Vec<Several> {
             kept: [true; 3],
         },
         Several {
-            label: "a flag column twice",
+            label: "a Boolean column twice",
             predicates: Some(vec![f(), f()]),
             constraints: None,
             own: Some(all_of(vec![col("f"), col("f")])),
@@ -517,7 +517,7 @@ fn several_forms() -> Vec<Several> {
             kept: [false, false, true],
         },
         Several {
-            label: "a flag column and a constraint",
+            label: "a Boolean column and a constraint",
             predicates: Some(vec![f()]),
             constraints: Some(vec![equals_one("n", 1)]),
             own: Some(all_of(vec![col("f"), col("n").eq(lit(1))])),
@@ -602,8 +602,8 @@ fn orders() -> Choices<bool> {
     Choices::of(
         "order",
         [
-            ("before the flag column", true),
-            ("after the flag column", false),
+            ("before the Boolean column", true),
+            ("after the Boolean column", false),
         ],
     )
 }
@@ -864,7 +864,7 @@ fn index_expressions() -> Vec<(&'static str, Value, Option<Expr>)> {
             ),
             None,
         ),
-        ("a flag column", column("f"), Some(col("f"))),
+        ("a Boolean column", column("f"), Some(col("f"))),
         ("a string column", column("k"), Some(col("k"))),
     ]
 }
@@ -968,7 +968,7 @@ fn rows_taken() -> Vec<Rows> {
         ),
         gathered("no index", &[], None),
         Rows {
-            label: "a flag column removed by",
+            label: "a Boolean column removed by",
             entry: REMOVE,
             arguments: vec![("predicates", many(vec![column("f")]))],
             native: Native::Remove(col("f")),

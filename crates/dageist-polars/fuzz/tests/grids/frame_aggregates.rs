@@ -525,7 +525,7 @@ fn shares(with_columns: bool) -> Choices<Value> {
             column_then("k", vec![call("Expr.first", json!({}))]),
         ),
         (
-            "the first row of the column of flags",
+            "the first row of the column of Booleans",
             column_then("f", vec![call("Expr.first", json!({}))]),
         ),
     ] {

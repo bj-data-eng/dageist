@@ -376,7 +376,7 @@ fn with_lists() -> DataFrame {
     .cast(&DataType::Array(Box::new(DataType::Int64), 2))
     .expect("arrays of two");
     df!("a" => [1_i64, 2, 3], "f" => [true, false, true])
-        .expect("integers and flags")
+        .expect("integers and Booleans")
         .hstack(&[lists.into(), arrays.into()])
         .expect("columns of three rows")
 }
