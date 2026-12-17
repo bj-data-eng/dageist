@@ -17,7 +17,7 @@ use dageist_catalog::allowed::table;
 /// The call of a line of the dtype table made by hand, for the entries listed.
 ///
 /// `Err` is a call that cannot be made: Polars takes `shift`'s `n` and
-/// `fill_value` as one value, the number 1 of the argument's dtype, and
+/// `fill_value` as a scalar, the number 1 of the argument's dtype, and
 /// refuses to cast a number to some dtypes.
 fn by_hand(
     entry: &str,

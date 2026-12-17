@@ -440,7 +440,9 @@ fn a_duration_string_is_held_to_polars_on_every_receiver_and_never_asked_to_pani
                 .axis(receivers(), |point, receiver| {
                     point.receiver = Some(receiver.clone())
                 })
-                .axis(duration_strings, |point, duration| point.duration = Some(duration.clone()))
+                .axis(duration_strings, |point, duration| {
+                    point.duration = Some(duration.clone())
+                })
                 .judge(|point| judge(point).second_judge(parity::unwired()));
         // What fails the run is said by the default hook.
         drop(std::panic::take_hook());

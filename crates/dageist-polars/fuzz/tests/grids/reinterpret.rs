@@ -20,7 +20,7 @@
 //!   writes alone, with `signed` as `None` and with `signed` as true and as false;
 //! - the contexts: every context, those of the tables, a window that does not join and one that
 //!   does, and a pivot's aggregate, over an integer, an unsigned one, a float of 16 and of 64 bits
-//!   and a decimal, as the column and as one value of it, with `signed` and with each of four
+//!   and a decimal, as the column and as a scalar of it, with `signed` and with each of four
 //!   dtypes, and with a call that gives neither and one that gives both: `signed` and `dtype` are
 //!   held to stand alike wherever they stand, and Python's refusal of the two calls to be the same
 //!   in every context;
@@ -477,7 +477,7 @@ fn receivers() -> Choices<(Column, Form)> {
     }
     axis.one_of_each(
         Scale::of_run(),
-        "form of a column and kind of column: every column whose class is a whole number, a float \
+        "form of a column and kind of column: every column whose class is an integer, a float \
          or a decimal, and one column of each other dtype group or dtype with no class",
         |label, (held, form)| {
             if held.class.is_some_and(is_numeric) {
@@ -728,12 +728,12 @@ fn betweens() -> Choices<Between> {
             ("its absolute value", Between::Absolute),
             ("its negation", Between::Negated),
             (
-                "a sum with a number typed in",
+                "a sum with a numeric literal",
                 Between::AddIntegerWithoutDtype,
             ),
             ("a cumulative sum", Between::CumSum),
             (
-                "a fill with a number typed in",
+                "a fill with a numeric literal",
                 Between::FillNullIntegerWithoutDtype,
             ),
             ("a cast to Int64", Between::CastToInt64),
@@ -774,7 +774,7 @@ fn numeric_literals() -> Choices<Written> {
         .named("number")
         .one_of_each(
             Scale::of_run(),
-            "class Polars falls back to for a number typed without a dtype: a whole number that fits \
+            "class Polars falls back to for a number typed without a dtype: an integer that fits \
              32 bits, one that does not and a number with a fraction",
             |_, written| literals::falls_back_to(written).map(Representative::name),
         )
@@ -984,7 +984,7 @@ fn known_of_the_contexts() -> Vec<Known<Kind>> {
 }
 
 /// The contexts of a sort and of the order of a window, where Polars does not evaluate a key that
-/// is one value.
+/// is a scalar.
 const ORDER_KEYS: [&str; 6] = [
     "aggregate > over.order_by",
     "filter > over.order_by",
@@ -1022,7 +1022,7 @@ fn known_of_the_numeric_literals() -> Vec<Known<Kind>> {
                 .one_of("context", ORDER_KEYS)
                 .is("dtype", "without a dtype")
                 .one_of("call", ["signed=true", "signed=false"]),
-            "a key that is one value, as a literal is, is taken whole by Polars as the key of a \
+            "a key that is a scalar, as a literal is, is taken whole by Polars as the key of a \
              sort and as the key that orders a window, and is not evaluated, so that `signed` of a \
              literal without an explicit dtype, which Polars refuses at execution, is accepted \
              there, where the walk refuses it as it refuses it in every context: stricter by \
@@ -1034,7 +1034,7 @@ fn known_of_the_numeric_literals() -> Vec<Known<Kind>> {
             Pattern::new()
                 .one_of("context", ["aggregate > over.order_by", "join_left"])
                 .is("between", "a cumulative sum"),
-            "Polars accepts a key that is wholly one value, a literal that a cumulative sum \
+            "Polars accepts a key that is wholly a scalar, a literal that a cumulative sum \
              follows, as a join's left key and as the key that orders a window in an aggregation \
              of a group, where the walk refuses the cumulative sum with the tables' words for a \
              call that is not elementwise (#426)",
@@ -1047,7 +1047,7 @@ fn known_of_the_numeric_literals() -> Vec<Known<Kind>> {
             Kind::CannotTellPolarsAllows,
             Pattern::new()
                 .is("dtype", "without a dtype")
-                .is("between", "a fill with a number typed in"),
+                .is("between", "a fill with a numeric literal"),
             "a literal without an explicit dtype that is filled with another literal is the \
              supertype of the two, which Polars gives a dtype and the walk leaves not known, as it \
              leaves the dtype of such a literal beside another operand (#227)",
@@ -1057,7 +1057,7 @@ fn known_of_the_numeric_literals() -> Vec<Known<Kind>> {
             Kind::CannotTellPolarsAllows,
             Pattern::new()
                 .is("dtype", "without a dtype")
-                .is("between", "a sum with a number typed in")
+                .is("between", "a sum with a numeric literal")
                 .one_of("context", ORDER_KEYS),
             "a literal without an explicit dtype that is added to another literal is the supertype \
              of the two, which Polars gives a dtype and the walk leaves not known (#227), so that \
@@ -1169,7 +1169,10 @@ fn known_of_the_numeric_literals() -> Vec<Known<Kind>> {
         .saying("reinterpret requires exactly one of"),
         Known::new(
             Kind::CannotTellPolarsAllows,
-            Pattern::new().one_of("call", calls_python_takes_but_signed_true(&numeric_literal_forms())),
+            Pattern::new().one_of(
+                "call",
+                calls_python_takes_but_signed_true(&numeric_literal_forms()),
+            ),
             AFTER_A_SCALAR,
         )
         .saying_one_of(&[

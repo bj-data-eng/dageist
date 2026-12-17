@@ -118,7 +118,7 @@ pub(super) fn method(
 
 /// The width the tables measure `list.to_array` at, the one they measure arrays at, and the lists
 /// that have it: Polars refuses a list of another width at execution, which the data decide, so the
-/// lists the sample holds, of one value or two, are sliced to the first value and written twice, as
+/// lists the sample holds, of a scalar or two, are sliced to the first value and written twice, as
 /// `to_array` is asked of lists of two values, a null staying a null.
 fn lists_of_the_width(lists: Expr) -> Result<Expr, BuildError> {
     let first = || lists.clone().list().head(polars::prelude::lit(1));
@@ -218,7 +218,7 @@ pub(super) fn null_of(dtype: &DataType) -> Result<Expr, BuildError> {
     )
 }
 
-/// A list literal of strings, `polars.lit` of it, which is one value of the dtype `List(String)`.
+/// A list literal of strings, `polars.lit` of it, which is a scalar of the dtype `List(String)`.
 pub(super) fn string_list(strings: &[&str]) -> Result<Expr, BuildError> {
     function(
         "polars.lit",

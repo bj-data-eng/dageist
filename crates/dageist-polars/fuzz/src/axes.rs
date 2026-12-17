@@ -325,7 +325,7 @@ pub fn method_given(
         && param.entry.family() == dageist_catalog::Family::Strings
         && literal.written().is_at_least(f64::from(1_u32 << 24))
     {
-        return Err("Polars never ends: it pads a text to the length it is given".to_owned());
+        return Err("Polars never ends: it pads a string to the length it is given".to_owned());
     }
     Ok(if literal_first {
         doc::expression_from(

@@ -169,7 +169,7 @@ fn methods(name: &'static str, keep: impl Fn(Which) -> bool) -> Choices<Which> {
 enum Given {
     Operand(Operand),
     /// A literal of the class of the receiver where the editor writes one, else a null given its
-    /// dtype, else the first value of the receiver, which is one value of its own dtype.
+    /// dtype, else the first value of the receiver, which is a scalar of its own dtype.
     OfReceiver,
 }
 
@@ -514,10 +514,7 @@ fn betweens() -> Choices<Between> {
             ),
             ("a running product", Between::CumProd),
             ("a running greatest", Between::CumMax),
-            (
-                "a sum with a literal",
-                Between::AddIntegerWithoutDtype,
-            ),
+            ("a sum with a literal", Between::AddIntegerWithoutDtype),
             (
                 "a fill with a literal",
                 Between::FillNullIntegerWithoutDtype,
@@ -600,7 +597,9 @@ fn literals_grid() -> Verdicts<Outcome> {
             }),
             |point, which| point.which = Some(*which),
         )
-        .axis(numbers, |point, literal| point.literal = Some(literal.clone()))
+        .axis(numbers, |point, literal| {
+            point.literal = Some(literal.clone())
+        })
         .axis(
             Choices::of(
                 "dtype",
@@ -967,7 +966,7 @@ pub(super) fn known_in_the_grids_of_every_method(axis: &'static str) -> Vec<Know
             Pattern::new().contains_one_of(axis, ["Expr.bottom_k_by", "Expr.top_k_by"]),
             "a literal, one value or an aggregate that the values of a group rank is as long as one \
              value, which Polars refuses in a group as of another length than the values it ranks, \
-             and takes in a select: the walk does not follow the length a call of one value gives \
+             and takes in a select: the walk does not follow the length a call of a scalar gives \
              where it meets the values of a group (#252)",
         )
         .saying("should have the same length as the source column length"),
@@ -1003,24 +1002,24 @@ fn known() -> Vec<Known<Kind>> {
                 Kind::WalkRefusesOnly,
                 Pattern::new().is("form", "the first row"),
                 "the first row is one row on every table that has one, which Polars meets with each of \
-                 the rows of the others or takes as one value, and the walk reads it as a count the \
-                 data decide, which is neither one value nor the table's rows, and refuses it \
+                 the rows of the others or takes as a scalar, and the walk reads it as a count the \
+                 data decide, which is neither a scalar nor the table's rows, and refuses it \
                  beside other values: stricter by design (#232)",
             )
             .saying_one_of(&[
                 "rule values-meet-in-count",
                 "neither 1 nor the height of the table, cannot end in",
             ]),
-            // A key that is wholly one value is taken whole by Polars and not evaluated.
+            // A key that is wholly a scalar is taken whole by Polars and not evaluated.
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new()
                     .one_of("context", KEYS)
                     .one_of("form", ["one value", "a literal"]),
-                "a key that is wholly one value, a literal or the one value of a column, is taken \
+                "a key that is wholly a scalar, a literal or the one value of a column, is taken \
                  whole by Polars whatever calls it holds, as a sort key or an order key of a \
                  window, and is not evaluated: the walk refuses a call of such a key by what it \
-                 refuses when it is run (the limit of a key that is wholly one value)",
+                 refuses when it is run (the limit of a key that is wholly a scalar)",
             ),
         ]
         .map(Known::shared),
@@ -1081,9 +1080,9 @@ fn known() -> Vec<Known<Kind>> {
                     .one_of("method", ["Expr.bottom_k_by", "Expr.top_k_by"])
                     .one_of("context", ["aggregate", "window that joins"])
                     .one_of("form", ["a literal", "one value"]),
-                "a literal or one value that a group's values rank is as long as one value, which \
+                "a literal or one value that a group's values rank is as long as a scalar, which \
                  Polars refuses in a group as of another length than the values it ranks, and takes \
-                 in a select: the walk does not follow the length a call of one value gives where it \
+                 in a select: the walk does not follow the length a call of a scalar gives where it \
                  meets the values of a group (#252)",
             )
             .saying("should have the same length as the source column length"),
@@ -1150,7 +1149,7 @@ fn known() -> Vec<Known<Kind>> {
                     .is("method", "Expr.dot")
                     .one_of("context", KEYS)
                     .is("receiver", "Date"),
-                "a key that is one value, as the dot product is, is taken whole by Polars and not \
+                "a key that is a scalar, as the dot product is, is taken whole by Polars and not \
                  evaluated in what orders the rows, so what it multiplies is not met, where the \
                  walk refuses the product of a date by an integer as it does where it is \
                  evaluated: stricter by design",

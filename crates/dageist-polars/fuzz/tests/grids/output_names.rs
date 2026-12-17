@@ -140,7 +140,7 @@ impl StringArgument {
             Self::StartOfName => "the start of the name",
             Self::EndOfName => "the end of the name",
             Self::WholeName => "the whole name",
-            Self::NotInName => "a text the name does not hold",
+            Self::NotInName => "a string the name does not hold",
             Self::NonAscii => "a letter that is no ASCII",
             Self::Dollar => "a dollar sign and a digit",
             Self::Dot => "a dot and a star",
@@ -314,7 +314,7 @@ impl Naming {
     }
 }
 
-/// The methods of `name`, each with the strings `texts`, and `alias` with them.
+/// The methods of `name`, each with the strings `strings`, and `alias` with them.
 fn namings(strings: &[StringArgument], with_replace: bool) -> Vec<Naming> {
     let mut calls = vec![Naming::Keep, Naming::ToLowercase, Naming::ToUppercase];
     for string_argument in strings {
@@ -571,8 +571,8 @@ impl Receiver {
             Self::PatternOfSeveral,
         ),
         ("a pattern that picks no column", Self::PatternOfNoColumn),
-        ("a number typed in", Self::Literal),
-        ("a text typed in", Self::LiteralString),
+        ("a numeric literal", Self::Literal),
+        ("a string literal", Self::LiteralString),
         ("the count of the rows", Self::Len),
         ("a range", Self::Range),
         ("a struct of two columns", Self::Struct),
@@ -641,7 +641,10 @@ impl Receiver {
             Self::Nested(Nest::CumSumHorizontal),
         ),
         ("a coalesce of two names", Self::Nested(Nest::Coalesce)),
-        ("a text joined of two names", Self::Nested(Nest::ConcatStr)),
+        (
+            "a string joined of two names",
+            Self::Nested(Nest::ConcatStr),
+        ),
         ("a list joined of two names", Self::Nested(Nest::ConcatList)),
         (
             "an array joined of two names",
@@ -1674,7 +1677,7 @@ fn duplicate_verdicts() -> Verdicts<Outcome> {
     ];
     Grid::<Pair>::new("output-names-duplicates")
         .axis(
-            Choices::of("column", [("a column of whole numbers", ())]),
+            Choices::of("column", [("a column of integers", ())]),
             |pair, ()| {
                 let held = World::get().column("Int64").clone();
                 set_column(&mut pair.point, &held);
@@ -1986,7 +1989,7 @@ fn join_pair_verdicts() -> Verdicts<Outcome> {
         )
         .axis(
             receivers().keep_unless(|label, _| {
-                (label == "a text typed in").then(|| {
+                (label == "a string literal").then(|| {
                     "its key is a string where the key it is paired with is an integer, which \
                      Polars refuses as a join of two dtypes whatever the names, and this grid \
                      holds the names of the keys"
@@ -2136,7 +2139,7 @@ fn known_several_columns() -> Vec<Known<Kind>> {
                     "a struct of two names",
                     "a sum across two names",
                     "a text formatted of two names",
-                    "a text joined of two names",
+                    "a string joined of two names",
                     "an angle of two names",
                     "a minimum across two names",
                     "a maximum across two names",
@@ -2263,7 +2266,7 @@ fn known_concat_calls() -> Vec<Known<Kind>> {
              cannot tell whether the expression may end there, where Polars makes the \
              concatenation once, of all the columns the value names (#419)",
         )
-        .saying("the dtype of the function the expression starts with is not known"),
+        .saying("the dtype of the root of the expression is not known"),
     );
     known
 }

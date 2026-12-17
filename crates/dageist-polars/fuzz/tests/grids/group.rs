@@ -132,10 +132,10 @@ fn known_a_float_key(axis: &'static str) -> Known<Kind> {
             classes_given_a_key_that_is(|number| matches!(number, Written::Float(_))),
         ),
         "the key the filler gives for a class of floats is a float literal without an explicit \
-         dtype, which is one value beside the values the window follows, or a float, which Polars \
+         dtype, which is a scalar beside the values the window follows, or a float, which Polars \
          reads neither as a temporal value nor as an index; the walk leaves the dtype of a numeric \
          literal without an explicit dtype not known (#227), so that it neither counts such a key \
-         as one value nor refuses it as a float, as it does for a key that is a column of a known \
+         as a scalar nor refuses it as a float, as it does for a key that is a column of a known \
          class, which the grids of the rolling methods hold (#374)",
     )
     .saying_one_of(&[
@@ -161,7 +161,7 @@ fn known_a_key_without_dtype_beside_an_ewm_by_method(axis: &'static str) -> Know
             }),
         ),
         "the key the filler gives for a class of numbers is a numeric literal without an explicit \
-         dtype, which is one value beside the values the method follows, and Polars refuses a key \
+         dtype, which is a scalar beside the values the method follows, and Polars refuses a key \
          of another length, or a float, which it reads neither as a temporal value nor as an \
          index; the walk leaves a numeric literal without an explicit dtype not known (#227), so \
          that it neither meets its count with the values' nor refuses it as a float, as it does \
@@ -871,7 +871,7 @@ fn what_does_not_aggregate_in_agg_is_what_polars_says_and_gives_a_list_of_its_dt
         Known::new(
             Kind::DtypeDiffers,
             Pattern::new().has_one_of("then", ["Expr.arg_unique"]),
-            "the walk takes the indices of the first of each value as one value where it follows \
+            "the walk takes the indices of the first of each value as a scalar where it follows \
              one, which Polars gives as a list of them for each group (#244)",
         )
         .saying("Polars gives List("),
@@ -1190,7 +1190,7 @@ fn predicates() -> Choices<Predicate> {
         ("literal null then drop_nulls", |_| {
             then(Written::Null.expression(None), [no_args("Expr.drop_nulls")])
         }),
-        ("a condition of one value twice", |held| {
+        ("a condition of a scalar twice", |held| {
             let boolean = || Written::Boolean(true).expression(None);
             let predicate = column_then(&held.name, vec![no_args("Expr.is_null")]);
             condition(predicate, boolean(), Some(boolean()))

@@ -192,7 +192,7 @@ pub(super) fn operand_forms() -> Choices<Form> {
 pub(super) fn integers() -> Choices<Written> {
     literals::edge_integers().one_of_each(
         Scale::of_run(),
-        "the sign of the number and the smallest class of whole numbers that holds it",
+        "the sign of the number and the smallest class of integers that holds it",
         |_, written| match written {
             Written::Integer(number) => {
                 format!("{:?}", literals::sign_and_dtype_of_integer(*number))
@@ -668,7 +668,7 @@ fn operands_grid() -> Verdicts<Outcome> {
         receivers = receivers.with(label, (column.clone(), Form::Column));
     }
     receivers = receivers.with(
-        "an open whole number",
+        "an open integer",
         (
             World::get().column("Int64").clone(),
             Form::IntegerWithoutDtype,
@@ -895,7 +895,7 @@ pub(super) fn known_operands() -> Vec<Known<Kind>> {
         .saying_one_of(&["conversion from `", "casting from ", "cannot cast "]),
         Known::new(
             Kind::CannotTellPolarsAllows,
-            Pattern::new().is("receiver", "an open whole number"),
+            Pattern::new().is("receiver", "an open integer"),
             "an integer literal without an explicit dtype is a receiver whose dtype the walk \
              leaves not known beside an operand of another dtype, where Polars casts it to Int32 \
              and resolves the pair (#227)",
@@ -927,9 +927,9 @@ pub(super) fn known_operands() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().contains_one_of("operand", [" the first row"]),
-            "the first row is one value on every table that has a row, which Polars meets with \
-             each of the rows of the others or accepts as one value, and the walk reads it as a \
-             count the data decide, which is neither one value nor the table's rows: stricter by \
+            "the first row is a scalar on every table that has a row, which Polars meets with \
+             each of the rows of the others or accepts as a scalar, and the walk reads it as a \
+             count the data decide, which is neither a scalar nor the table's rows: stricter by \
              design",
         )
         .saying("rule values-meet-in-count"),
@@ -962,7 +962,7 @@ pub(super) fn known_operands() -> Vec<Known<Kind>> {
             Pattern::new().contains_one_of("receiver", ["List("]),
             "Polars divides two lists of a row by one another elementwise and refuses lists of \
              different lengths at execution: the lengths the data hold decide, and a list literal \
-             as one value is a list of the length of its own",
+             as a scalar is a list of the length of its own",
         )
         .saying("list lengths differed"),
     ]
@@ -992,9 +992,9 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new().is("form", "the first row"),
-                "the first row is one value on every table that has a row, which Polars meets with \
-                 each of the rows of the others or accepts as one value, and the walk reads it as \
-                 a count the data decide, which is neither one value nor the table's rows: \
+                "the first row is a scalar on every table that has a row, which Polars meets with \
+                 each of the rows of the others or accepts as a scalar, and the walk reads it as \
+                 a count the data decide, which is neither a scalar nor the table's rows: \
                  stricter by design",
             )
             .saying_one_of(&[
@@ -1006,17 +1006,17 @@ fn known() -> Vec<Known<Kind>> {
     );
     known.extend(known_arguments());
     known.extend(known_operands());
-    // A key that is wholly one value is taken whole by Polars and not evaluated.
+    // A key that is wholly a scalar is taken whole by Polars and not evaluated.
     known.push(
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
                 .one_of("context", KEYS)
                 .one_of("form", ["one value", "a literal"]),
-            "a key that is wholly one value, a literal or the one value of a column, is taken \
+            "a key that is wholly a scalar, a literal or the one value of a column, is taken \
              whole by Polars whatever methods it holds, as a sort key or an order key of a window, \
              and is not evaluated: the walk refuses a call of such a key by what it refuses at \
-             execution (the limit of a key that is wholly one value)",
+             execution (the limit of a key that is wholly a scalar)",
         )
         .shared(),
     );

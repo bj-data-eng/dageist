@@ -26,8 +26,8 @@ use super::observe::{
 };
 use super::predict::{Prediction, Refused, Source, Verdict, predict};
 use super::probe::{
-    Subexpression, Settled, cases_of_the_subexpression, expression_through_the_refused_call, is_a_predicate_rule,
-    same_reason, settle, settle_apart,
+    Settled, Subexpression, cases_of_the_subexpression, expression_through_the_refused_call,
+    is_a_predicate_rule, same_reason, settle, settle_apart,
 };
 use super::reduce::candidates;
 
@@ -64,11 +64,11 @@ const STRICTER_BY_DESIGN: [(&str, &str); 10] = [
     ),
     (
         "nanosecond-moment-is-held",
-        "a moment made in nanoseconds of a subexpression that the rows decide is not made, though Polars makes it where the rows hold only moments that nanoseconds hold",
+        "a datetime made in nanoseconds of a subexpression that the rows decide is not made, though Polars makes it where the rows hold only datetimes that nanoseconds hold",
     ),
     (
         "nanosecond-moment-has-a-year",
-        "a moment read as text in nanoseconds by a format that holds no year is not made, though Polars makes it where no text of the rows is one the format reads",
+        "a datetime read as text in nanoseconds by a format that holds no year is not made, though Polars makes it where no text of the rows is one the format reads",
     ),
     (
         "element-dtype-is-implemented",
@@ -82,7 +82,8 @@ pub const STRICTER_THAN_THE_STREAMING_ENGINE: &str = "stricter than Polars' stre
 
 /// What the outcome of a case says where the tables refuse a subexpression that Polars
 /// does not evaluate, and a probe of the subexpression shows the tables right.
-pub const STRICTER_WHERE_UNEVALUATED: &str = "stricter where Polars does not evaluate the subexpression";
+pub const STRICTER_WHERE_UNEVALUATED: &str =
+    "stricter where Polars does not evaluate the subexpression";
 
 /// What the outcome of a case says where the tables and Polars both refuse it, and
 /// not for the same reason: Polars never judged what the tables did, so the case is
@@ -311,7 +312,7 @@ fn by_design(case: &Case, refused: &Refused, what: &str) -> Option<Result<CaseOu
 }
 
 /// The rule that is stricter than Polars' streaming engine by design: a default of many values
-/// beside one value, which the streaming engine meets with the one value and the in-memory engine
+/// beside a scalar, which the streaming engine meets with the one value and the in-memory engine
 /// refuses for the lengths the rule names.
 const REPLACEMENT_RULE: &str = "replacement-values-match-in-number";
 
@@ -341,7 +342,7 @@ fn refused_in_memory_for_lengths(case: &Case, tables: Tables) -> Option<String> 
 /// The outcome of a case where the rule that a replacement is given as many values as it takes
 /// refuses what Polars' streaming engine runs, which the in-memory engine, asked as a control of
 /// the subexpression the rule refused on its own, refuses for those lengths. The in-memory and the streaming
-/// engine may both drop the subexpression where it stands, a sort key of one value as it is, so the control
+/// engine may both drop the subexpression where it stands, a sort key of a scalar as it is, so the control
 /// asks of the subexpression alone, not of the step; a subexpression the in-memory engine also runs settles nothing,
 /// nor does a subexpression whose first calls the in-memory engine refuses for the same lengths.
 fn by_in_memory_engine(case: &Case, refused: &Refused, rule: &str) -> Option<Result<CaseOutcome>> {
@@ -374,7 +375,7 @@ fn by_in_memory_engine(case: &Case, refused: &Refused, rule: &str) -> Option<Res
 
 /// Why the in-memory engine refuses the item of the step that holds the refused location for the
 /// lengths of a replacement, on rows of which every column holds a null, where it allows the subexpression
-/// alone. A replacement of one value by columns gives a row for each value of `old` that equals it
+/// alone. A replacement of a scalar by columns gives a row for each value of `old` that equals it
 /// once `old` is cast to its dtype, which the check for duplicates in `old` does not see, so what
 /// follows it is given as many values as the data leave: the sample's rows make them the rows,
 /// where a null in each column makes them fewer. The streaming engine runs what the in-memory
@@ -585,7 +586,8 @@ fn dtype_difference(case: &Case, prediction: &Prediction, observed: &Observed) -
             return Some(difference);
         }
         for (at, (predicted, found)) in expected.methods.iter().zip(&seen.methods).enumerate() {
-            if let Some(difference) = compare(format!("after method {}", at + 1), *predicted, found) {
+            if let Some(difference) = compare(format!("after method {}", at + 1), *predicted, found)
+            {
                 return Some(difference);
             }
         }
@@ -1213,12 +1215,11 @@ mod tests {
         }
     }
 
-    /// The kept case of a replacement of one value that the data leave a number of values of, and
+    /// The kept case of a replacement of a scalar that the data leave a number of values of, and
     /// the same with a replacement after the refused subexpression, which the in-memory engine may refuse
     /// for itself.
     fn a_replacement_the_data_leave_fewer_values_of(more_after: bool) -> Case {
-        let name =
-            "by-in-memory-engine-a-replacement-of-one-value-broadcast-by-the-values-a-cast-leaves.case";
+        let name = "by-in-memory-engine-a-replacement-of-one-value-broadcast-by-the-values-a-cast-leaves.case";
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("tests/allowed_fuzz/regressions")
             .join(name);
@@ -1782,7 +1783,7 @@ mod tests {
 
     #[test]
     fn a_count_that_is_one_value_by_chance_is_stricter_by_design() {
-        // `filter(b.drop_nulls().diff(drop) < 1)`: the count is one value on the sample's rows,
+        // `filter(b.drop_nulls().diff(drop) < 1)`: the count is a scalar on the sample's rows,
         // which a filter's predicate takes, and Polars refuses it for lengths on more rows.
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("tests/allowed_fuzz/regressions/by-design-a-count-of-one-by-chance-as-a-filter-predicate.case");

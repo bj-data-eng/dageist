@@ -2,7 +2,7 @@
 //! indices where a condition holds and give the order of the rows, held to Polars over grids, both
 //! ways.
 //!
-//! The functions are `polars.len`, which gives the number of rows of its context as one value;
+//! The functions are `polars.len`, which gives the number of rows of its context as a scalar;
 //! `polars.concat_list` and `polars.concat_arr`, which gather the values of each row of several
 //! expressions into a list or into an array whose width is the sum of the widths of its arguments;
 //! `polars.format`, which writes a string from a template and the values of its expressions;
@@ -276,7 +276,10 @@ fn gathered(held: Vec<Value>) -> Value {
 }
 
 /// The expression a argument is, as an argument of the call at `expression_context`.
-fn argument_expression(argument: &Argument, expression_context: ExpressionContext) -> Result<Value, String> {
+fn argument_expression(
+    argument: &Argument,
+    expression_context: ExpressionContext,
+) -> Result<Value, String> {
     match argument {
         Argument::Of(operand, methods) => {
             let held = operand_expression(operand, expression_context)?;
@@ -325,9 +328,9 @@ fn argument_expression(argument: &Argument, expression_context: ExpressionContex
 /// The column a argument reads, where it reads one.
 fn argument_column(argument: &Argument) -> Option<&Column> {
     match argument {
-        Argument::Of(Operand::Column(held, _), _) | Argument::Array(held, _) | Argument::Nested(held, _) => {
-            Some(held)
-        }
+        Argument::Of(Operand::Column(held, _), _)
+        | Argument::Array(held, _)
+        | Argument::Nested(held, _) => Some(held),
         Argument::Of(Operand::Literal(..), _) | Argument::Len => None,
     }
 }
@@ -835,8 +838,12 @@ fn nested_grid() -> Verdicts<Outcome> {
             ),
             |point, which| point.call(*which),
         )
-        .axis(nested("first"), |point, argument| point.give(0, argument.clone()))
-        .axis(nested("second"), |point, argument| point.give(1, argument.clone()))
+        .axis(nested("first"), |point, argument| {
+            point.give(0, argument.clone())
+        })
+        .axis(nested("second"), |point, argument| {
+            point.give(1, argument.clone())
+        })
         .judge(|point| judged(point, &question))
 }
 
@@ -851,7 +858,7 @@ fn widths(name: &'static str) -> Choices<Argument> {
             Argument::column(world.column("Array(Int64, 2)")),
         )
         .with(
-            "an array of 1 whole number",
+            "an array of 1 integer",
             Argument::Array(world.column("Int64").clone(), 1),
         )
         .with(
@@ -867,7 +874,7 @@ fn widths(name: &'static str) -> Choices<Argument> {
             Argument::Array(world.column("Float64").clone(), 3),
         )
         .with(
-            "an array of 3 texts",
+            "an array of 3 strings",
             Argument::Array(world.column("String").clone(), 3),
         )
         .with(
@@ -901,8 +908,12 @@ fn widths_grid() -> Verdicts<Outcome> {
             ),
             |point, which| point.call(*which),
         )
-        .axis(widths("first"), |point, argument| point.give(0, argument.clone()))
-        .axis(widths("second"), |point, argument| point.give(1, argument.clone()))
+        .axis(widths("first"), |point, argument| {
+            point.give(0, argument.clone())
+        })
+        .axis(widths("second"), |point, argument| {
+            point.give(1, argument.clone())
+        })
         .judge(|point| judged(point, &question))
 }
 
@@ -938,13 +949,13 @@ fn many_expressions() -> Choices<Vec<&'static str>> {
             ("integers and floats", vec!["Int64", "Float64"]),
             ("integers and text", vec!["Int64", "String"]),
             ("flags", vec!["Boolean"]),
-            ("moments", vec!["Datetime(us)"]),
+            ("datetimes", vec!["Datetime(us)"]),
             (
-                "moments of every unit",
+                "datetimes of every unit",
                 vec!["Datetime(ms)", "Datetime(us)", "Datetime(ns)"],
             ),
             (
-                "moments of every unit in a zone",
+                "datetimes of every unit in a zone",
                 vec![
                     "Datetime(ms, UTC)",
                     "Datetime(us, UTC)",
@@ -1139,7 +1150,7 @@ fn templates() -> Choices<String> {
     let mut axis = Choices::new("template");
     for (label, written) in literals::of_run(literals::edge_strings(), 6).iter() {
         let literals::Written::String(string) = written else {
-            panic!("an edge of the texts is a text");
+            panic!("an edge of the strings is a string");
         };
         axis = axis.with(format!("the text {label}"), string.clone());
     }
@@ -1223,7 +1234,10 @@ fn template_classes_grid() -> Verdicts<Outcome> {
 fn counted(name: &'static str) -> Choices<Argument> {
     let mut axis = Choices::new(name);
     for (label, (operand, methods)) in counts(name).iter() {
-        axis = axis.with(label.to_owned(), Argument::Of(operand.clone(), methods.clone()));
+        axis = axis.with(
+            label.to_owned(),
+            Argument::Of(operand.clone(), methods.clone()),
+        );
     }
     axis.with("the count of the rows", Argument::Len)
 }
@@ -1254,8 +1268,12 @@ fn counts_grid() -> Verdicts<Outcome> {
             },
         )
         .axis(several("function"), |point, which| point.call(*which))
-        .axis(counted("first"), |point, argument| point.give(0, argument.clone()))
-        .axis(counted("second"), |point, argument| point.give(1, argument.clone()))
+        .axis(counted("first"), |point, argument| {
+            point.give(0, argument.clone())
+        })
+        .axis(counted("second"), |point, argument| {
+            point.give(1, argument.clone())
+        })
         .axis(steps(), |point, (beside, with_columns)| {
             point.beside = *beside;
             point.with_columns = *with_columns;
@@ -1316,7 +1334,7 @@ fn condition_counts_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The grid of the count of the rows, which is one value, in a select and in `with_columns`, alone
+/// The grid of the count of the rows, which is a scalar, in a select and in `with_columns`, alone
 /// and beside a column of the table.
 fn len_grid() -> Verdicts<Outcome> {
     let question = question();
@@ -1569,7 +1587,7 @@ const COUNTED_AS_SCALAR: [&str; 4] = [
 ];
 
 /// The four contexts of the first row, for the functions given, each excused for `reason`: the
-/// first row is one value on a table that has a row, which a count the data decide cannot be told
+/// first row is a scalar on a table that has a row, which a count the data decide cannot be told
 /// from.
 fn first_rows(functions: &[&str], reason: &'static str) -> Vec<Known<Kind>> {
     vec![
@@ -1611,19 +1629,19 @@ fn first_rows(functions: &[&str], reason: &'static str) -> Vec<Known<Kind>> {
 /// The lines of the counts of the expressions, of the contexts and of what the walk is told apart
 /// from the tables: where Polars lets a count by, and where it does not say.
 fn counts_and_contexts() -> Vec<Known<Kind>> {
-    let first_row = "the first row is one value on every table that has a row, which Polars meets \
-                     with each of the rows of the others or takes as one value, and the walk reads \
-                     it as a count the data decide, which is neither one value nor the table's \
+    let first_row = "the first row is a scalar on every table that has a row, which Polars meets \
+                     with each of the rows of the others or takes as a scalar, and the walk reads \
+                     it as a count the data decide, which is neither a scalar nor the table's \
                      rows: stricter by design";
-    let ranked_first_row = "the first row is one value on every table that has a row, which the \
+    let ranked_first_row = "the first row is a scalar on every table that has a row, which the \
                             in-memory engine refuses as the key of a ranking of the rows, as the \
                             key of a sort of a different length, and the streaming engine \
                             broadcasts and runs: the walk follows the in-memory engine and refuses \
-                            it as a count the data decide, which is neither one value nor the \
+                            it as a count the data decide, which is neither a scalar nor the \
                             table's rows: stricter than the streaming engine by design";
-    let positions = "the indices of the true values of one value are one index or none, as the \
+    let positions = "the indices of the true values of a scalar are one index or none, as the \
                      value decides, which the walk does not read: it takes the count as one the \
-                     data decide, which is neither one value nor the table's rows, where Polars \
+                     data decide, which is neither a scalar nor the table's rows, where Polars \
                      allows the value that is true: stricter by design";
     let without_dtype = "a numeric literal without an explicit dtype is an expression whose dtype the walk \
                 leaves not known beside another, where Polars settles it beside the other \
@@ -1665,7 +1683,7 @@ fn counts_and_contexts() -> Vec<Known<Kind>> {
                 .is("context", "group_key")
                 .one_of("form", ["a literal", "a typed null"]),
             "Polars' streaming engine panics when it builds the query plan of a grouping by the \
-             indices of the true values of one value, where its in-memory engine answers (#292)",
+             indices of the true values of a scalar, where its in-memory engine answers (#292)",
         )
         .saying("lower_group_by.rs"),
         Known::new(
@@ -1881,7 +1899,7 @@ fn stored(name: &'static str) -> Choices<Argument> {
         axis = axis.with(label, Argument::column(column));
     }
     left_out_of_the_nestings(axis).leave_out(
-        "a stored list or array of a date, a whole number or a float",
+        "a stored list or array of a date, an integer or a float",
         "it carries no unit, zone or precision; the nested axis holds each, made of a column",
     )
 }
@@ -1904,8 +1922,12 @@ fn stored_grid() -> Verdicts<Outcome> {
             ),
             |point, which| point.call(*which),
         )
-        .axis(stored("first"), |point, argument| point.give(0, argument.clone()))
-        .axis(stored("second"), |point, argument| point.give(1, argument.clone()))
+        .axis(stored("first"), |point, argument| {
+            point.give(0, argument.clone())
+        })
+        .axis(stored("second"), |point, argument| {
+            point.give(1, argument.clone())
+        })
         .judge(|point| judged(point, &question))
 }
 

@@ -49,7 +49,7 @@
 //!    step before it can make any column and any length.
 //!
 //! The text is read as one JSON value, indented or not, and only where it is not one value, line by
-//! line (a text of several JSON values, one to a line); a text that parses whole holds every
+//! line (a string of several JSON values, one to a line); a string that parses whole holds every
 //! fragment a line of it would. Where a line cannot be read, the text is held back if it contains
 //! `sample` or a backslash followed by `u`, since the document reader decodes `\u` escapes and takes
 //! deeper nesting than `serde_json` does, so the text may name a sample in a way the guard cannot
@@ -83,14 +83,14 @@ const READ_DTYPES: [&str; 16] = [
 /// The entries that end an expression with one of its values, which a size reads through.
 const ENDS: [&str; 4] = ["Expr.first", "Expr.last", "Expr.min", "Expr.max"];
 
-/// Whether `text` may name a call of a sample, which a text that cannot be read is held back for:
+/// Whether `text` may name a call of a sample, which a string that cannot be read is held back for:
 /// it contains `sample`, or a backslash followed by `u`, with which the document reader decodes
 /// the name of an entry that this scan cannot.
 fn may_name_a_sample(text: &str) -> bool {
     text.contains("sample") || text.contains("\\u")
 }
 
-/// The fragments of JSON that `text` holds: the whole of it as one value, or, where it is not one
+/// The fragments of JSON that `text` holds: the whole of it as a scalar, or, where it is not one
 /// value, each of its lines that is not blank and can be read. Whether a line could not be read is
 /// the second of the pair.
 fn fragments(text: &str) -> (Vec<Value>, bool) {
@@ -140,7 +140,7 @@ fn samples_that_replace(text: &str) -> Option<Vec<Value>> {
     Some(found)
 }
 
-/// Whether the document `text` has exactly one step. A text whose steps cannot be read has not.
+/// Whether the document `text` has exactly one step. A string whose steps cannot be read has not.
 fn is_one_step(text: &str) -> bool {
     fragments(text)
         .0
@@ -860,7 +860,7 @@ mod tests {
 
     #[test]
     fn an_indented_document_is_read_whole_and_held_by_the_size_of_its_sample() {
-        // A text of several lines that parses as one value holds what a compact one does: the
+        // A string of several lines that parses as a scalar holds what a compact one does: the
         // size decides, and not that the lines do not parse alone.
         assert!(indented(17).lines().count() > 10);
         assert!(held(&indented(17), &three()));

@@ -447,7 +447,7 @@ fn combinations() -> Vec<Combination> {
             null_in: Some("select"),
             panics: [false, true, false],
         },
-        // A null that a condition of one value gives, and one that a call keeps, panic as the null
+        // A null that a condition of a scalar gives, and one that a call keeps, panic as the null
         // does; a condition on a column gives a null for each row, which Polars takes as it takes a
         // list.
         null_in(
@@ -480,7 +480,7 @@ fn scalar(dtype: &dageist_engine_contract::Dtype) -> polars::prelude::AnyValue<'
     use polars::prelude::{AnyValue, Series};
     let of = |value: AnyValue<'static>, inner: &Dtype| {
         Series::from_any_values_and_dtype("".into(), &[value], &polars_dtype(inner), true)
-            .expect("a series of one value")
+            .expect("a series of a scalar")
     };
     match dtype {
         Dtype::Int64 => AnyValue::Int64(1),
@@ -500,10 +500,7 @@ fn scalar(dtype: &dageist_engine_contract::Dtype) -> polars::prelude::AnyValue<'
             *width,
         ),
         Dtype::Struct(fields) => AnyValue::StructOwned(Box::new((
-            fields
-                .iter()
-                .map(|field| scalar(field.dtype()))
-                .collect(),
+            fields.iter().map(|field| scalar(field.dtype())).collect(),
             fields
                 .iter()
                 .map(|field| {

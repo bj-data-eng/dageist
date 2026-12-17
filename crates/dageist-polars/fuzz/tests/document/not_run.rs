@@ -28,7 +28,7 @@ fn side(names: [&str; 6], a: Series) -> DataFrame {
             a.with_name(a_name.into()).into(),
             Series::new(b.into(), [Some(1_i32), None, Some(3)])
                 .cast(&DataType::Date)
-                .expect("whole numbers cast to dates")
+                .expect("integers cast to dates")
                 .into(),
             Series::new(f.into(), [Some(true), Some(false), Some(true)]).into(),
             Series::new(k.into(), [1_i64, 1, 2]).into(),
@@ -170,7 +170,7 @@ fn assert_refused_and_not_collected(step: Value, working: &DataFrame) -> WalkRef
 }
 
 /// The sort key `when(b).then(g).min()`: the predicate is a date, which the rule of a condition's
-/// predicate refuses, and Polars drops a sort key of one value without looking at it.
+/// predicate refuses, and Polars drops a sort key of a scalar without looking at it.
 fn a_date_as_the_predicate_of_a_sort_key() -> Value {
     let key = expression_from(
         call(
@@ -215,13 +215,13 @@ fn a_boolean_compared_with_a_date_in_a_sort_key() -> Value {
 fn dates() -> Series {
     Series::new("a".into(), [Some(1_i32), None, Some(3)])
         .cast(&DataType::Date)
-        .expect("whole numbers cast to dates")
+        .expect("integers cast to dates")
 }
 
 #[test]
 fn a_step_refused_by_a_rule_that_polars_resolves_is_refused_and_not_collected() {
     let working = working(integers());
-    // Polars resolves its schema: the sort key is one value, which it drops.
+    // Polars resolves its schema: the sort key is a scalar, which it drops.
     let asked = working
         .clone()
         .lazy()

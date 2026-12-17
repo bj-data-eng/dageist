@@ -78,7 +78,7 @@ fn methods() -> Vec<(&'static str, &'static str, Value)> {
 // The table
 
 /// The column of lists or arrays of the class `class`: a list of two values, a null, and a list
-/// of one value, where the values of an array are two in every row. Polars builds them from
+/// of a scalar, where the values of an array are two in every row. Polars builds them from
 /// integers, which every dtype but `Null` takes by a cast.
 fn nested(class: Representative, name: &str) -> Series {
     let inner = class.element().expect("a list or an array");
@@ -99,7 +99,7 @@ fn nested(class: Representative, name: &str) -> Series {
         .into_series()
         .with_name(name.into())
         .cast(&polars_example_dtype(class))
-        .unwrap_or_else(|error| panic!("whole numbers cast to {class}: {error}"))
+        .unwrap_or_else(|error| panic!("integers cast to {class}: {error}"))
 }
 
 /// The name of the column that holds lists or arrays of `class`.
@@ -188,7 +188,7 @@ fn frame() -> DataFrame {
     columns.push(
         ints("d", [Some(1), Some(2), Some(3)])
             .cast(&DataType::Date)
-            .expect("whole numbers cast to dates")
+            .expect("integers cast to dates")
             .into(),
     );
     // One group of all three rows, so that the first two values of it, which a window refuses where
@@ -432,7 +432,7 @@ fn no_method_followed_by_any_call_is_run_into_a_panic_of_polars() {
             for (follower, method) in &followers {
                 for context in [Context::Select, Context::Sort, Context::PivotAggregate] {
                     // The contexts are asked of the calls that slice or aggregate: a sort key and a
-                    // pivot's aggregate are one value or the rows.
+                    // pivot's aggregate are a scalar or the rows.
                     if context != Context::Select
                         && ![
                             "first", "last", "head", "tail", "n_unique", "sum", "min", "unique",
@@ -691,7 +691,7 @@ fn depth_two_columns() -> Vec<Column> {
         } else {
             Series::new("x".into(), [1_i64])
                 .cast(&polars_example_dtype(element.class()))
-                .expect("a whole number casts to the element")
+                .expect("an integer casts to the element")
         };
         let one_struct = StructChunked::from_series("".into(), 1, [value].iter())
             .expect("a struct")
@@ -815,7 +815,7 @@ fn no_receiver_of_two_levels_is_run_into_a_panic_of_polars() {
                     for (context, after) in [
                         (Context::Select, None),
                         (Context::Select, Some(call("Expr.first", json!({})))),
-                        // A pivot's aggregate is one value of the values of a group.
+                        // A pivot's aggregate is a scalar of the values of a group.
                         (Context::PivotAggregate, Some(call("Expr.first", json!({})))),
                     ] {
                         // The first of the runs of any column panics where Polars streams, as the
@@ -1447,7 +1447,7 @@ fn a_set_of_a_list_of_integers_and_a_list_of_one_field_structs_is_refused_where_
     assert_eq!(
         run_set(&integers, &integers),
         None,
-        "two lists of whole numbers are run"
+        "two lists of integers are run"
     );
 }
 

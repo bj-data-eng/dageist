@@ -737,7 +737,7 @@ fn known() -> Vec<Known<Kind>> {
                 Pattern::new().contains_one_of(axis, ["the first row"]),
                 "the first row is one row on every table that has one, which Polars meets with each \
                  of the rows of a key beside it, and the walk reads it as a count the data decide, \
-                 which is neither one value nor the table's rows, and refuses it beside other \
+                 which is neither a scalar nor the table's rows, and refuses it beside other \
                  values: stricter by design (#232)",
             )
             .saying_one_of(&["rule values-meet-in-count", "cannot end in"])

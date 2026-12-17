@@ -1054,9 +1054,9 @@ fn known() -> Vec<Known<Kind>> {
                     .is("context", "window that joins")
                     .is("form", "a literal")
                     .is("scenario", SCALAR_FOR_A_DEFAULT),
-                "a literal given a default of one value of the group, where a window that joins \
+                "a literal given a default of a scalar of the group, where a window that joins \
                  evaluates it, is not as long as the rows of the group, which Polars refuses for \
-                 the length of the default, and the walk reads the default as one value that a \
+                 the length of the default, and the walk reads the default as a scalar that a \
                  literal meets (#365)",
             )
             .saying("`default` input for `replace_strict` must have the same length"),
@@ -1067,7 +1067,7 @@ fn known() -> Vec<Known<Kind>> {
                     .is("form", "a literal")
                     .is("scenario", SCALAR_FOR_A_DEFAULT)
                     .is("then", "an aggregate"),
-                "a literal given a default of one value of the group, which an aggregation \
+                "a literal given a default of a scalar of the group, which an aggregation \
                  follows, is not as long as the rows of the group, which Polars refuses for the \
                  length of the default, where the rule literal-beside-values-in-a-group refuses \
                  the same replacement with no method after it and the walk does not read the \
@@ -1115,7 +1115,7 @@ fn known() -> Vec<Known<Kind>> {
     known
 }
 
-/// The contexts that read a key, which Polars does not evaluate where the key is one value.
+/// The contexts that read a key, which Polars does not evaluate where the key is a scalar.
 const KEYS: [&str; 7] = [
     "sort",
     "sort > over.order_by",
@@ -1126,7 +1126,7 @@ const KEYS: [&str; 7] = [
     "window",
 ];
 
-/// The scenario whose default is one value of the group beside a literal.
+/// The scenario whose default is a scalar of the group beside a literal.
 const SCALAR_FOR_A_DEFAULT: &str = "a literal for a literal, one value for a default";
 
 /// The contexts where a group is evaluated, besides a window that joins: a window, `agg` with what
@@ -1165,17 +1165,17 @@ fn known_stricter() -> Vec<Known<Kind>> {
             "a key that an aggregation makes one value is taken whole by Polars, in a sort, an \
              order key of a window and a join's key, and is not evaluated, whatever the \
              replacement before it is given: the walk refuses a replacement of such a key by what \
-             it refuses at execution (the limit of a key that is wholly one value)",
+             it refuses at execution (the limit of a key that is wholly a scalar)",
         ),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
                 .one_of("context", KEYS)
                 .one_of("form", ["one value", "a literal"]),
-            "a key that is wholly one value, a literal or the one value of a column, is taken \
+            "a key that is wholly a scalar, a literal or the one value of a column, is taken \
              whole by Polars whatever methods it holds, as a sort key, an order key of a window or \
              of an aggregation, and is not evaluated: the walk refuses a replacement of such a key \
-             by what it refuses at execution (the limit of a key that is wholly one value)",
+             by what it refuses at execution (the limit of a key that is wholly a scalar)",
         ),
         Known::new(
             Kind::WalkRefusesOnly,
@@ -1189,22 +1189,22 @@ fn known_stricter() -> Vec<Known<Kind>> {
                         .map(str::to_owned)
                         .collect::<Vec<_>>(),
                 ),
-            "a replacement of one value, given the values to replace of a column of another dtype, \
+            "a replacement of a scalar, given the values to replace of a column of another dtype, \
              is given a row by Polars for each of them that equals the value once it is cast to \
              the dtype of what it replaces, as the check for duplicates in `old` is made before \
              the cast, so what follows it meets as many values as the data leave: the streaming \
              engine executes the default of the rows beside them where the in-memory engine \
              refuses it for the lengths once the data leave another number than the rows, and the \
-             walk reads the replacement as one value and refuses what it is not met by: stricter \
+             walk reads the replacement as a scalar and refuses what it is not met by: stricter \
              by design (#132)",
         )
         .saying("rule replacement-values-match-in-number"),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().is("form", "the first row"),
-            "the first row is one value on every table that has a row, which Polars meets with \
-             each of the rows of the others or accepts as one value, and the walk reads it as a \
-             count the data decide, which is neither one value nor the table's rows: stricter by \
+            "the first row is a scalar on every table that has a row, which Polars meets with \
+             each of the rows of the others or accepts as a scalar, and the walk reads it as a \
+             count the data decide, which is neither a scalar nor the table's rows: stricter by \
              design",
         )
         .saying_one_of(&[
@@ -1283,7 +1283,7 @@ fn known_stricter() -> Vec<Known<Kind>> {
     known.into_iter().map(shared).collect()
 }
 
-/// A default of the table's rows beside a receiver of one value, which Polars' streaming engine
+/// A default of the table's rows beside a receiver of a scalar, which Polars' streaming engine
 /// executes and its in-memory engine refuses, where the axes give a default of the receiver's
 /// column: the shapes, the scenarios, the first replacement of the chained grids and the column of
 /// another class given as the default or beside it.
@@ -1309,7 +1309,7 @@ fn known_default_beside_a_scalar() -> Vec<Known<Kind>> {
     .collect()
 }
 
-/// A count of values the data decide beside one value, which the walk does not read as the one
+/// A count of values the data decide beside a scalar, which the walk does not read as the one
 /// value or the rows that Polars accepts it as: a count given as the default in the shapes, and the
 /// scenarios that give one.
 fn known_counts() -> Vec<Known<Kind>> {
@@ -1322,8 +1322,8 @@ fn known_counts() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             pattern,
-            "a count of values that the data or the arguments decide is neither one value nor the \
-             table's rows to the tables, which refuse it beside one value or beside the rows, \
+            "a count of values that the data or the arguments decide is neither a scalar nor the \
+             table's rows to the tables, which refuse it beside a scalar or beside the rows, \
              where Polars accepts it where the data give it one value or the rows: stricter by \
              design",
         )

@@ -27,7 +27,7 @@ fn frame() -> DataFrame {
     let cast = |name: &str, dtype: DataType| {
         ints(name)
             .cast(&dtype)
-            .unwrap_or_else(|error| panic!("whole numbers cast to {dtype}: {error}"))
+            .unwrap_or_else(|error| panic!("integers cast to {dtype}: {error}"))
     };
     // A list of one integer in each row, and an array of two.
     let lists = Series::new(
@@ -587,8 +587,7 @@ fn literal_counts() -> Vec<LiteralCount> {
         arguments
     };
     let at = |first: &str, last: &str| vec![("start", datetime(first)), ("end", datetime(last))];
-    let clock =
-        |first: &str, last: &str| vec![("start", time(first)), ("end", time(last))];
+    let clock = |first: &str, last: &str| vec![("start", time(first)), ("end", time(last))];
     let mut all = vec![
         // int_range
         ran(
@@ -825,14 +824,14 @@ fn literal_counts() -> Vec<LiteralCount> {
             )),
         ),
         ran(
-            "date_range of moments",
+            "date_range of datetimes",
             date_range(vec![
                 ("start", datetime("2024-01-01 05:00:00")),
                 ("end", datetime("2024-01-05 03:00:00")),
             ]),
         ),
         ran(
-            "date_range of a date and a moment",
+            "date_range of a date and a datetime",
             date_range(vec![
                 ("start", date("2024-01-01")),
                 ("end", datetime("2024-01-05 03:00:00")),
@@ -955,7 +954,7 @@ fn literal_counts() -> Vec<LiteralCount> {
             )),
         ),
         ran(
-            "datetime_range from a moment to itself",
+            "datetime_range from a datetime to itself",
             datetime_range(with(
                 at("2024-01-01 00:00:00", "2024-01-01 00:00:00"),
                 vec![("interval", interval("1h"))],
@@ -1123,7 +1122,7 @@ fn literal_counts() -> Vec<LiteralCount> {
             ]),
         ),
         ran(
-            "linear_space of moments",
+            "linear_space of datetimes",
             linear_space(vec![
                 ("start", datetime("2024-01-01 00:00:00")),
                 ("end", datetime("2024-01-10 00:00:00")),
@@ -1254,7 +1253,7 @@ fn never_a_range() -> Vec<(&'static str, Value)> {
             ]),
         ),
         (
-            "a dtype that is no whole number",
+            "a dtype that is no integer",
             int_range(vec![
                 ("start", integer_literal(0)),
                 ("end", integer_literal(3)),
@@ -1335,7 +1334,7 @@ fn never_a_range() -> Vec<(&'static str, Value)> {
             ]),
         ),
         (
-            "moments in a zone that does not exist",
+            "datetimes in a zone that does not exist",
             datetime_range(with(
                 vec![
                     ("start", datetime("2024-01-01 00:00:00")),
@@ -1420,10 +1419,7 @@ fn never_a_range() -> Vec<(&'static str, Value)> {
         (
             "a time interval below nothing that goes forward",
             time_range(with(
-                vec![
-                    ("start", time("00:00:00")),
-                    ("end", time("05:00:00")),
-                ],
+                vec![("start", time("00:00:00")), ("end", time("05:00:00"))],
                 vec![("interval", interval("-1h"))],
             )),
         ),
@@ -1459,7 +1455,7 @@ fn never_a_range() -> Vec<(&'static str, Value)> {
             ]),
         ),
         (
-            "a date and a moment",
+            "a date and a datetime",
             linear_space(vec![
                 ("start", date("2024-01-01")),
                 ("end", datetime("2024-01-10 00:00:00")),
@@ -1541,10 +1537,7 @@ fn ranges() -> Vec<Range> {
         Range {
             id: "polars.time_range",
             parameters: vec![("start", "tm"), ("end", "tm")],
-            literals: vec![
-                ("start", time("01:00:00")),
-                ("end", time("04:00:00")),
-            ],
+            literals: vec![("start", time("01:00:00")), ("end", time("04:00:00"))],
         },
         Range {
             id: "polars.linear_space",
@@ -1571,7 +1564,7 @@ fn head(count: i64) -> Value {
     call("Expr.head", json!({ "n": integer_literal(count) }))
 }
 
-/// The forms an argument takes: one value, the one value that `head` took of one value, a count
+/// The forms an argument takes: one value, the one value that `head` took of a scalar, a count
 /// of two values, and the rows.
 fn forms(column: &str) -> Vec<(&'static str, Value)> {
     vec![
@@ -1580,7 +1573,7 @@ fn forms(column: &str) -> Vec<(&'static str, Value)> {
             on_column(column, vec![call("Expr.first", json!({}))]),
         ),
         (
-            "a value taken of one value",
+            "a value taken of a scalar",
             on_column(column, vec![call("Expr.first", json!({})), head(1)]),
         ),
         ("a count of values", on_column(column, vec![head(2)])),
@@ -1713,7 +1706,7 @@ fn parameter_cases() -> Choices<Value> {
     let mut cases = Choices::new("range and argument");
     for range in ranges() {
         cases = cases.with(
-            format!("{} typed in", range.id),
+            format!("{} literal", range.id),
             receiver_of(range.id, range.literals.clone()),
         );
         for (parameter, column) in &range.parameters {

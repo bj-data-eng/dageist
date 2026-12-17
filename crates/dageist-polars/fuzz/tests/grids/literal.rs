@@ -314,7 +314,8 @@ fn count_grid() -> Verdicts<dageist_polars_fuzz::judge::Outcome> {
 /// a time, asked the rows of every cell.
 fn temporal_grid() -> Verdicts<dageist_polars_fuzz::judge::Outcome> {
     let columns = columns().keep_unless(|_, column| {
-        (dtype_group_of(column) != "temporal").then(|| "no date, datetime, duration or time".to_owned())
+        (dtype_group_of(column) != "temporal")
+            .then(|| "no date, datetime, duration or time".to_owned())
     });
     let words = literals::dtype_words().keep_unless(|label, _| {
         (label != "none").then(|| {
@@ -612,7 +613,9 @@ fn made_case(point: &Made) -> Result<Case, String> {
 
 fn function_parameters_grid() -> Verdicts<dageist_polars_fuzz::judge::Outcome> {
     let grid = Grid::<Made>::new("literal-function-parameters")
-        .axis(function_parameters(), |point, param| point.param = Some(*param))
+        .axis(function_parameters(), |point, param| {
+            point.param = Some(*param)
+        })
         .axis(literals::values_of_run(6), |point, value| {
             point.literal.value = Some(value.clone())
         })
@@ -880,7 +883,9 @@ fn known_supertype_function_parameters() -> Vec<Known<Kind>> {
     vec![
         Known::new(
             Kind::WalkRefusesOnly,
-            Pattern::new().one_of("part", SUPERTYPE_PARAMETERS).is("value", "null"),
+            Pattern::new()
+                .one_of("part", SUPERTYPE_PARAMETERS)
+                .is("value", "null"),
             "Polars gives a typed null a Boolean or a string dtype without casting any value, \
              where the tables measure the unsupported cast of the non-null values of the dtype \
              (#228)",
@@ -1085,13 +1090,13 @@ fn known_overflows() -> Vec<Known<Kind>> {
     ]
 }
 
-/// The column given as a parameter that Polars reads as one value, where the call follows a
+/// The column given as a parameter that Polars reads as a scalar, where the call follows a
 /// literal: Polars refuses it, and the walk allows it.
 fn known_scalar_given_the_column() -> Known<Kind> {
     Known::new(
         Kind::PolarsRefusesOnly,
         Pattern::new().is("order", "the literal first"),
-        "the walk does not refuse the column given as a parameter Polars reads as one value, a \
+        "the walk does not refuse the column given as a parameter Polars reads as a scalar, a \
          count, a fill, a share or an index, where the call follows a literal, though it refuses \
          it after a column (#252)",
     )
@@ -1421,7 +1426,7 @@ fn known_literal_cast_as_a_scalar() -> Known<Kind> {
     Known::new(
         Kind::WalkRefusesOnly,
         Pattern::new(),
-        "a literal is one value, which Polars casts or broadcasts as it does not a column, and the \
+        "a literal is a scalar, which Polars casts or broadcasts as it does not a column, and the \
          tables measure the argument as a column of its dtype: a Boolean met by a bitwise \
          operation with a list or an array, a string read as a bound of an interval of datetimes, \
          the one new value of a strict replacement of lists (#258)",
@@ -1664,7 +1669,7 @@ fn known_null_with_dtype_folded() -> Known<Kind> {
     Known::new(
         Kind::WalkRefusesOnly,
         Pattern::new().is("value", "null"),
-        "a null given a dtype is one value, which Polars folds where it meets a value it cannot \
+        "a null given a dtype is a scalar, which Polars folds where it meets a value it cannot \
          compare, cast, list twice or find a dtype with; the tables measured a column of the \
          dtype there and refuse what Polars takes (#228)",
     )
@@ -2855,7 +2860,9 @@ fn a_frame_slice_with_or_without_a_length_takes_an_offset_as_polars_does() {
         .named("number");
     let grid = Grid::<Counted>::new("literal-frame-slice")
         .axis(parameters, |point, param| point.param = Some(*param))
-        .axis(numbers, |point, number| point.integer = Some(number.clone()))
+        .axis(numbers, |point, number| {
+            point.integer = Some(number.clone())
+        })
         .axis(
             Choices::of("length", [("omitted", false), ("1", true)]),
             |point, length_one| point.length_one = *length_one,

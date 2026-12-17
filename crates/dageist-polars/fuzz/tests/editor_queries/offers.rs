@@ -313,7 +313,7 @@ fn a_pivot_aggregate_must_give_one_value_although_polars_lets_it_give_more() {
             },
         )
     };
-    // A sum is one value for a group, a running sum is a value for each row of it.
+    // A sum is a scalar for a group, a running sum is a value for each row of it.
     let sum = verdict("Expr.sum", &pivot(ResultLength::FrameLength), &[]);
     let sum = sum.allowance().expect("a sum is offered");
     assert_eq!(sum.result_length(), ResultLength::Scalar);
@@ -582,7 +582,7 @@ fn a_condition_predicate_that_is_not_boolean_cannot_end_the_predicate() {
         .expect("offered, to be continued")
         .can_end()
         .refusal()
-        .expect("a whole number is no condition");
+        .expect("an integer is no condition");
     assert_eq!(
         refusal.source(),
         RefusalSource::Rule(Rule::ConditionPredicateIsBoolean)

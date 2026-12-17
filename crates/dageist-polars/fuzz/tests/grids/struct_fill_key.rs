@@ -71,7 +71,7 @@ fn columns() -> Choices<&'static str> {
         [
             ("a struct of one number", "one"),
             ("a struct of two numbers", "numbers"),
-            ("a struct of a number and a text", "mixed"),
+            ("a struct of a number and a string", "mixed"),
             ("a column of Float64", "f"),
             ("a column of String", "s"),
         ],
@@ -90,7 +90,7 @@ fn literal_of(class: Representative) -> Value {
 fn fills() -> Choices<Value> {
     let mut axis = Choices::new("fill");
     for (label, number) in [
-        ("an open whole number", integer_literal(1)),
+        ("an open integer", integer_literal(1)),
         ("an open number with a fraction", float_literal(0.5)),
     ] {
         // A method alone, the expressions of two or more methods reaching other kernels than the
@@ -112,9 +112,9 @@ fn fills() -> Choices<Value> {
         }
     }
     for (label, value) in [
-        ("an Int64 typed in", literal_of(Representative::Int64)),
-        ("a Float64 typed in", literal_of(Representative::Float64)),
-        ("a text", Written::String("a".to_owned()).expression(None)),
+        ("an Int64 literal", literal_of(Representative::Int64)),
+        ("a Float64 literal", literal_of(Representative::Float64)),
+        ("a string", Written::String("a".to_owned()).expression(None)),
         ("a flag", Written::Boolean(true).expression(None)),
         ("a null", Written::Null.expression(None)),
     ] {
@@ -153,7 +153,7 @@ fn known() -> Vec<Known<Kind>> {
     let structs = [
         "a struct of one number",
         "a struct of two numbers",
-        "a struct of a number and a text",
+        "a struct of a number and a string",
     ];
     vec![
         Known::new(
@@ -172,8 +172,8 @@ fn known() -> Vec<Known<Kind>> {
             Pattern::new().one_of(
                 "fill",
                 [
-                    "an open whole number, Expr.drop_nans",
-                    "an open whole number, Expr.drop_nulls",
+                    "an open integer, Expr.drop_nans",
+                    "an open integer, Expr.drop_nulls",
                     "an open number with a fraction, Expr.drop_nans",
                     "an open number with a fraction, Expr.drop_nulls",
                 ],
@@ -188,8 +188,8 @@ fn known() -> Vec<Known<Kind>> {
             Pattern::new().one_of(
                 "fill",
                 [
-                    "an open whole number, Expr.log",
-                    "an open whole number, fill_null with an open number",
+                    "an open integer, Expr.log",
+                    "an open integer, fill_null with an open number",
                     "an open number with a fraction, fill_null with an open number",
                 ],
             ),

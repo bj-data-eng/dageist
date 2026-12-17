@@ -438,7 +438,7 @@ fn an_empty_zone_converts_to_utc_and_replaces_by_no_zone_as_polars_reads_it() {
     let report = report_of(&written);
     assert!(
         report.steps()[0].walk().refusal().is_some(),
-        "a moment with no zone has no offsets"
+        "a datetime with no zone has no offsets"
     );
 }
 

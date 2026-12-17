@@ -104,7 +104,7 @@ fn widths() -> Choices<Width> {
             ("two past the most", Width::Integer(MOST + 2)),
             ("a hundred thousand", Width::Integer(100_000)),
             ("2^32", Width::Integer(1 << 32)),
-            ("the most a whole number holds", Width::Integer(i64::MAX)),
+            ("the most an integer holds", Width::Integer(i64::MAX)),
             ("null", Width::Null),
         ],
     )
@@ -114,9 +114,9 @@ fn sources() -> Choices<Source> {
     Choices::of(
         "source",
         [
-            ("typed in", Source::Literal),
+            ("a literal", Source::Literal),
             ("the rows", Source::Rows),
-            ("a sum typed in", Source::Sum),
+            ("a sum literal", Source::Sum),
         ],
     )
 }
@@ -125,8 +125,8 @@ fn strings() -> Choices<PaddedString> {
     Choices::of(
         "text",
         [
-            ("short texts", PaddedString::Short),
-            ("texts of 5,000 characters", PaddedString::Long),
+            ("short strings", PaddedString::Short),
+            ("strings of 5,000 characters", PaddedString::Long),
         ],
     )
 }
@@ -243,7 +243,7 @@ fn known() -> Vec<Known<Kind>> {
         vec![
         Known::new(
             Kind::FromTheCount,
-            Pattern::new().one_of("width", ["2^32", "the most a whole number holds"]),
+            Pattern::new().one_of("width", ["2^32", "the most an integer holds"]),
             "a width this far past what Polars writes is not asked of it over rows: the cell is \
              judged from its count, and the engine refuses it in a typed way, by the rule where \
              the width is a literal and by the limit where the rows decide it",
@@ -265,7 +265,7 @@ fn known() -> Vec<Known<Kind>> {
             Kind::Stricter,
             Pattern::new()
                 .is("width", "two past the most")
-                .is("text", "texts of 5,000 characters"),
+                .is("text", "strings of 5,000 characters"),
             "a string of 5,000 characters padded to 65,537 has a padding of 60,537, which Polars \
              writes, and the engine refuses by the width, which is stricter by design, for the \
              walk cannot tell the strings the rows hold: the cell holds the width Polars could pad",
@@ -273,7 +273,7 @@ fn known() -> Vec<Known<Kind>> {
         Known::new(
             Kind::Stricter,
             Pattern::new()
-                .is("source", "typed in")
+                .is("source", "a literal")
                 .is("table", "no rows")
                 .one_of(
                     "width",
@@ -282,7 +282,7 @@ fn known() -> Vec<Known<Kind>> {
                         "two past the most",
                         "a hundred thousand",
                         "2^32",
-                        "the most a whole number holds",
+                        "the most an integer holds",
                     ],
                 ),
             "a table of zero rows pads no string, so that Polars accepts any width over it, and a \
@@ -293,7 +293,7 @@ fn known() -> Vec<Known<Kind>> {
         Known::new(
             Kind::Stricter,
             Pattern::new()
-                .one_of("source", ["typed in", "a sum typed in"])
+                .one_of("source", ["a literal", "a sum literal"])
                 .is("table", "no rows")
                 .one_of(
                     "width",
@@ -302,10 +302,10 @@ fn known() -> Vec<Known<Kind>> {
                         "two past the most",
                         "a hundred thousand",
                         "2^32",
-                        "the most a whole number holds",
+                        "the most an integer holds",
                     ],
                 ),
-            "a width that is no integer written out, or is made of numeric literals, is one value \
+            "a width that is no integer written out, or is made of numeric literals, is a scalar \
              whatever the rows are, which the check reads where the execution builds the call and \
              refuses by the limit, while a table of zero rows pads no string, so that Polars \
              accepts any width over it: stricter by design",
@@ -315,7 +315,7 @@ fn known() -> Vec<Known<Kind>> {
             Kind::Stricter,
             Pattern::new()
                 .is("width", "below nothing")
-                .is("source", "a sum typed in")
+                .is("source", "a sum literal")
                 .is("table", "no rows"),
             "the check makes a width of numeric literals an expression that Polars no longer folds \
              into a literal, so that it casts a negative width to an unsigned integer over a table \
@@ -366,7 +366,7 @@ fn known_joins_of_no_rows_in_the_worker() -> [Known<Kind>; 2] {
         .shared()
     };
     [
-        line(Pattern::new().is("source", "a sum typed in").one_of(
+        line(Pattern::new().is("source", "a sum literal").one_of(
             "width",
             [
                 "below nothing",
@@ -374,13 +374,13 @@ fn known_joins_of_no_rows_in_the_worker() -> [Known<Kind>; 2] {
                 "two past the most",
                 "a hundred thousand",
                 "2^32",
-                "the most a whole number holds",
+                "the most an integer holds",
                 "a half past one past the most",
             ],
         )),
         line(
             Pattern::new()
-                .is("source", "typed in")
+                .is("source", "a literal")
                 .is("width", "a half past one past the most"),
         ),
     ]

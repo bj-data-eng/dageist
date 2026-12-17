@@ -283,7 +283,7 @@ fn shared_keys() -> [(&'static str, Join); 5] {
         (
             "on reads text on the right of a sum",
             Join::new(
-                df!("x" => [1_i64, 2]).expect("whole numbers"),
+                df!("x" => [1_i64, 2]).expect("integers"),
                 df!("x" => ["a", "b"]).expect("text"),
                 on(vec![column_then("x", vec![call("Expr.sum", json!({}))])]),
                 Refuses,
@@ -376,7 +376,7 @@ fn with_lists() -> DataFrame {
     .cast(&DataType::Array(Box::new(DataType::Int64), 2))
     .expect("arrays of two");
     df!("a" => [1_i64, 2, 3], "f" => [true, false, true])
-        .expect("whole numbers and flags")
+        .expect("integers and flags")
         .hstack(&[lists.into(), arrays.into()])
         .expect("columns of three rows")
 }

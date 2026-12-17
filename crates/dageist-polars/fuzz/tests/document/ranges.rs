@@ -18,7 +18,7 @@ fn frame() -> DataFrame {
     let cast = |name: &str, dtype: DataType| {
         ints(name)
             .cast(&dtype)
-            .unwrap_or_else(|error| panic!("whole numbers cast to {dtype}: {error}"))
+            .unwrap_or_else(|error| panic!("integers cast to {dtype}: {error}"))
     };
     // A list of one integer in each row, and an array of two.
     let lists = Series::new(
@@ -308,7 +308,7 @@ fn refused_by(report: &Report, rule: &str) -> bool {
 #[test]
 fn a_count_of_exactly_one_beside_the_rows_is_refused_though_the_engine_that_runs_steps_takes_it() {
     // Exception, stricter by design: the streaming engine, which the steps run on, broadcasts a
-    // range or a repeat of one value to the rows, where Python Polars 2.2.0's in-memory engine
+    // range or a repeat of a scalar to the rows, where Python Polars 2.2.0's in-memory engine
     // refuses it with "Series literal, length 1 doesn't match the DataFrame height of 7". A count
     // is not one value, and the editor refuses it as the in-memory engine does.
     let ones = [
@@ -362,7 +362,7 @@ fn a_count_of_exactly_one_beside_the_rows_is_refused_though_the_engine_that_runs
 
 #[test]
 fn a_range_whose_arguments_are_not_literals_has_a_count_that_is_not_known() {
-    // A column's first value is one value, whose number is the data's: `n` holds the number 3.
+    // A column's first value is a scalar, whose number is the data's: `n` holds the number 3.
     let first = |name: &str| col_then(name, vec![call("Expr.first", json!({}))]);
     let cases: Vec<(&str, Value)> = vec![
         (
@@ -560,7 +560,7 @@ fn a_join_pairs_the_output_names_of_two_ranges_as_polars_names_them() {
     // Python Polars 2.2.0 names what a range gives by the first expression it is given, `literal`
     // where that is a numeric literal or none is given, and what `repeat` gives by its value. A
     // join refuses a pair of names made twice: "joining with repeated key names". A key of a count
-    // is not elementwise, so each key goes on to an aggregate of the values, which is one value.
+    // is not elementwise, so each key goes on to an aggregate of the values, which is a scalar.
     let minimum = |start: &Value| on_root(start, vec![call("Expr.arg_min", json!({}))]);
     let first = |name: &str| col_then(name, vec![call("Expr.first", json!({}))]);
     let cases = [
@@ -698,8 +698,9 @@ fn a_range_is_always_lazy_and_never_offers_eager() {
         };
         // The refusal is the builder's, which says why, and no other.
         assert!(
-            format!("{:?}", refusal.cause())
-                .contains("`eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`."),
+            format!("{:?}", refusal.cause()).contains(
+                "`eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`."
+            ),
             "{id}: {:?}",
             refusal.cause()
         );
@@ -738,10 +739,7 @@ fn a_zero_interval_is_refused_where_polars_gives_no_values_for_the_end_before_th
         (
             "time_range below nothing",
             time_range(with(
-                vec![
-                    ("start", time("05:00:00")),
-                    ("end", time("00:00:00")),
-                ],
+                vec![("start", time("05:00:00")), ("end", time("00:00:00"))],
                 "-1h",
             )),
         ),

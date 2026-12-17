@@ -56,7 +56,10 @@ fn indexed<'a>(values: &'a [Value], label: &str) -> Result<BTreeMap<&'a str, &'a
 /// coverage source, with the build's features and `--filter-platform` target.
 /// Cargo's resolve edges already exclude disabled optional dependencies and
 /// nonmatching platforms. Declared manifest dependencies do not establish this.
-pub(crate) fn validate_coverage_engine_identity(metadata: &Value, owner_package_id: &str) -> Result<String> {
+pub(crate) fn validate_coverage_engine_identity(
+    metadata: &Value,
+    owner_package_id: &str,
+) -> Result<String> {
     if metadata.get("version").and_then(Value::as_u64) != Some(1) {
         return Err(malformed("Cargo metadata format version must be 1"));
     }
@@ -130,10 +133,17 @@ pub(crate) fn validate_coverage_engine_identity(metadata: &Value, owner_package_
     if coverage_engines.len() != 1 {
         return Err(not_admitted(format!(
             "selected owner has ambiguous libfuzzer-sys coverage engines: {}",
-            coverage_engines.keys().copied().collect::<Vec<_>>().join(", ")
+            coverage_engines
+                .keys()
+                .copied()
+                .collect::<Vec<_>>()
+                .join(", ")
         )));
     }
-    let (id, version) = coverage_engines.into_iter().next().expect("one coverage engine checked");
+    let (id, version) = coverage_engines
+        .into_iter()
+        .next()
+        .expect("one coverage engine checked");
     if version != ADMITTED_VERSION {
         return Err(not_admitted(format!(
             "resolved libfuzzer-sys {version} ({id}) is unsupported; admitted version is {ADMITTED_VERSION}"
@@ -177,8 +187,11 @@ mod tests {
     #[test]
     fn direct_normal_coverage_engine_has_resolved_provenance() {
         assert_eq!(
-            validate_coverage_engine_identity(&metadata(vec![dependency("engine", Value::Null)]), "owner")
-                .unwrap(),
+            validate_coverage_engine_identity(
+                &metadata(vec![dependency("engine", Value::Null)]),
+                "owner"
+            )
+            .unwrap(),
             "libfuzzer-sys 0.4.13"
         );
     }

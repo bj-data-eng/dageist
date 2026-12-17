@@ -231,7 +231,7 @@ fn kind_of_format(label: &str) -> String {
         "%Y-%m-%d" | "%d/%m/%Y" | "%y%m%d" => "a date",
         "%b %d %Y" | "%B %d %Y" => "a date with the name of a month",
         "%Y-%m-%d %H:%M:%S" | "%Y-%m-%dT%H:%M:%S" | "%Y-%m-%d %H:%M" => {
-            "a moment with no offset and no fraction"
+            "a datetime with no offset and no fraction"
         }
         "%I:%M %p" | "%Y-%m-%d %I:%M:%S %p" => "a 12-hour clock with its meridiem",
         "%H" | "%M" | "%I" | "%H:%S" | "%Y-%m-%d %H" | "%M:%p" => {
@@ -256,7 +256,7 @@ fn kind_of_format(label: &str) -> String {
 fn formats(name: &'static str) -> Choices<Format> {
     all_formats(name).one_of_each(
         Scale::of_run(),
-        "kind of format: none, a date, a moment with no offset or fraction, a clock, each way \
+        "kind of format: none, a date, a datetime with no offset or fraction, a clock, each way \
          Polars refuses a format and text that is no format, and each spelling of a fraction, of an \
          offset, of a flag and of a format Polars expands, and each format that holds no year, \
          which the code reads one way or another",
@@ -1239,11 +1239,11 @@ fn known() -> Vec<Known<Kind>> {
                     .one_of("context", KEYS)
                     .one_of("form", ["one value", "a literal"])
                     .is("receiver", "Int64"),
-                "a key that is wholly one value, a literal or the one value of a column, is taken \
+                "a key that is wholly a scalar, a literal or the one value of a column, is taken \
                  whole by Polars whatever methods it holds, as a sort key or an order key of a \
                  window, and is not evaluated: the walk refuses a conversion of strings of such a \
                  key that is an integer by what it refuses at execution (the limit of a key that \
-                 is wholly one value)",
+                 is wholly a scalar)",
             ),
             Known::new(
                 Kind::WalkRefusesOnly,
@@ -1255,9 +1255,9 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new().is("form", "the first row"),
-                "the first row is one value on every table that has a row, which Polars meets with \
-                 each of the rows of the others or accepts as one value, and the walk reads it as \
-                 a count the data decide, which is neither one value nor the table's rows: \
+                "the first row is a scalar on every table that has a row, which Polars meets with \
+                 each of the rows of the others or accepts as a scalar, and the walk reads it as \
+                 a count the data decide, which is neither a scalar nor the table's rows: \
                  stricter by design",
             )
             .saying_one_of(&[

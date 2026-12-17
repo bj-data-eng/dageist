@@ -2,7 +2,7 @@
 //!
 //! The editor holds every subexpression of an expression to its types, whether or not
 //! Polars evaluates it. Polars skips subexpressions: it folds a comparison with a null,
-//! decides a condition by a constant, drops a sort key that is one value, runs a
+//! decides a condition by a constant, drops a sort key that is a scalar, runs a
 //! window's keys on groups. Where the tables refuse a subexpression and Polars allows the
 //! step, the target does not model what Polars skips. It asks Polars about the
 //! subexpression in a document where the subexpression must be evaluated, in the order [`settle`],
@@ -36,7 +36,7 @@
 //!   call as a key is not refused for it: the expression that holds the key before the call that
 //!   holds the refused call, and, for a refused call in an argument, the key with that argument
 //!   truncated before it.
-//! - [`settle_on_a_value_as_a_key`]: a subexpression that is one value is allowed as a key
+//! - [`settle_on_a_value_as_a_key`]: a subexpression that is a scalar is allowed as a key
 //!   whatever it holds, so the refused call is asked on a column as the key.
 //!
 //! The fourth, [`settle_given_no_known_dtype`], is for a call the tables refused
@@ -214,8 +214,12 @@ fn find<'a>(case: &'a Case, location: &'a Location) -> Option<Found<'a>> {
         node = match (node, segment) {
             (Entered::Call(call), Segment::Parameter(name)) => enter(call.argument(name)?),
             (Entered::Value(Value::List(items)), Segment::Item(item)) => enter(items.get(*item)?),
-            (Entered::Value(Value::Pairs(pairs)), Segment::Key(item)) => enter(&pairs.get(*item)?.0),
-            (Entered::Value(Value::Pairs(pairs)), Segment::Value(item)) => enter(&pairs.get(*item)?.1),
+            (Entered::Value(Value::Pairs(pairs)), Segment::Key(item)) => {
+                enter(&pairs.get(*item)?.0)
+            }
+            (Entered::Value(Value::Pairs(pairs)), Segment::Value(item)) => {
+                enter(&pairs.get(*item)?.1)
+            }
             (Entered::Expression(expression), Segment::Root) => match expression.root() {
                 Root::Call(call) => Entered::Call(call),
                 Root::Input(_) | Root::Hole => return None,
@@ -300,7 +304,12 @@ fn condition_of(predicate: Expression) -> Option<Expression> {
 /// The document that evaluates `subexpression` where Polars must: in a pivot's own
 /// aggregate when the subexpression is one, a filter's predicate for the rule about it,
 /// and a plain `select` otherwise.
-fn document_of(case: &Case, found: &Found, subexpression: Expression, filter: bool) -> Option<Document> {
+fn document_of(
+    case: &Case,
+    found: &Found,
+    subexpression: Expression,
+    filter: bool,
+) -> Option<Document> {
     let original = case.document.steps()[0].call();
     let step = if found.in_the_aggregate {
         let given: Vec<(&str, Value)> = original
@@ -319,7 +328,10 @@ fn document_of(case: &Case, found: &Found, subexpression: Expression, filter: bo
     } else if filter {
         call(
             "LazyFrame.filter",
-            vec![("predicates", Value::List(vec![Value::Expression(subexpression)]))],
+            vec![(
+                "predicates",
+                Value::List(vec![Value::Expression(subexpression)]),
+            )],
         )?
     } else {
         call(
@@ -1570,7 +1582,9 @@ fn join_on(case: &Case, parameter: &str, subexpression: &Expression) -> Option<D
                 return None;
             };
             match items.as_slice() {
-                _ if name == parameter => Value::List(vec![Value::Expression(subexpression.clone())]),
+                _ if name == parameter => {
+                    Value::List(vec![Value::Expression(subexpression.clone())])
+                }
                 [Value::Expression(key)] if is_bare_key(key) => argument.value().clone(),
                 [_, _, ..] => {
                     let bare = call(
@@ -1843,7 +1857,7 @@ fn ties_the_refusal_to_the_mismatch(
 /// Asks Polars about a call that the tables refuse by what the target says of a schema, a schema
 /// that says one dtype and rows that give another, in the position the case holds it, on a column.
 /// No probe of the call alone shows that comparison, which is the target's own, and Polars skips a
-/// subexpression that is one value, as a sort key. What shows the refusal is the mismatch, together:
+/// subexpression that is a scalar, as a sort key. What shows the refusal is the mismatch, together:
 ///
 /// - Polars' schema and rows for the call on a column of the dtype that reaches it, selected on its
 ///   own, differ exactly as the tables' reason says (the same dtypes);
@@ -2209,7 +2223,7 @@ fn replaced_through(
 const CONDITION_RULE: &str = "condition-predicate-is-boolean";
 
 /// Asks Polars about a predicate that the rule that it be a `Boolean` refused and Polars allows
-/// because it never evaluates it, as a sort key of one value is dropped and `or_(true)` folds what
+/// because it never evaluates it, as a sort key of a scalar is dropped and `or_(true)` folds what
 /// it follows. A probe of the predicate on a column of its dtype cannot ask it where the dtype is
 /// not known, as for a predicate that Polars refuses on its own for another reason, and a pivot's
 /// aggregate has no column to stand in. The condition that holds the predicate is asked alone, in
@@ -3214,7 +3228,7 @@ mod tests {
         // `null >= rk.sum().cum_max()` then `- rk`: Polars folds the comparison with a
         // null into a null, so the running maximum in what it is compared with is
         // never met as a key. The subexpression that holds the refused call is folded the same
-        // way, and the running maximum of one value is allowed as a key, so the call
+        // way, and the running maximum of a scalar is allowed as a key, so the call
         // is asked on a column.
         let case = kept("stricter-a-running-value-in-a-right-key-after-a-null-literal.case");
         let refused = refusal(&case);
@@ -3423,7 +3437,7 @@ mod tests {
     fn datetimes_in_two_time_zones_are_settled_by_polars_refusing_the_part_a_sort_key_skips() {
         // `sort(by=[datetime(.., time_zone=Europe/Berlin).first() > lit(null, Datetime(UTC))])`:
         // the rule refuses a comparison of `Datetime` values in two time zones, and Polars drops a
-        // sort key that is one value; asked as written, it refuses the comparison for the two time
+        // sort key that is a scalar; asked as written, it refuses the comparison for the two time
         // zones.
         let case = kept("stricter-moments-in-two-zones-in-a-sort-key-of-one-value.case");
         let refused = refusal(&case);
@@ -3441,7 +3455,7 @@ mod tests {
         // `sort(by=when(b <= b - 1).then(b).last())` of `List(Int64)`: the tables
         // do not know what `b - 1` gives, and refuse the comparison for every
         // dtype it might give, with the reason Polars gave for one of them. Polars
-        // drops a sort key that is one value; asked as written, it refuses the
+        // drops a sort key that is a scalar; asked as written, it refuses the
         // comparison, for the dtype the argument really has.
         let case =
             kept("stricter-a-comparison-given-no-known-dtype-in-a-sort-key-of-one-value.case");
@@ -3487,7 +3501,7 @@ mod tests {
     #[test]
     fn a_replacement_the_rule_refuses_is_settled_by_polars_refusing_the_part_for_its_lengths() {
         // `sort(by=lit(1).replace_strict(1.0, "1d", default=g).max())`: the rule refuses a default
-        // of many values beside a receiver of one, and Polars drops a sort key that is one value;
+        // of many values beside a receiver of one, and Polars drops a sort key that is a scalar;
         // asked as written, it refuses the replacement for the lengths.
         let case = kept("stricter-a-replacement-of-values-in-a-sort-key-of-one-value.case");
         let refused = refusal(&case);
@@ -4030,7 +4044,7 @@ mod tests {
 
     #[test]
     fn a_non_boolean_predicate_is_refused_where_its_condition_stands_alone_and_not_under_a_fold() {
-        // The sort key is one value, which Polars drops. The predicate, a comparison of a string
+        // The sort key is a scalar, which Polars drops. The predicate, a comparison of a string
         // with a number, is refused where it is evaluated, and the dtype of the predicate is not
         // one Polars gives, so no column of it can be asked.
         for name in [
@@ -4243,7 +4257,7 @@ mod tests {
         }
     }
 
-    /// `filter(b.drop_nulls().diff(null_behavior="drop") < 1)`: the count is one value on the
+    /// `filter(b.drop_nulls().diff(null_behavior="drop") < 1)`: the count is a scalar on the
     /// sample's three rows, which a filter's predicate takes, and Polars refuses nothing of it
     /// alone.
     const A_COUNT_OF_ONE_BY_CHANCE: &str = r#"{"a":"Date","b":"Int8","revision":5}
@@ -4252,7 +4266,7 @@ mod tests {
     #[test]
     fn a_count_the_rule_refuses_is_settled_by_polars_refusing_the_part_for_its_lengths() {
         // `sort(by=k.truediv(b.diff(drop)).entropy())`: the rule refuses a division of the rows by
-        // a count of two, and Polars drops a sort key that is one value, as the entropy is; asked
+        // a count of two, and Polars drops a sort key that is a scalar, as the entropy is; asked
         // as written, it refuses the division for the lengths.
         let case = kept("stricter-a-count-broadcast-by-an-operand-in-a-sort-key-of-one-value.case");
         let refused = refusal(&case);
@@ -4268,7 +4282,7 @@ mod tests {
     #[test]
     fn a_count_meeting_a_folded_null_is_settled_by_polars_refusing_the_comparison_alone() {
         // `sort(by=when(null.diff(drop) < null.fill_nan(b)).then(h).nan_max())`: Polars drops the
-        // key, for the maximum is one value, and refuses the comparison on its own for the lengths.
+        // key, for the maximum is a scalar, and refuses the comparison on its own for the lengths.
         let case =
             kept("stricter-a-count-broadcast-by-a-folded-null-in-a-sort-key-of-one-value.case");
         let refused = refusal(&case);
@@ -4306,7 +4320,7 @@ mod tests {
 
     #[test]
     fn a_count_that_polars_allows_alone_is_not_settled_by_the_part() {
-        // The count is one value where the rows are three, and Polars allows the subexpression alone: it is
+        // The count is a scalar where the rows are three, and Polars allows the subexpression alone: it is
         // the position, a filter's predicate, that the tables refuse a count in, and which takes
         // a count that is one by chance. The probe shows nothing.
         let case = Case::decode(A_COUNT_OF_ONE_BY_CHANCE.as_bytes()).expect("a case");
@@ -4359,7 +4373,7 @@ mod tests {
     #[test]
     fn a_count_as_the_predicate_of_a_condition_is_settled_where_the_condition_is_evaluated() {
         // `sort(by=when(k.diff(drop) > 1).then(u).otherwise(u).n_unique())`: the predicate is two
-        // values beside values of three, which Polars never evaluates as the key is one value and
+        // values beside values of three, which Polars never evaluates as the key is a scalar and
         // the values of the condition are one expression. Made to differ, the condition alone is
         // refused for the lengths in its predicate, and allowed with the predicate made false.
         let case = kept(

@@ -126,7 +126,7 @@ fn an_aggregate_that_does_not_aggregate_is_reported_as_a_list_for_each_group() {
         Some(&Dtype::List(Box::new(Dtype::Int64)))
     );
     // The dtypes the report gives of the expressions are what they give in the group: the column
-    // alone is the list of its values, and its sum is one value.
+    // alone is the list of its values, and its sum is a scalar.
     let dtype_after = |parameter_of: usize, methods: usize| {
         let location = location_of(
             "g",

@@ -6,7 +6,7 @@
 //! receiver, the table and the engine; a call that gives neither takes one value. Polars casts `n`
 //! to `UInt32` and reads `fraction` as a fraction, and draws the values at random, so the cells
 //! compare the dtypes and the refusals and not the values: a seeded and an unseeded sample are the
-//! same cell. `Expr.sample` reads `n` and `fraction` as one value; a list's sample may be given a
+//! same cell. `Expr.sample` reads `n` and `fraction` as a scalar; a list's sample may be given a
 //! column, a count for each list.
 //!
 //! With replacement Polars draws all the values of a sample at once and refuses no size first, so no
@@ -222,13 +222,13 @@ fn null() -> Value {
     Written::Null.expression(None)
 }
 
-/// The sizes of one value a call is given, as a size `n`: a column, a `head` of it, an arithmetic
+/// The sizes of a scalar a call is given, as a size `n`: a column, a `head` of it, an arithmetic
 /// of it, the length of the table, its first value and its sum.
 fn scalar_forms() -> Vec<(&'static str, Value)> {
     vec![
         ("n=a column", column("n")),
         (
-            "n=a head of one value",
+            "n=a head of a scalar",
             column_then(
                 "n",
                 vec![call("Expr.head", json!({ "n": doc::integer_literal(1) }))],
@@ -328,7 +328,7 @@ fn forms(name: &'static str) -> Choices<Given> {
             },
         ));
     }
-    // A fraction that is a column or the first value of one, which `Expr.sample` reads as one value
+    // A fraction that is a column or the first value of one, which `Expr.sample` reads as a scalar
     // (the rule `parameter-takes-one-value` holds it) and `Expr.list.sample` as one for each list.
     for (label, fraction) in [
         ("fraction=a column", column("n")),
@@ -700,7 +700,9 @@ fn numeric_literals_cells() -> Grid<Point> {
         .axis(methods(), |point, method| {
             point.method = Some(method.clone())
         })
-        .axis(numeric_literals(), |point, given| point.given = Some(given.clone()))
+        .axis(numeric_literals(), |point, given| {
+            point.given = Some(given.clone())
+        })
         .axis(engines(), |point, engine| point.engine = Some(*engine))
 }
 
@@ -746,7 +748,7 @@ fn boolean_parameters_cells() -> Grid<Point> {
                     .map(|boolean| (boolean.words(), boolean)),
             )
             .leave_out(
-                "false, none and a text",
+                "false, none and a string",
                 "false is not set, which the grid of the forms crosses, and Python refuses null \
                  and a string with a TypeError",
             ),
@@ -1107,7 +1109,7 @@ fn known_of_the_boolean_parameters() -> Vec<Known<Kind>> {
 }
 
 /// The cells of another grid where a sample without replacement asks Polars for more values than it
-/// follows, which the rows decide, and on a table of zero rows the default of one value too; the
+/// follows, which the rows decide, and on a table of zero rows the default of a scalar too; the
 /// walk allows the call where it does not know what the data hold. `pattern` names the cells in the
 /// grid that holds the sample.
 pub(super) fn known_a_sample_the_rows_decide(pattern: Pattern) -> Known<Kind> {
@@ -1129,7 +1131,7 @@ pub(super) fn known_a_sample_given_a_column(pattern: Pattern) -> Known<Kind> {
         Kind::PolarsRefusesOnly,
         pattern,
         "Polars reads the count and the fraction of a sample, and the fill of a shift, as a scalar \
-         and refuses a column of one value at schema resolution, which the walk reads as one value \
+         and refuses a column of a scalar at schema resolution, which the walk reads as a scalar \
          (#252)",
     )
     .saying_one_of(&[
@@ -1139,7 +1141,7 @@ pub(super) fn known_a_sample_given_a_column(pattern: Pattern) -> Known<Kind> {
     .shared()
 }
 
-/// A sample of what is one value, a literal, the first value of a column or the first row, of a
+/// A sample of what is a scalar, a literal, the first value of a column or the first row, of a
 /// count that is a numeric literal above 1 and no replacement, which Polars refuses whatever the
 /// rows are, where the walk knows the count of what the sample follows and allows it, as the
 /// pattern `pattern` names the cells. A count that the rows decide (the length of the table, the
@@ -1193,7 +1195,7 @@ fn known_of_the_forms() -> Vec<Known<Kind>> {
 }
 
 /// The contexts of a key that orders a window or the `sort` step, which Polars refuses where the
-/// key is one value in the in-memory engine.
+/// key is a scalar in the in-memory engine.
 const SORT_KEYS: [&str; 5] = [
     "sort",
     "sort > over.order_by",
@@ -1283,7 +1285,7 @@ fn known_of_the_contexts() -> Vec<Known<Kind>> {
             "the streaming engine of Polars, which the one it picks may be, evaluates the value of \
              a condition for the rows where its predicate holds only where it has more than one \
              thread, and for every row where it has one, so that a sample of two of each list is \
-             refused for the list of one value, whose predicate is null, where Polars has one \
+             refused for the list of a scalar, whose predicate is null, where Polars has one \
              thread and not where it has two, three or four: a run names these cells or none by \
              the threads Polars has, and the walk allows the count the elements of the lists \
              decide",
@@ -1302,7 +1304,7 @@ fn known_of_the_contexts() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("form", "one value")
                 .one_of("context", SORT_KEYS),
-            "a sample of one value is one value, which the streaming engine of Polars, and the one \
+            "a sample of a scalar is a scalar, which the streaming engine of Polars, and the one \
              it picks, broadcast as a key, where the in-memory engine refuses it as a column of \
              one value beside more rows; the walk says one value and allows it (#430)",
         )
@@ -1343,7 +1345,7 @@ const FIRST_WITH_REPLACEMENT: [(&str, usize); 5] = [
 
 /// What stands beside a sample in the grid of the counts, with how many values it gives on the
 /// three rows of the world, and whether it is a column, which has the table's rows, or a `head` of
-/// one value, a count the walk reads as one value: a sample of the default is one value.
+/// one value, a count the walk reads as a scalar: a sample of the default is a scalar.
 const BESIDE: [(&str, usize, Beside2); 12] = [
     ("a sample of 1", 1, Beside2::Sample),
     ("a sample of 2", 2, Beside2::Sample),
@@ -1388,7 +1390,7 @@ fn besides_where(meets: impl Fn(usize, Beside2) -> bool) -> Vec<&'static str> {
 /// The lines of the walk refusing a count that Polars accepts, for one context of the counts. A
 /// sample with replacement stands first. Polars accepts one value beside values of another count,
 /// in the streaming engine and the one it picks, which broadcast it, and a count of as many values
-/// as the table has rows beside a column. The walk reads the count of a sample as neither one value
+/// as the table has rows beside a column. The walk reads the count of a sample as neither a scalar
 /// nor the rows, and refuses it beside another count or a column.
 fn known_of_the_counts_it_refuses(context: &'static str, reason: &'static str) -> Vec<Known<Kind>> {
     FIRST_WITH_REPLACEMENT
@@ -1400,7 +1402,7 @@ fn known_of_the_counts_it_refuses(context: &'static str, reason: &'static str) -
                 ("with_columns", _) => matches!(*first, 1 | 3) && matches!(count, 1 | 3),
                 (_, Beside2::Column) => matches!(*first, 1 | 3),
                 // A `head` of more than one value is a count the walk allows beside a sample of one
-                // value, and refuses where the `head` is one value and the sample is not.
+                // value, and refuses where the `head` is a scalar and the sample is not.
                 (_, Beside2::Head) => count == 1 && *first != 1,
                 (_, Beside2::Sample) => *first != count && (*first == 1 || count == 1),
             });
@@ -1467,7 +1469,7 @@ fn known_of_a_boolean_count_literal() -> Vec<Known<Kind>> {
                 .one_of("in", ["select", "group keys"])
                 .one_of("beside", samples_of_more()),
             "a count given the dtype Boolean is cast by Polars to 1, one value, which the in-memory \
-             engine refuses beside more values as it refuses any count of one value that is not \
+             engine refuses beside more values as it refuses any count of a scalar that is not \
              the table's rows, and as a key of a group of more rows than it, and the walk reads no \
              number of it and allows it beside any count (#229)",
         )
@@ -1485,29 +1487,29 @@ fn known_of_the_counts() -> Vec<Known<Kind>> {
     });
     known.extend(known_of_the_counts_it_refuses(
         "select",
-        "a sample or a `head` of one value beside values of another count, which the streaming \
+        "a sample or a `head` of a scalar beside values of another count, which the streaming \
          engine of Polars, and the one it picks, broadcast where the in-memory engine refuses \
          them, and a sample or a `head` of as many values as the table has rows beside a column, \
          which every engine meets with it: the walk reads the count of a sample as one that the \
-         data or the arguments decide, which is neither one value nor the table's rows, and \
+         data or the arguments decide, which is neither a scalar nor the table's rows, and \
          refuses it beside another count or a column: stricter by design (#232)",
     ));
     known.extend(known_of_the_counts_it_refuses(
         "with_columns",
         "a column `with_columns` adds has as many values as the table has rows, which Polars \
-         accepts of a sample or a `head` of one value, which the streaming engine and the one it \
+         accepts of a sample or a `head` of a scalar, which the streaming engine and the one it \
          picks broadcast, and of a sample or a `head` of as many values as the rows in every \
          engine: the walk reads the count of a sample as one that the data or the arguments \
-         decide, which is neither one value nor the table's rows, and refuses it as a column a \
+         decide, which is neither a scalar nor the table's rows, and refuses it as a column a \
          step adds: stricter by design (#232)",
     ));
     known.extend(known_of_the_counts_it_refuses(
         "group keys",
-        "the keys of a `group_by`: Polars broadcasts a key of one value, a sample or a `head`, beside \
+        "the keys of a `group_by`: Polars broadcasts a key of a scalar, a sample or a `head`, beside \
          keys of another count in the streaming engine and the one it picks, and in the in-memory \
          engine where they are as many as the table's rows, and meets a column with a key of as \
          many values as the rows: the walk reads the count of a sample as one that the data or the \
-         arguments decide, which is neither one value nor the table's rows, and refuses it beside \
+         arguments decide, which is neither a scalar nor the table's rows, and refuses it beside \
          another count or a column: stricter by design (#232)",
     ));
     known.extend(known_of_a_boolean_count_literal());

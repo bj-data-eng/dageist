@@ -694,7 +694,7 @@ pub enum Rows {
     /// values that differ and the values that occur most are as few as they were.
     Repeated,
     /// The three rows with a null in the middle one of every column that holds none: a test of a
-    /// column, a comparison and a length, which the sample's rows leave as one value, then give
+    /// column, a comparison and a length, which the sample's rows leave as a scalar, then give
     /// more.
     Nulled,
     /// The second and third rows, twice over: four rows in which every value that the sample's

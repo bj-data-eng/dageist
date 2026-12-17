@@ -665,7 +665,7 @@ fn names_grid() -> Verdicts<Outcome> {
                     ("the field x", Some(Beside::TheField)),
                     ("a field named cum_sum", Some(Beside::CumSum)),
                     (
-                        "a field named as the whole numbers are",
+                        "a field named as the integers are",
                         Some(Beside::TheIntegers),
                     ),
                 ],
@@ -729,7 +729,7 @@ fn second_of_every_unit() -> Choices<Operand> {
         axis = axis.with(label, Operand::Literal(written, Some(word.to_owned())));
     }
     axis.leave_out(
-        "a value typed in without a dtype",
+        "a literal without an explicit dtype",
         "the walk gives such a number no class to meet a time unit, a time zone or a precision \
          with, so it cannot tell what the call gives (#227): the grid of the forms of the second \
          expression crosses it beside a column",
@@ -789,17 +789,17 @@ fn many_expressions() -> Choices<Vec<&'static str>> {
     let mut axis = Choices::new("expressions");
     for count in [4_usize, 5, 8] {
         for (label, classes) in [
-            ("whole numbers", vec!["Int64"]),
-            ("whole numbers and floats", vec!["Int64", "Float64"]),
-            ("whole numbers and text", vec!["Int64", "String"]),
+            ("integers", vec!["Int64"]),
+            ("integers and floats", vec!["Int64", "Float64"]),
+            ("integers and text", vec!["Int64", "String"]),
             ("flags", vec!["Boolean"]),
-            ("moments", vec!["Datetime(us)"]),
+            ("datetimes", vec!["Datetime(us)"]),
             (
-                "moments of every unit",
+                "datetimes of every unit",
                 vec!["Datetime(ms)", "Datetime(us)", "Datetime(ns)"],
             ),
             (
-                "moments of every unit in a zone",
+                "datetimes of every unit in a zone",
                 vec![
                     "Datetime(ms, UTC)",
                     "Datetime(us, UTC)",
@@ -902,7 +902,7 @@ fn separators_grid() -> Verdicts<Outcome> {
     let mut separators = Choices::new("separator");
     for (label, written) in literals::edge_strings().iter() {
         let literals::Written::String(string) = written else {
-            panic!("an edge of the texts is a text");
+            panic!("an edge of the strings is a string");
         };
         separators = separators.with(label.to_owned(), string.clone());
     }
@@ -1092,7 +1092,7 @@ fn known() -> Vec<Known<Kind>> {
                     .is("ignore_nulls", "false"),
                 "Polars adds the lists and the arrays of a row one to another elementwise, which \
                  it refuses where their lengths differ at execution: the lengths the data hold \
-                 decide, which the walk does not read, and a list literal as one value is a list \
+                 decide, which the walk does not read, and a list literal as a scalar is a list \
                  of the length of its own",
             )
             .saying("list lengths differed"),

@@ -1,6 +1,6 @@
 //! A list literal, `polars.lit` of a list, held to Polars over grids, both ways.
 //!
-//! Python infers a list as one value of the dtype `List(T)`: `lit([1, 2, 3])` is `List(Int64)`,
+//! Python infers a list as a scalar of the dtype `List(T)`: `lit([1, 2, 3])` is `List(Int64)`,
 //! `lit([])` and `lit([None])` are `List(Null)`, and `lit(values, dtype=List(T))` builds the list
 //! of that dtype, strictly, as the constructor of a series does. The grids cross:
 //!
@@ -45,7 +45,7 @@ use super::rolling::{ExpressionContext, known_unbuildable};
 /// What a list is asked beside: no column, or an integer column.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Beside {
-    /// The list alone, which is one value whatever the table has.
+    /// The list alone, which is a scalar whatever the table has.
     Alone,
     /// A column, which the list is met with at each row.
     AColumn,
@@ -105,7 +105,7 @@ fn list_literal_grid(name: &'static str, lists: Choices<Listed>) -> Grid<ListLit
 }
 
 /// What the grids of the contexts and the parameters name beside the value of a list: where a list
-/// literal is one value of its dtype that Polars reads as the many values a parameter takes.
+/// literal is a scalar of its dtype that Polars reads as the many values a parameter takes.
 fn known_parameters() -> Vec<Known<Kind>> {
     let mut known = known_values();
     known.push(
@@ -134,7 +134,7 @@ fn known_parameters() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().is("parameter", "Expr.list.set_difference(other)"),
-            "Polars casts a list literal to the dtype of the list it meets, as one value, where \
+            "Polars casts a list literal to the dtype of the list it meets, as a scalar, where \
              the tables, measured with columns, record the cast of a column it refuses (#258)",
         )
         .saying("not supported")
@@ -324,7 +324,7 @@ fn known_fills() -> Vec<Known<Kind>> {
             Pattern::new()
                 .one_of("column", scalars)
                 .is("context", "window"),
-            "a column of one value in a row, filled with a list literal, keeps its dtype in the \
+            "a column of a scalar in a row, filled with a list literal, keeps its dtype in the \
              in-memory engine and drops the fill, and the streaming engine panics, which the walk \
              refuses in both (a Polars bug candidate, #292)",
         )
@@ -553,7 +553,7 @@ fn parameter_case(point: &Parameter) -> Result<Case, String> {
 fn parameters() -> Choices<Param> {
     axes::expression_parameters("parameter").one_of_each(
         Scale::of_run(),
-        "role, reading of one value, broadcasting and family of the method",
+        "role, reading of a scalar, broadcasting and family of the method",
         |_, param| {
             format!(
                 "{:?} {:?} {} {} {:?}",

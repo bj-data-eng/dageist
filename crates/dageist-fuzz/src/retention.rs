@@ -310,7 +310,8 @@ impl SessionStore {
         let a = self.input_usage("retained-a", self.limits.retained_entries)?;
         let b = self.input_usage("retained-b", self.limits.retained_entries)?;
         let active = self.input_usage("entropy-corpus", self.limits.active_entries())?;
-        let artifacts = self.input_usage("coverage-engine-artifacts", self.limits.active_entries())?;
+        let artifacts =
+            self.input_usage("coverage-engine-artifacts", self.limits.active_entries())?;
         if active.0 + artifacts.0 > self.limits.active_entries() {
             return Err(resource("combined active input allowance exceeded"));
         }
@@ -715,7 +716,10 @@ mod tests {
         assert_eq!(inputs, vec![vec![1], vec![2; 2], vec![3; 3]]);
         assert_ne!(retained, store.corpus_path());
         assert_eq!(retained.parent(), store.corpus_path().parent());
-        assert_eq!(std::fs::read(coverage_engine_artifact).unwrap(), b"exact entropy");
+        assert_eq!(
+            std::fs::read(coverage_engine_artifact).unwrap(),
+            b"exact entropy"
+        );
     }
 
     #[test]

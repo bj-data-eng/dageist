@@ -11,7 +11,7 @@
 //! {"version":1,"steps":[ … ]}
 //! ```
 //!
-//! Replay needs the bytes to be what writing the case gives, so a text that
+//! Replay needs the bytes to be what writing the case gives, so a string that
 //! reads but is not written the same way is refused.
 //!
 //! A column that is a struct may name its fields, under `a_struct` and `b_struct`, which

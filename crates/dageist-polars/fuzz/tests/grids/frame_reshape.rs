@@ -168,7 +168,7 @@ fn fixed(
 fn helper_n(axis: &'static str, grid_of_every_class: &'static str) -> Choices<()> {
     fixed(
         axis,
-        "the helper n of whole numbers",
+        "the helper n of integers",
         "every other column",
         grid_of_every_class,
     )
@@ -403,12 +403,12 @@ fn targets_named(name: &'static str) -> Choices<Target> {
         "a document holds no word for a decimal, so a step cannot cast to one",
     )
     .leave_out(
-        "a list of another element than whole numbers and text, or of a list",
+        "a list of another element than integers and text, or of a list",
         "the tables measured a cast to these two lists and hold no line for a cast to another, so \
          the walk says of another only what it says of these two",
     )
     .leave_out(
-        "a moment or a length of time in another zone or unit than these",
+        "a datetime or a length of time in another zone or unit than these",
         "the walk claims the dtype a cast gives as the one it is written with, so the grid holds \
          each time unit of a datetime, naive and in UTC, and of a duration, and one other time \
          zone in the time unit the tables measured: a time zone and a time unit are read as the \
@@ -778,7 +778,7 @@ fn explode_several_verdicts() -> Verdicts<Outcome> {
         .axis(
             fixed(
                 "first column",
-                "the world's list of whole numbers",
+                "the world's list of integers",
                 "every other list or array as the first column",
                 "the step reads each column as a column of its own dtype and meets the number of \
                  values each holds on a row, so the first column is the one list whose rows hold \
@@ -1609,7 +1609,7 @@ fn parameterised_list() -> Vec<(String, Pick)> {
         let zone = TimeZone::opt_try_new(Some(zone)).expect("a zone Polars knows");
         let moved = utc
             .cast(&DataType::Datetime(unit, zone))
-            .expect("a moment in another zone");
+            .expect("a datetime in another zone");
         picks.push((label.to_owned(), Pick { series: moved }));
     }
     let integer = Series::new("n".into(), [Some(1_i64), None, Some(3)]);
@@ -1620,7 +1620,7 @@ fn parameterised_list() -> Vec<(String, Pick)> {
     ] {
         let made = integer
             .cast(&DataType::Decimal(precision, scale))
-            .expect("a decimal of the whole numbers");
+            .expect("a decimal of the integers");
         picks.push((label.to_owned(), Pick { series: made }));
     }
     picks
@@ -2323,7 +2323,9 @@ fn taken_by(step: &Reshape) -> Choices<Column> {
         "Polars refuses the step at execution or at schema resolution, or panics on it, so the \
          step gives no table for a select to read",
     )
-    .one_of_each(Scale::of_run(), DTYPE_GROUP_OF_COLUMN, |_, column| column.dtype_group())
+    .one_of_each(Scale::of_run(), DTYPE_GROUP_OF_COLUMN, |_, column| {
+        column.dtype_group()
+    })
 }
 
 fn then_verdicts(step: &'static Reshape, name: &'static str) -> Verdicts<Outcome> {
@@ -2663,7 +2665,8 @@ fn schema_resolves_a_binary(pattern: Pattern) -> Known<Kind> {
 
 /// The words of what the walk cannot tell where the columns of an unpivot meet an integer and a
 /// decimal.
-const SUPERTYPE_NOT_KNOWN: &str = "the supertype of the two columns `unpivot` combines is not known";
+const SUPERTYPE_NOT_KNOWN: &str =
+    "the supertype of the two columns `unpivot` combines is not known";
 
 /// The labels of the world's columns whose dtype `keep` takes.
 fn labels_of(keep: fn(&DataType) -> bool) -> Vec<String> {

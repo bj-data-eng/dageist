@@ -316,7 +316,7 @@ pub fn minutes() -> Choices<String> {
         .with("00 in Arabic-Indic digits", "\u{660}\u{660}".to_owned())
         .leave_out(
             "seconds",
-            "the pattern ends at the minute, so a text with seconds is refused as the three-digit \
+            "the pattern ends at the minute, so a string with seconds is refused as the three-digit \
              minutes are",
         )
 }

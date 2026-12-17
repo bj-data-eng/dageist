@@ -140,14 +140,14 @@ fn value_forms() -> Choices<Form> {
             ("the first row", Form::FirstRow),
             ("a literal", Form::Literal),
             ("a null of the dtype", Form::NullWithDtype),
-            ("a number typed in", Form::IntegerWithoutDtype),
+            ("a numeric literal", Form::IntegerWithoutDtype),
         ],
     )
 }
 
 /// What a grid leaves out of the forms of a value: Python reads one written alone.
 const WRITTEN_ALONE: (&str, &str) = (
-    "a flag, a number or a text written alone",
+    "a flag, a number or a string written alone",
     "Python reads a value written alone apart from the expression `lit` of it (as a predicate a \
      Boolean clears the table or is skipped, and a string names a column), which a document does \
      not write: its values are `lit` of them, which the forms of the grid hold (#408)",
@@ -196,7 +196,7 @@ fn index_forms() -> Choices<Form> {
         ],
     )
     .leave_out(
-        "a number typed in",
+        "a numeric literal",
         "the integers a document writes are crossed at their edges by the grid of the literal \
          indices, which also crosses lists of them",
     )
@@ -779,7 +779,7 @@ fn indices() -> Choices<Indices> {
 fn gather_indices_verdicts() -> Verdicts<Outcome> {
     Grid::<Point>::new("frame-gather-indices")
         .axis(
-            Choices::of("column", [("the helpers and a text", ())]).leave_out(
+            Choices::of("column", [("the helpers and a string", ())]).leave_out(
                 "a column of every class",
                 "what the indices are read as does not depend on the class of a column the table \
                  holds: the grid of the rows of every class takes the rows at indices from a table \
@@ -865,7 +865,7 @@ fn index_expressions() -> Vec<(&'static str, Value, Option<Expr>)> {
             None,
         ),
         ("a flag column", column("f"), Some(col("f"))),
-        ("a text column", column("k"), Some(col("k"))),
+        ("a string column", column("k"), Some(col("k"))),
     ]
 }
 
@@ -1579,7 +1579,7 @@ fn first_row_of_a_predicate() -> Known<Kind> {
         Pattern::new().is("form", "the first row"),
         "the first row is one row on every table that has one, which Polars takes as the one value \
          it is where it is a predicate, and the walk reads it as a count the data decide, which is \
-         neither one value nor the table's rows, and refuses it as it does a filter's: stricter by \
+         neither a scalar nor the table's rows, and refuses it as it does a filter's: stricter by \
          design (#232)",
     )
     .saying_one_of(&["rule values-meet-in-count", "cannot end in `filter"])
@@ -1655,7 +1655,7 @@ fn known_remove_pair() -> Vec<Known<Kind>> {
         .saying("rule filter-predicate-is-boolean"),
         Known::new(
             Kind::WalkRefusesOnly,
-            Pattern::new().is("form", "a number typed in"),
+            Pattern::new().is("form", "a numeric literal"),
             "Polars combines several predicates of a remove with `all_horizontal`, which casts a \
              numeric literal to a Boolean, whatever the class of the column of the cell, where a \
              filter refuses any predicate that is not a Boolean: the walk judges each predicate as \
@@ -1722,7 +1722,7 @@ fn known_remove_pair() -> Vec<Known<Kind>> {
              whether a predicate that is a column of one of them is a Boolean, where Polars casts \
              it to one on a table of no rows and on one of nulls (#237)",
         )
-        .saying("the dtype of the function the expression starts with is not known"),
+        .saying("the dtype of the root of the expression is not known"),
     ]);
     known
 }
@@ -1820,7 +1820,7 @@ fn known_seq_item() -> Vec<Known<Kind>> {
                 .is("form", "the first row"),
             "the first row is one row on every table that has one, which Polars broadcasts to the rows of \
              the table as it does one value, and the walk reads it as a count the data decide, which \
-             is neither one value nor the table's rows, and refuses it as a column `with_columns` adds, \
+             is neither a scalar nor the table's rows, and refuses it as a column `with_columns` adds, \
              which has as many values as the table has rows: stricter by design (#232)",
         )
         .saying("rule values-meet-in-count"),
@@ -1853,7 +1853,7 @@ fn known_seq_several() -> Vec<Known<Kind>> {
             ),
             "the first two values of a column are as many as the rows of a table of no rows, which \
              is zero, so Polars meets them with the rows there, and the walk reads two values as a \
-             count the data decide, which is neither one value nor the table's rows: the sample's \
+             count the data decide, which is neither a scalar nor the table's rows: the sample's \
              rows by chance (#232)",
         )
         .saying("rule values-meet-in-count"),

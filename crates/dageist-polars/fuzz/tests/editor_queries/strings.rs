@@ -442,7 +442,7 @@ fn what_a_method_of_a_pattern_gives_is_what_polars_gives_of_it() {
         let Some(Seen::Refused(stage)) =
             Some(selected(Representative::Int64, Representative::Int64, plan))
         else {
-            panic!("Polars refuses {id} after a whole number");
+            panic!("Polars refuses {id} after an integer");
         };
         assert_eq!(
             refused.refusal().map(|refusal| refusal.source()),

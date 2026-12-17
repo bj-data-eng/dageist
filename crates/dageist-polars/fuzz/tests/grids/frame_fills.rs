@@ -165,10 +165,10 @@ impl Filler {
 
     fn label(self) -> &'static str {
         match self {
-            Self::IntegerWithoutDtype => "a whole number",
+            Self::IntegerWithoutDtype => "an integer",
             Self::FloatWithoutDtype => "a number with a fraction",
             Self::BooleanWithoutDtype => "a flag",
-            Self::Int64 => "a whole number as Int64",
+            Self::Int64 => "an integer as Int64",
             Self::Float64 => "a number with a fraction as Float64",
             Self::Boolean => "a flag as Boolean",
         }
@@ -427,7 +427,7 @@ fn kind_of_operand(operand: &Operand) -> String {
                 }
                 (Written::Integer(_), Some(_)) => "whole".to_owned(),
                 (Written::Float(_), _) => "a number with a fraction".to_owned(),
-                (Written::String(_), _) => "a text".to_owned(),
+                (Written::String(_), _) => "a string".to_owned(),
                 (Written::Boolean(_), _) => "a flag".to_owned(),
                 (Written::Null, _) => "a null".to_owned(),
             };
@@ -445,8 +445,8 @@ type Given = (Value, Option<String>);
 fn expressions(name: &'static str) -> Choices<Given> {
     let mut axis = operands(name);
     for (label, written) in [
-        ("a text typed in", Written::String("x".to_owned())),
-        ("a flag typed in", Written::Boolean(true)),
+        ("a string literal", Written::String("x".to_owned())),
+        ("a Boolean literal", Written::Boolean(true)),
     ] {
         axis = axis.with(label, Operand::Literal(written, None));
     }
@@ -485,13 +485,13 @@ fn expressions(name: &'static str) -> Choices<Given> {
     // its dtype.
     for (label, list) in lists::sequences(2).iter() {
         made = made.with(
-            format!("a list typed in {label}"),
+            format!("a list literal {label}"),
             (list.expression(None), None),
         );
     }
     for (label, list) in lists::temporal_strings().iter().take(1) {
         made = made.with(
-            format!("a list typed in {label} as List(Date)"),
+            format!("a list literal {label} as List(Date)"),
             (list.expression(Some("List(Date)")), None),
         );
     }
@@ -623,7 +623,7 @@ fn limits() -> Choices<Option<Written>> {
     }
     axis.one_of_each(
         Scale::of_run(),
-        "the sign of the limit and the smallest class of whole numbers that holds it",
+        "the sign of the limit and the smallest class of integers that holds it",
         |label, written| match written {
             Some(Written::Integer(number)) => {
                 format!("{:?}", literals::sign_and_dtype_of_integer(*number))
@@ -782,7 +782,7 @@ fn keys() -> Vec<(&'static str, Keys)> {
         ("the first row of the column", Form::FirstRow),
         ("a literal of its class", Form::Literal),
         ("a typed null of its class", Form::NullWithDtype),
-        ("a whole number with no dtype", Form::IntegerWithoutDtype),
+        ("an integer with no dtype", Form::IntegerWithoutDtype),
     ] {
         all.push((label, Keys::Of(vec![Key::Held(form)])));
     }
@@ -791,7 +791,7 @@ fn keys() -> Vec<(&'static str, Keys)> {
         Keys::Of(vec![Key::BooleanWithoutDtype]),
     ));
     all.push((
-        "the column and a column of whole numbers",
+        "the column and a column of integers",
         Keys::Of(vec![Key::Held(Form::Column), Key::Helper]),
     ));
     all.push((
@@ -1397,12 +1397,12 @@ fn every_step_over_a_table_of_no_column_gives_the_rows_python_gives() {
 // ---------------------------------------------------------------------------
 // What the grids know of where the walk and Polars part
 
-/// The forms of a value that are one value: a literal, one value of a column, a string or a Boolean
+/// The forms of a value that are a scalar: a literal, one value of a column, a string or a Boolean
 /// literal, and a typed null; a column and the first row of one are not.
 const SCALAR_FORMS: [&str; 5] = [
     " a literal",
     " one value",
-    " typed in",
+    " literal",
     "a typed null",
     " as ",
 ];
@@ -1433,7 +1433,7 @@ fn known_unique() -> Vec<Known<Kind>> {
                 .is("engine", "in memory"),
             "a key of the first row of a column, which is one row where the table has more: the \
              in-memory engine refuses it as a series whose length does not match the table's \
-             height, where the streaming engine and the one Polars picks take it as one value for \
+             height, where the streaming engine and the one Polars picks take it as a scalar for \
              every row; the walk allows it, as the same key in the others is accepted (a Polars \
              bug candidate, #292)",
         )
@@ -1584,9 +1584,9 @@ fn known_by_design() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().contains_one_of("value", [" the first row"]),
-            "the first row is one value on every table that has a row, which Polars meets with \
-             each of the rows of the others or takes as one value, and the walk reads it as a \
-             count the data decide, which is neither one value nor the table's rows: stricter \
+            "the first row is a scalar on every table that has a row, which Polars meets with \
+             each of the rows of the others or takes as a scalar, and the walk reads it as a \
+             count the data decide, which is neither a scalar nor the table's rows: stricter \
              by design",
         )
         .saying("rule values-meet-in-count"),
@@ -1794,7 +1794,7 @@ fn known_values() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().contains_one_of("value", SCALAR_FORMS),
-            "a literal is one value, which Polars casts to the dtype it fills or broadcasts as it \
+            "a literal is a scalar, which Polars casts to the dtype it fills or broadcasts as it \
              does not a column, and the tables measure the argument as a column of its dtype: a \
              string, a Boolean, a duration, a list, an array or a struct filled into another dtype \
              is refused by the tables, at execution or at schema resolution, where Polars casts \

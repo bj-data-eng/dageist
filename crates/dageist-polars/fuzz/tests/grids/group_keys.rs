@@ -10,7 +10,7 @@
 //! aggregate reads no column either, as the count of the groups does, the projection has pruned the
 //! table to no column, and the query plan panics. The engine asks Polars' own analysis of each key
 //! where it builds a group by that counts its groups: whether it depends on the table, as a column,
-//! the rows or a window over them does, and whether it is one value. The engine refuses the group
+//! the rows or a window over them does, and whether it is a scalar. The engine refuses the group
 //! by, by the rule `group-keys-depend-on-the-table`, before Polars is asked, where no key depends
 //! on the table and one is not one value. Polars is asked of the document by the harness's asker,
 //! which builds through the catalogue's functions and holds no check of the keys, and of a query
@@ -429,7 +429,7 @@ fn shapes() -> Vec<Shape> {
         Box::new(|c| alone(when_json(boolean(true), c.clone(), integer_literal(2)))),
     );
     add(
-        "a condition of one value or the call",
+        "a condition of a scalar or the call",
         Box::new(|c| alone(when_json(boolean(true), integer_literal(1), c.clone()))),
     );
     add(
@@ -457,7 +457,7 @@ fn shapes() -> Vec<Shape> {
         }),
     );
     add(
-        "a condition of one value or the sum of the call",
+        "a condition of a scalar or the sum of the call",
         Box::new(|c| {
             alone(when_json(
                 boolean(true),
@@ -760,13 +760,13 @@ fn shapes() -> Vec<Shape> {
             json!({ "dtype": dtype("String") }),
         ),
         (
-            "the characters of a text",
+            "the characters of a string",
             string_literal("ab"),
             "Expr.str.len_chars",
             json!({}),
         ),
         (
-            "a text that starts with a literal",
+            "a string that starts with a literal",
             string_literal("ab"),
             "Expr.str.starts_with",
             json!({ "prefix": string_literal("a") }),
@@ -1038,7 +1038,7 @@ fn known() -> Vec<Known<Kind>> {
         ),
         "the tables of allowed combinations hold no entry for polars.struct as the first call of a \
          key, so the walk refuses the key by its structure, whatever it makes: stricter by design, \
-         where Polars takes a struct of values that are one value or of a count that a finish \
+         where Polars takes a struct of values that are a scalar or of a count that a finish \
          other than the count of the groups gives something to read",
     )
     .saying("`polars.struct` is not supported"),

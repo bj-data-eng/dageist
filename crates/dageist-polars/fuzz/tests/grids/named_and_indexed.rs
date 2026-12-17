@@ -859,7 +859,7 @@ fn counts() -> Choices<Value> {
     .with("typed 2 as a float", literal_with_dtype(2, "Float64"))
     .with("typed -1 as a signed byte", literal_with_dtype(-1, "Int8"))
     .with(
-        "a null of whole numbers",
+        "a null of integers",
         expression_from(
             call(
                 "polars.lit",
@@ -869,7 +869,7 @@ fn counts() -> Choices<Value> {
         ),
     )
     .with(
-        "a null typed in",
+        "a null literal",
         expression_from(
             call("polars.lit", json!({ "value": { "boolean": null } })),
             Vec::new(),
@@ -879,7 +879,7 @@ fn counts() -> Choices<Value> {
         "a number with a fraction",
         dageist_polars_fuzz::doc::float_literal(2.5),
     )
-    .with("a text", dageist_polars_fuzz::doc::string_literal("2"))
+    .with("a string", dageist_polars_fuzz::doc::string_literal("2"))
     .with(
         "a flag",
         expression_from(
@@ -892,13 +892,13 @@ fn counts() -> Choices<Value> {
         expression_from(call("polars.len", json!({})), Vec::new()),
     )
     .with(
-        "the first row of a column of whole numbers",
+        "the first row of a column of integers",
         expression_from(
             dageist_polars_fuzz::doc::column_call("n"),
             vec![call("Expr.first", json!({}))],
         ),
     )
-    .with("a column of whole numbers", column("n"))
+    .with("a column of integers", column("n"))
     .with("a column of text", column("k"))
 }
 
@@ -910,7 +910,7 @@ fn counts_verdicts() -> Verdicts<Outcome> {
                 "dtype",
                 [
                     ("none, so Float64", None),
-                    ("whole numbers", Some("Int8".to_owned())),
+                    ("integers", Some("Int8".to_owned())),
                     ("text", Some("String".to_owned())),
                 ],
             ),
@@ -935,9 +935,9 @@ fn after_verdicts() -> Verdicts<Outcome> {
                 "dtype",
                 [
                     ("none, so Float64", None),
-                    ("whole numbers", Some("Int8".to_owned())),
+                    ("integers", Some("Int8".to_owned())),
                     ("text", Some("String".to_owned())),
-                    ("a list of whole numbers", Some("List(Int64)".to_owned())),
+                    ("a list of integers", Some("List(Int64)".to_owned())),
                 ],
             ),
             |point, word| point.word = word.clone(),
@@ -1207,7 +1207,7 @@ fn indices_given() -> Choices<Vec<At>> {
     });
     relative.and(far).one_of_each(
         Scale::of_run(),
-        "sign and smallest class of whole numbers for the far indices, each index counted from the width of its own",
+        "sign and smallest class of integers for the far indices, each index counted from the width of its own",
         |label, indices| match indices.as_slice() {
             [At::Far(index)] => format!("{:?}", literals::sign_and_dtype_of_integer(*index)),
             _ => label.to_owned(),
@@ -2090,7 +2090,10 @@ fn flattened_arguments(entry: &str, inputs: Vec<Value>) -> Value {
 /// What holds the inputs, as an expression, or a step. A step and a having take no context and
 /// stand nowhere, so the axes `nesting` and `index` do not change their cells, and each is asked
 /// once for every choice of them.
-fn held(holder: Holder, given: Given) -> Result<(Option<Value>, Option<StepOfEmptySelection>), String> {
+fn held(
+    holder: Holder,
+    given: Given,
+) -> Result<(Option<Value>, Option<StepOfEmptySelection>), String> {
     let inputs = given.inputs(holder.of());
     let constraints = if given == Given::EmptyBesideConstraint {
         if !holder.takes_constraints() {
@@ -2154,7 +2157,10 @@ fn held(holder: Holder, given: Given) -> Result<(Option<Value>, Option<StepOfEmp
             )),
             None,
         ),
-        Holder::StepFilter(entry) => (None, Some(StepOfEmptySelection::Step(entry, joined(inputs)))),
+        Holder::StepFilter(entry) => (
+            None,
+            Some(StepOfEmptySelection::Step(entry, joined(inputs))),
+        ),
         Holder::Having => (None, Some(StepOfEmptySelection::Having(many(inputs)))),
         Holder::Flattens(entry) => (
             Some(expression_from(
@@ -2482,7 +2488,7 @@ fn known_with_classes() -> Vec<Known<Kind>> {
 /// The words the walk says where a function gives several columns, or none, and so no dtype.
 const NO_DTYPE: [&str; 4] = [
     "the dtype of the expression before",
-    "the dtype of the function the expression starts with is not known",
+    "the dtype of the root of the expression is not known",
     "the names the expression gives are not known",
     "gives no expression",
 ];
@@ -2570,7 +2576,7 @@ fn known_counts() -> Vec<Known<Kind>> {
         .saying("could not parse value '-1' as a size"),
         Known::new(
             Kind::PolarsRefusesOnly,
-            Pattern::new().is("count", "a null of whole numbers"),
+            Pattern::new().is("count", "a null of integers"),
             "the walk judges a null with an explicit dtype as the value of that dtype, where \
              Polars reads it as a count that is no number of values and refuses it, whatever the \
              rows (#228)",
@@ -2579,7 +2585,7 @@ fn known_counts() -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new()
-                .is("count", "the first row of a column of whole numbers")
+                .is("count", "the first row of a column of integers")
                 .one_of("table", ["every column all null", "no rows"]),
             "the first row of a column is a number the rows decide, and it is a null where every \
              row is null or where there is no row, which Polars refuses as a count and the walk \
@@ -3047,7 +3053,7 @@ fn known_units_after_a_call() -> Vec<Known<Kind>> {
     let array = |dtype: &DataType| matches!(dtype, DataType::Array(..));
     known.push(the_dtype_of_a_dtype_group_after_a_call(
         labels_of_columns_of_another_dtype(datetime),
-        "moments",
+        "datetimes",
         "the walk gives a Datetime after `alias` or `first` as the example of the class, \
          `Datetime(us)` naive or time-zone-aware, where the column is of the time unit \
          milliseconds or nanoseconds, which Polars keeps (#425)",
@@ -3544,7 +3550,7 @@ fn known_empty_selections() -> Vec<Known<Kind>> {
                 .one_of("given", BESIDE_A_COLUMN),
             "the walk does not know how many values `filter` keeps, which the rows decide, so it \
              refuses them beside the other values of the context by the rule values-meet-in-count; \
-             on this table Polars accepts what the predicate keeps, which is one value, as many as \
+             on this table Polars accepts what the predicate keeps, which is a scalar, as many as \
              stand beside them, or none: none beside the one value of a group, and none as the \
              value of a condition that is null in every row, which the in-memory engine accepts: \
              decided by data",

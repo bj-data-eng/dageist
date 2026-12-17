@@ -529,7 +529,7 @@ fn replacement_cases() -> Vec<Trial> {
             methods.push(replace_booleans());
         }
         cases.push(select(
-            format!("{method} broadcasts a text literal beside a column"),
+            format!("{method} broadcasts a string literal beside a column"),
             expression_from(
                 call("polars.lit", json!({ "value": { "string": "abc" } })),
                 methods,

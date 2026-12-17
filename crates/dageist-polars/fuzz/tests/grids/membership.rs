@@ -150,7 +150,7 @@ fn forms() -> Choices<Form> {
     }
     // A literal that a method is called on, and then gathered: Polars folds some of these into a
     // literal, which a join's key may hold, and not others.
-    let integer = literals::one_of(Representative::Int64).expect("a whole number typed in");
+    let integer = literals::one_of(Representative::Int64).expect("an integer literal");
     let int64 = world.column("Int64");
     let calls = axes::calls_that("call", Effect::Keeps, &[Representative::Int64]);
     for (label, entry) in calls.iter() {
@@ -179,14 +179,14 @@ fn forms() -> Choices<Form> {
             );
         }
     }
-    // A list literal is one value of the dtype `List(T)`, whose inner dtype is inferred as Python
+    // A list literal is a scalar of the dtype `List(T)`, whose inner dtype is inferred as Python
     // infers it: every sequence of the classes of two elements, empty and all null among them, and
     // the list of one element of every class given the dtype of a list of that class.
     for (label, list) in lists::sequences(2).iter() {
         axis = axis.with(
             labelled(
                 &gathered(&DataType::Int64),
-                &format!("a list typed in {label}"),
+                &format!("a list literal {label}"),
             ),
             Form::of(list.expression(None)),
         );
@@ -196,7 +196,7 @@ fn forms() -> Choices<Form> {
             axis = axis.with(
                 labelled(
                     &gathered(&polars_example_dtype(class)),
-                    &format!("a list typed in {} as {word}", list.label()),
+                    &format!("a list literal {} as {word}", list.label()),
                 ),
                 Form::of(list.expression(Some(&word))),
             );
@@ -211,7 +211,7 @@ fn forms() -> Choices<Form> {
             )),
         )
         .leave_out(
-            "a list of lists typed in",
+            "a list of lists literals",
             "a document holds a list literal one level deep: its elements are integers, floats, \
              strings, Booleans and nulls",
         );
@@ -221,7 +221,7 @@ fn forms() -> Choices<Form> {
 /// The original operand expressions and the column of empty lists, exercised with the original
 /// right key.
 fn original_forms() -> Choices<Form> {
-    let integer = literals::one_of(Representative::Int64).expect("a whole number typed in");
+    let integer = literals::one_of(Representative::Int64).expect("an integer literal");
     let cast = || call("Expr.cast", json!({ "dtype": { "dtype": "Int64" } }));
     let empty = World::get().column("empty lists");
     let forms = [
@@ -335,7 +335,7 @@ fn known() -> Vec<Known<Kind>> {
     known.push(
         Known::new(
             Kind::BuildRefusesOnly,
-            Pattern::new().contains_one_of("form", ["a list typed in"]),
+            Pattern::new().contains_one_of("form", ["a list literal"]),
             "a value of a dtype the list's dtype casts, that it cannot hold: an integer out of the \
              range the dtype holds, or a string that parses as no Date, Datetime or Time: the step \
              engine refuses the step as it builds the list, as Python does, and the walk does not \

@@ -813,11 +813,13 @@ pub(super) fn with_worker(cell: &Cell, engine: &Came, judged: Judged<Verdict>) -
             .list("items", items()),
     };
     let crashed = matches!(engine, Came::Panicked(_));
-    parity::second_judge(&case, Depth::Execution, crashed).apply(judged, |difference| match difference {
-        Difference::Differs(said) => Verdict(Kind::WorkerDiffers, said),
-        Difference::Panicked(said) => Verdict(Kind::PolarsPanicked, said),
-        Difference::Ended(said) => Verdict(Kind::WorkerEnded, said),
-        Difference::NotAnswered(said) => Verdict(Kind::NotAnswered, said),
+    parity::second_judge(&case, Depth::Execution, crashed).apply(judged, |difference| {
+        match difference {
+            Difference::Differs(said) => Verdict(Kind::WorkerDiffers, said),
+            Difference::Panicked(said) => Verdict(Kind::PolarsPanicked, said),
+            Difference::Ended(said) => Verdict(Kind::WorkerEnded, said),
+            Difference::NotAnswered(said) => Verdict(Kind::NotAnswered, said),
+        }
     })
 }
 

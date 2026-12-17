@@ -141,7 +141,7 @@ fn a_literal_without_dtype_is_the_dtype_polars_gives_it_and_is_no_predicate_with
             vec![],
         )]) }),
     );
-    let refusal = walk.refusal().expect("a whole number is no predicate");
+    let refusal = walk.refusal().expect("an integer is no predicate");
     assert!(refusal.at_end());
     assert_eq!(
         refusal.refusal().source(),

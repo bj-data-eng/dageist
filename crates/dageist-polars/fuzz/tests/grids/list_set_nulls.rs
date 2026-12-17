@@ -4,7 +4,7 @@
 //! the lists of the receiver with the lists of `other`. Polars means to accept a null as either:
 //! the documentation of the methods names no dtype or value they refuse, a null of a list is a null
 //! of a list in a select, a filter, `with_columns` and a window of one group, and on a table with
-//! no rows, and a set beside a list of nulls is a set. Where the null is one value that meets the
+//! no rows, and a set beside a list of nulls is a set. Where the null is a scalar that meets the
 //! lists of many rows or groups, its kernel reads the validity of the one beside the validity of
 //! the many and panics ("validity mask length must match the number of values"), in contexts and
 //! after calls that its engine decides: a Polars bug (#292), which the worker reports as "Polars
@@ -48,7 +48,7 @@
 //!   the rule of the elements refuses first;
 //! - a null that a call other than `cast` and `implode` keeps or makes (`shift`, `sort`, `replace`,
 //!   an operator beside it and the like): the cell would hold the call that precedes the set and
-//!   not the set, and Polars takes or panics on the null of one value the same wherever it comes
+//!   not the set, and Polars takes or panics on the null of a scalar the same wherever it comes
 //!   from.
 
 use dageist_catalog::allowed::{Context, Nested, Outer};
@@ -180,7 +180,7 @@ impl Given {
             ("a null with no dtype".to_owned(), Self::NullWithoutDtype),
             ("a null typed as a list".to_owned(), Self::NullWithDtype),
             ("a null cast to a list".to_owned(), Self::Cast),
-            ("a null whole number imploded".to_owned(), Self::Imploded),
+            ("a null integer imploded".to_owned(), Self::Imploded),
         ];
         for predicate in [Predicate::Literal, Predicate::Aggregate, Predicate::Column] {
             for (otherwise, words) in [(true, "a null and a null"), (false, "a null alone")] {
@@ -269,7 +269,7 @@ enum CallContext {
     WithColumns,
     /// A group by that has no key.
     GroupWithNoKey,
-    /// A window over a key that is one value, a literal.
+    /// A window over a key that is a scalar, a literal.
     WindowOverAScalar,
 }
 
@@ -578,7 +578,7 @@ fn set_nulls_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The labels of the nulls the grid crosses that are one value: a literal with no dtype, one typed
+/// The labels of the nulls the grid crosses that are a scalar: a literal with no dtype, one typed
 /// and one cast, and the conditions whose predicate is a literal or an aggregate.
 fn scalar_nulls() -> Vec<String> {
     Given::all()
@@ -607,7 +607,7 @@ fn known() -> Vec<Known<Kind>> {
         .collect();
     vec![
         // The Polars bug candidates: the walk models what Polars is meant to accept, which is a set
-        // beside a null of one value and beside the values that make a validity of the wrong length.
+        // beside a null of a scalar and beside the values that make a validity of the wrong length.
         Known::new(
             Kind::PolarsPanicked,
             Pattern::new().one_of("null", scalar),
@@ -715,7 +715,7 @@ fn known() -> Vec<Known<Kind>> {
                 .one_of(
                     "null",
                     [
-                        "a null whole number imploded",
+                        "a null integer imploded",
                         "the first of a column of lists, diff by 0",
                     ],
                 )

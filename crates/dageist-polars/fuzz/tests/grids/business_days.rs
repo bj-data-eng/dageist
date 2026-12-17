@@ -149,7 +149,7 @@ enum Holidays {
     Omitted,
     /// An expression, and the label of the column of the world it reads, where it reads one.
     Expression(Value, Option<String>),
-    /// A column of a class given as one value, the first row, a literal or a typed null of it.
+    /// A column of a class given as a scalar, the first row, a literal or a typed null of it.
     Form(Column, Form),
     /// A numeric literal without an explicit dtype, whatever its value.
     LiteralWithoutDtype(Written),
@@ -198,14 +198,14 @@ fn holidays() -> Choices<Holidays> {
         );
     for (label, list) in lists::sequences(2).iter() {
         axis = axis.with(
-            format!("a list typed in {label}"),
+            format!("a list literal {label}"),
             Holidays::of(list.expression(None)),
         );
     }
     for class in Representative::ALL {
         if let Some((list, word)) = lists::one_of_class(class) {
             axis = axis.with(
-                format!("a list typed in {} as {word}", list.label()),
+                format!("a list literal {} as {word}", list.label()),
                 Holidays::of(list.expression(Some(&word))),
             );
         }
@@ -554,7 +554,7 @@ fn known() -> Vec<Known<Kind>> {
     known.push(
         Known::new(
             Kind::BuildRefusesOnly,
-            Pattern::new().contains_one_of("holidays", ["a list typed in", "as List(Date)"]),
+            Pattern::new().contains_one_of("holidays", ["a list literal", "as List(Date)"]),
             "a value of a dtype the list's given inner dtype casts from, that it cannot hold: a \
              string that is no date, or a number that is no value of the inner dtype: the engine \
              refuses the step as it builds the list, as Python's constructor of a series does, and \
@@ -584,9 +584,9 @@ fn known() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("entry", "business_day_count")
                 .contains_one_of(axis, ["the first row of"]),
-            "the first row is one value on every table that has a row, which Polars meets with \
-             each of the rows of the others or takes as one value, and the walk reads it as a \
-             count the data decide, which is neither one value nor the table's rows: stricter by \
+            "the first row is a scalar on every table that has a row, which Polars meets with \
+             each of the rows of the others or takes as a scalar, and the walk reads it as a \
+             count the data decide, which is neither a scalar nor the table's rows: stricter by \
              design (#232)",
         )
         .saying("rule values-meet-in-count")
@@ -596,9 +596,9 @@ fn known() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().contains_one_of("n", ["the first row of"]),
-            "the first row is one value on every table that has a row, which Polars meets with each \
-             of the rows of the others or takes as one value, and the walk reads it as a count the \
-             data decide, which is neither one value nor the table's rows: stricter by design \
+            "the first row is a scalar on every table that has a row, which Polars meets with each \
+             of the rows of the others or takes as a scalar, and the walk reads it as a count the \
+             data decide, which is neither a scalar nor the table's rows: stricter by design \
              (#232)",
         )
         .saying("rule values-meet-in-count")

@@ -152,7 +152,7 @@ fn datetimes() -> Choices<DatetimeArguments> {
             .chain([
                 ("a year from a column", DatetimeArguments::YearFromAColumn),
                 (
-                    "a year from a text column",
+                    "a year from a string column",
                     DatetimeArguments::YearFromAStringColumn,
                 ),
             ]),
@@ -194,7 +194,7 @@ fn made_datetime(point: &Point) -> Value {
         Num::Integer(number) => integer_literal(number),
         Num::Float(number) => float_literal(number),
     };
-    let (year, rest) = match point.datetime.expect("a moment") {
+    let (year, rest) = match point.datetime.expect("a datetime") {
         DatetimeArguments::Constants(parts) => (part(parts[0]), parts),
         DatetimeArguments::YearFromAColumn => (column("y"), integer_parts([0, 1, 1, 0, 0, 0, 0])),
         DatetimeArguments::YearFromAStringColumn => {
@@ -448,7 +448,7 @@ fn nanosecond_range(parts: Parts) -> RangeRequest {
 }
 
 fn judge_edge(edge: &Edge) -> Judged<Edged> {
-    let parts = edge.datetime.expect("a moment");
+    let parts = edge.datetime.expect("a datetime");
     let panics = polars_panics(parts);
     let answer = fixture_engine().range_count(
         &RequestContext::within(std::time::Duration::from_secs(3600)),

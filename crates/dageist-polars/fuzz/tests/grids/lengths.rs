@@ -10,7 +10,7 @@
 //! Python parses each argument as an expression, and a string as a column, except the `value` of
 //! `extend_constant`, which it reads as a literal, a string among them. `append` takes `upcast`,
 //! which is true unless it is set: Polars then meets the dtypes of the two at their supertype, and
-//! refuses two that differ where it is false. `extend_constant` reads `value` as one value cast to
+//! refuses two that differ where it is false. `extend_constant` reads `value` as a scalar cast to
 //! the dtype of its receiver, as `fill_null` does, and `n` as a count: Polars reads the first value
 //! of the expression it is given and refuses it where it is no one value, negative or null.
 //! `arg_true` reads a column of Booleans, and gives indices as the dtype of an index, whose number
@@ -984,7 +984,7 @@ fn known() -> Vec<Known<Kind>> {
                 ),
                 "two expressions of one and of two values, or one of two values and the one value a \
                  call adds, are as many values as the three rows of the sample, which Polars \
-                 allows; a count that the data decide is neither one value nor the rows: stricter by \
+                 allows; a count that the data decide is neither a scalar nor the rows: stricter by \
                  design",
             )
             .saying("rule values-meet-in-count"),
@@ -993,9 +993,9 @@ fn known() -> Vec<Known<Kind>> {
                 Pattern::new()
                     .is("function", "Expr.arg_true")
                     .one_of("form", ["a literal", "one value", "the first row"]),
-                "the indices of the true values of one value are one index or none, as the value \
+                "the indices of the true values of a scalar are one index or none, as the value \
                  decides, which the walk does not read: it takes the count as one the data decide, \
-                 which is neither one value nor the table's rows, where Polars allows the value \
+                 which is neither a scalar nor the table's rows, where Polars allows the value \
                  that is true: stricter by design",
             )
             .saying_one_of(&["rule values-meet-in-count", "cannot end in"]),
@@ -1006,7 +1006,7 @@ fn known() -> Vec<Known<Kind>> {
                     .is("context", "group_key")
                     .one_of("form", ["a literal", "a typed null"]),
                 "Polars' streaming engine panics when it builds the query plan of a grouping by \
-                 the indices of the true values of one value, where its in-memory engine answers \
+                 the indices of the true values of a scalar, where its in-memory engine answers \
                  (#292)",
             )
             .saying("lower_group_by.rs"),

@@ -176,9 +176,10 @@ impl Fieldset {
         let fields = items
             .iter()
             .map(|item| match item.as_array().map(Vec::as_slice) {
-                Some([serde_json::Value::String(name), dtype]) => {
-                    Ok(Field::new(name.clone(), FieldDtype::from_json(dtype, depth)?))
-                }
+                Some([serde_json::Value::String(name), dtype]) => Ok(Field::new(
+                    name.clone(),
+                    FieldDtype::from_json(dtype, depth)?,
+                )),
                 _ => Err(format!("{item} is no field, which is a name and a dtype")),
             })
             .collect::<Result<Vec<_>, String>>()?;

@@ -115,7 +115,7 @@ fn seeds() -> Choices<Seed> {
          default is the cell `not set`",
     )
     .leave_out(
-        "a whole number given a dtype",
+        "an integer given a dtype",
         "a seed is an integer of the document, which takes no dtype",
     )
 }

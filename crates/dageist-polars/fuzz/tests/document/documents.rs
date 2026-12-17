@@ -199,9 +199,9 @@ fn integers(frame: &DataFrame, name: &str) -> Vec<Option<i64>> {
         .expect("a column")
         .as_materialized_series()
         .cast(&DataType::Int64)
-        .expect("a whole number")
+        .expect("an integer")
         .i64()
-        .expect("whole numbers")
+        .expect("integers")
         .iter()
         .collect()
 }

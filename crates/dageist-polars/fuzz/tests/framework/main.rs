@@ -442,7 +442,7 @@ fn every_needed_parameter_of_a_method_is_given_a_value_but_those_of_a_kind_no_gr
 
 #[test]
 fn what_a_call_does_after_a_class_is_what_the_tables_say_polars_does() {
-    // The absolute value of an integer is one, for each row; its sum is one value of its dtype for
+    // The absolute value of an integer is one, for each row; its sum is a scalar of its dtype for
     // an `Int64`; a test for a null is a Boolean for each row; a string has no sum.
     let entry = |id: &str| dageist_catalog::entry(id).expect("an entry");
     assert_eq!(
@@ -840,7 +840,9 @@ fn a_dtype_the_walk_claims_that_polars_does_not_resolve_is_a_difference_in_words
     ] {
         assert_eq!(
             exact_dtype_difference(claimed, planned),
-            Some(format!("the walk gives {claimed}, Polars resolves {planned}")),
+            Some(format!(
+                "the walk gives {claimed}, Polars resolves {planned}"
+            )),
             "{claimed} against {planned}"
         );
     }

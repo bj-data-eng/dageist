@@ -190,9 +190,11 @@ impl<V> Choices<V> {
         kind: impl Fn(&str, &V) -> K,
     ) -> Self {
         let mut seen = std::collections::BTreeSet::new();
-        self.thinned_by(scale, format!("one of each {thinning}"), |_, label, value| {
-            seen.insert(kind(label, value))
-        })
+        self.thinned_by(
+            scale,
+            format!("one of each {thinning}"),
+            |_, label, value| seen.insert(kind(label, value)),
+        )
     }
 
     fn thinned_by(

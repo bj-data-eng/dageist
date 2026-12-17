@@ -354,7 +354,8 @@ impl Settled {
             .map(|rest| {
                 let mut subexpressions = rest.split("--");
                 let first = subexpressions.next().unwrap_or(rest);
-                let also = subexpressions.filter_map(|subexpression| subexpression.strip_prefix("also-"));
+                let also =
+                    subexpressions.filter_map(|subexpression| subexpression.strip_prefix("also-"));
                 std::iter::once(first).chain(also).collect::<Vec<_>>()
             })
         {
@@ -441,14 +442,14 @@ impl Settled {
 }
 
 /// The most threads at which Polars still gives some cases another outcome than it gives on more:
-/// those of [`settled_on_few_threads`], and a sort key of one value whose subexpression it evaluates there
+/// those of [`settled_on_few_threads`], and a sort key of a scalar whose subexpression it evaluates there
 /// and never evaluates on more.
 const FEW_THREADS: usize = 2;
 
 /// What a kept case is settled as where Polars runs on few threads, if that is not what its name
 /// says. The cases are kept for what Polars does on its usual pool; on [`FEW_THREADS`] or fewer
 /// a debug build panics on the overflow of a running sum that it evaluates on more, and its
-/// streaming engine refuses a replacement of one value that it runs on more.
+/// streaming engine refuses a replacement of a scalar that it runs on more.
 fn settled_on_few_threads(name: &str) -> Option<Settled> {
     if polars_threads() > FEW_THREADS {
         return None;
@@ -458,7 +459,9 @@ fn settled_on_few_threads(name: &str) -> Option<Settled> {
         "fixed-polars-evaluates-an-overflow.case" if cfg!(debug_assertions) => {
             Some(Settled::Excused(vec![Limit::AnOverflow]))
         }
-        "by-in-memory-engine-a-replacement-in-a-sort-key-of-one-value.case" => Some(Settled::Stricter),
+        "by-in-memory-engine-a-replacement-in-a-sort-key-of-one-value.case" => {
+            Some(Settled::Stricter)
+        }
         _ => None,
     }
 }
@@ -474,7 +477,8 @@ fn kept_cases_replay_as_settled() {
         })
         .collect();
     files.sort();
-    let (mut fixed, mut stricter, mut by_design, mut by_in_memory_engine, mut by_rule) = (0, 0, 0, 0, 0);
+    let (mut fixed, mut stricter, mut by_design, mut by_in_memory_engine, mut by_rule) =
+        (0, 0, 0, 0, 0);
     let mut excused = std::collections::BTreeSet::new();
     let mut unsettled = Vec::new();
     for path in files {
@@ -510,7 +514,10 @@ fn kept_cases_replay_as_settled() {
         unsettled.join("\n")
     );
     assert!(fixed > 0, "a disagreement that was settled is kept");
-    assert!(stricter > 0, "a subexpression Polars does not evaluate is kept");
+    assert!(
+        stricter > 0,
+        "a subexpression Polars does not evaluate is kept"
+    );
     assert!(by_design > 0, "a count that is the rows by chance is kept");
     assert!(
         by_rule > 0,

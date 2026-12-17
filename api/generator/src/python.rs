@@ -632,9 +632,9 @@ fn strings(value: &serde_json::Value, field: &str) -> Result<Vec<String>, String
         .ok_or_else(|| format!("the inventory has no list {field}"))?
         .iter()
         .map(|item| {
-            item.as_str()
-                .map(str::to_owned)
-                .ok_or_else(|| format!("the inventory's {field} holds a value that is not a string"))
+            item.as_str().map(str::to_owned).ok_or_else(|| {
+                format!("the inventory's {field} holds a value that is not a string")
+            })
         })
         .collect()
 }

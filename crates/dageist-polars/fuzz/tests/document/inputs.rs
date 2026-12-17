@@ -158,7 +158,7 @@ fn a_value_is_written_as_polars_writes_it_and_a_null_value_has_no_string() {
             "cutoff",
             parameter_scalar(Scalar::new(DataType::Int64, AnyValue::Int64(1))),
         )
-        .expect("a whole number");
+        .expect("an integer");
     inputs
         .add_parameter(
             "label",

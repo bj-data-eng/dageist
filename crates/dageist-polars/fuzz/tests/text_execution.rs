@@ -53,7 +53,7 @@ fn a_step_read_from_text_runs_and_reports_as_the_same_step_made_in_the_editor() 
         .column("previous_order")
         .expect("the column")
         .i64()
-        .expect("whole numbers");
+        .expect("integers");
     let previous: Vec<Option<i64>> = (0..4).map(|row| previous_order.get(row)).collect();
     assert_eq!(previous, [None, None, Some(1), Some(2)]);
 }

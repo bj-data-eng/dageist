@@ -1,4 +1,4 @@
-//! The list literals a document writes: `polars.lit` of a list of values, which is one value of the
+//! The list literals a document writes: `polars.lit` of a list of values, which is a scalar of the
 //! dtype `List(T)`, and the axes the grids of them are built from.
 //!
 //! A list literal is made of the elements the editor writes, the value types of [`ElementDtype`], each a
@@ -171,13 +171,18 @@ fn every_sequence(longest: usize) -> Vec<Vec<ElementDtype>> {
 pub fn sequences(longest: usize) -> Choices<Listed> {
     let mut axis = Choices::new("elements");
     for element_dtypes in every_sequence(longest) {
-        let list = Listed::of(element_dtypes.iter().map(|element_dtype| element_dtype.written()).collect());
+        let list = Listed::of(
+            element_dtypes
+                .iter()
+                .map(|element_dtype| element_dtype.written())
+                .collect(),
+        );
         axis = axis.with(list.label(), list);
     }
     axis.leave_out(
         "a list of lists",
-        "a document holds a list of values typed in, one deep: the elements it types are numbers, \
-         texts, flags and nulls",
+        "a document holds a list literal, one deep: the elements it writes are numbers, \
+         strings, flags and nulls",
     )
 }
 
@@ -247,7 +252,7 @@ pub fn temporal_strings() -> Choices<Listed> {
             "2020-01-06T01:02:03Z",
             "01:02:03",
             "1d",
-            "not a moment",
+            "not a datetime",
         ]
         .into_iter()
         .map(|string| {

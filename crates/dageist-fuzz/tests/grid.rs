@@ -77,7 +77,9 @@ fn integers(name: &'static str, values: &[u32]) -> Choices<u32> {
 fn grid(left: &[u32], right: &[u32]) -> Grid<Point> {
     Grid::<Point>::new("toy")
         .axis(integers("left", left), |point, value| point.left = *value)
-        .axis(integers("right", right), |point, value| point.right = *value)
+        .axis(integers("right", right), |point, value| {
+            point.right = *value
+        })
 }
 
 /// The toy judge: an even sum agrees, an odd one differs, and a left of 9 cannot be built.

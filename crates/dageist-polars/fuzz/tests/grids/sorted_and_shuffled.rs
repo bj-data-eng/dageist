@@ -91,7 +91,7 @@ use polars::prelude::{DataFrame, Engine, IntoSeries, NamedFrom, Series, SortOpti
 use serde_json::{Map, Value, json};
 
 use super::explode_elements::{
-    by_in_memory_engine, in_memory_line, execution_dtype_differs_from_schema, streaming_line,
+    by_in_memory_engine, execution_dtype_differs_from_schema, in_memory_line, streaming_line,
 };
 use super::rolling::{
     COUNTED_KEYS, ExpressionContext, Form, NO_CLASS, given, keys, known_unbuildable, select,
@@ -303,7 +303,7 @@ fn rows_of(column: &Column, data: Data, setting: Setting) -> Result<Option<Serie
             };
             let three = Series::new("".into(), numbers);
             let cast = three.cast(&column.dtype).map_err(|error| {
-                format!("a whole number does not cast to {}: {error}", column.label)
+                format!("an integer does not cast to {}: {error}", column.label)
             })?;
             Some(cast.with_name(name.into()))
         }
@@ -480,7 +480,7 @@ fn receivers() -> Choices<(Column, Form)> {
         }
     }
     axis.with(
-        "an open whole number",
+        "an open integer",
         (
             World::get().column("Int64").clone(),
             Form::IntegerWithoutDtype,
@@ -826,7 +826,7 @@ fn receivers_grid() -> Verdicts<Outcome> {
 }
 
 /// The grid of every context, for each method with four settings, over the receivers
-/// `own_receivers` names, as a column and as one value of it, in each engine.
+/// `own_receivers` names, as a column and as a scalar of it, in each engine.
 fn contexts_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("sorted-and-shuffled-contexts")
@@ -980,7 +980,7 @@ fn after_data_grid() -> Verdicts<Outcome> {
                 "the first value of a column, a literal of its class and an integer literal \
                  without an explicit dtype are crossed with no call after: the grid of the \
                  receivers crosses them in a select; a null literal is crossed here for the walk \
-                 reads a null that a call keeps as one value, and a call after it is judged of it, \
+                 reads a null that a call keeps as a scalar, and a call after it is judged of it, \
                  which is the count the first value of a column gives",
             ),
             |point, form| point.form = Some(*form),
@@ -1057,7 +1057,7 @@ fn left_out_of_the_keys(id: &str) -> String {
             .to_owned(),
         "Expr.dt.offset_by" => {
             "it reads no sorted flag of its `by`, which gives the amounts; it gives the sorted \
-             flag of what it follows to its result where `by` is one value that is a constant \
+             flag of what it follows to its result where `by` is a scalar that is a constant \
              duration for the time zone of what it follows (no months where it is naive or in UTC, \
              and no months, weeks or days in another time zone) and none where it is not (or where \
              `by` is a column of amounts), so that it is a call after a method, which hands a \
@@ -1266,10 +1266,10 @@ const ELEMENTWISE_WORDS: [&str; 2] = [
 ];
 
 /// The contexts of the key of the `sort` step, and of the order of a window inside it, which Polars
-/// does not evaluate where the key is wholly one value.
+/// does not evaluate where the key is wholly a scalar.
 const SORT_KEYS: [&str; 2] = ["sort", "sort > over.order_by"];
 
-/// The contexts of a key that Polars does evaluate where it is wholly one value, and accepts where
+/// The contexts of a key that Polars does evaluate where it is wholly a scalar, and accepts where
 /// the walk refuses a call that is not elementwise: a join's left key, and the key that orders a
 /// window in an aggregation of a group.
 const EVALUATED_KEYS: [&str; 2] = ["join_left", "aggregate > over.order_by"];
@@ -1347,9 +1347,9 @@ fn known_of_the_calls_after() -> Vec<Known<Kind>> {
                 .is("context", "sort")
                 .one_of("engine", ["streaming", "the one Polars picks"])
                 .is("call after", "Expr.slice(1, 1)"),
-            "a slice of one value is one value, which the streaming engine of Polars, and the one \
+            "a slice of a scalar is a scalar, which the streaming engine of Polars, and the one \
              it picks, broadcast as a key of the `sort` step, where the in-memory engine refuses \
-             it as a column of one value beside more rows; the walk says a count the data decide \
+             it as a column of a scalar beside more rows; the walk says a count the data decide \
              and refuses it (#430)",
         )
         .saying_one_of(&COUNT_WORDS),
@@ -1363,7 +1363,7 @@ fn known_of_the_calls_after() -> Vec<Known<Kind>> {
             "the sample's Boolean holds a true, a null and a true, so the value that occurs most \
              is the one value true, which the streaming engine of Polars, and the one it picks, \
              broadcast as a key of the `sort` step, where the in-memory engine refuses it as a \
-             column of one value beside more rows; the walk says a count the data decide and \
+             column of a scalar beside more rows; the walk says a count the data decide and \
              refuses it (#430)",
         )
         .saying_one_of(&COUNT_WORDS),
@@ -1428,7 +1428,7 @@ fn known_of_the_calls_after() -> Vec<Known<Kind>> {
             "`search_sorted` of a literal gives that one index, a value fewer than the rows, which \
              the walk accepts as the key of a window's order or of the `sort` step, and which \
              Polars refuses there, in every engine as the order of a window and in the in-memory \
-             engine as a key of `sort`, as it does `unique` of one value (#430)",
+             engine as a key of `sort`, as it does `unique` of a scalar (#430)",
         )
         .saying_one_of(&[
             "order by expression evaluated to a length",
@@ -1451,7 +1451,7 @@ fn known_of_the_calls_after() -> Vec<Known<Kind>> {
             Pattern::new()
                 .one_of("context", SORT_KEYS)
                 .one_of("call after", aggregation_calls()),
-            "a key that is wholly one value, as an aggregation of the values is, is taken whole by \
+            "a key that is wholly a scalar, as an aggregation of the values is, is taken whole by \
              Polars as the key of the `sort` step and as the key that orders a window inside it, \
              whatever methods it holds, and is not evaluated; the walk refuses a call in such a \
              key that a dtype does not accept, as the sum of a date or of a string, by what the \
@@ -1464,7 +1464,7 @@ fn known_of_the_calls_after() -> Vec<Known<Kind>> {
                 .starts("call", "Expr.shuffle")
                 .one_of("context", EVALUATED_KEYS)
                 .one_of("call after", aggregation_calls()),
-            "Polars evaluates a key that is wholly one value, a `shuffle` followed by a call that \
+            "Polars evaluates a key that is wholly a scalar, a `shuffle` followed by a call that \
              gives one value, as `shuffle(1).max()` is, as a join's left key and as the key that \
              orders a window in an aggregation of a group, and accepts it, where the walk refuses \
              the `shuffle` with the tables' words for a call that is not elementwise (#426)",
@@ -1505,7 +1505,7 @@ fn known() -> Vec<Known<Kind>> {
                     .starts("call", "Expr.shuffle")
                     .one_of("context", EVALUATED_KEYS)
                     .is("form", "one value"),
-                "Polars evaluates a key that is wholly one value, the first value of a column that \
+                "Polars evaluates a key that is wholly a scalar, the first value of a column that \
                  `shuffle` follows, as a join's left key and as the key that orders a window in an \
                  aggregation of a group, and accepts it, where the walk refuses the `shuffle` with \
                  the tables' words for a call that is not elementwise (#426)",

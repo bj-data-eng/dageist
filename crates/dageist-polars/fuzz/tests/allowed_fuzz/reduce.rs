@@ -10,7 +10,7 @@ use dageist_engine_contract::{Call, Expression, Value};
 use dageist_polars_fuzz::entry_of;
 
 use super::case::Case;
-use super::structs::{Field, Fieldset, FieldDtype, Structs};
+use super::structs::{Field, FieldDtype, Fieldset, Structs};
 
 /// Whether `smaller` encodes shorter than `larger`, or the same length and
 /// lexically below it, as the framework's search measures.

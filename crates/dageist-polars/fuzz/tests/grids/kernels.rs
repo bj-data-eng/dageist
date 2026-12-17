@@ -78,7 +78,7 @@ fn grouped_in(
             "LazyGroupBy.agg",
             json!({ "named_aggs": named(vec![("out", value)]) }),
         )],
-        // A predicate is one value for each group: whether every value is no null.
+        // A predicate is a scalar for each group: whether every value is no null.
         Context::Having => vec![
             call(
                 "LazyGroupBy.having",
@@ -473,7 +473,7 @@ static LEGACY_OPERANDS: LazyLock<DataFrame> = LazyLock::new(|| {
     let mut frame = World::get().of(&[]);
     frame
         .with_column(Series::new("t".into(), ["x", "y", "x"]).into())
-        .expect("the legacy text column has three rows")
+        .expect("the legacy string column has three rows")
         .with_column(
             Series::new("d".into(), [1_i32, 2, 3])
                 .cast(&DataType::Date)
@@ -815,7 +815,7 @@ fn given_known() -> Vec<Known<Kind>> {
                 .one_of("argument", ["column", "literal", "aggregate"]),
             "the key of a method that follows a key is as many values as the values it follows, \
              and a temporal value or an index; a numeric literal without an explicit dtype beside \
-             a column, or a column beside a literal receiver, is one value beside many, which \
+             a column, or a column beside a literal receiver, is a scalar beside many, which \
              Polars refuses; the walk leaves a numeric literal without an explicit dtype not known \
              (#227), and does not meet the count of the key with the values' as it does for a key \
              that is a column of a known class, which the grids of the exponentially weighted \
@@ -859,7 +859,7 @@ fn given_known() -> Vec<Known<Kind>> {
                 .one_of("method", ["Expr.replace(old)", "Expr.replace_strict(old)"])
                 .is("argument", "null"),
             "the tables measured the values a replacement replaces as a column of the dtype Null, \
-             whose values repeat, which a replacement refuses, and a null literal is one value, \
+             whose values repeat, which a replacement refuses, and a null literal is a scalar, \
              which Polars takes, in a select as well (#228)",
         )
         .saying("must not contain duplicates"),
@@ -956,7 +956,7 @@ fn given_known() -> Vec<Known<Kind>> {
                 .is("argument", "column"),
             "Polars refuses a count that is given the values of a column, in a select as well, so \
              the cell is not the group's: the catalogue does not take the count of head, limit and \
-             tail as one value (#252)",
+             tail as a scalar (#252)",
         )
         .saying("must be a scalar value"),
         Known::new(

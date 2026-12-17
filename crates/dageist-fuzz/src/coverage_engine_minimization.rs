@@ -134,7 +134,11 @@ impl CoverageEngineMinimizer {
     }
     /// The returned bytes require repeated ordinary owner replay against the
     /// selected failure key. A smaller input can trigger a different failure.
-    pub fn failure_proposal(&self, entropy: &[u8], cancel: &AtomicBool) -> Result<CoverageEngineProposal> {
+    pub fn failure_proposal(
+        &self,
+        entropy: &[u8],
+        cancel: &AtomicBool,
+    ) -> Result<CoverageEngineProposal> {
         if entropy.len() as u64 > self.limits.input_bytes {
             return Err(error("original entropy exceeds input ceiling"));
         }
@@ -149,7 +153,9 @@ impl CoverageEngineMinimizer {
             format!("-runs={}", self.limits.attempts).into(),
             format!(
                 "-rss_limit_mb={}",
-                self.limits.coverage_engine_memory_bytes.div_ceil(1024 * 1024)
+                self.limits
+                    .coverage_engine_memory_bytes
+                    .div_ceil(1024 * 1024)
             )
             .into(),
             // The pinned minimizer sets its own maximum from the admitted
@@ -202,7 +208,9 @@ impl CoverageEngineMinimizer {
             format!("-runs={}", self.limits.attempts).into(),
             format!(
                 "-rss_limit_mb={}",
-                self.limits.coverage_engine_memory_bytes.div_ceil(1024 * 1024)
+                self.limits
+                    .coverage_engine_memory_bytes
+                    .div_ceil(1024 * 1024)
             )
             .into(),
             format!("-max_len={}", self.limits.input_bytes).into(),
@@ -382,5 +390,10 @@ fn error(detail: &str) -> FuzzError {
     FuzzError::new(FuzzErrorKind::Resource, "coverage engine proposal", detail)
 }
 fn io_error(source: std::io::Error) -> FuzzError {
-    FuzzError::with_source(FuzzErrorKind::Io, "coverage engine proposal", "I/O failure", source)
+    FuzzError::with_source(
+        FuzzErrorKind::Io,
+        "coverage engine proposal",
+        "I/O failure",
+        source,
+    )
 }

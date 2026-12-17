@@ -369,7 +369,9 @@ impl Options {
             ));
         }
         if (o.corpus.is_some() || o.coverage_engine_proposal) && o.command != "minimize" {
-            return Err(invalid("corpus and coverage engine proposals require minimize"));
+            return Err(invalid(
+                "corpus and coverage engine proposals require minimize",
+            ));
         }
         if o.wall_ms > 86_400_000
             || o.case_ms > 600_000
@@ -842,7 +844,9 @@ fn preflight(o: &Options, cancel: &AtomicBool) -> Result<Preflight> {
         {
             return Err(invalid("--artifact required"));
         }
-        if o.coverage_engine_proposal && target.descriptor().encoding() != crate::InputEncoding::RawBytes {
+        if o.coverage_engine_proposal
+            && target.descriptor().encoding() != crate::InputEncoding::RawBytes
+        {
             return Err(invalid(
                 "coverage engine proposals require a raw-byte target; structured cases use owner candidates",
             ));
@@ -1992,8 +1996,9 @@ fn replay_or_minimize(
             if !options.coverage_engine_proposal {
                 return Ok((Vec::new(), 0, None));
             }
-            let coverage_engine = coverage_engine
-                .ok_or_else(|| invalid("coverage engine proposal requires the recorded coverage build"))?;
+            let coverage_engine = coverage_engine.ok_or_else(|| {
+                invalid("coverage engine proposal requires the recorded coverage build")
+            })?;
             let generated = worker_call(
                 executable,
                 &run,
@@ -2379,7 +2384,11 @@ fn run_options(options: &Options, cancellation: &AtomicBool) -> Result<CampaignS
     let coverage_build = if let Some(coverage_engine_label) = &preflight.coverage_engine {
         let (executable, coverage_engine_identity) =
             build(options, &preflight, target, &work, true, cancellation)?;
-        identity = combine_coverage_engine_identity(&identity, &coverage_engine_identity, coverage_engine_label)?;
+        identity = combine_coverage_engine_identity(
+            &identity,
+            &coverage_engine_identity,
+            coverage_engine_label,
+        )?;
         Some(executable)
     } else {
         None
@@ -2544,8 +2553,10 @@ fn combine_coverage_engine_identity(
             serde_json::to_vec(coverage_engine).map_err(|e| infrastructure(e.to_string()))?,
         ),
     )?);
-    spec.coverage_engine = format!("{coverage_engine_label}; canonical replay via isolated owner protocol");
-    spec.sanitizer = "address; sanitizer-coverage-level=4; coverage feature in coverage engine build".into();
+    spec.coverage_engine =
+        format!("{coverage_engine_label}; canonical replay via isolated owner protocol");
+    spec.sanitizer =
+        "address; sanitizer-coverage-level=4; coverage feature in coverage engine build".into();
     BuildIdentity::new(spec)
 }
 fn origin_requires_coverage(options: &Options, work: &Path) -> Result<bool> {
@@ -2584,7 +2595,9 @@ fn origin_requires_coverage(options: &Options, work: &Path) -> Result<bool> {
             "artifact must name immutable failure or capture evidence",
         ));
     };
-    Ok(providers.iter().any(|p| p.role() == ContentRole::CoverageEngine))
+    Ok(providers
+        .iter()
+        .any(|p| p.role() == ContentRole::CoverageEngine))
 }
 
 fn run_parallel(

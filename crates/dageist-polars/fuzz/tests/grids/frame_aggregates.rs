@@ -478,9 +478,9 @@ fn kind_of_share(written: &Written) -> String {
         }
     };
     match written {
-        Written::Integer(number) => format!("a whole number {}", side(*number as f64)),
+        Written::Integer(number) => format!("an integer {}", side(*number as f64)),
         Written::Float(number) => format!("a fraction {}", side(*number)),
-        Written::String(_) => "a text".to_owned(),
+        Written::String(_) => "a string".to_owned(),
         Written::Boolean(_) => "a flag".to_owned(),
         Written::Null => "a null".to_owned(),
     }
@@ -511,13 +511,13 @@ fn shares(with_columns: bool) -> Choices<Value> {
         );
     }
     for (label, expression) in [
-        ("the column of whole numbers", column("n")),
+        ("the column of integers", column("n")),
         (
-            "the first row of the column of whole numbers",
+            "the first row of the column of integers",
             column_then("n", vec![call("Expr.first", json!({}))]),
         ),
         (
-            "the largest of the column of whole numbers",
+            "the largest of the column of integers",
             column_then("m", vec![call("Expr.max", json!({}))]),
         ),
         (

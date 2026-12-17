@@ -209,24 +209,9 @@ fn every_aggregate_of_the_group_sorted_in_a_pivot_gives_one_value_for_each_group
     // The numbers `n` of the group `x` are 1, 2, 4 and 5, those of `y` are 3 and 6, and a group
     // that holds no row gives no value, or a count of 0.
     let aggregates = [
-        (
-            "Expr.first",
-            Cell::Integer(1),
-            Cell::Integer(3),
-            Cell::Null,
-        ),
-        (
-            "Expr.last",
-            Cell::Integer(5),
-            Cell::Integer(6),
-            Cell::Null,
-        ),
-        (
-            "Expr.max",
-            Cell::Integer(5),
-            Cell::Integer(6),
-            Cell::Null,
-        ),
+        ("Expr.first", Cell::Integer(1), Cell::Integer(3), Cell::Null),
+        ("Expr.last", Cell::Integer(5), Cell::Integer(6), Cell::Null),
+        ("Expr.max", Cell::Integer(5), Cell::Integer(6), Cell::Null),
         (
             "Expr.n_unique",
             Cell::Integer(4),
@@ -259,16 +244,8 @@ fn the_largest_string_of_the_group_sorted_in_a_pivot_is_the_string_of_each_group
     assert_eq!(
         ran(&text, &working("s")),
         Ok(vec![
-            vec![
-                Cell::Integer(1),
-                Cell::String("t".to_owned()),
-                Cell::Null
-            ],
-            vec![
-                Cell::Integer(2),
-                Cell::Null,
-                Cell::String("u".to_owned())
-            ],
+            vec![Cell::Integer(1), Cell::String("t".to_owned()), Cell::Null],
+            vec![Cell::Integer(2), Cell::Null, Cell::String("u".to_owned())],
         ])
     );
 }

@@ -35,7 +35,7 @@
 //!   and two it does not, and, in the grids of the indexes, not set and true;
 //! - the `index` of `get`: a column of every class in each form, a numeric literal at the edges of
 //!   the integers and of the floats given each dtype or none, a null given each dtype or none, and
-//!   the expressions that are one value before execution, which Polars accepts, and those that
+//!   the expressions that are a scalar before execution, which Polars accepts, and those that
 //!   slice one value from values, which it refuses;
 //! - a struct made of each column, and a struct made of that struct.
 //!
@@ -126,11 +126,11 @@ fn methods(name: &'static str, keep: impl Fn(Which) -> bool) -> Choices<Which> {
 enum Index {
     /// An operand of the value grids: a column in a form, or a numeric or null literal.
     Given(Operand),
-    /// An expression that is one value before execution, or that slices one value from values.
+    /// An expression that is a scalar before execution, or that slices one value from values.
     Made(Made),
 }
 
-/// An expression a document writes as the index of `get`, which is one value or is not.
+/// An expression a document writes as the index of `get`, which is a scalar or is not.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Made {
     /// The first value of the first value of a column.
@@ -907,7 +907,7 @@ fn stored_elements() -> Choices<Stored> {
         );
     }
     axis.leave_out(
-        "a list or an array of moments in a zone, of lengths of time, of times of day \
+        "a list or an array of datetimes in a zone, of lengths of time, of times of day \
          or of decimals",
         "`to_physical` stores their elements as Int64, or as Int128 for a decimal, which Polars \
          accepts, and the tables hold no row of them, so the walk refuses it by the rule \
@@ -915,7 +915,7 @@ fn stored_elements() -> Choices<Stored> {
          crosses each of these lists and arrays, with the line that holds the refusal citing #429",
     )
     .leave_out(
-        "a list or an array of moments in no zone in the milliseconds or the \
+        "a list or an array of datetimes in no zone in the milliseconds or the \
          nanoseconds",
         "the walk reads them as the class of naive Datetimes, as it reads those of the \
          microseconds, and `to_physical` stores them as the same Int64, a list or an array of \
@@ -923,7 +923,7 @@ fn stored_elements() -> Choices<Stored> {
          them",
     )
     .leave_out(
-        "a list or an array of whole numbers, floats, text, flags or nulls",
+        "a list or an array of integers, floats, text, flags or nulls",
         "`to_physical` gives them as they are, so a read after it is the read of the list or the \
          array itself, which the grids of the lists and arrays hold for each inner dtype; those \
          the tables do not measure, the numerics of other widths and the nulls, the walk refuses \
@@ -1193,7 +1193,7 @@ fn indexes_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The grid of the expressions that are one value before execution, or slice one value from values,
+/// The grid of the expressions that are a scalar before execution, or slice one value from values,
 /// as the `index` of `get`, in every context, in each engine.
 fn made_indexes_grid() -> Verdicts<Outcome> {
     let question = question();
@@ -1262,9 +1262,9 @@ fn known_of_the_contexts() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().is("form", "the first row"),
-            "the first row is one value on every table that has a row, which Polars meets with \
-             each of the rows of the others or accepts as one value, and the walk reads it as a \
-             count the data decide, which is neither one value nor the table's rows: stricter by \
+            "the first row is a scalar on every table that has a row, which Polars meets with \
+             each of the rows of the others or accepts as a scalar, and the walk reads it as a \
+             count the data decide, which is neither a scalar nor the table's rows: stricter by \
              design",
         )
         .saying_one_of(&[
@@ -1333,8 +1333,8 @@ fn known_of_get_and_rle(axis: &'static str) -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             rle().one_of("form", ["a literal", "one value"]),
-            "the runs of one value are one run, a column of one row, which the walk counts as \
-             exactly one and not as one value, and refuses where the count must be one value or \
+            "the runs of a scalar are one run, a column of one row, which the walk counts as \
+             exactly one and not as a scalar, and refuses where the count must be one value or \
              the table's rows; Polars accepts that run as the value of a condition and as the \
              partition of a window: stricter by design",
         )
@@ -1400,10 +1400,10 @@ fn known_of_get_and_rle(axis: &'static str) -> Vec<Known<Kind>> {
                     "then mean",
                 ],
             ),
-            "a key that is wholly one value, as `get` and an aggregation give, is taken whole by \
+            "a key that is wholly a scalar, as `get` and an aggregation give, is taken whole by \
              Polars whatever methods it holds, as a sort key or an order key of a window, and is \
              not evaluated: the walk refuses a call of such a key by what it refuses at execution \
-             (the limit of a key that is wholly one value)",
+             (the limit of a key that is wholly a scalar)",
         )
         .saying_one_of(&["not allowed on", "operation not supported for dtype"]),
         Known::new(

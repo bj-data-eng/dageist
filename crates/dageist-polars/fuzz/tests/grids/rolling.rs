@@ -573,7 +573,7 @@ pub(super) fn keys() -> Choices<Column> {
     World::get().columns("by").one_of_each(
         Scale::of_run(),
         &format!(
-            "{DTYPE_GROUP_OF_COLUMN}, and each class of whole number a window counts rows of its own"
+            "{DTYPE_GROUP_OF_COLUMN}, and each class of integer a window counts rows of its own"
         ),
         |_, key| dtype_group_of_key(key),
     )
@@ -760,7 +760,7 @@ fn windows_grid() -> Verdicts<Outcome> {
 }
 
 /// How the key of a window is given, with the receiver it follows given in a form that is as many
-/// values as the key: a column beside a column, one value beside one value, the first row beside
+/// values as the key: a column beside a column, one value beside a scalar, the first row beside
 /// the first row and a literal beside a literal, a null literal with an explicit dtype and an
 /// integer literal without an explicit dtype beside a literal. The length of a window is read of
 /// the key and not of the values, and the grid of the keys crosses every form of each with the
@@ -854,7 +854,7 @@ pub(super) fn known_unbuildable() -> Vec<Known<Kind>> {
 /// The dtypes the tables have no class of, which no call is told of.
 pub(super) const NO_CLASS: [&str; 3] = ["Binary", "Categorical", "Enum"];
 
-/// The contexts that read a key, which Polars does not evaluate where the key is one value.
+/// The contexts that read a key, which Polars does not evaluate where the key is a scalar.
 pub(super) const KEYS: [&str; 8] = [
     "join_left",
     "sort",
@@ -883,10 +883,10 @@ fn known() -> Vec<Known<Kind>> {
                 Pattern::new()
                     .one_of("context", KEYS)
                     .one_of("form", ["one value", "a literal"]),
-                "a key that is wholly one value, a literal or the one value of a column, is taken \
+                "a key that is wholly a scalar, a literal or the one value of a column, is taken \
                  whole by Polars whatever methods it holds, as a sort key or an order key of a \
                  window, and is not evaluated: the walk refuses a rolling method of such a key by \
-                 what it refuses at execution (the limit of a key that is wholly one value)",
+                 what it refuses at execution (the limit of a key that is wholly a scalar)",
             ),
             Known::new(
                 Kind::WalkRefusesOnly,
@@ -898,9 +898,9 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new().is("form", "the first row"),
-                "the first row is one value on every table that has a row, which Polars meets with \
-                 each of the rows of the others or accepts as one value, and the walk reads it as \
-                 a count the data decide, which is neither one value nor the table's rows: \
+                "the first row is a scalar on every table that has a row, which Polars meets with \
+                 each of the rows of the others or accepts as a scalar, and the walk reads it as \
+                 a count the data decide, which is neither a scalar nor the table's rows: \
                  stricter by design",
             )
             .saying_one_of(&[
@@ -918,7 +918,7 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new().is("context", "having"),
-                "a rolling method of a literal, or of one value, that gives a null where a window \
+                "a rolling method of a literal, or of a scalar, that gives a null where a window \
                  holds too few values is a null whatever its dtype is, which Polars accepts as the \
                  predicate of a `having`, where the walk reads the dtype of what it gives and \
                  refuses a string, a date or a time, as it does a null kept through a fill (#257)",
@@ -967,8 +967,8 @@ fn known_data() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("form", "the first row")
                 .one_of("by form", ["a literal", "one value"]),
-            "the first row is one value on a table that has a row and no value on one that has \
-             not, where a key of one value is one on both, and Polars accepts the two as it \
+            "the first row is a scalar on a table that has a row and no value on one that has \
+             not, where a key of a scalar is one on both, and Polars accepts the two as it \
              accepts the same count; the walk reads the first row as a count the data decide, \
              which is neither the key's one value nor the values' count, and refuses it beside the \
              key: stricter by design",

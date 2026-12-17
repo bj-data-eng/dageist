@@ -713,7 +713,7 @@ fn known() -> Vec<Known<Kind>> {
                 Pattern::new()
                     .one_of("context", KEYS)
                     .one_of("form", ["one value", "a literal"]),
-                "a key that is wholly one value, a literal or the one value of a column, is taken \
+                "a key that is wholly a scalar, a literal or the one value of a column, is taken \
                  whole by Polars whatever calls it holds, as a sort key or an order key of a \
                  window, and is not evaluated: the walk refuses an exponentially weighted method of \
                  such a key by what it refuses when it is run (the limit of a key that is wholly \
@@ -729,9 +729,9 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new().is("form", "the first row"),
-                "the first row is one value on every table that has a row, which Polars meets with \
-                 each of the rows of the others or takes as one value, and the walk reads it as a \
-                 count the data decide, which is neither one value nor the table's rows: stricter \
+                "the first row is a scalar on every table that has a row, which Polars meets with \
+                 each of the rows of the others or takes as a scalar, and the walk reads it as a \
+                 count the data decide, which is neither a scalar nor the table's rows: stricter \
                  by design",
             )
             .saying_one_of(&[

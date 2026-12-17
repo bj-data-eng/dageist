@@ -93,12 +93,12 @@ fn standing() -> Choices<Value> {
     fills().keep_unless(|label, _| {
         let stands = matches!(
             label,
-            "an open whole number, no call"
-                | "an open whole number, Expr.abs"
+            "an open integer, no call"
+                | "an open integer, Expr.abs"
                 | "an open number with a fraction, no call"
                 | "an open number with a fraction, Expr.abs"
-                | "an Int32 typed in"
-                | "a Float64 typed in"
+                | "an Int32 literal"
+                | "a Float64 literal"
         );
         (!stands).then(|| {
             "it stands for no context of its own: the grid of the shift's fill crosses it with a \
@@ -179,8 +179,8 @@ const TEMPORAL_COLUMNS: [&str; 5] = [
 /// The fills that are a numeric literal without an explicit dtype, an integer and a float, alone
 /// and through a method that leaves its dtype unresolved.
 const LITERALS_WITHOUT_DTYPE: [&str; 4] = [
-    "an open whole number, no call",
-    "an open whole number, Expr.abs",
+    "an open integer, no call",
+    "an open integer, Expr.abs",
     "an open number with a fraction, no call",
     "an open number with a fraction, Expr.abs",
 ];

@@ -32,7 +32,7 @@ use dageist_polars::catalog::{Argument, Arguments};
 
 use super::build::{
     boolean, builder_for, column, condition_with, element, entry, expression, expressions,
-    function, grouped, integer, method, null_of, integer_of, one_of, patterns, required_choices,
+    function, grouped, integer, integer_of, method, null_of, one_of, patterns, required_choices,
     required_values, step, string_list,
 };
 use super::probe::{Plan, measure, outcome};
@@ -139,7 +139,7 @@ fn argument_for(entry: &Entry, parameter: &str, value: Expr) -> Argument {
 /// first value it is given and refuses a column of, with "invalid series dtype".
 ///
 /// So are the bounds, the number of samples, the value and the number of times of the functions that
-/// make a range or a repeat, which Polars reads as one value and refuses a column of: "non-scalar start
+/// make a range or a repeat, which Polars reads as a scalar and refuses a column of: "non-scalar start
 /// passed".
 ///
 /// So are the patterns of `contains_any` and `replace_many`, and what `replace_many` replaces them
@@ -244,7 +244,7 @@ fn argument_expression(
     if scope.group {
         if parameter == "by" && entry.starts_with("Expr.rolling_") && entry.ends_with("_by") {
             // The key of a window is the values of the group, cast to the dtype of the argument:
-            // a key of one value beside the values of a group is a count Polars refuses for one
+            // a key of a scalar beside the values of a group is a count Polars refuses for one
             // group and not for another, and names whichever it meets first.
             Ok(element().cast(polars_example_dtype(dtype)))
         } else if NOT_NULL_FOR_A_GROUP.contains(&(entry, parameter)) {
@@ -292,14 +292,14 @@ fn argument_expression(
     ) && (dtype.is_nested() || dtype == Representative::Struct)
     {
         // No number casts to a list, an array or a struct, and Polars repeats, extends a column with
-        // and looks up a value of each: the first value of a column of the dtype is one value of it.
+        // and looks up a value of each: the first value of a column of the dtype is a scalar of it.
         method(
             super::build::entry("Expr.first"),
             column(scope.argument),
             Vec::new(),
         )
     } else if (entry, parameter) == ("Expr.str.to_integer", "base") {
-        // The base 10, which is one value of a base, where a column of the sample holds the number
+        // The base 10, which is a scalar of a base, where a column of the sample holds the number
         // 1, which is no base, and Polars refuses it where it parses a string.
         integer_of(10, &polars_example_dtype(dtype))
     } else if SCALAR_ONLY.contains(&(entry, parameter))
@@ -375,7 +375,7 @@ fn companions(
                 )
             })
             .collect(),
-        // The other bound of a range is one value of the dtype that is tested, as the bound is.
+        // The other bound of a range is a scalar of the dtype that is tested, as the bound is.
         (
             "polars.int_range"
             | "polars.date_range"
@@ -1137,7 +1137,7 @@ fn function_on(
     let mut given = companions(id, Some(subject), scope, receiver, receiver);
     given.retain(|(name, _)| !extra.iter().any(|(given, _)| given == name));
     given.extend(extra);
-    // The subject of a function that reads it as one value is one value of the dtype, which a
+    // The subject of a function that reads it as a scalar is a scalar of the dtype, which a
     // column is not.
     let held = if SCALAR_ONLY.contains(&(id, subject)) {
         argument_expression(id, subject, receiver, scope)?
@@ -1176,7 +1176,7 @@ fn continued_subject(
     // What gives a count of values that the data or the arguments decide goes on to one value, as a
     // count of its values or whether all of them are: no context takes the count itself, and what
     // is measured is whether the method may stand in the context at all. A predicate of a `having`
-    // is one value for each group, whatever the group gives. The key of a window is not a
+    // is a scalar for each group, whatever the group gives. The key of a window is not a
     // predicate, and is no aggregate: a window groups by the rows of its group, which an aggregate
     // is not.
     let aggregated = aggregated
@@ -1275,7 +1275,12 @@ fn conditional(predicate: Expr, then: Expr, otherwise: Expr) -> Result<Expr, Bui
 }
 
 /// The step of `outer` holding `held`, built on the sample tables.
-fn step_in_context(outer: Outer, held: Expr, frames: &Frames, empty: bool) -> Result<LazyFrame, BuildError> {
+fn step_in_context(
+    outer: Outer,
+    held: Expr,
+    frames: &Frames,
+    empty: bool,
+) -> Result<LazyFrame, BuildError> {
     let left = frames.left(empty);
     let other = || Argument::Table(frames.other(empty));
     match outer {

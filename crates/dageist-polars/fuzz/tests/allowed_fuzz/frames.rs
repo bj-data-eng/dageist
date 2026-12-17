@@ -19,7 +19,7 @@ use polars::prelude::{
     StructChunked,
 };
 
-use super::structs::{Fieldset, FieldDtype, Structs};
+use super::structs::{FieldDtype, Fieldset, Structs};
 
 /// The name of the column the join's `index`th key is paired with on the other
 /// side, when a case pairs a key with a bare column: `key`, then `key2`, `key3`.
@@ -111,7 +111,7 @@ fn column(dtype: Representative, name: &str) -> Series {
             .unwrap_or_else(|error| panic!("lists of two cast to {dtype}: {error}")),
         other => ints(name)
             .cast(&polars_example_dtype(other))
-            .unwrap_or_else(|error| panic!("whole numbers cast to {other}: {error}")),
+            .unwrap_or_else(|error| panic!("integers cast to {other}: {error}")),
     }
 }
 
@@ -452,12 +452,13 @@ mod tests {
 
     #[test]
     fn a_struct_column_has_the_fields_a_case_names_and_the_rows_every_column_has() {
-        use super::super::structs::{Field, Fieldset, FieldDtype};
+        use super::super::structs::{Field, FieldDtype, Fieldset};
         let inner =
             Fieldset::new(vec![Field::new("p", FieldDtype::Scalar(Inner::Date))]).expect("fields");
         let sets = [
             Fieldset::new(vec![]).expect("no fields"),
-            Fieldset::new(vec![Field::new("only", FieldDtype::List(Inner::Float32))]).expect("fields"),
+            Fieldset::new(vec![Field::new("only", FieldDtype::List(Inner::Float32))])
+                .expect("fields"),
             Fieldset::new(vec![
                 Field::new("k", FieldDtype::Scalar(Inner::DatetimeZoned)),
                 Field::new("n", FieldDtype::Struct(inner)),

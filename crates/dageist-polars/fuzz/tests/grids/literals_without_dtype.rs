@@ -75,10 +75,8 @@ fn numeric_literals(integers_only: bool) -> Choices<Written> {
             Scale::of_run(),
             "kind of number",
             |_, written| match written {
-                Written::Integer(value) if i32::try_from(*value).is_ok() => {
-                    "a whole number of Int32"
-                }
-                Written::Integer(_) => "a whole number past Int32",
+                Written::Integer(value) if i32::try_from(*value).is_ok() => "an integer of Int32",
+                Written::Integer(_) => "an integer past Int32",
                 Written::Float(value) if value.abs() <= f64::from(f32::MAX) => {
                     "a fraction of Float32"
                 }
@@ -402,12 +400,7 @@ fn expressions(repeated: bool, integers_only: bool) -> Choices<CellExpression> {
         }
         return axis.map(|(expression, _)| expression);
     }
-    for form in [
-        Form::Alone,
-        Form::Repeated,
-        Form::BothValues,
-        Form::Scalar,
-    ] {
+    for form in [Form::Alone, Form::Repeated, Form::BothValues, Form::Scalar] {
         if form == Form::Repeated && !repeated {
             continue;
         }
@@ -723,10 +716,10 @@ fn known_keys() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().has_one_of("chain", not_elementwise()),
-            "a key made wholly of one value, a literal or a condition of literals, is one value \
+            "a key made wholly of a scalar, a literal or a condition of literals, is a scalar \
              that Polars takes whole whatever methods it holds, and the walk refuses the methods \
              that are not elementwise, a cumulative value, a difference, a rank, a fill, a shift, \
-             a reverse and a sort (the limit of a key that is wholly one value)",
+             a reverse and a sort (the limit of a key that is wholly a scalar)",
         )
         .saying("must be elementwise"),
         Known::new(

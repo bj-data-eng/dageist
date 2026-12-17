@@ -106,7 +106,7 @@ const PAIRS: &str = "lists_of_two";
 const BEYOND: [&str; 3] = ["deep_list", "deep_array", "deep_struct"];
 
 fn nested(class: Representative, name: &str) -> Series {
-    world::values_of(class, name).unwrap_or_else(|| panic!("whole numbers cast to {class}"))
+    world::values_of(class, name).unwrap_or_else(|| panic!("integers cast to {class}"))
 }
 
 fn make_frame() -> DataFrame {
@@ -193,7 +193,7 @@ fn make_frame() -> DataFrame {
     for inner in Inner::ALL {
         columns.push(
             world::values_of(inner.class(), &element_column(inner))
-                .unwrap_or_else(|| panic!("whole numbers cast to {inner:?}"))
+                .unwrap_or_else(|| panic!("integers cast to {inner:?}"))
                 .into(),
         );
     }
@@ -209,7 +209,7 @@ fn make_frame() -> DataFrame {
     columns.push(
         ints("d", [Some(1), Some(2), Some(3)])
             .cast(&DataType::Date)
-            .expect("whole numbers cast to dates")
+            .expect("integers cast to dates")
             .into(),
     );
     // One group of all three rows, so that the first two values of it, which a window refuses where
@@ -307,7 +307,7 @@ fn depth_two_columns() -> Vec<Column> {
         } else {
             Series::new("x".into(), [1_i64])
                 .cast(&polars_example_dtype(element.class()))
-                .expect("a whole number casts to the element")
+                .expect("an integer casts to the element")
         };
         let one_struct = StructChunked::from_series("".into(), 1, [value].iter())
             .expect("a struct")
@@ -1035,7 +1035,7 @@ fn schema_difference(case: &Case, said: &Found) -> Option<Verdict> {
             ),
         ));
     }
-    // What the walk does not know after a window of one value that joins is no claim.
+    // What the walk does not know after a window of a scalar that joins is no claim.
     let silent = case.context != Context::Select && walked_class.is_none() && dtype.is_some();
     (!silent && walked_class != dtype).then(|| {
         Verdict(
@@ -1942,10 +1942,10 @@ fn argument_of(point: &ValuePoint, need: Need) -> Result<Option<Value>, String> 
                     Err(format!("{WIDTH_TOO_WIDE}: {number} past {WIDEST_ASKED}"))
                 }
                 Written::Integer(number) => Ok(Some(doc::integer(*number))),
-                _ => Err("a number typed in holds a whole number only".to_owned()),
+                _ => Err("a numeric literal holds an integer only".to_owned()),
             },
             Given::Omitted => Ok(None),
-            _ => Err("a number typed in holds a whole number only".to_owned()),
+            _ => Err("a numeric literal holds an integer only".to_owned()),
         };
     }
     Ok(match given {
@@ -2442,7 +2442,7 @@ fn known_values() -> Vec<Known<Kind>> {
                         "call",
                         ["arr.head(n)", "arr.tail(n)", "arr.slice(offset)", "arr.slice(length)"],
                     ),
-                "in a window Polars slices the array of one value against a column and gives lists \
+                "in a window Polars slices the array of a scalar against a column and gives lists \
                  of the dtype of the column given, which it cannot put beside the lists of the \
                  array's dtype",
             )
@@ -2592,9 +2592,7 @@ fn thinned_words() -> Choices<Option<String>> {
     literals::dtype_words_of_run().keep_unless(|label, _| {
         let kind = Representative::from_name(label).map_or("none", axes::dtype_group_of_class);
         (!seen.borrow_mut().insert(kind)).then(|| {
-            format!(
-                "{THINNED_FOR_COST}: the first dtype of each dtype group stands for the others"
-            )
+            format!("{THINNED_FOR_COST}: the first dtype of each dtype group stands for the others")
         })
     })
 }
@@ -2630,7 +2628,7 @@ fn integers_of_run() -> Choices<Option<Written>> {
     )
     .one_of_each(
         Scale::of_run(),
-        "sign and smallest class of whole numbers that holds it",
+        "sign and smallest class of integers that holds it",
         |label, value| match value {
             Some(Written::Integer(number)) => Ok(literals::sign_and_dtype_of_integer(*number)),
             _ => Err(label.to_owned()),
@@ -2852,7 +2850,7 @@ fn few_arrays() -> Choices<Held> {
 /// the slice from with a panic, and the one value of a table with no rows is a null too, so the
 /// first row is the receiver executed on both tables: the walk's width and dtype are held to the
 /// rows there. The schema holds the width on every receiver; a rule that sees only the rows, as
-/// `array-cut-keeps-its-dtype` does, is held on a slice of one value or more only on the first row.
+/// `array-cut-keeps-its-dtype` does, is held on a slice of a scalar or more only on the first row.
 const SLICE_RECEIVERS: [Receiver; 3] = [Receiver::Column, Receiver::Scalar, Receiver::FirstRow];
 
 fn the_slices() -> Choices<ValueCall> {

@@ -24,7 +24,7 @@ struct Point {
 fn working(unit: TimeUnit) -> DataFrame {
     let datetimes = Series::new("v".into(), [Some(1_000_000_000_i64), Some(2_000_000_000)])
         .cast(&DataType::Datetime(unit, None))
-        .expect("moments");
+        .expect("datetimes");
     DataFrame::new(
         2,
         vec![

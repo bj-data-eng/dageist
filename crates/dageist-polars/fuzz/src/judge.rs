@@ -910,9 +910,10 @@ pub fn exact_root_dtype_difference(case: &Case) -> Option<String> {
         return None;
     }
     let no_tables = |_: &str| None;
-    let resolved =
-        panics::watch(|| ask::resolve_schema(step, 0, &case.working, Connected::tables(&no_tables)))
-            .ok()??;
+    let resolved = panics::watch(|| {
+        ask::resolve_schema(step, 0, &case.working, Connected::tables(&no_tables))
+    })
+    .ok()??;
     let trace = resolved
         .traces
         .iter()
@@ -961,9 +962,10 @@ pub fn exact_end_dtype_difference(case: &Case) -> Option<String> {
         .dtype()?;
     let claimed = dageist_catalog::allowed::dtype_name(claimed);
     let no_tables = |_: &str| None;
-    let resolved =
-        panics::watch(|| ask::resolve_schema(step, 0, &case.working, Connected::tables(&no_tables)))
-            .ok()??;
+    let resolved = panics::watch(|| {
+        ask::resolve_schema(step, 0, &case.working, Connected::tables(&no_tables))
+    })
+    .ok()??;
     let trace = resolved
         .traces
         .iter()
@@ -1023,9 +1025,10 @@ pub fn exact_method_dtype_difference(case: &Case, method: usize) -> Option<Strin
         .dtype()?;
     let claimed = dageist_catalog::allowed::dtype_name(claimed);
     let no_tables = |_: &str| None;
-    let resolved =
-        panics::watch(|| ask::resolve_schema(step, 0, &case.working, Connected::tables(&no_tables)))
-            .ok()??;
+    let resolved = panics::watch(|| {
+        ask::resolve_schema(step, 0, &case.working, Connected::tables(&no_tables))
+    })
+    .ok()??;
     let trace = resolved
         .traces
         .iter()

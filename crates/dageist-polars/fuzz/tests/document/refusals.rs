@@ -670,7 +670,7 @@ fn when_then_otherwise(predicate: Value, then: Value, otherwise: Value, more: Ve
 fn a_pivot_aggregate_that_is_a_condition_over_element_is_valid_as_polars_accepts_it() {
     // `when(element().is_not_null()).then(element()).otherwise(lit(0)).sum()`:
     // the predicate is `element()` tested for a value, a Boolean whatever the
-    // group holds, and the sum is one value for each group.
+    // group holds, and the sum is a scalar for each group.
     let aggregate = when_then_otherwise(
         expression_from(
             call("polars.element", json!({})),

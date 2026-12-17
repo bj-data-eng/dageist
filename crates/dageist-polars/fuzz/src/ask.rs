@@ -205,8 +205,12 @@ pub fn expression_at<'a>(step: &'a Step, location: &Location) -> Option<&'a Expr
                 Entered::Call(step.methods().get(*method)?)
             }
             (Entered::Value(Value::List(items)), Segment::Item(item)) => enter(items.get(*item)?),
-            (Entered::Value(Value::Pairs(pairs)), Segment::Key(item)) => enter(&pairs.get(*item)?.0),
-            (Entered::Value(Value::Pairs(pairs)), Segment::Value(item)) => enter(&pairs.get(*item)?.1),
+            (Entered::Value(Value::Pairs(pairs)), Segment::Key(item)) => {
+                enter(&pairs.get(*item)?.0)
+            }
+            (Entered::Value(Value::Pairs(pairs)), Segment::Value(item)) => {
+                enter(&pairs.get(*item)?.1)
+            }
             (Entered::Expression(expression), Segment::Root) => match expression.root() {
                 Root::Call(call) => Entered::Call(call),
                 Root::Input(_) | Root::Hole => return None,
@@ -289,7 +293,7 @@ pub fn claimed_class(
 /// begins it (its first call or a connected input) and after each of its methods, as Polars is held
 /// to it: in an aggregate and a predicate of a group by, what is many values is a list of them for
 /// each group, and what begins it is held to what [`class_at_root`] says there as elsewhere, for a
-/// numeric literal without an explicit dtype is one value, of which no group makes a list.
+/// numeric literal without an explicit dtype is a scalar, of which no group makes a list.
 #[must_use]
 pub fn claimed_classes(
     step: &Step,
@@ -328,7 +332,12 @@ fn held_back_sample(step: &Step, index: usize) -> Refused {
 
 /// Resolves the schema of `step`, the `index`th of a document, on `source`, and the dtypes of its
 /// expressions; `None` for a step that cannot be asked.
-pub fn resolve_schema(step: &Step, index: usize, source: &DataFrame, tables: Tables) -> Option<Resolved> {
+pub fn resolve_schema(
+    step: &Step,
+    index: usize,
+    source: &DataFrame,
+    tables: Tables,
+) -> Option<Resolved> {
     if crate::sample::past_what_is_asked_of_step(step, source, tables) {
         return Some(Resolved {
             schema: Err(held_back_sample(step, index)),

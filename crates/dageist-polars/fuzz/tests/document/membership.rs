@@ -202,9 +202,9 @@ fn is_in_given_what_is_nested_as_the_value_it_follows_is_refused_by_a_rule_that_
     // Python Polars 2.2.0 warns that the form is ambiguous and deprecated, and asks for the
     // collection imploded, which gives the same answer.
     for (name, receiver, other) in [
-        ("whole numbers", "a", "b"),
+        ("integers", "a", "b"),
         ("text", "s", "t"),
-        ("whole numbers and text", "a", "s"),
+        ("integers and text", "a", "s"),
         ("lists", "l", "l"),
     ] {
         let given = col_then(receiver, vec![is_in(column_argument(other))]);

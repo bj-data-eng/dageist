@@ -33,7 +33,7 @@ use dageist_polars_fuzz::with_questions;
 
 use super::case::{Case, STEP};
 use super::frames::{ON_COLUMNS, OTHER, key_column};
-use super::structs::{Field, Fieldset, FieldDtype, Structs};
+use super::structs::{Field, FieldDtype, Fieldset, Structs};
 
 /// Fewest bytes of entropy a case is made from. A shorter input is discarded,
 /// for what it lacks would be read as zeros, the same choice every time.
@@ -687,7 +687,10 @@ fn focus_steps() -> Vec<&'static Entry> {
     plains()
         .iter()
         .map(|plain| entry(plain.id()))
-        .chain([entry(DrawnContext::Pivot.step()), entry(DrawnContext::GroupKey.step())])
+        .chain([
+            entry(DrawnContext::Pivot.step()),
+            entry(DrawnContext::GroupKey.step()),
+        ])
         .collect()
 }
 
@@ -759,7 +762,7 @@ impl Focus {
             if named.is_empty() {
                 return Err(format!(
                     "DAGEIST_FUZZ_FOCUS names `{name}`, which is no method of an expression, no \
-                     function that makes a moment and no step in the catalogue: name a method as \
+                     function that makes a datetime and no step in the catalogue: name a method as \
                      `dt.replace`, the methods of a namespace as `dt.`, a function as \
                      `date_range` and a step as `LazyFrame.head`"
                 ));
@@ -995,9 +998,13 @@ impl Gen<'_> {
         let context = self.context;
         let step_id = context.step();
         let mut slots = vec![
-            Slot::of_parameter(step_id, context.parameter()).expect("a context holds a named position"),
+            Slot::of_parameter(step_id, context.parameter())
+                .expect("a context holds a named position"),
         ];
-        let goal = if matches!(context, DrawnContext::Filter | DrawnContext::Remove | DrawnContext::Having) {
+        let goal = if matches!(
+            context,
+            DrawnContext::Filter | DrawnContext::Remove | DrawnContext::Having
+        ) {
             Goal::Boolean
         } else {
             Goal::Anything
@@ -1013,7 +1020,12 @@ impl Gen<'_> {
             }
             // A filter, and a having, may hold a predicate beside another, which Polars judges as
             // it does not judge one alone. A grouping may be by more than one key.
-            DrawnContext::Filter | DrawnContext::Remove | DrawnContext::Having | DrawnContext::GroupKey if self.draw.chance(30) => {
+            DrawnContext::Filter
+            | DrawnContext::Remove
+            | DrawnContext::Having
+            | DrawnContext::GroupKey
+                if self.draw.chance(30) =>
+            {
                 self.budget = 6;
                 let second = self.expression_from(&mut slots, 0, goal).expression;
                 (vec![first.expression, second], Vec::new())
@@ -1032,7 +1044,10 @@ impl Gen<'_> {
             )
         };
         let mut given: Vec<(&str, Value)> = match context {
-            DrawnContext::Select | DrawnContext::WithColumns | DrawnContext::SelectSeq | DrawnContext::WithColumnsSeq => {
+            DrawnContext::Select
+            | DrawnContext::WithColumns
+            | DrawnContext::SelectSeq
+            | DrawnContext::WithColumnsSeq => {
                 vec![("exprs", many(held.clone()))]
             }
             DrawnContext::Filter | DrawnContext::Remove => vec![("predicates", many(held.clone()))],
@@ -1461,7 +1476,7 @@ impl Gen<'_> {
         (held, if on { Vec::new() } else { others })
     }
 
-    /// A key beside `first`: a copy of it, the column it begins with taken as one value, or its
+    /// A key beside `first`: a copy of it, the column it begins with taken as a scalar, or its
     /// test for a null, which are named as it is; or an expression of its own. Whether it has the
     /// dtype `first` has, where the tables say so.
     fn sibling(&mut self, first: &Built, slots: &mut Vec<Slot>) -> (Expression, bool) {
@@ -1482,7 +1497,7 @@ impl Gen<'_> {
                 };
                 let expression =
                     checked_expression(Root::Call(root), vec![call(method, Vec::new())])
-                        .expect("a column taken as one value");
+                        .expect("a column taken as a scalar");
                 (expression, same_class)
             }
             (6, Some(start)) => {
@@ -2810,7 +2825,7 @@ impl Gen<'_> {
         // its own.
         let sample_by_fraction =
             matches!(id, "Expr.sample" | "Expr.list.sample") && self.draw.chance(45);
-        // Whether what a replacement replaces is a literal, which is one value, so what it is
+        // Whether what a replacement replaces is a literal, which is a scalar, so what it is
         // replaced by must be one value too: Polars refuses values of two other lengths.
         let mut replaces_a_literal = self.context == DrawnContext::Pivot;
         for parameter in entry.parameters() {
@@ -3516,7 +3531,8 @@ impl Gen<'_> {
     /// An expression a struct is made of: a column, a literal, an expression, or a field of a
     /// struct that is read, which gives a field its own name.
     fn struct_input(&mut self, slots: &mut Vec<Slot>, depth: usize) -> Built {
-        let in_group = self.context == DrawnContext::Pivot && self.receiver == Representative::Struct;
+        let in_group =
+            self.context == DrawnContext::Pivot && self.receiver == Representative::Struct;
         let columns: Vec<&str> = self
             .context
             .columns()

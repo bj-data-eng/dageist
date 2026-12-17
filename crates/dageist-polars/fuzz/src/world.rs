@@ -54,10 +54,16 @@ impl Column {
     pub fn dtype_group(&self) -> String {
         match self.class {
             Some(Representative::List(inner)) => {
-                format!("a list of {}", crate::axes::dtype_group_of_run(inner.class()))
+                format!(
+                    "a list of {}",
+                    crate::axes::dtype_group_of_run(inner.class())
+                )
             }
             Some(Representative::Array(inner)) => {
-                format!("an array of {}", crate::axes::dtype_group_of_run(inner.class()))
+                format!(
+                    "an array of {}",
+                    crate::axes::dtype_group_of_run(inner.class())
+                )
             }
             Some(class) => crate::axes::dtype_group_of_run(class).to_owned(),
             None => self.label.clone(),
@@ -272,14 +278,14 @@ impl World {
                 Some(values) => left_out.push(LeftOut {
                     label,
                     reason: format!(
-                        "its values made of whole numbers are {}, not {}",
+                        "its values made of integers are {}, not {}",
                         values.dtype(),
                         polars_example_dtype(class)
                     ),
                 }),
                 None => left_out.push(LeftOut {
                     label,
-                    reason: "no column of it can be made of whole numbers".to_owned(),
+                    reason: "no column of it can be made of integers".to_owned(),
                 }),
             }
         }
@@ -327,7 +333,7 @@ impl World {
                 }
                 _ => left_out.push(LeftOut {
                     label,
-                    reason: "no column of it can be made of whole numbers".to_owned(),
+                    reason: "no column of it can be made of integers".to_owned(),
                 }),
             }
         }
@@ -434,7 +440,9 @@ impl World {
     #[must_use]
     pub fn columns_of_run(&self, name: &'static str) -> Choices<Column> {
         self.columns(name)
-            .one_of_each(Scale::of_run(), DTYPE_GROUP_OF_COLUMN, |_, column| column.dtype_group())
+            .one_of_each(Scale::of_run(), DTYPE_GROUP_OF_COLUMN, |_, column| {
+                column.dtype_group()
+            })
     }
 
     /// A list of the values of `class` connected as an input, as the run builds it, named

@@ -97,13 +97,13 @@ fn literal_values() -> Choices<Value> {
     Choices::of(
         "literal",
         [
-            ("an open whole number", integer_literal(5)),
+            ("an open integer", integer_literal(5)),
             ("an open number with a fraction", float_literal(0.5)),
-            ("an Int32 typed in", literal_of(Representative::Int32)),
-            ("an Int64 typed in", literal_of(Representative::Int64)),
-            ("a Float64 typed in", literal_of(Representative::Float64)),
-            ("a UInt8 typed in", literal_of(Representative::UInt8)),
-            ("a text", Written::String("a".to_owned()).expression(None)),
+            ("an Int32 literal", literal_of(Representative::Int32)),
+            ("an Int64 literal", literal_of(Representative::Int64)),
+            ("a Float64 literal", literal_of(Representative::Float64)),
+            ("a UInt8 literal", literal_of(Representative::UInt8)),
+            ("a string", Written::String("a".to_owned()).expression(None)),
             ("a flag", Written::Boolean(true).expression(None)),
             ("a null", Written::Null.expression(None)),
         ],
@@ -117,7 +117,7 @@ fn columns() -> Choices<&'static str> {
         [
             ("a struct of one number", "one"),
             ("a struct of two numbers", "numbers"),
-            ("a struct of a number and a text", "mixed"),
+            ("a struct of a number and a string", "mixed"),
             ("a column of Int64", "n"),
             ("a column of Float64", "f"),
             ("a column of String", "s"),

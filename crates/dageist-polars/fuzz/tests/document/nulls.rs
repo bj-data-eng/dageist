@@ -87,10 +87,10 @@ fn dtype_of_the_column(report: &Report) -> DataType {
 fn a_method_that_follows_a_condition_of_identical_values_beside_many_predicates_is_not_one_value_in_a_native_report()
  {
     // `when(f).then(1).otherwise(1).mod(1)`: the values are one expression, so Polars may drop
-    // the predicate and the condition is one value or three, and a method that gives a value for
+    // the predicate and the condition is a scalar or three, and a method that gives a value for
     // each of what it follows, as the remainder does, gives the same number. It is no aggregate
     // that gives one value of any, so what is not counted is still not counted after it: Polars
-    // allows the strict replacement with a default of three that it would refuse beside one value.
+    // allows the strict replacement with a default of three that it would refuse beside a scalar.
     let one = || {
         json!({ "expression": { "root": call("polars.lit", json!({
             "value": { "integer": 1 }, "dtype": dtype("Int32") })), "methods": [] } })

@@ -103,7 +103,7 @@ fn contexts() -> Choices<Context> {
 fn receivers() -> Choices<Value> {
     let mut axis = Choices::new("receiver");
     for (label, number) in [
-        ("an open whole number", integer_literal(1)),
+        ("an open integer", integer_literal(1)),
         ("an open number with a fraction", float_literal(2.5)),
     ] {
         // A call alone, the expressions of two or more methods reaching other kernels than the
@@ -141,23 +141,20 @@ fn receivers() -> Choices<Value> {
     }
     for (label, value) in [
         (
-            "an Int32 typed in",
+            "an Int32 literal",
             literal_with_dtype(Representative::Int32),
         ),
         (
-            "an Int64 typed in",
+            "an Int64 literal",
             literal_with_dtype(Representative::Int64),
         ),
+        ("a UInt8 literal", literal_with_dtype(Representative::UInt8)),
         (
-            "a UInt8 typed in",
-            literal_with_dtype(Representative::UInt8),
-        ),
-        (
-            "a Float32 typed in",
+            "a Float32 literal",
             literal_with_dtype(Representative::Float32),
         ),
         (
-            "a Float64 typed in",
+            "a Float64 literal",
             literal_with_dtype(Representative::Float64),
         ),
         ("a column of Int64", column("n")),
@@ -208,7 +205,7 @@ fn divisors() -> Choices<Value> {
                     )],
                 ),
             ),
-            ("an open whole number", integer_literal(2)),
+            ("an open integer", integer_literal(2)),
             ("an open zero", integer_literal(0)),
             ("a column of Int64", column("n")),
         ],

@@ -68,7 +68,7 @@ fn frame() -> DataFrame {
                 Series::new("b".into(), [true, false, true]),
                 integers("c")
                     .cast(&DataType::Date)
-                    .expect("whole numbers cast to dates"),
+                    .expect("integers cast to dates"),
             ],
         ),
         struct_column(
@@ -76,7 +76,7 @@ fn frame() -> DataFrame {
             vec![
                 integers("v")
                     .cast(&DataType::UInt8)
-                    .expect("whole numbers cast to a small one"),
+                    .expect("integers cast to a small one"),
             ],
         ),
         struct_column("s_xz", vec![integers("x"), integers("z")]),
@@ -405,7 +405,7 @@ fn a_field_of_a_column_that_is_no_struct_is_refused_as_polars_does() {
     assert!(matches!(found.polars, Said::Refuses(_)));
     assert!(
         found.walk_refusal.is_some(),
-        "the walk accepts a field of a whole number"
+        "the walk accepts a field of an integer"
     );
 }
 
@@ -1380,7 +1380,7 @@ fn arithmetic_on_a_struct_with_a_field_that_is_no_number_is_refused_in_polars_wo
         vec![call("Expr.add", json!({ "other": string_literal("a") }))],
     );
     assert_eq!(found.polars, Said::Accepts, "{:?}", found.polars);
-    assert_the_walk_cannot_tell(&found, "a sum of a struct and a text");
+    assert_the_walk_cannot_tell(&found, "a sum of a struct and a string");
 }
 
 #[test]
@@ -1750,7 +1750,7 @@ fn structs_of_other_fields_that_meet_are_not_said_by_the_walk() {
 
 #[test]
 fn an_unnest_of_one_value_beside_a_boolean_is_not_refused_for_what_it_is_though_it_is_no_boolean() {
-    // The counts of one value are one row, which Polars takes beside a Boolean predicate without
+    // The counts of a scalar are one row, which Polars takes beside a Boolean predicate without
     // asking whether each of the fields it expands to is a Boolean.
     let counted = expression_from(
         call("polars.lit", json!({ "value": { "integer": 1 } })),
@@ -1878,10 +1878,9 @@ fn the_counts_of_a_literal_without_dtype_are_as_dynamic_as_the_literal_in_a_stru
         ("the largest of the counts of a float", |with_dtype| {
             expression_from(a_float(with_dtype), vec![counts(), largest()])
         }),
-        (
-            "the largest of the counts of a whole number",
-            |with_dtype| expression_from(an_integer(with_dtype), vec![counts(), largest()]),
-        ),
+        ("the largest of the counts of an integer", |with_dtype| {
+            expression_from(an_integer(with_dtype), vec![counts(), largest()])
+        }),
         ("the first of the counts of a float", |with_dtype| {
             expression_from(
                 a_float(with_dtype),
@@ -1976,10 +1975,9 @@ fn the_counts_of_a_literal_without_dtype_are_told_as_a_literal_without_dtype_in_
             (|with_dtype| expression_from(a_float(with_dtype), vec![counts(), largest()]))
                 as fn(bool) -> Value,
         ),
-        (
-            "the largest of the counts of a whole number",
-            |with_dtype| expression_from(an_integer(with_dtype), vec![counts(), largest()]),
-        ),
+        ("the largest of the counts of an integer", |with_dtype| {
+            expression_from(an_integer(with_dtype), vec![counts(), largest()])
+        }),
     ] {
         let found = join_of(key(false), key(true));
         assert_not_told_for(&found, &Unknown::ALiteralWithoutDtypeInAKey, what);
@@ -2138,10 +2136,10 @@ fn a_literal_without_dtype_that_a_call_keeps_dynamic_is_not_told_as_a_join_key()
         ("the negation of a float", |with_dtype| {
             expression_from(a_float(with_dtype), vec![negated()])
         }),
-        ("the absolute value of a whole number", |with_dtype| {
+        ("the absolute value of an integer", |with_dtype| {
             expression_from(an_integer(with_dtype), vec![absolute()])
         }),
-        ("the negation of a whole number", |with_dtype| {
+        ("the negation of an integer", |with_dtype| {
             expression_from(an_integer(with_dtype), vec![negated()])
         }),
         (
@@ -2149,7 +2147,7 @@ fn a_literal_without_dtype_that_a_call_keeps_dynamic_is_not_told_as_a_join_key()
             |with_dtype| expression_from(a_float(with_dtype), vec![absolute(), largest()]),
         ),
         (
-            "the sum of the absolute value of a whole number",
+            "the sum of the absolute value of an integer",
             |with_dtype| {
                 expression_from(
                     an_integer(with_dtype),
@@ -2158,7 +2156,7 @@ fn a_literal_without_dtype_that_a_call_keeps_dynamic_is_not_told_as_a_join_key()
             },
         ),
         (
-            "the first of the absolute value of a whole number",
+            "the first of the absolute value of an integer",
             |with_dtype| {
                 expression_from(
                     an_integer(with_dtype),
@@ -2278,7 +2276,7 @@ fn a_number_that_stands_alone_or_is_settled_by_what_it_meets_is_told_as_a_join_k
         ("the largest of a float", |with_dtype| {
             expression_from(a_float(with_dtype), vec![largest()])
         }),
-        ("the sum of a whole number", |with_dtype| {
+        ("the sum of an integer", |with_dtype| {
             expression_from(an_integer(with_dtype), vec![call("Expr.sum", json!({}))])
         }),
         (
