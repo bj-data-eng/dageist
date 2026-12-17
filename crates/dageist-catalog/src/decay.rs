@@ -46,7 +46,7 @@ impl Decay {
     /// Whether a step that gives no decay is given this one: the centre of mass, which is the way
     /// Python's own documentation begins with.
     #[must_use]
-    pub const fn is_given_where_none_is(self) -> bool {
+    pub const fn is_the_default(self) -> bool {
         matches!(self, Self::Com)
     }
 

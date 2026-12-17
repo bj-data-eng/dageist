@@ -42,7 +42,7 @@ use dageist_catalog::allowed::{
     ResultDtype, ResultLength, adapted_dtype, adapts_to_numeric_only, dtype_name, format_refusal,
     is_count, is_left_unresolved, is_numeric, is_refused_as_a_count, is_required, keeps_its_dtype,
     key_count_rule, operand_adapts, receiver_beside, refusal_of_a_connected_list,
-    rule_forbids_a_column_place_the_table_lacks, rule_forbids_a_column_read_in_a_pivot,
+    rule_forbids_a_column_index_the_table_lacks, rule_forbids_a_column_read_in_a_pivot,
     rule_forbids_a_datetime_nanoseconds_do_not_hold, rule_forbids_a_dtype_with_no_one_or_zero,
     rule_forbids_a_folded_function_in_a_join_key, rule_forbids_a_key_known_not_elementwise,
     rule_forbids_a_parameter_given_more_than_one_value, rule_forbids_a_range_that_cannot_be_made,
@@ -540,7 +540,7 @@ impl Walker<'_> {
                 if !refused_by_a_rule(&verdict)
                     && let Some(Picked::Refused(said)) =
                         picked(root, self.read_against(), self.in_a_pivot_aggregate())
-                    && let Err(refusal) = rule_forbids_a_column_place_the_table_lacks(&said)
+                    && let Err(refusal) = rule_forbids_a_column_index_the_table_lacks(&said)
                 {
                     verdict = Verdict::Refused(refusal);
                 }

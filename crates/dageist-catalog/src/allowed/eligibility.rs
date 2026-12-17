@@ -481,7 +481,7 @@ pub fn rule_forbids_a_dtype_with_no_one_or_zero(entry: &str, dtype: &Dtype) -> R
 /// # Errors
 ///
 /// The rule, as a refusal that says it in its words and which index is refused.
-pub fn rule_forbids_a_column_place_the_table_lacks(said: &str) -> Result<(), Refusal> {
+pub fn rule_forbids_a_column_index_the_table_lacks(said: &str) -> Result<(), Refusal> {
     Err(rule_refusal_because(Rule::ColumnPlaceIsInTheTable, &said))
 }
 

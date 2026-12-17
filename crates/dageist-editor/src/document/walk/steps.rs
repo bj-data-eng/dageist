@@ -11,7 +11,7 @@ use dageist_catalog::allowed::{
     rule_forbids_a_parameter_given_more_than_one_value, rule_refusal, rule_refusal_because,
 };
 use dageist_catalog::allowed::{
-    ResultDtype, forbids_explode_of, forbids_explode_of_none, forbids_gather_indices_of,
+    ResultDtype, forbids_explode_of, forbids_explode_without_columns, forbids_gather_indices_of,
     forbids_unnest_name, forbids_unnest_of, forbids_unpivot_name, is_a_pattern,
     unpivot_opaque_supertype,
 };
@@ -533,7 +533,7 @@ impl Walker<'_> {
         let selected = self.selected_names(&["columns", "more_columns"]);
         let given = self.step.argument("columns").is_some();
         if let Some(refused) = given
-            .then(|| forbids_explode_of_none(selected.names.len()))
+            .then(|| forbids_explode_without_columns(selected.names.len()))
             .flatten()
         {
             self.refuse_rule(vec![Segment::Parameter("columns".to_owned())], refused);

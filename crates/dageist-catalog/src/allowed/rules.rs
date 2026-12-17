@@ -941,7 +941,7 @@ pub fn is_a_pattern(name: &str) -> bool {
 /// The rule that forbids the step `explode` no column at all: `columns` and `more_columns` name
 /// `names` columns in all, which Polars refuses at schema resolution.
 #[must_use]
-pub fn forbids_explode_of_none(names: usize) -> Option<(Rule, String)> {
+pub fn forbids_explode_without_columns(names: usize) -> Option<(Rule, String)> {
     (names == 0).then(|| {
         (
             Rule::ExplodeTakesAColumn,

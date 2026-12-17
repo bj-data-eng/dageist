@@ -845,7 +845,7 @@ impl Parameter {
     pub const fn is_needed(&self) -> bool {
         matches!(self.default, ParameterDefault::Required)
             || self.at_least_one
-            || matches!(self.decay, Some(way) if way.is_given_where_none_is())
+            || matches!(self.decay, Some(way) if way.is_the_default())
     }
 
     /// What the parameter holds when it is not given, as Python writes it.
