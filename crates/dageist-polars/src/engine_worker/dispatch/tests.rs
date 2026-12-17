@@ -1595,7 +1595,7 @@ fn parked_direct_expiry_is_typed_and_wakes_the_input() {
     assert_eq!(notice.request_id(), Some(next));
     assert!(
         matches!(notice.into_body(), ControlBody::Reply(WireReply::Ask(
-            dageist_engine_contract::wire::WireQueryAnswer::ReadDate(
+            dageist_engine_contract::wire::WireQueryAnswer::ParseDate(
                 dageist_engine_contract::wire::WireResult::Engine(error)
             )
         )) if error.clone().into_model().is_deadline_exceeded())

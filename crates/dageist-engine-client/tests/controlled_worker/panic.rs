@@ -14,7 +14,7 @@ use dageist_engine_contract::wire::Epoch;
 
 use crate::scenarios::*;
 use crate::support::{
-    Fixture, check_replacement, context, question_failure, read_date, ready,
+    Fixture, check_replacement, context, parse_date, question_failure, ready,
     ready_after_retirement, worker_failure,
 };
 
@@ -32,9 +32,9 @@ fn a_panic_of_polars_fails_its_question_and_the_question_beside_it_is_asked_of_t
     let original = ready(&client);
 
     thread::scope(|scope| {
-        let beside = scope.spawn(|| client.read_date(&context(CALL_BUDGET), "beside"));
+        let beside = scope.spawn(|| client.parse_date(&context(CALL_BUDGET), "beside"));
         fixture.wait_for_request(original.epoch);
-        let error = question_failure(client.read_date(&context(CALL_BUDGET), PANIC_TEXT));
+        let error = question_failure(client.parse_date(&context(CALL_BUDGET), PANIC_TEXT));
         assert!(error.is_panicked(), "the failure is a panic: {error:?}");
         assert!(!error.is_worth_asking_again());
         let said = error.to_string();
@@ -68,7 +68,7 @@ fn a_panic_of_polars_fails_its_question_and_the_question_beside_it_is_asked_of_t
     );
 
     assert_eq!(
-        read_date(&client, PANIC_TEXT),
+        parse_date(&client, PANIC_TEXT),
         "2:the question that panics",
         "its caller asks it again, and the next worker answers"
     );
@@ -82,7 +82,7 @@ fn a_worker_that_aborts_ends_as_a_typed_failure_and_the_next_request_is_answered
     let client = fixture.client("abort", TimeZonePolicy::Validate);
     let original = ready(&client);
 
-    let error = question_failure(client.read_date(&context(CALL_BUDGET), "aborts"));
+    let error = question_failure(client.parse_date(&context(CALL_BUDGET), "aborts"));
     assert!(error.is_engine_ended(), "{error:?}");
     assert!(!error.is_panicked());
     let failure = worker_failure(&error);
@@ -113,8 +113,9 @@ fn a_worker_that_does_not_answer_ends_as_a_typed_deadline_and_the_next_request_i
     let client = fixture.client("stall", TimeZonePolicy::Validate);
     let original = ready(&client);
 
-    let error =
-        question_failure(client.read_date(&context(Duration::from_millis(300)), "does not answer"));
+    let error = question_failure(
+        client.parse_date(&context(Duration::from_millis(300)), "does not answer"),
+    );
     assert!(error.is_deadline_exceeded(), "{error:?}");
     assert!(!error.is_panicked());
 

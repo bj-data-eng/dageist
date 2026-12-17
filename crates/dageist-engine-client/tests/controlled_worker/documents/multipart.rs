@@ -129,7 +129,7 @@ fn a_multipart_walk_reaches_its_exact_borrowed_gate() {
     });
     assert_eq!(ready(&client).epoch, epoch);
     assert_eq!(
-        read_date(&client, "ordinary request after multipart Walk"),
+        parse_date(&client, "ordinary request after multipart Walk"),
         "3:ordinary request after multipart Walk"
     );
     assert_eq!(fixture.launches().len(), 1);
@@ -172,7 +172,7 @@ fn a_stopped_schema_resolution_drains_its_multipart_walk() {
     assert!(released.is_file());
     assert!(Instant::now() < request.deadline());
     assert_eq!(
-        read_date(&client, "ordinary request after multipart Walk"),
+        parse_date(&client, "ordinary request after multipart Walk"),
         "3:ordinary request after multipart Walk"
     );
     assert_eq!(ready(&client).epoch, epoch);

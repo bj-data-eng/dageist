@@ -37,7 +37,7 @@ impl Fault {
         let client = fixture.client("generated-protocol", TimeZonePolicy::Validate);
         let initial = ready(&client);
         let text = format!("{}:{byte}", self.name());
-        let error = match client.read_date(&context(CALL_BUDGET), &text) {
+        let error = match client.parse_date(&context(CALL_BUDGET), &text) {
             Err(QueryError::Engine(error)) => error,
             other => return Err(format!("expected worker failure for {text}, got {other:?}")),
         };
@@ -128,7 +128,7 @@ fn check_replacement(
         return Err(format!("failed worker generation {original:?} was reused"));
     }
     let answer = client
-        .read_date(&context(CALL_BUDGET), "healthy replacement")
+        .parse_date(&context(CALL_BUDGET), "healthy replacement")
         .map_err(|error| format!("replacement did not answer an ordinary question: {error:?}"))?;
     if answer != "1:healthy replacement" {
         return Err(format!("wrong answer from replacement: {answer:?}"));

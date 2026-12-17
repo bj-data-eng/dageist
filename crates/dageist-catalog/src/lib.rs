@@ -35,7 +35,7 @@ pub use group_values::{Finish, GroupValues};
 pub use kind_name::KindName;
 pub use left_out::{LeftOut, Reason, left_out};
 pub use omitted::{OmittedForm, omitted_forms};
-pub use parsing::{Reading, parses_strings_to_temporal};
+pub use parsing::{TemporalParse, parses_strings_to_temporal};
 
 use dageist_engine_contract::polars::DurationUse;
 

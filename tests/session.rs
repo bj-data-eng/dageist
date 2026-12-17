@@ -126,13 +126,13 @@ impl InputReads for InsideTheDocument {
         engine().read_column(request, frame, column)
     }
 
-    fn read_parameter(
+    fn parse_parameter(
         &self,
         request: &RequestContext,
         dtype: &str,
         text: &str,
     ) -> Result<Scalar, QueryError<InputError>> {
-        engine().read_parameter(request, dtype, text)
+        engine().parse_parameter(request, dtype, text)
     }
 
     fn describe_inputs(

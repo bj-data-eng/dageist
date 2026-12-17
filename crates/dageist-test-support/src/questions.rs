@@ -3,7 +3,7 @@
 use std::sync::Mutex;
 
 use dageist_engine_contract::polars::{
-    DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, PatternError,
+    DateParseError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, PatternError,
     QueryError, RangeCount, RangeError, RangeRequest, TemporalDtype,
 };
 use dageist_engine_contract::{
@@ -99,11 +99,11 @@ impl LocalPolarsQuestions for FixtureQuestions {
         Ok(Scalar::new(dtype.as_dtype().clone(), value).expect("a valid scripted literal"))
     }
 
-    fn read_date(
+    fn parse_date(
         &self,
         _: &RequestContext,
         text: &str,
-    ) -> Result<String, QueryError<DateReadError>> {
+    ) -> Result<String, QueryError<DateParseError>> {
         panic!("unexpected date question: {text:?}")
     }
 

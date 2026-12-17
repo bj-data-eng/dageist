@@ -72,7 +72,7 @@ fn inline_request(epoch: Epoch, id: u64, remaining_ms: u64) -> WireControl {
 }
 
 fn question() -> WireQuery {
-    WireQuery::ReadDate {
+    WireQuery::ParseDate {
         date: "2026-03-03".to_owned(),
     }
 }
@@ -205,7 +205,7 @@ fn admission_checks_epoch_increasing_ids_and_parent() {
     assert_eq!(pending.deadline, now + Duration::from_secs(1));
     assert!(matches!(
         pending.operation,
-        Operation::Ask(WireQuery::ReadDate { .. })
+        Operation::Ask(WireQuery::ParseDate { .. })
     ));
 }
 
@@ -387,7 +387,7 @@ fn assert_deadline_reply(bytes: &[u8]) {
     let ControlBody::Reply(WireReply::Ask(answer)) = reply.into_body() else {
         panic!("expected a question reply");
     };
-    let WireQueryAnswer::ReadDate(WireResult::Engine(error)) = &answer else {
+    let WireQueryAnswer::ParseDate(WireResult::Engine(error)) = &answer else {
         panic!("expected a typed deadline for the request");
     };
     assert!(error.clone().into_model().is_deadline_exceeded());
@@ -825,7 +825,7 @@ mod streams {
         assert!(matches!(
             reply.into_body(),
             ControlBody::Reply(WireReply::Ask(
-                WireQueryAnswer::ReadDate(WireResult::Value(value))
+                WireQueryAnswer::ParseDate(WireResult::Value(value))
             )) if value == "2026-03-03"
         ));
 
@@ -3241,7 +3241,7 @@ mod streams {
         peer.control(&operation_request(
             live,
             6,
-            WireOperation::ReadParameter {
+            WireOperation::ParseParameter {
                 dtype: "Int64".into(),
                 text: "17".into(),
             },
@@ -3249,7 +3249,7 @@ mod streams {
         let reply = peer.receive();
         assert_eq!(reply.epoch(), live);
         assert_eq!(reply.request_id(), RequestId::new(6));
-        let ControlBody::Reply(WireReply::ReadParameter(WireResult::Value(value))) =
+        let ControlBody::Reply(WireReply::ParseParameter(WireResult::Value(value))) =
             reply.into_body()
         else {
             panic!("expected a parameter value on the same epoch");
@@ -4530,7 +4530,7 @@ mod streams {
         assert!(matches!(
             followup.into_body(),
             ControlBody::Reply(WireReply::Ask(
-                WireQueryAnswer::ReadDate(WireResult::Value(value))
+                WireQueryAnswer::ParseDate(WireResult::Value(value))
             )) if value == "2026-03-03"
         ));
         drop(peer.stdin.take());

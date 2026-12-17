@@ -476,11 +476,11 @@ impl FrameLeases {
                 WireInputError::into_model,
                 Response::ReadColumn,
             ),
-            WireReply::ReadParameter(outcome) => checked_reply(
+            WireReply::ParseParameter(outcome) => checked_reply(
                 outcome,
                 |value: WireScalar| value.into_model().map_err(WorkerFailure::Model),
                 WireInputError::into_model,
-                Response::ReadParameter,
+                Response::ParseParameter,
             ),
             WireReply::DescribeInputs(outcome) => checked_reply(
                 outcome,

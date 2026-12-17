@@ -293,7 +293,7 @@ fn date_request(text: String) -> WireControl {
         ControlBody::Request(WireRequest {
             remaining_ms: 0,
             parent_document: None,
-            operation: WireOperation::Ask(WireQuery::ReadDate { date: text }),
+            operation: WireOperation::Ask(WireQuery::ParseDate { date: text }),
         }),
     )
     .unwrap()

@@ -55,7 +55,7 @@ async fn read_direct_reply(
     let frame = WireControl::new(
         scope.epoch,
         Some(scope.id),
-        ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ReadDate(
+        ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ParseDate(
             WireResult::Value(String::new()),
         ))),
     )
@@ -94,7 +94,7 @@ async fn direct_reply_publishes_before_another_blocks_final_chunk() {
         .reserve(
             later,
             Arc::clone(&later_state),
-            &WireOperation::Ask(WireQuery::ReadDate {
+            &WireOperation::Ask(WireQuery::ParseDate {
                 date: "requested".to_owned(),
             }),
         )
@@ -121,7 +121,7 @@ async fn direct_reply_publishes_before_another_blocks_final_chunk() {
     let direct = WireControl::new(
         later.epoch,
         Some(later.id),
-        ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ReadDate(
+        ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ParseDate(
             WireResult::Value("interleaved date".to_owned()),
         ))),
     )
@@ -144,7 +144,7 @@ async fn direct_reply_publishes_before_another_blocks_final_chunk() {
     };
     assert_eq!(control.epoch(), later.epoch);
     assert_eq!(control.request_id(), Some(later.id));
-    let ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ReadDate(WireResult::Value(text)))) =
+    let ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ParseDate(WireResult::Value(text)))) =
         control.into_body()
     else {
         panic!("the direct reply keeps its operation");
@@ -182,7 +182,7 @@ async fn direct_reply_publishes_before_another_blocks_final_chunk() {
 fn promised_date_question() -> WireOperation {
     use dageist_engine_contract::wire::WireQuery;
 
-    WireOperation::Ask(WireQuery::ReadDate {
+    WireOperation::Ask(WireQuery::ParseDate {
         date: "requested".to_owned(),
     })
 }
@@ -193,7 +193,7 @@ fn duplex_date_reply(scope: ReplyScope) -> WireFrame {
     WireControl::new(
         scope.epoch,
         Some(scope.id),
-        ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ReadDate(
+        ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ParseDate(
             WireResult::Value("interleaved date".to_owned()),
         ))),
     )
@@ -1644,7 +1644,7 @@ async fn an_unclaimed_oversized_document_action_yields_to_cooperative_stop() {
     let request = Arc::new(
         PreparedRequest::child(
             child,
-            WireOperation::Ask(WireQuery::ReadDate { date: text }),
+            WireOperation::Ask(WireQuery::ParseDate { date: text }),
             turn,
         )
         .unwrap(),

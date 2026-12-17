@@ -120,7 +120,7 @@ impl InputReads for Interrupted {
     delegate! {
         fn read_column(request: &RequestContext, frame: &EngineFrame, column: &str)
             -> Result<ConnectedColumn, QueryError<InputError>>;
-        fn read_parameter(request: &RequestContext, dtype: &str, text: &str) -> Result<Scalar, QueryError<InputError>>;
+        fn parse_parameter(request: &RequestContext, dtype: &str, text: &str) -> Result<Scalar, QueryError<InputError>>;
         fn describe_inputs(request: &RequestContext, inputs: &Inputs) -> Result<Vec<InputDescription>, QueryError<InputError>>;
     }
 }

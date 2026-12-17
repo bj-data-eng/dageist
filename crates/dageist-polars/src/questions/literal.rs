@@ -1,6 +1,6 @@
 //! Polars questions about the dtype, value and spelling of one authored literal.
 
-use dageist_engine_contract::polars::{DateReadError, LiteralError};
+use dageist_engine_contract::polars::{DateParseError, LiteralError};
 use polars::chunked_array::temporal::string::StringMethods;
 use polars::prelude::{DataFrame, DataType, IntoLazy, IntoSeries, NamedFrom, Series};
 
@@ -67,19 +67,19 @@ pub(super) fn literal_argument(value: &LiteralValue) -> Argument {
 /// # Errors
 ///
 /// When Polars cannot parse the string as a date.
-pub fn read_date(text: &str) -> Result<String, DateReadError> {
+pub fn parse_date(text: &str) -> Result<String, DateParseError> {
     crate::startup::ensure();
     let series = Series::new("".into(), [text]);
     let days = series
         .str()
         .and_then(|strings| strings.as_date(None, false))
         .and_then(|dates| dates.into_series().cast(&DataType::String))
-        .map_err(|error| DateReadError::new(error.to_string()))?;
+        .map_err(|error| DateParseError::new(error.to_string()))?;
     days.str()
         .ok()
         .and_then(|strings| strings.get(0))
         .map(str::to_owned)
-        .ok_or_else(|| DateReadError::new(format!("{text:?} is not a date")))
+        .ok_or_else(|| DateParseError::new(format!("{text:?} is not a date")))
 }
 
 #[cfg(test)]
@@ -147,7 +147,7 @@ mod tests {
     #[test]
     fn a_date_is_canonical_and_a_refusal_keeps_the_native_reason() {
         for text in ["2024/02/29", "29.02.2024"] {
-            assert_eq!(read_date(text), Ok("2024-02-29".to_owned()));
+            assert_eq!(parse_date(text), Ok("2024-02-29".to_owned()));
         }
         let text = "not a date";
         let series = Series::new("".into(), [text]);
@@ -158,7 +158,7 @@ mod tests {
             .map(|_| ())
             .expect_err("Polars cannot infer a date format");
         assert_eq!(
-            read_date(text).expect_err("no date").reason(),
+            parse_date(text).expect_err("no date").reason(),
             native.to_string()
         );
     }

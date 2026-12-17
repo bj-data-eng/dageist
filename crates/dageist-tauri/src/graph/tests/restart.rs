@@ -21,7 +21,7 @@ use std::time::{Duration, Instant};
 
 use dageist_engine_client::{EngineClient, WorkerLaunch};
 use dageist_engine_contract::polars::{
-    DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, PatternError,
+    DateParseError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, PatternError,
     QueryError, RangeCount, RangeError, RangeRequest, TemporalDtype,
 };
 use dageist_engine_contract::wire::{
@@ -493,7 +493,7 @@ impl LocalPolarsQuestions for AfterAnIdleEnd {
             -> Result<Option<Dtype>, QueryError<LiteralError>>;
         fn cast_literal(request: &RequestContext, value: &LiteralValue, dtype: &DocumentDtype)
             -> Result<Scalar, QueryError<LiteralError>>;
-        fn read_date(request: &RequestContext, text: &str) -> Result<String, QueryError<DateReadError>>;
+        fn parse_date(request: &RequestContext, text: &str) -> Result<String, QueryError<DateParseError>>;
         fn check_pattern(request: &RequestContext, text: &str) -> Result<(), QueryError<PatternError>>;
         fn check_json_path(request: &RequestContext, text: &str) -> Result<(), QueryError<PatternError>>;
         fn pattern_groups(request: &RequestContext, text: &str) -> Result<Vec<String>, QueryError<PatternError>>;
@@ -576,7 +576,7 @@ impl InputReads for AfterAnIdleEnd {
     delegate! {
         fn read_column(request: &RequestContext, frame: &Frame, column: &str)
             -> Result<ConnectedColumn, QueryError<InputError>>;
-        fn read_parameter(request: &RequestContext, dtype: &str, text: &str) -> Result<Scalar, QueryError<InputError>>;
+        fn parse_parameter(request: &RequestContext, dtype: &str, text: &str) -> Result<Scalar, QueryError<InputError>>;
         fn describe_inputs(request: &RequestContext, inputs: &Inputs) -> Result<Vec<InputDescription>, QueryError<InputError>>;
     }
 }

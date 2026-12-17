@@ -35,7 +35,7 @@ pub(crate) fn serve_panic_fixture(
         let ControlBody::Request(request) = control.into_body() else {
             panic!("expected a question");
         };
-        let WireOperation::Ask(WireQuery::ReadDate { date: text }) = request.operation else {
+        let WireOperation::Ask(WireQuery::ParseDate { date: text }) = request.operation else {
             panic!("expected a question");
         };
         let mut lines = OpenOptions::new()
@@ -59,7 +59,7 @@ pub(crate) fn serve_panic_fixture(
             output,
             epoch,
             Some(id),
-            ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ReadDate(answer))),
+            ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ParseDate(answer))),
         );
         if first {
             // The panic ends the engine's worker once it has answered.

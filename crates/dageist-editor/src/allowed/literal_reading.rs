@@ -364,7 +364,7 @@ fn quoted(text: &str, quote: char) -> Option<(Literal, &str)> {
 
 /// The date Polars parses `text` as, with no format given.
 fn date(text: &str, questions: QuestionContext<'_>) -> Result<Result<Read, Unread>, EngineError> {
-    match questions.engine.read_date(questions.request, text) {
+    match questions.engine.parse_date(questions.request, text) {
         Ok(written) => Ok(Ok(Read {
             literal: Literal::String(written),
             dtype: Some(Representative::Date),

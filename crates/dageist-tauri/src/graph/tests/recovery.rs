@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 
 use dageist_engine_client::{EngineClient, WorkerFailure, WorkerLaunch};
 use dageist_engine_contract::polars::{
-    DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, PatternError,
+    DateParseError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, PatternError,
     QueryError, RangeCount, RangeError, RangeRequest, TemporalDtype,
 };
 use dageist_engine_contract::wire::{
@@ -161,7 +161,7 @@ impl LocalPolarsQuestions for RecoveringEngine {
             -> Result<Option<Dtype>, QueryError<LiteralError>>;
         fn cast_literal(_request: &RequestContext, _value: &LiteralValue, _dtype: &DocumentDtype)
             -> Result<Scalar, QueryError<LiteralError>>;
-        fn read_date(_request: &RequestContext, _text: &str) -> Result<String, QueryError<DateReadError>>;
+        fn parse_date(_request: &RequestContext, _text: &str) -> Result<String, QueryError<DateParseError>>;
         fn check_pattern(_request: &RequestContext, _text: &str) -> Result<(), QueryError<PatternError>>;
         fn check_json_path(_request: &RequestContext, _text: &str) -> Result<(), QueryError<PatternError>>;
         fn pattern_groups(_request: &RequestContext, _text: &str) -> Result<Vec<String>, QueryError<PatternError>>;
@@ -304,7 +304,7 @@ impl InputReads for RecoveringEngine {
     unused_operations! {
         fn read_column(_request: &RequestContext, _frame: &Frame, _column: &str)
             -> Result<ConnectedColumn, QueryError<InputError>>;
-        fn read_parameter(_request: &RequestContext, _dtype: &str, _text: &str)
+        fn parse_parameter(_request: &RequestContext, _dtype: &str, _text: &str)
             -> Result<Scalar, QueryError<InputError>>;
         fn describe_inputs(_request: &RequestContext, _inputs: &Inputs)
             -> Result<Vec<InputDescription>, QueryError<InputError>>;
@@ -423,7 +423,7 @@ fn a_peer_that_exits_after_admitting_a_question() {
     let ControlBody::Request(request) = operation.into_body() else {
         panic!("the ready worker receives a request");
     };
-    let WireOperation::Ask(WireQuery::ReadDate { date: text }) = request.operation else {
+    let WireOperation::Ask(WireQuery::ParseDate { date: text }) = request.operation else {
         panic!("the caller asks one question");
     };
     assert_eq!(text, PEER_QUESTION);
@@ -474,7 +474,7 @@ fn retirement(root: &Path) -> EngineError {
             Instant::now() + Duration::from_secs(10),
         ))
         .expect("the owned peer answers Hello");
-    let answer = client.read_date(
+    let answer = client.parse_date(
         &RequestContext::new(Instant::now() + Duration::from_secs(10)),
         PEER_QUESTION,
     );

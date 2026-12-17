@@ -12,7 +12,7 @@ use super::control::encode_control_payload;
 use super::model::{Postorder, check_depth, required_option};
 use super::numbers::decode_decimal;
 use super::{
-    ControlError, ModelError, WireDateReadError, WireDocumentDtype, WireDtype, WireDurationError,
+    ControlError, ModelError, WireDateParseError, WireDocumentDtype, WireDtype, WireDurationError,
     WireEngineError, WireLiteralError, WireLiteralValue, WirePatternError, WireRangeError,
     WireResult, WireScalar, WireTimeUnit,
 };
@@ -34,7 +34,7 @@ pub enum WireQuery {
         dtype: WireDocumentDtype,
     },
     /// Parses a date into its canonical display string.
-    ReadDate {
+    ParseDate {
         /// The authored date.
         date: String,
     },
@@ -75,7 +75,7 @@ pub enum WireQueryAnswer {
     /// The checked cast value.
     CastLiteral(WireResult<WireScalar, WireLiteralError>),
     /// Canonical date string.
-    ReadDate(WireResult<String, WireDateReadError>),
+    ParseDate(WireResult<String, WireDateParseError>),
     /// The regular-expression validation.
     CheckPattern(WireResult<(), WirePatternError>),
     /// The JSONPath validation.
@@ -127,10 +127,10 @@ impl WireQuery {
                     |error| Ok(WireLiteralError::from_model(&error)),
                 )?)
             }
-            Self::ReadDate { date } => WireQueryAnswer::ReadDate(WireResult::from_query(
-                questions.read_date(context, &date),
+            Self::ParseDate { date } => WireQueryAnswer::ParseDate(WireResult::from_query(
+                questions.parse_date(context, &date),
                 Ok,
-                |error| Ok(WireDateReadError::from_model(&error)),
+                |error| Ok(WireDateParseError::from_model(&error)),
             )?),
             Self::CheckPattern { pattern } => WireQueryAnswer::CheckPattern(
                 WireResult::from_query(questions.check_pattern(context, &pattern), Ok, |error| {
@@ -176,7 +176,7 @@ impl WireQuery {
         match self {
             Self::LiteralDtype { .. } => WireQueryAnswer::LiteralDtype(WireResult::Engine(error)),
             Self::CastLiteral { .. } => WireQueryAnswer::CastLiteral(WireResult::Engine(error)),
-            Self::ReadDate { .. } => WireQueryAnswer::ReadDate(WireResult::Engine(error)),
+            Self::ParseDate { .. } => WireQueryAnswer::ParseDate(WireResult::Engine(error)),
             Self::CheckPattern { .. } => WireQueryAnswer::CheckPattern(WireResult::Engine(error)),
             Self::CheckJsonPath { .. } => WireQueryAnswer::CheckJsonPath(WireResult::Engine(error)),
             Self::PatternGroups { .. } => WireQueryAnswer::PatternGroups(WireResult::Engine(error)),
@@ -221,7 +221,7 @@ impl WireQueryAnswer {
         match (question, self) {
             (WireQuery::LiteralDtype { .. }, Self::LiteralDtype(_))
             | (WireQuery::CastLiteral { .. }, Self::CastLiteral(_))
-            | (WireQuery::ReadDate { .. }, Self::ReadDate(_))
+            | (WireQuery::ParseDate { .. }, Self::ParseDate(_))
             | (WireQuery::CheckPattern { .. }, Self::CheckPattern(_))
             | (WireQuery::CheckJsonPath { .. }, Self::CheckJsonPath(_))
             | (WireQuery::PatternGroups { .. }, Self::PatternGroups(_))

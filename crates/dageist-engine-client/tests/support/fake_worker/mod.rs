@@ -288,7 +288,7 @@ pub(crate) fn worker(scenario: &str, root: &Path) {
                     "stream-early-wrong-role" => Some(ControlBody::Request(WireRequest {
                         remaining_ms: metadata.remaining_ms.unwrap(),
                         parent_document: None,
-                        operation: WireOperation::Ask(WireQuery::ReadDate {
+                        operation: WireOperation::Ask(WireQuery::ParseDate {
                             date: String::new(),
                         }),
                     })),
@@ -330,13 +330,13 @@ pub(crate) fn worker(scenario: &str, root: &Path) {
         };
         assert_eq!(request.parent_document, None);
         assert!((1..=CALL_BUDGET.as_millis() as u64).contains(&request.remaining_ms));
-        let WireOperation::Ask(WireQuery::ReadDate { date: text }) = &request.operation else {
+        let WireOperation::Ask(WireQuery::ParseDate { date: text }) = &request.operation else {
             panic!("expected questions operation");
         };
         if scenario == "stream-ceiling" {
             assert!(text == "ordinary query after oversized control");
         }
-        let reply = ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ReadDate(
+        let reply = ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ParseDate(
             WireResult::Value(format!("{}:{text}", id.get())),
         )));
         if first && scenario == "abort" {
@@ -351,7 +351,7 @@ pub(crate) fn worker(scenario: &str, root: &Path) {
                 &mut output,
                 epoch,
                 RequestId::new(1),
-                ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ReadDate(
+                ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ParseDate(
                     WireResult::Value("1:completed earlier".into()),
                 ))),
             );

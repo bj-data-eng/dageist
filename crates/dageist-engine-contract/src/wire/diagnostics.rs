@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::error::{DiagnosticText, EngineErrorSource, PolarsPanic, StaleHandle};
 use crate::limits::{Limit, LimitExceeded};
 use crate::polars::{
-    DateReadError, DurationError, LiteralError, PatternError, RangeEndpoint, RangeError,
+    DateParseError, DurationError, LiteralError, PatternError, RangeEndpoint, RangeError,
 };
 use crate::{
     BuildError, DuplicateInput, EngineError, InputError, Refusal, RefusalSource, Rule, RunCause,
@@ -313,7 +313,7 @@ macro_rules! text_error {
 }
 
 text_error!(WireLiteralError, LiteralError, reason, new);
-text_error!(WireDateReadError, DateReadError, reason, new);
+text_error!(WireDateParseError, DateParseError, reason, new);
 text_error!(WirePatternError, PatternError, reason, new);
 text_error!(WireDurationError, DurationError, reason, new);
 text_error!(

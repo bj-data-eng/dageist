@@ -229,13 +229,13 @@ impl InputReads for InProcessEngine {
         })
     }
 
-    fn read_parameter(
+    fn parse_parameter(
         &self,
         request: &RequestContext,
         dtype: &str,
         text: &str,
     ) -> Result<Scalar, QueryError<InputError>> {
-        operation(request, || inputs::read_parameter(dtype, text))
+        operation(request, || inputs::parse_parameter(dtype, text))
     }
 
     fn describe_inputs(
@@ -532,7 +532,7 @@ mod tests {
         let engine: &dyn Engine = &adapter;
         let request = RequestContext::within(std::time::Duration::from_secs(60));
         assert!(matches!(
-            engine.read_parameter(&request, "Boolean", "yes"),
+            engine.parse_parameter(&request, "Boolean", "yes"),
             Err(QueryError::Rejected(InputError::Unreadable(reason)))
                 if reason.to_string() == "\"yes\" is neither true nor false"
         ));

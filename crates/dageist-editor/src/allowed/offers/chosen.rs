@@ -77,7 +77,7 @@ pub struct Chosen<'a> {
     /// The dtype a call that parses a string as a temporal value makes, where the call decides it:
     /// a `Date`, a `Time`, or a `Datetime` in the time unit and the time zone the call or its
     /// format gives.
-    pub(super) read_as: Option<&'a Dtype>,
+    pub(super) strptime_dtype: Option<&'a Dtype>,
     /// The name the value the call follows is written under, where the expression knows it.
     pub(in crate::allowed) output_name: Option<&'a str>,
     /// What a call that makes a struct of what it is given is given, one for each.
@@ -292,8 +292,8 @@ impl<'a> Chosen<'a> {
     /// tables were measured with no format, no time unit and no time zone, and give the class of
     /// what it makes alone.
     #[must_use]
-    pub const fn reading_as(mut self, dtype: Option<&'a Dtype>) -> Self {
-        self.read_as = dtype;
+    pub const fn with_strptime_dtype(mut self, dtype: Option<&'a Dtype>) -> Self {
+        self.strptime_dtype = dtype;
         self
     }
 

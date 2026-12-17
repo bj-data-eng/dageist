@@ -950,7 +950,7 @@ pub fn measured_classes(entry: &str) -> &'static [Representative] {
 /// An entry has lines for the classes it is measured on. A list or an array of another inner
 /// dtype is judged as the class that stands for it, [`Representative::sibling`], where the method
 /// does not tell them apart, and is not judged where it does.
-pub fn read_as(entry: &str, class: Representative) -> Option<Representative> {
+pub fn measured_as(entry: &str, class: Representative) -> Option<Representative> {
     if measured_classes(entry).contains(&class) {
         Some(class)
     } else if SENSITIVE.contains(&entry) {
@@ -1072,7 +1072,7 @@ impl Tables {
     ) -> Looked {
         let read = |class: Option<Representative>| match class {
             None => Some(None),
-            Some(class) => read_as(entry, class).map(Some),
+            Some(class) => measured_as(entry, class).map(Some),
         };
         let (Some(read_receiver), Some(read_argument)) = (read(receiver), read(argument)) else {
             return Looked::NotJudged;

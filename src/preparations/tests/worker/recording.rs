@@ -131,13 +131,13 @@ impl InputReads for Recording {
         self.native.read_column(request, frame, column)
     }
 
-    fn read_parameter(
+    fn parse_parameter(
         &self,
         request: &RequestContext,
         dtype: &str,
         text: &str,
     ) -> Result<Scalar, QueryError<InputError>> {
-        self.native.read_parameter(request, dtype, text)
+        self.native.parse_parameter(request, dtype, text)
     }
 
     fn describe_inputs(

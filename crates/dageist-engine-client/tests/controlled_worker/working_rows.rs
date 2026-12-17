@@ -105,7 +105,7 @@ fn working_rows_stop_while_queued() {
     let initial = ready(&client);
     let frame = scan_fixture(&client);
     thread::scope(|scope| {
-        let active = scope.spawn(|| read_date(&client, &large_string()));
+        let active = scope.spawn(|| parse_date(&client, &large_string()));
         wait_for_path(&epoch_marker(&fixture.0, "held-opening", initial.epoch));
         let calls = Cell::new(0);
         let stop = || {
@@ -383,7 +383,7 @@ fn eight_public_openings_hold_the_ninth_until_settle() {
                 scope.spawn(move || {
                     let text = format!("credit-held-{index}");
                     let answer = client
-                        .read_date(&context(budget), &text)
+                        .parse_date(&context(budget), &text)
                         .expect("held date reply");
                     assert_eq!(answer, text);
                 })
@@ -448,12 +448,12 @@ fn later_active_deadline_retires_earlier_request() {
     let epoch = ready(&client).epoch;
     let long = context(CALL_BUDGET);
     thread::scope(|scope| {
-        let earlier = scope.spawn(|| client.read_date(&long, "earlier held request"));
+        let earlier = scope.spawn(|| client.parse_date(&long, "earlier held request"));
         wait_for_path(&epoch_marker(&fixture.0, "parallel-earlier-open", epoch));
         let deadline = Instant::now() + Duration::from_secs(2);
         let client = &client;
         let later = scope.spawn(move || {
-            client.read_date(&RequestContext::new(deadline), "later deadline request")
+            client.parse_date(&RequestContext::new(deadline), "later deadline request")
         });
         wait_for_path(&epoch_marker(&fixture.0, "parallel-later-open", epoch));
         assert!(Instant::now() < deadline && !earlier.is_finished());
@@ -476,7 +476,7 @@ fn native_retirement_stays_with_its_exact_claim() {
     let earlier_request = context(CALL_BUDGET);
     let later_request = context(CALL_BUDGET);
     thread::scope(|scope| {
-        let earlier = scope.spawn(|| client.read_date(&earlier_request, "earlier held request"));
+        let earlier = scope.spawn(|| client.parse_date(&earlier_request, "earlier held request"));
         wait_for_path(&epoch_marker(&fixture.0, "parallel-earlier-open", epoch));
         let later = scope.spawn(|| client.working_rows(&later_request, &frame, 3, &|| false));
         wait_for_path(&epoch_marker(&fixture.0, "parallel-later-open", epoch));

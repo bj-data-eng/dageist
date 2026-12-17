@@ -9,7 +9,7 @@ use dageist_engine_contract::{
 use crate::allowed::StringListLiteral;
 use crate::arguments::validate_argument_sequence;
 use crate::datetime::{Part, Parts};
-use crate::parsing::Reading;
+use crate::parsing::TemporalParse;
 use crate::{
     ArgumentError, ArgumentValue, ArgumentView, DefaultValue, Entry, EntryKind, Kind, Parameter,
     Shape, ValueType, Variadic,
@@ -864,7 +864,7 @@ pub fn time_zones<'a>(call: &'a Call, entry: &Entry) -> Vec<(&'static str, Optio
 /// string as one. `strptime` is that of the method its dtype chooses, which is `None` where the
 /// dtype is none of the three.
 #[must_use]
-pub fn read_as(call: &Call, entry: &Entry) -> Option<Dtype> {
+pub fn parsed_dtype(call: &Call, entry: &Entry) -> Option<Dtype> {
     if entry.id().as_str() == "Expr.str.to_integer" {
         return match call.argument("dtype")? {
             Value::Dtype(dtype) => Some(dtype.as_dtype().clone()),
@@ -872,8 +872,8 @@ pub fn read_as(call: &Call, entry: &Entry) -> Option<Dtype> {
         };
     }
     let reading = match entry.id().as_str() {
-        "Expr.str.to_date" => Reading::Date,
-        "Expr.str.to_time" => Reading::Time,
+        "Expr.str.to_date" => TemporalParse::Date,
+        "Expr.str.to_time" => TemporalParse::Time,
         "Expr.str.to_datetime" => {
             let unit = match call.argument("time_unit") {
                 Some(Value::Choice(word)) => TimeUnit::from_ascii(word),
@@ -883,10 +883,10 @@ pub fn read_as(call: &Call, entry: &Entry) -> Option<Dtype> {
                 Some(Value::TimeZone(Some(zone))) => Some(zone.as_str()),
                 _ => None,
             };
-            Reading::datetime(unit, zone)
+            TemporalParse::datetime(unit, zone)
         }
         "Expr.str.strptime" => match call.argument("dtype")? {
-            Value::Dtype(dtype) => Reading::of_dtype(dtype.as_dtype()).ok()?,
+            Value::Dtype(dtype) => TemporalParse::of_dtype(dtype.as_dtype()).ok()?,
             _ => return None,
         },
         _ => return None,

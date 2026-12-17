@@ -5,10 +5,10 @@ use std::sync::Arc;
 
 use dageist_engine_contract::limits::{Limit, LimitExceeded};
 use dageist_engine_contract::polars::{
-    DateReadError, DurationError, LiteralError, PatternError, RangeEndpoint, RangeError,
+    DateParseError, DurationError, LiteralError, PatternError, RangeEndpoint, RangeError,
 };
 use dageist_engine_contract::wire::{
-    ModelError, WireBuildError, WireDateReadError, WireDurationError, WireEngineError,
+    ModelError, WireBuildError, WireDateParseError, WireDurationError, WireEngineError,
     WireInputError, WireLiteralError, WirePatternError, WireRangeError, WireRefusal, WireRunCause,
     WireTimeZoneError,
 };
@@ -345,7 +345,7 @@ fn run_and_input_causes_preserve_classification_and_original_words() {
 #[test]
 fn literal_date_pattern_duration_and_timezone_reasons_keep_their_words() {
     let literal = LiteralError::new("literal backend\ndetail".to_owned());
-    let date = DateReadError::new("bad date".to_owned());
+    let date = DateParseError::new("bad date".to_owned());
     let pattern = PatternError::new("bad pattern".to_owned());
     let duration = DurationError::new("bad duration".to_owned());
     let zone = TimeZoneError::from_diagnostic("short reason\n\nfull hint");
@@ -356,7 +356,7 @@ fn literal_date_pattern_duration_and_timezone_reasons_keep_their_words() {
         literal.reason()
     );
     assert_eq!(
-        json_roundtrip(&WireDateReadError::from_model(&date))
+        json_roundtrip(&WireDateParseError::from_model(&date))
             .into_model()
             .reason(),
         date.reason()

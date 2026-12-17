@@ -50,7 +50,8 @@ use dageist_catalog::allowed::{
 };
 use dageist_catalog::call::{
     constants, datetime_parts, durations, floats, json_paths, names, non_literal_every, numbers,
-    patterns, read_as, replacement_lists_refused, time_zones, week_mask_refused, zfill_too_wide,
+    parsed_dtype, patterns, replacement_lists_refused, time_zones, week_mask_refused,
+    zfill_too_wide,
 };
 use dageist_catalog::{Applies, Counting};
 use dageist_engine_contract::{
@@ -1474,7 +1475,7 @@ impl Walker<'_> {
         let names = names(method, entry);
         let numbers = numbers(method, entry);
         let floats = floats(method, entry);
-        let read_as = read_as(method, entry);
+        let parsed_dtype = parsed_dtype(method, entry);
         let constants = constants(method, entry);
         // What the method follows is the values of another table where the expression began with
         // a connected list and still gives a count of its values.
@@ -1853,7 +1854,7 @@ impl Walker<'_> {
                     .with_names(&names)
                     .with_numbers(&numbers)
                     .with_floats(&floats)
-                    .reading_as(read_as.as_ref())
+                    .with_strptime_dtype(parsed_dtype.as_ref())
                     .with_constants(&constants)
                     .named(output_name)
                     .in_zone(zone_name.as_deref())
@@ -2053,7 +2054,7 @@ impl Walker<'_> {
             .with_names(&names)
             .with_numbers(&numbers)
             .with_floats(&floats)
-            .reading_as(read_as.as_ref())
+            .with_strptime_dtype(parsed_dtype.as_ref())
             .with_constants(&constants)
             .named(output_name)
             .in_zone(zone_name.as_deref())

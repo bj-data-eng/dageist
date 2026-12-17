@@ -51,7 +51,7 @@ impl EngineClient {
     ///
     /// Returns the worker's refusal of an unreadable parameter or a request or
     /// transport failure.
-    pub fn read_parameter(
+    pub fn parse_parameter(
         &self,
         request: &RequestContext,
         dtype: &str,
@@ -59,14 +59,14 @@ impl EngineClient {
     ) -> Result<Scalar, QueryError<InputError>> {
         match self.input_operation(request, || {
             Ok(Demand::operation(
-                WireOperation::ReadParameter {
+                WireOperation::ParseParameter {
                     dtype: dtype.to_owned(),
                     text: text.to_owned(),
                 },
                 Vec::new(),
             ))
         })? {
-            Response::ReadParameter(outcome) => outcome,
+            Response::ParseParameter(outcome) => outcome,
             _ => Err(wrong_reply()),
         }
     }

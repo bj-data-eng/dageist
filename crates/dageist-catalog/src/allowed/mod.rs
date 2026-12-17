@@ -24,7 +24,7 @@ pub use count::Count;
 pub use dtype::{Inner, Representative, ResultDtype};
 pub use eligibility::{
     ReasonParts, ReceiverFit, argument_dtypes, check_conversions, check_options, count_refusal,
-    default_word, on_receiver, options, read_as_of, reason_parts, recorded_refusal,
+    default_word, measured_as_of, on_receiver, options, reason_parts, recorded_refusal,
     refusal_of_a_connected_list, refuse_a_call_the_tables_refuse_after_lists,
     refuse_a_count_that_may_not_end, refuse_a_receiver_not_judged, refuse_an_argument_not_judged,
     rule_forbids, rule_forbids_a_column_place_the_table_lacks,

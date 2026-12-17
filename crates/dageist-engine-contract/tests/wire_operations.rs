@@ -39,14 +39,14 @@ fn every_operation_uses_a_closed_tag_and_preserves_its_fields() {
         json!({"working_rows":{"frame":frame,"rows":10_000}}),
         json!({"render_preview":{"rows":rows}}),
         json!({"read_column":{"frame":frame,"column":"dates"}}),
-        json!({"read_parameter":{"dtype":"Date","text":"2026-03-12"}}),
+        json!({"parse_parameter":{"dtype":"Date","text":"2026-03-12"}}),
         json!({"describe_inputs":[{"table":{"name":"right","node":"other","frame":frame}}]}),
         json!({"generate_sample":{"directory":path,"spec":{"keys":123,"filler_columns":5}}}),
         json!({"load_keys":{"directory":path,"key_column":"id","keys":50_000}}),
         json!({"open_parquet":{"directory":path}}),
         json!({"table_metadata":{"table":window}}),
         json!({"block":{"table":stored,"offset":42,"length":100,"columns":["y","x"]}}),
-        json!({"ask":{"read_date":{"date":"2026-03-12"}}}),
+        json!({"ask":{"parse_date":{"date":"2026-03-12"}}}),
         json!("memory"),
     ];
     for expected in cases {
@@ -225,7 +225,7 @@ fn windows_paths_preserve_isolated_surrogates_and_reject_unix_units() {
 fn a_question_accepts_only_an_answer_of_its_own_type() {
     let questions = || {
         vec![
-            WireQuery::ReadDate {
+            WireQuery::ParseDate {
                 date: "2026-03-12".into(),
             },
             WireQuery::CheckPattern {
@@ -253,7 +253,7 @@ fn a_question_accepts_only_an_answer_of_its_own_type() {
     };
     let answers = || {
         vec![
-            WireQueryAnswer::ReadDate(WireResult::Value("2026-03-12".into())),
+            WireQueryAnswer::ParseDate(WireResult::Value("2026-03-12".into())),
             // These return unit, so only the tag tells one from the other.
             WireQueryAnswer::CheckPattern(WireResult::Value(())),
             WireQueryAnswer::CheckJsonPath(WireResult::Value(())),
@@ -421,8 +421,8 @@ fn every_operation_pairs_with_its_typed_success_and_preserves_the_tags() {
             json!({"read_column":{"value":column_meta}}),
         ),
         (
-            json!({"read_parameter":{"dtype":"Int64","text":"42"}}),
-            json!({"read_parameter":{"value":scalar}}),
+            json!({"parse_parameter":{"dtype":"Int64","text":"42"}}),
+            json!({"parse_parameter":{"value":scalar}}),
         ),
         (
             json!({"describe_inputs": [{"list":{"name":"n","origin":"parameter","column":wire_handle("connected_column")}}]}),
@@ -733,14 +733,14 @@ fn one_of_each_operation() -> Vec<WireOperation> {
         json!({"document":{"mode":{"kind":"schema_resolution","source":frame},"steps":[],"inputs":[]}}),
         json!({"render_preview":{"rows":rows}}),
         json!({"read_column":{"frame":frame,"column":"dates"}}),
-        json!({"read_parameter":{"dtype":"Date","text":"2026-03-12"}}),
+        json!({"parse_parameter":{"dtype":"Date","text":"2026-03-12"}}),
         json!({"describe_inputs":[]}),
         json!({"generate_sample":{"directory":path,"spec":{"keys":1,"filler_columns":1}}}),
         json!({"load_keys":{"directory":path,"key_column":"id","keys":5}}),
         json!({"open_parquet":{"directory":path}}),
         json!({"table_metadata":{"table":{"working_window":wire_handle("table")}}}),
         json!({"block":{"table":{"stored":wire_handle("parquet_table")},"offset":0,"length":1,"columns":[]}}),
-        json!({"ask":{"read_date":{"date":"2026-03-12"}}}),
+        json!({"ask":{"parse_date":{"date":"2026-03-12"}}}),
         json!("memory"),
     ]
     .into_iter()
@@ -776,7 +776,7 @@ fn an_operation_names_the_capability_its_worker_must_advertise() {
             | OperationKind::WorkingRows
             | OperationKind::RenderPreview
             | OperationKind::ReadColumn
-            | OperationKind::ReadParameter
+            | OperationKind::ParseParameter
             | OperationKind::DescribeInputs => Some(Capability::Frames),
             OperationKind::GenerateSample
             | OperationKind::LoadKeys
@@ -802,7 +802,7 @@ fn a_deadline_answers_in_the_reply_of_its_own_operation() {
             OperationKind::Ask => {
                 let reply = reply.expect("a question answers its deadline");
                 reply.validate_for(&operation).unwrap();
-                let WireReply::Ask(WireQueryAnswer::ReadDate(WireResult::Engine(error))) = reply
+                let WireReply::Ask(WireQueryAnswer::ParseDate(WireResult::Engine(error))) = reply
                 else {
                     panic!("the answer keeps the question's role");
                 };

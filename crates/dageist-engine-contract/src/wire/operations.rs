@@ -1018,7 +1018,7 @@ define_operations! {
     deadline: engine;
 
     /// Read the string of a graph parameter.
-    ReadParameter {
+    ParseParameter {
         /// The parameter's authored dtype spelling.
         dtype: String,
         /// The authored value.
@@ -1162,7 +1162,7 @@ impl WireOperation {
                 native_count("block length", *length)?;
             }
             Self::Scan { .. }
-            | Self::ReadParameter { .. }
+            | Self::ParseParameter { .. }
             | Self::GenerateSample { .. }
             | Self::LoadKeys { .. }
             | Self::OpenParquet { .. }
@@ -1206,7 +1206,7 @@ impl WireReply {
             | Self::Document(_)
             | Self::RenderPreview(_)
             | Self::ReadColumn(_)
-            | Self::ReadParameter(_)
+            | Self::ParseParameter(_)
             | Self::DescribeInputs(_)
             | Self::GenerateSample(_)
             | Self::LoadKeys(_)

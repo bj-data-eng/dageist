@@ -13,7 +13,7 @@ use dageist_catalog::allowed::table::{
 };
 use dageist_catalog::allowed::{
     Inner, Outer, ReceiverFit, Representative, ResultDtype, boolean_needed, check_conversions,
-    check_options, count_refusal, default_word, forbids_end, on_receiver, options, read_as_of,
+    check_options, count_refusal, default_word, forbids_end, measured_as_of, on_receiver, options,
     recorded_refusal, rule_refusal, rule_refusal_because, width_of_an_array_slice,
 };
 use dageist_catalog::datetime::nanosecond_refusal;
@@ -142,7 +142,7 @@ fn read_options(
             .iter()
             .any(|(chosen_name, chosen_word)| chosen_name == name && chosen_word == word)
     };
-    let Some(read_receiver) = read_as_of(id, receiver) else {
+    let Some(read_receiver) = measured_as_of(id, receiver) else {
         return OptionsGive::Nothing;
     };
     // A call given the dtype it gives, as a cast is, gives that dtype whatever it follows, so what
@@ -529,7 +529,7 @@ pub(super) fn judge(
         // `Datetime` it is told, in the time unit and the time zone it is given or its format
         // sets, and one that parses it as an integer gives the dtype it is given, which no table
         // was measured for.
-        if let Some(made) = chosen.read_as {
+        if let Some(made) = chosen.strptime_dtype {
             result = Some(ResultDtype::of_dtype(made.clone()));
         }
         // A call that was not given what Polars needs to execute it gives no

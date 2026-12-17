@@ -133,7 +133,7 @@ pub(super) fn by_rules(
         chosen.constants,
         chosen.options,
         chosen.time_zones,
-        chosen.read_as,
+        chosen.strptime_dtype,
     ) {
         return Some(rule_refusal_because(rule, &said));
     }

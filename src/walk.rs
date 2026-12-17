@@ -429,7 +429,7 @@ impl Session {
             }
             Body::Parameters { values } => {
                 for (name, parameter) in values {
-                    match walk.engine.read_parameter(
+                    match walk.engine.parse_parameter(
                         walk.request,
                         &parameter.dtype,
                         &parameter.text,
@@ -560,7 +560,7 @@ impl Session {
                 let Some(parameter) = parameter else {
                     return Ok(Err(unreadable(format!("there is no parameter {value}"))));
                 };
-                let value = match walk.engine.read_parameter(
+                let value = match walk.engine.parse_parameter(
                     walk.request,
                     &parameter.dtype,
                     &parameter.text,

@@ -2,7 +2,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
 use dageist_engine_contract::polars::{
-    DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, PatternError,
+    DateParseError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, PatternError,
     QueryError, QuestionContext, RangeCount, RangeError, RangeRequest, TemporalDtype,
 };
 use dageist_engine_contract::{
@@ -157,11 +157,11 @@ impl LocalPolarsQuestions for DurationProbe<'_> {
         panic!("unexpected cast literal question");
     }
 
-    fn read_date(
+    fn parse_date(
         &self,
         _request: &RequestContext,
         _text: &str,
-    ) -> Result<String, QueryError<DateReadError>> {
+    ) -> Result<String, QueryError<DateParseError>> {
         panic!("unexpected date question");
     }
 

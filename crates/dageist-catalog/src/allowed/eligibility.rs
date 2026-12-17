@@ -13,7 +13,7 @@ use super::rules;
 use super::table::{
     Looked, NOT_MEASURED, OptionValue, Outcome, Produces, Reason, ResultLength, SENSITIVE,
     TABLE_NAME_BEFORE_CLAUSE, Tables, coerces, dtype_name, has_a_subject, is_of_nested_dtypes,
-    measured_classes, read_as,
+    measured_as, measured_classes,
 };
 
 /// How the statement of the refusal of a count of values begins; [`count_statement`] adds the context
@@ -247,10 +247,10 @@ pub fn count_refusal(context: Context, result_length: ResultLength) -> Option<Re
 
 /// The class whose lines of the tables are read for `class` in the entry `id`: `None` for a call
 /// that follows no value, and the outer `None` where the tables do not judge the class.
-pub fn read_as_of(id: &str, class: Option<Representative>) -> Option<Option<Representative>> {
+pub fn measured_as_of(id: &str, class: Option<Representative>) -> Option<Option<Representative>> {
     match class {
         None => Some(None),
-        Some(class) => read_as(id, class).map(Some),
+        Some(class) => measured_as(id, class).map(Some),
     }
 }
 
@@ -304,7 +304,7 @@ pub fn refuse_a_receiver_not_judged(
             Ok(())
         };
     };
-    if read_as(id, class).is_none() {
+    if measured_as(id, class).is_none() {
         return Err(not_measured());
     }
     Ok(())
@@ -331,7 +331,7 @@ pub fn refuse_an_argument_not_judged(
     }
     let unjudged = match Representative::of(argument) {
         None => matches!(argument, Dtype::List(_) | Dtype::Array(..)),
-        Some(class) => read_as(id, class).is_none(),
+        Some(class) => measured_as(id, class).is_none(),
     };
     if unjudged {
         Err(rule_refusal_because(
@@ -707,7 +707,7 @@ pub fn check_conversions(
             if lenient {
                 options.push(("strict", "false".to_owned()));
             }
-            let Some(read_class) = read_as("Expr.cast", *class) else {
+            let Some(read_class) = measured_as("Expr.cast", *class) else {
                 continue;
             };
             let key = ("Expr.cast", Some(read_class), options);
@@ -730,7 +730,7 @@ fn alone_in_a_pair(
 ) -> Result<(), Refusal> {
     let tables = Tables::committed();
     let id = entry.id().as_str();
-    let Some(receiver) = read_as_of(id, receiver) else {
+    let Some(receiver) = measured_as_of(id, receiver) else {
         return Ok(());
     };
     let at_default = |(other, set): &(&str, String)| {
@@ -788,7 +788,7 @@ pub fn check_options(
 ) -> Result<(), Refusal> {
     let tables = Tables::committed();
     let id = entry.id().as_str();
-    let Some(receiver) = read_as_of(id, receiver) else {
+    let Some(receiver) = measured_as_of(id, receiver) else {
         return Ok(());
     };
     let named: Vec<(&'static str, String)> = {
@@ -924,7 +924,7 @@ pub fn on_receiver(
     // whether it is given an expression or an option in place of one, which no line of the dtype
     // table says.
     if let Some(class) = receiver
-        && read_as(id, class).is_none()
+        && measured_as(id, class).is_none()
     {
         return Err(rule_refusal(Rule::ElementDtypeIsMeasured));
     }
@@ -962,8 +962,8 @@ pub fn on_receiver(
             // case's, so the rule is raised alone.
             Looked::NotJudged => match (parameter, argument) {
                 (Some(parameter), Some(argument))
-                    if receiver.is_none_or(|receiver| read_as(id, receiver).is_some())
-                        && read_as(id, argument).is_none() =>
+                    if receiver.is_none_or(|receiver| measured_as(id, receiver).is_some())
+                        && measured_as(id, argument).is_none() =>
                 {
                     Err(rule_refusal_because(
                         Rule::ElementDtypeIsMeasured,
@@ -1153,7 +1153,7 @@ fn coerce_pairs(
         Looked::NotJudged => {
             let unmeasured = [(arguments[0].0, first_class), (name, class)]
                 .into_iter()
-                .find(|(_, class)| read_as(id, *class).is_none());
+                .find(|(_, class)| measured_as(id, *class).is_none());
             Err(match unmeasured {
                 Some((name, class)) => rule_refusal_because(
                     Rule::ElementDtypeIsMeasured,

@@ -7,7 +7,7 @@ use crate::{
 };
 
 use super::{
-    DateReadError, DurationError, DurationUse, LiteralError, PatternError, RangeCount, RangeError,
+    DateParseError, DurationError, DurationUse, LiteralError, PatternError, RangeCount, RangeError,
     RangeRequest, TemporalDtype,
 };
 
@@ -92,11 +92,11 @@ pub trait LocalPolarsQuestions {
     ) -> Result<Scalar, QueryError<LiteralError>>;
 
     /// Parses a date as its canonical string.
-    fn read_date(
+    fn parse_date(
         &self,
         context: &RequestContext,
         date: &str,
-    ) -> Result<String, QueryError<DateReadError>>;
+    ) -> Result<String, QueryError<DateParseError>>;
 
     /// Checks the regular expression in the engine.
     fn check_pattern(

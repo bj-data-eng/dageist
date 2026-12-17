@@ -523,7 +523,7 @@ pub(crate) fn serve_document_child_fixture(
     for number in 3..=9 {
         let request = exact_request(input, epoch, number);
         assert!(request.parent_document.is_none());
-        let WireOperation::Ask(WireQuery::ReadDate { date: text }) = request.operation else {
+        let WireOperation::Ask(WireQuery::ParseDate { date: text }) = request.operation else {
             panic!("each earlier public holder opens one ordinary question");
         };
         assert!(
@@ -687,7 +687,7 @@ pub(crate) fn serve_document_child_fixture(
             output,
             epoch,
             Some(id),
-            ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ReadDate(
+            ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ParseDate(
                 WireResult::Value(text),
             ))),
         );
@@ -710,13 +710,13 @@ pub(crate) fn serve_held_document_cancellation(
     if !first {
         let operation = read_request_opening(input, epoch, 1);
         assert!(
-            matches!(operation, WireOperation::Ask(WireQuery::ReadDate { date: text }) if text == "fresh after the gate")
+            matches!(operation, WireOperation::Ask(WireQuery::ParseDate { date: text }) if text == "fresh after the gate")
         );
         send_control(
             output,
             epoch,
             RequestId::new(1),
-            ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ReadDate(
+            ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ParseDate(
                 WireResult::Value("1:fresh after the gate".to_owned()),
             ))),
         );
@@ -867,13 +867,13 @@ pub(crate) fn serve_multipart_walk_fixture(
     expect_schema_resolution_settle(input, epoch, parent);
     let later = read_request_opening(input, epoch, 3);
     assert!(
-        matches!(later, WireOperation::Ask(WireQuery::ReadDate { date: text }) if text == "ordinary request after multipart Walk")
+        matches!(later, WireOperation::Ask(WireQuery::ParseDate { date: text }) if text == "ordinary request after multipart Walk")
     );
     send_control(
         output,
         epoch,
         RequestId::new(3),
-        ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ReadDate(
+        ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ParseDate(
             WireResult::Value("3:ordinary request after multipart Walk".to_owned()),
         ))),
     );

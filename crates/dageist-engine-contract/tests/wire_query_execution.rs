@@ -3,7 +3,7 @@
 use std::sync::Mutex;
 
 use dageist_engine_contract::polars::{
-    DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, PatternError,
+    DateParseError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, PatternError,
     QueryError, RangeBound, RangeCount, RangeError, RangeRequest, TemporalDtype,
 };
 use dageist_engine_contract::wire::{
@@ -78,11 +78,11 @@ impl LocalPolarsQuestions for Questions<'_> {
         Ok(Scalar::new(dtype.as_dtype().clone(), payload).unwrap())
     }
 
-    fn read_date(
+    fn parse_date(
         &self,
         context: &RequestContext,
         text: &str,
-    ) -> Result<String, QueryError<DateReadError>> {
+    ) -> Result<String, QueryError<DateParseError>> {
         self.record(context, "read date");
         assert_eq!(text, "13 Mar 2026");
         Ok("2026-03-13".into())
@@ -169,7 +169,7 @@ fn queries() -> [WireQuery; 8] {
             )
             .unwrap(),
         },
-        WireQuery::ReadDate {
+        WireQuery::ParseDate {
             date: "13 Mar 2026".into(),
         },
         WireQuery::CheckPattern {
@@ -203,7 +203,7 @@ fn each_wire_query_checks_its_input_and_uses_the_supplied_context() {
     let [
         WireQueryAnswer::LiteralDtype(WireResult::Value(Some(dtype))),
         WireQueryAnswer::CastLiteral(WireResult::Value(scalar)),
-        WireQueryAnswer::ReadDate(WireResult::Value(date)),
+        WireQueryAnswer::ParseDate(WireResult::Value(date)),
         WireQueryAnswer::CheckPattern(rejection),
         WireQueryAnswer::CheckJsonPath(path_rejection),
         WireQueryAnswer::PatternGroups(WireResult::Value(groups)),

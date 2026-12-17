@@ -109,9 +109,9 @@ pub(crate) fn ready(client: &EngineClient) -> WorkerReadiness {
         .expect("worker readiness")
 }
 
-pub(crate) fn read_date(client: &EngineClient, text: &str) -> String {
+pub(crate) fn parse_date(client: &EngineClient, text: &str) -> String {
     client
-        .read_date(&context(CALL_BUDGET), text)
+        .parse_date(&context(CALL_BUDGET), text)
         .expect("date reply")
 }
 
@@ -187,7 +187,7 @@ pub(crate) fn check_replacement(fixture: &Fixture, client: &EngineClient, origin
     let replacement = ready_after_retirement(client);
     assert_ne!(replacement.epoch, original);
     assert_eq!(
-        read_date(client, "healthy replacement"),
+        parse_date(client, "healthy replacement"),
         "1:healthy replacement"
     );
     let launches = fixture.launches();

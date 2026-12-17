@@ -60,7 +60,7 @@ pub(super) enum Operation {
         frame: Result<Frame, InputError>,
         column: String,
     },
-    ReadParameter {
+    ParseParameter {
         dtype: String,
         text: String,
     },
@@ -140,7 +140,7 @@ impl Refusal {
             WireOperation::Schema { .. }
             | WireOperation::Columns { .. }
             | WireOperation::RenderPreview { .. }
-            | WireOperation::ReadParameter { .. }
+            | WireOperation::ParseParameter { .. }
             | WireOperation::DescribeInputs(_)
             | WireOperation::TableMetadata { .. }
             | WireOperation::Document(_)
@@ -265,7 +265,9 @@ impl Operation {
                 frame: frames.frame(frame)?.map_err(InputError::Unreadable),
                 column,
             }),
-            WireOperation::ReadParameter { dtype, text } => Ok(Self::ReadParameter { dtype, text }),
+            WireOperation::ParseParameter { dtype, text } => {
+                Ok(Self::ParseParameter { dtype, text })
+            }
             WireOperation::DescribeInputs(inputs) => {
                 Ok(Self::DescribeInputs(input_bindings::admit(inputs, frames)?))
             }
@@ -315,7 +317,7 @@ impl Operation {
             | Self::WorkingRows { .. }
             | Self::RenderPreview(_)
             | Self::ReadColumn { .. }
-            | Self::ReadParameter { .. }
+            | Self::ParseParameter { .. }
             | Self::DescribeInputs(_)
             | Self::GenerateSample { .. }
             | Self::LoadKeys { .. }
@@ -337,7 +339,7 @@ impl Operation {
             | Self::Columns(_)
             | Self::RenderPreview(_)
             | Self::ReadColumn { .. }
-            | Self::ReadParameter { .. }
+            | Self::ParseParameter { .. }
             | Self::DescribeInputs(_)
             | Self::GenerateSample { .. }
             | Self::LoadKeys { .. }
@@ -359,7 +361,7 @@ impl Operation {
             | Self::WorkingRows { .. }
             | Self::RenderPreview(_)
             | Self::ReadColumn { .. }
-            | Self::ReadParameter { .. }
+            | Self::ParseParameter { .. }
             | Self::DescribeInputs(_)
             | Self::GenerateSample { .. }
             | Self::LoadKeys { .. }
@@ -379,7 +381,7 @@ impl Operation {
             Self::Refused(_) | Self::Memory => false,
             Self::Ask(_)
             | Self::Scan { .. }
-            | Self::ReadParameter { .. }
+            | Self::ParseParameter { .. }
             | Self::GenerateSample { .. }
             | Self::LoadKeys { .. }
             | Self::OpenParquet { .. } => true,
@@ -413,7 +415,7 @@ impl Operation {
             Self::WorkingRows { .. } => OperationKind::WorkingRows,
             Self::RenderPreview(_) => OperationKind::RenderPreview,
             Self::ReadColumn { .. } => OperationKind::ReadColumn,
-            Self::ReadParameter { .. } => OperationKind::ReadParameter,
+            Self::ParseParameter { .. } => OperationKind::ParseParameter,
             Self::DescribeInputs(_) => OperationKind::DescribeInputs,
             Self::GenerateSample { .. } => OperationKind::GenerateSample,
             Self::LoadKeys { .. } => OperationKind::LoadKeys,
@@ -491,8 +493,8 @@ impl Operation {
                     .and_then(|frame| engine.read_column(context, &frame, &column));
                 return Ok(Outcome::Connected(read));
             }
-            Self::ReadParameter { dtype, text } => WireReply::ReadParameter(wire_input_result(
-                engine.read_parameter(context, &dtype, &text),
+            Self::ParseParameter { dtype, text } => WireReply::ParseParameter(wire_input_result(
+                engine.parse_parameter(context, &dtype, &text),
                 |scalar| WireScalar::from_model(&scalar),
             )?),
             Self::DescribeInputs(inputs) => WireReply::DescribeInputs(wire_input_result(
@@ -1200,14 +1202,14 @@ pub(super) mod examples {
 
     /// A question that is cheap to answer.
     pub(in crate::engine_worker) fn question() -> WireOperation {
-        WireOperation::Ask(WireQuery::ReadDate {
+        WireOperation::Ask(WireQuery::ParseDate {
             date: "2026-03-12".to_owned(),
         })
     }
 
     /// The answer to [`question`].
     pub(in crate::engine_worker) fn answer() -> WireReply {
-        WireReply::Ask(WireQueryAnswer::ReadDate(WireResult::Value(
+        WireReply::Ask(WireQueryAnswer::ParseDate(WireResult::Value(
             "2026-03-12".to_owned(),
         )))
     }

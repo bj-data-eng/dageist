@@ -7,7 +7,7 @@
 use std::sync::OnceLock;
 
 use dageist_engine_contract::polars::{
-    DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, PatternError,
+    DateParseError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, PatternError,
     QueryError, RangeCount, RangeError, RangeRequest, TemporalDtype,
 };
 use dageist_engine_contract::{
@@ -129,12 +129,12 @@ impl LocalPolarsQuestions for FixtureEngine {
         self.questions.cast_literal(context, value, dtype)
     }
 
-    fn read_date(
+    fn parse_date(
         &self,
         context: &RequestContext,
         text: &str,
-    ) -> Result<String, QueryError<DateReadError>> {
-        self.questions.read_date(context, text)
+    ) -> Result<String, QueryError<DateParseError>> {
+        self.questions.parse_date(context, text)
     }
 
     fn check_pattern(

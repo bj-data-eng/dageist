@@ -33,7 +33,7 @@ pub use control::{
     StoppableCall, Welcome, WireContinuation, WireControl, WireDocumentTurn, WireRequest,
 };
 pub use diagnostics::{
-    WireBuildError, WireCalendarUnit, WireDateReadError, WireDurationError, WireEngineError,
+    WireBuildError, WireCalendarUnit, WireDateParseError, WireDurationError, WireEngineError,
     WireInputError, WireIoKind, WireLiteralError, WirePatternError, WireRangeEndpoint,
     WireRangeError, WireRefusal, WireRunCause, WireTimeZoneError,
 };

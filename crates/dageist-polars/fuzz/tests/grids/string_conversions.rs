@@ -650,7 +650,7 @@ fn unit_and_zone_polars_gives(case: &Case) -> Option<String> {
         return None;
     };
     let made = expression.methods().last()?;
-    let claimed = dageist_catalog::call::read_as(made, dageist_polars_fuzz::entry_of(made))?;
+    let claimed = dageist_catalog::call::parsed_dtype(made, dageist_polars_fuzz::entry_of(made))?;
     let no_tables = |_: &str| None;
     let planned = dageist_polars_fuzz::panics::watch(|| {
         dageist_polars_fuzz::ask::plan(

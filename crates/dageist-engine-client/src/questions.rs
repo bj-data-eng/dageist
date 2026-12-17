@@ -1,5 +1,5 @@
 use dageist_engine_contract::polars::{
-    DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, PatternError,
+    DateParseError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, PatternError,
     QueryError, RangeCount, RangeError, RangeRequest, TemporalDtype,
 };
 use dageist_engine_contract::wire::{
@@ -18,7 +18,7 @@ use crate::request::{Demand, Response, call};
 pub(crate) enum Answer {
     LiteralDtype(Result<Option<Dtype>, QueryError<LiteralError>>),
     CastLiteral(Result<Scalar, QueryError<LiteralError>>),
-    ReadDate(Result<String, QueryError<DateReadError>>),
+    ParseDate(Result<String, QueryError<DateParseError>>),
     CheckPattern(Result<(), QueryError<PatternError>>),
     CheckJsonPath(Result<(), QueryError<PatternError>>),
     PatternGroups(Result<Vec<String>, QueryError<PatternError>>),
@@ -38,7 +38,7 @@ impl Answer {
         match self {
             Self::LiteralDtype(outcome) => engine_error(outcome),
             Self::CastLiteral(outcome) => engine_error(outcome),
-            Self::ReadDate(outcome) => engine_error(outcome),
+            Self::ParseDate(outcome) => engine_error(outcome),
             Self::CheckPattern(outcome) => engine_error(outcome),
             Self::CheckJsonPath(outcome) => engine_error(outcome),
             Self::PatternGroups(outcome) => engine_error(outcome),
@@ -60,9 +60,9 @@ impl Answer {
                 outcome.into_query(WireScalar::into_model, |error| Ok(error.into_model())),
                 Self::CastLiteral,
             ),
-            WireQueryAnswer::ReadDate(outcome) => checked(
+            WireQueryAnswer::ParseDate(outcome) => checked(
                 outcome.into_query(Ok, |error| Ok(error.into_model())),
-                Self::ReadDate,
+                Self::ParseDate,
             ),
             WireQueryAnswer::CheckPattern(outcome) => checked(
                 outcome.into_query(Ok, |error| Ok(error.into_model())),
@@ -170,13 +170,13 @@ macro_rules! use_polars_questions {
                 }
             }
 
-            fn read_date(
+            fn parse_date(
                 &self,
                 context: &RequestContext,
                 text: &str,
-            ) -> Result<String, QueryError<DateReadError>> {
-                match self.question(context, || Ok(WireQuery::ReadDate { date: text.into() }))? {
-                    Answer::ReadDate(outcome) => outcome,
+            ) -> Result<String, QueryError<DateParseError>> {
+                match self.question(context, || Ok(WireQuery::ParseDate { date: text.into() }))? {
+                    Answer::ParseDate(outcome) => outcome,
                     _ => Err(wrong_answer()),
                 }
             }
@@ -267,7 +267,7 @@ use_polars_questions!(HostedTurn<'_>);
 /// A question that asks nothing of interest, for tests that need a call to hold a slot.
 #[cfg(test)]
 pub(crate) fn any_question() -> WireOperation {
-    WireOperation::Ask(WireQuery::ReadDate {
+    WireOperation::Ask(WireQuery::ParseDate {
         date: String::new(),
     })
 }

@@ -5,9 +5,9 @@ use std::io::{Read, Write};
 use std::num::NonZeroU64;
 use std::path::Path;
 
-use dageist_engine_contract::polars::DateReadError;
+use dageist_engine_contract::polars::DateParseError;
 use dageist_engine_contract::wire::{
-    ControlBody, Epoch, HandleKind, RequestId, WireControl, WireDateReadError, WireDecision,
+    ControlBody, Epoch, HandleKind, RequestId, WireControl, WireDateParseError, WireDecision,
     WireDocumentExecution, WireDocumentMode, WireDocumentTurn, WireHandle, WireOperation,
     WireQuery, WireQueryAnswer, WireReply, WireRequest, WireResult, WireSchema, WireStepId,
     WireWalkTurn,
@@ -40,7 +40,7 @@ pub(crate) fn request(control: WireControl, epoch: Epoch) -> (RequestId, WireReq
 }
 
 pub(crate) fn date_string(operation: WireOperation) -> String {
-    let WireOperation::Ask(WireQuery::ReadDate { date: text }) = operation else {
+    let WireOperation::Ask(WireQuery::ParseDate { date: text }) = operation else {
         panic!("expected a date question");
     };
     text
@@ -56,7 +56,7 @@ pub(crate) fn answer_date(
     let result = match text {
         REPEATED if rebuilt => WireResult::Value(REBUILT_ANSWER.to_owned()),
         REPEATED | DISTINCT => WireResult::Value(text.to_owned()),
-        REJECTED => WireResult::Rejected(WireDateReadError::from_model(&DateReadError::new(
+        REJECTED => WireResult::Rejected(WireDateParseError::from_model(&DateParseError::new(
             REJECT_REASON.to_owned(),
         ))),
         other => panic!("unexpected fixture question {other:?}"),
@@ -65,7 +65,7 @@ pub(crate) fn answer_date(
         output,
         epoch,
         Some(id),
-        ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ReadDate(result))),
+        ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ParseDate(result))),
     );
 }
 

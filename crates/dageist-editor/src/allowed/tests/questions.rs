@@ -9,7 +9,7 @@ use crate::allowed::{
 use dageist_catalog::ValueType;
 use dageist_catalog::allowed::{Context, Outer, Representative, ResultLength};
 use dageist_engine_contract::polars::{
-    DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, PatternError,
+    DateParseError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, PatternError,
     QueryError, QuestionContext, RangeCount, RangeError, RangeRequest, TemporalDtype,
 };
 use dageist_engine_contract::{
@@ -69,13 +69,13 @@ impl LocalPolarsQuestions for FailingQuestion {
         fixture_engine().cast_literal(context, value, dtype)
     }
 
-    fn read_date(
+    fn parse_date(
         &self,
         context: &RequestContext,
         text: &str,
-    ) -> Result<String, QueryError<DateReadError>> {
+    ) -> Result<String, QueryError<DateParseError>> {
         self.check(FailAt::Date)?;
-        fixture_engine().read_date(context, text)
+        fixture_engine().parse_date(context, text)
     }
 
     fn check_pattern(

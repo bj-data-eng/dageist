@@ -19,7 +19,7 @@ use crate::call::Constant;
 use crate::parsing::{
     forbids_base, forbids_nanoseconds_without_a_year, forbids_scale, has_an_offset,
 };
-use crate::{Decay, Reading, alpha_of};
+use crate::{Decay, TemporalParse, alpha_of};
 
 /// What the rule says, as the reason a step that breaks it is refused.
 #[must_use]
@@ -1444,7 +1444,7 @@ pub fn forbids_conversion(
     constants: &[(&str, Constant)],
     options: &[(&str, &str)],
     time_zones: &[(&str, Option<&str>)],
-    read_as: Option<&Dtype>,
+    parsed_dtype: Option<&Dtype>,
 ) -> Option<(Rule, String)> {
     let word = |name: &str| {
         options
@@ -1452,7 +1452,7 @@ pub fn forbids_conversion(
             .find(|(given, _)| *given == name)
             .map(|(_, word)| *word)
     };
-    let of_a_format = |reading: Reading| {
+    let of_a_format = |reading: TemporalParse| {
         let format = names.iter().find(|(name, _)| *name == "format")?.1;
         reading
             .forbids_format(format, word("exact") != Some("false"))
@@ -1462,11 +1462,11 @@ pub fn forbids_conversion(
     // year 1.
     let in_nanoseconds = || {
         let format = names.iter().find(|(name, _)| *name == "format")?.1;
-        forbids_nanoseconds_without_a_year(read_as?, format, word("exact") != Some("false"))
+        forbids_nanoseconds_without_a_year(parsed_dtype?, format, word("exact") != Some("false"))
             .map(|said| (Rule::NanosecondMomentHasAYear, said.to_owned()))
     };
     match entry {
-        "Expr.str.to_date" => of_a_format(Reading::Date),
+        "Expr.str.to_date" => of_a_format(TemporalParse::Date),
         "Expr.str.to_datetime" => {
             let format = names
                 .iter()
@@ -1485,13 +1485,13 @@ pub fn forbids_conversion(
                             .to_owned(),
                     )
                 })
-                .or_else(|| of_a_format(Reading::datetime(None, None)))
+                .or_else(|| of_a_format(TemporalParse::datetime(None, None)))
                 .or_else(in_nanoseconds)
         }
         "Expr.str.strptime" => {
             let dtype = Representative::from_name(word("dtype")?)
                 .map_or(Dtype::Null, Representative::example_dtype);
-            match Reading::of_dtype(&dtype) {
+            match TemporalParse::of_dtype(&dtype) {
                 Ok(reading) => of_a_format(reading).or_else(in_nanoseconds),
                 Err(said) => Some((Rule::StrptimeDtypeIsATime, said)),
             }

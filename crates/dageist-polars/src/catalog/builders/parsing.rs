@@ -3,7 +3,7 @@
 //!
 //! Python's `strptime` is no method of its own: it reads its dtype and calls `to_date`,
 //! `to_datetime` or `to_time` with the format and the Booleans it was given. The catalogue's
-//! [`Reading`] owns that dispatch, so the four methods are one build here, of the dtype the string
+//! [`TemporalParse`] owns that dispatch, so the four methods are one build here, of the dtype the string
 //! is parsed as, and the walk and this build choose alike.
 
 use super::super::timezone::check_time_zone;
@@ -11,26 +11,26 @@ use super::super::{Arguments, BuildError};
 use super::datetimes::time_unit;
 use super::reading::{index, optional_dtype};
 use crate::polars_types::{from_polars_dtype, from_polars_unit, to_polars_unit};
-use dageist_catalog::Reading;
+use dageist_catalog::TemporalParse;
 use dageist_catalog::choices::{AMBIGUOUS, TIME_UNIT};
 use polars::prelude::{DataType, Expr, StrptimeOptions, lit};
 
 /// The reading `strptime` is given by its dtype, which Python refuses where it is not one of
 /// the three.
-fn reading_of_dtype(dtype: &DataType) -> Result<Reading, BuildError> {
-    Reading::of_dtype(&from_polars_dtype(dtype)).map_err(|expected| BuildError::OutOfRange {
+fn parse_target_of_dtype(dtype: &DataType) -> Result<TemporalParse, BuildError> {
+    TemporalParse::of_dtype(&from_polars_dtype(dtype)).map_err(|expected| BuildError::OutOfRange {
         parameter: "dtype".into(),
         expected: expected.into(),
     })
 }
 
 /// The options of a parse: its format and its Booleans. A `Time` is always exact.
-fn options(arguments: &Arguments, reading: &Reading) -> Result<StrptimeOptions, BuildError> {
+fn options(arguments: &Arguments, reading: &TemporalParse) -> Result<StrptimeOptions, BuildError> {
     Ok(StrptimeOptions {
         format: arguments.string("format")?.map(Into::into),
         strict: arguments.boolean("strict", true)?,
         exact: match reading {
-            Reading::Time => true,
+            TemporalParse::Time => true,
             _ => arguments.boolean("exact", true)?,
         },
         cache: arguments.boolean("cache", true)?,
@@ -44,12 +44,12 @@ fn ambiguous(arguments: &Arguments) -> Result<Expr, BuildError> {
 
 /// The string parsed as `target`, with the format, the Booleans and the word for an ambiguous
 /// local time that the call was given.
-fn read(expr: Expr, reading: &Reading, arguments: &Arguments) -> Result<Expr, BuildError> {
+fn parse(expr: Expr, reading: &TemporalParse, arguments: &Arguments) -> Result<Expr, BuildError> {
     let options = options(arguments, reading)?;
     Ok(match reading {
-        Reading::Date => expr.str().to_date(options),
-        Reading::Time => expr.str().to_time(options),
-        Reading::Datetime { unit, zone } => {
+        TemporalParse::Date => expr.str().to_date(options),
+        TemporalParse::Time => expr.str().to_time(options),
+        TemporalParse::Datetime { unit, zone } => {
             let zone = match zone {
                 None => None,
                 Some(text) => check_time_zone(text).map_err(|error| BuildError::NotATimeZone {
@@ -71,15 +71,15 @@ pub(super) fn str_strptime(expr: Expr, arguments: &Arguments) -> Result<Expr, Bu
     let dtype = optional_dtype(arguments, "dtype")?.ok_or(BuildError::Missing {
         parameter: "dtype".into(),
     })?;
-    read(expr, &reading_of_dtype(&dtype)?, arguments)
+    parse(expr, &parse_target_of_dtype(&dtype)?, arguments)
 }
 
 pub(super) fn str_to_date(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
-    read(expr, &Reading::Date, arguments)
+    parse(expr, &TemporalParse::Date, arguments)
 }
 
 pub(super) fn str_to_time(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
-    read(expr, &Reading::Time, arguments)
+    parse(expr, &TemporalParse::Time, arguments)
 }
 
 /// A `Datetime` in the time unit given, or the one the format sets where none is, and in the
@@ -98,9 +98,9 @@ pub(super) fn str_to_datetime(expr: Expr, arguments: &Arguments) -> Result<Expr,
         None => None,
         Some(_) => arguments.time_zone("time_zone", true)?,
     };
-    read(
+    parse(
         expr,
-        &Reading::datetime(unit, zone.as_ref().map(|zone| zone.as_str())),
+        &TemporalParse::datetime(unit, zone.as_ref().map(|zone| zone.as_str())),
         arguments,
     )
 }

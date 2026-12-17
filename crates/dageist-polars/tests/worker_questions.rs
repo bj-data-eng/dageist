@@ -118,8 +118,8 @@ fn native_worker_negotiates_and_matches_all_eight_questions() {
     streamed_literal(&in_process, &worker, &stream_request);
     agrees(
         "small question after streaming",
-        in_process.read_date(&stream_request, "29.02.2024"),
-        worker.read_date(&stream_request, "29.02.2024"),
+        in_process.parse_date(&stream_request, "29.02.2024"),
+        worker.parse_date(&stream_request, "29.02.2024"),
         "2024-02-29".to_owned(),
     );
     let after_stream = worker
@@ -1061,10 +1061,10 @@ fn native_worker_reads_connected_inputs_and_preserves_their_descriptions() {
     let request = RequestContext::new(Instant::now() + Duration::from_secs(30));
     input_parameters(&local, &worker, &request);
     let local_cutoff = local
-        .read_parameter(&request, "Date", "2024-02-29")
+        .parse_parameter(&request, "Date", "2024-02-29")
         .expect("native date");
     let remote_cutoff = worker
-        .read_parameter(&request, "Date", "2024-02-29")
+        .parse_parameter(&request, "Date", "2024-02-29")
         .expect("remote date");
     let leap_day = Scalar::new(Dtype::Date, ScalarValue::Date(19_782)).expect("the expected date");
     assert_eq!(local_cutoff, leap_day);
@@ -1200,8 +1200,8 @@ fn input_parameters(local: &InProcessEngine, worker: &EngineClient, request: &Re
     ] {
         agrees(
             spelling,
-            local.read_parameter(request, spelling, text),
-            worker.read_parameter(request, spelling, text),
+            local.parse_parameter(request, spelling, text),
+            worker.parse_parameter(request, spelling, text),
             Scalar::new(dtype, value).expect("the expected scalar"),
         );
     }
@@ -1218,8 +1218,8 @@ fn input_parameters(local: &InProcessEngine, worker: &EngineClient, request: &Re
     ] {
         let error = input_refusal(
             dtype,
-            local.read_parameter(request, dtype, text),
-            worker.read_parameter(request, dtype, text),
+            local.parse_parameter(request, dtype, text),
+            worker.parse_parameter(request, dtype, text),
         );
         assert_eq!(error.to_string(), expected, "{dtype}");
         assert!(error.is_invalid_request(), "{dtype}");
@@ -2405,14 +2405,14 @@ fn dates_and_patterns(
     let leap_day = "29.02.2024";
     agrees(
         "canonical leap day",
-        local.read_date(request, leap_day),
-        worker.read_date(request, leap_day),
+        local.parse_date(request, leap_day),
+        worker.parse_date(request, leap_day),
         "2024-02-29".to_owned(),
     );
     agrees_on_refusal(
         "invalid date",
-        local.read_date(request, "not a date"),
-        worker.read_date(request, "not a date"),
+        local.parse_date(request, "not a date"),
+        worker.parse_date(request, "not a date"),
     );
 
     let pattern = r"(?<year>[0-9]{4})-([0-9]{2})-([0-9]{2})";
@@ -2515,12 +2515,12 @@ fn durations_and_ranges(
 fn check_interruption(questions: &dyn PolarsQuestions) {
     let request = RequestContext::new(Instant::now());
     assert!(matches!(
-        questions.read_date(&request, "not a date"),
+        questions.parse_date(&request, "not a date"),
         Err(QueryError::Engine(error)) if error.is_deadline_exceeded() && !error.is_cancelled()
     ));
     request.cancel();
     assert!(matches!(
-        questions.read_date(&request, "not a date"),
+        questions.parse_date(&request, "not a date"),
         Err(QueryError::Engine(error)) if error.is_cancelled() && !error.is_deadline_exceeded()
     ));
 }
@@ -3174,7 +3174,7 @@ fn native_worker_reaps_a_cancelled_admitted_document_and_replaces_its_leases() {
     }
     drop((old_frame, old_rows));
     assert_eq!(
-        worker.read_date(&check, "29.02.2024").unwrap(),
+        worker.parse_date(&check, "29.02.2024").unwrap(),
         "2024-02-29"
     );
     drop(collect(&check));

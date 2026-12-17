@@ -92,13 +92,13 @@ impl InputReads for EngineClient {
         EngineClient::read_column(self, request, frame, column)
     }
 
-    fn read_parameter(
+    fn parse_parameter(
         &self,
         request: &RequestContext,
         dtype: &str,
         text: &str,
     ) -> Result<Scalar, QueryError<InputError>> {
-        EngineClient::read_parameter(self, request, dtype, text)
+        EngineClient::parse_parameter(self, request, dtype, text)
     }
 
     fn describe_inputs(

@@ -2,7 +2,7 @@
 //! whatever the string is.
 //!
 //! Python's `strptime` is no method of its own: it reads its dtype and calls `to_date`,
-//! `to_datetime` or `to_time`. The catalogue holds that dispatch once, as a [`Reading`], which the
+//! `to_datetime` or `to_time`. The catalogue holds that dispatch once, as a [`TemporalParse`], which the
 //! build of each of the four methods and the walk read alike, so that the dtype a call makes, the
 //! time unit and the time zone of a `Datetime` among them, and the dtypes `strptime` refuses are
 //! the same for both.
@@ -18,7 +18,7 @@ pub(crate) const STRPTIME_DTYPE: &str = "`dtype` must be of type {Date, Datetime
 
 /// What parsing a string as a temporal value makes: a `Date`, a `Datetime` or a `Time`.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Reading {
+pub enum TemporalParse {
     /// A `Date`.
     Date,
     /// A `Datetime`, in the time unit given or, where none is, the one its format sets, and in the
@@ -34,7 +34,7 @@ pub enum Reading {
     Time,
 }
 
-impl Reading {
+impl TemporalParse {
     /// What `strptime` makes of the dtype it is given, as Python dispatches on it.
     ///
     /// # Errors
@@ -103,7 +103,7 @@ impl Reading {
     }
 }
 
-/// The words of why a `Datetime` that a call parses as `read_as` with `format` is refused whatever
+/// The words of why a `Datetime` that a call parses as `parse_target` with `format` is refused whatever
 /// the string is, where it is, for a call that is `exact`: Polars parses a format of directives of
 /// the year, the month, the day, the clock and a fraction of a second of 3, 6 or 9 digits with a
 /// parser of its own, which begins every `Datetime` at the first of January of the year 1 and sets
@@ -113,12 +113,12 @@ impl Reading {
 /// not exact, are parsed by chrono, which needs a year.
 #[must_use]
 pub(crate) fn forbids_nanoseconds_without_a_year(
-    read_as: &Dtype,
+    parse_target: &Dtype,
     format: &str,
     exact: bool,
 ) -> Option<&'static str> {
     (exact
-        && matches!(read_as, Dtype::Datetime(TimeUnit::Nanoseconds, _))
+        && matches!(parse_target, Dtype::Datetime(TimeUnit::Nanoseconds, _))
         && reads_with_no_year(format))
     .then_some("`format` holds no `%Y` or `%y`, so the year is 1, out of bounds for time unit `ns`")
 }
@@ -224,7 +224,7 @@ pub(crate) fn forbids_base(base: i64) -> Option<String> {
 }
 
 /// Whether `entry` parses a string as a temporal value, by the dtype it makes or by its own: the
-/// four methods whose result is a `Date`, a `Datetime` or a `Time` that [`Reading`] holds.
+/// four methods whose result is a `Date`, a `Datetime` or a `Time` that [`TemporalParse`] holds.
 #[must_use]
 pub fn parses_strings_to_temporal(entry: &str) -> bool {
     matches!(
@@ -235,16 +235,22 @@ pub fn parses_strings_to_temporal(entry: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{Reading, forbids_base, forbids_nanoseconds_without_a_year, forbids_scale};
+    use super::{TemporalParse, forbids_base, forbids_nanoseconds_without_a_year, forbids_scale};
     use dageist_engine_contract::{Dtype, TimeUnit};
 
     #[test]
     fn strptime_makes_a_date_a_datetime_and_a_time_and_no_other_dtype() {
-        assert_eq!(Reading::of_dtype(&Dtype::Date), Ok(Reading::Date));
-        assert_eq!(Reading::of_dtype(&Dtype::Time), Ok(Reading::Time));
         assert_eq!(
-            Reading::of_dtype(&Dtype::Datetime(TimeUnit::Milliseconds, Some("UTC".into()))),
-            Ok(Reading::Datetime {
+            TemporalParse::of_dtype(&Dtype::Date),
+            Ok(TemporalParse::Date)
+        );
+        assert_eq!(
+            TemporalParse::of_dtype(&Dtype::Time),
+            Ok(TemporalParse::Time)
+        );
+        assert_eq!(
+            TemporalParse::of_dtype(&Dtype::Datetime(TimeUnit::Milliseconds, Some("UTC".into()))),
+            Ok(TemporalParse::Datetime {
                 unit: Some(TimeUnit::Milliseconds),
                 zone: Some("UTC".into()),
             })
@@ -255,7 +261,7 @@ mod tests {
             Dtype::Duration(TimeUnit::Microseconds),
         ] {
             assert_eq!(
-                Reading::of_dtype(&dtype),
+                TemporalParse::of_dtype(&dtype),
                 Err("`dtype` must be of type {Date, Datetime, Time}".to_owned())
             );
         }
@@ -263,7 +269,7 @@ mod tests {
 
     #[test]
     fn the_time_unit_and_the_time_zone_of_a_datetime_follow_the_format_where_none_is_given() {
-        let datetime = Reading::datetime(None, None);
+        let datetime = TemporalParse::datetime(None, None);
         let of = |format: Option<&str>| datetime.dtype(format);
         assert_eq!(of(None), Dtype::Datetime(TimeUnit::Microseconds, None));
         assert_eq!(
@@ -279,7 +285,7 @@ mod tests {
             Dtype::Datetime(TimeUnit::Microseconds, Some("UTC".into()))
         );
         // A time unit and a time zone that are given win over the format.
-        let given = Reading::datetime(Some(TimeUnit::Nanoseconds), Some("+01:00"));
+        let given = TemporalParse::datetime(Some(TimeUnit::Nanoseconds), Some("+01:00"));
         assert_eq!(
             given.dtype(Some("%H:%M%z")),
             Dtype::Datetime(TimeUnit::Nanoseconds, Some("Etc/GMT-1".into()))
@@ -289,7 +295,7 @@ mod tests {
     #[test]
     fn a_format_is_refused_for_hours_without_minutes_seconds_without_hours_and_a_clock_without_its_meridiem()
      {
-        let date = Reading::Date;
+        let date = TemporalParse::Date;
         for format in ["%H", "%M", "%I", "%H:%S", "%-H:%S", "%_M", "%%H", "%k"] {
             assert!(date.forbids_format(format, true).is_some(), "{format}");
         }
@@ -305,7 +311,7 @@ mod tests {
             assert!(date.forbids_format(format, true).is_none(), "{format}");
         }
         // The format of a `Time` and one that is not exact are not compiled so.
-        assert!(Reading::Time.forbids_format("%H", true).is_none());
+        assert!(TemporalParse::Time.forbids_format("%H", true).is_none());
         assert!(date.forbids_format("%H", false).is_none());
     }
 

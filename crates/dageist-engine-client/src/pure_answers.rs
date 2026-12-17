@@ -124,16 +124,16 @@ mod tests {
     use super::*;
 
     fn key(text: String) -> Option<QuestionKey> {
-        QuestionKey::of(&WireOperation::Ask(WireQuery::ReadDate { date: text }))
+        QuestionKey::of(&WireOperation::Ask(WireQuery::ParseDate { date: text }))
     }
 
     fn record(cache: &mut PureAnswers, index: usize, result: String) -> bool {
         let key = key(index.to_string()).unwrap();
-        let answer = WireQueryAnswer::ReadDate(WireResult::Value(result.clone()));
+        let answer = WireQueryAnswer::ParseDate(WireResult::Value(result.clone()));
         let captured = key.capture(&answer);
         let stored = captured.is_some();
         let mut response = Response::Question(Box::new(QuestionReply::new(
-            Answer::ReadDate(Ok(result)),
+            Answer::ParseDate(Ok(result)),
             captured,
         )));
         cache.remember(Some(key), &mut response);

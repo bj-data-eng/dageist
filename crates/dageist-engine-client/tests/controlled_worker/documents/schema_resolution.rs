@@ -332,7 +332,7 @@ fn a_live_document_borrows_one_child_credit_for_editor_questions() {
                 scope.spawn(move || {
                     let text = format!("held-for-child-{index}");
                     let answer = client
-                        .read_date(&context(MARKER_BUDGET * 2), &text)
+                        .parse_date(&context(MARKER_BUDGET * 2), &text)
                         .unwrap();
                     assert_eq!(answer, text);
                 })
@@ -513,7 +513,7 @@ fn cancelling_a_held_document_gate_reaps_the_original_worker() {
             .expect("cancellation must reap the first worker before the editor gate returns");
         assert_eq!(ready(client).epoch, replacement);
         assert_eq!(
-            read_date(client, "fresh after the gate"),
+            parse_date(client, "fresh after the gate"),
             "1:fresh after the gate"
         );
         assert!(!epoch_marker(&fixture.0, "unexpected-held-gate-action", original).exists());
