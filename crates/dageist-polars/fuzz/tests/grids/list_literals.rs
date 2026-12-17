@@ -36,7 +36,7 @@ use dageist_polars_fuzz::axes::{self, Param};
 use dageist_polars_fuzz::contexts;
 use dageist_polars_fuzz::doc::{call, column, column_call, expression_from, integer_literal, many};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Question};
-use dageist_polars_fuzz::lists::{self, ElementDtype, Listed};
+use dageist_polars_fuzz::lists::{self, InnerDtype, Listed};
 use dageist_polars_fuzz::world::{Column, World};
 use serde_json::{Value, json};
 
@@ -386,10 +386,10 @@ fn a_string_in_a_list_literal_of_durations_is_refused_by_both() {
         "no list of `Duration` among the dtypes"
     );
     for items in [
-        vec![ElementDtype::String],
-        vec![ElementDtype::String, ElementDtype::String],
-        vec![ElementDtype::String, ElementDtype::Null],
-        vec![ElementDtype::Null, ElementDtype::String],
+        vec![InnerDtype::String],
+        vec![InnerDtype::String, InnerDtype::String],
+        vec![InnerDtype::String, InnerDtype::Null],
+        vec![InnerDtype::Null, InnerDtype::String],
     ] {
         let list = Listed::of(items.iter().map(|item| item.written()).collect());
         for word in &durations {
@@ -431,7 +431,7 @@ fn a_list_of_strings_a_temporal_value_is_parsed_from_is_what_polars_says_with_ev
 /// The lists the grids of the contexts and of the parameters cross: one of each group of the
 /// sequences up to two elements, whose first and next elements decide what Python makes of them,
 /// and a list of a date, whose dtype is inferred as a list of its dtype.
-fn lists_of_each_element_dtype() -> Choices<(Listed, Option<&'static str>)> {
+fn lists_of_each_inner_dtype() -> Choices<(Listed, Option<&'static str>)> {
     let mut axis = Choices::new("list");
     for (label, list) in lists::sequences(2).iter() {
         axis = axis.with(label.to_owned(), (list.clone(), None));
@@ -509,7 +509,7 @@ fn a_list_is_in_every_context_as_polars_says() {
                 point.expression_context = Some(*expression_context);
             },
         )
-        .axis(lists_of_each_element_dtype(), |point, list| {
+        .axis(lists_of_each_inner_dtype(), |point, list| {
             point.list = Some(list.clone());
         })
         .judge(|point| question.judge(context_case(point)))
@@ -582,7 +582,7 @@ fn a_list_given_as_any_expression_parameter_is_what_polars_says_in_a_select_and_
             point.column = Some(held.clone());
         })
         .axis(parameters(), |point, param| point.param = Some(*param))
-        .axis(lists_of_each_element_dtype(), |point, list| {
+        .axis(lists_of_each_inner_dtype(), |point, list| {
             point.list = Some(list.clone());
         })
         .axis(windows(), |point, window| point.window = *window)
@@ -622,7 +622,7 @@ fn a_shift_filled_with_a_list_is_what_polars_says_for_every_column() {
         .axis(World::get().classes("column"), |point, held| {
             point.column = Some(held.clone());
         })
-        .axis(lists_of_each_element_dtype(), |point, list| {
+        .axis(lists_of_each_inner_dtype(), |point, list| {
             point.list = Some(list.clone());
         })
         .axis(

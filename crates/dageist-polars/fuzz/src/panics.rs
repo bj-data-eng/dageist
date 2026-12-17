@@ -59,7 +59,7 @@ const RECOVERED: &str = "not yet implemented";
 /// What the message of a query abort holds, which Polars raises to stop a query and catches.
 const ABORT: &str = "__POLARS_ABORT_";
 /// What a panic that carries no message says.
-const NO_TEXT: &str = "a panic with no text";
+const NO_MESSAGE: &str = "a panic with no message";
 
 /// A panic of Polars: what it said, and where it was raised where that is known.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -139,7 +139,7 @@ fn text_of(payload: &(dyn Any + Send)) -> String {
         .downcast_ref::<&str>()
         .map(|text| (*text).to_owned())
         .or_else(|| payload.downcast_ref::<String>().cloned())
-        .unwrap_or_else(|| NO_TEXT.to_owned())
+        .unwrap_or_else(|| NO_MESSAGE.to_owned())
 }
 
 /// Whether Polars raises a panic with this message on purpose and recovers from it.
@@ -161,7 +161,7 @@ fn record(info: &PanicHookInfo<'_>) {
     }
     let message = info
         .payload_as_str()
-        .map_or_else(|| NO_TEXT.to_owned(), first_line);
+        .map_or_else(|| NO_MESSAGE.to_owned(), first_line);
     if is_recovered(&message) {
         return;
     }

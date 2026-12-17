@@ -580,7 +580,7 @@ fn makes_or_reads_structs(entry: &Entry) -> bool {
 }
 
 /// The classes a column under test may have: the measured ones, and where the focus holds a method of
-/// lists or arrays, the lists and arrays of every element dtype too. Where it holds a method that reads,
+/// lists or arrays, the lists and arrays of every inner dtype too. Where it holds a method that reads,
 /// names or makes a struct, the struct is among them often: twice as often as every other class
 /// together where the method reads one, and twice as often as another class where it does not.
 fn receivers(focus: Option<&Focus>) -> Vec<Representative> {

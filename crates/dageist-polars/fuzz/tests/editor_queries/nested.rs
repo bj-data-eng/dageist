@@ -1,4 +1,4 @@
-//! The classes of lists and arrays: one for each scalar element dtype the tables cover.
+//! The classes of lists and arrays: one for each scalar inner dtype the tables cover.
 
 use dageist_polars::polars_types::polars_example_dtype;
 

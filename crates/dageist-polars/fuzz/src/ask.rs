@@ -162,7 +162,7 @@ pub fn guarded<T>(step: &Step, ask: impl FnOnce() -> T) -> T {
             .downcast_ref::<&str>()
             .map(|text| (*text).to_owned())
             .or_else(|| payload.downcast_ref::<String>().cloned())
-            .unwrap_or_else(|| "something that is no text".to_owned());
+            .unwrap_or_else(|| "something that is no message".to_owned());
         panic!(
             "Polars panicked when it was asked of the step {:?} of {}: {}",
             step.id().as_str(),
@@ -572,7 +572,7 @@ impl<'a> Asking<'a> {
         }
     }
 
-    /// Whether the function an expression begins with may stand in the named positions that hold
+    /// Whether the root function of an expression may stand in the named positions that hold
     /// the expression: `element` stands only in a pivot's aggregate, and Polars panics where it
     /// stands anywhere else.
     fn allowed_in_context(&self, call: &Call) -> Result<(), Stop> {

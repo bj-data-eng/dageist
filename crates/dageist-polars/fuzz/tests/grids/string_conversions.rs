@@ -1,4 +1,4 @@
-//! The casts of strings to dates, `Datetime`s, times, decimals and integers held to Polars
+//! The parse of strings to dates, `Datetime`s, times, decimals and integers held to Polars
 //! over grids, both ways.
 //!
 //! The methods are six entries of `Expr.str`: `to_date`, `to_datetime`, `to_time` and `strptime`,
@@ -637,7 +637,7 @@ fn judged(point: &Point, question: &Question) -> Judged<Outcome> {
     }
 }
 
-/// Where the walk and Polars give a different dtype to what a cast of strings makes, in the
+/// Where the walk and Polars give a different dtype to what a parse of strings makes, in the
 /// words of how: the class the grid holds a dtype to does not tell a time unit or a time zone
 /// apart, so the dtype the call makes is held to the dtype Polars resolves for it, as its name says
 /// it, where both allow the step.
@@ -1241,7 +1241,7 @@ fn known() -> Vec<Known<Kind>> {
                     .is("receiver", "Int64"),
                 "a key that is wholly a scalar, a literal or the one value of a column, is taken \
                  whole by Polars whatever methods it holds, as a sort key or an order key of a \
-                 window, and is not evaluated: the walk refuses a cast of strings of such a \
+                 window, and is not evaluated: the walk refuses a parse of strings of such a \
                  key that is an integer by what it refuses at execution (the limit of a key that \
                  is wholly a scalar)",
             ),
@@ -1291,7 +1291,7 @@ fn known_join_keys() -> Vec<Known<Kind>> {
                 .one_of("context", ["join_left", "join_left > condition.value"])
                 .is("form", "a column")
                 .is("format", "none"),
-            "a cast of strings to a Date, a Datetime or a Time that is given no format reads \
+            "a parse of strings to a Date, a Datetime or a Time that is given no format reads \
              its format from the first value it meets of a string column, which is no elementwise \
              call, and Polars refuses it as the key of a join, or as the value of a condition in \
              one, whatever the rows, where the walk allows it: the walk has no rule for it yet \

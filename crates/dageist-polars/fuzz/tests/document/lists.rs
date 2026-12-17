@@ -1,5 +1,5 @@
 //! The methods of the `list` and the `arr` namespaces that take no expression argument, on a
-//! column of lists or arrays of every scalar element dtype.
+//! column of lists or arrays of every scalar inner dtype.
 //!
 //! The catalogue and focused walk checks are here, along with expressions that must never reach a
 //! Polars panic. The exhaustive agreement grids live in the engine's fuzz package.
@@ -655,7 +655,7 @@ fn arrays_of_other_widths_are_not_met_as_arrays_and_those_of_one_width_are() {
 // ---------------------------------------------------------------------------
 // Receivers of two levels, which have no class
 
-/// The element dtypes under the second level.
+/// The inner dtypes under the second level.
 const DEPTH_TWO_ELEMENTS: [Inner; 4] = [Inner::Null, Inner::Date, Inner::String, Inner::Int64];
 
 /// The prefixes of the columns of two levels, where the outer one is an array or not.
@@ -672,7 +672,7 @@ fn depth_two_name(prefix: &str, element: Inner) -> String {
 }
 
 /// The columns of lists of lists, of lists of arrays, of lists of structs and of arrays of lists of
-/// each element dtype, where Polars builds them: a row holds one inner list, array or struct.
+/// each inner dtype, where Polars builds them: a row holds one inner list, array or struct.
 fn depth_two_columns() -> Vec<Column> {
     let mut columns = Vec::new();
     for element in DEPTH_TWO_ELEMENTS {
@@ -871,7 +871,7 @@ fn no_receiver_of_two_levels_is_run_into_a_panic_of_polars() {
 // ---------------------------------------------------------------------------
 // Values of two levels, given as an argument
 
-/// The names of the methods whose answer depends on the element dtype of a list or an array.
+/// The names of the methods whose answer depends on the inner dtype of a list or an array.
 const SENSITIVE_METHODS: [&str; 23] = [
     "Expr.add",
     "Expr.and_",
@@ -987,7 +987,7 @@ fn every_method_given(argument: &Value) -> Vec<(String, Value)> {
 }
 
 /// A value of two levels given as the argument of a method is not run into a panic of Polars, and a
-/// method that depends on the element dtype is not run with one the tables do not judge: the dtype
+/// method that depends on the inner dtype is not run with one the tables do not judge: the dtype
 /// of an argument that has no class is not known to them, as it is not for a receiver. The
 /// argument is a column of lists of lists, of arrays, of structs or of arrays of lists, or one of
 /// them taken a value of, or a connected input of one, given to every method that takes an

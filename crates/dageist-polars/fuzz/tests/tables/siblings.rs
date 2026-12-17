@@ -1,4 +1,4 @@
-//! The claim that the element dtype of a list or an array does not change what an ordinary
+//! The claim that the inner dtype of a list or an array does not change what an ordinary
 //! method accepts, held by a run of Polars.
 //!
 //! The tables hold lines for the list of integers, the list of strings and the array of integers,
@@ -211,7 +211,7 @@ fn measure_the_siblings() {
 }
 
 #[test]
-fn only_the_methods_that_depend_on_the_element_dtype_judge_a_list_or_an_array_unlike_its_sibling() {
+fn only_the_methods_that_depend_on_the_inner_dtype_judge_a_list_or_an_array_unlike_its_sibling() {
     let file = std::env::temp_dir().join(format!("dageist-siblings-{}", std::process::id()));
     let status = Command::new(std::env::current_exe().expect("the test program"))
         .args([
@@ -244,7 +244,7 @@ fn only_the_methods_that_depend_on_the_element_dtype_judge_a_list_or_an_array_un
 }
 
 #[test]
-fn a_method_that_does_not_depend_on_the_element_dtype_is_judged_for_every_list_and_array() {
+fn a_method_that_does_not_depend_on_the_inner_dtype_is_judged_for_every_list_and_array() {
     let tables = Tables::committed();
     for entry in dageist_catalog::entries()
         .iter()
@@ -269,7 +269,7 @@ fn a_method_that_does_not_depend_on_the_element_dtype_is_judged_for_every_list_a
 }
 
 #[test]
-fn a_method_that_depends_on_the_element_dtype_is_judged_for_the_classes_it_is_measured_on() {
+fn a_method_that_depends_on_the_inner_dtype_is_judged_for_the_classes_it_is_measured_on() {
     let tables = Tables::committed();
     for id in SENSITIVE {
         let measured = measured_classes(id);

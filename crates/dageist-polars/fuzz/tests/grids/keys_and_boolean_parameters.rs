@@ -1156,8 +1156,9 @@ fn receivers_of_every_unit() -> Choices<Receiver> {
          and in UTC, a duration of every time unit and a decimal of two precisions, and a list or \
          an array of each stored; and a datetime of every time unit in time zones other than UTC, \
          as a column: the time zones of the world are no time zone and UTC alone, so a datetime in \
-         another time zone is made by casting one in UTC; a list or an array of datetimes in a \
-         time zone other than UTC is left out, for the walk gives the class alone of a list or an \
+         another time zone is made by converting one in UTC to it with `dt.convert_time_zone`; a \
+         list or an array of datetimes in a time zone other than UTC is left out, for the walk \
+         gives the class alone of a list or an \
          array of datetimes, which the lists and arrays of datetimes in UTC and in no time zone \
          hold; the grid of the receivers crosses every class, one of each time unit",
     )

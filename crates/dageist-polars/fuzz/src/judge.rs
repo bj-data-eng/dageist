@@ -591,7 +591,7 @@ fn panic_words(payload: &(dyn std::any::Any + Send)) -> String {
         .downcast_ref::<&str>()
         .map(|text| (*text).to_owned())
         .or_else(|| payload.downcast_ref::<String>().cloned())
-        .unwrap_or_else(|| "something that is no text".to_owned());
+        .unwrap_or_else(|| "something that is no message".to_owned());
     first_line(&said)
 }
 
@@ -1150,7 +1150,7 @@ fn names_difference(
                 let location = if at == 0 {
                     format!("{} at the root", expression.location())
                 } else {
-                    format!("{} after link {at}", expression.location())
+                    format!("{} after method {at}", expression.location())
                 };
                 difference = Some(format!(
                     "{location}: the walk names {walked:?}, Polars names {said:?}"
@@ -1233,7 +1233,7 @@ fn dtype_difference(
         }
         for (at, said) in trace.methods.iter().enumerate() {
             if let Some(difference) = differs(
-                format!("after link {}", at + 1),
+                format!("after method {}", at + 1),
                 methods.get(at).copied().flatten(),
                 said,
             ) {

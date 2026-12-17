@@ -282,7 +282,7 @@ fn polars_says(using: DurationUse, dtype: &DataType, string: &str) -> Polars {
                         .downcast_ref::<&str>()
                         .map(|text| (*text).to_owned())
                 })
-                .unwrap_or_else(|| "a panic with no text".to_owned()),
+                .unwrap_or_else(|| "a panic with no message".to_owned()),
         ),
     }
 }

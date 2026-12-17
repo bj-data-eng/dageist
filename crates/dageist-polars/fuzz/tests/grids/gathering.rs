@@ -275,7 +275,7 @@ fn gathered(held: Vec<Value>) -> Value {
     Value::Object(arguments)
 }
 
-/// The expression a argument is, as an argument of the call at `expression_context`.
+/// The expression an argument is, as an argument of the call at `expression_context`.
 fn argument_expression(
     argument: &Argument,
     expression_context: ExpressionContext,
@@ -325,7 +325,7 @@ fn argument_expression(
     }
 }
 
-/// The column a argument reads, where it reads one.
+/// The column an argument reads, where it reads one.
 fn argument_column(argument: &Argument) -> Option<&Column> {
     match argument {
         Argument::Of(Operand::Column(held, _), _)

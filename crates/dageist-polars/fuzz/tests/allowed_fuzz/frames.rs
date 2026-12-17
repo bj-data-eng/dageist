@@ -158,7 +158,7 @@ fn list_of(inner: Inner, name: &str, equal_lengths: bool) -> Series {
         .with_name(name.into())
 }
 
-/// `dtype` as a column can hold it: a list whose element dtype Polars has not resolved is a list of
+/// `dtype` as a column can hold it: a list whose inner dtype Polars has not resolved is a list of
 /// nulls, for Polars panics making a column of the one it has not.
 fn resolved(dtype: &DataType) -> DataType {
     match dtype {
