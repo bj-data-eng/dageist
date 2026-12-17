@@ -382,7 +382,7 @@ fn smaller(candidate: &[u8], best: &[u8]) -> bool {
 }
 
 /// Reduce owner replay bytes using a caller-owned isolated evaluation boundary.
-/// Engine entropy is separate provenance and must be converted by its owner before
+/// Coverage engine entropy is separate provenance and must be converted by its owner before
 /// this boundary. Search accepts strictly smaller `(byte length, lexical bytes)`
 /// candidates; completion does not claim a globally minimal case.
 /// Each replay receives the exact submitted bytes. Evaluation must honor its

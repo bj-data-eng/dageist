@@ -1,7 +1,7 @@
 //! The choices of one axis.
 
 /// How much of a grid a run judges. A run judges every cell of a grid unless it asks for a quick
-/// one, which keeps of each thinned axis the choices its rule keeps; a grid says by [`Choices::thin`]
+/// one, which keeps of each thinned axis the choices its thinning keeps; a grid says by [`Choices::thin`]
 /// and [`Choices::one_of_each`] how an axis is thinned, and the tally says how it was.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Scale {
@@ -54,10 +54,10 @@ pub struct LeftOut {
     pub reason: String,
 }
 
-/// How a quick run thinned an axis: by `rule`, keeping `kept` of `of` choices.
+/// How a quick run thinned an axis: by `thinning`, keeping `kept` of `of` choices.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Thinned {
-    pub rule: String,
+    pub thinning: String,
     pub kept: usize,
     pub of: usize,
 }
@@ -176,7 +176,7 @@ impl<V> Choices<V> {
     }
 
     /// The same axis, which at quick scale keeps the first choice of each kind that `kind` says,
-    /// such as one parameter of each role, and at full scale keeps every choice. `rule` says
+    /// such as one parameter of each role, and at full scale keeps every choice. `thinning` says
     /// in words what a kind is, which the tally says.
     ///
     /// # Panics
@@ -186,11 +186,11 @@ impl<V> Choices<V> {
     pub fn one_of_each<K: Ord>(
         self,
         scale: Scale,
-        rule: &str,
+        thinning: &str,
         kind: impl Fn(&str, &V) -> K,
     ) -> Self {
         let mut seen = std::collections::BTreeSet::new();
-        self.thinned_by(scale, format!("one of each {rule}"), |_, label, value| {
+        self.thinned_by(scale, format!("one of each {thinning}"), |_, label, value| {
             seen.insert(kind(label, value))
         })
     }
@@ -198,7 +198,7 @@ impl<V> Choices<V> {
     fn thinned_by(
         mut self,
         scale: Scale,
-        rule: String,
+        thinning: String,
         mut keeps: impl FnMut(usize, &str, &V) -> bool,
     ) -> Self {
         assert!(
@@ -218,7 +218,7 @@ impl<V> Choices<V> {
             .map(|(_, choice)| choice)
             .collect();
         self.thinned = Some(Thinned {
-            rule,
+            thinning,
             kept: self.choices.len(),
             of,
         });

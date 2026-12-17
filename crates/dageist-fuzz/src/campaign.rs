@@ -29,7 +29,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 const FRAME: u32 = 1_048_576;
 const TOOL_OUTPUT: usize = 16 * 1024 * 1024;
-const MARKER: &[u8] = b"dageist-fuzz campaign workspace schema 1\n";
+const MARKER: &[u8] = b"dageist-fuzz campaign work directory schema 1\n";
 static RUN_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 const COVERAGE_FLAGS: &str = "-Cpasses=sancov-module -Cllvm-args=-sanitizer-coverage-level=4 -Cllvm-args=-sanitizer-coverage-inline-8bit-counters -Cllvm-args=-sanitizer-coverage-pc-table -Cllvm-args=-sanitizer-coverage-trace-compares -Cllvm-args=-simplifycfg-branch-fold-threshold=0 -Zsanitizer=address -Cdebug-assertions -Ccodegen-units=1 --cfg fuzzing";
 
@@ -204,18 +204,18 @@ struct Options {
     #[arg(long)]
     artifact: Option<String>,
     /// Minimize a prior run's entropy corpus, preserving its original inputs.
-    #[arg(long, conflicts_with_all = ["artifact", "engine_proposal", "input", "regressions"])]
+    #[arg(long, conflicts_with_all = ["artifact", "coverage_engine_proposal", "input", "regressions"])]
     corpus: Option<PathBuf>,
-    /// Ask the instrumented engine for a raw-input proposal before owner reduction.
+    /// Ask the instrumented coverage engine for a raw-input proposal before owner reduction.
     #[arg(long)]
-    engine_proposal: bool,
+    coverage_engine_proposal: bool,
     /// Canonical case file for check, or entropy seed for run.
     #[arg(long, conflicts_with = "regressions")]
     input: Option<PathBuf>,
     /// Check each canonical case in this registered fixture directory once.
     #[arg(long, conflicts_with = "input")]
     regressions: Option<PathBuf>,
-    /// Compatible prior engine entropy corpus directory.
+    /// Compatible prior coverage engine entropy corpus directory.
     #[arg(long = "restart-corpus")]
     restart: Option<PathBuf>,
     /// Owner feature enabling its coverage entry point.
@@ -233,7 +233,7 @@ struct Options {
     /// Maximum wall time in each coverage round.
     #[arg(long, default_value_t = 30_000)]
     round_ms: u64,
-    /// Maximum retained engine entropy inputs between rounds.
+    /// Maximum retained coverage engine entropy inputs between rounds.
     #[arg(long, default_value_t = 64)]
     retained_entries: u64,
     /// Mutable session regular-file byte budget, separate from immutable evidence.
@@ -242,7 +242,7 @@ struct Options {
     /// Mutable session entry budget, separate from immutable evidence.
     #[arg(long, default_value_t = 4096)]
     session_entries: u64,
-    /// Retained engine diagnostic tail, in bytes.
+    /// Retained coverage engine diagnostic tail, in bytes.
     #[arg(long, default_value_t = 64 * 1024)]
     log_bytes: u64,
     /// Minimum interval between replaceable progress checkpoints.
@@ -269,7 +269,7 @@ struct Options {
     /// Total artifact/corpus entry quota.
     #[arg(long, default_value_t = 1024)]
     storage_entries: u64,
-    /// Engine memory budget; OS enforcement remains explicit.
+    /// Coverage engine memory budget; OS enforcement remains explicit.
     #[arg(long, default_value_t = 2 * 1024 * 1024 * 1024)]
     memory_bytes: u64,
     /// Explicit unbounded OS policy; mandatory hard limits are unsupported.
@@ -368,8 +368,8 @@ impl Options {
                 "comparison is an explicit replay operation; minimize requires an exact build",
             ));
         }
-        if (o.corpus.is_some() || o.engine_proposal) && o.command != "minimize" {
-            return Err(invalid("corpus and engine proposals require minimize"));
+        if (o.corpus.is_some() || o.coverage_engine_proposal) && o.command != "minimize" {
+            return Err(invalid("corpus and coverage engine proposals require minimize"));
         }
         if o.wall_ms > 86_400_000
             || o.case_ms > 600_000
@@ -380,7 +380,7 @@ impl Options {
         {
             return Err(invalid("budget exceeds local backend limits"));
         }
-        if (o.command == "run" || o.corpus.is_some() || o.engine_proposal)
+        if (o.command == "run" || o.corpus.is_some() || o.coverage_engine_proposal)
             && !o.case_ms.is_multiple_of(1000)
         {
             return Err(invalid(
@@ -392,7 +392,7 @@ impl Options {
                 "regression directories require check with one worker",
             ));
         }
-        if (o.command == "run" || o.corpus.is_some() || o.engine_proposal)
+        if (o.command == "run" || o.corpus.is_some() || o.coverage_engine_proposal)
             && !dated_nightly(&o.toolchain)
         {
             return Err(invalid(
@@ -630,7 +630,7 @@ fn require_success(p: &ProcessOutcome, operation: &str) -> Result<()> {
     }
     Ok(())
 }
-fn output_text(p: &ProcessOutcome) -> Result<String> {
+fn stdout_string(p: &ProcessOutcome) -> Result<String> {
     String::from_utf8(p.stdout.bytes.clone())
         .map_err(|_| infrastructure("tool output is not UTF-8"))
 }
@@ -659,7 +659,7 @@ fn clean_source(o: &Options, cancel: &AtomicBool) -> Result<SourceRevision> {
             cancel,
         )?;
         require_success(&p, "source validation")?;
-        output_text(&p)
+        stdout_string(&p)
     };
     if Path::new(run(vec!["rev-parse".into(), "--show-toplevel".into()])?.trim())
         .canonicalize()
@@ -781,13 +781,13 @@ fn preflight(o: &Options, cancel: &AtomicBool) -> Result<Preflight> {
             cancel,
         )?;
         require_success(&p, "compiler preflight")?;
-        compiler = output_text(&p)?;
+        compiler = stdout_string(&p)?;
         host = compiler
             .lines()
             .find_map(|l| l.strip_prefix("host: "))
             .ok_or_else(|| infrastructure("rustc omitted host"))?
             .into();
-        if (o.command == "run" || o.corpus.is_some() || o.engine_proposal)
+        if (o.command == "run" || o.corpus.is_some() || o.coverage_engine_proposal)
             && !compiler.contains("nightly")
         {
             return Err(invalid("coverage compiler is not nightly"));
@@ -824,7 +824,7 @@ fn preflight(o: &Options, cancel: &AtomicBool) -> Result<Preflight> {
             })
             .ok_or_else(|| infrastructure("missing selected package"))?;
         for f in o.features.iter().chain(
-            (o.command == "run" || o.corpus.is_some() || o.engine_proposal)
+            (o.command == "run" || o.corpus.is_some() || o.coverage_engine_proposal)
                 .then_some(&o.coverage_feature),
         ) {
             if package["features"].get(f).is_none() {
@@ -842,9 +842,9 @@ fn preflight(o: &Options, cancel: &AtomicBool) -> Result<Preflight> {
         {
             return Err(invalid("--artifact required"));
         }
-        if o.engine_proposal && target.descriptor().encoding() != crate::InputEncoding::RawBytes {
+        if o.coverage_engine_proposal && target.descriptor().encoding() != crate::InputEncoding::RawBytes {
             return Err(invalid(
-                "engine proposals require a raw-byte target; structured cases use owner candidates",
+                "coverage engine proposals require a raw-byte target; structured cases use owner candidates",
             ));
         }
         if let Some(corpus) = &o.corpus {
@@ -873,9 +873,9 @@ fn preflight(o: &Options, cancel: &AtomicBool) -> Result<Preflight> {
         )?;
     }
     if let Some(target) = selected.first() {
-        let needs_engine = o.command == "run"
+        let needs_coverage_engine = o.command == "run"
             || o.corpus.is_some()
-            || o.engine_proposal
+            || o.coverage_engine_proposal
             || (matches!(o.command.as_str(), "replay" | "minimize") && {
                 let work = o.work.as_ref().expect("validated work");
                 if !work.is_dir() {
@@ -885,7 +885,7 @@ fn preflight(o: &Options, cancel: &AtomicBool) -> Result<Preflight> {
                 }
                 origin_requires_coverage(o, work)?
             });
-        if needs_engine {
+        if needs_coverage_engine {
             coverage_engine = Some(resolve_coverage_engine(o, target, &host, cancel)?);
         }
     }
@@ -1081,7 +1081,7 @@ fn resolve_coverage_engine(
     let id = package["id"]
         .as_str()
         .ok_or_else(|| infrastructure("selected owner package ID missing"))?;
-    crate::engine_identity::validate_engine_identity(&metadata, id)
+    crate::coverage_engine_identity::validate_coverage_engine_identity(&metadata, id)
 }
 fn build(
     o: &Options,
@@ -1201,7 +1201,7 @@ fn build(
         lockfile: digest_file(&Path::new(root).join("Cargo.lock"))?,
         executable: digest_file(&exe)?,
         toolchain: p.compiler.lines().collect::<Vec<_>>().join("; "),
-        engine: if coverage {
+        coverage_engine: if coverage {
             format!(
                 "{}; framed-owner-protocol",
                 p.coverage_engine
@@ -1670,7 +1670,7 @@ fn proposal_controller(
     executable: &Path,
     directory: &Path,
     budget: crate::reduction::ReplayBudget,
-) -> Result<crate::engine_minimization::EngineMinimizer> {
+) -> Result<crate::coverage_engine_minimization::CoverageEngineMinimizer> {
     let options = context.options;
     let output = usize::try_from((budget.output_bytes / 2).max(1).min(TOOL_OUTPUT as u64))
         .map_err(|_| invalid("proposal output ceiling exceeds address space"))?;
@@ -1684,15 +1684,15 @@ fn proposal_controller(
         MemoryPolicy::Unbounded,
     )
     .map_err(|error| infrastructure(error.to_string()))?;
-    let limits = crate::engine_minimization::ProposalLimits::new(
+    let limits = crate::coverage_engine_minimization::ProposalLimits::new(
         options.cases,
         options.storage_entries,
         options.input_bytes,
         options.storage_bytes,
     )?
     .with_case_timeout(Duration::from_millis(options.case_ms))?
-    .with_engine_memory_bytes(options.memory_bytes)?;
-    crate::engine_minimization::EngineMinimizer::new(
+    .with_coverage_engine_memory_bytes(options.memory_bytes)?;
+    crate::coverage_engine_minimization::CoverageEngineMinimizer::new(
         executable.to_owned(),
         directory.to_owned(),
         worker,
@@ -1702,7 +1702,7 @@ fn proposal_controller(
 
 fn record_proposal(
     context: &CampaignContext<'_>,
-    proposal: &crate::engine_minimization::EngineProposal,
+    proposal: &crate::coverage_engine_minimization::CoverageEngineProposal,
     kind: &str,
 ) -> Result<()> {
     #[derive(Serialize)]
@@ -1757,7 +1757,7 @@ fn minimize_corpus(
     if prior.schema != 1
         || prior.target != *context.target
         || prior.build != *context.build
-        || prior.encoding != "engine entropy, not canonical codec bytes"
+        || prior.encoding != "coverage engine entropy, not canonical codec bytes"
     {
         return Err(invalid(
             "corpus requires its exact recorded target, build and encoding",
@@ -1814,7 +1814,7 @@ fn directory_usage(path: &Path, max_entries: u64, max_bytes: u64) -> Result<(u64
         let entry = entry.map_err(io_error)?;
         let m = entry.file_type().map_err(io_error)?;
         if !m.is_file() {
-            return Err(invalid("engine corpus contains non-file entry"));
+            return Err(invalid("coverage engine corpus contains non-file entry"));
         }
         entries = entries
             .checked_add(1)
@@ -1825,7 +1825,7 @@ fn directory_usage(path: &Path, max_entries: u64, max_bytes: u64) -> Result<(u64
         if entries > max_entries || bytes > max_bytes {
             return Err(FuzzError::new(
                 FuzzErrorKind::Resource,
-                "engine corpus",
+                "coverage engine corpus",
                 "corpus exceeds quota",
             ));
         }
@@ -1851,7 +1851,7 @@ fn status_for_error(error: &FuzzError) -> CampaignStatus {
 
 fn replay_or_minimize(
     context: &CampaignContext<'_>,
-    engine: Option<&Path>,
+    coverage_engine: Option<&Path>,
     summary: &mut CampaignSummary,
 ) -> Result<()> {
     let CampaignContext {
@@ -1989,11 +1989,11 @@ fn replay_or_minimize(
         limits,
         cancellation,
         |budget| {
-            if !options.engine_proposal {
+            if !options.coverage_engine_proposal {
                 return Ok((Vec::new(), 0, None));
             }
-            let engine = engine
-                .ok_or_else(|| invalid("engine proposal requires the recorded coverage build"))?;
+            let coverage_engine = coverage_engine
+                .ok_or_else(|| invalid("coverage engine proposal requires the recorded coverage build"))?;
             let generated = worker_call(
                 executable,
                 &run,
@@ -2011,7 +2011,7 @@ fn replay_or_minimize(
                 }]
             {
                 return Err(invalid(
-                    "canonical input is not an equivalent engine recipe; use owner reduction",
+                    "canonical input is not an equivalent coverage engine recipe; use owner reduction",
                 ));
             }
             let overhead = generated.process.stdout.bytes.len() as u64
@@ -2030,7 +2030,7 @@ fn replay_or_minimize(
             }
             let controller = proposal_controller(
                 context,
-                engine,
+                coverage_engine,
                 &run,
                 crate::reduction::ReplayBudget {
                     remaining_time: remaining,
@@ -2044,12 +2044,12 @@ fn replay_or_minimize(
                 + proposal.process().stderr.bytes.len() as u64;
             if proposal.process().cleanup != CleanupStatus::Complete {
                 return Err(infrastructure(
-                    "engine proposal cleanup incomplete; inspect proposal.json",
+                    "coverage engine proposal cleanup incomplete; inspect proposal.json",
                 ));
             }
             if proposal.readback_error().is_some() {
                 return Err(infrastructure(
-                    "engine proposal readback failed; inspect proposal.json",
+                    "coverage engine proposal readback failed; inspect proposal.json",
                 ));
             }
             use crate::reduction::ReductionStatus;
@@ -2060,7 +2060,7 @@ fn replay_or_minimize(
                 ProcessStop::Exited if proposal.process().exit == ProcessExit::Success => None,
                 _ => {
                     return Err(infrastructure(format!(
-                        "engine proposal failed: {:?}/{:?}; inspect {}",
+                        "coverage engine proposal failed: {:?}/{:?}; inspect {}",
                         proposal.process().stop,
                         proposal.process().exit,
                         proposal.directory().join("proposal.json").display(),
@@ -2376,10 +2376,10 @@ fn run_options(options: &Options, cancellation: &AtomicBool) -> Result<CampaignS
     let target = &preflight.selected[0];
     let work = create_work(options)?;
     let (ordinary, mut identity) = build(options, &preflight, target, &work, false, cancellation)?;
-    let coverage_build = if let Some(engine_label) = &preflight.coverage_engine {
-        let (executable, engine_identity) =
+    let coverage_build = if let Some(coverage_engine_label) = &preflight.coverage_engine {
+        let (executable, coverage_engine_identity) =
             build(options, &preflight, target, &work, true, cancellation)?;
-        identity = combine_engine_identity(&identity, &engine_identity, engine_label)?;
+        identity = combine_coverage_engine_identity(&identity, &coverage_engine_identity, coverage_engine_label)?;
         Some(executable)
     } else {
         None
@@ -2523,29 +2523,29 @@ fn next_run(work: &Path) -> Result<PathBuf> {
     fs::create_dir(&directory).map_err(io_error)?;
     Ok(directory)
 }
-fn combine_engine_identity(
+fn combine_coverage_engine_identity(
     ordinary: &BuildIdentity,
-    engine: &BuildIdentity,
-    engine_label: &str,
+    coverage_engine: &BuildIdentity,
+    coverage_engine_label: &str,
 ) -> Result<BuildIdentity> {
     let mut spec: BuildIdentitySpec = serde_json::from_slice(
         &serde_json::to_vec(ordinary).map_err(|e| infrastructure(e.to_string()))?,
     )
     .map_err(|e| infrastructure(e.to_string()))?;
     spec.providers.push(ContentIdentity::new(
-        ContentRole::Engine,
+        ContentRole::CoverageEngine,
         "coverage-executable",
-        engine.executable().clone(),
+        coverage_engine.executable().clone(),
     )?);
     spec.providers.push(ContentIdentity::new(
-        ContentRole::Engine,
+        ContentRole::CoverageEngine,
         "coverage-build",
         Sha256Digest::from_bytes(
-            serde_json::to_vec(engine).map_err(|e| infrastructure(e.to_string()))?,
+            serde_json::to_vec(coverage_engine).map_err(|e| infrastructure(e.to_string()))?,
         ),
     )?);
-    spec.engine = format!("{engine_label}; canonical replay via isolated owner protocol");
-    spec.sanitizer = "address; sanitizer-coverage-level=4; coverage feature in engine build".into();
+    spec.coverage_engine = format!("{coverage_engine_label}; canonical replay via isolated owner protocol");
+    spec.sanitizer = "address; sanitizer-coverage-level=4; coverage feature in coverage engine build".into();
     BuildIdentity::new(spec)
 }
 fn origin_requires_coverage(options: &Options, work: &Path) -> Result<bool> {
@@ -2584,7 +2584,7 @@ fn origin_requires_coverage(options: &Options, work: &Path) -> Result<bool> {
             "artifact must name immutable failure or capture evidence",
         ));
     };
-    Ok(providers.iter().any(|p| p.role() == ContentRole::Engine))
+    Ok(providers.iter().any(|p| p.role() == ContentRole::CoverageEngine))
 }
 
 fn run_parallel(

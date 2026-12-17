@@ -16,15 +16,15 @@ use std::{
 const FIXED_ENTRIES: u64 = 16;
 const ROOT_NAMES: &[&str] = &[
     "entropy-corpus",
-    "engine-artifacts",
+    "coverage-engine-artifacts",
     "retained-a",
     "retained-b",
     "progress.json",
     "progress.json.partial",
     "corpus-basis.json",
     "corpus-basis.json.partial",
-    "engine.stderr",
-    "engine.stderr.partial",
+    "coverage-engine.stderr",
+    "coverage-engine.stderr.partial",
     "corpus-commit",
     "corpus-commit.partial",
 ];
@@ -152,8 +152,8 @@ pub(crate) struct SessionReport {
     pub retained_bytes: u64,
     pub active_entries: u64,
     pub active_bytes: u64,
-    pub engine_artifact_entries: u64,
-    pub engine_artifact_bytes: u64,
+    pub coverage_engine_artifact_entries: u64,
+    pub coverage_engine_artifact_bytes: u64,
     pub reserved_entries: u64,
     pub reserved_bytes: u64,
     pub partial_replacements: Vec<String>,
@@ -188,7 +188,7 @@ impl SessionStore {
         let root = directory(&parent, name)?;
         for name in [
             "entropy-corpus",
-            "engine-artifacts",
+            "coverage-engine-artifacts",
             "retained-a",
             "retained-b",
         ] {
@@ -201,7 +201,7 @@ impl SessionStore {
             root,
             limits,
             corpus_path: path.join("entropy-corpus"),
-            artifacts_path: path.join("engine-artifacts"),
+            artifacts_path: path.join("coverage-engine-artifacts"),
         })
     }
     pub(crate) fn corpus_path(&self) -> &Path {
@@ -214,7 +214,7 @@ impl SessionStore {
             .expect("owned corpus has a parent")
             .join(self.committed_name()?))
     }
-    pub(crate) fn engine_artifacts_path(&self) -> &Path {
+    pub(crate) fn coverage_engine_artifacts_path(&self) -> &Path {
         &self.artifacts_path
     }
 
@@ -243,7 +243,7 @@ impl SessionStore {
         Ok(report)
     }
 
-    /// Caller must first establish complete cleanup of the engine process group.
+    /// Caller must first establish complete cleanup of the coverage engine process group.
     /// Selection is lossy small-first retention, not a coverage-preservation claim.
     pub(crate) fn finish_round(&mut self) -> Result<RetentionReport> {
         self.report()?;
@@ -252,13 +252,13 @@ impl SessionStore {
         self.commit_candidates(candidates)
     }
 
-    /// Only called while the engine is stopped. Committed retention survives errors.
+    /// Only called while the coverage engine is stopped. Committed retention survives errors.
     pub(crate) fn reset_round(&mut self) -> Result<()> {
         self.report()?;
         let inputs = self.read_inputs(self.committed_name()?, self.limits.retained_entries)?;
         let corpus = directory(&self.root, "entropy-corpus")?;
         clear_directory(&corpus, self.limits.active_entries())?;
-        let artifacts = directory(&self.root, "engine-artifacts")?;
+        let artifacts = directory(&self.root, "coverage-engine-artifacts")?;
         clear_directory(&artifacts, self.limits.active_entries())?;
         for candidate in inputs {
             write_new(&corpus, candidate.digest.as_str(), &candidate.bytes)?;
@@ -273,7 +273,7 @@ impl SessionStore {
     }
     /// The caller supplies an already bounded diagnostic tail.
     pub(crate) fn replace_log(&mut self, bytes: &[u8]) -> Result<()> {
-        self.replace("engine.stderr", bytes, self.limits.log_bytes)
+        self.replace("coverage-engine.stderr", bytes, self.limits.log_bytes)
     }
 
     pub(crate) fn report(&self) -> Result<SessionReport> {
@@ -286,13 +286,13 @@ impl SessionStore {
             }
             if matches!(
                 name.as_str(),
-                "entropy-corpus" | "engine-artifacts" | "retained-a" | "retained-b"
+                "entropy-corpus" | "coverage-engine-artifacts" | "retained-a" | "retained-b"
             ) {
                 if *kind != FileType::Directory {
                     return Err(resource("session directory changed type"));
                 }
             } else {
-                let ceiling = if name.starts_with("engine.stderr") {
+                let ceiling = if name.starts_with("coverage-engine.stderr") {
                     self.limits.log_bytes
                 } else if name.starts_with("corpus-commit") {
                     1
@@ -310,7 +310,7 @@ impl SessionStore {
         let a = self.input_usage("retained-a", self.limits.retained_entries)?;
         let b = self.input_usage("retained-b", self.limits.retained_entries)?;
         let active = self.input_usage("entropy-corpus", self.limits.active_entries())?;
-        let artifacts = self.input_usage("engine-artifacts", self.limits.active_entries())?;
+        let artifacts = self.input_usage("coverage-engine-artifacts", self.limits.active_entries())?;
         if active.0 + artifacts.0 > self.limits.active_entries() {
             return Err(resource("combined active input allowance exceeded"));
         }
@@ -348,8 +348,8 @@ impl SessionStore {
             retained_bytes: retained.1,
             active_entries: active.0,
             active_bytes: active.1,
-            engine_artifact_entries: artifacts.0,
-            engine_artifact_bytes: artifacts.1,
+            coverage_engine_artifact_entries: artifacts.0,
+            coverage_engine_artifact_bytes: artifacts.1,
             reserved_entries: self.limits.reserved_entries,
             reserved_bytes: self.limits.reserved_bytes,
             partial_replacements,
@@ -609,7 +609,7 @@ mod tests {
     #[test]
     fn admission_accounts_for_active_two_retained_generations_and_control_replacements() {
         let limits = SessionLimits::new(40, 1_000, 10, 100, 3, 10, 10).unwrap();
-        // 11 active attempts + 3 active seeds + 4 engine allowances + 6 retained
+        // 11 active attempts + 3 active seeds + 4 coverage engine allowances + 6 retained
         // replacement slots + 16 fixed entries = 40. Controls consume 62 bytes.
         assert_eq!(limits.round_cases(), 11);
         assert_eq!(limits.retained_entries(), 3);
@@ -692,7 +692,7 @@ mod tests {
     }
 
     #[test]
-    fn terminal_retention_path_is_capped_and_engine_artifact_remains_exact() {
+    fn terminal_retention_path_is_capped_and_coverage_engine_artifact_remains_exact() {
         let scratch = Scratch::new();
         let mut store = scratch.session();
         store.initialize(&[vec![0; 8]]).unwrap();
@@ -703,8 +703,8 @@ mod tests {
             )
             .unwrap();
         }
-        let engine_artifact = store.engine_artifacts_path().join("crash-entropy");
-        std::fs::write(&engine_artifact, b"exact entropy").unwrap();
+        let coverage_engine_artifact = store.coverage_engine_artifacts_path().join("crash-entropy");
+        std::fs::write(&coverage_engine_artifact, b"exact entropy").unwrap();
         store.finish_round().unwrap();
         let retained = store.retained_corpus_path().unwrap();
         let mut inputs: Vec<_> = std::fs::read_dir(&retained)
@@ -715,7 +715,7 @@ mod tests {
         assert_eq!(inputs, vec![vec![1], vec![2; 2], vec![3; 3]]);
         assert_ne!(retained, store.corpus_path());
         assert_eq!(retained.parent(), store.corpus_path().parent());
-        assert_eq!(std::fs::read(engine_artifact).unwrap(), b"exact entropy");
+        assert_eq!(std::fs::read(coverage_engine_artifact).unwrap(), b"exact entropy");
     }
 
     #[test]

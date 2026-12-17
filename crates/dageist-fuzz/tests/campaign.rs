@@ -444,7 +444,7 @@ fn twenty_thousand_coverage_evaluations_keep_exact_totals_without_success_archiv
         "success state accumulated {session_bytes} bytes"
     );
     eprintln!(
-        "finite coverage: {} evaluations, {} engine campaign ms, {session_entries} persisted session files, {session_bytes} persisted session bytes; build/setup time excluded",
+        "finite coverage: {} evaluations, {} coverage engine campaign ms, {session_entries} persisted session files, {session_bytes} persisted session bytes; build/setup time excluded",
         summary.evaluated, progress["elapsed_millis"]
     );
     assert_eq!(
@@ -518,7 +518,7 @@ fn continuous_coverage_cancels_after_multiple_rounds_and_restarts_with_recorded_
     assert_eq!(terminal["evaluated"], summary.evaluated);
     assert_eq!(terminal["generation_rejected"], summary.generation_rejected);
     eprintln!(
-        "continuous coverage: {} evaluations across {} rounds, {} engine campaign ms; build/setup time excluded",
+        "continuous coverage: {} evaluations across {} rounds, {} coverage engine campaign ms; build/setup time excluded",
         summary.evaluated, terminal["completed_rounds"], terminal["elapsed_millis"]
     );
     assert_eq!(
@@ -586,7 +586,7 @@ fn continuous_coverage_cancels_after_multiple_rounds_and_restarts_with_recorded_
     if observed_round {
         fs::write(
             snapshot.source.join("unexpected-source-change.txt"),
-            b"changed after engine round",
+            b"changed after coverage engine round",
         )
         .unwrap();
         let deadline = Instant::now() + Duration::from_secs(30);
@@ -735,7 +735,7 @@ fn raw_and_structured_coverage_findings_replay_the_materialized_owner_case() {
         assert_eq!(finding.status, CampaignStatus::Finding, "{finding:?}");
         assert!(finding.evaluated >= 1);
         assert_eq!(
-            serde_json::to_value(&finding.builds[0]).unwrap()["engine"],
+            serde_json::to_value(&finding.builds[0]).unwrap()["coverage_engine"],
             "libfuzzer-sys 0.4.13; canonical replay via isolated owner protocol"
         );
         assert_eq!(finding.cleanup, "complete");
@@ -757,7 +757,7 @@ fn raw_and_structured_coverage_findings_replay_the_materialized_owner_case() {
         } else {
             assert_ne!(artifact.input(), entropy);
             let canonical: serde_json::Value = serde_json::from_slice(artifact.input()).unwrap();
-            assert_eq!(canonical["text"][0], 0xd800);
+            assert_eq!(canonical["string_units"][0], 0xd800);
             assert_eq!(canonical["node_count"], 8);
         }
         let mut replay = snapshot.args("replay", target);
@@ -790,7 +790,7 @@ fn raw_and_structured_coverage_findings_replay_the_materialized_owner_case() {
                 "nightly-2026-09-01".into(),
                 "--artifact".into(),
                 path.into(),
-                "--engine-proposal".into(),
+                "--coverage-engine-proposal".into(),
             ]);
             let reduced = snapshot.invoke(minimize);
             assert!(
@@ -1059,7 +1059,7 @@ fn regression_selection_parallel_counts_and_preflight_limits_are_observable() {
 
 #[test]
 #[ignore = "resolves an isolated owner configuration before admitting campaign output"]
-fn coverage_requires_a_resolved_engine_before_campaign_writes() {
+fn coverage_requires_a_resolved_coverage_engine_before_campaign_writes() {
     let snapshot = Snapshot::new();
     let mut args = snapshot.args("run", "dageist-fixture::bytes");
     let index = args.iter().position(|arg| arg == "--case-ms").unwrap();
@@ -1073,7 +1073,7 @@ fn coverage_requires_a_resolved_engine_before_campaign_writes() {
     let result = run_cli(&args, &AtomicBool::new(false));
     assert!(
         !snapshot.work.exists(),
-        "unsupported engine selection must fail before campaign writes"
+        "unsupported coverage engine selection must fail before campaign writes"
     );
     let error = result.expect_err("property-only owner has no coverage engine");
     assert_eq!(error.kind(), dageist_fuzz::FuzzErrorKind::MissingCapability);

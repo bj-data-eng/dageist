@@ -191,7 +191,7 @@ impl Sha256Digest {
         Self(format!("{:x}", Sha256::digest(bytes.as_ref())))
     }
 
-    pub fn from_text(value: impl AsRef<str>) -> Result<Self> {
+    pub fn from_hex(value: impl AsRef<str>) -> Result<Self> {
         let value = value.as_ref();
         if value.len() != 64 || !is_lowercase_hex(value) {
             return Err(FuzzError::new(
@@ -271,14 +271,14 @@ impl<'de> Deserialize<'de> for Sha256Digest {
             where
                 E: serde::de::Error,
             {
-                Sha256Digest::from_text(value).map_err(|error| E::custom(serde_message(&error)))
+                Sha256Digest::from_hex(value).map_err(|error| E::custom(serde_message(&error)))
             }
 
             fn visit_string<E>(self, value: String) -> std::result::Result<Self::Value, E>
             where
                 E: serde::de::Error,
             {
-                Sha256Digest::from_text(value).map_err(|error| E::custom(serde_message(&error)))
+                Sha256Digest::from_hex(value).map_err(|error| E::custom(serde_message(&error)))
             }
         }
 
@@ -481,15 +481,15 @@ mod tests {
 
     #[test]
     fn digest_string_validation_rejects_noncanonical_strings() {
-        assert!(Sha256Digest::from_text("0".repeat(63)).is_err());
-        assert!(Sha256Digest::from_text("0".repeat(65)).is_err());
-        assert!(Sha256Digest::from_text("A".repeat(64)).is_err());
-        assert!(Sha256Digest::from_text("g".repeat(64)).is_err());
+        assert!(Sha256Digest::from_hex("0".repeat(63)).is_err());
+        assert!(Sha256Digest::from_hex("0".repeat(65)).is_err());
+        assert!(Sha256Digest::from_hex("A".repeat(64)).is_err());
+        assert!(Sha256Digest::from_hex("g".repeat(64)).is_err());
         assert_eq!(
-            Sha256Digest::from_text("0".repeat(63)).unwrap_err().kind(),
+            Sha256Digest::from_hex("0".repeat(63)).unwrap_err().kind(),
             FuzzErrorKind::InvalidIdentity
         );
-        assert!(Sha256Digest::from_text("0123456789abcdef".repeat(4)).is_ok());
+        assert!(Sha256Digest::from_hex("0123456789abcdef".repeat(4)).is_ok());
     }
 
     #[test]

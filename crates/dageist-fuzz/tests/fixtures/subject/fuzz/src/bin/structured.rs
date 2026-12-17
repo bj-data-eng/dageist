@@ -12,8 +12,8 @@ static TARGET: std::sync::OnceLock<dageist_fixture_fuzz::StructuredTarget> =
 
 #[cfg(feature = "coverage")]
 std::thread_local! {
-    static DRIVER: std::cell::RefCell<dageist_fuzz::engine::CoverageDriver<'static, dageist_fixture_fuzz::StructuredTarget>> =
-        std::cell::RefCell::new(dageist_fuzz::engine::CoverageDriver::for_campaign(TARGET.get_or_init(dageist_fixture_fuzz::StructuredTarget::default), None).expect("fixture campaign configuration"));
+    static DRIVER: std::cell::RefCell<dageist_fuzz::coverage_engine::CoverageDriver<'static, dageist_fixture_fuzz::StructuredTarget>> =
+        std::cell::RefCell::new(dageist_fuzz::coverage_engine::CoverageDriver::for_campaign(TARGET.get_or_init(dageist_fixture_fuzz::StructuredTarget::default), None).expect("fixture campaign configuration"));
 }
 
 #[cfg(feature = "coverage")]

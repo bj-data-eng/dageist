@@ -109,7 +109,7 @@ pub struct InputLimits {
     bytes: u64,
     nodes: u64,
     depth: u64,
-    text_units: u64,
+    string_units: u64,
     operations: u64,
 }
 
@@ -119,7 +119,7 @@ struct RawLimits {
     bytes: u64,
     nodes: u64,
     depth: u64,
-    text_units: u64,
+    string_units: u64,
     operations: u64,
 }
 
@@ -130,7 +130,7 @@ impl TryFrom<RawLimits> for InputLimits {
             raw.bytes,
             raw.nodes,
             raw.depth,
-            raw.text_units,
+            raw.string_units,
             raw.operations,
         )
     }
@@ -141,7 +141,7 @@ impl InputLimits {
         bytes: u64,
         nodes: u64,
         depth: u64,
-        text_units: u64,
+        string_units: u64,
         operations: u64,
     ) -> Result<Self> {
         if bytes == 0 || (nodes == 0) != (depth == 0) || depth > nodes {
@@ -154,7 +154,7 @@ impl InputLimits {
             bytes,
             nodes,
             depth,
-            text_units,
+            string_units,
             operations,
         })
     }
@@ -171,8 +171,8 @@ impl InputLimits {
         self.depth
     }
     #[must_use]
-    pub const fn text_units(&self) -> u64 {
-        self.text_units
+    pub const fn string_units(&self) -> u64 {
+        self.string_units
     }
     #[must_use]
     pub const fn operations(&self) -> u64 {
@@ -182,7 +182,7 @@ impl InputLimits {
         if usage.bytes > self.bytes
             || usage.nodes > self.nodes
             || usage.depth > self.depth
-            || usage.text_units > self.text_units
+            || usage.string_units > self.string_units
             || usage.operations > self.operations
         {
             return Err(invalid(
@@ -201,7 +201,7 @@ pub struct InputUsage {
     bytes: u64,
     nodes: u64,
     depth: u64,
-    text_units: u64,
+    string_units: u64,
     operations: u64,
 }
 
@@ -211,7 +211,7 @@ struct RawUsage {
     bytes: u64,
     nodes: u64,
     depth: u64,
-    text_units: u64,
+    string_units: u64,
     operations: u64,
 }
 
@@ -222,7 +222,7 @@ impl TryFrom<RawUsage> for InputUsage {
             raw.bytes,
             raw.nodes,
             raw.depth,
-            raw.text_units,
+            raw.string_units,
             raw.operations,
         )
     }
@@ -233,7 +233,7 @@ impl InputUsage {
         bytes: u64,
         nodes: u64,
         depth: u64,
-        text_units: u64,
+        string_units: u64,
         operations: u64,
     ) -> Result<Self> {
         if (nodes == 0) != (depth == 0) || depth > nodes {
@@ -246,7 +246,7 @@ impl InputUsage {
             bytes,
             nodes,
             depth,
-            text_units,
+            string_units,
             operations,
         })
     }
@@ -263,8 +263,8 @@ impl InputUsage {
         self.depth
     }
     #[must_use]
-    pub const fn text_units(&self) -> u64 {
-        self.text_units
+    pub const fn string_units(&self) -> u64 {
+        self.string_units
     }
     #[must_use]
     pub const fn operations(&self) -> u64 {
@@ -767,9 +767,9 @@ pub enum CoverageAssessment {
     Empty,
 }
 
-/// Owner-implemented semantic boundary shared by generation, engines and replay.
+/// Owner-implemented semantic boundary shared by generation, coverage engines and replay.
 /// Decode must admit limits before allocation; encode produces canonical replay bytes.
-/// Every call starts from fresh per-case state. No engine implements domain semantics.
+/// Every call starts from fresh per-case state. No coverage engine implements domain semantics.
 pub trait CaseTarget {
     type Case;
     fn descriptor(&self) -> &TargetDescriptor;

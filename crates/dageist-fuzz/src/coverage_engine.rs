@@ -32,7 +32,7 @@ pub enum CoverageAttempt {
 }
 
 fn error(kind: FuzzErrorKind, detail: impl Into<String>) -> FuzzError {
-    FuzzError::new(kind, "run fuzz engine", detail)
+    FuzzError::new(kind, "run fuzz coverage engine", detail)
 }
 
 pub(crate) fn admit_bytes<T: CaseTarget>(target: &T, bytes: &[u8]) -> Result<()> {

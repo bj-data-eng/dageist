@@ -26,7 +26,7 @@ pub struct BudgetCharge {
     pub nodes: u64,
     pub edges: u64,
     pub depth: u64,
-    pub text_units: u64,
+    pub string_units: u64,
     pub operations: u64,
 }
 
@@ -41,7 +41,7 @@ impl BudgetCharge {
             nodes: add(self.nodes, other.nodes)?,
             edges: add(self.edges, other.edges)?,
             depth: self.depth.max(other.depth),
-            text_units: add(self.text_units, other.text_units)?,
+            string_units: add(self.string_units, other.string_units)?,
             operations: add(self.operations, other.operations)?,
         })
     }
@@ -57,7 +57,7 @@ impl BudgetCharge {
             nodes: mul(self.nodes)?,
             edges: mul(self.edges)?,
             depth: if count == 0 { 0 } else { self.depth },
-            text_units: mul(self.text_units)?,
+            string_units: mul(self.string_units)?,
             operations: mul(self.operations)?,
         })
     }
@@ -81,7 +81,7 @@ impl Budget {
                 nodes: 0,
                 edges: 0,
                 depth: 0,
-                text_units: 0,
+                string_units: 0,
                 operations: 0,
             },
         }
@@ -101,7 +101,7 @@ impl Budget {
             used.bytes,
             used.nodes,
             used.depth,
-            used.text_units,
+            used.string_units,
             used.operations,
         )?;
         self.limits.check(usage)?;
@@ -221,7 +221,7 @@ impl<'a> Entropy<'a> {
         let value = std::str::from_utf8(source).map_err(|_| invalid("invalid UTF-8 recipe"))?;
         let next = budget.credited(BudgetCharge {
             bytes: bytes as u64,
-            text_units: value.chars().count() as u64,
+            string_units: value.chars().count() as u64,
             ..BudgetCharge::default()
         })?;
         let mut result = String::new();
@@ -241,7 +241,7 @@ impl<'a> Entropy<'a> {
             .ok_or_else(|| resource("UTF-16 length overflow"))?;
         let next = budget.credited(BudgetCharge {
             bytes: count as u64,
-            text_units: units as u64,
+            string_units: units as u64,
             ..BudgetCharge::default()
         })?;
         let source = self.take(count)?;
@@ -688,7 +688,7 @@ pub mod property {
     fn capacity(maximum: usize, unit_bytes: u64, unit_text: u64, limits: InputLimits) -> usize {
         let bytes = limits.bytes().checked_div(unit_bytes).unwrap_or(u64::MAX);
         let text = limits
-            .text_units()
+            .string_units()
             .checked_div(unit_text)
             .unwrap_or(u64::MAX);
         maximum.min(usize::try_from(bytes.min(text)).unwrap_or(usize::MAX))
@@ -722,7 +722,7 @@ pub mod property {
             (item.bytes, limits.bytes()),
             (item.nodes, limits.nodes()),
             (item.edges, limits.nodes().saturating_sub(1)),
-            (item.text_units, limits.text_units()),
+            (item.string_units, limits.string_units()),
             (item.operations, limits.operations()),
         ] {
             cap = cap.min(
@@ -784,7 +784,7 @@ pub mod coverage {
         limits: InputLimits,
     ) -> ArbitraryResult<Vec<u16>> {
         let cap = maximum.min(
-            usize::try_from((limits.bytes() / 2).min(limits.text_units())).unwrap_or(usize::MAX),
+            usize::try_from((limits.bytes() / 2).min(limits.string_units())).unwrap_or(usize::MAX),
         );
         let count = input.int_in_range(0..=cap)?;
         let bytes = count
@@ -803,7 +803,7 @@ pub mod coverage {
         limits: InputLimits,
     ) -> ArbitraryResult<String> {
         let cap = maximum
-            .min(usize::try_from(limits.bytes().min(limits.text_units())).unwrap_or(usize::MAX));
+            .min(usize::try_from(limits.bytes().min(limits.string_units())).unwrap_or(usize::MAX));
         let count = input.int_in_range(0..=cap)?;
         let source = input.bytes(count)?;
         Entropy::new(source)
