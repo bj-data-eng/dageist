@@ -86,7 +86,7 @@ describe('the groups a list is made of', () => {
     const groups = listedGroups(
       { word: 'value', fromPath: true },
       {
-        chain: made('chain'),
+        expression: made('expression'),
         values: made('values'),
         inputs: made('inputs'),
         fields: made('fields'),
@@ -94,7 +94,7 @@ describe('the groups a list is made of', () => {
       },
     );
 
-    expect(titles(groups)).toEqual(['chain', 'values', 'inputs', 'fields']);
+    expect(titles(groups)).toEqual(['expression', 'values', 'inputs', 'fields']);
   });
 
   it('are not made where the drawing gives no function for a group the word may list, which does not compile', () => {

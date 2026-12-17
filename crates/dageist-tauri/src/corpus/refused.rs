@@ -12,10 +12,10 @@ use dageist_engine_contract::{
 };
 
 use super::Case;
-use super::chains::Planner;
 use super::documents::{
     StartPlan, call, field, filled, hole, host_in, one_step, with_link, with_start,
 };
+use super::expressions::Planner;
 use super::grid::Cell;
 use super::source::{OTHER, column_of, right_column_of};
 
@@ -497,7 +497,7 @@ pub(super) fn call_cases(planner: &mut Planner<'_>) -> Vec<Case> {
         let found_context = grid.contexts[context];
         let id = grid.entries[number].id().as_str();
         let plan = planner.reach(context)[&(class, shape)].clone();
-        let (document, at) = planner.chain(found_context, &plan);
+        let (document, at) = planner.expression_from(found_context, &plan);
         let document = with_link(
             &document,
             &at,
@@ -605,7 +605,7 @@ fn refused_the_same(document: &Document, index: usize, source: RefusalSource) ->
 /// offers where it stands, refuses: the expression brought to a value of `class` and `shape`, then
 /// `id`, with each of `arguments` set on it. It gives the document, the expression's location and
 /// how many methods the expression has.
-fn method_chain(
+fn method_expression(
     planner: &mut Planner<'_>,
     class: Representative,
     shape: Shape,
@@ -615,7 +615,7 @@ fn method_chain(
     let grid = planner.grid;
     let context = grid.context_at(Context::step(Outer::Select));
     let plan = planner.reach(context)[&(class, shape)].clone();
-    let (document, at) = planner.chain(grid.contexts[context], &plan);
+    let (document, at) = planner.expression_from(grid.contexts[context], &plan);
     let mut document = with_link(
         &document,
         &at,
@@ -643,7 +643,7 @@ fn method_chain(
     (filled(&document), at, plan.links.len() + 1)
 }
 
-/// The document of [`method_chain`].
+/// The document of [`method_expression`].
 fn method_given(
     planner: &mut Planner<'_>,
     class: Representative,
@@ -651,7 +651,7 @@ fn method_given(
     id: &str,
     arguments: Vec<(&str, Value)>,
 ) -> Document {
-    method_chain(planner, class, shape, id, arguments).0
+    method_expression(planner, class, shape, id, arguments).0
 }
 
 /// The expression of a literal.
@@ -743,7 +743,7 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
 
     // A `Datetime` of one time zone beside one of another: a column of a zone, moved to another,
     // compared with the column of the first.
-    let (moved, at, methods) = method_chain(
+    let (moved, at, methods) = method_expression(
         planner,
         Representative::DatetimeZoned,
         Shape::Many,

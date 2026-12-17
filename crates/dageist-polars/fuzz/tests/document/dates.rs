@@ -3,8 +3,8 @@
 //! 2026: the expected cells are worked out by hand from them, and the reasons are Polars' own.
 
 use crate::support::{
-    RequestContext, call, chain, document, engine_context, field_then, named, step, string_literal,
-    working_rows,
+    RequestContext, call, document, engine_context, expression_from, field_then, named, step,
+    string_literal, working_rows,
 };
 use dageist_catalog::allowed::Representative;
 use dageist_editor::document::{Document, Outcome, Report};
@@ -212,7 +212,7 @@ fn localized(zone: &str, ambiguous: &str, non_existent: &str) -> Value {
 
 /// The `Datetime` `microseconds` after the Unix epoch, with `then` after it.
 fn datetime_then(microseconds: i64, then: Vec<Value>) -> Value {
-    chain(
+    expression_from(
         call(
             "polars.lit",
             json!({

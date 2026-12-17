@@ -12,8 +12,8 @@ use polars::prelude::*;
 use serde_json::{Value, json};
 
 use crate::support::{
-    RequestContext, call, chain, document, engine_context, field, field_then, integer_literal,
-    many, step,
+    RequestContext, call, document, engine_context, expression_from, field, field_then,
+    integer_literal, many, step,
 };
 
 fn source() -> DataFrame {
@@ -28,7 +28,7 @@ fn source() -> DataFrame {
 }
 
 fn float_literal(number: f64) -> Value {
-    chain(
+    expression_from(
         call("polars.lit", json!({ "value": { "float": number } })),
         vec![],
     )
@@ -86,7 +86,7 @@ fn sub(other: Value) -> Value {
 }
 
 fn on_a_column(name: &str, method: Value) -> Value {
-    chain(
+    expression_from(
         call("polars.col", json!({ "name": { "columns": [name] } })),
         vec![method],
     )
@@ -123,7 +123,7 @@ fn a_number_that_fits_the_column_it_is_used_with_gives_what_polars_gives() {
             Representative::Int64,
         ),
         (
-            chain(
+            expression_from(
                 call("polars.lit", json!({ "value": { "integer": 1 } })),
                 vec![sub(field("u8"))],
             ),
@@ -141,7 +141,7 @@ fn a_number_that_fits_the_column_it_is_used_with_gives_what_polars_gives() {
             Representative::Float32,
         ),
         (
-            chain(
+            expression_from(
                 call("polars.lit", json!({ "value": { "float": 1.5 } })),
                 vec![sub(field("u8"))],
             ),
@@ -173,7 +173,7 @@ fn a_number_raised_to_a_power_or_divided_keeps_the_dtype_polars_gives_it() {
     let fractional = |value: f64| call("polars.lit", json!({ "value": { "float": value } }));
     let cases = [
         (
-            chain(
+            expression_from(
                 number(2),
                 vec![call("Expr.pow", json!({ "exponent": field("u8") }))],
             ),
@@ -181,7 +181,7 @@ fn a_number_raised_to_a_power_or_divided_keeps_the_dtype_polars_gives_it() {
             Representative::Int32,
         ),
         (
-            chain(
+            expression_from(
                 number(2),
                 vec![call("Expr.pow", json!({ "exponent": field("f32") }))],
             ),
@@ -189,7 +189,7 @@ fn a_number_raised_to_a_power_or_divided_keeps_the_dtype_polars_gives_it() {
             Representative::Float32,
         ),
         (
-            chain(
+            expression_from(
                 fractional(1.5),
                 vec![call("Expr.pow", json!({ "exponent": field("u8") }))],
             ),
@@ -197,7 +197,7 @@ fn a_number_raised_to_a_power_or_divided_keeps_the_dtype_polars_gives_it() {
             Representative::Float64,
         ),
         (
-            chain(
+            expression_from(
                 fractional(1.5),
                 vec![call("Expr.truediv", json!({ "other": field("f32") }))],
             ),
@@ -205,7 +205,7 @@ fn a_number_raised_to_a_power_or_divided_keeps_the_dtype_polars_gives_it() {
             Representative::Float64,
         ),
         (
-            chain(
+            expression_from(
                 number(2),
                 vec![call("Expr.truediv", json!({ "other": field("f32") }))],
             ),
@@ -213,7 +213,7 @@ fn a_number_raised_to_a_power_or_divided_keeps_the_dtype_polars_gives_it() {
             Representative::Float32,
         ),
         (
-            chain(
+            expression_from(
                 number(2),
                 vec![call("Expr.truediv", json!({ "other": field("u8") }))],
             ),
@@ -371,7 +371,7 @@ fn a_comparison_with_a_number_is_a_boolean_whatever_dtype_the_number_takes() {
             col("f").neq(lit(1)),
         ),
         (
-            chain(
+            expression_from(
                 call("polars.lit", json!({ "value": { "integer": 1 } })),
                 vec![compare("Expr.gt", field("u8"))],
             ),
@@ -405,7 +405,7 @@ fn an_integer_that_does_not_fit_the_column_is_not_given_the_columns_dtype() {
             Representative::Int16,
         ),
         (
-            chain(
+            expression_from(
                 call("polars.lit", json!({ "value": { "integer": 300 } })),
                 vec![sub(field("u8"))],
             ),
@@ -479,7 +479,7 @@ fn what_follows_a_number_beside_a_column_is_asked_of_the_tables() {
 #[test]
 fn a_number_among_the_values_of_a_condition_adapts_only_to_what_it_fits() {
     let condition = |then: &str, otherwise: Value| {
-        chain(
+        expression_from(
             call(
                 "polars.when",
                 json!({ "predicates": many(vec![field("f")]) }),
@@ -519,17 +519,17 @@ fn a_number_among_the_values_of_a_condition_adapts_only_to_what_it_fits() {
 fn a_number_that_stands_alone_or_counts_rows_or_adapts_unambiguously_is_still_known() {
     // `lit(1).is_null()` is a Boolean, `shift(1)` leaves the column's dtype, and `0` beside
     // integers is an integer: the engine can say so, and the editor offers what follows.
-    let null = chain(
+    let null = expression_from(
         call("polars.lit", json!({ "value": { "integer": 1 } })),
         vec![call("Expr.is_null", json!({}))],
     );
     assert_eq!(walked(null), Some(Representative::Boolean));
-    let shifted = chain(
+    let shifted = expression_from(
         call("polars.col", json!({ "name": { "columns": ["u8"] } })),
         vec![call("Expr.shift", json!({ "n": integer_literal(1) }))],
     );
     assert_eq!(walked(shifted), Some(Representative::UInt8));
-    let adapted = chain(
+    let adapted = expression_from(
         call(
             "polars.when",
             json!({ "predicates": many(vec![field("f")]) }),
@@ -550,7 +550,7 @@ fn a_number_that_stands_alone_or_counts_rows_or_adapts_unambiguously_is_still_kn
 fn a_number_that_is_a_conditions_predicate_is_refused_as_polars_refuses_it() {
     let request = RequestContext::within(std::time::Duration::from_secs(3600));
     let context = engine_context(&request);
-    let item = chain(
+    let item = expression_from(
         call(
             "polars.when",
             json!({ "predicates": many(vec![integer_literal(1)]) }),
@@ -590,7 +590,7 @@ fn a_number_that_is_a_conditions_predicate_is_refused_as_polars_refuses_it() {
 fn numeric_literals_without_an_explicit_dtype_alone_in_a_condition_have_no_dtype_to_give() {
     // `when(f).then(1).otherwise(1)` is numbers Polars cannot always resolve: as a key of a sort
     // it refuses it, as the fuzz target found. The walk does not say what it gives.
-    let item = chain(
+    let item = expression_from(
         call(
             "polars.when",
             json!({ "predicates": many(vec![field("f")]) }),
@@ -609,7 +609,7 @@ fn a_condition_with_no_otherwise_that_holds_a_number_is_not_known_to_end() {
     let context = engine_context(&request);
     // Polars refuses `when(f).then(1)` where it runs, as the fuzz target found, so whether the
     // expression may end where it stands is not known, though the tables allow it.
-    let item = chain(
+    let item = expression_from(
         call(
             "polars.when",
             json!({ "predicates": many(vec![field("f")]) }),
@@ -639,7 +639,7 @@ fn a_condition_with_no_otherwise_that_holds_a_number_is_not_known_to_end() {
         Some(&Ending::NotKnown(Unknown::TheResultsDtype))
     );
     // With a value of an explicit dtype, the tables are not contradicted: it may end.
-    let typed = chain(
+    let typed = expression_from(
         call(
             "polars.when",
             json!({ "predicates": many(vec![field("f")]) }),

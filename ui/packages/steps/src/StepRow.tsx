@@ -219,7 +219,7 @@ interface NamedWords {
  * Draws one named expression of a step: its name, and what it holds. An `Add column` step holds its
  * new columns so, and a step that groups holds its named keys and its named aggregates so.
  */
-function NamedChain({
+function NamedExpression({
   call,
   callPath,
   parameter,
@@ -308,7 +308,7 @@ function AddColumnHead({ call, frame }: HeadProps): React.JSX.Element {
         // No new column is in the document: the list of them is drawn with what adds one.
         <StepParameter call={call} name={HEAD.with_columns.named} frame={frame} />
       ) : (
-        <NamedChain
+        <NamedExpression
           call={call}
           callPath={NO_PATH}
           parameter={HEAD.with_columns.named}
@@ -322,7 +322,7 @@ function AddColumnHead({ call, frame }: HeadProps): React.JSX.Element {
       )}
       {more.map((entry, at) => (
         <Line key={at + 1}>
-          <NamedChain
+          <NamedExpression
             call={call}
             callPath={NO_PATH}
             parameter={HEAD.with_columns.named}
@@ -429,7 +429,7 @@ const NAMED_AGGREGATE: NamedWords = {
  * Draws the named expressions of the parameter `parameter` of the call at `callPath`, or what adds
  * the first.
  */
-function NamedChains({
+function NamedExpressions({
   call,
   callPath,
   parameter,
@@ -450,7 +450,7 @@ function NamedChains({
     <>
       {entries.map((entry, at) => (
         <Line key={at}>
-          <NamedChain
+          <NamedExpression
             call={call}
             callPath={callPath}
             parameter={parameter}
@@ -603,7 +603,7 @@ function FinishingLine({
         <ParameterOf entry={entry} call={call} name={listed.name} path={callPath} around={around} />
       )}
       {named !== null && (
-        <NamedChains
+        <NamedExpressions
           call={call}
           callPath={callPath}
           parameter={named.name}
@@ -666,7 +666,7 @@ function GroupHead({
     <>
       <Word>by</Word>
       <StepParameter call={call} name={HEAD.group_by.by} frame={frame} />
-      <NamedChains
+      <NamedExpressions
         call={call}
         callPath={NO_PATH}
         parameter={HEAD.group_by.named}

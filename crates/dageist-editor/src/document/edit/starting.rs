@@ -396,20 +396,20 @@ pub(super) fn start_calls(entry: &'static Entry) -> Result<(Call, Vec<Call>), Fa
     Ok((start, links))
 }
 
-/// The call of the function `entry` as the first call of an expression that holds `chain` as its
+/// The call of the function `entry` as the first call of an expression that holds `expression` as its
 /// first value, and the methods that complete what it begins, as [`start_calls`] gives them.
-/// `chain` is the one item of the list the first parameter that takes an expression holds, or its
+/// `expression` is the one item of the list the first parameter that takes an expression holds, or its
 /// one value; the other parameters the function must be given are added as holes. `None` where
 /// the function has no such parameter.
 pub(super) fn wrapping_calls(
     entry: &'static Entry,
-    chain: Expression,
+    expression: Expression,
 ) -> Result<Option<(Call, Vec<Call>)>, Fault> {
     let Some(first) = allowed::wrapped_parameter(entry) else {
         return Ok(None);
     };
     let (start, links) = start_calls(entry)?;
-    let held = in_shape(Value::Expression(chain), first.shape());
+    let held = in_shape(Value::Expression(expression), first.shape());
     Ok(Some((with_given(&start, first.name(), Some(held))?, links)))
 }
 

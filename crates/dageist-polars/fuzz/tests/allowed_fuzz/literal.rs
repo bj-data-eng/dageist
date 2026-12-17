@@ -275,7 +275,7 @@ mod tests {
         checked_call(dageist_catalog::entry(id).expect("an entry"), given).expect("a call")
     }
 
-    fn chain(start: Call, links: Vec<Call>) -> Expression {
+    fn expression_from(start: Call, links: Vec<Call>) -> Expression {
         checked_expression(Start::Call(start), links).expect("a chain")
     }
 
@@ -298,21 +298,31 @@ mod tests {
     fn a_condition_of_literals_stands_for_a_column_whatever_the_number_of_its_branches() {
         // `when(f).then(null).when(f).then(null).when(f).then(null)`: the methods of the condition,
         // chained ones included, all go, and the column has no methods.
-        let predicates =
-            |name: &str| Value::Many(vec![Value::Expression(chain(column(name), Vec::new()))]);
+        let predicates = |name: &str| {
+            Value::Many(vec![Value::Expression(expression_from(
+                column(name),
+                Vec::new(),
+            ))])
+        };
         let then = || {
             call(
                 "When.then",
-                vec![("statement", Value::Expression(chain(null(), Vec::new())))],
+                vec![(
+                    "statement",
+                    Value::Expression(expression_from(null(), Vec::new())),
+                )],
             )
         };
         let chained_then = || {
             call(
                 "ChainedWhen.then",
-                vec![("statement", Value::Expression(chain(null(), Vec::new())))],
+                vec![(
+                    "statement",
+                    Value::Expression(expression_from(null(), Vec::new())),
+                )],
             )
         };
-        let condition = chain(
+        let condition = expression_from(
             call("polars.when", vec![("predicates", predicates("f"))]),
             vec![
                 then(),
@@ -332,9 +342,9 @@ mod tests {
     #[test]
     fn the_literals_inside_an_operand_are_causes_at_any_depth_and_the_measured_ones_are_not() {
         // `a <= b / null`: the null is given to a call of the operand, not the first call of it.
-        let operand = chain(
+        let operand = expression_from(
             column("b"),
-            vec![given("Expr.truediv", chain(null(), Vec::new()))],
+            vec![given("Expr.truediv", expression_from(null(), Vec::new()))],
         );
         let refused = given("Expr.le", operand);
         let at = Location::default();
@@ -348,9 +358,9 @@ mod tests {
             "Expr.shift",
             vec![(
                 "fill_value",
-                Value::Expression(chain(
+                Value::Expression(expression_from(
                     column("b"),
-                    vec![given("Expr.add", chain(null(), Vec::new()))],
+                    vec![given("Expr.add", expression_from(null(), Vec::new()))],
                 )),
             )],
         );
@@ -358,9 +368,9 @@ mod tests {
         // No literal, no cause.
         let plain = given(
             "Expr.le",
-            chain(
+            expression_from(
                 column("b"),
-                vec![given("Expr.add", chain(column("a"), Vec::new()))],
+                vec![given("Expr.add", expression_from(column("a"), Vec::new()))],
             ),
         );
         assert!(operand_causes(&plain, &at, false).is_empty());

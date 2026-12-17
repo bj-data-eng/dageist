@@ -8,7 +8,7 @@
 //! those of a `pl.when` expression among them. A step that groups, a call of
 //! `group_by`, holds the calls on the group by that follow it the same way: at
 //! most one `having`, then exactly one call that finishes the grouping, which
-//! [`Step::chain`] checks and refuses with the reason where it is not so.
+//! [`Step::with_methods`] checks and refuses with the reason where it is not so.
 //!
 //! [`Document::read`] is strict and names the `Location` of every refusal, down
 //! to the method of an expression; [`Document::write`] gives JSON that reads

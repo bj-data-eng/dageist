@@ -148,7 +148,7 @@ export function methodFamilies(catalogue: Catalogue, view: OffersView): Prepared
  * a column and a literal, which have lists of their own: `when`, which begins a condition, and
  * every function the catalogue gives to begin an expression. The view keeps no list of which.
  */
-function startsChain(catalogue: Catalogue, id: string): boolean {
+function isRootFunction(catalogue: Catalogue, id: string): boolean {
   if (id === FIELD_ID || id === LITERAL_ID) return false;
   const entry = catalogue.entries.get(id);
   return entry !== undefined && (entry.applies === 'function' || id === conditionId('when'));
@@ -178,7 +178,7 @@ export function startOffers(catalogue: Catalogue, view: OffersView): PreparedOff
   return orderedStarts(
     prepareOffers(catalogue, view, ['function', 'condition'])
       .flatMap((family) => family.offers)
-      .filter((offered) => startsChain(catalogue, offered.id)),
+      .filter((offered) => isRootFunction(catalogue, offered.id)),
   );
 }
 

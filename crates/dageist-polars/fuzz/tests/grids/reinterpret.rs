@@ -72,7 +72,7 @@ use dageist_engine_contract::{RefusalSource, Rule};
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Scale, Verdicts};
 use dageist_polars_fuzz::axes;
 use dageist_polars_fuzz::contexts;
-use dageist_polars_fuzz::doc::{self, call, chain, column, many, then};
+use dageist_polars_fuzz::doc::{self, call, column, expression_from, many, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::lists;
 use dageist_polars_fuzz::literals::{self, Written};
@@ -336,7 +336,7 @@ fn expression(spec: &Spec) -> Result<Value, String> {
     };
     links.extend(spec.between.iter().cloned());
     links.push(call(ID, Value::Object(spec.call.arguments())));
-    Ok(chain(start, links))
+    Ok(expression_from(start, links))
 }
 
 /// The case of the cell: the expression in its context, on the table of the column it reads.

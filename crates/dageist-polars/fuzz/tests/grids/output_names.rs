@@ -81,8 +81,8 @@ use dageist_engine_contract::{RefusalSource, Rule};
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
 use dageist_polars_fuzz::contexts;
 use dageist_polars_fuzz::doc::{
-    boolean, call, chain, column, column_call, column_then, columns, dtype, integer_literal, many,
-    named, pattern, string,
+    boolean, call, column, column_call, column_then, columns, dtype, expression_from,
+    integer_literal, many, named, pattern, string,
 };
 use dageist_polars_fuzz::judge::{Case, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::world::{Column, World, values_of};
@@ -508,7 +508,7 @@ impl ConcatShape {
     fn start(self, held: &Column) -> (Value, Vec<Value>) {
         let (short, middle, long) = Self::names_of(held);
         let two = || {
-            chain(
+            expression_from(
                 call("polars.col", json!({ "name": columns(&[&short, &middle]) })),
                 Vec::new(),
             )
@@ -852,7 +852,7 @@ impl Nest {
     /// The call, given the column of the cell and its partner as the several columns of one `col`.
     fn start(self, name: &str) -> (Value, Vec<Value>) {
         let two = || {
-            chain(
+            expression_from(
                 call(
                     "polars.col",
                     json!({ "name": columns(&[name, self.partner()]) }),
@@ -919,7 +919,7 @@ fn when_by(predicates: Vec<Value>, constraints: Vec<(&str, Value)>) -> Value {
 
 /// An `Int64` literal, whose dtype the walk knows.
 fn typed(number: i64) -> Value {
-    chain(typed_start(number), Vec::new())
+    expression_from(typed_start(number), Vec::new())
 }
 
 fn typed_start(number: i64) -> Value {
@@ -951,7 +951,7 @@ fn is_null(name: &str) -> Value {
 
 /// The Boolean literal `true`.
 fn true_literal() -> Value {
-    chain(
+    expression_from(
         call("polars.lit", json!({ "value": { "boolean": true } })),
         Vec::new(),
     )
@@ -1004,7 +1004,7 @@ fn expression(point: &Point) -> Result<Value, String> {
     );
     links.extend(point.calls.iter().map(|naming| naming.call(&held.name)));
     links.extend(point.after.iter().cloned());
-    Ok(chain(start, links))
+    Ok(expression_from(start, links))
 }
 
 fn case(point: &Point) -> Result<Case, String> {
@@ -1419,12 +1419,12 @@ fn goes_on() -> Choices<Vec<Value>> {
     )
 }
 
-fn chain_verdicts() -> Verdicts<Outcome> {
+fn expression_verdicts() -> Verdicts<Outcome> {
     let calls = namings(
         &[StringArgument::StartOfName, StringArgument::NotInName],
         false,
     );
-    Grid::<Point>::new("output-names-chains")
+    Grid::<Point>::new("output-names-expressions")
         .axis(
             numbers_and_a_struct(
                 "column",
@@ -1442,7 +1442,7 @@ fn chain_verdicts() -> Verdicts<Outcome> {
 
 #[test]
 fn a_call_after_a_name_method_is_named_as_polars_names_it() {
-    chain_verdicts().assert_agree(&known(), 400);
+    expression_verdicts().assert_agree(&known(), 400);
 }
 
 // ---------------------------------------------------------------------------
@@ -1681,7 +1681,7 @@ fn duplicate_verdicts() -> Verdicts<Outcome> {
             let item = |name: &str, more: Option<Naming>| {
                 let mut links: Vec<Value> = point.calls.iter().map(|n| n.call(name)).collect();
                 links.extend(more.map(|naming| naming.call(name)));
-                chain(column_call(name), links)
+                expression_from(column_call(name), links)
             };
             let first = item(&held.name, None);
             let second = match pair.second.expect("a second item") {
@@ -1852,7 +1852,7 @@ struct JoinPoint {
 
 /// The column of the cell and its shape as a key.
 fn key_of(held: &Column, shape: &KeyShape) -> Value {
-    chain(
+    expression_from(
         column_call(&held.name),
         shape.0.iter().map(|link| link.call(&held.name)).collect(),
     )
@@ -2011,7 +2011,7 @@ fn join_pair_case(point: &JoinPoint) -> Result<Case, String> {
     let mut arguments = serde_json::Map::new();
     arguments.insert(
         "left_on".to_owned(),
-        many(vec![column(&held.name), chain(first, links)]),
+        many(vec![column(&held.name), expression_from(first, links)]),
     );
     arguments.insert(
         "right_on".to_owned(),

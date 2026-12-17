@@ -3,8 +3,8 @@
 //! gives. The expected dtypes are what Python Polars documents, and the reasons are Polars'.
 
 use crate::support::{
-    RequestContext, call, chain, document, engine_context, field, field_then, fixture_engine,
-    integer_literal, many, schema, step,
+    RequestContext, call, document, engine_context, expression_from, field, field_then,
+    fixture_engine, integer_literal, many, schema, step,
 };
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
 use dageist_editor::allowed::{After, Ending, InsertionPoint};
@@ -32,7 +32,7 @@ fn walk_of(function: &str, arguments: Value) -> Walk {
     let written = document(vec![step(
         "s",
         "LazyFrame.select",
-        json!({ "exprs": many(vec![chain(call(function, arguments), vec![])]) }),
+        json!({ "exprs": many(vec![expression_from(call(function, arguments), vec![])]) }),
     )]);
     Document::read(&written, TimeZonePolicy::Validate)
         .expect("a document")
@@ -179,7 +179,7 @@ fn a_datetime_made_with_a_zone_is_in_it_and_a_count_of_days_is_a_date() {
 
 /// The function `function` given `arguments`, as an expression.
 fn made_by(function: &str, arguments: Value) -> Value {
-    chain(call(function, arguments), vec![])
+    expression_from(call(function, arguments), vec![])
 }
 
 /// The walk of `LazyFrame.join(other, left_on=[key], right_on=[rk])`, which a table `other` of
@@ -386,7 +386,7 @@ fn truncated_in(zone: &str, every: &str) -> Walk {
     let written = document(vec![step(
         "s",
         "LazyFrame.select",
-        json!({ "exprs": many(vec![chain(datetime, vec![truncate])]) }),
+        json!({ "exprs": many(vec![expression_from(datetime, vec![truncate])]) }),
     )]);
     Document::read(&written, TimeZonePolicy::Validate)
         .expect("a document")
@@ -428,7 +428,7 @@ fn a_folded_duration_is_no_part_of_a_join_key_either() {
     // Polars refuses an alias anywhere in a key, so a condition that gives the folded call as a
     // value is refused as the call alone is.
     let folded = || made_by("polars.duration", json!({}));
-    let key = chain(
+    let key = expression_from(
         call(
             "polars.when",
             json!({ "predicates": many(vec![field("f")]) }),
@@ -453,7 +453,7 @@ fn a_duration_of_a_null_is_named_by_its_first_part_as_polars_does_not_fold_it() 
     let length = || {
         made_by(
             "polars.duration",
-            json!({ "milliseconds": chain(
+            json!({ "milliseconds": expression_from(
                 call(
                     "polars.lit",
                     json!({ "value": { "boolean": null }, "dtype": { "dtype": "UInt8" } })

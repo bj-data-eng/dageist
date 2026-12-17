@@ -150,7 +150,7 @@ fn read_step(index: usize, json: &Json, policy: TimeZonePolicy) -> Result<Step, 
             .collect::<Result<Vec<_>, _>>()
             .map_err(at)?,
     };
-    Step::chain(id.clone(), call, links).map_err(at)
+    Step::with_methods(id.clone(), call, links).map_err(at)
 }
 
 fn read_call(

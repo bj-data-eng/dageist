@@ -2,8 +2,8 @@
 //! own reason, and the steps after it are not run.
 
 use crate::support::{
-    RequestContext, call, chain, document, engine_context, field, field_then, fixture_engine,
-    integer_literal, many, named, native_rows, step, working_rows,
+    RequestContext, call, document, engine_context, expression_from, field, field_then,
+    fixture_engine, integer_literal, many, named, native_rows, step, working_rows,
 };
 use dageist_editor::document::{Document, Outcome, Report, RowsError};
 use dageist_engine_contract::{
@@ -346,7 +346,7 @@ fn an_input_that_is_not_connected_is_refused_at_the_first_call_of_its_expression
             "LazyFrame.with_columns",
             json!({ "named_exprs": named(vec![(
                 "x",
-                chain(json!({ "input": name }), vec![]),
+                expression_from(json!({ "input": name }), vec![]),
             )]) }),
         )]);
         let refusal = refusal_of(&report, "bad");
@@ -570,7 +570,7 @@ fn element_outside_a_pivots_aggregate_is_refused_at_its_first_call_by_the_rule()
             "LazyFrame.with_columns",
             json!({ "named_exprs": named(vec![(
                 "x",
-                chain(
+                expression_from(
                     call("polars.element", json!({})),
                     vec![call("Expr.first", json!({}))],
                 ),
@@ -657,7 +657,7 @@ fn when_then_otherwise(predicate: Value, then: Value, otherwise: Value, more: Ve
         call("Then.otherwise", json!({ "statement": otherwise })),
     ];
     links.extend(more);
-    chain(
+    expression_from(
         call(
             "polars.when",
             json!({ "predicates": many(vec![predicate]) }),
@@ -672,12 +672,12 @@ fn a_pivot_aggregate_that_is_a_condition_over_element_is_valid_as_polars_accepts
     // the predicate is `element()` tested for a value, a Boolean whatever the
     // group holds, and the sum is one value for each group.
     let aggregate = when_then_otherwise(
-        chain(
+        expression_from(
             call("polars.element", json!({})),
             vec![call("Expr.is_not_null", json!({}))],
         ),
-        chain(call("polars.element", json!({})), vec![]),
-        chain(
+        expression_from(call("polars.element", json!({})), vec![]),
+        expression_from(
             call("polars.lit", json!({ "value": { "integer": 0 } })),
             vec![],
         ),
@@ -725,7 +725,7 @@ fn a_join_key_that_is_a_condition_of_typed_literals_is_valid_as_polars_accepts_i
     // `when(row_days > 1).then(lit(1, Int64)).otherwise(lit(2, Int64))` is an
     // `Int64` key, as `sla_days` is.
     let typed = |number: i64| {
-        chain(
+        expression_from(
             call(
                 "polars.lit",
                 json!({ "value": { "integer": number }, "dtype": { "dtype": "Int64" } }),

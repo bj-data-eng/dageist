@@ -52,7 +52,7 @@
 use dageist_catalog::allowed::{Context, Outer, Representative};
 use dageist_fuzz::grid::{Choices, Grid, Known, Pattern, Scale, Verdicts};
 use dageist_polars_fuzz::contexts;
-use dageist_polars_fuzz::doc::{call, chain, column, column_call, many, then};
+use dageist_polars_fuzz::doc::{call, column, column_call, expression_from, many, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals::{self, Literal};
 use dageist_polars_fuzz::world::{Column, KIND_OF_COLUMN, World};
@@ -227,7 +227,7 @@ const SELECT_ONLY_LITERALS: &str = "every literal is crossed in a select only: a
      receiver's class";
 const SELECT_ONLY_COLUMNS: &str = "a column of every class is crossed in a select only; the \
      grids of every context hold columns of other classes in the named scenarios";
-const SELECT_ONLY_CHAINED: &str = "a replacement that follows a replacement is crossed in a \
+const SELECT_ONLY_AFTER_A_REPLACEMENT: &str = "a replacement that follows a replacement is crossed in a \
      select only; the grids of every context hold a replacement of a column in each context";
 const SELECT_ONLY_RETURN: &str = "`return_dtype` is crossed in a select only; the grids of every \
      context hold the scenarios without it";
@@ -294,15 +294,15 @@ fn argument(spec: &Spec, arg: &Arg) -> Result<Option<Value>, String> {
         Arg::Given(Given::Omitted) => return Ok(None),
         Arg::Given(Given::Literal) => typed(literals::one_of(class()?), "literal")?,
         Arg::Given(Given::TypedNull) => typed(literals::null_of(class()?), "null")?,
-        Arg::Given(Given::UntypedNull) => chain(
+        Arg::Given(Given::UntypedNull) => expression_from(
             call("polars.lit", json!({ "value": { "boolean": null } })),
             Vec::new(),
         ),
-        Arg::Given(Given::Column) => chain(source(spec, name), Vec::new()),
+        Arg::Given(Given::Column) => expression_from(source(spec, name), Vec::new()),
         Arg::Given(Given::OneValue) => {
-            chain(source(spec, name), vec![call("Expr.first", json!({}))])
+            expression_from(source(spec, name), vec![call("Expr.first", json!({}))])
         }
-        Arg::Given(Given::Count) => chain(
+        Arg::Given(Given::Count) => expression_from(
             source(spec, name),
             vec![call("Expr.head", json!({ "n": integer_literal(2) }))],
         ),
@@ -380,7 +380,7 @@ fn expression(spec: &Spec) -> Result<Value, String> {
     if spec.aggregate {
         links.push(call("Expr.max", json!({})));
     }
-    Ok(chain(start, links))
+    Ok(expression_from(start, links))
 }
 
 /// The case of the cell: the expression in its context, on a table of the receiver and any other
@@ -495,7 +495,7 @@ impl Point {
 
     /// The cell of a named scenario that follows a replacement of the receiver's own values, by
     /// the receiver's own column or by a column of another class as `old`.
-    fn chained(&self, strict: bool) -> Result<Spec, String> {
+    fn after_a_replacement(&self, strict: bool) -> Result<Spec, String> {
         let mut spec = self.scenic(strict)?;
         spec.first = Some(First {
             strict: self.first_strict,
@@ -737,11 +737,11 @@ fn scenic_grid(name: &'static str, strict: bool) -> Verdicts<Outcome> {
 /// by the receiver's own column or by a column of another class as `old`, which Polars casts to the
 /// receiver's dtype, and the second as each scenario of the arguments says. What the first gives
 /// is as many values as Polars says, which the replacement that follows meets.
-fn chained_grid(name: &'static str, strict: bool) -> Verdicts<Outcome> {
+fn after_a_replacement_grid(name: &'static str, strict: bool) -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new(name)
         .axis(
-            ExpressionContext::select_only(SELECT_ONLY_CHAINED),
+            ExpressionContext::select_only(SELECT_ONLY_AFTER_A_REPLACEMENT),
             |point, expression_context| {
                 point.expression_context = Some(*expression_context);
             },
@@ -777,7 +777,13 @@ fn chained_grid(name: &'static str, strict: bool) -> Verdicts<Outcome> {
         .axis(scenarios(), |point, scenario| {
             point.scenario = Some(scenario.clone());
         })
-        .judge(|point| question.judge(point.chained(strict).and_then(|spec| case_of(&spec))))
+        .judge(|point| {
+            question.judge(
+                point
+                    .after_a_replacement(strict)
+                    .and_then(|spec| case_of(&spec)),
+            )
+        })
 }
 
 /// The grid of the literals one argument is given, each value at the edges of every class and each
@@ -1500,14 +1506,14 @@ fn a_strict_replacement_is_what_polars_says_in_every_context() {
 
 #[test]
 fn a_replacement_that_follows_a_replacement_is_what_polars_says() {
-    chained_grid("replace-chained", false).assert_agree(&known(), 625_680);
+    after_a_replacement_grid("replace-chained", false).assert_agree(&known(), 625_680);
 }
 
 #[test]
 fn a_strict_replacement_that_follows_a_replacement_is_what_polars_says() {
     let mut known = known();
     known.extend(known_unknown_dtypes());
-    chained_grid("replace-strict-chained", true).assert_agree(&known, 625_680);
+    after_a_replacement_grid("replace-strict-chained", true).assert_agree(&known, 625_680);
 }
 
 #[test]

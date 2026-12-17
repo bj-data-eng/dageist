@@ -15,7 +15,7 @@ fn call(entry: &str, arguments: &str) -> String {
 }
 
 /// An expression that begins with `start` and continues with the methods `then`.
-fn chain(start: &str, then: &[String]) -> String {
+fn expression_from(start: &str, then: &[String]) -> String {
     format!(
         r#"{{"expression":{{"start":{start},"then":[{}]}}}}"#,
         then.join(",")
@@ -23,14 +23,14 @@ fn chain(start: &str, then: &[String]) -> String {
 }
 
 fn column(name: &str, then: &[String]) -> String {
-    chain(
+    expression_from(
         &call("polars.col", &format!(r#""name":{{"columns":["{name}"]}}"#)),
         then,
     )
 }
 
 fn number(value: i64) -> String {
-    chain(
+    expression_from(
         &call("polars.lit", &format!(r#""value":{{"integer":{value}}}"#)),
         &[],
     )

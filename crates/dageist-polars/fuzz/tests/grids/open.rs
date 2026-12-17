@@ -36,7 +36,9 @@ use dageist_catalog::{Entry, Family};
 use dageist_editor::allowed::Unknown;
 use dageist_fuzz::grid::{Choices, Grid, Known, Pattern, Scale, Verdicts};
 use dageist_polars_fuzz::axes::{self, Does, Param};
-use dageist_polars_fuzz::doc::{call, chain, column, column_then, integer_literal, many, then};
+use dageist_polars_fuzz::doc::{
+    call, column, column_then, expression_from, integer_literal, many, then,
+};
 use dageist_polars_fuzz::judge::{Case, Connections, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals::{self, Literal, Written};
 use dageist_polars_fuzz::with_questions;
@@ -129,7 +131,7 @@ impl Form {
 
 /// The expression a cell puts the literal in: how it stands and the methods that follow it.
 #[derive(Debug, Clone)]
-struct Chain {
+struct CellExpression {
     form: Form,
     calls: Vec<Value>,
 }
@@ -201,8 +203,8 @@ pub(super) fn calls() -> Vec<(String, Vec<Value>)> {
     };
     let changes = of(Does::Changes);
     let some = of(Does::KeepsSome);
-    let mut chains: Vec<Vec<&Entry>> = vec![Vec::new()];
-    chains.extend(
+    let mut expressions: Vec<Vec<&Entry>> = vec![Vec::new()];
+    expressions.extend(
         kept.iter()
             .chain(&changes)
             .chain(&some)
@@ -210,26 +212,26 @@ pub(super) fn calls() -> Vec<(String, Vec<Value>)> {
     );
     for name in &some {
         for kind in few.iter().copied().chain(original) {
-            chains.push(vec![name, kind]);
-            chains.push(vec![kind, name]);
+            expressions.push(vec![name, kind]);
+            expressions.push(vec![kind, name]);
         }
     }
     for first in &kept {
         for second in &kept {
-            chains.push(vec![first, second]);
+            expressions.push(vec![first, second]);
         }
     }
     for kind in few.iter().copied().chain(original) {
         for changing in &changes {
-            chains.push(vec![kind, changing]);
-            chains.push(vec![changing, kind]);
+            expressions.push(vec![kind, changing]);
+            expressions.push(vec![changing, kind]);
         }
     }
     for choices in [few.as_slice(), original.as_slice()] {
         for &first in choices {
             for &second in choices {
                 for &third in choices {
-                    chains.push(vec![first, second, third]);
+                    expressions.push(vec![first, second, third]);
                 }
             }
         }
@@ -237,12 +239,12 @@ pub(super) fn calls() -> Vec<(String, Vec<Value>)> {
     for keeper in [abs, neg] {
         for aggregate in [max, sum] {
             for &changing in &changes {
-                chains.push(vec![keeper, aggregate, changing]);
+                expressions.push(vec![keeper, aggregate, changing]);
             }
         }
     }
     let mut seen = std::collections::BTreeSet::new();
-    let mut calls: Vec<(String, Vec<Value>)> = chains
+    let mut calls: Vec<(String, Vec<Value>)> = expressions
         .into_iter()
         .filter_map(|entries| {
             let label = label_of(&entries);
@@ -382,12 +384,12 @@ fn integer_calls() -> Vec<(String, Vec<Value>)> {
 /// The expressions a grid puts in its contexts, each by its form and its methods. A repeated
 /// literal stands in a key only: Polars takes its length for the rows of the other table, which the
 /// walk cannot.
-fn chains(repeated: bool, integers_only: bool) -> Choices<Chain> {
+fn expressions(repeated: bool, integers_only: bool) -> Choices<CellExpression> {
     let mut axis = Choices::new("chain");
     let mut add = |form: Form, label: &str, calls: Vec<Value>, family: Option<Family>| {
         axis = std::mem::replace(&mut axis, Choices::new("chain")).with(
             format!("{}, {label}", form.label()),
-            (Chain { form, calls }, family),
+            (CellExpression { form, calls }, family),
         );
     };
     if integers_only {
@@ -398,7 +400,7 @@ fn chains(repeated: bool, integers_only: bool) -> Choices<Chain> {
                 add(form, &label, calls, None);
             }
         }
-        return axis.map(|(chain, _)| chain);
+        return axis.map(|(expression, _)| expression);
     }
     for form in [
         Form::Alone,
@@ -428,12 +430,12 @@ fn chains(repeated: bool, integers_only: bool) -> Choices<Chain> {
     axis.one_of_each(
         Scale::of_run(),
         "call family within each struct form, with other chains kept",
-        |label, (chain, family)| match family {
-            Some(family) => Ok((chain.form.label(), *family)),
+        |label, (expression, family)| match family {
+            Some(family) => Ok((expression.form.label(), *family)),
             None => Err(label.to_owned()),
         },
     )
-    .map(|(chain, _)| chain)
+    .map(|(expression, _)| expression)
 }
 
 /// Where the expression stands, and which of it is unresolved.
@@ -484,7 +486,7 @@ fn elsewhere() -> Choices<LiteralContext> {
 #[derive(Default)]
 struct Point {
     number: Option<Written>,
-    chain: Option<Chain>,
+    expression: Option<CellExpression>,
     context: Option<LiteralContext>,
 }
 
@@ -500,8 +502,8 @@ fn literal(number: &Written, typed: bool) -> Value {
 }
 
 /// The expression the literal makes, unresolved or with an explicit dtype.
-fn expression(number: &Written, chosen: &Chain, typed: bool) -> Value {
-    let own = || chain(literal(number, typed), vec![]);
+fn expression(number: &Written, chosen: &CellExpression, typed: bool) -> Value {
+    let own = || expression_from(literal(number, typed), vec![]);
     let start = match chosen.form {
         Form::Alone => literal(number, typed),
         Form::Repeated => call(
@@ -511,22 +513,22 @@ fn expression(number: &Written, chosen: &Chain, typed: bool) -> Value {
         Form::InAStruct => call("polars.struct", json!({ "exprs": many(vec![own()]) })),
         Form::InAStructOfRepeat => call(
             "polars.struct",
-            json!({ "exprs": many(vec![chain(
+            json!({ "exprs": many(vec![expression_from(
                 call("polars.repeat", json!({ "value": own(), "n": integer_literal(3) })),
                 vec![],
             )]) }),
         ),
         Form::InAStructOfAbs => call(
             "polars.struct",
-            json!({ "exprs": many(vec![chain(literal(number, typed), vec![call("Expr.abs", json!({}))])]) }),
+            json!({ "exprs": many(vec![expression_from(literal(number, typed), vec![call("Expr.abs", json!({}))])]) }),
         ),
         Form::BothValues | Form::OneValue | Form::StructValues | Form::CountedValues => {
             // A value of the condition, with the literal unresolved or with an explicit dtype as
             // asked.
             let value = |typed: bool| {
-                let number = chain(literal(number, typed), vec![]);
+                let number = expression_from(literal(number, typed), vec![]);
                 match chosen.form {
-                    Form::StructValues => chain(
+                    Form::StructValues => expression_from(
                         call("polars.struct", json!({ "exprs": many(vec![number]) })),
                         vec![],
                     ),
@@ -539,7 +541,7 @@ fn expression(number: &Written, chosen: &Chain, typed: bool) -> Value {
             } else {
                 value(typed)
             };
-            let condition = chain(
+            let condition = expression_from(
                 call(
                     "polars.when",
                     json!({ "predicates": many(vec![Written::Boolean(true).expression(None)]) }),
@@ -552,13 +554,13 @@ fn expression(number: &Written, chosen: &Chain, typed: bool) -> Value {
             return then(condition, chosen.calls.iter().cloned());
         }
     };
-    chain(start, chosen.calls.clone())
+    expression_from(start, chosen.calls.clone())
 }
 
 fn case_of(point: &Point) -> Result<Case, String> {
     let context = point.context.expect("a context");
     let number = point.number.as_ref().expect("a number");
-    let chosen = point.chain.as_ref().expect("a chain");
+    let chosen = point.expression.as_ref().expect("an expression");
     let world = World::get();
     let int64 = world.column("Int64");
     let key = |typed: bool| expression(number, chosen, typed);
@@ -615,8 +617,8 @@ fn grid(
         .axis(numbers(integers_only), |point, written| {
             point.number = Some(written.clone());
         })
-        .axis(chains(repeated, integers_only), |point, chain| {
-            point.chain = Some(chain.clone());
+        .axis(expressions(repeated, integers_only), |point, expression| {
+            point.expression = Some(expression.clone());
         })
         .axis(contexts, |point, context| point.context = Some(*context))
 }

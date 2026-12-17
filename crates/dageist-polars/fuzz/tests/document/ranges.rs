@@ -2,8 +2,8 @@
 //! engine fuzz test package. Keep this frame's distinct four-, two-, and one-row groups.
 
 use crate::support::{
-    RequestContext, call, chain, document, engine_context, field, field_then, fixture_engine,
-    integer_literal, many, step, working_rows,
+    RequestContext, call, document, engine_context, expression_from, field, field_then,
+    fixture_engine, integer_literal, many, step, working_rows,
 };
 use dageist_catalog::Applies;
 use dageist_catalog::allowed::Count;
@@ -181,7 +181,7 @@ fn walk_says(ran: &Report) -> Said {
 }
 
 fn lit(arguments: Value) -> Value {
-    chain(call("polars.lit", arguments), vec![])
+    expression_from(call("polars.lit", arguments), vec![])
 }
 
 fn parts_of(text: &str) -> Vec<(&'static str, i64)> {
@@ -258,7 +258,7 @@ fn start_of(id: &str, arguments: Vec<(&str, Value)>) -> Value {
         .into_iter()
         .map(|(name, value)| (name.to_owned(), value))
         .collect();
-    chain(call(id, Value::Object(arguments)), vec![])
+    expression_from(call(id, Value::Object(arguments)), vec![])
 }
 
 fn int_range(arguments: Vec<(&str, Value)>) -> Value {
@@ -298,7 +298,7 @@ fn start_call(expression: &Value) -> Value {
 }
 
 fn on_start(expression: &Value, links: Vec<Value>) -> Value {
-    chain(start_call(expression), links)
+    expression_from(start_call(expression), links)
 }
 
 fn refused_by(report: &Report, rule: &str) -> bool {
@@ -858,7 +858,7 @@ fn a_condition_of_identical_branches_drops_its_predicate_only_where_they_are_one
     // as many refuses it with "shapes of `self`, `mask` and `other` are not suitable for
     // `zip_with`" or "zip node received non-equal length inputs".
     let when = |predicate: Value, branch: Value| {
-        chain(
+        expression_from(
             call(
                 "polars.when",
                 json!({ "predicates": many(vec![predicate]) }),

@@ -15,8 +15,8 @@
 //! cells hold no value.
 
 use crate::support::{
-    RequestContext, call, chain, document, engine_context, fixture_engine, native_rows, step,
-    working_rows,
+    RequestContext, call, document, engine_context, expression_from, fixture_engine, native_rows,
+    step, working_rows,
 };
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
@@ -96,7 +96,7 @@ fn pivot(values: &str, links: Vec<Value>, maintain_order: bool) -> String {
             "on_columns": { "table": "on_h" },
             "index": { "columns": ["k"] },
             "values": { "columns": [values] },
-            "aggregate_function": chain(call("polars.element", json!({})), links),
+            "aggregate_function": expression_from(call("polars.element", json!({})), links),
             "maintain_order": { "boolean": maintain_order },
         }),
     )])

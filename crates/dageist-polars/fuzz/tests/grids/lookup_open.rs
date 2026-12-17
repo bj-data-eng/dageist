@@ -14,8 +14,8 @@ use dageist_fuzz::grid::{Choices, Judged, Known, Pattern, Scale};
 use dageist_polars_fuzz::axes::{self, Does, Effect};
 use dageist_polars_fuzz::contexts::contexts;
 use dageist_polars_fuzz::doc::{
-    call, chain, column, column_then, dtype, float_literal, integer_literal, many, string_literal,
-    then,
+    call, column, column_then, dtype, expression_from, float_literal, integer_literal, many,
+    string_literal, then,
 };
 use dageist_polars_fuzz::literals;
 use serde_json::{Value, json};
@@ -35,7 +35,7 @@ struct Point {
 }
 
 fn typed(number: i64, word: &str) -> Value {
-    chain(
+    expression_from(
         call(
             "polars.lit",
             json!({ "value": { "integer": number }, "dtype": dtype(word) }),
@@ -238,7 +238,7 @@ fn repeat(value: Value, dtype_given: Option<&str>) -> Value {
     if let Some(word) = dtype_given {
         arguments["dtype"] = dtype(word);
     }
-    chain(call("polars.repeat", arguments), vec![])
+    expression_from(call("polars.repeat", arguments), vec![])
 }
 
 fn gathered(expression: Value) -> Value {

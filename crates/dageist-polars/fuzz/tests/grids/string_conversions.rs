@@ -57,7 +57,7 @@ use dageist_catalog::allowed::Outer;
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Scale, Verdicts};
 use dageist_polars_fuzz::axes;
 use dageist_polars_fuzz::contexts;
-use dageist_polars_fuzz::doc::{self, call, chain, column, many, then};
+use dageist_polars_fuzz::doc::{self, call, column, expression_from, many, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals::{self, Written};
 use dageist_polars_fuzz::timezones;
@@ -480,10 +480,10 @@ fn expression(spec: &Spec) -> Result<Value, String> {
     let mut arguments = spec.arguments.clone();
     if let Some((base, form)) = &spec.base {
         let (base_start, base_links) = given(base, *form, spec.expression_context, "as the base")?;
-        arguments.insert("base".to_owned(), chain(base_start, base_links));
+        arguments.insert("base".to_owned(), expression_from(base_start, base_links));
     }
     links.push(call(spec.method.id, Value::Object(arguments)));
-    Ok(chain(start, links))
+    Ok(expression_from(start, links))
 }
 
 /// The case of the cell: the expression in its context, on a table of the columns the cell holds.

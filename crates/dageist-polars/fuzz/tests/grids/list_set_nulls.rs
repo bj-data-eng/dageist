@@ -54,7 +54,9 @@
 use dageist_catalog::allowed::{Context, Nested, Outer};
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
 use dageist_polars_fuzz::contexts;
-use dageist_polars_fuzz::doc::{self, call, chain, column, integer_literal, many, named, then};
+use dageist_polars_fuzz::doc::{
+    self, call, column, expression_from, integer_literal, many, named, then,
+};
 use dageist_polars_fuzz::judge::{Case, Connections, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals::Written;
 use dageist_polars_fuzz::world::World;
@@ -111,7 +113,7 @@ impl Predicate {
         let above_one = || call("Expr.gt", json!({ "other": integer_literal(1) }));
         let (start, mut links) = if pivot {
             (
-                chain(call("polars.element", json!({})), Vec::new()),
+                expression_from(call("polars.element", json!({})), Vec::new()),
                 vec![call("Expr.list.len", json!({}))],
             )
         } else {
@@ -305,7 +307,7 @@ fn cast_null() -> Value {
 /// The column of lists the world holds, which a pivot's aggregate reads as the values of its group.
 fn lists(pivot: bool) -> Value {
     if pivot {
-        chain(call("polars.element", json!({})), Vec::new())
+        expression_from(call("polars.element", json!({})), Vec::new())
     } else {
         column(&World::get().column(LIST_OF_INT64).name)
     }
@@ -320,7 +322,7 @@ fn first_of_the_lists(pivot: bool) -> Value {
 fn first_of_the_numbers(pivot: bool) -> Value {
     let (start, mut links) = if pivot {
         (
-            chain(call("polars.element", json!({})), Vec::new()),
+            expression_from(call("polars.element", json!({})), Vec::new()),
             vec![call("Expr.list.len", json!({}))],
         )
     } else {
@@ -336,7 +338,7 @@ fn condition_of(predicate: Predicate, otherwise: bool, pivot: bool) -> Value {
     if otherwise {
         links.push(call("Then.otherwise", json!({ "statement": typed_null() })));
     }
-    chain(
+    expression_from(
         call(
             "polars.when",
             json!({ "predicates": many(vec![predicate.expression(pivot)]) }),

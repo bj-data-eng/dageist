@@ -9,7 +9,7 @@ use dageist_engine_contract::{Dtype, Field, Inputs, RefusalSource, TimeZonePolic
 use serde_json::{Value, json};
 
 use crate::support::{
-    FixtureEngine, RequestContext, call, chain, document, field, grouping, schema,
+    FixtureEngine, RequestContext, call, document, expression_from, field, grouping, schema,
 };
 
 fn walked_having(predicate: Value) -> Walk {
@@ -40,7 +40,7 @@ fn walked_having(predicate: Value) -> Walk {
 }
 
 fn the_count() -> Value {
-    chain(
+    expression_from(
         call(
             "polars.business_day_count",
             json!({ "start": field("d"), "end": field("d") }),
@@ -51,7 +51,7 @@ fn the_count() -> Value {
 
 /// The predicate `lit(True).over(partition_by=key)`.
 fn over(key: Value) -> Value {
-    chain(
+    expression_from(
         call("polars.lit", json!({ "value": { "boolean": true } })),
         vec![call(
             "Expr.over",
@@ -105,7 +105,7 @@ fn selected(items: Vec<Value>) -> Walk {
 }
 
 fn the_days(start: &str, end: &str) -> Value {
-    chain(
+    expression_from(
         call(
             "polars.business_day_count",
             json!({ "start": field(start), "end": field(end) }),
@@ -116,7 +116,7 @@ fn the_days(start: &str, end: &str) -> Value {
 
 /// The field `name` of the struct column `s`, which writes the column `name`.
 fn field_of_the_struct(name: &str) -> Value {
-    chain(
+    expression_from(
         call("polars.col", json!({ "name": { "columns": ["s"] } })),
         vec![call(
             "Expr.struct.field",

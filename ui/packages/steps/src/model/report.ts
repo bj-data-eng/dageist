@@ -37,7 +37,7 @@ import { valuesLine } from './values';
  * The dtype after what an expression begins with and after each of its methods, and where each
  * method stands; `null` where the engine gives none.
  */
-export interface ChainDtypes {
+export interface ExpressionDtypes {
   /** The dtype after what the expression begins with. */
   readonly source: string | null;
   /** The dtype after each method, in order. */
@@ -105,7 +105,7 @@ export interface PreparedStep {
   /** Where in the step the matter is, as a way from the step, or `null` where it is the whole step. */
   readonly problemAt: Path | null;
   /** The dtypes of each expression of the step, by the key of the way to it. */
-  readonly chains: ReadonlyMap<string, ChainDtypes>;
+  readonly expressionDtypes: ReadonlyMap<string, ExpressionDtypes>;
   /**
    * The ways to the arguments of the step and of the calls inside it that are set to what Polars
    * holds when they are not given, as the engine says, by key.
@@ -136,8 +136,8 @@ function pathOf(location: LocationView): Path {
  * built, and the positions its walk reported for the methods, which a step it could not build, as
  * one with a hole, still has.
  */
-function chainsOf(report: StepReportView): ReadonlyMap<string, ChainDtypes> {
-  const found = new Map<string, ChainDtypes>();
+function expressionDtypesOf(report: StepReportView): ReadonlyMap<string, ExpressionDtypes> {
+  const found = new Map<string, ExpressionDtypes>();
   for (const expression of report.expressions) {
     found.set(pathKey(pathOf(expression.location)), {
       source: dtypeOf(expression.start),
@@ -170,7 +170,7 @@ function chainsOf(report: StepReportView): ReadonlyMap<string, ChainDtypes> {
  * refused, which is not planned, the class of the value the walk says the method follows. `null`
  * where the engine gives neither.
  */
-export function linkHint(dtypes: ChainDtypes | undefined, index: number): string | null {
+export function linkHint(dtypes: ExpressionDtypes | undefined, index: number): string | null {
   if (dtypes === undefined) return null;
   const input = index === 0 ? dtypes.source : (dtypes.links[index - 1] ?? null);
   if (input !== null) return `${input} → ${dtypes.links[index] ?? 'does not fit'}`;
@@ -325,7 +325,7 @@ export function prepareRun(steps: readonly DocumentStepView[], run: RunView): Pr
       before,
       summary: report.summary,
       lazy: report.lazy,
-      chains: chainsOf(report),
+      expressionDtypes: expressionDtypesOf(report),
       atDefault: new Set(report.atDefault.map((location) => pathKey(pathOf(location)))),
       ...countOf(report.count, steps.slice(0, index)),
     };

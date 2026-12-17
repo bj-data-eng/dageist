@@ -117,8 +117,8 @@ use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Scale, Verdicts}
 use dageist_polars_fuzz::axes::{self, Param};
 use dageist_polars_fuzz::contexts;
 use dageist_polars_fuzz::doc::{
-    boolean, call, chain, column, column_call, columns, dtype, integer, integer_literal, many,
-    string,
+    boolean, call, column, column_call, columns, dtype, expression_from, integer, integer_literal,
+    many, string,
 };
 use dageist_polars_fuzz::judge::{Case, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals::{self, Written};
@@ -456,7 +456,7 @@ fn start_of(point: &Point) -> Result<Value, String> {
 }
 
 fn expression_of(point: &Point) -> Result<Value, String> {
-    Ok(chain(start_of(point)?, point.after.clone()))
+    Ok(expression_from(start_of(point)?, point.after.clone()))
 }
 
 fn case(point: &Point) -> Result<Case, String> {
@@ -834,7 +834,7 @@ fn the_ones_and_the_zeros_of_every_dtype_are_what_python_and_polars_say() {
 /// tables and the engines.
 fn counts() -> Choices<Value> {
     let typed = |number: i64, word: &str| {
-        chain(
+        expression_from(
             call(
                 "polars.lit",
                 json!({ "value": { "integer": number }, "dtype": dtype(word) }),
@@ -857,7 +857,7 @@ fn counts() -> Choices<Value> {
         .with("typed -1 as a signed byte", typed(-1, "Int8"))
         .with(
             "a null of whole numbers",
-            chain(
+            expression_from(
                 call(
                     "polars.lit",
                     json!({ "value": { "boolean": null }, "dtype": dtype("Int64") }),
@@ -867,7 +867,7 @@ fn counts() -> Choices<Value> {
         )
         .with(
             "a null typed in",
-            chain(
+            expression_from(
                 call("polars.lit", json!({ "value": { "boolean": null } })),
                 Vec::new(),
             ),
@@ -879,18 +879,18 @@ fn counts() -> Choices<Value> {
         .with("a text", dageist_polars_fuzz::doc::string_literal("2"))
         .with(
             "a flag",
-            chain(
+            expression_from(
                 call("polars.lit", json!({ "value": { "boolean": true } })),
                 Vec::new(),
             ),
         )
         .with(
             "the count of the rows",
-            chain(call("polars.len", json!({})), Vec::new()),
+            expression_from(call("polars.len", json!({})), Vec::new()),
         )
         .with(
             "the first row of a column of whole numbers",
-            chain(
+            expression_from(
                 dageist_polars_fuzz::doc::column_call("n"),
                 vec![call("Expr.first", json!({}))],
             ),
@@ -1282,7 +1282,7 @@ fn starts() -> Choices<Value> {
                 "ones(len())",
                 made_of(
                     "polars.ones",
-                    chain(call("polars.len", json!({})), Vec::new()),
+                    expression_from(call("polars.len", json!({})), Vec::new()),
                     None,
                 ),
             ),
@@ -1443,33 +1443,39 @@ fn beside() -> Choices<Vec<Value>> {
             ("the column k", vec![column("k")]),
             (
                 "the same start named",
-                vec![chain(row_index(Some("c_Int64")), Vec::new())],
+                vec![expression_from(row_index(Some("c_Int64")), Vec::new())],
             ),
-            ("an index", vec![chain(row_index(None), Vec::new())]),
+            (
+                "an index",
+                vec![expression_from(row_index(None), Vec::new())],
+            ),
             (
                 "ones that are not the rows",
-                vec![chain(
+                vec![expression_from(
                     made_of("polars.ones", integer_literal(2), None),
                     Vec::new(),
                 )],
             ),
             (
                 "ones",
-                vec![chain(
+                vec![expression_from(
                     made_of("polars.ones", integer_literal(3), None),
                     Vec::new(),
                 )],
             ),
             (
                 "zeros",
-                vec![chain(
+                vec![expression_from(
                     made_of("polars.zeros", integer_literal(3), None),
                     Vec::new(),
                 )],
             ),
             (
                 "the first column",
-                vec![chain(of_the_table("polars.first", &[]), Vec::new())],
+                vec![expression_from(
+                    of_the_table("polars.first", &[]),
+                    Vec::new(),
+                )],
             ),
         ],
     )
@@ -1698,7 +1704,7 @@ fn starts_of_the_steps() -> Choices<Value> {
             "ones(len())",
             made_of(
                 "polars.ones",
-                chain(call("polars.len", json!({})), Vec::new()),
+                expression_from(call("polars.len", json!({})), Vec::new()),
                 None,
             ),
         );
@@ -1966,28 +1972,28 @@ impl Given {
         let column = || match of {
             Of::Number => column("n"),
             Of::Boolean => column("f"),
-            Of::List => chain(
+            Of::List => expression_from(
                 dageist_polars_fuzz::doc::column_call("n"),
                 vec![call("Expr.implode", json!({}))],
             ),
         };
-        let none = || chain(nth(&[], None), Vec::new());
+        let none = || expression_from(nth(&[], None), Vec::new());
         // A column of another name than the one the holder reads, so that the name of what is left
         // tells which input it comes from.
         let other = || match of {
             Of::Number => dageist_polars_fuzz::doc::column("m"),
-            Of::Boolean => chain(
+            Of::Boolean => expression_from(
                 dageist_polars_fuzz::doc::column_call("m"),
                 vec![call("Expr.is_null", json!({}))],
             ),
-            Of::List => chain(
+            Of::List => expression_from(
                 dageist_polars_fuzz::doc::column_call("m"),
                 vec![call("Expr.implode", json!({}))],
             ),
         };
         // A struct with every field dropped and unnested, which expands to no expression.
         let unnest_of_none = || {
-            chain(
+            expression_from(
                 dageist_polars_fuzz::doc::column_call(
                     &World::get().column("Struct(x: Int64, y: String)").name,
                 ),
@@ -2002,12 +2008,12 @@ impl Given {
         };
         match self {
             Self::NoneAlone | Self::NoneBesideConstraint => vec![none()],
-            Self::NoneStrictFalse => vec![chain(nth(&[9], Some(false)), Vec::new())],
+            Self::NoneStrictFalse => vec![expression_from(nth(&[9], Some(false)), Vec::new())],
             Self::NoneThenColumn => vec![none(), column()],
             Self::ColumnThenNone => vec![column(), none()],
-            Self::TwoNone => vec![none(), chain(nth(&[9], Some(false)), Vec::new())],
+            Self::TwoNone => vec![none(), expression_from(nth(&[9], Some(false)), Vec::new())],
             Self::NoneBesideSeveral => vec![
-                chain(
+                expression_from(
                     call("polars.col", json!({ "name": columns(&["n", "m"]) })),
                     Vec::new(),
                 ),
@@ -2050,7 +2056,7 @@ fn with_link(expression: &Value, link: Value) -> Value {
         .cloned()
         .unwrap_or_default();
     links.push(link);
-    chain(expression["expression"]["start"].clone(), links)
+    expression_from(expression["expression"]["start"].clone(), links)
 }
 
 /// The inputs as the arguments a function that flattens them takes: `exprs`, one or a list, and
@@ -2109,7 +2115,7 @@ fn held(holder: Holder, given: Given) -> Result<(Option<Value>, Option<StepOfNon
     let other = || column("m");
     Ok(match holder {
         Holder::Condition => (
-            Some(chain(
+            Some(expression_from(
                 call("polars.when", joined(inputs)),
                 vec![
                     call("When.then", json!({ "statement": number() })),
@@ -2119,7 +2125,7 @@ fn held(holder: Holder, given: Given) -> Result<(Option<Value>, Option<StepOfNon
             None,
         ),
         Holder::ThenWhen => (
-            Some(chain(
+            Some(expression_from(
                 call(
                     "polars.when",
                     json!({ "predicates": many(vec![column("f")]) }),
@@ -2137,7 +2143,7 @@ fn held(holder: Holder, given: Given) -> Result<(Option<Value>, Option<StepOfNon
             None,
         ),
         Holder::ExprFilter => (
-            Some(chain(
+            Some(expression_from(
                 dageist_polars_fuzz::doc::column_call("n"),
                 vec![call("Expr.filter", joined(inputs))],
             )),
@@ -2146,7 +2152,7 @@ fn held(holder: Holder, given: Given) -> Result<(Option<Value>, Option<StepOfNon
         Holder::StepFilter(entry) => (None, Some(StepOfNone::Step(entry, joined(inputs)))),
         Holder::Having => (None, Some(StepOfNone::Having(many(inputs)))),
         Holder::Flattens(entry) => (
-            Some(chain(
+            Some(expression_from(
                 call(entry, flattened_arguments(entry, inputs)),
                 Vec::new(),
             )),
@@ -2156,7 +2162,7 @@ fn held(holder: Holder, given: Given) -> Result<(Option<Value>, Option<StepOfNon
             let mut inputs = inputs;
             let receiver = inputs.remove(0);
             let other = if inputs.is_empty() {
-                vec![chain(
+                vec![expression_from(
                     dageist_polars_fuzz::doc::column_call("n"),
                     vec![call("Expr.implode", json!({}))],
                 )]
@@ -2172,7 +2178,7 @@ fn held(holder: Holder, given: Given) -> Result<(Option<Value>, Option<StepOfNon
             )
         }
         Holder::ListConcatArgument => (
-            Some(chain(
+            Some(expression_from(
                 dageist_polars_fuzz::doc::column_call("n"),
                 vec![
                     call("Expr.implode", json!({})),
@@ -2182,7 +2188,7 @@ fn held(holder: Holder, given: Given) -> Result<(Option<Value>, Option<StepOfNon
             None,
         ),
         Holder::OverOrder => (
-            Some(chain(
+            Some(expression_from(
                 dageist_polars_fuzz::doc::column_call("n"),
                 vec![
                     call("Expr.cum_sum", json!({})),
@@ -2192,7 +2198,7 @@ fn held(holder: Holder, given: Given) -> Result<(Option<Value>, Option<StepOfNon
             None,
         ),
         Holder::OverPartition => (
-            Some(chain(
+            Some(expression_from(
                 dageist_polars_fuzz::doc::column_call("n"),
                 vec![
                     call("Expr.sum", json!({})),
@@ -2202,14 +2208,14 @@ fn held(holder: Holder, given: Given) -> Result<(Option<Value>, Option<StepOfNon
             None,
         ),
         Holder::Operator => (
-            Some(chain(
+            Some(expression_from(
                 dageist_polars_fuzz::doc::column_call("n"),
                 vec![call("Expr.add", json!({ "other": inputs[0].clone() }))],
             )),
             None,
         ),
         Holder::FillNull => (
-            Some(chain(
+            Some(expression_from(
                 dageist_polars_fuzz::doc::column_call("n"),
                 vec![call(
                     "Expr.fill_null",
@@ -2219,14 +2225,14 @@ fn held(holder: Holder, given: Given) -> Result<(Option<Value>, Option<StepOfNon
             None,
         ),
         Holder::SortBy => (
-            Some(chain(
+            Some(expression_from(
                 dageist_polars_fuzz::doc::column_call("n"),
                 vec![call("Expr.sort_by", json!({ "by": many(inputs) }))],
             )),
             None,
         ),
         Holder::ArgSortBy => (
-            Some(chain(
+            Some(expression_from(
                 call(
                     "polars.arg_sort_by",
                     flattened_arguments("polars.arg_sort_by", inputs),
@@ -2246,7 +2252,7 @@ fn held(holder: Holder, given: Given) -> Result<(Option<Value>, Option<StepOfNon
                 Vec::new()
             };
             (
-                Some(chain(
+                Some(expression_from(
                     call(
                         "polars.struct",
                         json!({ "exprs": many(inputs), "named_exprs": named }),
@@ -2259,7 +2265,7 @@ fn held(holder: Holder, given: Given) -> Result<(Option<Value>, Option<StepOfNon
         Holder::Format => {
             let braces = vec!["{}"; inputs.len()].join(" ");
             (
-                Some(chain(
+                Some(expression_from(
                     call(
                         "polars.format",
                         json!({ "f_string": string(&braces), "args": many(inputs) }),
@@ -2276,11 +2282,11 @@ fn held(holder: Holder, given: Given) -> Result<(Option<Value>, Option<StepOfNon
 fn nested(expression: Value, nesting: Nesting) -> Value {
     match nesting {
         Nesting::Itself => expression,
-        Nesting::OperandOfAnOperator => chain(
+        Nesting::OperandOfAnOperator => expression_from(
             dageist_polars_fuzz::doc::column_call("m"),
             vec![call("Expr.add", json!({ "other": expression }))],
         ),
-        Nesting::ValueOfACondition => chain(
+        Nesting::ValueOfACondition => expression_from(
             call(
                 "polars.when",
                 json!({ "predicates": many(vec![column("f")]) }),
@@ -2289,14 +2295,14 @@ fn nested(expression: Value, nesting: Nesting) -> Value {
                 call("When.then", json!({ "statement": expression })),
                 call(
                     "Then.otherwise",
-                    json!({ "statement": chain(
+                    json!({ "statement": expression_from(
                         call("polars.lit", json!({ "value": { "boolean": null } })),
                         Vec::new(),
                     ) }),
                 ),
             ],
         ),
-        Nesting::ValueOfAConditionAfterACall => chain(
+        Nesting::ValueOfAConditionAfterACall => expression_from(
             call(
                 "polars.when",
                 json!({ "predicates": many(vec![column("f")]) }),
@@ -2308,7 +2314,7 @@ fn nested(expression: Value, nesting: Nesting) -> Value {
                 ),
                 call(
                     "Then.otherwise",
-                    json!({ "statement": chain(
+                    json!({ "statement": expression_from(
                         call("polars.lit", json!({ "value": { "boolean": null } })),
                         Vec::new(),
                     ) }),
@@ -2318,7 +2324,7 @@ fn nested(expression: Value, nesting: Nesting) -> Value {
         Nesting::ValueOfAConditionInASecond => {
             // The inner condition has no `otherwise`: it is the value of the outer one as it is,
             // which the walk carries as a condition that is not finished.
-            let inner = chain(
+            let inner = expression_from(
                 call(
                     "polars.when",
                     json!({ "predicates": many(vec![column("f")]) }),
@@ -2328,7 +2334,7 @@ fn nested(expression: Value, nesting: Nesting) -> Value {
                     json!({ "statement": with_link(&expression, call("Expr.is_null", json!({}))) }),
                 )],
             );
-            chain(
+            expression_from(
                 call(
                     "polars.when",
                     json!({ "predicates": many(vec![column("f")]) }),
@@ -2337,7 +2343,7 @@ fn nested(expression: Value, nesting: Nesting) -> Value {
                     call("When.then", json!({ "statement": inner })),
                     call(
                         "Then.otherwise",
-                        json!({ "statement": chain(
+                        json!({ "statement": expression_from(
                             call("polars.lit", json!({ "value": { "boolean": null } })),
                             Vec::new(),
                         ) }),
@@ -3087,7 +3093,7 @@ fn known_units() -> Vec<Known<Kind>> {
              which the verdict of `col` holds as the tables measured it, where the column is of \
              another time unit, time zone, precision or scale; `row_index`, `ones`, `zeros`, \
              `first`, `last` and `nth` give the dtype in full, their verdict being built from \
-             `start_dtype`, in `chain.rs` (#425)",
+             `start_dtype`, in `expressions.rs` (#425)",
         )
         .saying("the walk gives"),
     );

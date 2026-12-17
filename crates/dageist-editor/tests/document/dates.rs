@@ -9,7 +9,7 @@ use dageist_engine_contract::{
 use serde_json::{Value, json};
 
 use crate::support::{
-    FixtureEngine, RequestContext, call, chain, document, field_then, named, schema, step,
+    FixtureEngine, RequestContext, call, document, expression_from, field_then, named, schema, step,
 };
 
 fn typed_literal(value: &LiteralValue, dtype: &DocumentDtype) -> Result<Scalar, LiteralError> {
@@ -70,7 +70,7 @@ fn datetimes_then_all(then: Vec<Value>) -> Value {
 
 /// The date 1970-01-02, a value of one row, with `then` after it.
 fn a_date_then(then: Vec<Value>) -> Value {
-    chain(
+    expression_from(
         call(
             "polars.lit",
             json!({
@@ -183,7 +183,7 @@ fn datetimes_in_different_zones_are_no_operands_of_a_comparison_a_difference_or_
 
 /// The `Datetime` 1 microsecond after the Unix epoch in `zone`, a literal that has the zone.
 fn datetime_in(zone: &str) -> Value {
-    chain(
+    expression_from(
         call(
             "polars.lit",
             json!({
@@ -246,7 +246,7 @@ fn the_values_of_a_condition_and_a_fill_value_are_datetimes_in_one_zone() {
     };
     let utc = || datetimes_then_all(in_utc());
     let condition = |then: Value, otherwise: Value| {
-        selecting(chain(
+        selecting(expression_from(
             call(
                 "polars.when",
                 json!({ "predicates": crate::support::many(vec![field_then(
@@ -314,7 +314,7 @@ fn the_values_of_a_chained_condition_are_datetimes_in_one_zone_with_or_without_a
             };
             links.push(call(id, json!({ "statement": value })));
         }
-        selecting(chain(
+        selecting(expression_from(
             call("polars.when", json!({ "predicates": predicate() })),
             links,
         ))

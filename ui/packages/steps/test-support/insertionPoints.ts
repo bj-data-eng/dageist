@@ -243,7 +243,7 @@ export function canPick(
  */
 export function actionsOfSlot(drawing: ValueDrawing, removable = true): Actions {
   switch (drawing.drawn) {
-    case 'chain':
+    case 'expression':
       return actionsOf('chainStart');
     case 'start':
       return actionsOf('startWord', removable);

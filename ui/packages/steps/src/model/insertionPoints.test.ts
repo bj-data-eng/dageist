@@ -11,7 +11,14 @@ import {
   routeOf,
   wordsAt,
 } from '../../test-support/insertionPoints';
-import { HOLE_START, bare, calls, chain, col, input } from '../../test-support/expressions';
+import {
+  HOLE_START,
+  bare,
+  calls,
+  expressionFrom,
+  col,
+  input,
+} from '../../test-support/expressions';
 import { indexCatalogue } from './catalogue';
 import { controlOf } from './controls';
 import { valueDrawing } from './words';
@@ -240,26 +247,28 @@ describe('whether an entry can be picked at a position', () => {
 
 describe('what can be done to the part a slot draws', () => {
   it('is adding and taking away for an expression, which a column is drawn as', () => {
-    expect(actionsOfSlot(valueDrawing(chain(calls(col('document_id'))), true))).toEqual({
+    expect(actionsOfSlot(valueDrawing(expressionFrom(calls(col('document_id'))), true))).toEqual({
       add: true,
       remove: true,
     });
   });
 
   it('is adding after it and taking it away, where the word is one of several, for a connected input, and taking away only for no value picked', () => {
-    expect(actionsOfSlot(valueDrawing(chain(input('as_of')), true), true)).toEqual({
+    expect(actionsOfSlot(valueDrawing(expressionFrom(input('as_of')), true), true)).toEqual({
       add: true,
       remove: true,
     });
-    expect(actionsOfSlot(valueDrawing(chain(input('as_of')), true), false)).toEqual({
+    expect(actionsOfSlot(valueDrawing(expressionFrom(input('as_of')), true), false)).toEqual({
       add: true,
       remove: false,
     });
-    expect(actionsOfSlot(valueDrawing(chain(HOLE_START), true), false)).toEqual({
+    expect(actionsOfSlot(valueDrawing(expressionFrom(HOLE_START), true), false)).toEqual({
       add: false,
       remove: false,
     });
-    expect(actionsOfSlot(valueDrawing(chain(calls(bare('polars.int_range'))), true))).toEqual({
+    expect(
+      actionsOfSlot(valueDrawing(expressionFrom(calls(bare('polars.int_range'))), true)),
+    ).toEqual({
       add: true,
       remove: true,
     });

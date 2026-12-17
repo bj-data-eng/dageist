@@ -8,8 +8,8 @@ use serde_json::json;
 
 use crate::documents::{documents, inputs, storyboard_text};
 use crate::support::{
-    RequestContext, call, chain, document, engine_context, field, field_then, integer_literal,
-    many, named, step, working_rows,
+    RequestContext, call, document, engine_context, expression_from, field, field_then,
+    integer_literal, many, named, step, working_rows,
 };
 
 fn preview_through(text: &str, id: &str, limit: usize) -> Result<Preview, RowsError> {
@@ -206,11 +206,11 @@ fn the_connected_holidays_are_the_third_and_the_fifth_of_march() {
         json!({ "named_exprs": named(vec![
             (
                 "first_holiday",
-                chain(json!({ "input": "holidays" }), vec![call("Expr.first", json!({}))]),
+                expression_from(json!({ "input": "holidays" }), vec![call("Expr.first", json!({}))]),
             ),
             (
                 "last_holiday",
-                chain(json!({ "input": "holidays" }), vec![call("Expr.last", json!({}))]),
+                expression_from(json!({ "input": "holidays" }), vec![call("Expr.last", json!({}))]),
             ),
         ]) }),
     )]);

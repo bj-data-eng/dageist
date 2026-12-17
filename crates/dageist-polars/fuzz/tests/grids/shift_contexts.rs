@@ -17,7 +17,7 @@
 use dageist_catalog::allowed::{Context, boolean_needed};
 use dageist_fuzz::grid::{Choices, Judged, Known, Pattern};
 use dageist_polars_fuzz::contexts::{self, contexts};
-use dageist_polars_fuzz::doc::{call, chain, column, column_call, integer_literal, many};
+use dageist_polars_fuzz::doc::{call, column, column_call, expression_from, integer_literal, many};
 use dageist_polars_fuzz::world::Column;
 use serde_json::{Value, json};
 
@@ -141,7 +141,7 @@ fn cell(point: &Point) -> Result<Cell, String> {
         }
         Then::Nothing | Then::Window => {}
     }
-    let shifted = chain(column_call(&held.name), links);
+    let shifted = expression_from(column_call(&held.name), links);
     let (table, other) = tables(&[&held.label], &[], 3);
     let case = contexts::at(context, shifted, table.clone())?;
     Ok(Cell {

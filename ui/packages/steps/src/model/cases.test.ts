@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest';
 
 import type { CallView } from '@dageist/host';
 
-import { bare, calls, chain } from '../../test-support/expressions';
+import { bare, calls, expressionFrom } from '../../test-support/expressions';
 import { addedCase, casesOf, testsPathOf } from './cases';
 import { linkSegment, parameterSegment, whenOf } from './doc';
 
 /** A `when` whose methods are `entries`, and the layout the model reads from it. */
 function layoutOf(entries: readonly string[]) {
   const when: CallView = { entry: 'polars.when', arguments: [] };
-  const layout = whenOf(chain(calls(when), entries.map(bare)));
+  const layout = whenOf(expressionFrom(calls(when), entries.map(bare)));
   if (layout === null) throw new Error('not a when');
   return layout;
 }

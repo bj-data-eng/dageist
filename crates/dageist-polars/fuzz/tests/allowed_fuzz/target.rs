@@ -26,7 +26,7 @@ use super::observe::{
 };
 use super::predict::{Prediction, Refused, Source, Verdict, predict};
 use super::probe::{
-    Part, Settled, cases_of_the_part, chain_through_the_refused_call, is_a_predicate_rule,
+    Part, Settled, cases_of_the_part, expression_through_the_refused_call, is_a_predicate_rule,
     same_reason, settle, settle_apart,
 };
 use super::reduce::candidates;
@@ -385,7 +385,7 @@ fn by_engine(case: &Case, refused: &Refused, rule: &str) -> Option<Result<CaseOu
 /// replacement of the item, in its first call, its arguments or what follows the part, may be what
 /// the in-memory engine refuses, which says nothing of the part.
 fn refused_in_memory_where_the_data_leave_fewer(case: &Case, refused: &Refused) -> Option<String> {
-    let (part, last) = chain_through_the_refused_call(case, refused)?;
+    let (part, last) = expression_through_the_refused_call(case, refused)?;
     if !matches!(last.as_str(), "Expr.replace" | "Expr.replace_strict") {
         return None;
     }
@@ -489,7 +489,7 @@ fn one_line(text: &str) -> String {
 /// the location of Polars' refusal, which differ only by the index of the method. The dtype before
 /// the call that the tables were not told is not known, so what follows it is not asked either, and
 /// Polars may refuse one of those calls where the tables say nothing.
-fn is_a_later_call_of_the_chain(why: &str, refused: &str) -> bool {
+fn is_a_later_method_of_the_expression(why: &str, refused: &str) -> bool {
     let link_of = |location: &str| -> Option<(String, usize)> {
         let (base, number) = location.rsplit_once(", link ")?;
         Some((base.to_owned(), number.parse().ok()?))
@@ -541,7 +541,7 @@ fn dtype_difference(case: &Case, prediction: &Prediction, observed: &Observed) -
         Verdict::Undetermined(why) => observed.refusal.as_ref().is_some_and(|refusal| {
             refusal.stage == Stage::Schema
                 && (why.starts_with(&format!("{}: ", refusal.at))
-                    || is_a_later_call_of_the_chain(why, &refusal.at)
+                    || is_a_later_method_of_the_expression(why, &refusal.at)
                     || is_inside_an_expression_that_may_not_end_for_all_the_tables_know(
                         why,
                         &refusal.at,
@@ -1482,7 +1482,10 @@ mod tests {
             "step \"s\", exprs item 1, the start, predicates item 1, link 1",
             "step \"s\", exprs item 1, the start, predicates item 1, link 2",
         ] {
-            assert!(is_a_later_call_of_the_chain(blind, refused), "{refused}");
+            assert!(
+                is_a_later_method_of_the_expression(blind, refused),
+                "{refused}"
+            );
         }
         // One before it, one of another expression, and a first call have none to be taken for.
         for refused in [
@@ -1490,7 +1493,10 @@ mod tests {
             "step \"s\", exprs item 2, the start, predicates item 1, link 2",
             "step \"s\", exprs item 1, the start, predicates item 1, the start",
         ] {
-            assert!(!is_a_later_call_of_the_chain(blind, refused), "{refused}");
+            assert!(
+                !is_a_later_method_of_the_expression(blind, refused),
+                "{refused}"
+            );
         }
     }
 

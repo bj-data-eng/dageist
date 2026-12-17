@@ -18,8 +18,8 @@ use dageist_engine_contract::{Inputs, Resolution, RunCause, Segment, StepId, Ste
 use dageist_fuzz::grid::{self, Choices, Grid, Judged, Known, Pattern, Scale};
 use dageist_polars::polars_types::{from_polars_dtype, from_polars_schema};
 use dageist_polars_fuzz::doc::{
-    self, call, chain, column as field, column_call as col_call, document, integer_literal, many,
-    named, step,
+    self, call, column as field, column_call as col_call, document, expression_from,
+    integer_literal, many, named, step,
 };
 use dageist_polars_fuzz::judge::{Case as WorkerCase, Connections, Depth};
 use dageist_polars_fuzz::literals::{self, Literal, Written};
@@ -584,7 +584,7 @@ fn links_of(receiver: Receiver, entry: &str, arguments: &Value, context: Context
 
 /// The step that holds the expression, and the way from the step to the expression.
 fn step_of(context: Context, column: &str, links: Vec<Value>) -> (Value, Vec<Segment>) {
-    let held = || chain(col_call(column), links.clone());
+    let held = || expression_from(col_call(column), links.clone());
     let item = |parameter: &str| vec![Segment::Parameter(parameter.to_owned()), Segment::Item(0)];
     match context {
         Context::Select => (
@@ -642,7 +642,7 @@ fn step_of(context: Context, column: &str, links: Vec<Value>) -> (Value, Vec<Seg
             step(
                 "s",
                 "LazyFrame.select",
-                json!({ "exprs": many(vec![chain(
+                json!({ "exprs": many(vec![expression_from(
                     col_call("a"),
                     vec![call("Expr.shift", json!({ "fill_value": held() }))],
                 )]) }),
@@ -663,7 +663,7 @@ fn step_of(context: Context, column: &str, links: Vec<Value>) -> (Value, Vec<Seg
                     "on_columns": { "table": "on_g" },
                     "index": { "columns": ["k"] },
                     "values": { "columns": [column] },
-                    "aggregate_function": chain(
+                    "aggregate_function": expression_from(
                         call("polars.element", json!({})),
                         links,
                     ),
@@ -1955,11 +1955,11 @@ fn argument_of(point: &ValuePoint, need: Need) -> Result<Option<Value>, String> 
             Some(literal.expression())
         }
         Given::Column => Some(field(&source_of(need, held)?)),
-        Given::OneValue => Some(chain(
+        Given::OneValue => Some(expression_from(
             col_call(&source_of(need, held)?),
             vec![call("Expr.first", json!({}))],
         )),
-        Given::Count => Some(chain(
+        Given::Count => Some(expression_from(
             col_call(&source_of(need, held)?),
             vec![call("Expr.head", json!({ "n": integer_literal(2) }))],
         )),
@@ -1971,18 +1971,18 @@ fn argument_of(point: &ValuePoint, need: Need) -> Result<Option<Value>, String> 
             } else {
                 "other"
             };
-            Some(chain(
+            Some(expression_from(
                 call("polars.lit", json!({ "value": { "integer": 1 } })),
                 vec![call(operator, json!({ parameter: integer_literal(1) }))],
             ))
         }
         Given::Calculation(_) => return Err("a calculation is read as an index only".to_owned()),
-        Given::Cast(dtype) if need == Need::IndexOrCount => Some(chain(
+        Given::Cast(dtype) if need == Need::IndexOrCount => Some(expression_from(
             call("polars.lit", json!({ "value": { "integer": 1 } })),
             vec![call("Expr.cast", json!({ "dtype": { "dtype": dtype } }))],
         )),
         Given::Cast(_) => return Err("a cast is read as an index only".to_owned()),
-        Given::Difference(left, right) if need == Need::IndexOrCount => Some(chain(
+        Given::Difference(left, right) if need == Need::IndexOrCount => Some(expression_from(
             call("polars.lit", json!({ "value": { "integer": left } })),
             vec![call("Expr.sub", json!({ "other": integer_literal(right) }))],
         )),

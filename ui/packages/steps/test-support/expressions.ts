@@ -9,7 +9,7 @@ import type { ArgumentView, CallView, StartView } from '@dageist/host';
 import type { ExpressionView } from '../src/model/doc';
 
 /** An expression that begins with `start`, followed by the methods `links`. */
-export function chain(start: StartView, links: readonly CallView[] = []): ExpressionView {
+export function expressionFrom(start: StartView, links: readonly CallView[] = []): ExpressionView {
   return { kind: 'expression', start, links };
 }
 

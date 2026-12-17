@@ -63,7 +63,7 @@
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
 use dageist_polars_fuzz::axes;
 use dageist_polars_fuzz::contexts;
-use dageist_polars_fuzz::doc::{self, call, chain, column, many, then};
+use dageist_polars_fuzz::doc::{self, call, column, expression_from, many, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals::{self, Written};
 use dageist_polars_fuzz::world::{Column, World};
@@ -162,7 +162,7 @@ fn operand_expression(
     match operand {
         Operand::Column(column, form) => {
             let (start, links) = given(column, *form, expression_context, "as an expression")?;
-            Ok(chain(start, links))
+            Ok(expression_from(start, links))
         }
         Operand::Literal(written, word) => Ok(written.expression(word.as_deref())),
     }

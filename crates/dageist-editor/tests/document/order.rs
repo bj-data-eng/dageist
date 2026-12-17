@@ -24,12 +24,12 @@ pub(crate) fn word(choice: &str) -> Value {
 
 /// Appends `then` after the expression `start` gives.
 pub(crate) fn after(start: &Value, then: Vec<Value>) -> Value {
-    let mut chained = start.clone();
-    chained["expression"]["then"]
+    let mut with_methods = start.clone();
+    with_methods["expression"]["then"]
         .as_array_mut()
         .expect("links")
         .extend(then);
-    chained
+    with_methods
 }
 
 fn source() -> Schema {

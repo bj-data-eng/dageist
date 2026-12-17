@@ -6,7 +6,7 @@ use dageist_engine_contract::{Segment, TimeZonePolicy, Value as Argument};
 use serde_json::{Value, json};
 
 use super::{assert_steps, hole, inside, json_of, parameter, read, refused, select, step_at};
-use crate::support::{call, chain, field, grouping, many, named};
+use crate::support::{call, expression_from, field, grouping, many, named};
 
 fn columns() -> Vec<String> {
     vec!["k".to_owned(), "x".to_owned()]
@@ -89,7 +89,7 @@ fn a_having_is_added_before_the_call_that_finishes_the_grouping_and_is_added_wit
         .insert_group_call(&step_at(0, "g"), 0, "LazyGroupBy.having")
         .expect("a having");
     // An equality of a column and a value, each still to be picked, as a new filter is added.
-    let test = chain(
+    let test = expression_from(
         json!({ "hole": null }),
         vec![call("Expr.eq", json!({ "other": hole() }))],
     );

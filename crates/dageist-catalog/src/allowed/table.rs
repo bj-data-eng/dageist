@@ -301,7 +301,7 @@ impl DtypeLine {
 
 /// What a line of the context table measured of an entry in a context.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum Chain {
+pub enum ExpressionEnd {
     /// The expression goes on from the entry, with the neutral continuation the
     /// context needs: a test for a value where a `Boolean` is required, a
     /// cast to the key's dtype in a join key, the first value of a group in a
@@ -312,7 +312,7 @@ pub enum Chain {
     Ends,
 }
 
-impl Chain {
+impl ExpressionEnd {
     /// Both measurements, in the order the tables list them.
     pub const ALL: [Self; 2] = [Self::Continues, Self::Ends];
 
@@ -327,7 +327,7 @@ impl Chain {
     fn from_name(name: &str) -> Result<Self, String> {
         Self::ALL
             .into_iter()
-            .find(|chain| chain.name() == name)
+            .find(|expression_end| expression_end.name() == name)
             .ok_or_else(|| format!("{name:?} is neither continues nor ends"))
     }
 }
@@ -342,7 +342,7 @@ pub struct ContextLine {
     /// the strategy a fill takes instead of a value: empty for an entry measured as it is.
     pub form: Vec<OptionValue>,
     pub context: Context,
-    pub chain: Chain,
+    pub expression_end: ExpressionEnd,
     pub receiver: Option<Representative>,
     pub argument: Option<Representative>,
     pub rules: Vec<Rule>,
@@ -365,7 +365,7 @@ impl ContextLine {
             self.entry,
             render_form(&self.form),
             self.context,
-            self.chain.name(),
+            self.expression_end.name(),
             self.receiver
                 .map_or_else(|| "-".to_owned(), |dtype| dtype.to_string()),
             self.argument
@@ -391,7 +391,7 @@ impl ContextLine {
             form,
             context: Context::from_name(fields[1])
                 .ok_or_else(|| format!("{:?} is not a context", fields[1]))?,
-            chain: Chain::from_name(fields[2])?,
+            expression_end: ExpressionEnd::from_name(fields[2])?,
             receiver: optional(fields[3], class_named)?,
             argument: optional(fields[4], class_named)?,
             rules,
@@ -560,7 +560,7 @@ struct HalfCell {
 }
 
 /// The cells of the lines of the context table: each entry in each context
-/// has a line for each [`Chain`], and the rules that govern the two agree.
+/// has a line for each [`ExpressionEnd`], and the rules that govern the two agree.
 fn cells(lines: Vec<(usize, ContextLine)>) -> Result<HashMap<ContextKey, ContextCell>, TableError> {
     let mut halves: HashMap<ContextKey, (usize, HalfCell)> = HashMap::new();
     for (at, line) in lines {
@@ -574,9 +574,9 @@ fn cells(lines: Vec<(usize, ContextLine)>) -> Result<HashMap<ContextKey, Context
                 },
             )
         });
-        let slot = match line.chain {
-            Chain::Continues => &mut half.continues,
-            Chain::Ends => &mut half.ends,
+        let slot = match line.expression_end {
+            ExpressionEnd::Continues => &mut half.continues,
+            ExpressionEnd::Ends => &mut half.ends,
         };
         let problem = |problem: String| TableError { line: at, problem };
         if slot.replace(line.outcome).is_some() {
@@ -584,7 +584,7 @@ fn cells(lines: Vec<(usize, ContextLine)>) -> Result<HashMap<ContextKey, Context
                 "{} in {} has two lines that {}",
                 line.entry,
                 line.context,
-                line.chain.name()
+                line.expression_end.name()
             )));
         }
         if half.rules != line.rules {

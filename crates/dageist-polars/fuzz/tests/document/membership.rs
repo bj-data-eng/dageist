@@ -7,8 +7,8 @@
 //! Python Polars 2.2.0 gives for the same call.
 
 use crate::support::{
-    RequestContext, call, chain, document, engine_context, field, field_then, fixture_engine,
-    integer_literal, many, native_dtype, step, working_rows,
+    RequestContext, call, document, engine_context, expression_from, field, field_then,
+    fixture_engine, integer_literal, many, native_dtype, step, working_rows,
 };
 use dageist_editor::document::{Document, Outcome, Walk};
 use dageist_engine_contract::{
@@ -47,7 +47,7 @@ fn inputs() -> Inputs {
 }
 
 fn from_input(name: &str, then: Vec<Value>) -> Value {
-    chain(json!({ "input": name }), then)
+    expression_from(json!({ "input": name }), then)
 }
 
 /// The document that selects `expression` as the column `out`.
@@ -173,7 +173,7 @@ fn is_in_given_a_list_column_tests_each_value_against_the_list_of_its_row() {
 
 #[test]
 fn is_in_tests_a_literal_against_a_collection_imploded() {
-    let among = chain(
+    let among = expression_from(
         call("polars.lit", json!({ "value": { "integer": 3 } })),
         vec![is_in(field_then("b", vec![implode()]))],
     );
@@ -249,7 +249,7 @@ fn a_literal_looked_up_in_a_literal_is_refused_and_not_run_into_a_panic() {
     // Python Polars 2.2.0 panics on `pl.lit(5).is_in(pl.lit(1))`. An integer literal without an
     // explicit dtype adapts to what it meets, so the walk cannot tell its dtype, and the step is
     // refused as it is built, by the same rule, before Polars is asked of the call.
-    let given = chain(
+    let given = expression_from(
         call("polars.lit", json!({ "value": { "integer": 5 } })),
         vec![is_in(integer_literal(1))],
     );
@@ -285,10 +285,11 @@ fn a_connected_list_given_to_is_in_is_its_values_looked_up_and_is_allowed() {
 
 #[test]
 fn an_expression_of_a_connected_list_given_to_is_in_is_refused_until_it_is_imploded() {
-    let chained = |links: Vec<Value>| field_then("a", vec![is_in(from_input("wanted", links))]);
+    let with_methods =
+        |links: Vec<Value>| field_then("a", vec![is_in(from_input("wanted", links))]);
     let unique = || call("Expr.unique", json!({}));
-    assert_eq!(refused_by_a_rule(chained(vec![unique()])).0, RULE);
-    let imploded = chained(vec![unique(), implode()]);
+    assert_eq!(refused_by_a_rule(with_methods(vec![unique()])).0, RULE);
+    let imploded = with_methods(vec![unique(), implode()]);
     assert_eq!(walk_of(imploded.clone()).refusal(), None);
     assert_eq!(cells(imploded), cell_strings(&["false", "true", "true"]));
 }

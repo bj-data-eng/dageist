@@ -10,8 +10,8 @@ use dageist_engine_contract::{
 use serde_json::{Value, json};
 
 use crate::support::{
-    FixtureEngine, RequestContext, call, chain, document, engine_context, field, field_then,
-    fixture_engine, integer_literal, many, schema, step,
+    FixtureEngine, RequestContext, call, document, engine_context, expression_from, field,
+    field_then, fixture_engine, integer_literal, many, schema, step,
 };
 
 fn columns() -> Schema {
@@ -192,7 +192,7 @@ fn keep_gives_the_name_of_the_first_column_the_expression_reads() {
         names_of(vec![alias("w"), nothing("Expr.name.keep")]),
         named(&["Ab", "w", "Ab"])
     );
-    let lit_plus_column = chain(
+    let lit_plus_column = expression_from(
         call("polars.lit", json!({ "value": { "integer": 1 } })),
         vec![
             call("Expr.add", json!({ "other": field("k") })),
@@ -217,7 +217,10 @@ fn keep_is_refused_of_an_expression_that_reads_no_column() {
             json!({ "start": integer_literal(0), "end": integer_literal(3) }),
         ),
     ] {
-        let walk = selecting(vec![chain(start.clone(), vec![nothing("Expr.name.keep")])]);
+        let walk = selecting(vec![expression_from(
+            start.clone(),
+            vec![nothing("Expr.name.keep")],
+        )]);
         assert_eq!(
             rule_of(&walk),
             Some(Rule::NameKeepNeedsAColumn.name()),
@@ -225,7 +228,7 @@ fn keep_is_refused_of_an_expression_that_reads_no_column() {
         );
     }
     // What a later call is given is no part of the expression `keep` finds the column in.
-    let before_a_column = chain(
+    let before_a_column = expression_from(
         call("polars.lit", json!({ "value": { "integer": 1 } })),
         vec![
             nothing("Expr.name.keep"),
@@ -237,7 +240,7 @@ fn keep_is_refused_of_an_expression_that_reads_no_column() {
         Some(Rule::NameKeepNeedsAColumn.name())
     );
     // A literal that is aliased is no column either, and one beside a column is.
-    let aliased = chain(
+    let aliased = expression_from(
         call("polars.lit", json!({ "value": { "integer": 1 } })),
         vec![alias("x"), nothing("Expr.name.keep")],
     );
@@ -298,7 +301,10 @@ fn keep_reads_element_in_a_pivots_aggregate_as_the_values_it_aggregates() {
             nothing("Expr.name.keep"),
         ],
     ] {
-        let walk = pivoting(chain(call("polars.element", json!({})), after.clone()));
+        let walk = pivoting(expression_from(
+            call("polars.element", json!({})),
+            after.clone(),
+        ));
         assert_ne!(
             rule_of(&walk),
             Some(Rule::NameKeepNeedsAColumn.name()),
@@ -313,7 +319,7 @@ fn keep_reads_element_in_a_pivots_aggregate_as_the_values_it_aggregates() {
             json!({ "start": integer_literal(0), "end": integer_literal(3) }),
         ),
     ] {
-        let walk = pivoting(chain(
+        let walk = pivoting(expression_from(
             start.clone(),
             vec![nothing("Expr.first"), nothing("Expr.name.keep")],
         ));
@@ -341,7 +347,7 @@ fn the_names_a_select_writes_are_the_names_the_last_call_gives_them() {
 /// The names of the first item of a select at its first call and after each call, as the walk gives
 /// them.
 fn all_names(start: Value, links: Vec<Value>) -> Vec<Option<Vec<String>>> {
-    let walk = selecting(vec![chain(start, links)]);
+    let walk = selecting(vec![expression_from(start, links)]);
     assert_eq!(rule_of(&walk), None);
     first_item(&walk).names().to_vec()
 }
@@ -398,7 +404,11 @@ fn a_function_that_names_several_columns_gives_each_the_name_a_call_gives_it() {
         vec![listed(&["Ab"]), listed(&["p_Ab"])]
     );
     assert_eq!(
-        first_item(&selecting(vec![chain(two_names(), vec![prefix("p_")])])).written_names(),
+        first_item(&selecting(vec![expression_from(
+            two_names(),
+            vec![prefix("p_")]
+        )]))
+        .written_names(),
         None
     );
 }
@@ -427,7 +437,7 @@ fn two_columns_call() -> Value {
 
 /// `col("Ab", "k")`, as an expression.
 fn two_columns() -> Value {
-    chain(two_columns_call(), Vec::new())
+    expression_from(two_columns_call(), Vec::new())
 }
 
 #[test]
@@ -589,7 +599,7 @@ fn a_number() -> Value {
 /// The name `keep` gives the expression it ends, or the refusal of the walk.
 fn kept(start: Value, mut links: Vec<Value>) -> Result<Option<Vec<String>>, Option<&'static str>> {
     links.push(nothing("Expr.name.keep"));
-    let walk = selecting(vec![chain(start, links)]);
+    let walk = selecting(vec![expression_from(start, links)]);
     match rule_of(&walk) {
         Some(rule) => Err(Some(rule)),
         None => Ok(first_item(&walk).names().last().cloned().flatten()),

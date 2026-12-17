@@ -1,6 +1,8 @@
 //! A hole is where the editor has not picked what an expression begins with.
 
-use crate::support::{RequestContext, call, chain, document, engine_context, many, schema, step};
+use crate::support::{
+    RequestContext, call, document, engine_context, expression_from, many, schema, step,
+};
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
 use dageist_editor::allowed::{After, InsertionPoint};
 use dageist_editor::document::{Document, ReadError};
@@ -9,11 +11,11 @@ use serde_json::{Value, json};
 
 /// The expression argument that begins with no function picked and continues with `then`.
 fn hole(then: Vec<Value>) -> Value {
-    chain(json!({ "hole": null }), then)
+    expression_from(json!({ "hole": null }), then)
 }
 
 fn shift_by_a_hole() -> Value {
-    chain(
+    expression_from(
         call("polars.col", json!({ "name": { "columns": ["a"] } })),
         vec![call("Expr.shift", json!({ "n": hole(vec![]) }))],
     )
@@ -37,7 +39,7 @@ fn a_hole_that_is_not_null_is_refused_with_its_location() {
     let text = document(vec![step(
         "s",
         "LazyFrame.select",
-        json!({ "exprs": many(vec![chain(json!({ "hole": 1 }), vec![])]) }),
+        json!({ "exprs": many(vec![expression_from(json!({ "hole": 1 }), vec![])]) }),
     )]);
     let ReadError::Refused(refusal) =
         Document::read(&text, TimeZonePolicy::Validate).expect_err("refused")

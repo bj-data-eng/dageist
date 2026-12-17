@@ -258,7 +258,7 @@ fn literal(integer: i64) -> Option<Expression> {
 
 /// The expression through the call that `at` names: the first call, or the methods up to the one;
 /// the whole expression for `None`.
-fn chain_up_to(expression: &Expression, at: Option<&Segment>) -> Option<Expression> {
+fn expression_up_to(expression: &Expression, at: Option<&Segment>) -> Option<Expression> {
     match at {
         None => Some(expression.clone()),
         Some(Segment::Start) => checked_expression(expression.start().clone(), Vec::new()).ok(),
@@ -272,8 +272,8 @@ fn chain_up_to(expression: &Expression, at: Option<&Segment>) -> Option<Expressi
 }
 
 /// The expression through the refused call.
-fn chain_through(found: &Found) -> Option<Expression> {
-    chain_up_to(found.expression, found.rest.first())
+fn expression_through(found: &Found) -> Option<Expression> {
+    expression_up_to(found.expression, found.rest.first())
 }
 
 /// A condition with `predicate` and literal values: nothing in it but the
@@ -686,7 +686,7 @@ fn enclosing_probe(found: &Found) -> Option<Probe> {
         });
     }
     Some(Probe {
-        part: chain_up_to(outer, Some(at))?,
+        part: expression_up_to(outer, Some(at))?,
         filter: false,
         before: None,
         at: vec![held.then(at.clone())],
@@ -785,7 +785,7 @@ fn writers_of_a_name_probe(found: &Found, refused: &Refused) -> Option<Probe> {
 /// The probe of the part the tables refused, by who refused it.
 fn probe_of_the_part(found: &Found, source: &Source) -> Option<Probe> {
     match source {
-        Source::Polars => chain_probe(found),
+        Source::Polars => expression_probe(found),
         Source::Rule(rule)
             if *rule == COUNT_RULE
                 || *rule == ZONE_RULE
@@ -797,7 +797,7 @@ fn probe_of_the_part(found: &Found, source: &Source) -> Option<Probe> {
                 || *rule == ROLLING_STRUCT_RULE
                 || COUNT_MEETING_RULES.contains(rule) =>
         {
-            chain_probe(found)
+            expression_probe(found)
         }
         Source::Rule(rule) if PREDICATE_RULES.contains(rule) => {
             predicate_probe(found, rule, found_predicate(found)?)
@@ -931,8 +931,8 @@ fn rolling_window_probe(found: &Found, case: &Case) -> Option<Probe> {
 }
 
 /// The probe of the expression through the refused call, selected alone.
-fn chain_probe(found: &Found) -> Option<Probe> {
-    let part = chain_through(found)?;
+fn expression_probe(found: &Found) -> Option<Probe> {
+    let part = expression_through(found)?;
     let held = location_of_the_subexpression(found, false);
     let (at, before) = match found.rest.first() {
         None => (held, None),
@@ -1073,20 +1073,20 @@ pub fn settle(case: &Case, refused: &Refused) -> Option<Settled> {
 
 /// The expression through the call the tables refused, and the id of the call it ends in. `None`
 /// where the location holds no expression.
-pub fn chain_through_the_refused_call(
+pub fn expression_through_the_refused_call(
     case: &Case,
     refused: &Refused,
 ) -> Option<(Expression, String)> {
     let found = find(case, &refused.location)?;
-    let chain = chain_through(&found)?;
-    let last = match chain.links().last() {
+    let expression = expression_through(&found)?;
+    let last = match expression.links().last() {
         Some(link) => link.entry_id().to_owned(),
-        None => match chain.start() {
+        None => match expression.start() {
             Start::Call(start) => start.entry_id().to_owned(),
             Start::Input(_) | Start::Hole => return None,
         },
     };
-    Some((chain, last))
+    Some((expression, last))
 }
 
 /// The cases that ask Polars about the part the tables refused, alone, as [`settle`] does, without
@@ -1666,7 +1666,7 @@ pub fn settle_as_a_key(case: &Case, refused: &Refused) -> Option<Settled> {
         [.., (parent, entered), _] => (*parent, refused.location.path().get(*entered)),
         _ => (found.expression, found.rest.first()),
     };
-    let part = chain_up_to(holder, owner)?;
+    let part = expression_up_to(holder, owner)?;
     // What comes before the refused call, as a key, must not be refused for the
     // same reason: the refused call is then not why.
     let before = match owner {
@@ -2774,7 +2774,7 @@ mod tests {
 
     /// A case that selects the expression `a` followed by the `links` (calls with no arguments) on
     /// columns of `receiver`.
-    fn chain_of(receiver: &str, start: &str, links: &[&str]) -> Case {
+    fn case_of_expression(receiver: &str, start: &str, links: &[&str]) -> Case {
         let links: Vec<String> = links
             .iter()
             .map(|id| format!("{{\"entry\":\"{id}\",\"arguments\":{{}}}}"))
@@ -2788,7 +2788,7 @@ mod tests {
 
     /// A case that selects the one expression `a.cum_sum()` on columns of `receiver`.
     fn cum_sum_of(receiver: &str) -> Case {
-        chain_of(receiver, "a", &["Expr.cum_sum"])
+        case_of_expression(receiver, "a", &["Expr.cum_sum"])
     }
 
     fn refused_at_the_link(reason: &str) -> Refused {
@@ -2836,7 +2836,7 @@ mod tests {
         // `a.cum_sum().cum_sum()` of dates: Polars refuses the first running sum
         // for the reason the tables give for the second. The probe through the
         // second is refused, but not at it, so the second is not shown refused.
-        let case = chain_of("Date", "a", &["Expr.cum_sum", "Expr.cum_sum"]);
+        let case = case_of_expression("Date", "a", &["Expr.cum_sum", "Expr.cum_sum"]);
         let reason = "`cum_sum` operation not supported for dtype `date`";
         assert_eq!(settle(&case, &refused_at_link(1, reason)), None);
         // The first is refused at itself.
@@ -2849,12 +2849,12 @@ mod tests {
         // probe through a second call that takes them is refused and nothing says at which call.
         // The part before it is refused alone for the same reason, so the second call is not the
         // cause.
-        let case = chain_of(
+        let case = case_of_expression(
             "Boolean",
             "a",
             &["Expr.dt.total_days", "Expr.dt.total_days"],
         );
-        let first = chain_of("Boolean", "a", &["Expr.dt.total_days"]);
+        let first = case_of_expression("Boolean", "a", &["Expr.dt.total_days"]);
         let reason = observe_probe(&first, Tables::default())
             .refusal
             .expect("Polars refuses the days of a Boolean")
@@ -3285,7 +3285,7 @@ mod tests {
 
     /// A join of `key` with the right key `rk > rk.cum_sum().<inner>`: the second expression is an
     /// argument of the comparison.
-    fn join_with_a_chain_in_the_right_key(inner: &[&str]) -> Case {
+    fn join_with_an_expression_in_the_right_key(inner: &[&str]) -> Case {
         let column = "{\"entry\":\"polars.col\",\"arguments\":{\"name\":{\"columns\":[\"rk\"]}}}";
         let links: Vec<String> = std::iter::once("Expr.cum_sum")
             .chain(inner.iter().copied())
@@ -3329,7 +3329,7 @@ mod tests {
         // reason, so the refused call is not why, though the key before the
         // comparison, `rk`, is allowed.
         let reason = "all join key expressions must be elementwise.";
-        let case = join_with_a_chain_in_the_right_key(&["Expr.cum_max"]);
+        let case = join_with_an_expression_in_the_right_key(&["Expr.cum_max"]);
         assert_eq!(
             settle_as_a_key(&case, &refused_in_the_argument_of_the_right_key(1, reason)),
             None

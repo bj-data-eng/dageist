@@ -74,17 +74,29 @@ pub fn candidates(case: &Case) -> Vec<Case> {
     // left out where the grouping stays finished.
     let mut steps: Vec<Result<Step, _>> = Vec::new();
     for call in call_alternatives(step.call()) {
-        steps.push(Step::chain(step.id().clone(), call, step.links().to_vec()));
+        steps.push(Step::with_methods(
+            step.id().clone(),
+            call,
+            step.links().to_vec(),
+        ));
     }
     for at in 0..step.links().len() {
         for changed in call_alternatives(&step.links()[at]) {
             let mut links = step.links().to_vec();
             links[at] = changed;
-            steps.push(Step::chain(step.id().clone(), step.call().clone(), links));
+            steps.push(Step::with_methods(
+                step.id().clone(),
+                step.call().clone(),
+                links,
+            ));
         }
         let mut links = step.links().to_vec();
         links.remove(at);
-        steps.push(Step::chain(step.id().clone(), step.call().clone(), links));
+        steps.push(Step::with_methods(
+            step.id().clone(),
+            step.call().clone(),
+            links,
+        ));
     }
     for step in steps.into_iter().flatten() {
         if let Ok(document) = Document::new(vec![step]) {

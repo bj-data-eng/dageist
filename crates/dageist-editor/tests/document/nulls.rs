@@ -1,7 +1,7 @@
 //! What the walk says of nulls, replacements, comparisons and casts.
 
 use crate::support::{
-    RequestContext, call, chain, col_call, document, engine_context, field, field_then,
+    RequestContext, call, col_call, document, engine_context, expression_from, field, field_then,
     fixture_engine, integer_literal, many, schema, step,
 };
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
@@ -81,7 +81,7 @@ fn a_replacement_given_many_new_values_beside_one_old_value_is_reported_at_the_r
     );
     let walked = walk_of(
         "LazyFrame.select",
-        select(vec![chain(
+        select(vec![expression_from(
             json!({ "entry": "polars.col", "arguments": { "name": { "columns": ["b"] } } }),
             vec![one_old],
         )]),
@@ -255,7 +255,7 @@ fn a_cast_to_a_dtype_the_tables_do_not_cover_leaves_what_follows_not_known() {
 /// A column of arrays of three given `call` with an argument that is a numeric literal without a
 /// dtype and cast to `target`.
 fn arrays_given_a_cast_number(entry: &str, name: &str, target: &str, options: Value) -> Walk {
-    let number = chain(
+    let number = expression_from(
         call("polars.lit", json!({ "value": { "integer": 2 } })),
         vec![call("Expr.cast", json!({ "dtype": dtype(target) }))],
     );
@@ -308,14 +308,14 @@ fn a_missing_comparison_of_a_column_whose_dtype_is_not_known_is_not_judged_in_a_
         )
     };
     for method in ["Expr.eq_missing", "Expr.ne_missing"] {
-        let beside = chain(
+        let beside = expression_from(
             col_call("x"),
             vec![
                 cast(),
                 call(method, json!({ "other": integer_literal(300) })),
             ],
         );
-        let swapped = chain(
+        let swapped = expression_from(
             call("polars.lit", json!({ "value": { "integer": 300 } })),
             vec![call(
                 method,
@@ -334,7 +334,7 @@ fn a_missing_comparison_of_a_column_whose_dtype_is_not_known_is_not_judged_in_a_
 fn a_null_literal_of_another_dtype_given_to_a_fill_leaves_what_it_gives_not_known() {
     // Polars gives the supertype of the two at schema resolution, and the dtype of what it fills
     // at execution, where the null is folded away, for a list, so the walk does not say which.
-    let filler = chain(
+    let filler = expression_from(
         json!({
             "entry": "polars.lit",
             "arguments": { "value": { "boolean": null }, "dtype": dtype("Float64") },

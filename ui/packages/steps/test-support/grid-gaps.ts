@@ -37,7 +37,7 @@ import type { Cover, Gap, StartKind } from '../src/model/limits';
 import { FOUND_BY, coverKey } from '../src/model/limits';
 import { methodFamilies, startOffers } from '../src/model/offers';
 import { valueDrawing } from '../src/model/words';
-import { bare, calls, chain, col, input, lit } from './expressions';
+import { bare, calls, expressionFrom, col, input, lit } from './expressions';
 import { actionsOfSlot, canPick, isDrawn, routeOf, wordsAt } from './insertionPoints';
 import { sorted } from './sorted';
 
@@ -156,7 +156,7 @@ function typedStart(kind: StartKind): Start {
   return {
     kind,
     name: literal.shown,
-    expression: chain(calls(lit(value))),
+    expression: expressionFrom(calls(lit(value))),
     leads: valueAfter(dtypes, 'one'),
   };
 }
@@ -188,19 +188,19 @@ export const STARTS: readonly Start[] = [
   {
     kind: 'field',
     name: FIELD.name,
-    expression: chain(calls(col(FIELD.name))),
+    expression: expressionFrom(calls(col(FIELD.name))),
     leads: valueAfter(null, 'many'),
   },
   {
     kind: 'connectedValue',
     name: VALUE.name,
-    expression: chain(input(VALUE.name)),
+    expression: expressionFrom(input(VALUE.name)),
     leads: valueAfter(null, 'one'),
   },
   {
     kind: 'connectedList',
     name: LIST.name,
-    expression: chain(input(LIST.name)),
+    expression: expressionFrom(input(LIST.name)),
     // The values of another table: a count of their own, and not the rows of this one.
     leads: valueAfter(null, 'counted'),
   },
@@ -213,13 +213,13 @@ export const STARTS: readonly Start[] = [
   ...FUNCTIONS.map((entry): Start => ({
     kind: 'function',
     name: entry.id,
-    expression: chain(calls(bare(entry.id))),
+    expression: expressionFrom(calls(bare(entry.id))),
     leads: (after) => after.kind === 'value',
   })),
   {
     kind: 'function',
     name: 'polars.when',
-    expression: chain(calls(bare('polars.when'))),
+    expression: expressionFrom(calls(bare('polars.when'))),
     leads: (after) => after.kind === 'condition',
   },
 ];

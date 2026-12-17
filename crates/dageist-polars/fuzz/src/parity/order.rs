@@ -186,10 +186,10 @@ fn sort_keys(arguments: &Value) -> Option<Vec<String>> {
         };
         let items = held["many"].as_array()?;
         for item in items {
-            let chain = &item["expression"];
-            let plain = chain["then"].as_array().is_some_and(Vec::is_empty)
-                && chain["start"]["entry"] == "polars.col";
-            let names = chain["start"]["arguments"]["name"]["columns"].as_array()?;
+            let expression = &item["expression"];
+            let plain = expression["then"].as_array().is_some_and(Vec::is_empty)
+                && expression["start"]["entry"] == "polars.col";
+            let names = expression["start"]["arguments"]["name"]["columns"].as_array()?;
             if !plain {
                 return None;
             }
@@ -284,9 +284,9 @@ fn names_of(columns: &Value, made: Columns) -> Columns {
 /// for the methods of the expression: where the free call is its last, the values it makes are the
 /// ones it gives.
 fn column_of(expression: &Value) -> Columns {
-    let chain = &expression["expression"];
-    let start = &chain["start"];
-    let links = chain["then"].as_array().map_or(&[][..], Vec::as_slice);
+    let expression = &expression["expression"];
+    let start = &expression["start"];
+    let links = expression["then"].as_array().map_or(&[][..], Vec::as_slice);
     let (last, before) = links
         .split_last()
         .map_or((None, &[][..]), |(last, before)| (Some(last), before));

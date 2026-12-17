@@ -3,7 +3,7 @@
 
 use dageist_fuzz::grid::{Choices, Grid, Judged, Kind, Outcome};
 use dageist_polars_fuzz::ask::{self, Connected};
-use dageist_polars_fuzz::doc::{call, chain, column, column_then, integer_literal, many};
+use dageist_polars_fuzz::doc::{call, column, column_then, expression_from, integer_literal, many};
 use dageist_polars_fuzz::judge::{Case, Connections};
 use dageist_polars_fuzz::parity;
 use polars::prelude::*;
@@ -159,7 +159,7 @@ fn first(name: &str) -> Value {
 }
 
 fn condition(then: Value, otherwise: Value) -> Value {
-    chain(
+    expression_from(
         call(
             "polars.when",
             json!({ "predicates": many(vec![column("f")]) }),
@@ -224,7 +224,7 @@ fn named_pairs() -> Vec<(&'static str, Join)> {
             ),
         ),
     ];
-    let paired_chains = |entry, left_args, right_args| {
+    let paired_expressions = |entry, left_args, right_args| {
         paired(
             vec![column("k"), column_then("k", vec![call(entry, left_args)])],
             vec![
@@ -237,15 +237,15 @@ fn named_pairs() -> Vec<(&'static str, Join)> {
     cases.extend([
         (
             "chain returning Boolean keeps its start's name",
-            paired_chains("Expr.is_null", json!({}), json!({})),
+            paired_expressions("Expr.is_null", json!({}), json!({})),
         ),
         (
             "aggregate chain keeps its start's name",
-            paired_chains("Expr.sum", json!({}), json!({})),
+            paired_expressions("Expr.sum", json!({}), json!({})),
         ),
         (
             "chain with another column keeps its start's name",
-            paired_chains(
+            paired_expressions(
                 "Expr.sub",
                 json!({ "other": column("a") }),
                 json!({ "other": column("ra") }),
@@ -315,7 +315,7 @@ fn expanded_pairs() -> [(&'static str, Join); 4] {
         )
     };
     let columns = |names: &[&str]| {
-        chain(
+        expression_from(
             call("polars.col", json!({ "name": { "columns": names } })),
             vec![],
         )
@@ -388,7 +388,7 @@ fn membership() -> [(&'static str, Join); 11] {
     let lookup = |other| column_then("a", vec![is_in(other)]);
     let implode = || call("Expr.implode", json!({}));
     let literal = |links| {
-        chain(
+        expression_from(
             call(
                 "polars.lit",
                 json!({ "value": { "integer": 1 }, "dtype": { "dtype": "Int64" } }),
@@ -404,7 +404,7 @@ fn membership() -> [(&'static str, Join); 11] {
             expected,
         )
     };
-    let twice = chain(
+    let twice = expression_from(
         call(
             "polars.when",
             json!({

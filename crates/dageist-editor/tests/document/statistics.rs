@@ -5,11 +5,11 @@ use dageist_engine_contract::{RefusalSource, Rule};
 use serde_json::{Value, json};
 
 use crate::order::{gives, join_walk, method, select_after, select_walk};
-use crate::support::{call, chain, field, field_then};
+use crate::support::{call, expression_from, field, field_then};
 
 /// The expression argument `polars.lit(number)` of a float.
 fn float(number: f64) -> Value {
-    chain(
+    expression_from(
         call("polars.lit", json!({ "value": { "float": number } })),
         vec![],
     )

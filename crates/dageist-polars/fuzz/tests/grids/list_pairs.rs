@@ -72,7 +72,7 @@
 use dageist_catalog::allowed::{Context, Outer, Representative};
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
 use dageist_polars_fuzz::contexts;
-use dageist_polars_fuzz::doc::{self, call, chain, column, many, then};
+use dageist_polars_fuzz::doc::{self, call, column, expression_from, many, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Kind, Outcome, Question};
 use dageist_polars_fuzz::lists::{self, Listed};
 use dageist_polars_fuzz::literals::Written;
@@ -205,7 +205,7 @@ fn expression_of(held: &Held, expression_context: ExpressionContext) -> Result<V
     match held {
         Held::Column(column, form) => {
             let (start, links) = given(column, *form, expression_context, "as an expression")?;
-            Ok(chain(start, links))
+            Ok(expression_from(start, links))
         }
         Held::Literal(written, word) => Ok(written.expression(word.as_deref())),
         Held::Typed(list, word) => Ok(list.expression(word.as_deref())),
@@ -219,15 +219,15 @@ fn expression_of(held: &Held, expression_context: ExpressionContext) -> Result<V
         Held::Built(column, wrap) => {
             let (start, links) =
                 given(column, Form::Column, expression_context, "as an expression")?;
-            Ok(gathered(chain(start, links), *wrap))
+            Ok(gathered(expression_from(start, links), *wrap))
         }
         Held::Structed(column, wrap) => {
             let (start, links) =
                 given(column, Form::Column, expression_context, "as an expression")?;
-            let record = chain(
+            let record = expression_from(
                 call(
                     "polars.struct",
-                    json!({ "exprs": many(vec![chain(start, links)]) }),
+                    json!({ "exprs": many(vec![expression_from(start, links)]) }),
                 ),
                 Vec::new(),
             );
@@ -239,7 +239,7 @@ fn expression_of(held: &Held, expression_context: ExpressionContext) -> Result<V
 /// `item` gathered into a list, or into an array of that many of it, by the function that makes one.
 fn gathered(item: Value, wrap: Wrap) -> Value {
     match wrap {
-        Wrap::List => chain(
+        Wrap::List => expression_from(
             call("polars.concat_list", json!({ "exprs": item })),
             Vec::new(),
         ),
@@ -252,7 +252,7 @@ fn gathered(item: Value, wrap: Wrap) -> Value {
                     many(vec![item; width.saturating_sub(1)]),
                 );
             }
-            chain(
+            expression_from(
                 call("polars.concat_arr", Value::Object(arguments)),
                 Vec::new(),
             )

@@ -13,8 +13,8 @@ use dageist_engine_contract::{
 use serde_json::{Value, json};
 
 use crate::support::{
-    FixtureEngine, RequestContext, call, chain, document, field, integer_literal, many, schema,
-    step, string_literal,
+    FixtureEngine, RequestContext, call, document, expression_from, field, integer_literal, many,
+    schema, step, string_literal,
 };
 
 fn columns() -> Schema {
@@ -121,7 +121,7 @@ fn starting(entry: &str, named: &[(&str, &str)], more: Value) -> Value {
     for (parameter, column) in named {
         arguments[*parameter] = field(column);
     }
-    chain(call(entry, arguments), vec![])
+    expression_from(call(entry, arguments), vec![])
 }
 
 /// The column `name` followed by the one method `entry` given `arguments`.
@@ -130,14 +130,14 @@ fn method(name: &str, entry: &str, arguments: Value) -> Value {
 }
 
 fn number(value: f64) -> Value {
-    chain(
+    expression_from(
         call("polars.lit", json!({ "value": { "float": value } })),
         vec![],
     )
 }
 
 fn typed(value: Value, dtype: &str) -> Value {
-    chain(
+    expression_from(
         call(
             "polars.lit",
             json!({ "value": value, "dtype": { "dtype": dtype } }),
@@ -209,7 +209,7 @@ fn the_angle_of_a_struct_is_refused_as_the_height_and_as_the_distance() {
 
 /// The field `x` of the struct column `o`.
 fn the_field() -> Value {
-    chain(
+    expression_from(
         call("polars.col", json!({ "name": { "columns": ["o"] } })),
         vec![call(
             "Expr.struct.field",
@@ -226,7 +226,7 @@ fn each_function_of_two_expressions_is_named_after_the_first_of_them() {
         let mut arguments = more;
         arguments[first] = the_field();
         arguments[second] = field("a");
-        chain(call(entry, arguments), vec![])
+        expression_from(call(entry, arguments), vec![])
     };
     let window = json!({ "window_size": { "integer": 2 } });
     let named_x = [
@@ -369,7 +369,7 @@ fn extend_constant_reads_its_count_as_an_unsigned_integer() {
     assert_eq!(counted(string_literal("-1")), rule);
     assert_eq!(counted(string_literal("abc")), rule);
     assert_eq!(counted(typed(json!({ "boolean": null }), "Int64")), rule);
-    let null = chain(
+    let null = expression_from(
         call("polars.lit", json!({ "value": { "boolean": null } })),
         vec![],
     );
@@ -429,7 +429,7 @@ fn the_indices_of_the_true_values_of_a_boolean_are_a_count_the_data_decide() {
 fn two_counted_expressions_that_are_not_as_many_are_refused_where_one_is_one_value() {
     // The rows of `a` beside the rows of `k` are as many; one value beside a column is met by each row.
     let beside = |first: Value, second: Value| {
-        walked(chain(
+        walked(expression_from(
             call("polars.arctan2", json!({ "y": first, "x": second })),
             vec![],
         ))

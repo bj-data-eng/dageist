@@ -7,7 +7,7 @@ use dageist_engine_contract::{BuildError, Segment, Value};
 use serde_json::json;
 
 use super::{inside, parameter, read, refused};
-use crate::support::{call, chain, field_then, many, step};
+use crate::support::{call, expression_from, field_then, many, step};
 
 fn string_literal(word: &str) -> Literal {
     Literal::String(word.to_owned())
@@ -85,7 +85,7 @@ fn an_integer_a_float_cannot_hold_exactly_stays_an_integer_for_the_model_to_refu
     let document = read(vec![step(
         "close",
         "LazyFrame.select",
-        json!({ "exprs": many(vec![field_then("a", vec![call("Expr.is_close", json!({ "other": chain(json!({ "hole": null }), vec![]) }))])]) }),
+        json!({ "exprs": many(vec![field_then("a", vec![call("Expr.is_close", json!({ "other": expression_from(json!({ "hole": null }), vec![]) }))])]) }),
     )]);
     let abs_tol = inside(
         0,

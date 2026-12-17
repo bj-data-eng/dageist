@@ -29,8 +29,8 @@ use dageist_fuzz::grid::{Choices, Grid, Known, Pattern, Scale, Verdicts};
 use dageist_polars::polars_types::from_polars_dtype;
 use dageist_polars_fuzz::axes;
 use dageist_polars_fuzz::doc::{
-    call, chain, column, column_then, float_literal, integer, integer_literal, many, named,
-    string_literal, then,
+    call, column, column_then, expression_from, float_literal, integer, integer_literal, many,
+    named, string_literal, then,
 };
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals::{self, Written};
@@ -1129,7 +1129,7 @@ fn condition(predicate: Value, statement: Value, otherwise: Option<Value>) -> Va
     if let Some(statement) = otherwise {
         links.push(call("Then.otherwise", json!({ "statement": statement })));
     }
-    chain(
+    expression_from(
         call(
             "polars.when",
             json!({ "predicates": many(vec![predicate]) }),
@@ -1234,7 +1234,7 @@ fn predicates() -> Choices<Predicate> {
             condition(predicate, null_list(), Some(null_list()))
         }),
         ("a date made with a null day, Expr.max", |_| {
-            chain(
+            expression_from(
                 call(
                     "polars.date",
                     json!({ "year": integer_literal(2000), "month": integer_literal(1), "day": Written::Null.expression(None) }),
@@ -1729,7 +1729,7 @@ fn a_group_by_whose_calls_do_not_end_in_one_finishing_call_is_refused_before_pol
             json!({ "predicates": many(vec![Written::Boolean(true).expression(None)]) }),
         )
     };
-    let chains = Choices::of(
+    let call_sequences = Choices::of(
         "calls",
         [
             ("len", vec![len()]),
@@ -1751,8 +1751,8 @@ fn a_group_by_whose_calls_do_not_end_in_one_finishing_call_is_refused_before_pol
         ],
     );
     let question = Question::any_refusal();
-    let verdicts = Grid::<Option<Vec<Value>>>::new("group-chains")
-        .axis(chains, |point, calls| *point = Some(calls.clone()))
+    let verdicts = Grid::<Option<Vec<Value>>>::new("group-call-sequences")
+        .axis(call_sequences, |point, calls| *point = Some(calls.clone()))
         .judge(|point| {
             question.judge(Case::of_grouping(
                 by(vec![column("n")]),

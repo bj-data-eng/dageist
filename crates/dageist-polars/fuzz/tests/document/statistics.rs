@@ -13,12 +13,13 @@ use serde_json::{Value, json};
 use crate::documents::{documents, inputs};
 use crate::order::{after, boolean, cells, dtype_of, method, selecting, strings, with_gaps, word};
 use crate::support::{
-    RequestContext, call, chain, engine_context, field, field_then, integer_literal, working_rows,
+    RequestContext, call, engine_context, expression_from, field, field_then, integer_literal,
+    working_rows,
 };
 
 /// The expression argument `polars.lit(number)` of a float.
 fn float(number: f64) -> Value {
-    chain(
+    expression_from(
         call("polars.lit", json!({ "value": { "float": number } })),
         vec![],
     )

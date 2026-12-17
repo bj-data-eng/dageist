@@ -117,7 +117,7 @@ pub enum EditProblem {
     },
     /// A function that takes no expression that another expression could be the first value of:
     /// it cannot wrap an expression.
-    TakesNoChain {
+    TakesNoExpression {
         /// The entry's identifier.
         entry: &'static str,
     },
@@ -190,7 +190,7 @@ impl fmt::Display for EditProblem {
             }
             Self::UnknownEntry(entry) => write!(formatter, "the catalogue has no entry `{entry}`"),
             Self::NoStart { entry } => write!(formatter, "`{entry}` cannot start a step"),
-            Self::TakesNoChain { entry } => {
+            Self::TakesNoExpression { entry } => {
                 write!(
                     formatter,
                     "`{entry}` takes no expression to pass the expression to"

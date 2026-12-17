@@ -34,7 +34,7 @@ use dageist_fuzz::grid::Scale;
 use dageist_fuzz::grid::{Choices, Grid, Known, Outcome, Pattern};
 use dageist_polars_fuzz::axes::{self, Param};
 use dageist_polars_fuzz::contexts;
-use dageist_polars_fuzz::doc::{call, chain, column, column_call, integer_literal, many};
+use dageist_polars_fuzz::doc::{call, column, column_call, expression_from, integer_literal, many};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Question};
 use dageist_polars_fuzz::lists::{self, Element, Listed};
 use dageist_polars_fuzz::world::{Column, World};
@@ -530,7 +530,7 @@ fn parameter_case(point: &Parameter) -> Result<Case, String> {
     let param = point.param.as_ref().ok_or("no parameter")?;
     let (list, word) = point.list.as_ref().ok_or("no list")?;
     let varied = list.expression(*word);
-    let item = chain(
+    let item = expression_from(
         column_call(&column_held.name),
         vec![call(
             param.method(),
@@ -601,7 +601,7 @@ struct Shifted {
 fn shifted_case(point: &Shifted) -> Result<Case, String> {
     let held = point.column.as_ref().ok_or("no column")?;
     let (list, word) = point.list.as_ref().ok_or("no list")?;
-    let item = chain(
+    let item = expression_from(
         column_call(&held.name),
         vec![call(
             "Expr.shift",

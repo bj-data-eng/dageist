@@ -66,7 +66,7 @@ fn every_of(every: Every) -> Value {
     match every {
         Every::Typed(length) => string_literal(length),
         Every::Column(name) => column(name),
-        Every::Made(length) => dageist_polars_fuzz::doc::chain(
+        Every::Made(length) => dageist_polars_fuzz::doc::expression_from(
             call("polars.lit", json!({ "value": { "string": length } })),
             vec![call("Expr.str.to_lowercase", json!({}))],
         ),

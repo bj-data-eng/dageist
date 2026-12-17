@@ -5,17 +5,25 @@ import type { ArgumentView, CallView } from '@dageist/host';
 import { decodeCatalogue } from '@dageist/host';
 
 import catalogueFixture from '../../../host/fixtures/catalogue.json';
-import { HOLE_START, bare, calls, chain, col, input, lit } from '../../test-support/expressions';
+import {
+  HOLE_START,
+  bare,
+  calls,
+  expressionFrom,
+  col,
+  input,
+  lit,
+} from '../../test-support/expressions';
 import { indexCatalogue } from './catalogue';
 import type { ExpressionView, TestView } from './doc';
 import type { Group, ListedWord, PieceKind } from './words';
 import {
   GROUPS_OF_WORD,
   actionsOf,
-  chainBodyOf,
+  expressionBodyOf,
   fieldInsertion,
   lineDrawing,
-  listsChainRow,
+  listsExpressionRow,
   listsOf,
   noAddition,
   startWordOf,
@@ -117,13 +125,13 @@ describe('the groups a word lists', () => {
 
   it('are the expression row, literals, inputs and columns for a value, and functions where it is in the document', () => {
     expect(listsOf({ word: 'value', fromPath: false })).toEqual([
-      'chain',
+      'expression',
       'values',
       'inputs',
       'fields',
     ]);
     expect(listsOf({ word: 'value', fromPath: true })).toEqual([
-      'chain',
+      'expression',
       'values',
       'inputs',
       'fields',
@@ -142,8 +150,8 @@ describe('the groups a word lists', () => {
   });
 
   it('hold the row that begins an expression only while nothing is typed', () => {
-    expect(listsChainRow('')).toBe(true);
-    expect(listsChainRow('a')).toBe(false);
+    expect(listsExpressionRow('')).toBe(true);
+    expect(listsExpressionRow('a')).toBe(false);
   });
 });
 
@@ -201,51 +209,61 @@ describe('the adding of a part that has none', () => {
 describe('how a slot draws the value it holds', () => {
   it('is as a word for no value, and for a connected input or a numeric or string literal that is not in the document', () => {
     expect(valueDrawing(null, true)).toEqual({ drawn: 'word', shape: { kind: 'unset' } });
-    expect(valueDrawing(chain(HOLE_START), true)).toEqual({
+    expect(valueDrawing(expressionFrom(HOLE_START), true)).toEqual({
       drawn: 'word',
       shape: { kind: 'unset' },
     });
-    expect(valueDrawing(chain(input('as_of')), false)).toEqual({
+    expect(valueDrawing(expressionFrom(input('as_of')), false)).toEqual({
       drawn: 'word',
       shape: { kind: 'input', name: 'as_of' },
     });
-    expect(valueDrawing(chain(calls(lit({ kind: 'integer', shown: '5' }))), false)).toEqual({
+    expect(
+      valueDrawing(expressionFrom(calls(lit({ kind: 'integer', shown: '5' }))), false),
+    ).toEqual({
       drawn: 'word',
       shape: { kind: 'literal', shown: '5', isString: false },
     });
   });
 
   it('is as a word that a method can follow for a connected input, and a numeric or string literal, in the document', () => {
-    expect(valueDrawing(chain(input('as_of')), true)).toEqual({
+    expect(valueDrawing(expressionFrom(input('as_of')), true)).toEqual({
       drawn: 'start',
       shape: { kind: 'input', name: 'as_of' },
     });
-    expect(valueDrawing(chain(calls(lit({ kind: 'integer', shown: '5' }))), true)).toEqual({
-      drawn: 'start',
-      shape: { kind: 'literal', shown: '5', isString: false },
-    });
-    expect(valueDrawing(chain(calls(lit({ kind: 'string', value: 'a' }))), true)).toEqual({
+    expect(valueDrawing(expressionFrom(calls(lit({ kind: 'integer', shown: '5' }))), true)).toEqual(
+      {
+        drawn: 'start',
+        shape: { kind: 'literal', shown: '5', isString: false },
+      },
+    );
+    expect(valueDrawing(expressionFrom(calls(lit({ kind: 'string', value: 'a' }))), true)).toEqual({
       drawn: 'start',
       shape: { kind: 'literal', shown: 'a', isString: true },
     });
   });
 
   it('is as an expression for a column and for anything with methods, once it is in the document', () => {
-    expect(valueDrawing(chain(calls(col('document_id'))), true)).toEqual({ drawn: 'chain' });
-    expect(valueDrawing(chain(calls(col('document_id')), [bare('Expr.abs')]), true)).toEqual({
-      drawn: 'chain',
+    expect(valueDrawing(expressionFrom(calls(col('document_id'))), true)).toEqual({
+      drawn: 'expression',
     });
-    expect(valueDrawing(chain(input('as_of'), [bare('Expr.abs')]), true)).toEqual({
-      drawn: 'chain',
+    expect(
+      valueDrawing(expressionFrom(calls(col('document_id')), [bare('Expr.abs')]), true),
+    ).toEqual({
+      drawn: 'expression',
+    });
+    expect(valueDrawing(expressionFrom(input('as_of'), [bare('Expr.abs')]), true)).toEqual({
+      drawn: 'expression',
     });
   });
 
   it('is as a word for a column not in the document yet, and as no value for an expression not in it', () => {
-    expect(valueDrawing(chain(calls(col('document_id'))), false)).toEqual({
+    expect(valueDrawing(expressionFrom(calls(col('document_id'))), false)).toEqual({
       drawn: 'word',
       shape: { kind: 'column', name: 'document_id' },
     });
-    expect(valueDrawing(chain(calls(col('document_id')), [bare('Expr.abs')]), false)).toEqual({
+    expect(
+      valueDrawing(expressionFrom(calls(col('document_id')), [bare('Expr.abs')]), false),
+    ).toEqual({
       drawn: 'word',
       shape: { kind: 'unset' },
     });
@@ -253,43 +271,54 @@ describe('how a slot draws the value it holds', () => {
 });
 
 describe('how an expression is laid out', () => {
-  const when = chain(calls(bare('polars.when')), [bare('When.then'), bare('Then.otherwise')]);
+  const when = expressionFrom(calls(bare('polars.when')), [
+    bare('When.then'),
+    bare('Then.otherwise'),
+  ]);
 
   it('is as lines for a `when` with its `then` and `otherwise`', () => {
-    expect(chainBodyOf(when)).toMatchObject({ body: 'when', layout: { before: 2 } });
+    expect(expressionBodyOf(when)).toMatchObject({ body: 'when', layout: { before: 2 } });
   });
 
   it('is as one word for `element`', () => {
-    expect(chainBodyOf(chain(calls(bare('polars.element'))))).toEqual({ body: 'element' });
+    expect(expressionBodyOf(expressionFrom(calls(bare('polars.element'))))).toEqual({
+      body: 'element',
+    });
   });
 
   it('is as a name with what it was given for a function with no word of its own, and for a `when` with no case', () => {
-    expect(chainBodyOf(chain(calls(bare('polars.int_range'))))).toEqual({ body: 'function' });
-    expect(chainBodyOf(chain(calls(bare('polars.when'))))).toEqual({ body: 'function' });
+    expect(expressionBodyOf(expressionFrom(calls(bare('polars.int_range'))))).toEqual({
+      body: 'function',
+    });
+    expect(expressionBodyOf(expressionFrom(calls(bare('polars.when'))))).toEqual({
+      body: 'function',
+    });
   });
 
   it('is as the word it begins with for a column, an input and no value yet', () => {
-    expect(chainBodyOf(chain(calls(col('document_id'))))).toEqual({ body: 'start' });
-    expect(chainBodyOf(chain(input('as_of')))).toEqual({ body: 'start' });
-    expect(chainBodyOf(chain(HOLE_START))).toEqual({ body: 'start' });
+    expect(expressionBodyOf(expressionFrom(calls(col('document_id'))))).toEqual({ body: 'start' });
+    expect(expressionBodyOf(expressionFrom(input('as_of')))).toEqual({ body: 'start' });
+    expect(expressionBodyOf(expressionFrom(HOLE_START))).toEqual({ body: 'start' });
   });
 
   it('is as the numeric or string literal it begins with, not as the function that holds it', () => {
-    expect(chainBodyOf(chain(calls(lit({ kind: 'integer', shown: '5' }))))).toEqual({
+    expect(expressionBodyOf(expressionFrom(calls(lit({ kind: 'integer', shown: '5' }))))).toEqual({
       body: 'typed',
       shown: '5',
       isString: false,
     });
     expect(
-      chainBodyOf(chain(calls(lit({ kind: 'string', value: 'a' })), [bare('Expr.abs')])),
+      expressionBodyOf(
+        expressionFrom(calls(lit({ kind: 'string', value: 'a' })), [bare('Expr.abs')]),
+      ),
     ).toEqual({ body: 'typed', shown: 'a', isString: true });
   });
 });
 
 describe('the word an expression begins with', () => {
   it('lists the literals where the expression begins with a numeric or string literal, so it can be retyped', () => {
-    const typed = chainBodyOf(
-      chain(calls(lit({ kind: 'integer', shown: '5' })), [bare('Expr.abs')]),
+    const typed = expressionBodyOf(
+      expressionFrom(calls(lit({ kind: 'integer', shown: '5' })), [bare('Expr.abs')]),
     );
 
     expect(startWordOf(typed)).toEqual({ word: 'typedStart' });
@@ -297,23 +326,23 @@ describe('the word an expression begins with', () => {
   });
 
   it('is the word that lists the options of a function for an expression that begins with one, where it has some', () => {
-    const body = chainBodyOf(chain(calls(bare('polars.datetime'))));
+    const body = expressionBodyOf(expressionFrom(calls(bare('polars.datetime'))));
 
     expect(startWordOf(body, true)).toEqual({ word: 'functionStart', options: true });
     expect(startWordOf(body, false)).toEqual({ word: 'functionStart', options: false });
     expect(listsOf(startWordOf(body, true))).toEqual(['options', 'functions', 'inputs', 'fields']);
     expect(listsOf(startWordOf(body, false))).not.toContain('options');
     // The options a column or an input has are none, whatever is asked.
-    expect(startWordOf(chainBodyOf(chain(calls(col('document_id')))), true)).toEqual({
+    expect(startWordOf(expressionBodyOf(expressionFrom(calls(col('document_id')))), true)).toEqual({
       word: 'chainStart',
     });
   });
 
   it('is the word that lists no literal for a column, an input and no value yet', () => {
     for (const body of [
-      chainBodyOf(chain(calls(col('document_id')))),
-      chainBodyOf(chain(input('as_of'))),
-      chainBodyOf(chain(HOLE_START)),
+      expressionBodyOf(expressionFrom(calls(col('document_id')))),
+      expressionBodyOf(expressionFrom(input('as_of'))),
+      expressionBodyOf(expressionFrom(HOLE_START)),
     ]) {
       expect(startWordOf(body)).toEqual({ word: 'chainStart' });
       expect(listsOf(startWordOf(body))).not.toContain('values');
@@ -323,7 +352,7 @@ describe('the word an expression begins with', () => {
 
 describe('how a line of a condition is drawn', () => {
   it('is as a comparison for a column and one comparison of the entries that compare', () => {
-    const line = chain(calls(col('document_id')), [bare('Expr.eq')]);
+    const line = expressionFrom(calls(col('document_id')), [bare('Expr.eq')]);
     expect(lineDrawing(line, catalogue.comparisons)).toMatchObject({
       drawn: 'condition',
       test: { column: 'document_id' },
@@ -333,20 +362,20 @@ describe('how a line of a condition is drawn', () => {
   it('is as a group for a call of any_horizontal or all_horizontal alone, with the lines it holds', () => {
     const lines: ArgumentView = {
       kind: 'many',
-      items: [chain(calls(col('document_id')), [bare('Expr.eq')])],
+      items: [expressionFrom(calls(col('document_id')), [bare('Expr.eq')])],
     };
     const call = (entry: string): CallView => ({
       entry,
       arguments: [{ parameter: 'exprs', value: lines }],
     });
     expect(
-      lineDrawing(chain(calls(call('polars.any_horizontal'))), catalogue.comparisons),
+      lineDrawing(expressionFrom(calls(call('polars.any_horizontal'))), catalogue.comparisons),
     ).toMatchObject({
       drawn: 'group',
       group: { word: 'any', lines },
     });
     expect(
-      lineDrawing(chain(calls(call('polars.all_horizontal'))), catalogue.comparisons),
+      lineDrawing(expressionFrom(calls(call('polars.all_horizontal'))), catalogue.comparisons),
     ).toMatchObject({
       drawn: 'group',
       group: { word: 'all' },
@@ -354,19 +383,22 @@ describe('how a line of a condition is drawn', () => {
     // With a method after it, it is an expression.
     expect(
       lineDrawing(
-        chain(calls(call('polars.any_horizontal')), [bare('Expr.not_')]),
+        expressionFrom(calls(call('polars.any_horizontal')), [bare('Expr.not_')]),
         catalogue.comparisons,
       ),
-    ).toEqual({ drawn: 'chain' });
+    ).toEqual({ drawn: 'expression' });
   });
 
   it('is as an expression for anything else', () => {
-    expect(lineDrawing(chain(calls(col('document_id'))), catalogue.comparisons)).toEqual({
-      drawn: 'chain',
+    expect(lineDrawing(expressionFrom(calls(col('document_id'))), catalogue.comparisons)).toEqual({
+      drawn: 'expression',
     });
     expect(
-      lineDrawing(chain(calls(col('document_id')), [bare('Expr.abs')]), catalogue.comparisons),
-    ).toEqual({ drawn: 'chain' });
+      lineDrawing(
+        expressionFrom(calls(col('document_id')), [bare('Expr.abs')]),
+        catalogue.comparisons,
+      ),
+    ).toEqual({ drawn: 'expression' });
   });
 });
 
@@ -381,23 +413,25 @@ describe('adding a method after the column of a comparison line', () => {
   };
 
   it('is offered after the column, before the comparison, worded as the first part of an expression words it', () => {
-    expect(fieldInsertion(testOf(chain(calls(col('document_id')), [bare('Expr.eq')])))).toEqual({
+    expect(
+      fieldInsertion(testOf(expressionFrom(calls(col('document_id')), [bare('Expr.eq')]))),
+    ).toEqual({
       label: 'Add a method after document_id',
       at: 0,
     });
   });
 
   it('is offered where the column is not set, saying so', () => {
-    expect(fieldInsertion(testOf(chain(HOLE_START, [bare('Expr.eq')])))).toEqual({
+    expect(fieldInsertion(testOf(expressionFrom(HOLE_START, [bare('Expr.eq')])))).toEqual({
       label: 'Add a method after the column',
       at: 0,
     });
   });
 
   it('makes the line an expression once the method is in, and three words again once it is taken out', () => {
-    const added = chain(calls(col('document_id')), [bare('Expr.abs'), bare('Expr.eq')]);
-    expect(lineDrawing(added, comparisons)).toEqual({ drawn: 'chain' });
-    const removed = chain(calls(col('document_id')), [bare('Expr.eq')]);
+    const added = expressionFrom(calls(col('document_id')), [bare('Expr.abs'), bare('Expr.eq')]);
+    expect(lineDrawing(added, comparisons)).toEqual({ drawn: 'expression' });
+    const removed = expressionFrom(calls(col('document_id')), [bare('Expr.eq')]);
     expect(lineDrawing(removed, comparisons)).toMatchObject({
       drawn: 'condition',
       test: { column: 'document_id' },

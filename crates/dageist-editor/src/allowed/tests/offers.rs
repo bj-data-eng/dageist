@@ -583,8 +583,8 @@ fn the_entries_an_insertion_point_offers_are_those_that_can_follow_what_it_has()
 
 #[test]
 fn a_function_is_offered_to_wrap_an_expression_where_it_takes_a_value_of_what_that_gives() {
-    let chain = select_after(Representative::Int64);
-    let wrapping = wraps(&chain);
+    let expression = select_after(Representative::Int64);
+    let wrapping = wraps(&expression);
     let found = |id: &str| {
         wrapping
             .iter()
@@ -609,14 +609,14 @@ fn a_function_is_offered_to_wrap_an_expression_where_it_takes_a_value_of_what_th
 
 #[test]
 fn a_function_is_refused_where_the_expression_has_no_value_yet() {
-    for chain in [
+    for expression in [
         InsertionPoint::new(Context::step(Outer::Select), After::Start),
         InsertionPoint::new(
             Context::step(Outer::Select),
             After::Condition(ConditionState::When),
         ),
     ] {
-        let wrapping = wraps(&chain);
+        let wrapping = wraps(&expression);
         assert!(!wrapping.is_empty());
         assert!(
             wrapping

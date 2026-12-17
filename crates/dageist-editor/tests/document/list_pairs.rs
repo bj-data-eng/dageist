@@ -9,8 +9,8 @@ use dageist_engine_contract::{
 use serde_json::{Value, json};
 
 use crate::support::{
-    RequestContext, call, chain, col_call, document, engine_context, field, integer_literal, many,
-    step,
+    RequestContext, call, col_call, document, engine_context, expression_from, field,
+    integer_literal, many, step,
 };
 
 fn array(element: Dtype, width: usize) -> Dtype {
@@ -60,7 +60,7 @@ fn walked(expression: Value) -> Walk {
 }
 
 fn on(column: &str, method: &str, argument: &str, other: Value) -> Value {
-    chain(
+    expression_from(
         col_call(column),
         vec![call(method, json!({ argument: other }))],
     )
@@ -147,7 +147,7 @@ fn a_typed_null() -> Value {
 
 /// A null that a cast gives the dtype `List(Int64)`.
 fn a_cast_null() -> Value {
-    chain(
+    expression_from(
         a_null(),
         vec![call(
             "Expr.cast",
@@ -163,8 +163,8 @@ fn a_set_beside_a_null_is_allowed_in_every_context() {
     // walk allows a null literal, with a dtype or without one, or cast, as the other list of each
     // of the four sets, whatever the position and whatever follows.
     let nulls = [
-        ("untyped", chain(a_null(), Vec::new())),
-        ("typed", chain(a_typed_null(), Vec::new())),
+        ("untyped", expression_from(a_null(), Vec::new())),
+        ("typed", expression_from(a_typed_null(), Vec::new())),
         ("cast", a_cast_null()),
     ];
     for method in SETS {
@@ -178,7 +178,7 @@ fn a_set_beside_a_null_is_allowed_in_every_context() {
             let followed = |tail: Vec<Value>| {
                 let mut links = vec![call(method, json!({ "other": nulled.clone() }))];
                 links.extend(tail);
-                chain(col_call("whole"), links)
+                expression_from(col_call("whole"), links)
             };
             for tail in [
                 vec![call("Expr.first", json!({}))],
@@ -199,7 +199,7 @@ fn a_set_beside_a_null_is_allowed_in_every_context() {
                     "{method} beside a null {form}, followed"
                 );
             }
-            let windowed = chain(
+            let windowed = expression_from(
                 col_call("whole"),
                 vec![
                     call(method, json!({ "other": nulled.clone() })),
@@ -221,7 +221,7 @@ fn a_set_beside_a_null_is_allowed_in_every_context() {
 #[test]
 fn a_null_that_is_the_receiver_of_a_set_is_allowed_as_the_other_list_is() {
     for method in SETS {
-        let expression = chain(
+        let expression = expression_from(
             a_typed_null(),
             vec![call(method, json!({ "other": field("whole") }))],
         );
@@ -232,7 +232,7 @@ fn a_null_that_is_the_receiver_of_a_set_is_allowed_as_the_other_list_is() {
 #[test]
 fn a_cast_null_that_a_set_follows_is_allowed_as_a_receiver() {
     for method in SETS {
-        let expression = chain(
+        let expression = expression_from(
             a_null(),
             vec![
                 call("Expr.cast", json!({ "dtype": { "dtype": "List(Int64)" } })),
@@ -362,7 +362,7 @@ fn a_numeric_literal_is_no_list_of_indices_no_array_and_no_value_beside_an_array
     );
     // The number stays open through the calls that keep it so, and when it is the value that is
     // joined to an array.
-    let kept_open = || chain(number_start(), vec![call("Expr.abs", json!({}))]);
+    let kept_open = || expression_from(number_start(), vec![call("Expr.abs", json!({}))]);
     assert_eq!(
         refused_by(on("whole", "Expr.list.gather", "indices", kept_open())).as_deref(),
         rule
@@ -372,7 +372,7 @@ fn a_numeric_literal_is_no_list_of_indices_no_array_and_no_value_beside_an_array
         rule
     );
     assert_eq!(
-        refused_by(chain(
+        refused_by(expression_from(
             number_start(),
             vec![call(
                 "Expr.list.concat",
@@ -401,14 +401,14 @@ fn a_list_of_structs_that_implode_makes_is_not_walked_as_a_list_of_numbers() {
     // on with a table of three rows in the in-memory and the streaming engine where it names a
     // typed error for the bare struct (#237, #292). The walk gives a list of structs no class, so
     // no rule of the dtypes can refuse it: the walk allows it.
-    let imploded = |start: Value| chain(start, vec![call("Expr.implode", json!({}))]);
+    let imploded = |start: Value| expression_from(start, vec![call("Expr.implode", json!({}))]);
     let a_struct =
         |expression: Value| call("polars.struct", json!({ "exprs": many(vec![expression]) }));
     for (name, value) in [
         ("a struct of a column", imploded(a_struct(field("number")))),
         (
             "a struct of a null",
-            imploded(a_struct(chain(a_null(), Vec::new()))),
+            imploded(a_struct(expression_from(a_null(), Vec::new()))),
         ),
     ] {
         for method in SETS {

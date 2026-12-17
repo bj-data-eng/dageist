@@ -143,7 +143,7 @@ export function groupChange(group: GroupWord, picked: GroupWord): GroupChange {
 }
 
 /** What a line that is added can be. */
-export type LineKind = 'test' | 'any' | 'all' | 'chain';
+export type LineKind = 'test' | 'any' | 'all' | 'expression';
 
 /** One thing the list that adds a line offers. */
 export interface LineChoice {
@@ -163,7 +163,7 @@ export function lineChoices(): readonly LineChoice[] {
       label: groupWording(word).text,
       note: `a group of predicates of its own where ${groupWording(word).hint}`,
     })),
-    { kind: 'chain', label: '…', note: 'an expression of its own, ending in a comparison' },
+    { kind: 'expression', label: '…', note: 'an expression of its own, ending in a comparison' },
   ];
 }
 

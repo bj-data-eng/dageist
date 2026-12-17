@@ -482,7 +482,7 @@ pub(crate) enum EditRequest {
     },
     /// The expression up to a method, or its first call, made the first argument of a function that
     /// begins the expression instead.
-    WrapChain {
+    WrapExpression {
         location: EditLocation,
         entry: String,
     },
@@ -606,10 +606,10 @@ impl EditRequest {
             Self::StartWith { expression, entry } => {
                 document.start_with(&location(expression)?, entry)
             }
-            Self::WrapChain {
+            Self::WrapExpression {
                 location: at,
                 entry,
-            } => document.wrap_chain(&location(at)?, entry),
+            } => document.wrap_expression(&location(at)?, entry),
             Self::InsertLink {
                 expression,
                 at,
@@ -843,7 +843,7 @@ pub(crate) enum ProblemView {
     /// An entry that starts no step.
     NoStart { entry: &'static str },
     /// A function with no expression parameter that an expression could be the first argument of.
-    TakesNoChain { entry: &'static str },
+    TakesNoExpression { entry: &'static str },
     /// An expression or entry that is no group of conditions; `entry` is null for an expression
     /// that begins with no call.
     NotAGroup { entry: Option<&'static str> },
@@ -872,7 +872,7 @@ impl ProblemView {
         "outOfRange",
         "unknownEntry",
         "noStart",
-        "takesNoChain",
+        "takesNoExpression",
         "notAGroup",
         "notACondition",
         "cannotAdd",
@@ -906,7 +906,7 @@ fn problem_view(problem: &EditProblem) -> Result<ProblemView, ErrorView> {
             entry: entry.clone(),
         },
         EditProblem::NoStart { entry } => ProblemView::NoStart { entry },
-        EditProblem::TakesNoChain { entry } => ProblemView::TakesNoChain { entry },
+        EditProblem::TakesNoExpression { entry } => ProblemView::TakesNoExpression { entry },
         EditProblem::NotAGroup { entry } => ProblemView::NotAGroup { entry: *entry },
         EditProblem::NotACondition { entry } => ProblemView::NotACondition { entry: *entry },
         EditProblem::CannotAdd(refusal) => ProblemView::CannotAdd {

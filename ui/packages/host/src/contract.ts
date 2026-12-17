@@ -1162,7 +1162,7 @@ export const PROBLEM_KINDS = [
   'outOfRange',
   'unknownEntry',
   'noStart',
-  'takesNoChain',
+  'takesNoExpression',
   'notAGroup',
   'notACondition',
   'cannotAdd',
@@ -1193,7 +1193,7 @@ export type ProblemView =
   /** An entry that adds no step. */
   | { readonly kind: 'noStart'; readonly entry: string }
   /** A function that takes no expression an expression could be the first value of. */
-  | { readonly kind: 'takesNoChain'; readonly entry: string }
+  | { readonly kind: 'takesNoExpression'; readonly entry: string }
   /**
    * An entry or an expression that is no group of conditions; `entry` is `null` for one that begins
    * with no call.
@@ -1356,7 +1356,7 @@ export type EditRequest =
    * is that, made the first value of the function `entry`, which the expression begins with
    * instead; the methods after `location` follow it.
    */
-  | { readonly kind: 'wrapChain'; readonly location: EditLocation; readonly entry: string }
+  | { readonly kind: 'wrapExpression'; readonly location: EditLocation; readonly entry: string }
   | {
       readonly kind: 'insertLink';
       readonly expression: EditLocation;

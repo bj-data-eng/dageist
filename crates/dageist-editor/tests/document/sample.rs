@@ -11,8 +11,8 @@ use dageist_engine_contract::{
 use serde_json::{Value, json};
 
 use crate::support::{
-    RequestContext, call, chain, document, engine_context, fixture_engine, grouping, many, named,
-    schema, step,
+    RequestContext, call, document, engine_context, expression_from, fixture_engine, grouping,
+    many, named, schema, step,
 };
 
 const BOTH: &str = "sample-takes-n-or-a-fraction";
@@ -50,7 +50,7 @@ fn column(name: &str) -> Value {
 }
 
 fn number(value: Value) -> Value {
-    chain(call("polars.lit", json!({ "value": value })), Vec::new())
+    expression_from(call("polars.lit", json!({ "value": value })), Vec::new())
 }
 
 fn integer_literal(number_given: i64) -> Value {
@@ -63,7 +63,7 @@ fn share(number_given: f64) -> Value {
 
 /// The expression `receiver.entry(arguments)`.
 fn sampled(receiver: &str, entry: &str, arguments: Value) -> Value {
-    chain(column(receiver), vec![call(entry, arguments)])
+    expression_from(column(receiver), vec![call(entry, arguments)])
 }
 
 /// The receiver each entry follows: a column of integers and a column of lists.
@@ -161,7 +161,7 @@ fn a_sample_reads_its_count_as_one_value_and_the_sample_of_a_list_may_be_given_a
     let as_a_column = walked(vec![sampled(
         "n",
         "Expr.sample",
-        json!({ "n": chain(column("n"), Vec::new()) }),
+        json!({ "n": expression_from(column("n"), Vec::new()) }),
     )]);
     assert_eq!(
         the_rule_of(&as_a_column).map(|(rule, _)| rule).as_deref(),
@@ -170,13 +170,13 @@ fn a_sample_reads_its_count_as_one_value_and_the_sample_of_a_list_may_be_given_a
     let one_value = walked(vec![sampled(
         "n",
         "Expr.sample",
-        json!({ "n": chain(column("n"), vec![call("Expr.first", json!({}))]) }),
+        json!({ "n": expression_from(column("n"), vec![call("Expr.first", json!({}))]) }),
     )]);
     assert_eq!(the_rule_of(&one_value), None);
     let each = walked(vec![sampled(
         "l",
         "Expr.list.sample",
-        json!({ "n": chain(column("n"), Vec::new()) }),
+        json!({ "n": expression_from(column("n"), Vec::new()) }),
     )]);
     assert_eq!(the_rule_of(&each), None);
 }
@@ -195,7 +195,7 @@ fn the_count_of_a_sample_meets_the_count_of_a_slice_and_of_another_sample_where_
     // The count is exact: a sample of one value of the first value of a column is one value, which
     // meets the column beside it.
     let of_the_first = |count: i64| {
-        chain(
+        expression_from(
             column("n"),
             vec![
                 call("Expr.first", json!({})),
@@ -206,20 +206,23 @@ fn the_count_of_a_sample_meets_the_count_of_a_slice_and_of_another_sample_where_
     assert_eq!(
         the_rule_of(&walked(vec![
             of_the_first(1),
-            chain(column("n"), Vec::new())
+            expression_from(column("n"), Vec::new())
         ])),
         None
     );
     // A sample of two values beside the column that it samples is not as many as its rows.
     assert_eq!(
-        the_rule_of(&walked(vec![two(), chain(column("n"), Vec::new())]))
-            .map(|(rule, _)| rule)
-            .as_deref(),
+        the_rule_of(&walked(vec![
+            two(),
+            expression_from(column("n"), Vec::new())
+        ]))
+        .map(|(rule, _)| rule)
+        .as_deref(),
         Some("values-meet-in-count")
     );
     // A call given neither is one value, and the first value of a column is one too.
     let one = sampled("n", "Expr.sample", json!({}));
-    let first = chain(column("n"), vec![call("Expr.first", json!({}))]);
+    let first = expression_from(column("n"), vec![call("Expr.first", json!({}))]);
     assert_eq!(the_rule_of(&walked(vec![one, first])), None);
 }
 
@@ -228,7 +231,7 @@ fn a_count_given_an_integer_dtype_is_read_and_one_given_another_dtype_is_not() {
     // `lit(2, Boolean)` is `true`, which Polars reads as a count of 1: the walk does not say it
     // is 2, so it meets a sample of one value and a sample of three alike.
     let typed = |dtype: &str| {
-        chain(
+        expression_from(
             call(
                 "polars.lit",
                 json!({ "value": { "integer": 2 }, "dtype": { "dtype": dtype } }),
@@ -305,7 +308,7 @@ fn walked_step(written: Value) -> Walk {
 
 /// The expression `host.over(partition_by=[key])`, or `order_by` for the key of an order.
 fn windowed(host: &str, argument: &str, key: Value) -> Value {
-    chain(
+    expression_from(
         column(host),
         vec![call("Expr.over", json!({ argument: { "many": [key] } }))],
     )
@@ -339,8 +342,8 @@ fn refusal_of_a_window_key(
         entry,
         json!({ "n": integer_literal(1), "fraction": share(0.5) }),
     ));
-    let key = chain(column(receiver), then);
-    let by_k = || json!({ "many": [chain(column("k"), Vec::new())] });
+    let key = expression_from(column(receiver), then);
+    let by_k = || json!({ "many": [expression_from(column("k"), Vec::new())] });
     let walk = match location {
         "aggregate > over.partition_by" => walked_step(json!({
             "id": "g",
@@ -368,7 +371,7 @@ fn refusal_of_a_window_key(
                 json!({
                     "other": { "table": "other" },
                     "left_on": many(vec![windowed("n", argument, key)]),
-                    "right_on": many(vec![chain(column("rn"), Vec::new())]),
+                    "right_on": many(vec![expression_from(column("rn"), Vec::new())]),
                 }),
             ))
         }

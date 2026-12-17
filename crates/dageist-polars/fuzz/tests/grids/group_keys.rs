@@ -26,7 +26,7 @@ use dageist_catalog::{Counting, Entry};
 use dageist_editor::document::Document;
 use dageist_fuzz::grid::{Choices, Judged, Known, Pattern};
 use dageist_polars_fuzz::doc::{
-    call, chain, choice, column, column_then, document, dtype, float_literal, grouping,
+    call, choice, column, column_then, document, dtype, expression_from, float_literal, grouping,
     integer_literal, many, named, pattern, string_literal,
 };
 use polars::prelude::{Expr, IntoLazy, col, len, lit};
@@ -116,7 +116,7 @@ fn rows() -> Choices<usize> {
 
 /// A date literal of the year 2000, as the document says it.
 fn date(day: i64) -> Value {
-    chain(
+    expression_from(
         call(
             "polars.date",
             json!({ "year": integer_literal(2000), "month": integer_literal(1), "day": integer_literal(day) }),
@@ -127,7 +127,7 @@ fn date(day: i64) -> Value {
 
 /// A datetime of the first of January 2000, a number of microseconds after its midnight.
 fn datetime(microseconds: i64) -> Value {
-    chain(
+    expression_from(
         call(
             "polars.datetime",
             json!({
@@ -143,7 +143,7 @@ fn datetime(microseconds: i64) -> Value {
 
 /// A time, a number of microseconds after midnight.
 fn time_of_day(microseconds: i64) -> Value {
-    chain(
+    expression_from(
         call(
             "polars.time",
             json!({ "microsecond": integer_literal(microseconds) }),
@@ -158,7 +158,7 @@ fn interval(text: &str) -> Value {
 
 /// The call of `entry` that makes three values, as the document says it.
 pub(super) fn made(entry: &Entry) -> Result<Value, String> {
-    let calls = |id: &str, arguments: Value| chain(call(id, arguments), vec![]);
+    let calls = |id: &str, arguments: Value| expression_from(call(id, arguments), vec![]);
     Ok(match entry.id().as_str() {
         "polars.int_range" => calls(
             "polars.int_range",
@@ -206,7 +206,7 @@ pub(super) fn with_link(expression: &Value, entry: &str, arguments: Value) -> Va
         .cloned()
         .unwrap_or_default();
     links.push(call(entry, arguments));
-    chain(expression["expression"]["start"].clone(), links)
+    expression_from(expression["expression"]["start"].clone(), links)
 }
 
 /// The literal 1.
@@ -221,7 +221,7 @@ fn on_literal(entry: &str, arguments: Value) -> Value {
 
 /// The condition of `predicate`, which gives `then` where it holds and `otherwise` where it does not.
 fn when_json(predicate: Value, then: Value, otherwise: Value) -> Value {
-    chain(
+    expression_from(
         call(
             "polars.when",
             json!({ "predicates": many(vec![predicate]) }),
@@ -234,7 +234,7 @@ fn when_json(predicate: Value, then: Value, otherwise: Value) -> Value {
 }
 
 fn boolean(boolean: bool) -> Value {
-    chain(
+    expression_from(
         call("polars.lit", json!({ "value": { "boolean": boolean } })),
         vec![],
     )
@@ -242,12 +242,12 @@ fn boolean(boolean: bool) -> Value {
 
 /// The connected list `items`.
 fn list() -> Value {
-    chain(json!({ "input": "items" }), vec![])
+    expression_from(json!({ "input": "items" }), vec![])
 }
 
 /// The struct of `expression` named `x`, and its field `x`.
 fn field_of_struct(expression: Value) -> Value {
-    chain(
+    expression_from(
         call(
             "polars.struct",
             json!({ "named_exprs": named(vec![("x", expression)]) }),
@@ -384,7 +384,7 @@ fn shapes() -> Vec<Shape> {
     add(
         "a column added to the call",
         Box::new(|c| {
-            alone(chain(
+            alone(expression_from(
                 call("polars.col", json!({ "name": { "columns": ["n"] } })),
                 vec![call("Expr.add", json!({ "other": c }))],
             ))
@@ -532,7 +532,7 @@ fn shapes() -> Vec<Shape> {
     add(
         "a literal looked up in the call imploded",
         Box::new(|c| {
-            alone(chain(
+            alone(expression_from(
                 call(
                     "polars.lit",
                     json!({ "value": { "integer": 1 }, "dtype": dtype("Int64") }),

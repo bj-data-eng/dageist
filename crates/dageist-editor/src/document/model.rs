@@ -247,9 +247,9 @@ impl Step {
     /// # Errors
     ///
     /// When the call's entry is not a method of a lazy frame, or it is `group_by`, which needs
-    /// the calls that finish it: see [`chain`](Self::chain).
+    /// the calls that finish it: see [`with_methods`](Self::with_methods).
     pub fn new(id: StepId, call: Call) -> Result<Self, DocumentRefusal> {
-        Self::chain(id, call, Vec::new())
+        Self::with_methods(id, call, Vec::new())
     }
 
     /// The step `id` that makes `call` and the calls in `links` after it, which are calls on a
@@ -262,7 +262,7 @@ impl Step {
     /// `having` and then exactly one call that finishes the grouping, or `group_by` is not
     /// finished. The `Location` is that call, or the last call when the step stops before it is
     /// finished.
-    pub fn chain(id: StepId, call: Call, links: Vec<Call>) -> Result<Self, DocumentRefusal> {
+    pub fn with_methods(id: StepId, call: Call, links: Vec<Call>) -> Result<Self, DocumentRefusal> {
         let entry = checked_entry(&call)?;
         check_position(CallPosition::Step, entry).map_err(DocumentRefusal::new)?;
         let mut stage = GroupStage::from_start(entry);

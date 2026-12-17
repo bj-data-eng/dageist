@@ -277,10 +277,10 @@ const readProblem: Decode<ProblemView> = readTagged<ProblemView>('kind', {
       entry: readField(fields, path, 'entry', readString),
     }),
   },
-  takesNoChain: {
+  takesNoExpression: {
     fields: ['entry'],
     read: (fields, path) => ({
-      kind: 'takesNoChain',
+      kind: 'takesNoExpression',
       entry: readField(fields, path, 'entry', readString),
     }),
   },

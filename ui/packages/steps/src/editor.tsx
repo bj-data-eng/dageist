@@ -265,7 +265,7 @@ export interface StepRequests {
    * method at `path`, or what it begins with where `path` is that, as its first value, and the
    * methods after `path` carrying on after it.
    */
-  readonly wrapChain: (path: Path, entry: string) => EditRequest;
+  readonly wrapExpression: (path: Path, entry: string) => EditRequest;
   readonly insertLink: (
     path: Path,
     at: number,
@@ -339,7 +339,11 @@ function requestsOf(at: StepAt): StepRequests {
     moveEntry: (path, to) => ({ kind: 'moveEntry', entry: locationOf(at, path), to }),
     setStart: (path, start) => ({ kind: 'setStart', expression: locationOf(at, path), start }),
     startWith: (path, entry) => ({ kind: 'startWith', expression: locationOf(at, path), entry }),
-    wrapChain: (path, entry) => ({ kind: 'wrapChain', location: locationOf(at, path), entry }),
+    wrapExpression: (path, entry) => ({
+      kind: 'wrapExpression',
+      location: locationOf(at, path),
+      entry,
+    }),
     insertLink: (path, index, entry, insertionPoint) => ({
       kind: 'insertLink',
       expression: locationOf(at, path),
@@ -412,7 +416,7 @@ export function useStepEdits(): StepEdits {
       moveEntry: async (path, to) => act(drawn, [make.moveEntry(path, to)]),
       setStart: async (path, start) => act(drawn, [make.setStart(path, start)]),
       startWith: async (path, entry) => act(drawn, [make.startWith(path, entry)]),
-      wrapChain: async (path, entry) => act(drawn, [make.wrapChain(path, entry)]),
+      wrapExpression: async (path, entry) => act(drawn, [make.wrapExpression(path, entry)]),
       insertLink: async (path, index, entry, insertionPoint) =>
         act(drawn, [make.insertLink(path, index, entry, insertionPoint)]),
       swapLink: async (path, entry, insertionPoint) =>

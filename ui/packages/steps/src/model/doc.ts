@@ -201,7 +201,7 @@ export type Shape =
   /** A connected input alone. */
   | { readonly kind: 'input'; readonly name: string }
   /** Anything else, which is drawn as the expression written out. */
-  | { readonly kind: 'chain' };
+  | { readonly kind: 'expression' };
 
 /** The identifier of the function that reads a column. */
 export const FIELD_ID = 'polars.col';
@@ -256,7 +256,7 @@ export function listedOf(argument: ArgumentView | undefined): Typed | null {
 
 /** Returns what an expression is, in the editor's terms. */
 export function shapeOf(expression: ExpressionView): Shape {
-  if (expression.links.length > 0) return { kind: 'chain' };
+  if (expression.links.length > 0) return { kind: 'expression' };
   const { start } = expression;
   switch (start.kind) {
     case 'hole':
@@ -266,7 +266,7 @@ export function shapeOf(expression: ExpressionView): Shape {
     case 'call': {
       const name = fieldNameOf(start.call);
       if (name !== null) return { kind: 'column', name };
-      return typedOf(start.call) ?? { kind: 'chain' };
+      return typedOf(start.call) ?? { kind: 'expression' };
     }
     default:
       return start satisfies never;

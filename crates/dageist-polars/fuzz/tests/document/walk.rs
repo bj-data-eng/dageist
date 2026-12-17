@@ -1,8 +1,8 @@
 //! Independent native Polars controls and observations joined with the editor walk.
 
 use crate::support::{
-    RequestContext, call, chain, document, engine_context, field, field_then, fixture_engine,
-    integer_literal, many, named, parameter_scalar, step,
+    RequestContext, call, document, engine_context, expression_from, field, field_then,
+    fixture_engine, integer_literal, many, named, parameter_scalar, step,
 };
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
 use dageist_editor::allowed::{After, InsertionPoint};
@@ -115,7 +115,7 @@ fn item(name: &str, at: usize) -> Vec<Segment> {
 
 /// The expression argument that begins with the connected input `name` and continues with `then`.
 fn from_input(name: &str, then: Vec<Value>) -> Value {
-    chain(json!({ "input": name }), then)
+    expression_from(json!({ "input": name }), then)
 }
 
 /// The step that adds the column `day` from `expression`.
@@ -133,7 +133,7 @@ fn an_untyped_integer_is_the_dtype_polars_gives_it_and_is_no_predicate_with_pola
     assert!(table.filter(lit(1)).collect().is_err());
     let walk = walk_of(
         "LazyFrame.filter",
-        json!({ "predicates": many(vec![chain(
+        json!({ "predicates": many(vec![expression_from(
             call("polars.lit", json!({ "value": { "integer": 1 } })),
             vec![],
         )]) }),
@@ -151,7 +151,7 @@ fn an_untyped_number_that_ends_a_condition_takes_the_dtype_of_the_values_beside_
  {
     // `when(f).then(a).otherwise(0)`: the literal adapts to the integers `a` holds, so the
     // condition gives `Int64`, as Polars gives it.
-    let condition = chain(
+    let condition = expression_from(
         call(
             "polars.when",
             json!({ "predicates": many(vec![field("f")]) }),

@@ -6,7 +6,9 @@ use dageist_editor::document::{Document, Walk};
 use dageist_engine_contract::{Dtype, Inputs, RefusalSource, Schema, TimeZonePolicy};
 use serde_json::{Value, json};
 
-use crate::support::{RequestContext, call, chain, document, engine_context, schema, step};
+use crate::support::{
+    RequestContext, call, document, engine_context, expression_from, schema, step,
+};
 
 const EXACTLY_ONE: &str = "reinterpret-takes-signed-or-a-dtype";
 const OPEN_NUMBER: &str = "open-number-is-not-reinterpreted";
@@ -35,7 +37,7 @@ fn reinterpreted(start: Value, links: Vec<Value>, arguments: Value) -> Walk {
         &document(vec![step(
             "s",
             "LazyFrame.select",
-            json!({ "exprs": { "many": [chain(start, then)] } }),
+            json!({ "exprs": { "many": [expression_from(start, then)] } }),
         )]),
         schema([("n", Dtype::Int64), ("f", Dtype::Float64)]),
     )
@@ -209,7 +211,7 @@ fn a_column_that_is_no_number_is_refused_by_the_tables_and_no_rule() {
         &document(vec![step(
             "s",
             "LazyFrame.select",
-            json!({ "exprs": { "many": [chain(
+            json!({ "exprs": { "many": [expression_from(
                 column("s"),
                 vec![call("Expr.reinterpret", signed(true))],
             )] } }),

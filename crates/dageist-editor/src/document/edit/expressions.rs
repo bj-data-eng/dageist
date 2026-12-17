@@ -89,10 +89,10 @@ impl Document {
     ///
     /// When the `Location` names no method or first call of an expression, `entry` is not in the
     /// catalogue or is not a function that begins an expression, the function takes no expression
-    /// to wrap the expression in ([`EditProblem::TakesNoChain`]), or the model refuses the result:
+    /// to wrap the expression in ([`EditProblem::TakesNoExpression`]), or the model refuses the result:
     /// the expression up to `location` is not a whole expression, as a condition truncated before its
     /// `otherwise` is not.
-    pub fn wrap_chain(&self, location: &Location, entry: &str) -> Result<Self, EditError> {
+    pub fn wrap_expression(&self, location: &Location, entry: &str) -> Result<Self, EditError> {
         let (expression, through) = wrapped_through(location)?;
         let entry = entry_named(entry, location)?;
         check_position(CallPosition::Start, entry).map_err(|cause| {
@@ -106,12 +106,13 @@ impl Document {
             if kept > held.links().len() {
                 return Err(Fault::beyond(1, EditProblem::Nothing));
             }
-            let chain = checked_expression(held.start().clone(), held.links()[..kept].to_vec())
-                .map_err(Fault::refused)?;
-            let Some((start, mut links)) = wrapping_calls(entry, chain)? else {
+            let expression =
+                checked_expression(held.start().clone(), held.links()[..kept].to_vec())
+                    .map_err(Fault::refused)?;
+            let Some((start, mut links)) = wrapping_calls(entry, expression)? else {
                 return Err(Fault::beyond(
                     1,
-                    EditProblem::TakesNoChain {
+                    EditProblem::TakesNoExpression {
                         entry: entry.id().as_str(),
                     },
                 ));

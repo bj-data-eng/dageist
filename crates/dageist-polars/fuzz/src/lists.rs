@@ -134,7 +134,7 @@ impl Listed {
     /// The expression argument that is the list.
     #[must_use]
     pub fn expression(&self, word: Option<&str>) -> Value {
-        doc::chain(self.call(word), Vec::new())
+        doc::expression_from(self.call(word), Vec::new())
     }
 
     /// The label of the list given the dtype `word`.

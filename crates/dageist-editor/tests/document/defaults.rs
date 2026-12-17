@@ -4,7 +4,7 @@
 //! `Expr.shift(n=1)`, `Expr.over(descending=False, mapping_strategy="group_to_rows")`.
 
 use crate::support::{
-    call, chain, document, field, field_then, integer_literal, many, named, step,
+    call, document, expression_from, field, field_then, integer_literal, many, named, step,
 };
 use dageist_editor::document::Document;
 use dageist_engine_contract::{Location, Segment, TimeZonePolicy};
@@ -253,7 +253,7 @@ fn a_number_is_the_default_of_an_expression_only_as_the_count_it_is_the_default_
             )]) }),
         )])
     };
-    let float = chain(
+    let float = expression_from(
         call("polars.lit", json!({ "value": { "float": 1.0 } })),
         Vec::new(),
     );

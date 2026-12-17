@@ -47,7 +47,7 @@
 //! What the grids leave out, and why:
 //!
 //! - the counts of the two branches of a condition and of the values of a replacement, where the
-//!   walk also compares counts (`Rule::ValuesMeetInCount`, in `walk/chain.rs`): the grid of the
+//!   walk also compares counts (`Rule::ValuesMeetInCount`, in `walk/expressions.rs`): the grid of the
 //!   contexts puts one sample at the value of a condition and at its predicate, against a column or
 //!   a null, and no grid of the samples puts two samples, or a sample and another counted value, in
 //!   the branches of a condition or among the values of a replacement. Other grids hold counted
@@ -67,7 +67,9 @@
 use dageist_editor::document::WalkRefusal;
 use dageist_engine_contract::{RefusalSource, Rule};
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Scale, Verdicts};
-use dageist_polars_fuzz::doc::{self, call, chain, column, column_call, column_then, many, then};
+use dageist_polars_fuzz::doc::{
+    self, call, column, column_call, column_then, expression_from, many, then,
+};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals::{self, Written};
 use dageist_polars_fuzz::sample;
@@ -162,7 +164,7 @@ impl Given {
         let text = doc::document(vec![doc::step(
             "s",
             "LazyFrame.select",
-            json!({ "exprs": many(vec![chain(
+            json!({ "exprs": many(vec![expression_from(
                 column_call("n"),
                 vec![call(SAMPLE, Value::Object(self.arguments()))],
             )]) }),
@@ -244,7 +246,7 @@ fn one_value_forms() -> Vec<(&'static str, Value)> {
         ),
         (
             "n=the length of the table",
-            chain(call("polars.len", json!({})), Vec::new()),
+            expression_from(call("polars.len", json!({})), Vec::new()),
         ),
         (
             "n=the first value",
@@ -519,7 +521,7 @@ fn case_of(asks: &Asks) -> Result<Case, String> {
         } => {
             let (start, mut links) = given(held, *form, *expression_context, "as the receiver")?;
             links.push(call(method.id, Value::Object(arguments.arguments())));
-            let expression = chain(start, links);
+            let expression = expression_from(start, links);
             let working = World::get().of(&[held.label.as_str()]);
             match expression_context {
                 ExpressionContext::Context(context) => {
@@ -560,7 +562,7 @@ fn case_of(asks: &Asks) -> Result<Case, String> {
             side_by_side,
         } => {
             let held = World::get().column("Int64");
-            let sampled = chain(
+            let sampled = expression_from(
                 column_call(&held.name),
                 vec![call(SAMPLE, Value::Object(first.arguments()))],
             );
@@ -789,7 +791,7 @@ fn context_calls() -> Choices<Given> {
         .with(
             "sample(n=the length of the table)",
             call_of(
-                Some(chain(call("polars.len", json!({})), Vec::new())),
+                Some(expression_from(call("polars.len", json!({})), Vec::new())),
                 None,
                 BooleanParameter::NotSet,
             ),
@@ -1697,7 +1699,7 @@ fn a_sample_past_what_is_asked_is_no_cell() {
         (SAMPLE, json!({ "n": doc::string_literal("3") })),
         (
             LIST_SAMPLE,
-            json!({ "n": chain(call("polars.col", json!({ "name": doc::columns(&["n", "k"]) })), Vec::new()) }),
+            json!({ "n": expression_from(call("polars.col", json!({ "name": doc::columns(&["n", "k"]) })), Vec::new()) }),
         ),
         (
             LIST_SAMPLE,
@@ -1714,7 +1716,7 @@ fn a_sample_past_what_is_asked_is_no_cell() {
         );
     }
     // Three samples with replacement in one document are held too.
-    let three = chain(
+    let three = expression_from(
         column_call("n"),
         (0..3)
             .map(|_| {

@@ -25,7 +25,7 @@ export interface MethodInsertionProps {
 }
 
 /** What an expression shows and reports. */
-export interface ChainBlocksProps {
+export interface ExpressionBlocksProps {
   /** The expression the document holds. */
   readonly expression: ExpressionView;
   /** The way to the expression in the step. */
@@ -37,19 +37,19 @@ export interface ChainBlocksProps {
 }
 
 /** What draws an expression and the list that adds a method to it. */
-export interface ChainDrawing {
+export interface ExpressionDrawing {
   /** Draws an expression as what it begins with and its methods. */
-  readonly ChainBlocks: (props: ChainBlocksProps) => React.JSX.Element;
+  readonly ExpressionBlocks: (props: ExpressionBlocksProps) => React.JSX.Element;
   /** Draws the list of methods that may be added at an index of an expression. */
   readonly MethodInsertion: (props: MethodInsertionProps) => React.JSX.Element;
 }
 
 /** What draws an expression, set by whatever draws the steps. */
-export const ChainDrawingContext = createContext<ChainDrawing | null>(null);
+export const ExpressionDrawingContext = createContext<ExpressionDrawing | null>(null);
 
 /** Returns what draws an expression, which the steps' list supplies. */
-export function useChainDrawing(): ChainDrawing {
-  const drawing = useContext(ChainDrawingContext);
+export function useExpressionDrawing(): ExpressionDrawing {
+  const drawing = useContext(ExpressionDrawingContext);
   if (drawing === null) throw new Error('An expression is drawn only within a list of steps.');
   return drawing;
 }

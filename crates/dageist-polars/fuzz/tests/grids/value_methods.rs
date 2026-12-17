@@ -51,7 +51,7 @@ use dageist_catalog::Entry;
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Scale, Verdicts};
 use dageist_polars_fuzz::axes;
 use dageist_polars_fuzz::contexts;
-use dageist_polars_fuzz::doc::{self, call, chain, column, many, then};
+use dageist_polars_fuzz::doc::{self, call, column, expression_from, many, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals::{self, Written};
 use dageist_polars_fuzz::world::{Column, World};
@@ -263,14 +263,14 @@ fn expression(spec: &Spec) -> Result<Value, String> {
             Operand::Column(column, form) => {
                 let (start, links) =
                     given(column, *form, spec.expression_context, "as the operand")?;
-                chain(start, links)
+                expression_from(start, links)
             }
             Operand::Literal(written, word) => written.expression(word.as_deref()),
         };
         arguments.insert(name.to_owned(), held);
     }
     links.push(call(spec.which.id(), Value::Object(arguments)));
-    Ok(chain(start, links))
+    Ok(expression_from(start, links))
 }
 
 /// The case of the cell: the expression in its context, on a table of the columns the cell holds.

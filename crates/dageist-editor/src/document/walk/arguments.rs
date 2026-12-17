@@ -136,7 +136,7 @@ impl Walker<'_> {
             self.refuse(&rule_refusal_because(rule, &said), false);
         }
         let none_was_left_out = self.none_is_left_out;
-        self.none_is_left_out = none_was_left_out || super::chain::leaves_none_out(call);
+        self.none_is_left_out = none_was_left_out || super::expressions::leaves_none_out(call);
         for given in call.arguments() {
             self.path
                 .push(Segment::Parameter(given.parameter().to_owned()));

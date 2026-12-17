@@ -9,7 +9,7 @@ import refusedFixture from '../../../host/fixtures/step-report-refused.json';
 import variantsFixture from '../../../host/fixtures/step-report-variants.json';
 import type { Path } from './doc';
 import { linkSegment, parameterSegment, pathKey, valueSegment } from './doc';
-import type { ChainDtypes, PreparedRun, PreparedStep } from './report';
+import type { ExpressionDtypes, PreparedRun, PreparedStep } from './report';
 import {
   isChanged,
   linkHint,
@@ -196,7 +196,7 @@ describe('a step the engine could not run on the rows', () => {
 
 describe('the dtype the editor shows after each method of an expression', () => {
   it('is the engine’s dtype after what the expression begins with and after each method, with where each stands', () => {
-    expect(stepOf(prepared, 'step_index').chains.get(pathKey(COLUMN))).toEqual({
+    expect(stepOf(prepared, 'step_index').expressionDtypes.get(pathKey(COLUMN))).toEqual({
       source: 'String',
       links: ['UInt32', 'UInt32'],
       // After a string, then after a count, for each row, twice.
@@ -208,7 +208,7 @@ describe('the dtype the editor shows after each method of an expression', () => 
       // No value there is a struct.
       fields: [null, null, null],
     });
-    expect(stepOf(prepared, 'resolved_day').chains.get(pathKey(COLUMN))).toMatchObject({
+    expect(stepOf(prepared, 'resolved_day').expressionDtypes.get(pathKey(COLUMN))).toMatchObject({
       source: 'Datetime(us)',
       links: ['Date'],
     });
@@ -222,14 +222,14 @@ describe('the dtype the editor shows after each method of an expression', () => 
       { kind: 'item', index: 0 },
     ];
 
-    expect(stepOf(prepared, 'a_days').chains.get(pathKey(test))).toMatchObject({
+    expect(stepOf(prepared, 'a_days').expressionDtypes.get(pathKey(test))).toMatchObject({
       source: 'String',
       links: ['Boolean'],
     });
   });
 
   it('is the dtype of the input an expression begins with, with the methods that follow it', () => {
-    expect(stepOf(prepared, 'holiday_count').chains.get(pathKey(COLUMN))).toEqual({
+    expect(stepOf(prepared, 'holiday_count').expressionDtypes.get(pathKey(COLUMN))).toEqual({
       source: 'Date',
       links: ['UInt32'],
       // A list of dates is a count of values of its own; its length is one value.
@@ -241,14 +241,16 @@ describe('the dtype the editor shows after each method of an expression', () => 
   it('is `null` where the engine gives no dtype', () => {
     // `element` has no dtype outside the cell of a pivot.
     expect(
-      stepOf(prepared, 'pivot').chains.get(pathKey([parameterSegment('aggregate_function')])),
+      stepOf(prepared, 'pivot').expressionDtypes.get(
+        pathKey([parameterSegment('aggregate_function')]),
+      ),
     ).toMatchObject({ source: null, links: [null] });
   });
 
   it('holds the arguments of a method as expressions of their own, by their ways', () => {
     const other: Path = [...COLUMN, linkSegment(0), parameterSegment('other')];
 
-    expect(stepOf(prepared, 'days_open').chains.get(pathKey(other))).toMatchObject({
+    expect(stepOf(prepared, 'days_open').expressionDtypes.get(pathKey(other))).toMatchObject({
       source: 'Datetime(us)',
       links: [],
     });
@@ -292,22 +294,22 @@ describe('a refusal', () => {
   });
 
   it('has no dtype for the expression, as a step the tables refuse is not planned', () => {
-    expect(stepOf(run, 'total').chains.get(pathKey(COLUMN))).toMatchObject({
+    expect(stepOf(run, 'total').expressionDtypes.get(pathKey(COLUMN))).toMatchObject({
       source: null,
       links: [],
     });
   });
 
   it('shows the dtype the walk gives before each method where no dtype is built', () => {
-    const refusedChain = stepOf(run, 'total').chains.get(pathKey(COLUMN));
+    const refusedExpression = stepOf(run, 'total').expressionDtypes.get(pathKey(COLUMN));
 
     // The sum of a string column: the walk puts the sum after a value of dtype String.
-    expect(refusedChain?.insertionPoints[0]).toEqual(selectAfter('String', 'many'));
-    expect(linkHint(refusedChain, 0)).toBe('after a value of dtype String');
+    expect(refusedExpression?.insertionPoints[0]).toEqual(selectAfter('String', 'many'));
+    expect(linkHint(refusedExpression, 0)).toBe('after a value of dtype String');
   });
 
   it('says a Struct by the fields the walk gives it, not by the dtype the tables measured', () => {
-    const chain: ChainDtypes = {
+    const expression: ExpressionDtypes = {
       source: null,
       links: [],
       insertionPoints: [selectAfter('Struct(x: Int64, y: String)', 'many')],
@@ -321,26 +323,26 @@ describe('a refusal', () => {
         },
       ],
     };
-    expect(linkHint(chain, 0)).toBe(
+    expect(linkHint(expression, 0)).toBe(
       'after a value of dtype Struct(document_id: String, count: UInt32)',
     );
-    expect(linkHint({ ...chain, fields: [{ dtype: 'Struct', fields: null }] }, 0)).toBe(
+    expect(linkHint({ ...expression, fields: [{ dtype: 'Struct', fields: null }] }, 0)).toBe(
       'after a value of dtype Struct',
     );
   });
 
   it('shows the dtype in and the dtype out of a method of a step that was planned, not a class', () => {
-    const planned = stepOf(prepared, 'step_index').chains.get(pathKey(COLUMN));
+    const planned = stepOf(prepared, 'step_index').expressionDtypes.get(pathKey(COLUMN));
 
     expect(linkHint(planned, 0)).toBe('String → UInt32');
     expect(linkHint(planned, 1)).toBe('UInt32 → UInt32');
   });
 
   it('shows nothing of a method whose position the walk did not give, or of an expression the engine did not report', () => {
-    const refusedChain = stepOf(run, 'total').chains.get(pathKey(COLUMN));
+    const refusedExpression = stepOf(run, 'total').expressionDtypes.get(pathKey(COLUMN));
 
     // The position after the refused method is not known, and no method stands after it.
-    expect(linkHint(refusedChain, 1)).toBeNull();
+    expect(linkHint(refusedExpression, 1)).toBeNull();
     expect(linkHint(undefined, 0)).toBeNull();
   });
 });
@@ -402,7 +404,7 @@ describe('a step with a parameter that is not set', () => {
 
   it('keeps the positions of the expression before the hole, where the argument would stand', () => {
     // The shift stands after the timestamp, for each row.
-    expect(stepOf(run, 'later').chains.get(pathKey(COLUMN))?.insertionPoints[0]).toEqual(
+    expect(stepOf(run, 'later').expressionDtypes.get(pathKey(COLUMN))?.insertionPoints[0]).toEqual(
       selectAfter('Datetime(us)', 'many'),
     );
   });

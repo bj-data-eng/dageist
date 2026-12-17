@@ -7,7 +7,9 @@ use dageist_engine_contract::{BuildError, Expression, Segment, TimeZonePolicy, V
 use serde_json::{Value as Json, json};
 
 use super::{assert_steps, hole, inside, parameter, read, refused, step_at};
-use crate::support::{call, chain, field, field_then, integer_literal, many, named, step};
+use crate::support::{
+    call, expression_from, field, field_then, integer_literal, many, named, step,
+};
 
 fn boolean(value: bool) -> Json {
     json!({ "boolean": value })
@@ -869,7 +871,7 @@ fn a_test_added_to_a_filter_is_an_equality_with_no_part_picked() {
             json!({ "predicates": many(tests) }),
         )
     };
-    let existing = chain(
+    let existing = expression_from(
         crate::support::col_call("a"),
         vec![call("Expr.gt", json!({ "other": integer_literal(3) }))],
     );
@@ -877,7 +879,7 @@ fn a_test_added_to_a_filter_is_an_equality_with_no_part_picked() {
     let edited = document
         .insert_test(&inside(0, "kept", vec![parameter("predicates")]), 0)
         .expect("added");
-    let started = chain(
+    let started = expression_from(
         json!({ "hole": null }),
         vec![call("Expr.eq", json!({ "other": hole() }))],
     );
@@ -1097,7 +1099,10 @@ fn the_argument_of_a_method_inside_an_expression_is_set_through_the_expression()
         .expect("set");
     assert_steps(
         &input,
-        vec![shifted(chain(json!({ "input": "holidays" }), vec![]))],
+        vec![shifted(expression_from(
+            json!({ "input": "holidays" }),
+            vec![],
+        ))],
     );
     let cleared = edited.clear_argument(&n).expect("cleared");
     assert_steps(
@@ -1129,7 +1134,7 @@ fn a_float_literal_is_an_expression_of_a_float() {
         .expect("set");
     assert_steps(
         &edited,
-        vec![shifted(chain(
+        vec![shifted(expression_from(
             call("polars.lit", json!({ "value": { "float": 1.5 } })),
             vec![],
         ))],

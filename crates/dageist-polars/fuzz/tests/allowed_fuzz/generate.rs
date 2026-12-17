@@ -997,7 +997,7 @@ impl Gen<'_> {
         } else {
             Goal::Anything
         };
-        let first = self.chain(&mut slots, 0, goal);
+        let first = self.expression_from(&mut slots, 0, goal);
         let as_list = |expression: Expression| Value::Many(vec![Value::Expression(expression)]);
         let many = |expressions: Vec<Expression>| {
             Value::Many(expressions.into_iter().map(Value::Expression).collect())
@@ -1010,7 +1010,7 @@ impl Gen<'_> {
             // it does not judge one alone. A grouping may be by more than one key.
             Host::Filter | Host::Remove | Host::Having | Host::GroupKey if self.draw.chance(30) => {
                 self.budget = 6;
-                let second = self.chain(&mut slots, 0, goal).expression;
+                let second = self.expression_from(&mut slots, 0, goal).expression;
                 (vec![first.expression, second], Vec::new())
             }
             _ => (vec![first.expression], Vec::new()),
@@ -1099,7 +1099,7 @@ impl Gen<'_> {
         };
         let mut given: Vec<(&str, Value)> = vec![("by", keys)];
         given.extend(self.options(entry(Host::GroupKey.step())));
-        let step = Step::chain(
+        let step = Step::with_methods(
             StepId::new(STEP).expect("an identifier"),
             call(Host::GroupKey.step(), given),
             links,
@@ -1173,7 +1173,7 @@ impl Gen<'_> {
             }
             _ => {}
         }
-        let step = Step::chain(
+        let step = Step::with_methods(
             StepId::new(STEP).expect("an identifier"),
             call(Host::GroupKey.step(), given),
             vec![call(id, finishing)],
@@ -1496,7 +1496,7 @@ impl Gen<'_> {
             }
             _ => {
                 self.budget = 6;
-                let built = self.chain(slots, 0, Goal::Anything);
+                let built = self.expression_from(slots, 0, Goal::Anything);
                 let same = built.class.is_some() && built.class == first.class;
                 (built.expression, same)
             }
@@ -1820,7 +1820,9 @@ impl Gen<'_> {
                 let literal = self.literal();
                 single(literal)
             }
-            _ if depth < 2 && self.budget > 2 => self.chain(slots, depth + 1, Goal::Anything),
+            _ if depth < 2 && self.budget > 2 => {
+                self.expression_from(slots, depth + 1, Goal::Anything)
+            }
             _ => {
                 let column = self.column();
                 single(column)
@@ -2392,7 +2394,7 @@ impl Gen<'_> {
     }
 
     /// An expression in the position `slots` end in, `depth` levels inside others.
-    fn chain(&mut self, slots: &mut Vec<Slot>, depth: usize, goal: Goal) -> Built {
+    fn expression_from(&mut self, slots: &mut Vec<Slot>, depth: usize, goal: Goal) -> Built {
         let context = Context::from_positions(slots).expect("a position of a step comes first");
         self.budget = self.budget.saturating_sub(1);
         let group = self.host == Host::Pivot;
@@ -2544,7 +2546,7 @@ impl Gen<'_> {
             slots.push(Slot::Nested(
                 dageist_catalog::allowed::Nested::ConditionPredicate,
             ));
-            let built = this.chain(slots, depth + 1, Goal::Boolean);
+            let built = this.expression_from(slots, depth + 1, Goal::Boolean);
             slots.pop();
             Value::Many(vec![Value::Expression(built.expression)])
         };
@@ -2559,7 +2561,7 @@ impl Gen<'_> {
             let untyped = std::mem::replace(&mut this.untyped_numbers, false);
             let chosen = match &model {
                 None => {
-                    let built = this.chain(slots, depth + 1, Goal::Anything);
+                    let built = this.expression_from(slots, depth + 1, Goal::Anything);
                     model = Some((built.expression.clone(), built.class));
                     (built.expression, built.class)
                 }
@@ -2569,7 +2571,7 @@ impl Gen<'_> {
                     let mut found = (expression.clone(), *class);
                     if class.is_some() {
                         for _ in 0..5 {
-                            let built = this.chain(slots, depth + 1, Goal::Anything);
+                            let built = this.expression_from(slots, depth + 1, Goal::Anything);
                             if built.class == *class {
                                 found = (built.expression, built.class);
                                 break;

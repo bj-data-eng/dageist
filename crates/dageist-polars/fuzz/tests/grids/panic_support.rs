@@ -14,7 +14,7 @@ use dageist_engine_contract::{Inputs, ListOrigin, RefusalSource, RunCause, StepR
 use dageist_fuzz::grid::{Grid, Judged, Kind as GridKind, Outcome};
 use dageist_polars_fuzz::ask::{Connected, collect, collect_on};
 use dageist_polars_fuzz::contexts;
-use dageist_polars_fuzz::doc::{call, chain, integer_literal};
+use dageist_polars_fuzz::doc::{call, expression_from, integer_literal};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth};
 use dageist_polars_fuzz::panics;
 use dageist_polars_fuzz::parity::{self, Difference};
@@ -86,7 +86,7 @@ fn with_link(expression: Value, link: Value) -> Value {
         .cloned()
         .unwrap_or_default();
     links.push(link);
-    chain(expression["expression"]["start"].clone(), links)
+    expression_from(expression["expression"]["start"].clone(), links)
 }
 
 /// The expression `expression` made a predicate, by comparing it with 0: Boolean, as a filter, a

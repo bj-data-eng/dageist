@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { ArgumentView, CallView } from '@dageist/host';
 
-import { bare, calls, chain, col } from '../../test-support/expressions';
+import { bare, calls, expressionFrom, col } from '../../test-support/expressions';
 import {
   GROUP_WORDS,
   conditionLayoutOf,
@@ -23,7 +23,7 @@ import type { ExpressionView } from './doc';
 
 /** A test of the column `name` against no value. */
 function test(name: string): ExpressionView {
-  return chain(calls(col(name)), [bare('Expr.eq')]);
+  return expressionFrom(calls(col(name)), [bare('Expr.eq')]);
 }
 
 /** A group of `entry` holding `lines`. */
@@ -32,7 +32,7 @@ function group(entry: string, lines: readonly ExpressionView[]): ExpressionView 
     entry,
     arguments: [{ parameter: 'exprs', value: { kind: 'many', items: lines } }],
   };
-  return chain(calls(call));
+  return expressionFrom(calls(call));
 }
 
 const ANY = 'polars.any_horizontal';
@@ -76,7 +76,7 @@ describe('the groups of a condition', () => {
     expect(groupOf({ ...group(ANY, [test('a')]), links: [bare('Expr.not_')] })).toBeNull();
     expect(groupOf(group('polars.max_horizontal', [test('a')]))).toBeNull();
     expect(groupOf(test('a'))).toBeNull();
-    expect(groupOf(chain({ kind: 'hole' }))).toBeNull();
+    expect(groupOf(expressionFrom({ kind: 'hole' }))).toBeNull();
   });
 
   it('keep their lines at the parameter exprs of their call, under the first call', () => {
@@ -153,7 +153,12 @@ describe('what picking a word for a condition asks of the engine', () => {
 
 describe('what the list that adds a line offers', () => {
   it('is a comparison, a group of each kind and an expression, in that order', () => {
-    expect(lineChoices().map((choice) => choice.kind)).toEqual(['test', 'all', 'any', 'chain']);
+    expect(lineChoices().map((choice) => choice.kind)).toEqual([
+      'test',
+      'all',
+      'any',
+      'expression',
+    ]);
   });
 
   it('says of each group what it asks of its predicates', () => {
@@ -167,7 +172,7 @@ describe('what the list that adds a line offers', () => {
     expect(groupOfKind('all')).toBe('all');
     expect(groupOfKind('any')).toBe('any');
     expect(groupOfKind('test')).toBeNull();
-    expect(groupOfKind('chain')).toBeNull();
+    expect(groupOfKind('expression')).toBeNull();
   });
 });
 

@@ -27,7 +27,9 @@
 
 use dageist_catalog::allowed::Representative;
 use dageist_fuzz::grid::{Choices, Grid, Known, Outcome, Pattern};
-use dageist_polars_fuzz::doc::{self, boolean, call, chain, column, integer_literal, many};
+use dageist_polars_fuzz::doc::{
+    self, boolean, call, column, expression_from, integer_literal, many,
+};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Question};
 use dageist_polars_fuzz::lists::{self, Listed};
 use dageist_polars_fuzz::literals::{self, Written};
@@ -273,7 +275,7 @@ fn days_expression(days: &Days) -> Result<Value, String> {
         Days::Open(number) => Ok(integer_literal(*number)),
         Days::Of(held, form) => {
             let (start, links) = given(held, *form, select(), "as the number of days")?;
-            Ok(chain(start, links))
+            Ok(expression_from(start, links))
         }
         Days::TypedNull(held) => {
             let class = held.class.ok_or("the tables have no class of the dtype")?;
@@ -327,7 +329,7 @@ fn expression(point: &Point) -> Result<(Value, Vec<String>), String> {
         }
         Some(Holidays::Form(held, form)) => {
             let (start, links) = given(held, *form, select(), "as the holidays")?;
-            arguments.insert("holidays".to_owned(), chain(start, links));
+            arguments.insert("holidays".to_owned(), expression_from(start, links));
             if matches!(form, Form::OneValue | Form::FirstRow) {
                 labels.push(held.label.clone());
             }
@@ -354,7 +356,7 @@ fn expression(point: &Point) -> Result<(Value, Vec<String>), String> {
             }
             arguments.insert("n".to_owned(), n);
             Ok((
-                chain(
+                expression_from(
                     receiver_call,
                     receiver_links
                         .into_iter()
@@ -365,7 +367,7 @@ fn expression(point: &Point) -> Result<(Value, Vec<String>), String> {
             ))
         }
         Which::Is => Ok((
-            chain(
+            expression_from(
                 receiver_call,
                 receiver_links
                     .into_iter()
@@ -377,14 +379,14 @@ fn expression(point: &Point) -> Result<(Value, Vec<String>), String> {
         Which::Count => {
             let end = point.end.as_ref().unwrap_or(receiver);
             labels.push(end.label.clone());
-            let element = || chain(call("polars.element", json!({})), Vec::new());
+            let element = || expression_from(call("polars.element", json!({})), Vec::new());
             let read = |held: &Column| {
                 if pivot { element() } else { column(&held.name) }
             };
             let start = if pivot {
                 element()
             } else {
-                chain(receiver_call, receiver_links)
+                expression_from(receiver_call, receiver_links)
             };
             arguments.insert(
                 "start".to_owned(),
@@ -395,7 +397,7 @@ fn expression(point: &Point) -> Result<(Value, Vec<String>), String> {
                 doc::then(read(end), point.end_links.clone()),
             );
             Ok((
-                chain(call(which.id(), Value::Object(arguments)), Vec::new()),
+                expression_from(call(which.id(), Value::Object(arguments)), Vec::new()),
                 labels,
             ))
         }

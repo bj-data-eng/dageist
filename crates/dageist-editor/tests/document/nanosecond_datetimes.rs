@@ -9,7 +9,8 @@ use dageist_engine_contract::{Dtype, Inputs, RefusalSource, TimeZonePolicy};
 use serde_json::{Value, json};
 
 use crate::support::{
-    FixtureEngine, RequestContext, call, chain, document, field, integer_literal, schema, step,
+    FixtureEngine, RequestContext, call, document, expression_from, field, integer_literal, schema,
+    step,
 };
 
 const RULE: &str = "nanosecond-moment-is-held";
@@ -50,7 +51,7 @@ fn the_rule_of(walk: &Walk) -> String {
 }
 
 fn datetime_in_nanoseconds(year: Value) -> Value {
-    chain(
+    expression_from(
         call(
             "polars.datetime",
             json!({
@@ -85,7 +86,7 @@ fn interval(text: &str) -> Value {
 
 fn datetime_range(unit: &str) -> Value {
     let datetime = |day: i64| {
-        chain(
+        expression_from(
             call(
                 "polars.datetime",
                 json!({ "year": integer_literal(2026), "month": integer_literal(1), "day": integer_literal(day) }),
@@ -93,7 +94,7 @@ fn datetime_range(unit: &str) -> Value {
             vec![],
         )
     };
-    chain(
+    expression_from(
         call(
             "polars.datetime_range",
             json!({

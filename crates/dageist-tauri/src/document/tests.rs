@@ -436,7 +436,7 @@ fn an_expression_wrapped_in_a_function_is_its_first_argument_and_the_methods_aft
     make(
         2,
         json!({
-            "kind": "wrapChain",
+            "kind": "wrapExpression",
             "location": location(1, "earlier", json!([
                 { "kind": "parameter", "name": "named_exprs" },
                 { "kind": "value", "index": 0 },
@@ -592,14 +592,14 @@ fn a_function_that_takes_no_expression_is_refused_as_a_function_that_holds_no_ex
     let answer = edit(
         documents_clone(&documents),
         1,
-        json!({ "kind": "wrapChain", "location": at, "entry": "polars.col" }),
+        json!({ "kind": "wrapExpression", "location": at, "entry": "polars.col" }),
     )
     .expect("an answer");
     assert_eq!(answer["status"], "refused");
     assert_eq!(answer["location"], at);
     assert_eq!(
         answer["problem"],
-        json!({ "kind": "takesNoChain", "entry": "polars.col" })
+        json!({ "kind": "takesNoExpression", "entry": "polars.col" })
     );
     assert_eq!(
         answer["message"].as_str().map(
@@ -1030,7 +1030,7 @@ fn every_edit_the_engine_makes_is_a_request_the_host_reads() {
         json!({ "kind": "moveEntry", "entry": step_location(0, "sort"), "to": 0 }),
         json!({ "kind": "setStart", "expression": step_location(0, "sort"), "start": { "kind": "field", "name": "a" } }),
         json!({ "kind": "startWith", "expression": step_location(0, "sort"), "entry": "polars.when" }),
-        json!({ "kind": "wrapChain", "location": step_location(0, "sort"), "entry": "polars.coalesce" }),
+        json!({ "kind": "wrapExpression", "location": step_location(0, "sort"), "entry": "polars.coalesce" }),
         json!({ "kind": "insertLink", "expression": step_location(0, "sort"), "at": 0, "entry": "Expr.abs", "insertionPoint": null }),
         json!({ "kind": "swapLink", "link": step_location(0, "sort"), "entry": "Expr.abs", "insertionPoint": null }),
         json!({ "kind": "removeLink", "link": step_location(0, "sort") }),

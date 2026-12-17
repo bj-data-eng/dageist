@@ -10,7 +10,7 @@
 //! every duration.
 
 use dageist_fuzz::grid::{Choices, Grid, Verdicts};
-use dageist_polars_fuzz::doc::{call, chain, string_literal};
+use dageist_polars_fuzz::doc::{call, expression_from, string_literal};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Outcome, Question};
 use polars::prelude::{DataFrame, DataType, NamedFrom, Series, TimeUnit, df};
 use serde_json::json;
@@ -46,7 +46,7 @@ fn case(point: &Point) -> Result<Case, String> {
             "on_columns": { "table": "on_g" },
             "index": { "columns": ["k"] },
             "values": { "columns": ["v"] },
-            "aggregate_function": chain(
+            "aggregate_function": expression_from(
                 call("polars.element", json!({})),
                 vec![
                     call("Expr.first", json!({})),

@@ -5,7 +5,7 @@
 //! Polars panic. The exhaustive agreement grids live in the engine's fuzz package.
 
 use crate::support::{
-    RequestContext, call, chain, col_call, document, engine_context, field, field_then,
+    RequestContext, call, col_call, document, engine_context, expression_from, field, field_then,
     fixture_engine, integer_literal, many, native_dtype, step, working_rows,
 };
 use std::collections::{BTreeMap, BTreeSet};
@@ -250,7 +250,7 @@ enum Context {
 
 /// The step that holds the expression, and the way from the step to the expression.
 fn step_of(context: Context, column: &str, links: Vec<Value>) -> (Value, Vec<Segment>) {
-    let held = || chain(col_call(column), links.clone());
+    let held = || expression_from(col_call(column), links.clone());
     let item = |parameter: &str| vec![Segment::Parameter(parameter.to_owned()), Segment::Item(0)];
     match context {
         Context::Select => (
@@ -274,7 +274,7 @@ fn step_of(context: Context, column: &str, links: Vec<Value>) -> (Value, Vec<Seg
                     "on_columns": { "table": "on_g" },
                     "index": { "columns": ["k"] },
                     "values": { "columns": [column] },
-                    "aggregate_function": chain(
+                    "aggregate_function": expression_from(
                         call("polars.element", json!({})),
                         links,
                     ),
@@ -294,7 +294,7 @@ fn step_of(context: Context, column: &str, links: Vec<Value>) -> (Value, Vec<Seg
 #[test]
 fn a_call_the_tables_do_not_measure_is_refused_before_polars_is_asked() {
     let boolean = |value: Option<bool>| {
-        chain(
+        expression_from(
             call("polars.lit", json!({ "value": { "boolean": value } })),
             vec![],
         )
@@ -319,7 +319,7 @@ fn a_call_the_tables_do_not_measure_is_refused_before_polars_is_asked() {
         }
         for (label, link) in calls {
             asked += 1;
-            let held = chain(col_call(&column), vec![link]);
+            let held = expression_from(col_call(&column), vec![link]);
             let document = Document::read(
                 &document(vec![step(
                     "s",
@@ -470,8 +470,8 @@ fn no_method_followed_by_any_call_is_run_into_a_panic_of_polars() {
         }
     }
     let mut by_method: BTreeMap<&str, (usize, BTreeSet<&str>, &str)> = BTreeMap::new();
-    for (chain, where_) in &panicked {
-        let (method, follower) = chain.split_once(" then ").unwrap_or((chain, ""));
+    for (expression, where_) in &panicked {
+        let (method, follower) = expression.split_once(" then ").unwrap_or((expression, ""));
         let slot = by_method
             .entry(method)
             .or_insert_with(|| (0, BTreeSet::new(), where_[0].as_str()));
@@ -550,15 +550,15 @@ fn claimed_and_given(expression: Value) -> (Option<Representative>, Option<DataT
 fn arrays_of_other_widths_are_not_met_as_arrays_and_those_of_one_width_are() {
     let two = column_of(Representative::Array(Inner::Int64));
     let three = WIDE;
-    let on = |column: &str, links: Vec<Value>| chain(col_call(column), links);
+    let on = |column: &str, links: Vec<Value>| expression_from(col_call(column), links);
     let true_literal = || {
-        chain(
+        expression_from(
             call("polars.lit", json!({ "value": { "boolean": true } })),
             vec![],
         )
     };
     let condition = |then: &str, otherwise: &str| {
-        chain(
+        expression_from(
             call(
                 "polars.when",
                 json!({ "predicates": many(vec![true_literal()]) }),
@@ -724,7 +724,7 @@ fn depth_two_columns() -> Vec<Column> {
 /// and a `true` for each expression, and `Int64` for a dtype parameter.
 fn every_method_called() -> Vec<(String, Value)> {
     let literal = |value: Option<bool>| {
-        chain(
+        expression_from(
             call("polars.lit", json!({ "value": { "boolean": value } })),
             vec![],
         )
@@ -850,7 +850,7 @@ fn no_receiver_of_two_levels_is_run_into_a_panic_of_polars() {
         panicked
             .iter()
             .take(40)
-            .map(|(chain, columns)| format!("{chain}: {}", columns.join(", ")))
+            .map(|(expression, columns)| format!("{expression}: {}", columns.join(", ")))
             .collect::<Vec<_>>()
             .join("\n")
     );
@@ -1009,7 +1009,7 @@ fn no_argument_of_two_levels_is_run_into_a_panic_of_polars() {
             ));
             arguments.push((
                 format!("connected {column}"),
-                chain(json!({ "input": input_of(&column) }), vec![]),
+                expression_from(json!({ "input": input_of(&column) }), vec![]),
                 true,
             ));
         }
@@ -1077,7 +1077,7 @@ fn no_argument_of_two_levels_is_run_into_a_panic_of_polars() {
         found
             .iter()
             .take(40)
-            .map(|(chain, contexts)| format!("{chain}: {}", contexts.join(", ")))
+            .map(|(expression, contexts)| format!("{expression}: {}", contexts.join(", ")))
             .collect::<Vec<_>>()
             .join("\n")
     };
@@ -1100,7 +1100,7 @@ fn no_argument_of_two_levels_is_run_into_a_panic_of_polars() {
 /// is a call that Polars refuses and that its optimizer then derives the schema of again.
 fn a_condition_that_holds_twice(inner: &Value, array: &str) -> Value {
     let value = || {
-        chain(
+        expression_from(
             col_call("g"),
             vec![call(
                 "Expr.str.strip_suffix",
@@ -1108,10 +1108,10 @@ fn a_condition_that_holds_twice(inner: &Value, array: &str) -> Value {
             )],
         )
     };
-    let held = chain(
+    let held = expression_from(
         call(
             "polars.when",
-            json!({ "predicates": many(vec![chain(
+            json!({ "predicates": many(vec![expression_from(
                 col_call("g"),
                 vec![call("Expr.not_", json!({}))],
             )]) }),
@@ -1122,7 +1122,7 @@ fn a_condition_that_holds_twice(inner: &Value, array: &str) -> Value {
             call("Expr.is_null", json!({})),
         ],
     );
-    chain(
+    expression_from(
         call(
             "polars.when",
             json!({ "predicates": many(vec![field("f")]) }),
@@ -1167,7 +1167,7 @@ fn a_refused_call_of_lists_or_arrays_is_not_run_into_a_panic_of_polars() {
         for (namespace, name, arguments) in methods() {
             let mut links = before.clone();
             links.push(call(&format!("Expr.{namespace}.{name}"), arguments.clone()));
-            let inner = chain(col_call(column), links);
+            let inner = expression_from(col_call(column), links);
             let held = a_condition_that_holds_twice(&inner, &array);
             let value = step(
                 "s",
@@ -1305,7 +1305,7 @@ fn a_refused_call_after_a_list_or_an_array_is_not_run_into_a_panic_of_polars() {
         for (label, link) in &links {
             let mut chained = before.clone();
             chained.push(link.clone());
-            let inner = chain(col_call(column), chained);
+            let inner = expression_from(col_call(column), chained);
             let held = a_condition_that_holds_twice(&inner, &array);
             let value = step(
                 "s",

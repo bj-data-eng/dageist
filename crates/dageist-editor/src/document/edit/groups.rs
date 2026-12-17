@@ -47,7 +47,7 @@ impl Document {
             ));
         }
         links.insert(at, call);
-        self.with_chain(index, held, links)
+        self.with_step_methods(index, held, links)
     }
 
     /// The document with the call at `call` made a call of the entry `entry` instead, in the same
@@ -74,7 +74,7 @@ impl Document {
         if let Some(slot) = links.get_mut(at) {
             *slot = made;
         }
-        self.with_chain(index, held, links)
+        self.with_step_methods(index, held, links)
     }
 
     /// The document without the call at `call`.
@@ -90,7 +90,7 @@ impl Document {
             return Err(Fault::beyond(1, EditProblem::Nothing).at(call));
         }
         links.remove(at);
-        self.with_chain(index, held, links)
+        self.with_step_methods(index, held, links)
     }
 
     /// The step `call` is a call of, where it is, and the call's position among the calls after
@@ -114,16 +114,15 @@ impl Document {
     }
 
     /// The document with the step at `index` made again with `links` after its own call.
-    fn with_chain(
+    fn with_step_methods(
         &self,
         index: usize,
         step: &Step,
         links: Vec<dageist_engine_contract::Call>,
     ) -> Result<Self, EditError> {
-        let made =
-            Step::chain(step.id().clone(), step.call().clone(), links).map_err(|refusal| {
-                EditError::of_refusal(refusal.in_step(index, Some(step.id().clone())))
-            })?;
+        let made = Step::with_methods(step.id().clone(), step.call().clone(), links).map_err(
+            |refusal| EditError::of_refusal(refusal.in_step(index, Some(step.id().clone()))),
+        )?;
         self.with_step(index, made)
     }
 }

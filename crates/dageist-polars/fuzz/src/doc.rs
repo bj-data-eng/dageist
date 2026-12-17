@@ -10,7 +10,7 @@ pub fn call(entry: &str, arguments: Value) -> Value {
 
 /// An expression argument that begins with `start` and continues with the methods `then`.
 #[must_use]
-pub fn chain(start: Value, then: Vec<Value>) -> Value {
+pub fn expression_from(start: Value, then: Vec<Value>) -> Value {
     json!({ "expression": { "start": start, "then": then } })
 }
 
@@ -37,19 +37,19 @@ pub fn column_call(name: &str) -> Value {
 /// The expression argument `polars.col(name)`.
 #[must_use]
 pub fn column(name: &str) -> Value {
-    chain(column_call(name), Vec::new())
+    expression_from(column_call(name), Vec::new())
 }
 
 /// The expression argument `polars.col(name)` followed by `then`.
 #[must_use]
 pub fn column_then(name: &str, then: Vec<Value>) -> Value {
-    chain(column_call(name), then)
+    expression_from(column_call(name), then)
 }
 
 /// The expression argument `polars.lit(number)`, an integer literal without an explicit dtype.
 #[must_use]
 pub fn integer_literal(number: i64) -> Value {
-    chain(
+    expression_from(
         call("polars.lit", json!({ "value": { "integer": number } })),
         Vec::new(),
     )
@@ -58,7 +58,7 @@ pub fn integer_literal(number: i64) -> Value {
 /// The expression argument `polars.lit(number)`, a float literal without an explicit dtype.
 #[must_use]
 pub fn float_literal(number: f64) -> Value {
-    chain(
+    expression_from(
         call("polars.lit", json!({ "value": { "float": number } })),
         Vec::new(),
     )
@@ -67,7 +67,7 @@ pub fn float_literal(number: f64) -> Value {
 /// The expression argument `polars.lit("text")`.
 #[must_use]
 pub fn string_literal(string: &str) -> Value {
-    chain(
+    expression_from(
         call("polars.lit", json!({ "value": { "string": string } })),
         Vec::new(),
     )
@@ -339,7 +339,7 @@ mod tests {
 
     fn extended_by(count: &Value) -> String {
         let step = json!({ "entry": "Expr.extend_constant", "arguments": { "value": integer_literal(1), "n": count } });
-        json!({ "version": 1, "steps": [{ "id": "s", "call": chain(column_call("a"), vec![step]) }] })
+        json!({ "version": 1, "steps": [{ "id": "s", "call": expression_from(column_call("a"), vec![step]) }] })
             .to_string()
     }
 
@@ -348,9 +348,9 @@ mod tests {
         let inner = extended_by(&integer_literal(3));
         let inner_call = json!({ "entry": "Expr.extend_constant", "arguments": { "value": integer_literal(1), "n": integer_literal(3) } });
         let outer = json!({ "entry": "Expr.extend_constant", "arguments": {
-            "value": integer_literal(2), "n": chain(column_call("a"), vec![inner_call]) } });
-        let text =
-            json!({ "steps": [{ "call": chain(column_call("a"), vec![outer]) }] }).to_string();
+            "value": integer_literal(2), "n": expression_from(column_call("a"), vec![inner_call]) } });
+        let text = json!({ "steps": [{ "call": expression_from(column_call("a"), vec![outer]) }] })
+            .to_string();
         let counts = counts_of_extension(&text);
         assert_eq!(counts.len(), 2);
         assert_eq!(counts[0], integer_literal(3));
@@ -359,7 +359,8 @@ mod tests {
         let elsewhere =
             json!({ "entry": "Expr.shift", "arguments": { "n": integer_literal(9_000_000) } });
         let text =
-            json!({ "steps": [{ "call": chain(column_call("a"), vec![elsewhere]) }] }).to_string();
+            json!({ "steps": [{ "call": expression_from(column_call("a"), vec![elsewhere]) }] })
+                .to_string();
         assert!(counts_of_extension(&text).is_empty());
     }
 

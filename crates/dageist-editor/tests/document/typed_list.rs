@@ -11,7 +11,9 @@ use dageist_engine_contract::{
 };
 use serde_json::{Value, json};
 
-use crate::support::{RequestContext, call, chain, col_call, document, engine_context, many, step};
+use crate::support::{
+    RequestContext, call, col_call, document, engine_context, expression_from, many, step,
+};
 
 fn schema() -> Schema {
     Schema::try_from_fields(vec![Field::new("n", Dtype::Int64)]).expect("distinct column names")
@@ -37,7 +39,7 @@ fn lit(kinds: &[&str], dtype: Option<&str>) -> Value {
     if let Some(dtype) = dtype {
         arguments["dtype"] = json!({ "dtype": dtype });
     }
-    chain(call("polars.lit", arguments), vec![])
+    expression_from(call("polars.lit", arguments), vec![])
 }
 
 /// The walk of `select(expression)` over the one column `n`: its refusing rule, or its class.
@@ -138,7 +140,7 @@ fn elements_a_dtype_given_does_not_read_are_refused_by_their_rule_and_the_others
 
 #[test]
 fn a_typed_list_is_what_is_in_looks_up_and_the_walk_gives_one_boolean_for_each_row() {
-    let is_in = chain(
+    let is_in = expression_from(
         col_call("n"),
         vec![call(
             "Expr.is_in",
@@ -152,7 +154,7 @@ fn a_typed_list_is_what_is_in_looks_up_and_the_walk_gives_one_boolean_for_each_r
 fn a_list_literal_of_what_is_no_value_is_no_document() {
     // An item that is an expression is refused where the document is read, by the type of the
     // value, so the walk never types a list of one.
-    let item = chain(
+    let item = expression_from(
         call(
             "polars.lit",
             json!({ "value": { "many": [crate::support::field("n")] } }),

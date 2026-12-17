@@ -9,7 +9,7 @@ use dageist_engine_contract::{BuildError, DtypeError, Expression, Segment, TimeZ
 use serde_json::{Value as Json, json};
 
 use crate::support::{
-    call, chain, col_call, document, field, field_then, many, named, step, string_literal,
+    call, col_call, document, expression_from, field, field_then, many, named, step, string_literal,
 };
 
 fn refused(text: &str) -> DocumentRefusal {
@@ -297,7 +297,7 @@ fn an_expression_must_begin_with_a_function_or_a_when() {
     // A frame step and an expression method cannot begin an expression.
     for name in ["LazyFrame.sort", "Expr.shift", "Then.otherwise"] {
         let start = call(name, json!({}));
-        let refusal = refused_steps(vec![sort_by(many(vec![chain(start, vec![])]))]);
+        let refusal = refused_steps(vec![sort_by(many(vec![expression_from(start, vec![])]))]);
         assert!(
             matches!(refusal.cause(), Cause::WrongPosition { entry, .. } if *entry == name),
             "{name}: {refusal}"
@@ -350,7 +350,7 @@ fn when_then(links: Vec<Json>) -> Json {
         "polars.when",
         json!({ "predicates": many(vec![field("a")]) }),
     );
-    sort_by(many(vec![chain(start, links)]))
+    sort_by(many(vec![expression_from(start, links)]))
 }
 
 fn statement(value: Json) -> Json {
@@ -652,7 +652,7 @@ fn an_argument_wrong_inside_an_expression_is_found_through_the_methods() {
 
     // And through the first call of an expression inside a pair's value.
     let start = call("polars.col", json!({ "name": { "string": "a" } }));
-    let refusal = refused_steps(vec![add_x(chain(start, vec![]))]);
+    let refusal = refused_steps(vec![add_x(expression_from(start, vec![]))]);
     assert_location(
         &refusal,
         0,
@@ -785,7 +785,7 @@ fn a_dtype_is_read_as_python_polars_spells_it() {
             "polars.lit",
             json!({ "value": { "integer": 1 }, "dtype": { "dtype": dtype } }),
         );
-        sort_by(many(vec![chain(value, vec![])]))
+        sort_by(many(vec![expression_from(value, vec![])]))
     };
     assert!(Document::read(&document(vec![lit("Int8")]), TimeZonePolicy::Validate).is_ok());
     assert!(

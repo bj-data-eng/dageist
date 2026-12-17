@@ -13,7 +13,7 @@ use dageist_fuzz::grid::Choices;
 use polars::prelude::DataFrame;
 use serde_json::{Value, json};
 
-use crate::doc::{call, chain, column, column_then, many, named};
+use crate::doc::{call, column, column_then, expression_from, many, named};
 use crate::judge::{Case, Connections};
 use crate::world::World;
 
@@ -93,7 +93,7 @@ fn host(nested: Nested, outer: Outer, expression: Value) -> Value {
         ),
         // The branches differ, for Polars drops the predicate of a condition whose branches are
         // one, without reading it.
-        Nested::ConditionPredicate => chain(
+        Nested::ConditionPredicate => expression_from(
             call(
                 "polars.when",
                 json!({ "predicates": many(vec![expression]) }),
@@ -106,7 +106,7 @@ fn host(nested: Nested, outer: Outer, expression: Value) -> Value {
                 ),
             ],
         ),
-        Nested::ConditionValue => chain(
+        Nested::ConditionValue => expression_from(
             call(
                 "polars.when",
                 json!({ "predicates": many(vec![column("f")]) }),
@@ -115,7 +115,7 @@ fn host(nested: Nested, outer: Outer, expression: Value) -> Value {
                 call("When.then", json!({ "statement": expression })),
                 call(
                     "Then.otherwise",
-                    json!({ "statement": chain(
+                    json!({ "statement": expression_from(
                         call("polars.lit", json!({ "value": { "boolean": null } })),
                         Vec::new(),
                     ) }),

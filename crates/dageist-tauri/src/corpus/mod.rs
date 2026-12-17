@@ -11,8 +11,8 @@
 //! The module is part of the host's tests only: `main.rs` compiles it under `cfg(test)`.
 
 mod arguments;
-mod chains;
 mod documents;
+mod expressions;
 mod facts;
 mod grid;
 mod parameters;
@@ -98,15 +98,15 @@ fn reported(cases: Vec<Case>) -> Vec<Reported> {
 /// The documents of the corpus as the planner makes them, by the file each is written to, before any
 /// of them is run.
 fn planned() -> Vec<(&'static str, Vec<Case>)> {
-    let mut planner = chains::Planner::new(grid::grid());
-    let mut coverage = chains::Coverage::default();
-    let mut starts = chains::start_cases(&mut planner);
-    let (mut methods, functions) = chains::entry_cases(&mut planner, None, &mut coverage);
-    methods.extend(chains::context_method_cases(&mut planner));
+    let mut planner = expressions::Planner::new(grid::grid());
+    let mut coverage = expressions::Coverage::default();
+    let mut starts = expressions::start_cases(&mut planner);
+    let (mut methods, functions) = expressions::entry_cases(&mut planner, None, &mut coverage);
+    methods.extend(expressions::context_method_cases(&mut planner));
     starts.extend(functions);
-    starts.extend(chains::condition_cases(&planner));
-    starts.extend(chains::context_cases(&planner));
-    let parameters = chains::parameter_cases(&mut planner, &mut coverage);
+    starts.extend(expressions::condition_cases(&planner));
+    starts.extend(expressions::context_cases(&planner));
+    let parameters = expressions::parameter_cases(&mut planner, &mut coverage);
     let mut refused = refused::cause_cases();
     refused.extend(refused::call_cases(&mut planner));
     refused.extend(refused::rule_cases(&mut planner));

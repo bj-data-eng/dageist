@@ -9,7 +9,8 @@ use dageist_test_support::corpus::timing_steps;
 use serde_json::{Value, json};
 
 use crate::support::{
-    call, chain, document, field, field_then, integer_literal, many, named, step, string_literal,
+    call, document, expression_from, field, field_then, integer_literal, many, named, step,
+    string_literal,
 };
 
 fn summary(step_json: Value) -> String {
@@ -89,7 +90,7 @@ fn a_filter_by_one_comparison_is_that_comparison_with_its_sign() {
         filter(vec![compare(
             "Expr.le",
             "a",
-            chain(
+            expression_from(
                 call("polars.lit", json!({ "value": { "float": 2.0 } })),
                 vec![]
             )
@@ -243,7 +244,8 @@ fn a_column_that_is_added_is_named_and_several_are_listed() {
 fn a_typed_value_is_written_as_python_writes_it() {
     // Worked out by hand: a string is quoted with its quotation marks, backslashes and control
     // characters escaped; a Boolean is `True`, `False` or `None`; an integral float keeps its `.0`.
-    let literal = |value: Value| chain(call("polars.lit", json!({ "value": value })), vec![]);
+    let literal =
+        |value: Value| expression_from(call("polars.lit", json!({ "value": value })), vec![]);
     let summarised = |value: Value| {
         summary(step(
             "s",

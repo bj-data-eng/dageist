@@ -1058,11 +1058,11 @@ fn writes_digits_alone(call: &Call) -> bool {
 /// Whether the call at `at` of the aggregate expression `chain` of a pivot follows the values of a
 /// group formatted with a format of digits alone, and nothing else that takes a value away: the
 /// string parses as a number, which the sample's does not.
-fn is_a_date_written_as_digits(chain: &Expression, at: usize) -> bool {
-    matches!(chain.start(), Start::Call(start) if is(start, "polars.element"))
+fn is_a_date_written_as_digits(expression: &Expression, at: usize) -> bool {
+    matches!(expression.start(), Start::Call(start) if is(start, "polars.element"))
         && at >= 1
-        && keeps_each_value(&chain.links()[1..at])
-        && chain.links().first().is_some_and(writes_digits_alone)
+        && keeps_each_value(&expression.links()[1..at])
+        && expression.links().first().is_some_and(writes_digits_alone)
 }
 
 /// Whether the call at `at` of the aggregate expression `chain` of the pivot `step` follows the
@@ -1073,17 +1073,17 @@ fn is_a_date_written_as_digits(chain: &Expression, at: usize) -> bool {
 fn is_a_string_of_the_numbers_of_a_group(
     frames: &Frames,
     step: &Call,
-    chain: &Expression,
+    expression: &Expression,
     at: usize,
 ) -> bool {
     let Some(Value::Columns(values)) = step.argument("values") else {
         return false;
     };
-    matches!(chain.start(), Start::Call(start) if is(start, "polars.element"))
+    matches!(expression.start(), Start::Call(start) if is(start, "polars.element"))
         && at >= 1
         // What stands between keeps each value as it is and takes none away.
-        && keeps_each_value(&chain.links()[1..at])
-        && chain.links().first().is_some_and(|first| {
+        && keeps_each_value(&expression.links()[1..at])
+        && expression.links().first().is_some_and(|first| {
             // A cast to `String`, or a fill with a string literal, which gives numbers the dtype
             // `String`.
             (is(first, "Expr.cast")
@@ -1113,13 +1113,13 @@ fn is_a_fill_with_a_string(call: &Call) -> bool {
 fn leaves_nulls_of_a_column_of_nulls(
     frames: &Frames,
     step: &Call,
-    chain: &Expression,
+    expression: &Expression,
     upto: usize,
 ) -> bool {
     let Some(Value::Columns(values)) = step.argument("values") else {
         return false;
     };
-    matches!(chain.start(), Start::Call(start) if is(start, "polars.element"))
+    matches!(expression.start(), Start::Call(start) if is(start, "polars.element"))
         && upto > 0
         && !values.is_empty()
         && values.iter().all(|name| {
@@ -1127,7 +1127,7 @@ fn leaves_nulls_of_a_column_of_nulls(
                 .dtype_of(name)
                 .is_some_and(|dtype| *dtype == polars::prelude::DataType::Null)
         })
-        && chain.links()[..upto].iter().all(|link| {
+        && expression.links()[..upto].iter().all(|link| {
             let id = link.entry_id();
             // A comparison or an arithmetic leaves a null for each null, and a call that picks
             // one of the values or orders them leaves nothing else.
@@ -1160,18 +1160,21 @@ fn compares_with_a_null(call: &Call) -> bool {
 /// true).
 fn gives_a_null_of_integers(
     prediction: &Prediction,
-    chain: &Expression,
+    expression: &Expression,
     location: &Location,
     at: usize,
 ) -> bool {
-    chain.links()[..at].iter().enumerate().any(|(link, call)| {
-        is_a_bitwise_call(call)
-            && operands(call)
-                .into_iter()
-                .any(|(_, operand)| is_the_bare_null_literal(operand))
-            && class_after(prediction, location, link)
-                .is_some_and(|class| polars_example_dtype(class).is_integer())
-    })
+    expression.links()[..at]
+        .iter()
+        .enumerate()
+        .any(|(link, call)| {
+            is_a_bitwise_call(call)
+                && operands(call)
+                    .into_iter()
+                    .any(|(_, operand)| is_the_bare_null_literal(operand))
+                && class_after(prediction, location, link)
+                    .is_some_and(|class| polars_example_dtype(class).is_integer())
+        })
 }
 
 /// Whether `expression` is the null literal and no more.
@@ -1636,7 +1639,7 @@ struct Locus<'a> {
     /// The expression the step holds, outermost.
     top: Option<&'a Expression>,
     /// The expression that holds the call, innermost.
-    chain: Option<&'a Expression>,
+    expression: Option<&'a Expression>,
     /// The method the location is at, `None` for the first call.
     index: Option<usize>,
     call: Option<&'a Call>,
@@ -1676,7 +1679,7 @@ pub fn judges_its_values_apart(case: &Case, location: &Location) -> bool {
 fn locate<'a>(case: &'a Case, location: &Location) -> Locus<'a> {
     let mut locus = Locus {
         top: None,
-        chain: None,
+        expression: None,
         index: None,
         call: None,
         inside: Vec::new(),
@@ -1707,7 +1710,7 @@ fn locate<'a>(case: &'a Case, location: &Location) -> Locus<'a> {
                 pairs.get(*at).map(|(_, entry)| entry)
             }
             (Node::Expression(expression), Segment::Start) => {
-                locus.chain = Some(expression);
+                locus.expression = Some(expression);
                 locus.index = None;
                 if let Some(last) = locus.reach.last_mut() {
                     *last = Reach::Start;
@@ -1719,7 +1722,7 @@ fn locate<'a>(case: &'a Case, location: &Location) -> Locus<'a> {
                 continue;
             }
             (Node::Expression(expression), Segment::Link(at)) => {
-                locus.chain = Some(expression);
+                locus.expression = Some(expression);
                 locus.index = Some(*at);
                 if let Some(last) = locus.reach.last_mut() {
                     *last = Reach::Operand(*at);
@@ -1755,7 +1758,7 @@ fn locate<'a>(case: &'a Case, location: &Location) -> Locus<'a> {
     }
     match node {
         Node::Call(call) => locus.call = Some(call),
-        Node::Expression(expression) => locus.chain = Some(expression),
+        Node::Expression(expression) => locus.expression = Some(expression),
         Node::Value(_) => {}
     }
     locus
@@ -2670,7 +2673,7 @@ fn step_made(step: &Step, change: &dyn Fn(&Call) -> Option<Call>) -> Option<Step
         .zip(changes)
         .map(|(call, changed)| changed.unwrap_or_else(|| call.clone()));
     let first = calls.next()?;
-    Step::chain(step.id().clone(), first, calls.collect()).ok()
+    Step::with_methods(step.id().clone(), first, calls.collect()).ok()
 }
 
 /// The case with the arguments `undo` names undone, the same in all else.
@@ -4207,12 +4210,12 @@ fn literal_causes<'a>(case: &'a Case, refused: &Refused, pivot: bool) -> Vec<Lit
             found.push(cause);
         }
     };
-    if let (Some(chain), Some(location)) = (locus.chain, locus.locations.last())
-        && starts_from_a_literal(chain)
+    if let (Some(expression), Some(location)) = (locus.expression, locus.locations.last())
+        && starts_from_a_literal(expression)
     {
         add(LiteralCause {
             location: location.clone(),
-            expression: chain,
+            expression,
         });
     }
     if let Some(call) = locus.call {
@@ -4484,13 +4487,13 @@ fn refused_on_columns_as_a_select(case: &Case, refused: &Refused) -> bool {
     ) else {
         return false;
     };
-    let Ok(chain) = checked_expression(Start::Call(start), vec![on_columns]) else {
+    let Ok(expression) = checked_expression(Start::Call(start), vec![on_columns]) else {
         return false;
     };
     let step = &case.document.steps()[0];
     let Ok(select) = checked_call(
         entry,
-        vec![("exprs", Value::Many(vec![Value::Expression(chain)]))],
+        vec![("exprs", Value::Many(vec![Value::Expression(expression)]))],
     ) else {
         return false;
     };
@@ -4783,18 +4786,19 @@ fn applies(
                     "Expr.replace" | "Expr.replace_strict" | "Expr.is_between" | "Expr.is_close"
                 )
             });
-            let after_the_null_literal =
-                locus.call.is_some_and(|call| {
-                    matches!(
-                        call.entry_id(),
-                        "Expr.eq" | "Expr.ne" | "Expr.gt" | "Expr.ge" | "Expr.lt" | "Expr.le"
-                    )
-                }) && locus.chain.zip(locus.index).is_some_and(|(chain, at)| {
+            let after_the_null_literal = locus.call.is_some_and(|call| {
+                matches!(
+                    call.entry_id(),
+                    "Expr.eq" | "Expr.ne" | "Expr.gt" | "Expr.ge" | "Expr.lt" | "Expr.le"
+                )
+            }) && locus.expression.zip(locus.index).is_some_and(
+                |(expression, at)| {
                     at == 0
-                        && matches!(chain.start(), Start::Call(start)
+                        && matches!(expression.start(), Start::Call(start)
                         if is(start, "polars.lit")
                             && matches!(start.argument("value"), Some(Value::Boolean(None))))
-                });
+                },
+            );
             let matching = if by_values {
                 Matching::Call
             } else if after_the_null_literal {
@@ -4896,26 +4900,26 @@ fn applies(
                                 // a cast does.
                                 || is(call, "Expr.skew")
                                 || is(call, "Expr.kurtosis"))
-                                && locus.chain.zip(locus.index).is_some_and(|(chain, at)| {
-                                    starts_from_a_literal(chain)
-                                        || chain.links()[..at].iter().any(compares_with_a_null)
+                                && locus.expression.zip(locus.index).is_some_and(|(expression, at)| {
+                                    starts_from_a_literal(expression)
+                                        || expression.links()[..at].iter().any(compares_with_a_null)
                                         || locus.locations.last().is_some_and(|held| {
                                             gives_a_null_of_integers(
-                                                prediction, chain, held, at,
+                                                prediction, expression, held, at,
                                             )
                                         })
-                                        || (starts_from_a_function_of_literals(chain)
-                                            && converts_when_selected(&frames, chain, at + 1))
+                                        || (starts_from_a_function_of_literals(expression)
+                                            && converts_when_selected(&frames, expression, at + 1))
                                         // The string of a count or an index, which parses as it.
                                         || (is_a_failed_cast_of_a_string(&refused.reason)
-                                            && (makes_a_string_of_a_count(&chain.links()[..at])
-                                                || is_a_date_written_as_digits(chain, at)
+                                            && (makes_a_string_of_a_count(&expression.links()[..at])
+                                                || is_a_date_written_as_digits(expression, at)
                                                 || is_a_string_of_the_numbers_of_a_group(
-                                                    &frames, step, chain, at,
+                                                    &frames, step, expression, at,
                                                 )))
                                         // The values of a column of nulls, which stay null.
                                         || leaves_nulls_of_a_column_of_nulls(
-                                            &frames, step, chain, at,
+                                            &frames, step, expression, at,
                                         )
                                 }))
                         })
@@ -4965,16 +4969,20 @@ fn applies(
                 Some(Segment::Parameter(name)) if name == "right_on" || name == "aggregate_function"
             );
             refused.stage == Some(TableStage::Rows)
-                && (locus.chain.zip(locus.index).is_some_and(|(chain, at)| {
-                    leaves_only_nulls(&frames, chain, at, true)
-                        || (on_the_left && gives_only_nulls(&frames, chain, at))
-                }) || locus.call.is_some_and(|call| {
-                    operands(call).into_iter().any(|(_, operand)| {
-                        leaves_only_nulls(&frames, operand, operand.links().len(), false)
-                            || (on_the_left
-                                && gives_only_nulls(&frames, operand, operand.links().len()))
+                && (locus
+                    .expression
+                    .zip(locus.index)
+                    .is_some_and(|(expression, at)| {
+                        leaves_only_nulls(&frames, expression, at, true)
+                            || (on_the_left && gives_only_nulls(&frames, expression, at))
                     })
-                }))
+                    || locus.call.is_some_and(|call| {
+                        operands(call).into_iter().any(|(_, operand)| {
+                            leaves_only_nulls(&frames, operand, operand.links().len(), false)
+                                || (on_the_left
+                                    && gives_only_nulls(&frames, operand, operand.links().len()))
+                        })
+                    }))
         }
         (Limit::ASingleValueInAKey, Disagreement::PolarsAllows(refused)) => {
             // The key the tables refused is wholly one value.
@@ -5144,7 +5152,10 @@ fn applies(
         }
         (Limit::AHiddenSchema, Disagreement::PolarsAllows(refused)) => {
             let locus = locate(case, &refused.location);
-            let last = locus.inside.last().map(|chain| chain.links().len());
+            let last = locus
+                .inside
+                .last()
+                .map(|expression| expression.links().len());
             refused.reason.starts_with(SCHEMA_SAYS)
                 && (locus.inside.len() > 1
                     || locus.index.is_some_and(|at| Some(at + 1) != last)
@@ -5191,15 +5202,18 @@ fn applies(
             let locus = locate(case, &refused.location);
             refused.stage == Some(TableStage::Rows)
                 && refused.reason.starts_with(SCHEMA_SAYS)
-                && locus.chain.zip(locus.index).is_some_and(|(chain, at)| {
-                    // A drop of nulls or of NaNs before the call in its expression, or in what the
-                    // first call of the expression is given, which the first call is made of.
-                    chain.links()[..at].iter().any(is_a_drop)
-                        || matches!(chain.start(), Start::Call(start)
+                && locus
+                    .expression
+                    .zip(locus.index)
+                    .is_some_and(|(expression, at)| {
+                        // A drop of nulls or of NaNs before the call in its expression, or in what the
+                        // first call of the expression is given, which the first call is made of.
+                        expression.links()[..at].iter().any(is_a_drop)
+                            || matches!(expression.start(), Start::Call(start)
                             if operands(start)
                                 .into_iter()
                                 .any(|(_, given)| any_call(given, &is_a_drop)))
-                })
+                    })
                 && refused_with_each_drop_a_fill(case, &refused.reason)
         }
         (Limit::ACastOfAValueTheDtypeCannotHold, Disagreement::PolarsRefuses(refusal)) => {
@@ -5241,9 +5255,9 @@ fn applies(
             matches!(refused.source, Source::Rule(rule) if rule == "moments-share-a-zone")
                 && locus.call.is_some_and(|call| is(call, "Expr.shift"))
                 && locus
-                    .chain
+                    .expression
                     .zip(locus.index)
-                    .is_some_and(|(chain, at)| gives_one_value_of_literals(chain, at))
+                    .is_some_and(|(expression, at)| gives_one_value_of_literals(expression, at))
         }
         (Limit::APartPolarsFoldsToANull, Disagreement::PolarsAllows(refused)) => {
             // The refused call is given an expression that holds a call that Polars folds, which a
@@ -5909,7 +5923,8 @@ fn is_null_in_every_group(case: &Case, location: &Location) -> bool {
                 vec![("aggs", Value::Many(vec![Value::Expression(tested)]))],
             )
             .ok()?;
-            let step = Step::chain(step.id().clone(), step.call().clone(), vec![agg]).ok()?;
+            let step =
+                Step::with_methods(step.id().clone(), step.call().clone(), vec![agg]).ok()?;
             Document::new(vec![step]).ok()
         });
     let Some(control) = control else {
@@ -6202,11 +6217,11 @@ mod tests {
         call("polars.lit", vec![("value", Value::Boolean(None))])
     }
 
-    fn chain(start: Call, links: &[&str]) -> Expression {
-        chain_of(start, links.iter().map(|id| call(id, Vec::new())).collect())
+    fn expression_from(start: Call, links: &[&str]) -> Expression {
+        expression_of(start, links.iter().map(|id| call(id, Vec::new())).collect())
     }
 
-    fn chain_of(start: Call, links: Vec<Call>) -> Expression {
+    fn expression_of(start: Call, links: Vec<Call>) -> Expression {
         checked_expression(Start::Call(start), links).expect("a chain")
     }
 
@@ -6219,7 +6234,10 @@ mod tests {
     }
 
     fn over(key: &str, mapping: Option<&str>) -> Call {
-        let mut given = vec![("partition_by", many(vec![chain(column(key), &[])]))];
+        let mut given = vec![(
+            "partition_by",
+            many(vec![expression_from(column(key), &[])]),
+        )];
         if let Some(word) = mapping {
             given.push(("mapping_strategy", Value::Choice(word.to_owned())));
         }
@@ -6372,8 +6390,8 @@ mod tests {
 
     #[test]
     fn a_literal_in_another_expression_excuses_nothing() {
-        let refused = chain(column("a"), &["Expr.cum_sum"]);
-        let elsewhere = chain(literal(), &["Expr.first"]);
+        let refused = expression_from(column("a"), &["Expr.cum_sum"]);
+        let elsewhere = expression_from(literal(), &["Expr.first"]);
         let case = select(vec![refused, elsewhere]);
         assert_eq!(
             tables_refuse(&case, link_of("exprs", 0, 0), ROWS, "no"),
@@ -6383,11 +6401,11 @@ mod tests {
 
     #[test]
     fn a_literal_given_to_a_later_call_of_the_expression_excuses_nothing_before_it() {
-        let refused = chain_of(
+        let refused = expression_of(
             column("a"),
             vec![
                 call("Expr.cum_sum", Vec::new()),
-                compared_with("Expr.eq", chain(literal(), &[])),
+                compared_with("Expr.eq", expression_from(literal(), &[])),
             ],
         );
         let case = select(vec![refused]);
@@ -6656,7 +6674,7 @@ mod tests {
         // refuse a `Boolean`. That is a part Polars skips, which a probe settles
         // and no limit excuses, however the expression is made.
         let window = |length: &str, order_by: Expression| {
-            chain_of(
+            expression_of(
                 literal(),
                 vec![
                     call(length, Vec::new()),
@@ -6665,7 +6683,7 @@ mod tests {
             )
         };
         let item = |operand: Expression| {
-            select(vec![chain_of(
+            select(vec![expression_of(
                 column("a"),
                 vec![
                     call("Expr.min", Vec::new()),
@@ -6674,15 +6692,15 @@ mod tests {
                 ],
             )])
         };
-        let constant = || chain(literal(), &[]);
+        let constant = || expression_from(literal(), &[]);
         for (name, operand) in [
             ("the length of a literal", window("Expr.len", constant())),
             ("a sum", window("Expr.sum", constant())),
             (
                 "a window by a column",
-                window("Expr.len", chain(column("k"), &[])),
+                window("Expr.len", expression_from(column("k"), &[])),
             ),
-            ("no window", chain(literal(), &["Expr.len"])),
+            ("no window", expression_from(literal(), &["Expr.len"])),
         ] {
             assert_eq!(
                 tables_refuse(&item(operand), link_of("exprs", 0, 2), ROWS, "no"),
@@ -6697,11 +6715,11 @@ mod tests {
      {
         // `1.cum_sum().le(b.max())`: the tables refuse `max` of a list when they run
         // rows, and Polars meets it with one value.
-        let item = chain_of(
+        let item = expression_of(
             literal(),
             vec![
                 call("Expr.cum_sum", Vec::new()),
-                compared_with("Expr.le", chain(column("b"), &["Expr.max"])),
+                compared_with("Expr.le", expression_from(column("b"), &["Expr.max"])),
             ],
         );
         let case = select(vec![item]);
@@ -6718,11 +6736,11 @@ mod tests {
             vec![]
         );
         // No expression begins with a literal.
-        let plain = chain_of(
+        let plain = expression_of(
             column("a"),
             vec![
                 call("Expr.cum_sum", Vec::new()),
-                compared_with("Expr.le", chain(column("b"), &["Expr.max"])),
+                compared_with("Expr.le", expression_from(column("b"), &["Expr.max"])),
             ],
         );
         let inside = at(&[
@@ -6764,7 +6782,7 @@ mod tests {
         let text = "conversion from `str` to `i32` failed in column 'a' for 2 out of 3 values: [\"1d\", \"2d\"]";
         let at_the_cast = || at(&[parameter("aggregate_function"), Segment::Link(0)]);
         let made_of = |part: Expression| {
-            pivot(chain_of(
+            pivot(expression_of(
                 call(
                     "polars.from_epoch",
                     vec![("column", Value::Expression(part))],
@@ -6774,17 +6792,17 @@ mod tests {
         };
         // A null alone is cast as a null.
         assert_eq!(
-            refused_by_the_tables_at(&made_of(chain(null(), &[])), at_the_cast(), text),
+            refused_by_the_tables_at(&made_of(expression_from(null(), &[])), at_the_cast(), text),
             vec![Limit::AGroupAggregate]
         );
         // The values of a group are no literal: the group's own values are what the tables
         // measured.
-        let group = pivot(chain_of(
+        let group = pivot(expression_of(
             call(
                 "polars.from_epoch",
                 vec![(
                     "column",
-                    Value::Expression(chain(call("polars.element", Vec::new()), &[])),
+                    Value::Expression(expression_from(call("polars.element", Vec::new()), &[])),
                 )],
             ),
             vec![cast_to(Representative::Int32, Vec::new())],
@@ -6794,7 +6812,7 @@ mod tests {
             vec![]
         );
         // A value that a select refuses to cast too is no group's: the control fails closed.
-        let date = pivot(chain_of(
+        let date = pivot(expression_of(
             call(
                 "polars.date",
                 vec![
@@ -6828,14 +6846,14 @@ mod tests {
         let at_the_call = || at(&[parameter("aggregate_function"), Segment::Link(0)]);
         let one = || call("polars.lit", vec![("value", Value::String("1".to_owned()))]);
         for entry in ["Expr.skew", "Expr.kurtosis"] {
-            let case = pivot(chain_of(one(), vec![call(entry, Vec::new())]));
+            let case = pivot(expression_of(one(), vec![call(entry, Vec::new())]));
             assert_eq!(
                 refused_by_the_tables_at(&case, at_the_call(), text),
                 vec![Limit::AGroupAggregate],
                 "{entry}"
             );
             // The values of a group are no literal: they are what the tables measured.
-            let group = pivot(chain_of(
+            let group = pivot(expression_of(
                 call("polars.element", Vec::new()),
                 vec![call(entry, Vec::new())],
             ));
@@ -6859,10 +6877,10 @@ mod tests {
                 ("dtype", Value::Dtype(string_dtype)),
             ],
         );
-        let summed = pivot(chain_of(
+        let summed = pivot(expression_of(
             call("polars.element", Vec::new()),
             vec![
-                compared_with("Expr.add", chain(null_string, &[])),
+                compared_with("Expr.add", expression_from(null_string, &[])),
                 call("Expr.skew", Vec::new()),
             ],
         ));
@@ -6876,7 +6894,7 @@ mod tests {
             vec![Limit::AGroupAggregate]
         );
         // A call that does not convert what it follows is refused for it by no kernel of a group.
-        let running = pivot(chain_of(one(), vec![call("Expr.cum_sum", Vec::new())]));
+        let running = pivot(expression_of(one(), vec![call("Expr.cum_sum", Vec::new())]));
         assert_eq!(
             refused_by_the_tables_at(&running, at_the_call(), text),
             vec![]
@@ -6921,7 +6939,7 @@ mod tests {
                     "Expr.fill_null",
                     vec![(
                         "value",
-                        Value::Expression(chain_of(string_literal_call("1d"), Vec::new())),
+                        Value::Expression(expression_of(string_literal_call("1d"), Vec::new())),
                     )],
                 ),
                 call("Expr.skew", Vec::new()),
@@ -6938,7 +6956,10 @@ mod tests {
             "Expr.arg_max",
             "Expr.rle_id",
         ] {
-            let case = pivot(chain_of(call("polars.element", Vec::new()), filled(making)));
+            let case = pivot(expression_of(
+                call("polars.element", Vec::new()),
+                filled(making),
+            ));
             assert_eq!(
                 refused_by_the_tables_at(&case, at_the_skew(), text),
                 vec![Limit::AGroupAggregate],
@@ -6946,7 +6967,7 @@ mod tests {
             );
         }
         // The strings of the values themselves are the sample's, which the tables measured.
-        let values = pivot(chain_of(
+        let values = pivot(expression_of(
             call("polars.element", Vec::new()),
             filled("Expr.reverse"),
         ));
@@ -6962,14 +6983,14 @@ mod tests {
             let mut all = links;
             all.push(call("Expr.skew", Vec::new()));
             (
-                pivot(chain_of(call("polars.element", Vec::new()), all)),
+                pivot(expression_of(call("polars.element", Vec::new()), all)),
                 at_the_call(at),
             )
         };
         let fill_with = |value: Call| {
             call(
                 "Expr.fill_null",
-                vec![("value", Value::Expression(chain_of(value, Vec::new())))],
+                vec![("value", Value::Expression(expression_of(value, Vec::new())))],
             )
         };
         let one = || call("polars.lit", vec![("value", Value::Integer(1))]);
@@ -6990,7 +7011,7 @@ mod tests {
                 "a count, a calculation, and no fill",
                 vec![
                     call("Expr.count", Vec::new()),
-                    compared_with("Expr.add", chain_of(one(), Vec::new())),
+                    compared_with("Expr.add", expression_of(one(), Vec::new())),
                 ],
             ),
         ] {
@@ -7013,7 +7034,7 @@ mod tests {
             vec![Limit::AGroupAggregate]
         );
         // A count after the cast makes nothing that is cast.
-        let after = pivot(chain_of(
+        let after = pivot(expression_of(
             call("polars.element", Vec::new()),
             vec![
                 call("Expr.skew", Vec::new()),
@@ -7030,7 +7051,7 @@ mod tests {
         );
         // Only a failed conversion of a string is this: a count is no cause of another refusal.
         let other = "conversion from `bool` to `f64` failed in column 'a' for 2 out of 3 values: [true, false]";
-        let counted = pivot(chain_of(
+        let counted = pivot(expression_of(
             call("polars.element", Vec::new()),
             filled("Expr.count"),
         ));
@@ -7039,7 +7060,7 @@ mod tests {
             vec![]
         );
         // A select has no group whose kernels read the string.
-        let selected = select(vec![chain_of(column("a"), filled("Expr.count"))]);
+        let selected = select(vec![expression_of(column("a"), filled("Expr.count"))]);
         assert_eq!(
             refused_by_the_tables_at(
                 &selected,
@@ -7064,14 +7085,17 @@ mod tests {
         let cast = |links: Vec<Call>| {
             let mut all = links;
             all.push(cast_to(Representative::Null, Vec::new()));
-            excused_by(&pivot(chain_of(call("polars.element", Vec::new()), all)))
+            excused_by(&pivot(expression_of(
+                call("polars.element", Vec::new()),
+                all,
+            )))
         };
         let or_null = || {
             call(
                 "Expr.or_",
                 vec![(
                     "others",
-                    Value::Many(vec![Value::Expression(chain(null(), &[]))]),
+                    Value::Many(vec![Value::Expression(expression_from(null(), &[]))]),
                 )],
             )
         };
@@ -7083,7 +7107,7 @@ mod tests {
             "Expr.or_",
             vec![(
                 "others",
-                Value::Many(vec![Value::Expression(chain(
+                Value::Many(vec![Value::Expression(expression_from(
                     column("a"),
                     &["Expr.n_unique"],
                 ))]),
@@ -7111,7 +7135,7 @@ mod tests {
         let written = |entry: &str, format: &str, receiver: Representative| {
             let case = pivot_of(
                 receiver,
-                chain_of(
+                expression_of(
                     call("polars.element", Vec::new()),
                     vec![
                         call(entry, vec![("format", Value::String(format.to_owned()))]),
@@ -7136,7 +7160,7 @@ mod tests {
         for keeping in ["Expr.cum_max", "Expr.cum_min"] {
             let case = pivot_of(
                 Representative::Date,
-                chain_of(
+                expression_of(
                     call("polars.element", Vec::new()),
                     vec![
                         call(
@@ -7188,10 +7212,10 @@ mod tests {
             vec![Limit::AGroupAggregate]
         );
         let text = "conversion from `str` to `f64` failed in column 'a' for 2 out of 3 values: [\"1d\", \"2d\"]";
-        let chain_after = |receiver: Representative, links: Vec<Call>| {
+        let expression_after = |receiver: Representative, links: Vec<Call>| {
             pivot_of(
                 receiver,
-                chain_of(call("polars.element", Vec::new()), links),
+                expression_of(call("polars.element", Vec::new()), links),
             )
         };
         let cast_to_string = || cast_to(Representative::String, Vec::new());
@@ -7202,7 +7226,8 @@ mod tests {
                 Representative::UInt64,
                 Representative::Float64,
             ] {
-                let case = chain_after(receiver, vec![cast_to_string(), call(entry, Vec::new())]);
+                let case =
+                    expression_after(receiver, vec![cast_to_string(), call(entry, Vec::new())]);
                 assert_eq!(
                     refused_by_the_tables_at(&case, at_the_call(1), text),
                     vec![Limit::AGroupAggregate],
@@ -7215,7 +7240,8 @@ mod tests {
                 Representative::String,
                 Representative::Boolean,
             ] {
-                let case = chain_after(receiver, vec![cast_to_string(), call(entry, Vec::new())]);
+                let case =
+                    expression_after(receiver, vec![cast_to_string(), call(entry, Vec::new())]);
                 assert_eq!(
                     refused_by_the_tables_at(&case, at_the_call(1), text),
                     vec![],
@@ -7242,7 +7268,7 @@ mod tests {
             "Expr.min",
             "Expr.max",
         ] {
-            let case = chain_after(
+            let case = expression_after(
                 Representative::Int8,
                 vec![
                     cast_to_string(),
@@ -7268,11 +7294,11 @@ mod tests {
                 "Expr.fill_nan",
                 vec![(
                     "value",
-                    Value::Expression(chain_of(string_literal_call("1d"), Vec::new())),
+                    Value::Expression(expression_of(string_literal_call("1d"), Vec::new())),
                 )],
             )
         };
-        let filled = chain_after(
+        let filled = expression_after(
             Representative::Int8,
             vec![fill_string(), call("Expr.skew", Vec::new())],
         );
@@ -7280,7 +7306,7 @@ mod tests {
             refused_by_the_tables_at(&filled, at_the_call(1), text),
             vec![Limit::AGroupAggregate]
         );
-        let filled_dates = chain_after(
+        let filled_dates = expression_after(
             Representative::Date,
             vec![fill_string(), call("Expr.skew", Vec::new())],
         );
@@ -7292,7 +7318,7 @@ mod tests {
         // each of them: a call before the cast, one between that changes the string, or another
         // cast is the sample's.
         let numbers = Representative::Int8;
-        let reversed = chain_after(
+        let reversed = expression_after(
             numbers,
             vec![
                 call("Expr.reverse", Vec::new()),
@@ -7304,7 +7330,7 @@ mod tests {
             refused_by_the_tables_at(&reversed, at_the_call(2), text),
             vec![]
         );
-        let upper = chain_after(
+        let upper = expression_after(
             numbers,
             vec![
                 cast_to_string(),
@@ -7316,7 +7342,7 @@ mod tests {
             refused_by_the_tables_at(&upper, at_the_call(2), text),
             vec![]
         );
-        let to_date = chain_after(
+        let to_date = expression_after(
             numbers,
             vec![
                 cast_to(Representative::Date, Vec::new()),
@@ -7328,7 +7354,7 @@ mod tests {
             vec![]
         );
         // A select has no group.
-        let selected = select(vec![chain_of(
+        let selected = select(vec![expression_of(
             column("a"),
             vec![cast_to_string(), call("Expr.skew", Vec::new())],
         )]);
@@ -7353,12 +7379,12 @@ mod tests {
                 "Expr.fill_null",
                 vec![(
                     "value",
-                    Value::Expression(chain_of(string_literal_call("1d"), Vec::new())),
+                    Value::Expression(expression_of(string_literal_call("1d"), Vec::new())),
                 )],
             )
         };
         let counted = || {
-            pivot(chain_of(
+            pivot(expression_of(
                 call("polars.element", Vec::new()),
                 vec![
                     call("Expr.count", Vec::new()),
@@ -7370,7 +7396,7 @@ mod tests {
         let cast = || {
             pivot_of(
                 Representative::Int8,
-                chain_of(
+                expression_of(
                     call("polars.element", Vec::new()),
                     vec![
                         cast_to(Representative::String, Vec::new()),
@@ -7444,7 +7470,7 @@ mod tests {
                 "polars.from_epoch",
                 vec![(
                     "column",
-                    Value::Expression(chain_of(
+                    Value::Expression(expression_of(
                         call("polars.lit", vec![("value", Value::Integer(1))]),
                         Vec::new(),
                     )),
@@ -7455,7 +7481,7 @@ mod tests {
             "Expr.dt.replace",
             vec![(
                 "month",
-                Value::Expression(chain_of(
+                Value::Expression(expression_of(
                     call("polars.lit", vec![("value", Value::Integer(0))]),
                     Vec::new(),
                 )),
@@ -7470,7 +7496,10 @@ mod tests {
         // A shift by zero leaves the value, and the call after it meets it, which another limit,
         // for the parts of a date, may excuse as it does the number 0.
         for (n, leaves_a_null) in [(1, true), (-1, true), (2, true), (0, false)] {
-            let case = pivot(chain_of(counted(), vec![shifted_by(n), replacing.clone()]));
+            let case = pivot(expression_of(
+                counted(),
+                vec![shifted_by(n), replacing.clone()],
+            ));
             assert_eq!(
                 refused_by_the_tables_at(
                     &case,
@@ -7483,7 +7512,7 @@ mod tests {
             );
         }
         // No shift leaves the `Datetime` as it is.
-        let unshifted = pivot(chain_of(counted(), vec![replacing]));
+        let unshifted = pivot(expression_of(counted(), vec![replacing]));
         assert!(
             !refused_by_the_tables_at(
                 &unshifted,
@@ -7508,14 +7537,15 @@ mod tests {
         let cast_after = |link: Call, receiver: Representative| {
             pivot_of(
                 receiver,
-                chain_of(
+                expression_of(
                     call("polars.element", Vec::new()),
                     vec![link, cast_to(Representative::Null, Vec::new())],
                 ),
             )
         };
         for id in ["Expr.ne", "Expr.eq", "Expr.lt", "Expr.add", "Expr.sub"] {
-            let compared = || compared_with(id, chain_of(string_literal_call("1d"), Vec::new()));
+            let compared =
+                || compared_with(id, expression_of(string_literal_call("1d"), Vec::new()));
             assert_eq!(
                 refused_by_the_tables_at(
                     &cast_after(compared(), Representative::Null),
@@ -7554,10 +7584,13 @@ mod tests {
         ] {
             let case = pivot_of(
                 Representative::Null,
-                chain_of(
+                expression_of(
                     call("polars.element", Vec::new()),
                     vec![
-                        compared_with("Expr.ne", chain_of(string_literal_call("1d"), Vec::new())),
+                        compared_with(
+                            "Expr.ne",
+                            expression_of(string_literal_call("1d"), Vec::new()),
+                        ),
                         call(id, Vec::new()),
                         cast_to(Representative::Null, Vec::new()),
                     ],
@@ -7581,7 +7614,7 @@ mod tests {
         );
         let string_of_nulls = pivot_of(
             Representative::Null,
-            chain_of(
+            expression_of(
                 call("polars.element", Vec::new()),
                 vec![
                     cast_to(Representative::String, Vec::new()),
@@ -7600,10 +7633,13 @@ mod tests {
         // A call that counts them leaves a number, which is no null to keep.
         let counted = pivot_of(
             Representative::Null,
-            chain_of(
+            expression_of(
                 call("polars.element", Vec::new()),
                 vec![
-                    compared_with("Expr.ne", chain_of(string_literal_call("1d"), Vec::new())),
+                    compared_with(
+                        "Expr.ne",
+                        expression_of(string_literal_call("1d"), Vec::new()),
+                    ),
                     call("Expr.count", Vec::new()),
                     cast_to(Representative::Null, Vec::new()),
                 ],
@@ -7629,7 +7665,7 @@ mod tests {
         // The cast is the first call: there is no comparison that leaves the nulls null.
         let bare = pivot_of(
             Representative::Null,
-            chain_of(
+            expression_of(
                 call("polars.element", Vec::new()),
                 vec![cast_to(Representative::Null, Vec::new())],
             ),
@@ -7693,7 +7729,7 @@ mod tests {
         functions.sort_unstable();
         assert_eq!(functions, FUNCTIONS_OF_LITERALS);
         // The value is of literals alone where no column is given to the function.
-        let part = |start: Call| Value::Expression(chain_of(start, Vec::new()));
+        let part = |start: Call| Value::Expression(expression_of(start, Vec::new()));
         let one = || call("polars.lit", vec![("value", Value::Integer(1))]);
         let of_literals = call("polars.datetime", vec![("year", part(one()))]);
         let of_a_column = call("polars.datetime", vec![("year", part(column("a")))]);
@@ -7706,7 +7742,7 @@ mod tests {
     /// `datetime(2000, 1, 1, time_zone=zone)`, a `Datetime` of one value.
     fn a_datetime_in(zone: &str) -> Call {
         let part = |number: i64| {
-            Value::Expression(chain_of(
+            Value::Expression(expression_of(
                 call("polars.lit", vec![("value", Value::Integer(number))]),
                 Vec::new(),
             ))
@@ -7729,7 +7765,7 @@ mod tests {
             TimeZonePolicy::Validate,
         )
         .expect("a dtype");
-        Value::Expression(chain_of(
+        Value::Expression(expression_of(
             call(
                 "polars.lit",
                 vec![("value", Value::Integer(1)), ("dtype", Value::Dtype(dtype))],
@@ -7766,9 +7802,9 @@ mod tests {
         ] {
             assert_eq!(slugs(excused_by_kept(kept)), vec![SLUG], "{kept}");
         }
-        let refused = |chain: Expression, at: usize| {
+        let refused = |expression: Expression, at: usize| {
             rule_refuses(
-                &select(vec![chain]),
+                &select(vec![expression]),
                 link_of("exprs", 0, at),
                 "moments-share-a-zone",
                 reason,
@@ -7777,14 +7813,14 @@ mod tests {
         // A `Datetime` made of literals, and the one value that an aggregate of a column gives.
         assert_eq!(
             slugs(refused(
-                chain_of(a_datetime_in("+01:00"), vec![shifted_with(a_fill_in_utc())]),
+                expression_of(a_datetime_in("+01:00"), vec![shifted_with(a_fill_in_utc())]),
                 0
             )),
             vec![SLUG]
         );
         assert_eq!(
             slugs(refused(
-                chain_of(
+                expression_of(
                     column("b"),
                     vec![
                         convert_to("Europe/Berlin"),
@@ -7799,7 +7835,7 @@ mod tests {
         // A `Datetime` column is panicked on by Polars, which the rule is right to refuse.
         assert_eq!(
             slugs(refused(
-                chain_of(
+                expression_of(
                     column("b"),
                     vec![convert_to("Europe/Berlin"), shifted_with(a_fill_in_utc())]
                 ),
@@ -7810,10 +7846,10 @@ mod tests {
         // Many values from a literal are no one value either.
         assert_eq!(
             slugs(refused(
-                chain_of(
+                expression_of(
                     a_datetime_in("+01:00"),
                     vec![
-                        compared_with("Expr.add", chain(column("b"), &[])),
+                        compared_with("Expr.add", expression_from(column("b"), &[])),
                         shifted_with(a_fill_in_utc()),
                     ]
                 ),
@@ -7824,7 +7860,7 @@ mod tests {
         // Another call that meets two zones is refused by Polars, and so is no shift.
         assert_eq!(
             slugs(refused(
-                chain_of(
+                expression_of(
                     a_datetime_in("+01:00"),
                     vec![compared_with(
                         "Expr.eq",
@@ -7841,7 +7877,7 @@ mod tests {
         // Another rule that refuses a shift is no zone rule.
         assert_eq!(
             slugs(rule_refuses(
-                &select(vec![chain_of(
+                &select(vec![expression_of(
                     a_datetime_in("+01:00"),
                     vec![shifted_with(a_fill_in_utc())]
                 )]),
@@ -7870,14 +7906,14 @@ mod tests {
         let at_the_replace = || at(&[parameter("aggregate_function"), Segment::Link(0)]);
         let replacing = |minute: Expression| {
             let string_literal = call("polars.lit", vec![("value", Value::String("1".to_owned()))]);
-            pivot(chain_of(
+            pivot(expression_of(
                 call("polars.element", Vec::new()),
                 vec![call(
                     "Expr.dt.replace",
                     vec![
                         (
                             "month",
-                            Value::Expression(chain_of(string_literal, Vec::new())),
+                            Value::Expression(expression_of(string_literal, Vec::new())),
                         ),
                         ("minute", Value::Expression(minute)),
                     ],
@@ -7891,7 +7927,11 @@ mod tests {
         // A part that is a column is cast where Polars evaluates it, which the control for a string
         // literal does not show.
         assert_eq!(
-            refused_by_the_tables_at(&replacing(chain(column("b"), &[])), at_the_replace(), text),
+            refused_by_the_tables_at(
+                &replacing(expression_from(column("b"), &[])),
+                at_the_replace(),
+                text
+            ),
             vec![]
         );
     }
@@ -7904,7 +7944,7 @@ mod tests {
             excused_by_kept("uncovered-a-group-aggregate--a-function-given-text.case"),
             vec![Limit::AGroupAggregate]
         );
-        let seconds = chain_of(
+        let seconds = expression_of(
             call("polars.lit", vec![("value", Value::String("1".to_owned()))]),
             Vec::new(),
         );
@@ -7913,7 +7953,7 @@ mod tests {
             vec![("seconds", Value::Expression(seconds))],
         );
         let reason = "expected integer or float dtype, (got str) in input 4 of duration";
-        let selected = select(vec![chain_of(duration.clone(), Vec::new())]);
+        let selected = select(vec![expression_of(duration.clone(), Vec::new())]);
         assert_eq!(
             tables_refuse(
                 &selected,
@@ -7927,7 +7967,7 @@ mod tests {
 
     #[test]
     fn a_pivot_aggregate_is_excused_for_a_fill_by_a_strategy_and_for_a_replacement_of_nothing() {
-        let case = pivot(chain(column("a"), &["Expr.forward_fill"]));
+        let case = pivot(expression_from(column("a"), &["Expr.forward_fill"]));
         let at_the_call = at(&[parameter("aggregate_function"), Segment::Link(0)]);
         // The kernels of a group fill a list that select does not.
         assert_eq!(
@@ -7960,7 +8000,7 @@ mod tests {
         );
         // A cast of a literal that parses as the number succeeds, where the sample's string, which
         // the tables measured, does not.
-        let literal = pivot(chain_of(
+        let literal = pivot(expression_of(
             call("polars.lit", vec![("value", Value::Integer(1))]),
             vec![cast_to(Representative::UInt16, Vec::new())],
         ));
@@ -7974,10 +8014,10 @@ mod tests {
             vec![Limit::AGroupAggregate]
         );
         // A cast of a comparison, or an arithmetic, with a null converts the nulls it is.
-        let compared = pivot(chain_of(
+        let compared = pivot(expression_of(
             call("polars.element", Vec::new()),
             vec![
-                compared_with("Expr.eq", chain(null(), &[])),
+                compared_with("Expr.eq", expression_from(null(), &[])),
                 cast_to(Representative::Null, Vec::new()),
             ],
         ));
@@ -7990,10 +8030,10 @@ mod tests {
             ),
             vec![Limit::AGroupAggregate]
         );
-        let divided = pivot(chain_of(
+        let divided = pivot(expression_of(
             call("polars.element", Vec::new()),
             vec![
-                compared_with("Expr.truediv", chain(null(), &[])),
+                compared_with("Expr.truediv", expression_from(null(), &[])),
                 cast_to(Representative::Null, Vec::new()),
             ],
         ));
@@ -8007,7 +8047,7 @@ mod tests {
             vec![Limit::AGroupAggregate]
         );
         // A cast of the values of the group is refused as the tables refuse it.
-        let group = pivot(chain_of(
+        let group = pivot(expression_of(
             call("polars.element", Vec::new()),
             vec![cast_to(Representative::UInt16, Vec::new())],
         ));
@@ -8028,7 +8068,7 @@ mod tests {
             polars_refuses(&case, None, Stage::Empty, reason, Vec::new()),
             vec![Limit::AGroupAggregate]
         );
-        let select = select(vec![chain(column("a"), &["Expr.forward_fill"])]);
+        let select = select(vec![expression_from(column("a"), &["Expr.forward_fill"])]);
         assert_eq!(
             polars_refuses(&select, None, Stage::Empty, reason, Vec::new()),
             vec![]
@@ -8037,7 +8077,7 @@ mod tests {
 
     #[test]
     fn the_empty_table_of_a_pivot_is_excused_for_a_null_dtype_however_it_is_quoted() {
-        let case = pivot(chain(column("a"), &["Expr.cum_sum"]));
+        let case = pivot(expression_from(column("a"), &["Expr.cum_sum"]));
         for reason in [
             "invalid series dtype: expected `Duration`, got `null` for series with name `a`",
             "expected Date or Datetime, got null",
@@ -8057,24 +8097,24 @@ mod tests {
         // key is elementwise is refused for what the key holds, which no literal first call, null
         // comparison or aggregate in it explains.
         let key = |start: Call| {
-            chain_of(
+            expression_of(
                 start,
                 vec![
                     call("Expr.first", Vec::new()),
                     compared_with(
                         "Expr.le",
-                        chain_of(
+                        expression_of(
                             null(),
-                            vec![compared_with("Expr.ne", chain(literal(), &[]))],
+                            vec![compared_with("Expr.ne", expression_from(literal(), &[]))],
                         ),
                     ),
-                    compared_with("Expr.gt", chain(column("b"), &[])),
+                    compared_with("Expr.gt", expression_from(column("b"), &[])),
                 ],
             )
         };
         let rule = "key-is-elementwise";
         for start in [literal(), column("f")] {
-            let case = join(key(start), chain(column("rf"), &[]));
+            let case = join(key(start), expression_from(column("rf"), &[]));
             let location = at(&[parameter("left_on"), Segment::Item(0)]);
             assert_eq!(rule_refuses(&case, location, rule, "a rule"), vec![]);
         }
@@ -8149,12 +8189,12 @@ mod tests {
     fn an_explode_excuses_what_the_window_and_what_follows_it_meet_and_not_what_is_before() {
         // Window at method 1: the call after it, and the arguments of the methods after it, meet
         // its rows.
-        let case = select(vec![chain_of(
+        let case = select(vec![expression_of(
             column("a"),
             vec![
                 call("Expr.cum_sum", Vec::new()),
                 explode(),
-                compared_with("Expr.eq", chain(column("b"), &["Expr.cum_sum"])),
+                compared_with("Expr.eq", expression_from(column("b"), &["Expr.cum_sum"])),
             ],
         )]);
         assert_eq!(
@@ -8183,11 +8223,11 @@ mod tests {
 
     #[test]
     fn an_explode_in_an_unrelated_later_operand_or_item_excuses_nothing() {
-        let later = select(vec![chain_of(
+        let later = select(vec![expression_of(
             column("a"),
             vec![
                 call("Expr.cum_sum", Vec::new()),
-                compared_with("Expr.eq", chain_of(column("b"), vec![explode()])),
+                compared_with("Expr.eq", expression_of(column("b"), vec![explode()])),
             ],
         )]);
         assert_eq!(
@@ -8195,8 +8235,8 @@ mod tests {
             vec![]
         );
         let elsewhere = select(vec![
-            chain(column("a"), &["Expr.cum_sum"]),
-            chain_of(column("b"), vec![explode()]),
+            expression_from(column("a"), &["Expr.cum_sum"]),
+            expression_of(column("b"), vec![explode()]),
         ]);
         assert_eq!(
             tables_refuse(&elsewhere, link_of("exprs", 0, 0), ROWS, LENGTHS),
@@ -8207,12 +8247,12 @@ mod tests {
     #[test]
     fn a_refusal_about_lengths_is_the_explodes_or_the_rows_by_whether_there_is_an_explode() {
         let reason = "lengths don't match: zip node received non-equal length inputs";
-        let with = select(vec![chain_of(column("a"), vec![explode()])]);
+        let with = select(vec![expression_of(column("a"), vec![explode()])]);
         assert_eq!(
             polars_refuses(&with, None, Stage::Rows, reason, Vec::new()),
             vec![Limit::AnExplodeChangesTheLengths]
         );
-        let without = select(vec![chain(column("a"), &["Expr.cum_sum"])]);
+        let without = select(vec![expression_from(column("a"), &["Expr.cum_sum"])]);
         assert_eq!(
             polars_refuses(&without, None, Stage::Rows, reason, Vec::new()),
             vec![Limit::TheLengthsOfTheRows]
@@ -8236,7 +8276,7 @@ mod tests {
 
     #[test]
     fn an_overflow_is_not_a_panic_and_a_panic_is_not_an_overflow() {
-        let case = select(vec![chain(column("a"), &["Expr.cum_sum"])]);
+        let case = select(vec![expression_from(column("a"), &["Expr.cum_sum"])]);
         assert_eq!(
             polars_refuses(
                 &case,
@@ -8280,7 +8320,7 @@ mod tests {
 
     /// A literal that is the integer `number`, without an explicit dtype.
     fn integer_literal(number: i64) -> Expression {
-        chain(
+        expression_from(
             call("polars.lit", vec![("value", Value::Integer(number))]),
             &[],
         )
@@ -8292,7 +8332,7 @@ mod tests {
 
     #[test]
     fn a_failed_conversion_to_a_u32_is_excused_where_a_power_is_given_a_negative_number() {
-        let case = select(vec![chain_of(
+        let case = select(vec![expression_of(
             column("a"),
             vec![pow_of(integer_literal(-1))],
         )]);
@@ -8301,11 +8341,11 @@ mod tests {
             vec![Limit::ANegativeExponent]
         );
         // A power in an expression the expression is given reaches it too.
-        let nested = select(vec![chain_of(
+        let nested = select(vec![expression_of(
             column("a"),
             vec![compared_with(
                 "Expr.eq",
-                chain_of(column("k"), vec![pow_of(integer_literal(-1))]),
+                expression_of(column("k"), vec![pow_of(integer_literal(-1))]),
             )],
         )]);
         assert_eq!(
@@ -8318,7 +8358,7 @@ mod tests {
     fn a_failed_conversion_to_a_u32_is_excused_where_top_k_is_given_a_count_no_index_holds() {
         const BEYOND: &str = "conversion from `i64` to `u32` failed in column 'literal' for 1 out of 1 values: [4294967296]";
         let top_k = |count: i64, method: &str| {
-            select(vec![chain_of(
+            select(vec![expression_of(
                 column("a"),
                 vec![call(
                     method,
@@ -8353,7 +8393,7 @@ mod tests {
             );
         }
         // A count beyond an index of another call, or one that is no refusal of the rows, is not.
-        let head = select(vec![chain_of(
+        let head = select(vec![expression_of(
             column("a"),
             vec![call(
                 "Expr.head",
@@ -8389,7 +8429,7 @@ mod tests {
             "conversion from `i32` to `u32` failed in column '' for 1 out of 1 values: [-1]";
         const ANOTHER: &str = "conversion from `i64` to `u32` failed in column 'literal' for 1 out of 1 values: [4294967296]";
         let top_k = |count: i64, method: &str| {
-            select(vec![chain_of(
+            select(vec![expression_of(
                 column("a"),
                 vec![call(
                     method,
@@ -8419,19 +8459,19 @@ mod tests {
     #[test]
     fn a_positive_count_does_not_excuse_a_siblings_failed_conversion() {
         let top_k = |count| {
-            chain_of(
+            expression_of(
                 column("a"),
                 vec![call("Expr.top_k", vec![("k", Value::Expression(count))])],
             )
         };
-        let counted = top_k(chain(
+        let counted = top_k(expression_from(
             literal_of(Value::Integer(-1), polars::prelude::DataType::Int32),
             &["Expr.abs"],
         ));
         assert!(observe(&select(vec![counted.clone()])).refusal.is_none());
 
         // The smallest value of b is 1. Its negation fails to cast to UInt32 with either count.
-        let cast = chain_of(
+        let cast = expression_of(
             column("b"),
             vec![
                 plain("Expr.min"),
@@ -8463,7 +8503,7 @@ mod tests {
     fn an_oversized_count_that_polars_runs_does_not_excuse_a_siblings_failed_conversion() {
         const BEYOND_INDEX: i64 = 4_294_967_296;
         let top_k = |count| {
-            chain_of(
+            expression_of(
                 column("a"),
                 vec![call(
                     "Expr.top_k",
@@ -8479,7 +8519,7 @@ mod tests {
         );
 
         // The minimum of b is 1, so its sum fails to cast to UInt32 with either count.
-        let cast = chain_of(
+        let cast = expression_of(
             column("b"),
             vec![
                 plain("Expr.min"),
@@ -8542,7 +8582,7 @@ mod tests {
         );
         let refused = |literal: Call, reason: &str| {
             polars_refuses(
-                &select(vec![chain_of(literal, Vec::new())]),
+                &select(vec![expression_of(literal, Vec::new())]),
                 None,
                 Stage::Schema,
                 reason,
@@ -8585,7 +8625,7 @@ mod tests {
         // Nor is one where the refusal is of the rows.
         assert_eq!(
             polars_refuses(
-                &select(vec![chain_of(
+                &select(vec![expression_of(
                     literal_of(Value::Integer(300), D::Int8),
                     Vec::new()
                 )]),
@@ -8603,9 +8643,9 @@ mod tests {
      {
         use polars::prelude::DataType as D;
         let refused = |exponent: Call| {
-            let case = select(vec![chain_of(
+            let case = select(vec![expression_of(
                 column("a"),
-                vec![pow_of(chain_of(exponent, Vec::new()))],
+                vec![pow_of(expression_of(exponent, Vec::new()))],
             )]);
             polars_refuses(&case, None, Stage::Rows, NEGATIVE_EXPONENT, Vec::new())
         };
@@ -8632,7 +8672,7 @@ mod tests {
             vec![Limit::ANegativeExponent]
         );
         let refused = |exponent: i64| {
-            let case = select(vec![chain_of(
+            let case = select(vec![expression_of(
                 column("a"),
                 vec![pow_of(integer_literal(exponent))],
             )]);
@@ -8664,9 +8704,9 @@ mod tests {
                 "Expr.str.to_integer",
                 vec![("base", Value::Expression(base))],
             );
-            select(vec![chain_of(column("a"), vec![call])])
+            select(vec![expression_of(column("a"), vec![call])])
         };
-        let read = to_integer(chain_of(column("k"), Vec::new()));
+        let read = to_integer(expression_of(column("k"), Vec::new()));
         assert_eq!(
             polars_refuses(&read, None, Stage::Rows, INVALID_BASE, Vec::new()),
             vec![Limit::ABaseThatIsNoBase]
@@ -8709,7 +8749,7 @@ mod tests {
                 ],
             )
         };
-        let strict = select(vec![chain_of(
+        let strict = select(vec![expression_of(
             column("g"),
             vec![to_integer(integer_literal(10), true)],
         )]);
@@ -8728,9 +8768,9 @@ mod tests {
         let strict_words = refusal.reason.clone();
         // Parsed from the string column, with the parse lenient, Polars refuses the base alone, and
         // allows the case with a base of 10.
-        let read = select(vec![chain_of(
+        let read = select(vec![expression_of(
             column("g"),
-            vec![to_integer(chain(column("g"), &[]), false)],
+            vec![to_integer(expression_from(column("g"), &[]), false)],
         )]);
         let refusal = observe(&read).refusal.expect("Polars refuses the base");
         assert!(
@@ -8741,7 +8781,7 @@ mod tests {
             refusal.reason
         );
         assert_eq!(excused_by(&read), vec![Limit::ABaseThatIsNoBase]);
-        let lenient = select(vec![chain_of(
+        let lenient = select(vec![expression_of(
             column("g"),
             vec![to_integer(integer_literal(10), false)],
         )]);
@@ -8749,11 +8789,11 @@ mod tests {
         // The same words from a cast the base has no part in are the cast's, and the control still
         // refuses them where the base is 10: no refusal is excused.
         let elsewhere = select(vec![
-            chain_of(
+            expression_of(
                 column("g"),
-                vec![to_integer(chain(column("g"), &[]), false)],
+                vec![to_integer(expression_from(column("g"), &[]), false)],
             ),
-            chain_of(
+            expression_of(
                 column("g"),
                 vec![cast_to(Representative::UInt32, Vec::new())],
             ),
@@ -8767,11 +8807,11 @@ mod tests {
         // number of 32 bits: Polars refuses the cast's words whatever the base is, and still does
         // where it is 10, so the cast is the cause and the limit does not excuse them.
         let cast_elsewhere = select(vec![
-            chain_of(
+            expression_of(
                 column("g"),
-                vec![to_integer(chain(column("g"), &[]), false)],
+                vec![to_integer(expression_from(column("g"), &[]), false)],
             ),
-            chain_of(
+            expression_of(
                 column("h"),
                 vec![cast_to(Representative::UInt32, Vec::new())],
             ),
@@ -8785,9 +8825,9 @@ mod tests {
         // Asked as one refusal with no location, which the limit reads, against the tables' own
         // prediction: the control alone keeps the words of a strict parse of the string from being
         // excused where a base reads a column, for with a base of 10 Polars refuses the same words.
-        let strict_base = select(vec![chain_of(
+        let strict_base = select(vec![expression_of(
             column("g"),
-            vec![to_integer(chain(column("g"), &[]), true)],
+            vec![to_integer(expression_from(column("g"), &[]), true)],
         )]);
         let prediction = predict(&strict_base);
         assert_eq!(prediction.verdict, Verdict::Allows, "the tables allow it");
@@ -8820,23 +8860,23 @@ mod tests {
             vec![Limit::ANegativeExponent]
         );
         for exponent in [
-            chain_of(
+            expression_of(
                 column("b"),
-                vec![compared_with("Expr.sub", chain(column("k"), &[]))],
+                vec![compared_with("Expr.sub", expression_from(column("k"), &[]))],
             ),
-            chain(column("k"), &["Expr.neg"]),
-            chain(column("k"), &["Expr.not_"]),
-            chain(column("k"), &["Expr.diff"]),
-            chain_of(
+            expression_from(column("k"), &["Expr.neg"]),
+            expression_from(column("k"), &["Expr.not_"]),
+            expression_from(column("k"), &["Expr.diff"]),
+            expression_of(
                 column("k"),
                 vec![compared_with("Expr.add", integer_literal(-3))],
             ),
-            chain_of(
+            expression_of(
                 column("k"),
                 vec![compared_with("Expr.mul", integer_literal(-1))],
             ),
         ] {
-            let case = select(vec![chain_of(column("a"), vec![pow_of(exponent)])]);
+            let case = select(vec![expression_of(column("a"), vec![pow_of(exponent)])]);
             assert_eq!(
                 polars_refuses(&case, None, Stage::Rows, NEGATIVE_EXPONENT, Vec::new()),
                 vec![Limit::ANegativeExponent]
@@ -8849,20 +8889,20 @@ mod tests {
         // The sample's rows are 1, a null and 3, so a sum or a product of columns and of numbers
         // above zero never goes below it: something else made the number fail to convert.
         for exponent in [
-            chain_of(
+            expression_of(
                 column("k"),
-                vec![compared_with("Expr.add", chain(column("a"), &[]))],
+                vec![compared_with("Expr.add", expression_from(column("a"), &[]))],
             ),
-            chain_of(
+            expression_of(
                 column("k"),
-                vec![compared_with("Expr.mul", chain(column("a"), &[]))],
+                vec![compared_with("Expr.mul", expression_from(column("a"), &[]))],
             ),
-            chain_of(
+            expression_of(
                 column("k"),
                 vec![compared_with("Expr.add", integer_literal(3))],
             ),
         ] {
-            let case = select(vec![chain_of(column("a"), vec![pow_of(exponent)])]);
+            let case = select(vec![expression_of(column("a"), vec![pow_of(exponent)])]);
             assert_eq!(
                 polars_refuses(&case, None, Stage::Rows, NEGATIVE_EXPONENT, Vec::new()),
                 vec![]
@@ -8875,15 +8915,15 @@ mod tests {
         // A power of a positive number or of a column, and a negative number given to another
         // call, are not why a number fails to become a `u32`.
         for case in [
-            select(vec![chain_of(
+            select(vec![expression_of(
                 column("a"),
                 vec![pow_of(integer_literal(2))],
             )]),
-            select(vec![chain_of(
+            select(vec![expression_of(
                 column("a"),
-                vec![pow_of(chain(column("b"), &[]))],
+                vec![pow_of(expression_from(column("b"), &[]))],
             )]),
-            select(vec![chain_of(
+            select(vec![expression_of(
                 column("a"),
                 vec![compared_with("Expr.sub", integer_literal(-1))],
             )]),
@@ -8897,7 +8937,7 @@ mod tests {
 
     #[test]
     fn only_a_failed_conversion_to_a_u32_of_the_rows_without_a_location_is_excused_for_a_power() {
-        let case = select(vec![chain_of(
+        let case = select(vec![expression_of(
             column("a"),
             vec![pow_of(integer_literal(-1))],
         )]);
@@ -8969,25 +9009,25 @@ mod tests {
         // A bound given to a clip, whatever it holds, a first call or a method, is the cause where
         // Polars stops refusing for a failed conversion once the clip has none.
         for clip in [
-            clip_with(Some(chain(column("b"), &["Expr.sqrt"])), None),
+            clip_with(Some(expression_from(column("b"), &["Expr.sqrt"])), None),
             clip_with(None, Some(integer_literal(300))),
             clip_with(
                 Some(integer_literal(-1)),
-                Some(chain(column("k"), &["Expr.log1p"])),
+                Some(expression_from(column("k"), &["Expr.log1p"])),
             ),
         ] {
-            let case = select(vec![chain_of(column("a"), vec![clip])]);
+            let case = select(vec![expression_of(column("a"), vec![clip])]);
             assert_eq!(
                 refused_for_a_bound(&case, None, Stage::Rows, BOUND_NOT_HELD),
                 vec![Limit::ABoundTheDtypeCannotHold]
             );
         }
         // A clip inside what another call is given is the same.
-        let nested = select(vec![chain_of(
+        let nested = select(vec![expression_of(
             column("a"),
             vec![compared_with(
                 "Expr.eq",
-                chain_of(
+                expression_of(
                     column("k"),
                     vec![clip_with(Some(integer_literal(-1)), None)],
                 ),
@@ -9011,16 +9051,22 @@ mod tests {
             vec![Limit::ABoundTheDtypeCannotHold]
         );
         let held = "conversion from `f64` to `datetime[μs, UTC]` failed in column 'k' for 1 out of 1 values: [NaN]";
-        let case = select(vec![chain_of(
+        let case = select(vec![expression_of(
             column("a"),
-            vec![clip_with(Some(chain(column("k"), &["Expr.entropy"])), None)],
+            vec![clip_with(
+                Some(expression_from(column("k"), &["Expr.entropy"])),
+                None,
+            )],
         )]);
         assert_eq!(
             refused_for_a_bound(&case, None, Stage::Empty, held),
             vec![Limit::ABoundTheDtypeCannotHold]
         );
         // A clip with no bound is no cause of a failed conversion.
-        let unbounded = select(vec![chain_of(column("a"), vec![clip_with(None, None)])]);
+        let unbounded = select(vec![expression_of(
+            column("a"),
+            vec![clip_with(None, None)],
+        )]);
         assert_eq!(
             refused_for_a_bound(&unbounded, None, Stage::Empty, held),
             vec![]
@@ -9031,7 +9077,7 @@ mod tests {
     fn a_failed_conversion_that_remains_without_the_bounds_is_not_a_bounds() {
         // A negative exponent fails to become a `u32` whether or not a clip has a bound, so the
         // bound is no cause, and the power's limit excuses it alone.
-        let case = select(vec![chain_of(
+        let case = select(vec![expression_of(
             column("a"),
             vec![
                 clip_with(Some(integer_literal(1)), None),
@@ -9048,15 +9094,18 @@ mod tests {
     fn a_failed_conversion_is_not_excused_by_a_bound_without_a_clip_or_without_a_bound_given() {
         let nothing = [
             // No clip at all, and a number that fails to convert elsewhere.
-            select(vec![chain_of(
+            select(vec![expression_of(
                 column("a"),
                 vec![compared_with(
                     "Expr.sub",
-                    chain(column("b"), &["Expr.sqrt"]),
+                    expression_from(column("b"), &["Expr.sqrt"]),
                 )],
             )]),
             // A clip with no bound is the expression it follows.
-            select(vec![chain_of(column("a"), vec![clip_with(None, None)])]),
+            select(vec![expression_of(
+                column("a"),
+                vec![clip_with(None, None)],
+            )]),
         ];
         for case in nothing {
             assert_eq!(
@@ -9068,9 +9117,12 @@ mod tests {
 
     #[test]
     fn only_a_failed_conversion_of_the_rows_without_a_location_is_excused_for_a_bound() {
-        let case = select(vec![chain_of(
+        let case = select(vec![expression_of(
             column("a"),
-            vec![clip_with(Some(chain(column("b"), &["Expr.sqrt"])), None)],
+            vec![clip_with(
+                Some(expression_from(column("b"), &["Expr.sqrt"])),
+                None,
+            )],
         )]);
         for reason in [
             "`clip` operation not supported for dtype `str` (expected: numeric or temporal)",
@@ -9111,10 +9163,10 @@ mod tests {
         let at_the_clip = link_of("exprs", 0, 0);
         for bound in [
             integer_literal(1),
-            chain(null(), &[]),
-            chain(column("k"), &["Expr.sqrt"]),
+            expression_from(null(), &[]),
+            expression_from(column("k"), &["Expr.sqrt"]),
         ] {
-            let case = select(vec![chain_of(
+            let case = select(vec![expression_of(
                 column("a"),
                 vec![clip_with(Some(bound), None)],
             )]);
@@ -9127,10 +9179,10 @@ mod tests {
             }
         }
         // The other bound is the one with values of its own, and a pivot's aggregate is the same.
-        let upper = chain_of(
+        let upper = expression_of(
             column("a"),
             vec![clip_with(
-                Some(chain(column("b"), &[])),
+                Some(expression_from(column("b"), &[])),
                 Some(integer_literal(1)),
             )],
         );
@@ -9162,10 +9214,10 @@ mod tests {
         // computed one is no cause. Where `b` is a number the tables allow it, and the computed
         // bound is why.
         let at_the_clip = link_of("exprs", 0, 0);
-        let mixed = select(vec![chain_of(
+        let mixed = select(vec![expression_of(
             column("a"),
             vec![clip_with(
-                Some(chain(column("b"), &[])),
+                Some(expression_from(column("b"), &[])),
                 Some(integer_literal(1)),
             )],
         )]);
@@ -9187,10 +9239,13 @@ mod tests {
         // it the same way; a clip with no bound casts nothing.
         let at_the_clip = link_of("exprs", 0, 0);
         for clip in [
-            clip_with(Some(chain(column("b"), &[])), Some(chain(column("k"), &[]))),
+            clip_with(
+                Some(expression_from(column("b"), &[])),
+                Some(expression_from(column("k"), &[])),
+            ),
             clip_with(None, None),
         ] {
-            let case = select(vec![chain_of(column("a"), vec![clip])]);
+            let case = select(vec![expression_of(column("a"), vec![clip])]);
             assert_eq!(
                 tables_refuse(&case, at_the_clip.clone(), ROWS, STRING_CAST),
                 vec![]
@@ -9200,7 +9255,7 @@ mod tests {
 
     #[test]
     fn only_a_failed_cast_of_the_rows_at_the_clip_itself_is_excused_for_a_bound_of_its_own() {
-        let case = select(vec![chain_of(
+        let case = select(vec![expression_of(
             column("a"),
             vec![
                 clip_with(Some(integer_literal(1)), None),
@@ -9236,8 +9291,8 @@ mod tests {
         let at_the_call = link_of("exprs", 0, 0);
         for count in [
             integer_literal(1),
-            chain(null(), &[]),
-            chain(column("k"), &["Expr.sqrt"]),
+            expression_from(null(), &[]),
+            expression_from(column("k"), &["Expr.sqrt"]),
         ] {
             for (id, parameter) in [
                 ("Expr.str.pad_end", "length"),
@@ -9246,7 +9301,7 @@ mod tests {
                 ("Expr.str.slice", "offset"),
             ] {
                 let counted = call(id, vec![(parameter, Value::Expression(count.clone()))]);
-                let case = select(vec![chain_of(column("g"), vec![counted])]);
+                let case = select(vec![expression_of(column("g"), vec![counted])]);
                 assert_eq!(
                     tables_refuse(&case, at_the_call.clone(), ROWS, STRING_COUNT),
                     vec![Limit::ABoundWithValuesOfItsOwn],
@@ -9263,9 +9318,12 @@ mod tests {
         let at_the_call = link_of("exprs", 0, 0);
         let bare = call(
             "Expr.str.pad_end",
-            vec![("length", Value::Expression(chain(column("b"), &[])))],
+            vec![(
+                "length",
+                Value::Expression(expression_from(column("b"), &[])),
+            )],
         );
-        let case = select(vec![chain_of(column("g"), vec![bare])]);
+        let case = select(vec![expression_of(column("g"), vec![bare])]);
         assert_eq!(
             tables_refuse(&case, at_the_call.clone(), ROWS, STRING_COUNT),
             vec![]
@@ -9276,7 +9334,7 @@ mod tests {
             "Expr.str.pad_end",
             vec![("length", Value::Expression(integer_literal(1)))],
         );
-        let case = select(vec![chain_of(
+        let case = select(vec![expression_of(
             column("g"),
             vec![counted, call("Expr.str.to_uppercase", Vec::new())],
         )]);
@@ -9284,7 +9342,7 @@ mod tests {
             tables_refuse(&case, link_of("exprs", 0, 1), ROWS, STRING_COUNT),
             vec![]
         );
-        let plain = select(vec![chain_of(
+        let plain = select(vec![expression_of(
             column("g"),
             vec![call("Expr.str.to_uppercase", Vec::new())],
         )]);
@@ -9331,7 +9389,10 @@ mod tests {
     }
 
     fn null_plus_null() -> Expression {
-        chain_of(null(), vec![compared_with("Expr.add", chain(null(), &[]))])
+        expression_of(
+            null(),
+            vec![compared_with("Expr.add", expression_from(null(), &[]))],
+        )
     }
 
     fn not() -> Call {
@@ -9342,29 +9403,29 @@ mod tests {
     fn a_not_of_the_dtype_null_is_excused_whatever_gives_the_null_its_dtype() {
         for expression in [
             // A null given the dtype Null, which the tables give a literal with none.
-            chain_of(
+            expression_of(
                 typed_null(),
                 vec![
-                    or_of(chain(column("f"), &[])),
+                    or_of(expression_from(column("f"), &[])),
                     not(),
                     call("Expr.sum", vec![]),
                 ],
             ),
             // A null that a call gives the dtype, as the receiver.
-            chain_of(
+            expression_of(
                 null(),
                 vec![
                     call("Expr.max", Vec::new()),
-                    and_of(chain(column("f"), &[])),
+                    and_of(expression_from(column("f"), &[])),
                     not(),
                 ],
             ),
             // As an operand, given by a call and by a literal that has the dtype.
-            chain_of(column("f"), vec![and_of(null_plus_null()), not()]),
-            chain_of(
+            expression_of(column("f"), vec![and_of(null_plus_null()), not()]),
+            expression_of(
                 column("f"),
                 vec![
-                    or_of(chain(typed_null(), &[])),
+                    or_of(expression_from(typed_null(), &[])),
                     not(),
                     call("Expr.min", vec![]),
                 ],
@@ -9384,20 +9445,20 @@ mod tests {
     fn a_not_of_the_dtype_null_is_not_excused_where_the_tables_give_the_bitwise_call_no_null() {
         for expression in [
             // A null in an operand whose own dtype is a `Boolean`.
-            chain_of(
+            expression_of(
                 column("f"),
                 vec![
-                    and_of(chain(null(), &["Expr.is_null"])),
+                    and_of(expression_from(null(), &["Expr.is_null"])),
                     not(),
                     call("Expr.min", vec![]),
                 ],
             ),
             // A null that a comparison meets, before a conjunction of columns.
-            chain_of(
+            expression_of(
                 column("f"),
                 vec![
-                    compared_with("Expr.eq", chain(typed_null(), &[])),
-                    and_of(chain(column("f"), &[])),
+                    compared_with("Expr.eq", expression_from(typed_null(), &[])),
+                    and_of(expression_from(column("f"), &[])),
                     not(),
                 ],
             ),
@@ -9417,26 +9478,38 @@ mod tests {
         // `f & a & true` then `not`, with `a` a null: the null is met by the first call and
         // stays in what the run combines, which the negation reaches through the calls after it.
         let and_then_and = |first: Call, second: Call| {
-            chain_of(
+            expression_of(
                 column("f"),
                 vec![first, second, not(), call("Expr.min", vec![])],
             )
         };
         for expression in [
             and_then_and(
-                and_of(chain(typed_null(), &[])),
-                and_of(chain(truth(), &[])),
+                and_of(expression_from(typed_null(), &[])),
+                and_of(expression_from(truth(), &[])),
             ),
-            and_then_and(and_of(chain(typed_null(), &[])), or_of(chain(truth(), &[]))),
-            and_then_and(or_of(chain(typed_null(), &[])), and_of(chain(truth(), &[]))),
-            and_then_and(and_of(chain(truth(), &[])), or_of(chain(typed_null(), &[]))),
+            and_then_and(
+                and_of(expression_from(typed_null(), &[])),
+                or_of(expression_from(truth(), &[])),
+            ),
+            and_then_and(
+                or_of(expression_from(typed_null(), &[])),
+                and_of(expression_from(truth(), &[])),
+            ),
+            and_then_and(
+                and_of(expression_from(truth(), &[])),
+                or_of(expression_from(typed_null(), &[])),
+            ),
             // A null that a call gives the dtype, and a null the expression begins with.
-            and_then_and(and_of(null_plus_null()), or_of(chain(truth(), &[]))),
-            chain_of(
+            and_then_and(
+                and_of(null_plus_null()),
+                or_of(expression_from(truth(), &[])),
+            ),
+            expression_of(
                 typed_null(),
                 vec![
-                    and_of(chain(truth(), &[])),
-                    and_of(chain(truth(), &[])),
+                    and_of(expression_from(truth(), &[])),
+                    and_of(expression_from(truth(), &[])),
                     not(),
                     call("Expr.min", vec![]),
                 ],
@@ -9456,44 +9529,47 @@ mod tests {
     fn a_not_after_bitwise_calls_that_meet_no_null_or_a_run_that_a_call_breaks_is_not_excused() {
         for expression in [
             // No null at all.
-            chain_of(
+            expression_of(
                 column("f"),
                 vec![
-                    and_of(chain(truth(), &[])),
-                    or_of(chain(truth(), &[])),
+                    and_of(expression_from(truth(), &[])),
+                    or_of(expression_from(truth(), &[])),
                     not(),
                 ],
             ),
             // The null is in an operand whose own dtype is a `Boolean`.
-            chain_of(
+            expression_of(
                 column("f"),
                 vec![
-                    and_of(chain(null(), &["Expr.is_null"])),
-                    and_of(chain(truth(), &[])),
+                    and_of(expression_from(null(), &["Expr.is_null"])),
+                    and_of(expression_from(truth(), &[])),
                     not(),
                 ],
             ),
             // A call that is no `and` or `or` between the null and the negation ends the run.
-            chain_of(
+            expression_of(
                 column("f"),
                 vec![
-                    and_of(chain(typed_null(), &[])),
+                    and_of(expression_from(typed_null(), &[])),
                     call("Expr.is_null", Vec::new()),
-                    and_of(chain(truth(), &[])),
+                    and_of(expression_from(truth(), &[])),
                     not(),
                 ],
             ),
-            chain_of(
+            expression_of(
                 column("f"),
                 vec![
-                    and_of(chain(typed_null(), &[])),
-                    xor_of(chain(truth(), &[])),
-                    and_of(chain(truth(), &[])),
+                    and_of(expression_from(typed_null(), &[])),
+                    xor_of(expression_from(truth(), &[])),
+                    and_of(expression_from(truth(), &[])),
                     not(),
                 ],
             ),
             // An `xor` is not what the negation is pushed through.
-            chain_of(column("f"), vec![xor_of(chain(typed_null(), &[])), not()]),
+            expression_of(
+                column("f"),
+                vec![xor_of(expression_from(typed_null(), &[])), not()],
+            ),
         ] {
             let case = select(vec![expression]);
             assert_eq!(
@@ -9518,25 +9594,34 @@ mod tests {
     fn a_filter_predicate_that_ends_in_a_bitwise_call_that_meets_a_null_of_any_origin_is_excused() {
         for predicate in [
             // A null given the dtype Null, as the first call, and as the operand.
-            chain_of(typed_null(), vec![and_of(chain(truth(), &[]))]),
-            chain_of(column("f"), vec![and_of(chain(typed_null(), &[]))]),
+            expression_of(typed_null(), vec![and_of(expression_from(truth(), &[]))]),
+            expression_of(
+                column("f"),
+                vec![and_of(expression_from(typed_null(), &[]))],
+            ),
             // A null that a call gives the dtype, before the `and` and in it.
-            chain_of(
+            expression_of(
                 null(),
                 vec![
-                    compared_with("Expr.add", chain(null(), &[])),
-                    and_of(chain(column("f"), &[])),
+                    compared_with("Expr.add", expression_from(null(), &[])),
+                    and_of(expression_from(column("f"), &[])),
                 ],
             ),
-            chain_of(column("f"), vec![and_of(null_plus_null())]),
+            expression_of(column("f"), vec![and_of(null_plus_null())]),
             // The dtype Null goes on through the `and` and through an `or` of another null.
-            chain_of(
+            expression_of(
                 column("f"),
-                vec![and_of(chain(null(), &[])), and_of(chain(column("f"), &[]))],
+                vec![
+                    and_of(expression_from(null(), &[])),
+                    and_of(expression_from(column("f"), &[])),
+                ],
             ),
-            chain_of(
+            expression_of(
                 column("f"),
-                vec![and_of(chain(null(), &[])), or_of(chain(null(), &[]))],
+                vec![
+                    and_of(expression_from(null(), &[])),
+                    or_of(expression_from(null(), &[])),
+                ],
             ),
         ] {
             let case = filtered(predicate);
@@ -9553,25 +9638,31 @@ mod tests {
     fn a_filter_predicate_that_polars_gives_a_boolean_is_not_excused_for_the_dtype_null() {
         for predicate in [
             // An `or` or an `xor` of a `Boolean` and a null is a `Boolean`.
-            chain_of(column("f"), vec![or_of(chain(null(), &[]))]),
-            chain_of(null(), vec![or_of(chain(column("f"), &[]))]),
-            chain_of(column("f"), vec![xor_of(chain(null(), &[]))]),
+            expression_of(column("f"), vec![or_of(expression_from(null(), &[]))]),
+            expression_of(null(), vec![or_of(expression_from(column("f"), &[]))]),
+            expression_of(column("f"), vec![xor_of(expression_from(null(), &[]))]),
             // A call after the `and` gives what the tables say.
-            chain_of(
+            expression_of(
                 column("f"),
-                vec![and_of(chain(null(), &[])), call("Expr.is_null", Vec::new())],
+                vec![
+                    and_of(expression_from(null(), &[])),
+                    call("Expr.is_null", Vec::new()),
+                ],
             ),
             // An `xor` of what an `and` of a null gave is no null.
-            chain_of(
+            expression_of(
                 column("f"),
-                vec![and_of(chain(null(), &[])), xor_of(chain(column("f"), &[]))],
+                vec![
+                    and_of(expression_from(null(), &[])),
+                    xor_of(expression_from(column("f"), &[])),
+                ],
             ),
             // The `and` is inside another call, whose result is what the predicate is.
-            chain_of(
+            expression_of(
                 column("f"),
                 vec![compared_with(
                     "Expr.eq",
-                    chain_of(column("f"), vec![and_of(chain(null(), &[]))]),
+                    expression_of(column("f"), vec![and_of(expression_from(null(), &[]))]),
                 )],
             ),
         ] {
@@ -9588,13 +9679,13 @@ mod tests {
     #[test]
     fn a_not_of_the_dtype_null_is_excused_where_a_not_comes_straight_after_an_and_or_an_or() {
         for combined in [
-            and_of(chain(column("f"), &[])),
+            and_of(expression_from(column("f"), &[])),
             call(
                 "Expr.or_",
-                vec![("others", many(vec![chain(column("f"), &[])]))],
+                vec![("others", many(vec![expression_from(column("f"), &[])]))],
             ),
         ] {
-            let case = select(vec![chain_of(
+            let case = select(vec![expression_of(
                 null(),
                 vec![
                     combined,
@@ -9608,14 +9699,14 @@ mod tests {
             );
         }
         // In an expression the expression is given too.
-        let nested = select(vec![chain_of(
+        let nested = select(vec![expression_of(
             column("a"),
             vec![compared_with(
                 "Expr.eq",
-                chain_of(
+                expression_of(
                     null(),
                     vec![
-                        and_of(chain(column("f"), &[])),
+                        and_of(expression_from(column("f"), &[])),
                         call("Expr.not_", Vec::new()),
                     ],
                 ),
@@ -9631,20 +9722,20 @@ mod tests {
     fn a_not_of_the_dtype_null_is_not_excused_without_a_not_straight_after_a_bitwise_call() {
         for case in [
             // A not, and no bitwise call.
-            select(vec![chain(column("f"), &["Expr.not_"])]),
+            select(vec![expression_from(column("f"), &["Expr.not_"])]),
             // A bitwise call that no not follows.
-            select(vec![chain_of(
+            select(vec![expression_of(
                 null(),
                 vec![
-                    and_of(chain(column("f"), &[])),
+                    and_of(expression_from(column("f"), &[])),
                     call("Expr.min", Vec::new()),
                 ],
             )]),
             // A call between the two.
-            select(vec![chain_of(
+            select(vec![expression_of(
                 null(),
                 vec![
-                    and_of(chain(column("f"), &[])),
+                    and_of(expression_from(column("f"), &[])),
                     call("Expr.cum_max", vec![]),
                     call("Expr.not_", Vec::new()),
                 ],
@@ -9669,7 +9760,8 @@ mod tests {
                 vec![("predicates", many(predicates))],
             ))
         };
-        let columns = || chain_of(column("f"), vec![and_of(chain(column("f"), &[]))]);
+        let columns =
+            || expression_of(column("f"), vec![and_of(expression_from(column("f"), &[]))]);
         assert_eq!(
             polars_refuses_what_the_tables_allow(
                 &filtered(vec![columns()]),
@@ -9682,17 +9774,17 @@ mod tests {
         // A null in another predicate, which no bitwise call meets, is no cause either.
         assert_eq!(
             polars_refuses_what_the_tables_allow(
-                &filtered(vec![chain(null(), &["Expr.is_null"]), columns()]),
+                &filtered(vec![expression_from(null(), &["Expr.is_null"]), columns()]),
                 None,
                 Stage::Rows,
                 predicate
             ),
             vec![]
         );
-        let negated = select(vec![chain_of(
+        let negated = select(vec![expression_of(
             column("f"),
             vec![
-                and_of(chain(column("f"), &[])),
+                and_of(expression_from(column("f"), &[])),
                 call("Expr.not_", Vec::new()),
             ],
         )]);
@@ -9705,10 +9797,10 @@ mod tests {
     #[test]
     fn only_a_refusal_of_a_not_of_the_dtype_null_at_the_rows_with_no_location_is_excused_for_a_not()
     {
-        let case = select(vec![chain_of(
+        let case = select(vec![expression_of(
             null(),
             vec![
-                and_of(chain(column("f"), &[])),
+                and_of(expression_from(column("f"), &[])),
                 call("Expr.not_", Vec::new()),
             ],
         )]);
@@ -9747,25 +9839,31 @@ mod tests {
                 vec![("predicates", many(vec![predicate]))],
             ))
         };
-        let case = filtered(chain_of(null(), vec![and_of(chain(column("f"), &[]))]));
+        let case = filtered(expression_of(
+            null(),
+            vec![and_of(expression_from(column("f"), &[]))],
+        ));
         assert_eq!(
             polars_refuses_what_the_tables_allow(&case, None, Stage::Rows, reason),
             vec![Limit::ABitwiseCallOnANull]
         );
-        let other_side = filtered(chain_of(column("f"), vec![and_of(chain(null(), &[]))]));
+        let other_side = filtered(expression_of(
+            column("f"),
+            vec![and_of(expression_from(null(), &[]))],
+        ));
         assert_eq!(
             polars_refuses_what_the_tables_allow(&other_side, None, Stage::Rows, reason),
             vec![Limit::ABitwiseCallOnANull]
         );
         // A predicate that holds no bitwise call, and another step, are not why.
-        let plain = filtered(chain(null(), &["Expr.is_null"]));
+        let plain = filtered(expression_from(null(), &["Expr.is_null"]));
         assert_eq!(
             polars_refuses_what_the_tables_allow(&plain, None, Stage::Rows, reason),
             vec![]
         );
-        let selected = select(vec![chain_of(
+        let selected = select(vec![expression_of(
             null(),
-            vec![and_of(chain(column("f"), &[]))],
+            vec![and_of(expression_from(column("f"), &[]))],
         )]);
         assert_eq!(
             polars_refuses_what_the_tables_allow(&selected, None, Stage::Rows, reason),
@@ -9798,7 +9896,7 @@ mod tests {
     /// `join(left_on=[k], right_on=[<right>])`, which the tables refuse at the first method of the
     /// right key with `reason`, and Polars allows.
     fn refused_in_a_right_key(right: Expression, reason: &str) -> Vec<Limit> {
-        let case = join(chain(column("k"), &[]), right);
+        let case = join(expression_from(column("k"), &[]), right);
         excused_by_the_tables_refusing(&case, right_key_link(), reason)
     }
 
@@ -9821,9 +9919,12 @@ mod tests {
         // accepts it.
         assert_eq!(
             refused_in_a_right_key(
-                chain_of(
+                expression_of(
                     column("rb"),
-                    vec![compared_with("Expr.xor", chain(column("rf"), &[]))],
+                    vec![compared_with(
+                        "Expr.xor",
+                        expression_from(column("rf"), &[])
+                    )],
                 ),
                 A_BITWISE_OBJECTION
             ),
@@ -9838,9 +9939,12 @@ mod tests {
     #[test]
     fn a_bitwise_call_in_a_join_key_excuses_nothing_that_is_not_one_polars_refuses_in_select() {
         let xor = |left: &str, right: &str| {
-            chain_of(
+            expression_of(
                 column(left),
-                vec![compared_with("Expr.xor", chain(column(right), &[]))],
+                vec![compared_with(
+                    "Expr.xor",
+                    expression_from(column(right), &[]),
+                )],
             )
         };
         // A call that select accepts, so the position is not why Polars allows it.
@@ -9853,9 +9957,12 @@ mod tests {
         // A call that is not a bitwise one, whatever the reason says.
         assert_eq!(
             refused_in_a_right_key(
-                chain_of(
+                expression_of(
                     column("rb"),
-                    vec![compared_with("Expr.add", chain(column("rf"), &[]))],
+                    vec![compared_with(
+                        "Expr.add",
+                        expression_from(column("rf"), &[])
+                    )],
                 ),
                 A_BITWISE_OBJECTION
             ),
@@ -9866,13 +9973,16 @@ mod tests {
         // so that other call is not why.
         assert_eq!(
             refused_in_a_right_key(
-                chain_of(
+                expression_of(
                     column("rk"),
                     vec![compared_with(
                         "Expr.xor",
-                        chain_of(
+                        expression_of(
                             column("rb"),
-                            vec![compared_with("Expr.xor", chain(column("rf"), &[]))],
+                            vec![compared_with(
+                                "Expr.xor",
+                                expression_from(column("rf"), &[])
+                            )],
                         ),
                     )],
                 ),
@@ -9887,7 +9997,7 @@ mod tests {
             vec![]
         );
         // A key that is no join's own: the window's key in a select.
-        let windowed = select(vec![chain_of(
+        let windowed = select(vec![expression_of(
             column("a"),
             vec![call(
                 "Expr.over",
@@ -9921,9 +10031,9 @@ mod tests {
     #[test]
     fn a_division_by_zero_is_excused_where_a_division_is_in_a_case_with_a_decimal() {
         for division in ["Expr.floordiv", "Expr.truediv", "Expr.mod"] {
-            let case = with_a_decimal(select(vec![chain_of(
+            let case = with_a_decimal(select(vec![expression_of(
                 column("b"),
-                vec![compared_with(division, chain(column("a"), &[]))],
+                vec![compared_with(division, expression_from(column("a"), &[]))],
             )]));
             assert_eq!(
                 polars_refuses(&case, None, Stage::Rows, DIVISION_BY_ZERO, Vec::new()),
@@ -9932,13 +10042,16 @@ mod tests {
             );
         }
         // A division in an expression the expression is given reaches it too.
-        let nested = with_a_decimal(select(vec![chain_of(
+        let nested = with_a_decimal(select(vec![expression_of(
             column("a"),
             vec![compared_with(
                 "Expr.eq",
-                chain_of(
+                expression_of(
                     column("b"),
-                    vec![compared_with("Expr.floordiv", chain(column("k"), &[]))],
+                    vec![compared_with(
+                        "Expr.floordiv",
+                        expression_from(column("k"), &[]),
+                    )],
                 ),
             )],
         )]));
@@ -9947,9 +10060,9 @@ mod tests {
             vec![Limit::ADivisionByZero]
         );
         // The Decimal may be the argument column.
-        let mut other_side = select(vec![chain_of(
+        let mut other_side = select(vec![expression_of(
             column("a"),
-            vec![compared_with("Expr.mod", chain(column("b"), &[]))],
+            vec![compared_with("Expr.mod", expression_from(column("b"), &[]))],
         )]);
         other_side.argument = Representative::Decimal;
         assert_eq!(
@@ -9962,11 +10075,11 @@ mod tests {
     fn a_division_by_zero_of_the_sum_of_no_rows_is_excused_at_the_empty_table() {
         // The sum of no rows is zero, a divisor a table of rows does not give: Polars refuses the
         // empty table, which holds a zero where the sample's rows hold none.
-        let case = with_a_decimal(select(vec![chain_of(
+        let case = with_a_decimal(select(vec![expression_of(
             column("b"),
             vec![
                 call("Expr.sum", Vec::new()),
-                compared_with("Expr.floordiv", chain(column("a"), &["Expr.sum"])),
+                compared_with("Expr.floordiv", expression_from(column("a"), &["Expr.sum"])),
             ],
         )]));
         assert_eq!(
@@ -9994,9 +10107,12 @@ mod tests {
     #[test]
     fn a_division_by_zero_is_not_excused_without_a_decimal_nor_a_division_nor_at_a_location() {
         let divided = || {
-            select(vec![chain_of(
+            select(vec![expression_of(
                 column("b"),
-                vec![compared_with("Expr.floordiv", chain(column("a"), &[]))],
+                vec![compared_with(
+                    "Expr.floordiv",
+                    expression_from(column("a"), &[]),
+                )],
             )])
         };
         // No Decimal in the case: Polars divides integers and floats by zero without refusing.
@@ -10015,9 +10131,9 @@ mod tests {
             ),
             vec![]
         );
-        let none = with_a_decimal(select(vec![chain_of(
+        let none = with_a_decimal(select(vec![expression_of(
             column("b"),
-            vec![compared_with("Expr.mul", chain(column("a"), &[]))],
+            vec![compared_with("Expr.mul", expression_from(column("a"), &[]))],
         )]));
         assert_eq!(
             polars_refuses(&none, None, Stage::Rows, DIVISION_BY_ZERO, Vec::new()),
@@ -10052,11 +10168,11 @@ mod tests {
     /// `a - a == b`: a subtraction, whose values wrap below zero in an unsigned
     /// dtype, compared with a column.
     fn a_subtraction_compared() -> Case {
-        select(vec![chain_of(
+        select(vec![expression_of(
             column("a"),
             vec![
-                compared_with("Expr.sub", chain(column("a"), &[])),
-                compared_with("Expr.eq", chain(column("b"), &[])),
+                compared_with("Expr.sub", expression_from(column("a"), &[])),
+                compared_with("Expr.eq", expression_from(column("b"), &[])),
             ],
         )])
     }
@@ -10074,13 +10190,13 @@ mod tests {
             vec![Limit::AValueBeyondADecimal]
         );
         // A subtraction in an expression the expression is given reaches it too.
-        let nested = select(vec![chain_of(
+        let nested = select(vec![expression_of(
             column("a"),
             vec![compared_with(
                 "Expr.eq",
-                chain_of(
+                expression_of(
                     column("k"),
-                    vec![compared_with("Expr.sub", chain(column("a"), &[]))],
+                    vec![compared_with("Expr.sub", expression_from(column("a"), &[]))],
                 ),
             )],
         )]);
@@ -10094,9 +10210,9 @@ mod tests {
     fn a_failed_conversion_of_a_value_beyond_a_decimal_without_a_subtraction_is_not_excused() {
         // The sample's own values are within a decimal: only a call that makes a
         // value beyond it explains the conversion failing.
-        let case = select(vec![chain_of(
+        let case = select(vec![expression_of(
             column("a"),
-            vec![compared_with("Expr.eq", chain(column("b"), &[]))],
+            vec![compared_with("Expr.eq", expression_from(column("b"), &[]))],
         )]);
         assert_eq!(
             polars_refuses(&case, None, Stage::Rows, BEYOND_A_DECIMAL, Vec::new()),
@@ -10141,7 +10257,10 @@ mod tests {
     #[test]
     fn a_join_key_dtype_is_the_refusal_of_a_join_that_names_a_decimal() {
         let reason = "datatypes of join keys don't match - `a`: decimal[38,2] on left does not match `key`: decimal[10,2] on right";
-        let case = join(chain(column("a"), &[]), chain(column("key"), &[]));
+        let case = join(
+            expression_from(column("a"), &[]),
+            expression_from(column("key"), &[]),
+        );
         assert_eq!(
             polars_refuses(
                 &case,
@@ -10163,7 +10282,7 @@ mod tests {
             ),
             vec![]
         );
-        let select = select(vec![chain(column("a"), &[])]);
+        let select = select(vec![expression_from(column("a"), &[])]);
         assert_eq!(
             polars_refuses(&select, None, Stage::Schema, reason, Vec::new()),
             vec![]
@@ -10174,26 +10293,26 @@ mod tests {
     fn a_join_key_with_a_null_comparison_at_any_depth_excuses_the_refused_step() {
         let reason = "all join key expressions must be elementwise.";
         // The comparison is one level down, in an operand, and before another.
-        let nested = chain_of(
+        let nested = expression_of(
             column("b"),
             vec![compared_with(
                 "Expr.le",
-                chain_of(
+                expression_of(
                     column("a"),
-                    vec![compared_with("Expr.gt", chain(null(), &[]))],
+                    vec![compared_with("Expr.gt", expression_from(null(), &[]))],
                 ),
             )],
         );
-        let after_one = chain_of(
+        let after_one = expression_of(
             column("rb"),
             vec![
                 call("Expr.max", Vec::new()),
-                compared_with("Expr.le", chain(null(), &[])),
-                compared_with("Expr.eq", chain(column("rg"), &[])),
+                compared_with("Expr.le", expression_from(null(), &[])),
+                compared_with("Expr.eq", expression_from(column("rg"), &[])),
             ],
         );
         for key in [nested, after_one] {
-            let case = join(key, chain(column("key"), &[]));
+            let case = join(key, expression_from(column("key"), &[]));
             assert_eq!(
                 polars_refuses(
                     &case,
@@ -10207,14 +10326,14 @@ mod tests {
         }
         // A comparison after the null literal with casts between them.
         let after_a_cast = join(
-            chain_of(
+            expression_of(
                 null(),
                 vec![
                     cast_to(Representative::Null, Vec::new()),
-                    compared_with("Expr.lt", chain(column("a"), &[])),
+                    compared_with("Expr.lt", expression_from(column("a"), &[])),
                 ],
             ),
-            chain(column("key"), &[]),
+            expression_from(column("key"), &[]),
         );
         assert_eq!(
             polars_refuses(
@@ -10229,20 +10348,23 @@ mod tests {
         // An interval with an integer below zero as a bound, which Polars decides for what is
         // unsigned and keeps for what is not.
         let negative = join(
-            chain_of(
+            expression_of(
                 column("rb"),
                 vec![
                     call("Expr.max", Vec::new()),
                     call(
                         "Expr.is_between",
                         vec![
-                            ("lower_bound", Value::Expression(chain(column("rk"), &[]))),
+                            (
+                                "lower_bound",
+                                Value::Expression(expression_from(column("rk"), &[])),
+                            ),
                             ("upper_bound", Value::Expression(integer_literal(-1))),
                         ],
                     ),
                 ],
             ),
-            chain(column("key"), &[]),
+            expression_from(column("key"), &[]),
         );
         assert_eq!(
             polars_refuses(
@@ -10259,18 +10381,21 @@ mod tests {
         // never decides, is no such comparison.
         let compared_by = |entry: &str, number: i64| {
             join(
-                chain_of(
+                expression_of(
                     column("rb"),
                     vec![
                         call("Expr.max", Vec::new()),
                         compared_with(entry, integer_literal(number)),
                         call(
                             "Expr.sub",
-                            vec![("other", Value::Expression(chain(column("rk"), &[])))],
+                            vec![(
+                                "other",
+                                Value::Expression(expression_from(column("rk"), &[])),
+                            )],
                         ),
                     ],
                 ),
-                chain(column("key"), &[]),
+                expression_from(column("key"), &[]),
             )
         };
         assert_eq!(
@@ -10298,8 +10423,8 @@ mod tests {
         }
         // A key that compares nothing with a null, and another reason.
         let plain = join(
-            chain(column("a"), &["Expr.cum_max"]),
-            chain(column("key"), &[]),
+            expression_from(column("a"), &["Expr.cum_max"]),
+            expression_from(column("key"), &[]),
         );
         assert_eq!(
             polars_refuses(
@@ -10312,11 +10437,11 @@ mod tests {
             vec![]
         );
         let case = join(
-            chain_of(
+            expression_of(
                 column("a"),
-                vec![compared_with("Expr.gt", chain(null(), &[]))],
+                vec![compared_with("Expr.gt", expression_from(null(), &[]))],
             ),
-            chain(column("key"), &[]),
+            expression_from(column("key"), &[]),
         );
         assert_eq!(
             polars_refuses(
@@ -10336,7 +10461,7 @@ mod tests {
         let reason = "all join key expressions must be elementwise.";
         let refused_for = |key: Expression| {
             polars_refuses(
-                &join(key, chain(column("key"), &[])),
+                &join(key, expression_from(column("key"), &[])),
                 Some(step_location()),
                 Stage::Schema,
                 reason,
@@ -10349,7 +10474,7 @@ mod tests {
                 // The walk decides what is compared where it is a value for each row, by its
                 // dtype, so a key it took that Polars refuses is none of this limit's.
                 assert_eq!(
-                    refused_for(chain_of(
+                    refused_for(expression_of(
                         column("rb"),
                         vec![compared_with(entry, integer_literal(value))]
                     )),
@@ -10357,9 +10482,9 @@ mod tests {
                     "{entry} of a column and {value}"
                 );
                 assert_eq!(
-                    refused_for(chain_of(
+                    refused_for(expression_of(
                         number(value),
-                        vec![compared_with(entry, chain(column("rb"), &[]))]
+                        vec![compared_with(entry, expression_from(column("rb"), &[]))]
                     )),
                     vec![],
                     "{entry} of {value} and a column"
@@ -10367,14 +10492,17 @@ mod tests {
                 // Where it is one value, the dtype of the value decides whether Polars keeps the
                 // comparison, which the walk does not follow, so the limit stays.
                 assert_eq!(
-                    refused_for(chain_of(
+                    refused_for(expression_of(
                         column("rb"),
                         vec![
                             call("Expr.max", Vec::new()),
                             compared_with(entry, integer_literal(value)),
                             call(
                                 "Expr.sub",
-                                vec![("other", Value::Expression(chain(column("rk"), &[])))]
+                                vec![(
+                                    "other",
+                                    Value::Expression(expression_from(column("rk"), &[]))
+                                )]
                             ),
                         ]
                     )),
@@ -10382,13 +10510,16 @@ mod tests {
                     "{entry} of an aggregate and {value}"
                 );
                 assert_eq!(
-                    refused_for(chain_of(
+                    refused_for(expression_of(
                         number(value),
                         vec![
-                            compared_with(entry, chain(column("rb"), &["Expr.max"])),
+                            compared_with(entry, expression_from(column("rb"), &["Expr.max"])),
                             call(
                                 "Expr.sub",
-                                vec![("other", Value::Expression(chain(column("rk"), &[])))]
+                                vec![(
+                                    "other",
+                                    Value::Expression(expression_from(column("rk"), &[]))
+                                )]
                             ),
                         ]
                     )),
@@ -10404,25 +10535,29 @@ mod tests {
         let reason = "all join key expressions must be elementwise.";
         let refused_for = |key: Expression| {
             polars_refuses(
-                &join(key, chain(column("key"), &[])),
+                &join(key, expression_from(column("key"), &[])),
                 Some(step_location()),
                 Stage::Schema,
                 reason,
                 Vec::new(),
             )
         };
-        let float_literal = || chain(call("polars.lit", vec![("value", Value::Float(1.5))]), &[]);
+        let float_literal =
+            || expression_from(call("polars.lit", vec![("value", Value::Float(1.5))]), &[]);
         let minus_a_column = || {
             call(
                 "Expr.sub",
-                vec![("other", Value::Expression(chain(column("rk"), &[])))],
+                vec![(
+                    "other",
+                    Value::Expression(expression_from(column("rk"), &[])),
+                )],
             )
         };
         for entry in ["Expr.eq_missing", "Expr.ne_missing"] {
             // The dtype of an aggregate decides whether Polars keeps the comparison, which the walk
             // does not follow.
             assert_eq!(
-                refused_for(chain_of(
+                refused_for(expression_of(
                     column("rb"),
                     vec![
                         call("Expr.max", Vec::new()),
@@ -10435,7 +10570,7 @@ mod tests {
             );
             // The walk decides a column by its dtype.
             assert_eq!(
-                refused_for(chain_of(
+                refused_for(expression_of(
                     column("rb"),
                     vec![compared_with(entry, float_literal()), minus_a_column()]
                 )),
@@ -10452,18 +10587,21 @@ mod tests {
         let refused_for = |literal: Expression| {
             polars_refuses(
                 &join(
-                    chain_of(
+                    expression_of(
                         column("rb"),
                         vec![
                             call("Expr.max", Vec::new()),
                             compared_with("Expr.ne_missing", literal),
                             call(
                                 "Expr.sub",
-                                vec![("other", Value::Expression(chain(column("rk"), &[])))],
+                                vec![(
+                                    "other",
+                                    Value::Expression(expression_from(column("rk"), &[])),
+                                )],
                             ),
                         ],
                     ),
-                    chain(column("key"), &[]),
+                    expression_from(column("key"), &[]),
                 ),
                 Some(step_location()),
                 Stage::Schema,
@@ -10472,7 +10610,7 @@ mod tests {
             )
         };
         let float = |number: f64| {
-            chain(
+            expression_from(
                 call("polars.lit", vec![("value", Value::Float(number))]),
                 &[],
             )
@@ -10490,7 +10628,7 @@ mod tests {
             let dtype =
                 DocumentDtype::new(representative.example_dtype(), TimeZonePolicy::Validate)
                     .expect("a dtype");
-            chain(
+            expression_from(
                 call(
                     "polars.lit",
                     vec![("value", value), ("dtype", Value::Dtype(dtype))],
@@ -10546,15 +10684,15 @@ mod tests {
         let shift = |rows: Option<i64>| {
             call(
                 "Expr.shift",
-                rows.map(|rows| vec![("n", Value::Expression(chain_with_integer(rows)))])
+                rows.map(|rows| vec![("n", Value::Expression(integer_expression(rows)))])
                     .unwrap_or_default(),
             )
         };
-        let compare = compared_with("Expr.gt", chain(column("b"), &[]));
+        let compare = compared_with("Expr.gt", expression_from(column("b"), &[]));
         let case = |shifts: Vec<Call>| {
             let mut links = shifts;
             links.push(compare.clone());
-            select(vec![chain_of(column("a"), links)])
+            select(vec![expression_of(column("a"), links)])
         };
         let at_the_comparison = |shifts: usize| link_of("exprs", 0, shifts);
         // Three shifts of one row, or one of three, empty the sample.
@@ -10580,7 +10718,10 @@ mod tests {
             shift(None),
             call(
                 "Expr.shift",
-                vec![("fill_value", Value::Expression(chain(literal(), &[])))],
+                vec![(
+                    "fill_value",
+                    Value::Expression(expression_from(literal(), &[])),
+                )],
             ),
         ]);
         assert_eq!(
@@ -10606,8 +10747,8 @@ mod tests {
         let last = || call("Expr.last", Vec::new());
         let item = |links: Vec<Call>| {
             let mut all = links;
-            all.push(compared_with("Expr.lt", chain(column("g"), &[])));
-            select(vec![chain_of(column("b"), all)])
+            all.push(compared_with("Expr.lt", expression_from(column("g"), &[])));
+            select(vec![expression_of(column("b"), all)])
         };
         let excused = |links: Vec<Call>| {
             let at = links.len();
@@ -10633,7 +10774,7 @@ mod tests {
             "polars.time",
             vec![("microsecond", Value::Expression(part))],
         );
-        counting(chain_of(time, Vec::new()))
+        counting(expression_of(time, Vec::new()))
     }
 
     /// `select(polars.from_epoch(counted))`.
@@ -10642,7 +10783,7 @@ mod tests {
             "polars.from_epoch",
             vec![("column", Value::Expression(counted))],
         );
-        select(vec![chain_of(epoch, Vec::new())])
+        select(vec![expression_of(epoch, Vec::new())])
     }
 
     #[test]
@@ -10653,13 +10794,13 @@ mod tests {
             excused_by_kept("uncovered-a-shift-that-leaves-nulls--a-moment-made-of-text.case"),
             vec![Limit::AShiftThatLeavesNulls]
         );
-        let at_the_start = || at(&[parameter("exprs"), Segment::Item(0), Segment::Start]);
+        let at_the_root = || at(&[parameter("exprs"), Segment::Item(0), Segment::Start]);
         let said = "casting from Time to Datetime('μs') not supported; consider using `dt.combine`";
         // A column of numbers holds a `Time` in each row that has no null: nothing excused.
         assert_eq!(
             tables_refuse(
-                &counting_a_time_of(chain(column("u"), &[])),
-                at_the_start(),
+                &counting_a_time_of(expression_from(column("u"), &[])),
+                at_the_root(),
                 ROWS,
                 said
             ),
@@ -10668,8 +10809,8 @@ mod tests {
         // The sample's null is in the middle row of `a` and `b` only, and the other rows hold one.
         assert_eq!(
             tables_refuse(
-                &counting_a_time_of(chain(column("a"), &[])),
-                at_the_start(),
+                &counting_a_time_of(expression_from(column("a"), &[])),
+                at_the_root(),
                 ROWS,
                 said
             ),
@@ -10677,8 +10818,8 @@ mod tests {
         );
         assert_eq!(
             tables_refuse(
-                &counting_a_time_of(chain(column("g"), &[])),
-                at_the_start(),
+                &counting_a_time_of(expression_from(column("g"), &[])),
+                at_the_root(),
                 ROWS,
                 said
             ),
@@ -10692,23 +10833,26 @@ mod tests {
             excused_by_kept("uncovered-a-shift-that-leaves-nulls--a-drop-of-only-nulls.case"),
             vec![Limit::AShiftThatLeavesNulls]
         );
-        let at_the_start = || at(&[parameter("exprs"), Segment::Item(0), Segment::Start]);
+        let at_the_root = || at(&[parameter("exprs"), Segment::Item(0), Segment::Start]);
         let said = "casting from Time to Datetime('μs') not supported; consider using `dt.combine`";
         let dropped = |part: &str| {
-            counting(chain_of(
+            counting(expression_of(
                 call(
                     "polars.time",
-                    vec![("microsecond", Value::Expression(chain(column(part), &[])))],
+                    vec![(
+                        "microsecond",
+                        Value::Expression(expression_from(column(part), &[])),
+                    )],
                 ),
                 vec![call("Expr.drop_nulls", Vec::new())],
             ))
         };
         assert_eq!(
-            tables_refuse(&dropped("g"), at_the_start(), ROWS, said),
+            tables_refuse(&dropped("g"), at_the_root(), ROWS, said),
             vec![Limit::AShiftThatLeavesNulls]
         );
         assert_eq!(
-            tables_refuse(&dropped("u"), at_the_start(), ROWS, said),
+            tables_refuse(&dropped("u"), at_the_root(), ROWS, said),
             vec![]
         );
     }
@@ -10724,11 +10868,11 @@ mod tests {
             ),
             vec![Limit::AShiftThatLeavesNulls]
         );
-        let at_the_start = || at(&[parameter("exprs"), Segment::Item(0), Segment::Start]);
+        let at_the_root = || at(&[parameter("exprs"), Segment::Item(0), Segment::Start]);
         let said =
             "casting from string to datetime is not supported. It was removed in Polars 2.0.";
         let sliced = |offset: Expression| {
-            counting(chain_of(
+            counting(expression_of(
                 column("g"),
                 vec![call(
                     "Expr.str.slice",
@@ -10738,11 +10882,16 @@ mod tests {
         };
         // An integer for the offset keeps the string, which is what the tables refused.
         assert_eq!(
-            tables_refuse(&sliced(integer_literal(1)), at_the_start(), ROWS, said),
+            tables_refuse(&sliced(integer_literal(1)), at_the_root(), ROWS, said),
             vec![]
         );
         assert_eq!(
-            tables_refuse(&sliced(chain(column("g"), &[])), at_the_start(), ROWS, said),
+            tables_refuse(
+                &sliced(expression_from(column("g"), &[])),
+                at_the_root(),
+                ROWS,
+                said
+            ),
             vec![Limit::AShiftThatLeavesNulls]
         );
     }
@@ -10758,9 +10907,9 @@ mod tests {
         let excused = |start: &str, links: Vec<Call>| {
             let at = links.len();
             let mut all = links;
-            all.push(compared_with("Expr.lt", chain(column("g"), &[])));
+            all.push(compared_with("Expr.lt", expression_from(column("g"), &[])));
             tables_refuse(
-                &select(vec![chain_of(column(start), all)]),
+                &select(vec![expression_of(column(start), all)]),
                 link_of("exprs", 0, at),
                 ROWS,
                 "no",
@@ -10796,10 +10945,10 @@ mod tests {
         // Polars skips, which a probe settles and no limit excuses.
         let item = |links: Vec<Call>| {
             let mut all = links;
-            all.push(compared_with("Expr.eq", chain(column("b"), &[])));
-            select(vec![chain_of(column("f"), all)])
+            all.push(compared_with("Expr.eq", expression_from(column("b"), &[])));
+            select(vec![expression_of(column("f"), all)])
         };
-        let null_comparison = || compared_with("Expr.gt", chain(null(), &[]));
+        let null_comparison = || compared_with("Expr.gt", expression_from(null(), &[]));
         let sum = || call("Expr.cum_sum", Vec::new());
         let case = item(vec![null_comparison(), sum()]);
         assert_eq!(
@@ -10814,7 +10963,7 @@ mod tests {
         // first: a comparison with either is met with a null, which Polars allows where the tables
         // refuse the dtype.
         let given = |operand: Expression| {
-            select(vec![chain_of(
+            select(vec![expression_of(
                 column("g"),
                 vec![compared_with("Expr.lt", operand)],
             )])
@@ -10827,19 +10976,25 @@ mod tests {
             all
         };
         let at_the_call = link_of("exprs", 0, 0);
-        let first_then_shift = given(chain_of(column("b"), shift(&["Expr.first", "Expr.shift"])));
+        let first_then_shift = given(expression_of(
+            column("b"),
+            shift(&["Expr.first", "Expr.shift"]),
+        ));
         assert_eq!(
             tables_refuse(&first_then_shift, at_the_call.clone(), ROWS, "no"),
             vec![Limit::AShiftThatLeavesNulls]
         );
-        let shift_then_first = given(chain_of(column("k"), shift(&["Expr.shift", "Expr.first"])));
+        let shift_then_first = given(expression_of(
+            column("k"),
+            shift(&["Expr.shift", "Expr.first"]),
+        ));
         assert_eq!(
             tables_refuse(&shift_then_first, at_the_call.clone(), ROWS, "no"),
             vec![Limit::AShiftThatLeavesNulls]
         );
         // The first that skips nulls, a shift after a first that is not one, and
         // a first with no shift are not null.
-        let skipping = given(chain_of(
+        let skipping = given(expression_of(
             column("k"),
             vec![
                 call("Expr.shift", Vec::new()),
@@ -10853,23 +11008,29 @@ mod tests {
             tables_refuse(&skipping, at_the_call.clone(), ROWS, "no"),
             vec![]
         );
-        let plain = given(chain_of(column("k"), shift(&["Expr.first"])));
+        let plain = given(expression_of(column("k"), shift(&["Expr.first"])));
         assert_eq!(
             tables_refuse(&plain, at_the_call.clone(), ROWS, "no"),
             vec![]
         );
         // The last after one shift is the sample's null; after two it is a value.
-        let last = given(chain_of(column("b"), shift(&["Expr.shift", "Expr.last"])));
+        let last = given(expression_of(
+            column("b"),
+            shift(&["Expr.shift", "Expr.last"]),
+        ));
         assert_eq!(
             tables_refuse(&last, at_the_call.clone(), ROWS, "no"),
             vec![Limit::AShiftThatLeavesNulls]
         );
-        let without_the_null = given(chain_of(column("k"), shift(&["Expr.shift", "Expr.last"])));
+        let without_the_null = given(expression_of(
+            column("k"),
+            shift(&["Expr.shift", "Expr.last"]),
+        ));
         assert_eq!(
             tables_refuse(&without_the_null, at_the_call.clone(), ROWS, "no"),
             vec![]
         );
-        let later = given(chain_of(
+        let later = given(expression_of(
             column("k"),
             shift(&["Expr.shift", "Expr.shift", "Expr.last"]),
         ));
@@ -10893,9 +11054,9 @@ mod tests {
         let excused = |links: Vec<Call>| {
             let at = links.len();
             let mut all = links;
-            all.push(compared_with("Expr.gt", chain(column("h"), &[])));
+            all.push(compared_with("Expr.gt", expression_from(column("h"), &[])));
             tables_refuse(
-                &select(vec![chain_of(column("b"), all)]),
+                &select(vec![expression_of(column("b"), all)]),
                 link_of("exprs", 0, at),
                 ROWS,
                 "no",
@@ -10919,9 +11080,9 @@ mod tests {
     fn excused_after(start: &str, links: Vec<Call>) -> Vec<Limit> {
         let at = links.len();
         let mut all = links;
-        all.push(compared_with("Expr.lt", chain(column("g"), &[])));
+        all.push(compared_with("Expr.lt", expression_from(column("g"), &[])));
         tables_refuse(
-            &select(vec![chain_of(column(start), all)]),
+            &select(vec![expression_of(column(start), all)]),
             link_of("exprs", 0, at),
             ROWS,
             "no",
@@ -10931,7 +11092,7 @@ mod tests {
     fn shift_by(rows: i64) -> Call {
         call(
             "Expr.shift",
-            vec![("n", Value::Expression(chain_with_integer(rows)))],
+            vec![("n", Value::Expression(integer_expression(rows)))],
         )
     }
 
@@ -11036,12 +11197,12 @@ mod tests {
             call(
                 "Expr.shift",
                 vec![
-                    ("n", Value::Expression(chain_with_integer(1))),
+                    ("n", Value::Expression(integer_expression(1))),
                     ("fill_value", Value::Expression(with)),
                 ],
             )
         };
-        let value = || chain(literal(), &[]);
+        let value = || expression_from(literal(), &[]);
         assert_eq!(
             excused_after("b", vec![fills(value()), plain("Expr.last")]),
             shifts
@@ -11056,7 +11217,10 @@ mod tests {
         );
         // Filled with a null, the first row is null.
         assert_eq!(
-            excused_after("k", vec![fills(chain(null(), &[])), plain("Expr.first")]),
+            excused_after(
+                "k",
+                vec![fills(expression_from(null(), &[])), plain("Expr.first")]
+            ),
             shifts
         );
     }
@@ -11079,7 +11243,7 @@ mod tests {
             let broadcast =
                 |call: Call| excused_after("k", vec![plain(aggregate), call, shift_by(1), last()]);
             assert_eq!(
-                broadcast(compared_with("Expr.sub", chain(column("k"), &[]))),
+                broadcast(compared_with("Expr.sub", expression_from(column("k"), &[]))),
                 vec![],
                 "{aggregate} then sub"
             );
@@ -11125,7 +11289,7 @@ mod tests {
         // `.mul(a)` of the sample's `a` (a value, a null, a value) is null in every row.
         let shifts = [Limit::AShiftThatLeavesNulls];
         let binary = |id: &str, operand: &str| {
-            let operand = chain(column(operand), &[]);
+            let operand = expression_from(column(operand), &[]);
             match id {
                 "Expr.and_" | "Expr.or_" => call(id, vec![("others", many(vec![operand]))]),
                 _ => compared_with(id, operand),
@@ -11168,7 +11332,7 @@ mod tests {
             vec![]
         );
         // So does a literal, which is one value, and a column the sample has none of.
-        let literal = compared_with("Expr.mul", chain_with_integer(2));
+        let literal = compared_with("Expr.mul", integer_expression(2));
         assert_eq!(
             excused_after("b", vec![binary("Expr.sub", "k"), shift_by(1), literal]),
             vec![]
@@ -11200,8 +11364,8 @@ mod tests {
     }
 
     /// An integer as an expression: a literal of it.
-    fn chain_with_integer(rows: i64) -> Expression {
-        chain(
+    fn integer_expression(rows: i64) -> Expression {
+        expression_from(
             call("polars.lit", vec![("value", Value::Integer(rows))]),
             &[],
         )
@@ -11211,8 +11375,8 @@ mod tests {
     fn a_string_parse_given_no_format_is_excused_in_a_key_only_where_giving_a_format_ends_the_refusal()
      {
         let reason = "all join key expressions must be elementwise.";
-        let inferred = chain_of(column("g"), vec![call("Expr.str.to_date", Vec::new())]);
-        let case = join(inferred.clone(), chain(column("key"), &[]));
+        let inferred = expression_of(column("g"), vec![call("Expr.str.to_date", Vec::new())]);
+        let case = join(inferred.clone(), expression_from(column("key"), &[]));
         assert_eq!(
             polars_refuses(
                 &case,
@@ -11225,14 +11389,14 @@ mod tests {
         );
         // The control: Polars refuses the case that is given a format no more, so the format was
         // why. Where the parse is given one, the case is its own control and shows nothing.
-        let given = chain_of(
+        let given = expression_of(
             column("g"),
             vec![call(
                 "Expr.str.to_date",
                 vec![("format", Value::String("%Y-%m-%d".to_owned()))],
             )],
         );
-        let case = join(given, chain(column("key"), &[]));
+        let case = join(given, expression_from(column("key"), &[]));
         assert_eq!(
             polars_refuses(
                 &case,
@@ -11251,11 +11415,17 @@ mod tests {
                 ("other", Value::Table("other".to_owned())),
                 (
                     "left_on",
-                    many(vec![inferred, chain(column("k"), &["Expr.cum_max"])]),
+                    many(vec![
+                        inferred,
+                        expression_from(column("k"), &["Expr.cum_max"]),
+                    ]),
                 ),
                 (
                     "right_on",
-                    many(vec![chain(column("key"), &[]), chain(column("rk"), &[])]),
+                    many(vec![
+                        expression_from(column("key"), &[]),
+                        expression_from(column("rk"), &[]),
+                    ]),
                 ),
             ],
         ));
@@ -11282,19 +11452,19 @@ mod tests {
     #[test]
     fn a_null_comparison_in_one_key_does_not_excuse_what_another_key_may_have_caused() {
         let reason = "all join key expressions must be elementwise.";
-        let compared = chain_of(
+        let compared = expression_of(
             column("f"),
-            vec![compared_with("Expr.gt", chain(null(), &[]))],
+            vec![compared_with("Expr.gt", expression_from(null(), &[]))],
         );
         // The other key holds a running value, or an aggregate beside a column,
         // either of which may be why Polars refuses the join.
         for other in [
-            chain(column("rb"), &["Expr.cum_max"]),
-            chain_of(
+            expression_from(column("rb"), &["Expr.cum_max"]),
+            expression_of(
                 column("rb"),
                 vec![
                     call("Expr.sum", Vec::new()),
-                    compared_with("Expr.gt", chain(column("rk"), &[])),
+                    compared_with("Expr.gt", expression_from(column("rk"), &[])),
                 ],
             ),
         ] {
@@ -11303,7 +11473,10 @@ mod tests {
                 vec![
                     ("other", Value::Table("other".to_owned())),
                     ("left_on", many(vec![compared.clone(), other])),
-                    ("right_on", many(vec![chain(column("rk"), &[]); 2])),
+                    (
+                        "right_on",
+                        many(vec![expression_from(column("rk"), &[]); 2]),
+                    ),
                 ],
             ));
             assert_eq!(
@@ -11319,7 +11492,7 @@ mod tests {
         }
         // With the other key plain it is excused, and so it is beside a key that is
         // wholly one value, which Polars allows beside an elementwise key.
-        let case = join(compared.clone(), chain(column("key"), &[]));
+        let case = join(compared.clone(), expression_from(column("key"), &[]));
         assert_eq!(
             polars_refuses(
                 &case,
@@ -11336,9 +11509,12 @@ mod tests {
                 ("other", Value::Table("other".to_owned())),
                 (
                     "left_on",
-                    many(vec![compared, chain(column("rb"), &["Expr.sum"])]),
+                    many(vec![compared, expression_from(column("rb"), &["Expr.sum"])]),
                 ),
-                ("right_on", many(vec![chain(column("rk"), &[]); 2])),
+                (
+                    "right_on",
+                    many(vec![expression_from(column("rk"), &[]); 2]),
+                ),
             ],
         ));
         assert_eq!(
@@ -11356,8 +11532,8 @@ mod tests {
     #[test]
     fn the_tables_refusing_inside_a_key_that_is_wholly_one_value_are_excused() {
         let reason = "all join key expressions must be elementwise.";
-        let whole = chain(column("a"), &["Expr.cum_max", "Expr.max"]);
-        let plain = chain(column("a"), &["Expr.cum_max"]);
+        let whole = expression_from(column("a"), &["Expr.cum_max", "Expr.max"]);
+        let plain = expression_from(column("a"), &["Expr.cum_max"]);
         let case = join(whole.clone(), plain.clone());
         let refuse = |case: &Case, parameter: &str, reason: &str| {
             tables_refuse(
@@ -11381,14 +11557,14 @@ mod tests {
     fn a_key_that_holds_a_single_value_beside_a_column_is_not_excused() {
         // That key is refused by a rule, and Polars refuses it too.
         let reason = "all join key expressions must be elementwise.";
-        let mixed = chain_of(
+        let mixed = expression_of(
             column("f"),
             vec![
                 call("Expr.cum_max", Vec::new()),
-                compared_with("Expr.le", chain(column("x"), &["Expr.max"])),
+                compared_with("Expr.le", expression_from(column("x"), &["Expr.max"])),
             ],
         );
-        let case = join(mixed, chain(column("key"), &[]));
+        let case = join(mixed, expression_from(column("key"), &[]));
         assert_eq!(
             tables_refuse(
                 &case,
@@ -11403,7 +11579,7 @@ mod tests {
     #[test]
     fn a_window_whose_receiver_holds_a_window_is_a_window_over_a_window() {
         let reason = "window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context";
-        let chained = select(vec![chain_of(
+        let chained = select(vec![expression_of(
             column("a"),
             vec![
                 over("k", None),
@@ -11417,20 +11593,20 @@ mod tests {
         );
         // Two windows that are not one over the other, and a window in a key.
         let apart = select(vec![
-            chain_of(column("a"), vec![over("k", None)]),
-            chain_of(column("b"), vec![over("g", None)]),
+            expression_of(column("a"), vec![over("k", None)]),
+            expression_of(column("b"), vec![over("g", None)]),
         ]);
         assert_eq!(
             polars_refuses(&apart, None, Stage::Rows, reason, Vec::new()),
             vec![]
         );
-        let in_a_key = select(vec![chain_of(
+        let in_a_key = select(vec![expression_of(
             column("a"),
             vec![call(
                 "Expr.over",
                 vec![(
                     "partition_by",
-                    many(vec![chain_of(column("g"), vec![over("k", None)])]),
+                    many(vec![expression_of(column("g"), vec![over("k", None)])]),
                 )],
             )],
         )]);
@@ -11449,13 +11625,16 @@ mod tests {
     #[test]
     fn a_hidden_schema_is_excused_inside_an_expression_and_not_at_its_end() {
         let reason = "the schema says Int64 and the rows give UInt128";
-        let case = select(vec![chain(column("a"), &["Expr.cum_sum", "Expr.sum"])]);
+        let case = select(vec![expression_from(
+            column("a"),
+            &["Expr.cum_sum", "Expr.sum"],
+        )]);
         assert_eq!(
             tables_refuse(&case, link_of("exprs", 0, 0), ROWS, reason),
             vec![Limit::AHiddenSchema]
         );
         // At the last method of the step's own expression it is the step's schema.
-        let last = select(vec![chain(column("a"), &["Expr.cum_sum"])]);
+        let last = select(vec![expression_from(column("a"), &["Expr.cum_sum"])]);
         assert_eq!(
             tables_refuse(&last, link_of("exprs", 0, 0), ROWS, reason),
             vec![]
@@ -11475,7 +11654,7 @@ mod tests {
         let reason = "the schema says Null and the rows give Float64";
         let sorted =
             |key: Expression| case_of(call("LazyFrame.sort", vec![("by", many(vec![key]))]));
-        let divided = chain_of(
+        let divided = expression_of(
             column("a"),
             vec![compared_with("Expr.truediv", integer_literal(1))],
         );
@@ -11490,7 +11669,7 @@ mod tests {
             vec![]
         );
         // Another reason.
-        let divided = chain_of(
+        let divided = expression_of(
             column("a"),
             vec![compared_with("Expr.truediv", integer_literal(1))],
         );
@@ -11504,7 +11683,7 @@ mod tests {
     fn a_hidden_schema_is_excused_at_the_end_of_a_filters_predicate_which_is_no_output_of_the_step()
     {
         let reason = "the schema says Null and the rows give Float64";
-        let divided = chain_of(
+        let divided = expression_of(
             column("a"),
             vec![compared_with("Expr.truediv", integer_literal(1))],
         );
@@ -11521,11 +11700,11 @@ mod tests {
     #[test]
     fn a_hidden_schema_is_excused_at_the_end_of_a_join_key_which_is_no_output_of_the_step() {
         let reason = "the schema says Null and the rows give Float64";
-        let divided = chain_of(
+        let divided = expression_of(
             column("a"),
             vec![compared_with("Expr.truediv", integer_literal(1))],
         );
-        let joined = join(chain(column("key"), &[]), divided.clone());
+        let joined = join(expression_from(column("key"), &[]), divided.clone());
         assert_eq!(
             tables_refuse(&joined, link_of("right_on", 0, 0), ROWS, reason),
             vec![Limit::AHiddenSchema]
@@ -11542,7 +11721,7 @@ mod tests {
         // The pivot's limit is for what a group runs with kernels of its own, not for any
         // conversion that fails: a struct that cannot become a struct, or a schema that cannot
         // be cast to the dtype Null, is no kernel of a group.
-        let aggregate = chain_of(
+        let aggregate = expression_of(
             column("a"),
             vec![compared_with("Expr.sub", integer_literal(1))],
         );
@@ -11579,7 +11758,7 @@ mod tests {
         // A select reads the string "1" as the share it writes, and the aggregate of a pivot, which
         // evaluates the values of each group, refuses it as no number.
         let reason = "expected expression of dtype 'numeric' for quantile, got 'str'";
-        let quantile = chain(column("a"), &["Expr.quantile"]);
+        let quantile = expression_from(column("a"), &["Expr.quantile"]);
         let case = pivot(quantile.clone());
         assert_eq!(
             polars_refuses(&case, None, Stage::Rows, reason, Vec::new()),
@@ -11597,7 +11776,7 @@ mod tests {
             ),
             vec![]
         );
-        let without = pivot(chain(column("a"), &["Expr.cum_sum"]));
+        let without = pivot(expression_from(column("a"), &["Expr.cum_sum"]));
         assert_eq!(
             polars_refuses(&without, None, Stage::Rows, reason, Vec::new()),
             vec![]
@@ -11619,7 +11798,7 @@ mod tests {
 
     #[test]
     fn a_pivot_aggregate_is_excused_by_the_kernel_reason_and_by_the_empty_table_with_one() {
-        let case = pivot(chain(column("a"), &["Expr.cum_sum"]));
+        let case = pivot(expression_from(column("a"), &["Expr.cum_sum"]));
         let at_the_call = at(&[parameter("aggregate_function"), Segment::Link(0)]);
         assert_eq!(
             tables_refuse(
@@ -11659,7 +11838,7 @@ mod tests {
             vec![]
         );
         // The same reasons in a step that is no pivot.
-        let select = select(vec![chain(column("a"), &["Expr.cum_sum"])]);
+        let select = select(vec![expression_from(column("a"), &["Expr.cum_sum"])]);
         assert_eq!(
             polars_refuses(
                 &select,
@@ -11708,7 +11887,7 @@ mod tests {
                 ],
             )
         };
-        let strict = select(vec![chain_of(
+        let strict = select(vec![expression_of(
             date(),
             vec![cast_to(Representative::UInt8, Vec::new())],
         )]);
@@ -11719,7 +11898,7 @@ mod tests {
             vec![Limit::ACastOfAValueTheDtypeCannotHold]
         );
         // A refusal at another call, or of a column and not of a scalar, is not.
-        let elsewhere = select(vec![chain_of(
+        let elsewhere = select(vec![expression_of(
             date(),
             vec![
                 cast_to(Representative::UInt8, Vec::new()),
@@ -11757,18 +11936,18 @@ mod tests {
                 vec![("strict", Value::Boolean(Some(true)))],
             ),
         ] {
-            let case = select(vec![chain_of(column("a"), vec![cast])]);
+            let case = select(vec![expression_of(column("a"), vec![cast])]);
             assert_eq!(
                 refused_for_a_bound(&case, None, Stage::Rows, CAST_NOT_HELD),
                 vec![Limit::ACastOfAValueTheDtypeCannotHold]
             );
         }
         // A cast in what another call is given is the same.
-        let nested = select(vec![chain_of(
+        let nested = select(vec![expression_of(
             column("a"),
             vec![compared_with(
                 "Expr.eq",
-                chain_of(
+                expression_of(
                     column("k"),
                     vec![cast_to(Representative::UInt8, Vec::new())],
                 ),
@@ -11784,14 +11963,14 @@ mod tests {
     fn a_failed_conversion_is_not_excused_by_a_cast_that_gives_a_null_or_wraps_or_by_no_cast() {
         let nothing = [
             // A cast told to give a null where a value does not convert, and one told to wrap.
-            select(vec![chain_of(
+            select(vec![expression_of(
                 column("a"),
                 vec![cast_to(
                     Representative::UInt8,
                     vec![("strict", Value::Boolean(Some(false)))],
                 )],
             )]),
-            select(vec![chain_of(
+            select(vec![expression_of(
                 column("a"),
                 vec![cast_to(
                     Representative::UInt8,
@@ -11799,7 +11978,7 @@ mod tests {
                 )],
             )]),
             // A case with no cast at all.
-            select(vec![chain(column("a"), &["Expr.sqrt"])]),
+            select(vec![expression_from(column("a"), &["Expr.sqrt"])]),
         ];
         for case in nothing {
             assert_eq!(
@@ -11813,7 +11992,7 @@ mod tests {
     fn a_failed_conversion_that_remains_without_a_strict_cast_is_not_the_casts() {
         // A negative exponent fails to become a `u32` whether or not a cast is strict, so the
         // cast is no cause, and the power's limit excuses it alone.
-        let case = select(vec![chain_of(
+        let case = select(vec![expression_of(
             column("a"),
             vec![
                 cast_to(Representative::UInt8, Vec::new()),
@@ -11828,7 +12007,7 @@ mod tests {
 
     #[test]
     fn only_a_failed_conversion_without_a_location_that_is_not_the_schemas_is_excused_for_a_cast() {
-        let case = select(vec![chain_of(
+        let case = select(vec![expression_of(
             column("a"),
             vec![cast_to(Representative::UInt8, Vec::new())],
         )]);
@@ -11871,18 +12050,21 @@ mod tests {
         // and Polars stops refusing once the comparison is one that converts nothing.
         let close =
             |other: Expression| call("Expr.is_close", vec![("other", Value::Expression(other))]);
-        let case = select(vec![chain_of(
+        let case = select(vec![expression_of(
             column("a"),
-            vec![close(chain(column("k"), &["Expr.sqrt"]))],
+            vec![close(expression_from(column("k"), &["Expr.sqrt"]))],
         )]);
         assert_eq!(
             refused_for_a_bound(&case, None, Stage::Rows, CLOSE_NOT_HELD),
             vec![Limit::ACastOfAValueTheDtypeCannotHold]
         );
         // A comparison that is no test of closeness is no cause of the failure.
-        let comparison = select(vec![chain_of(
+        let comparison = select(vec![expression_of(
             column("a"),
-            vec![compared_with("Expr.gt", chain(column("k"), &["Expr.sqrt"]))],
+            vec![compared_with(
+                "Expr.gt",
+                expression_from(column("k"), &["Expr.sqrt"]),
+            )],
         )]);
         assert_eq!(
             refused_for_a_bound(&comparison, None, Stage::Rows, CLOSE_NOT_HELD),
@@ -11903,10 +12085,10 @@ mod tests {
             ),
             vec![Limit::ACastOfAValueTheDtypeCannotHold]
         );
-        let difference = select(vec![chain_of(
+        let difference = select(vec![expression_of(
             column("k"),
             vec![
-                compared_with("Expr.sub", chain(column("k"), &[])),
+                compared_with("Expr.sub", expression_from(column("k"), &[])),
                 call("Expr.diff", Vec::new()),
             ],
         )]);
@@ -11915,9 +12097,9 @@ mod tests {
             vec![Limit::ACastOfAValueTheDtypeCannotHold]
         );
         // A subtraction with no difference after it is no cause of the failure.
-        let subtraction = select(vec![chain_of(
+        let subtraction = select(vec![expression_of(
             column("k"),
-            vec![compared_with("Expr.sub", chain(column("k"), &[]))],
+            vec![compared_with("Expr.sub", expression_from(column("k"), &[]))],
         )]);
         assert_eq!(
             refused_for_a_bound(&subtraction, None, Stage::Rows, DIFFERENCE_NOT_HELD),
@@ -11931,7 +12113,7 @@ mod tests {
     /// A count of characters that holds a negative number of a float: the cosine of `k`, cotangent
     /// of which is `-2.26` in the first row.
     fn a_negative_count() -> Expression {
-        chain(column("k"), &["Expr.cos", "Expr.cot"])
+        expression_from(column("k"), &["Expr.cos", "Expr.cot"])
     }
 
     #[test]
@@ -11947,7 +12129,7 @@ mod tests {
             ("Expr.str.zfill", "length"),
         ] {
             let counted = call(id, vec![(parameter, Value::Expression(a_negative_count()))]);
-            let case = select(vec![chain_of(column("g"), vec![counted])]);
+            let case = select(vec![expression_of(column("g"), vec![counted])]);
             assert_eq!(
                 refused_for_a_bound(&case, None, Stage::Rows, COUNT_NOT_HELD),
                 vec![Limit::ACastOfAValueTheDtypeCannotHold],
@@ -11962,7 +12144,7 @@ mod tests {
                 ("length", Value::Expression(a_negative_count())),
             ],
         );
-        let case = select(vec![chain_of(column("g"), vec![slice])]);
+        let case = select(vec![expression_of(column("g"), vec![slice])]);
         assert_eq!(
             refused_for_a_bound(&case, None, Stage::Rows, COUNT_NOT_HELD),
             vec![Limit::ACastOfAValueTheDtypeCannotHold]
@@ -11973,7 +12155,7 @@ mod tests {
     fn a_failed_conversion_is_not_excused_by_a_str_method_that_counts_nothing() {
         // A string that is not asked to count converts nothing, so the failed conversion is not its
         // count's, and the control is the case itself.
-        let case = select(vec![chain_of(
+        let case = select(vec![expression_of(
             column("g"),
             vec![call("Expr.str.to_uppercase", Vec::new())],
         )]);
@@ -11986,7 +12168,7 @@ mod tests {
             "Expr.str.strip_chars",
             vec![("characters", Value::Expression(a_negative_count()))],
         );
-        let case = select(vec![chain_of(column("g"), vec![stripped])]);
+        let case = select(vec![expression_of(column("g"), vec![stripped])]);
         assert_eq!(
             refused_for_a_bound(&case, None, Stage::Rows, COUNT_NOT_HELD),
             vec![]
@@ -12009,7 +12191,7 @@ mod tests {
             if parameter == "length" && id == "Expr.str.slice" {
                 given.push(("offset", Value::Expression(integer_literal(1))));
             }
-            let case = select(vec![chain_of(column("g"), vec![call(id, given)])]);
+            let case = select(vec![expression_of(column("g"), vec![call(id, given)])]);
             assert_eq!(
                 refused_for_a_bound(&case, None, Stage::Schema, LITERAL_COUNT_NOT_HELD),
                 vec![Limit::ACastOfAValueTheDtypeCannotHold],
@@ -12024,7 +12206,7 @@ mod tests {
             "Expr.str.zfill",
             vec![("length", Value::Expression(integer_literal(-1)))],
         );
-        let case = select(vec![chain_of(column("g"), vec![counted])]);
+        let case = select(vec![expression_of(column("g"), vec![counted])]);
         // A column that a conversion fails for is the rows', and Polars names it when it runs them.
         let of_a_column =
             "conversion from `i128` to `u64` failed in column 'k' for 1 out of 1 values: [-1]";
@@ -12033,7 +12215,7 @@ mod tests {
             vec![]
         );
         // A scalar that no count or cast is why: the string is not asked to count anything.
-        let plain = select(vec![chain_of(
+        let plain = select(vec![expression_of(
             column("g"),
             vec![call("Expr.str.to_uppercase", Vec::new())],
         )]);
@@ -12060,13 +12242,19 @@ mod tests {
 
     #[test]
     fn a_pattern_per_row_is_excused_where_a_window_follows_a_replacement_of_columns() {
-        let windowed = select(vec![chain_of(
+        let windowed = select(vec![expression_of(
             column("a"),
             vec![
-                replace_by(chain(column("k"), &[]), chain(column("k"), &[])),
+                replace_by(
+                    expression_from(column("k"), &[]),
+                    expression_from(column("k"), &[]),
+                ),
                 call(
                     "Expr.over",
-                    vec![("partition_by", many(vec![chain(column("k"), &[])]))],
+                    vec![(
+                        "partition_by",
+                        many(vec![expression_from(column("k"), &[])]),
+                    )],
                 ),
             ],
         )]);
@@ -12078,13 +12266,19 @@ mod tests {
 
     #[test]
     fn an_output_of_another_length_is_excused_where_a_window_follows_a_replacement_of_columns() {
-        let windowed = select(vec![chain_of(
+        let windowed = select(vec![expression_of(
             null(),
             vec![
-                replace_by(chain(column("k"), &[]), chain(column("k"), &[])),
+                replace_by(
+                    expression_from(column("k"), &[]),
+                    expression_from(column("k"), &[]),
+                ),
                 call(
                     "Expr.over",
-                    vec![("partition_by", many(vec![chain(column("k"), &[])]))],
+                    vec![(
+                        "partition_by",
+                        many(vec![expression_from(column("k"), &[])]),
+                    )],
                 ),
             ],
         )]);
@@ -12102,9 +12296,12 @@ mod tests {
     #[test]
     fn a_pattern_per_row_is_not_excused_without_a_window_or_without_columns_in_the_replacement() {
         // No window: the columns are one list, which Polars takes.
-        let plain = select(vec![chain_of(
+        let plain = select(vec![expression_of(
             column("a"),
-            vec![replace_by(chain(column("k"), &[]), chain(column("k"), &[]))],
+            vec![replace_by(
+                expression_from(column("k"), &[]),
+                expression_from(column("k"), &[]),
+            )],
         )]);
         assert_eq!(
             refused_for_a_bound(&plain, None, Stage::Rows, PATTERN_PER_ROW),
@@ -12112,13 +12309,16 @@ mod tests {
         );
         // A window and a replacement of values that are no column: Polars refuses it for no
         // columns, so they are no cause.
-        let literals = select(vec![chain_of(
+        let literals = select(vec![expression_of(
             column("a"),
             vec![
                 replace_by(integer_literal(1), integer_literal(2)),
                 call(
                     "Expr.over",
-                    vec![("partition_by", many(vec![chain(column("k"), &[])]))],
+                    vec![(
+                        "partition_by",
+                        many(vec![expression_from(column("k"), &[])]),
+                    )],
                 ),
             ],
         )]);
@@ -12139,7 +12339,7 @@ mod tests {
             if default {
                 given.push(("default", Value::Expression(integer_literal(2))));
             }
-            select(vec![chain_of(
+            select(vec![expression_of(
                 column("a"),
                 vec![call("Expr.replace_strict", given)],
             )])
@@ -12164,10 +12364,10 @@ mod tests {
             "Expr.str.replace_all",
             vec![
                 ("pattern", Value::Pattern("a".to_owned())),
-                ("value", Value::Expression(chain(value, &[]))),
+                ("value", Value::Expression(expression_from(value, &[]))),
             ],
         );
-        select(vec![chain_of(column("g"), vec![replace])])
+        select(vec![expression_of(column("g"), vec![replace])])
     }
 
     #[test]
@@ -12209,10 +12409,10 @@ mod tests {
             "Expr.str.replace",
             vec![
                 ("pattern", Value::Pattern("a".to_owned())),
-                ("value", Value::Expression(chain(null(), &[]))),
+                ("value", Value::Expression(expression_from(null(), &[]))),
             ],
         );
-        let case = select(vec![chain_of(column("g"), vec![first])]);
+        let case = select(vec![expression_of(column("g"), vec![first])]);
         assert_eq!(
             refused_for_a_bound(&case, None, Stage::Rows, NULL_VALUE),
             vec![]
@@ -12247,11 +12447,11 @@ mod tests {
                 "Expr.str.replace",
                 vec![
                     ("pattern", Value::Pattern("a".to_owned())),
-                    ("value", Value::Expression(chain(null(), &[]))),
+                    ("value", Value::Expression(expression_from(null(), &[]))),
                     ("n", Value::Integer(count)),
                 ],
             );
-            select(vec![chain_of(column("g"), vec![replace])])
+            select(vec![expression_of(column("g"), vec![replace])])
         };
         assert_eq!(
             excused_by_kept(
@@ -12288,7 +12488,7 @@ mod tests {
             vec![SLUG]
         );
         let string_of = |value: &str| {
-            chain_of(
+            expression_of(
                 call(
                     "polars.lit",
                     vec![("value", Value::String(value.to_owned()))],
@@ -12297,13 +12497,13 @@ mod tests {
             )
         };
         let datetime = |month: Expression| {
-            chain_of(
+            expression_of(
                 call(
                     "polars.datetime",
                     vec![
                         ("year", Value::Expression(string_of("1d"))),
                         ("month", Value::Expression(month)),
-                        ("day", Value::Expression(chain(null(), &[]))),
+                        ("day", Value::Expression(expression_from(null(), &[]))),
                         ("minute", Value::Expression(integer_literal(1))),
                     ],
                 ),
@@ -12316,20 +12516,20 @@ mod tests {
                 vec![("by", Value::Expression(string_of("a")))],
             )
         };
-        let sum_with_null = || compared_with("Expr.add", chain(null(), &[]));
-        let at_the_start =
+        let sum_with_null = || compared_with("Expr.add", expression_from(null(), &[]));
+        let at_the_root =
             |item: usize| at(&[parameter("exprs"), Segment::Item(item), Segment::Start]);
         let asked = |items: Vec<Expression>, item: usize| {
             slugs(refused_by_the_tables_at(
                 &select(items),
-                at_the_start(item),
+                at_the_root(item),
                 reason,
             ))
         };
         // The fold, then the part: excused.
         assert_eq!(
             asked(
-                vec![datetime(chain_of(
+                vec![datetime(expression_of(
                     column("h"),
                     vec![sum_with_null(), split()]
                 ))],
@@ -12347,9 +12547,12 @@ mod tests {
         );
         assert_eq!(
             asked(
-                vec![datetime(chain_of(
+                vec![datetime(expression_of(
                     null(),
-                    vec![compared_with("Expr.add", chain(column("h"), &[])), split()]
+                    vec![
+                        compared_with("Expr.add", expression_from(column("h"), &[])),
+                        split()
+                    ]
                 ))],
                 0
             ),
@@ -12359,9 +12562,9 @@ mod tests {
         // expression with is still a literal's.
         assert_eq!(
             asked(
-                vec![datetime(chain_of(
+                vec![datetime(expression_of(
                     null(),
-                    vec![compared_with("Expr.add", chain(column("h"), &[]))]
+                    vec![compared_with("Expr.add", expression_from(column("h"), &[]))]
                 ))],
                 0
             ),
@@ -12369,13 +12572,13 @@ mod tests {
         );
         // No fold: the control is the case itself, which shows nothing.
         assert_eq!(
-            asked(vec![datetime(chain_of(column("h"), vec![split()]))], 0),
+            asked(vec![datetime(expression_of(column("h"), vec![split()]))], 0),
             Vec::<&str>::new()
         );
         // The fold ends the expression: the month is then a null literal, which is a literal's.
         assert_eq!(
             asked(
-                vec![datetime(chain_of(
+                vec![datetime(expression_of(
                     column("h"),
                     vec![split(), sum_with_null()]
                 ))],
@@ -12387,7 +12590,7 @@ mod tests {
         // month that is a column, so the fold is no reason it allows the step.
         assert_eq!(
             asked(
-                vec![datetime(chain_of(column("k"), vec![sum_with_null()]))],
+                vec![datetime(expression_of(column("k"), vec![sum_with_null()]))],
                 0
             ),
             Vec::<&str>::new()
@@ -12403,13 +12606,13 @@ mod tests {
         // is the number 100 without the fold, which it panics for, as the tables recorded, and
         // the limit for a panic is the one that excuses it.
         let overflow = "Polars panicked: attempt to exponentiate with overflow";
-        let powered = select(vec![chain_of(
+        let powered = select(vec![expression_of(
             column("k"),
             vec![call(
                 "Expr.pow",
                 vec![(
                     "exponent",
-                    Value::Expression(chain_of(
+                    Value::Expression(expression_of(
                         call("polars.lit", vec![("value", Value::Integer(100))]),
                         vec![sum_with_null(), call("Expr.abs", Vec::new())],
                     )),
@@ -12427,8 +12630,8 @@ mod tests {
         assert_eq!(
             asked(
                 vec![
-                    chain_of(column("k"), vec![sum_with_null()]),
-                    datetime(chain_of(column("h"), vec![split()])),
+                    expression_of(column("k"), vec![sum_with_null()]),
+                    datetime(expression_of(column("h"), vec![split()])),
                 ],
                 1
             ),
@@ -12447,10 +12650,10 @@ mod tests {
             "Expr.str.replace_all",
             vec![
                 ("pattern", Value::Pattern("d".to_owned())),
-                ("value", Value::Expression(chain(value, &[]))),
+                ("value", Value::Expression(expression_from(value, &[]))),
             ],
         );
-        let keyed = chain_of(column("h"), vec![call("Expr.max", Vec::new()), replace]);
+        let keyed = expression_of(column("h"), vec![call("Expr.max", Vec::new()), replace]);
         let window = call(
             "Expr.over",
             vec![(
@@ -12462,7 +12665,7 @@ mod tests {
                 many(vec![keyed]),
             )],
         );
-        select(vec![chain_of(column(key), vec![window])])
+        select(vec![expression_of(column(key), vec![window])])
     }
 
     #[test]
@@ -12500,10 +12703,13 @@ mod tests {
             "Expr.str.replace_all",
             vec![
                 ("pattern", Value::Pattern("d".to_owned())),
-                ("value", Value::Expression(chain(column("g"), &[]))),
+                (
+                    "value",
+                    Value::Expression(expression_from(column("g"), &[])),
+                ),
             ],
         );
-        let alone = select(vec![chain_of(
+        let alone = select(vec![expression_of(
             column("h"),
             vec![call("Expr.max", Vec::new()), replace],
         )]);
@@ -12547,7 +12753,7 @@ mod tests {
 
     fn written_with(id: &str, start: Call, format: &str) -> Case {
         let write = call(id, vec![("format", Value::String(format.to_owned()))]);
-        select(vec![chain_of(start, vec![write])])
+        select(vec![expression_of(start, vec![write])])
     }
 
     /// The integer 1 as a literal of `Time`.
@@ -12620,7 +12826,7 @@ mod tests {
             vec![]
         );
         // A case with no writing given a format has no format to blame.
-        let other = select(vec![chain(column("a"), &["Expr.cum_sum"])]);
+        let other = select(vec![expression_from(column("a"), &["Expr.cum_sum"])]);
         assert_eq!(
             refused_for_a_bound(&other, None, Stage::Rows, A_YEAR_OF_A_TIME),
             vec![]
@@ -12638,7 +12844,7 @@ mod tests {
             "Expr.dt.replace",
             vec![(part_name(part), Value::Expression(value))],
         );
-        select(vec![chain_of(column("a"), vec![replace])])
+        select(vec![expression_of(column("a"), vec![replace])])
     }
 
     /// The parts of a date by name, as the call is given them.
@@ -12662,7 +12868,7 @@ mod tests {
                 "{name}"
             );
         }
-        let case = replacing("minute", chain(column("k"), &["Expr.not_"]));
+        let case = replacing("minute", expression_from(column("k"), &["Expr.not_"]));
         for (said, stage) in [
             (INVALID_TIME, Stage::Rows),
             (INVALID_TIME, Stage::Empty),
@@ -12689,14 +12895,14 @@ mod tests {
             vec![Limit::APartOfADateThatDependsOnTheRows]
         );
         let lasting = |days: Expression| {
-            select(vec![chain_of(
+            select(vec![expression_of(
                 call("polars.duration", vec![("days", Value::Expression(days))]),
                 Vec::new(),
             )])
         };
         assert_eq!(
             refused_for_a_bound(
-                &lasting(chain(column("k"), &["Expr.not_"])),
+                &lasting(expression_from(column("k"), &["Expr.not_"])),
                 None,
                 Stage::Rows,
                 not_held
@@ -12711,7 +12917,7 @@ mod tests {
         // A `Duration` given no part has none to convert.
         assert_eq!(
             refused_for_a_bound(
-                &select(vec![chain_of(
+                &select(vec![expression_of(
                     call("polars.duration", Vec::new()),
                     Vec::new()
                 )]),
@@ -12732,7 +12938,7 @@ mod tests {
             refused_for_a_bound(&case, None, Stage::Rows, INVALID_TIME),
             vec![]
         );
-        let case = replacing("minute", chain(column("k"), &["Expr.not_"]));
+        let case = replacing("minute", expression_from(column("k"), &["Expr.not_"]));
         // A refusal at a location, in the schema, or for another reason is not this one.
         assert_eq!(
             refused_for_a_bound(
@@ -12752,7 +12958,7 @@ mod tests {
             vec![]
         );
         // A case with no `dt.replace` given a part has no part to blame.
-        let other = select(vec![chain(column("a"), &["Expr.cum_sum"])]);
+        let other = select(vec![expression_from(column("a"), &["Expr.cum_sum"])]);
         assert_eq!(
             refused_for_a_bound(&other, None, Stage::Rows, INVALID_TIME),
             vec![]
@@ -12787,7 +12993,7 @@ mod tests {
             refused_for_a_part_of_a_date_with_ones(&ones, is_a_refusal_of_a_part_of_a_date),
             None
         );
-        let none = select(vec![chain(column("a"), &["Expr.cum_sum"])]);
+        let none = select(vec![expression_from(column("a"), &["Expr.cum_sum"])]);
         assert!(!the_tables_stop_refusing_the_parts_as_ones(
             &none,
             is_a_refusal_of_the_components_of_a_date
@@ -12811,18 +13017,18 @@ mod tests {
                 ("day", Value::Expression(day)),
             ],
         );
-        select(vec![chain_of(date, Vec::new())])
+        select(vec![expression_of(date, Vec::new())])
     }
 
     /// `select(polars.time(hour=hour))`.
     fn making_a_time(hour: Expression) -> Case {
         let time = call("polars.time", vec![("hour", Value::Expression(hour))]);
-        select(vec![chain_of(time, Vec::new())])
+        select(vec![expression_of(time, Vec::new())])
     }
 
     #[test]
     fn a_part_a_function_makes_a_date_of_is_excused_where_polars_refuses_it() {
-        let day = chain(column("k"), &["Expr.not_"]);
+        let day = expression_from(column("k"), &["Expr.not_"]);
         for (case, said) in [
             (making_a_date(day.clone()), INVALID_DATE),
             (making_a_time(day), INVALID_TIME),
@@ -12863,7 +13069,7 @@ mod tests {
             None
         );
         // A refusal at a location, in the schema or for another reason is not this one.
-        let case = making_a_date(chain(column("k"), &["Expr.not_"]));
+        let case = making_a_date(expression_from(column("k"), &["Expr.not_"]));
         assert_eq!(
             refused_for_a_bound(
                 &case,
@@ -12890,7 +13096,7 @@ mod tests {
             "Expr.dt.replace",
             vec![(
                 "day",
-                Value::Expression(chain(
+                Value::Expression(expression_from(
                     call("polars.lit", vec![("value", Value::Boolean(Some(false)))]),
                     &[],
                 )),
@@ -12900,18 +13106,18 @@ mod tests {
             "polars.when",
             vec![(
                 "predicates",
-                many(vec![chain(column("a"), &["Expr.is_null"])]),
+                many(vec![expression_from(column("a"), &["Expr.is_null"])]),
             )],
         );
         let then = call(
             "When.then",
             vec![(
                 "statement",
-                Value::Expression(chain_of(column("a"), vec![replace])),
+                Value::Expression(expression_of(column("a"), vec![replace])),
             )],
         );
-        let key = chain_of(when, vec![then]);
-        let length = chain(column("a"), &["Expr.len"]);
+        let key = expression_of(when, vec![then]);
+        let length = expression_from(column("a"), &["Expr.len"]);
         let sorted = case_of(call(
             "LazyFrame.sort",
             vec![("by", many(vec![key, length]))],
@@ -12954,24 +13160,24 @@ mod tests {
     fn a_string_component_that_a_sort_key_of_one_value_skips() -> Case {
         let replace = call(
             "Expr.dt.replace",
-            vec![("day", Value::Expression(chain(column("b"), &[])))],
+            vec![("day", Value::Expression(expression_from(column("b"), &[])))],
         );
         let when = call(
             "polars.when",
             vec![(
                 "predicates",
-                many(vec![chain(column("a"), &["Expr.is_null"])]),
+                many(vec![expression_from(column("a"), &["Expr.is_null"])]),
             )],
         );
         let then = call(
             "When.then",
             vec![(
                 "statement",
-                Value::Expression(chain_of(column("a"), vec![replace])),
+                Value::Expression(expression_of(column("a"), vec![replace])),
             )],
         );
-        let key = chain_of(when, vec![then]);
-        let length = chain(column("a"), &["Expr.len"]);
+        let key = expression_of(when, vec![then]);
+        let length = expression_from(column("a"), &["Expr.len"]);
         let sorted = case_of(call(
             "LazyFrame.sort",
             vec![("by", many(vec![key, length]))],
@@ -13038,7 +13244,7 @@ mod tests {
         ));
         // A column is no string literal, whatever it holds; a string literal is one, whatever it
         // writes, for Polars reads it at schema resolution.
-        let column_part = replacing("day", chain(column("b"), &[]));
+        let column_part = replacing("day", expression_from(column("b"), &[]));
         assert!(!any_call_in_step(
             column_part.document.steps()[0].call(),
             &is_given_only_literals_one_a_string
@@ -13046,7 +13252,7 @@ mod tests {
         for string in ["1", "x"] {
             let literal = replacing(
                 "day",
-                chain(
+                expression_from(
                     call(
                         "polars.lit",
                         vec![("value", Value::String(string.to_owned()))],
@@ -13059,7 +13265,7 @@ mod tests {
                 &is_given_only_literals_one_a_string
             ));
         }
-        let none = select(vec![chain(column("a"), &["Expr.cum_sum"])]);
+        let none = select(vec![expression_from(column("a"), &["Expr.cum_sum"])]);
         assert_eq!(
             refused_for_a_part_with(
                 &none,
@@ -13079,7 +13285,7 @@ mod tests {
             "Expr.dt.cast_time_unit",
             vec![("time_unit", Value::Choice(unit.to_owned()))],
         );
-        select(vec![chain_of(column("a"), vec![cast])])
+        select(vec![expression_of(column("a"), vec![cast])])
     }
 
     #[test]
@@ -13132,7 +13338,7 @@ mod tests {
             ),
             vec![]
         );
-        let other = select(vec![chain(column("a"), &["Expr.cum_sum"])]);
+        let other = select(vec![expression_from(column("a"), &["Expr.cum_sum"])]);
         assert_eq!(
             refused_for_a_bound(&other, None, Stage::Rows, BEYOND_NANOSECONDS),
             vec![]
@@ -13148,7 +13354,7 @@ mod tests {
             "Expr.str.extract_groups",
             vec![("pattern", Value::Pattern(pattern.to_owned()))],
         );
-        select(vec![chain_of(
+        select(vec![expression_of(
             column("g"),
             vec![extract, call(test, Vec::new())],
         )])
@@ -13195,10 +13401,10 @@ mod tests {
             "Expr.str.replace",
             vec![
                 ("pattern", Value::Pattern("a|d".to_owned())),
-                ("value", Value::Expression(chain(value, &[]))),
+                ("value", Value::Expression(expression_from(value, &[]))),
             ],
         );
-        select(vec![chain_of(string_start, vec![replace])])
+        select(vec![expression_of(string_start, vec![replace])])
     }
 
     #[test]
@@ -13308,7 +13514,7 @@ mod tests {
             ("value", Value::Expression(value)),
         ];
         given.extend(count.map(|count| ("n", Value::Integer(count))));
-        select(vec![chain_of(
+        select(vec![expression_of(
             column("g"),
             vec![call("Expr.str.replace", given)],
         )])
@@ -13319,11 +13525,11 @@ mod tests {
         for (reason, case) in [
             (
                 MORE_THAN_THE_FIRST,
-                replacing_matches("x*", Some(2), chain(column("h"), &[])),
+                replacing_matches("x*", Some(2), expression_from(column("h"), &[])),
             ),
             (
                 MORE_THAN_THE_FIRST_OF_MANY,
-                replacing_matches("x", Some(3), chain(column("h"), &[])),
+                replacing_matches("x", Some(3), expression_from(column("h"), &[])),
             ),
         ] {
             for stage in [Stage::Rows, Stage::Empty] {
@@ -13341,7 +13547,7 @@ mod tests {
         // No count is given, or one that replaces the first match or none: the control is the
         // case itself, or Polars refuses it still, so the count is no cause.
         for count in [None, Some(1), Some(0), Some(-1)] {
-            let case = replacing_matches("x*", count, chain(column("h"), &[]));
+            let case = replacing_matches("x*", count, expression_from(column("h"), &[]));
             assert_eq!(
                 refused_for_a_bound(&case, None, Stage::Rows, MORE_THAN_THE_FIRST),
                 vec![],
@@ -13349,7 +13555,7 @@ mod tests {
             );
         }
         // A replacement of every match has no count, and another reason is no count's.
-        let case = replacing_matches("x*", Some(2), chain(column("h"), &[]));
+        let case = replacing_matches("x*", Some(2), expression_from(column("h"), &[]));
         assert_eq!(
             refused_for_a_bound(&case, None, Stage::Rows, "invalid series dtype"),
             vec![]
@@ -13364,14 +13570,17 @@ mod tests {
     fn a_drop_of_nans_beside_a_window_that_does_not_follow_it_is_not_excused() {
         // The window is over another column, in another item, so the drop is not in it.
         let case = select(vec![
-            chain(column("g"), &["Expr.drop_nans", "Expr.len"]),
-            chain_of(
+            expression_from(column("g"), &["Expr.drop_nans", "Expr.len"]),
+            expression_of(
                 column("h"),
                 vec![
                     call("Expr.first", Vec::new()),
                     call(
                         "Expr.over",
-                        vec![("partition_by", many(vec![chain(column("k"), &[])]))],
+                        vec![(
+                            "partition_by",
+                            many(vec![expression_from(column("k"), &[])]),
+                        )],
                     ),
                 ],
             ),
@@ -13386,19 +13595,25 @@ mod tests {
     fn a_test_for_nan_of_a_dtype_is_not_excused_without_a_window_or_where_it_is_asked_without_a_drop()
      {
         // No window: Polars leaves the drop out, so a refusal is no drop's.
-        let plain = select(vec![chain(column("g"), &["Expr.drop_nans", "Expr.len"])]);
+        let plain = select(vec![expression_from(
+            column("g"),
+            &["Expr.drop_nans", "Expr.len"],
+        )]);
         assert_eq!(
             refused_for_a_bound(&plain, None, Stage::Rows, NAN_OF_STRING),
             vec![]
         );
         // A test for NaN that is asked of a string without a drop is refused with or without it.
-        let asked = select(vec![chain_of(
+        let asked = select(vec![expression_of(
             column("g"),
             vec![
                 call("Expr.is_not_nan", Vec::new()),
                 call(
                     "Expr.over",
-                    vec![("partition_by", many(vec![chain(column("k"), &[])]))],
+                    vec![(
+                        "partition_by",
+                        many(vec![expression_from(column("k"), &[])]),
+                    )],
                 ),
             ],
         )]);
@@ -13409,18 +13624,21 @@ mod tests {
         // The same test asked of a string beside a drop in a window is refused without the drop,
         // which is then no cause.
         let beside = select(vec![
-            chain_of(
+            expression_of(
                 column("g"),
                 vec![
                     call("Expr.drop_nans", Vec::new()),
                     call("Expr.len", Vec::new()),
                     call(
                         "Expr.over",
-                        vec![("partition_by", many(vec![chain(column("k"), &[])]))],
+                        vec![(
+                            "partition_by",
+                            many(vec![expression_from(column("k"), &[])]),
+                        )],
                     ),
                 ],
             ),
-            chain(column("h"), &["Expr.is_not_nan"]),
+            expression_from(column("h"), &["Expr.is_not_nan"]),
         ]);
         assert_eq!(
             refused_for_a_bound(&beside, None, Stage::Rows, NAN_OF_STRING),
@@ -13433,8 +13651,8 @@ mod tests {
      {
         let replace = |default: bool| {
             let mut given = vec![
-                ("old", Value::Expression(chain(column("k"), &[]))),
-                ("new", Value::Expression(chain(column("k"), &[]))),
+                ("old", Value::Expression(expression_from(column("k"), &[]))),
+                ("new", Value::Expression(expression_from(column("k"), &[]))),
                 (
                     "return_dtype",
                     Value::Dtype(
@@ -13447,9 +13665,12 @@ mod tests {
                 ),
             ];
             if default {
-                given.push(("default", Value::Expression(chain(column("k"), &[]))));
+                given.push((
+                    "default",
+                    Value::Expression(expression_from(column("k"), &[])),
+                ));
             }
-            select(vec![chain_of(
+            select(vec![expression_of(
                 column("a"),
                 vec![call("Expr.replace_strict", given)],
             )])
@@ -13472,13 +13693,13 @@ mod tests {
             "Expr.fill_null",
             vec![("value", Value::Expression(integer_literal(1)))],
         );
-        let case = select(vec![chain_of(column("a"), vec![fill])]);
+        let case = select(vec![expression_of(column("a"), vec![fill])]);
         assert_eq!(
             refused_for_a_bound(&case, None, Stage::Rows, CLOSE_NOT_HELD),
             vec![Limit::ACastOfAValueTheDtypeCannotHold]
         );
         // A fill of NaN meets its value as a fill by a value does.
-        let nan = select(vec![chain_of(
+        let nan = select(vec![expression_of(
             column("a"),
             vec![call(
                 "Expr.fill_nan",
@@ -13490,7 +13711,7 @@ mod tests {
             vec![Limit::ACastOfAValueTheDtypeCannotHold]
         );
         // A fill by a strategy meets no value, so it converts nothing.
-        let by_a_strategy = select(vec![chain_of(
+        let by_a_strategy = select(vec![expression_of(
             column("a"),
             vec![call(
                 "Expr.fill_null",
@@ -13506,7 +13727,7 @@ mod tests {
     fn a_control_that_cannot_be_built_shows_nothing_and_no_limit_that_needs_it_applies() {
         // A case with no strict cast, no drop and no explode has nothing to make the control of,
         // so it is no evidence that the call is not the cause, which is not a refusal either.
-        let plain = select(vec![chain(column("a"), &["Expr.sqrt"])]);
+        let plain = select(vec![expression_from(column("a"), &["Expr.sqrt"])]);
         assert_eq!(
             refused_for_a_failed_conversion_without_strict_casts(&plain, false),
             None
@@ -13557,35 +13778,44 @@ mod tests {
         let nothing = [
             // No bound is a null literal.
             (
-                select(vec![chain_of(
+                select(vec![expression_of(
                     column("a"),
-                    vec![is_between(chain(column("b"), &[]), chain(column("k"), &[]))],
+                    vec![is_between(
+                        expression_from(column("b"), &[]),
+                        expression_from(column("k"), &[]),
+                    )],
                 )]),
                 at_the_interval.clone(),
             ),
             // A bound that is a number, which is no null.
             (
-                select(vec![chain_of(
+                select(vec![expression_of(
                     column("a"),
-                    vec![is_between(integer_literal(1), chain(column("k"), &[]))],
+                    vec![is_between(
+                        integer_literal(1),
+                        expression_from(column("k"), &[]),
+                    )],
                 )]),
                 at_the_interval.clone(),
             ),
             // A null literal that is the operand of a comparison, not of an interval.
             (
-                select(vec![chain_of(
+                select(vec![expression_of(
                     column("a"),
-                    vec![compared_with("Expr.eq", chain(null(), &[]))],
+                    vec![compared_with("Expr.eq", expression_from(null(), &[]))],
                 )]),
                 at_the_interval.clone(),
             ),
             // A null bound of an interval that the tables refuse nothing at: the call refused
             // follows it.
             (
-                select(vec![chain_of(
+                select(vec![expression_of(
                     column("a"),
                     vec![
-                        is_between(chain(null(), &[]), chain(column("k"), &[])),
+                        is_between(
+                            expression_from(null(), &[]),
+                            expression_from(column("k"), &[]),
+                        ),
                         call("Expr.sum", Vec::new()),
                     ],
                 )]),
@@ -13612,7 +13842,10 @@ mod tests {
             ("new", Value::Expression(new)),
         ];
         if id == "Expr.replace_strict" {
-            given.push(("default", Value::Expression(chain(column("k"), &[]))));
+            given.push((
+                "default",
+                Value::Expression(expression_from(column("k"), &[])),
+            ));
         }
         call(id, given)
     }
@@ -13626,7 +13859,7 @@ mod tests {
                 replace_with(id, integer_literal(300), integer_literal(1)),
                 replace_with(id, integer_literal(1), integer_literal(-1)),
             ] {
-                let case = select(vec![chain_of(column("a"), vec![replacement])]);
+                let case = select(vec![expression_of(column("a"), vec![replacement])]);
                 assert_eq!(
                     refused_for_a_bound(&case, None, Stage::Rows, BOUND_NOT_HELD),
                     vec![Limit::ABoundTheDtypeCannotHold],
@@ -13639,7 +13872,7 @@ mod tests {
     #[test]
     fn a_failed_conversion_that_remains_without_the_listed_values_is_not_a_replacements() {
         // A negative exponent fails to become a `u32` whether or not a replacement lists a value.
-        let case = select(vec![chain_of(
+        let case = select(vec![expression_of(
             column("a"),
             vec![
                 replace_with("Expr.replace", integer_literal(1), integer_literal(2)),
@@ -13673,7 +13906,7 @@ mod tests {
         for drop in ["Expr.drop_nulls", "Expr.drop_nans"] {
             let case = case_of(call(
                 "LazyFrame.with_columns",
-                vec![("exprs", many(vec![chain(column("a"), &[drop])]))],
+                vec![("exprs", many(vec![expression_from(column("a"), &[drop])]))],
             ));
             assert_eq!(
                 refused_for_lengths(&case),
@@ -13686,11 +13919,11 @@ mod tests {
             "LazyFrame.with_columns",
             vec![(
                 "exprs",
-                many(vec![chain_of(
+                many(vec![expression_of(
                     column("a"),
                     vec![compared_with(
                         "Expr.eq",
-                        chain(column("a"), &["Expr.drop_nulls"]),
+                        expression_from(column("a"), &["Expr.drop_nulls"]),
                     )],
                 )]),
             )],
@@ -13710,12 +13943,12 @@ mod tests {
                 "LazyFrame.select",
                 vec![(
                     "exprs",
-                    many(vec![chain_of(
+                    many(vec![expression_of(
                         column("g"),
                         vec![call(
                             "Expr.replace",
                             vec![
-                                ("old", Value::Expression(chain(column("b"), &[]))),
+                                ("old", Value::Expression(expression_from(column("b"), &[]))),
                                 ("new", Value::Expression(new)),
                             ],
                         )],
@@ -13725,7 +13958,7 @@ mod tests {
         };
         assert_eq!(
             refused_for_a_bound(
-                &replace(chain(column("b"), &["Expr.drop_nulls"])),
+                &replace(expression_from(column("b"), &["Expr.drop_nulls"])),
                 None,
                 Stage::Rows,
                 reason
@@ -13756,13 +13989,16 @@ mod tests {
             "LazyFrame.with_columns",
             vec![(
                 "exprs",
-                many(vec![chain_of(
+                many(vec![expression_of(
                     column("a"),
                     vec![
                         call("Expr.drop_nulls", Vec::new()),
                         call(
                             "Expr.pow",
-                            vec![("exponent", Value::Expression(chain(column("a"), &[])))],
+                            vec![(
+                                "exponent",
+                                Value::Expression(expression_from(column("a"), &[])),
+                            )],
                         ),
                     ],
                 )]),
@@ -13786,7 +14022,10 @@ mod tests {
     fn a_refusal_about_lengths_is_not_the_drops_where_the_case_has_none() {
         let case = case_of(call(
             "LazyFrame.with_columns",
-            vec![("exprs", many(vec![chain(column("a"), &["Expr.cum_sum"])]))],
+            vec![(
+                "exprs",
+                many(vec![expression_from(column("a"), &["Expr.cum_sum"])]),
+            )],
         ));
         assert!(!refused_for_lengths(&case).contains(&Limit::ADropChangesTheLengths));
     }
@@ -13850,7 +14089,7 @@ mod tests {
     #[test]
     fn an_index_out_of_bounds_is_not_excused_where_nothing_gathers_nor_where_it_is_another_refusal()
     {
-        let no_gather = select(vec![chain(column("a"), &["Expr.cum_sum"])]);
+        let no_gather = select(vec![expression_from(column("a"), &["Expr.cum_sum"])]);
         assert_eq!(
             polars_refuses(
                 &no_gather,
@@ -13861,11 +14100,14 @@ mod tests {
             ),
             Vec::<Limit>::new()
         );
-        let gather = select(vec![chain_of(
+        let gather = select(vec![expression_of(
             column("g"),
             vec![call(
                 "Expr.gather",
-                vec![("indices", Value::Expression(chain(column("b"), &[])))],
+                vec![(
+                    "indices",
+                    Value::Expression(expression_from(column("b"), &[])),
+                )],
             )],
         )]);
         for reason in [
@@ -13879,12 +14121,15 @@ mod tests {
             );
         }
         // A gather that is already told to give a null cannot be why, and is no control.
-        let telling = select(vec![chain_of(
+        let telling = select(vec![expression_of(
             column("g"),
             vec![call(
                 "Expr.gather",
                 vec![
-                    ("indices", Value::Expression(chain(column("b"), &[]))),
+                    (
+                        "indices",
+                        Value::Expression(expression_from(column("b"), &[])),
+                    ),
                     ("null_on_oob", Value::Boolean(Some(true))),
                 ],
             )],
@@ -13904,12 +14149,15 @@ mod tests {
     #[test]
     fn a_get_told_to_give_a_null_is_no_cause_of_an_index_out_of_bounds() {
         for entry in ["Expr.list.get", "Expr.arr.get"] {
-            let telling = select(vec![chain_of(
+            let telling = select(vec![expression_of(
                 column("g"),
                 vec![call(
                     entry,
                     vec![
-                        ("index", Value::Expression(chain(column("b"), &[]))),
+                        (
+                            "index",
+                            Value::Expression(expression_from(column("b"), &[])),
+                        ),
                         ("null_on_oob", Value::Boolean(Some(true))),
                     ],
                 )],
@@ -13955,7 +14203,7 @@ mod tests {
 
     #[test]
     fn a_width_is_no_cause_where_no_to_array_has_it() {
-        let no_array = select(vec![chain(column("a"), &["Expr.cum_sum"])]);
+        let no_array = select(vec![expression_from(column("a"), &["Expr.cum_sum"])]);
         assert_eq!(
             polars_refuses(
                 &no_array,
@@ -13995,12 +14243,15 @@ mod tests {
 
     /// `select(a.sample(<arguments>))`.
     fn sampled(entry: &str, arguments: Vec<(&str, Value)>) -> Case {
-        select(vec![chain_of(column("a"), vec![call(entry, arguments)])])
+        select(vec![expression_of(
+            column("a"),
+            vec![call(entry, arguments)],
+        )])
     }
 
     /// An integer literal as an expression.
     fn a_count(number: i64) -> Value {
-        Value::Expression(chain_of(
+        Value::Expression(expression_of(
             call("polars.lit", vec![("value", Value::Integer(number))]),
             Vec::new(),
         ))
@@ -14032,7 +14283,7 @@ mod tests {
             "Expr.list.sample",
             vec![(
                 "fraction",
-                Value::Expression(chain_of(
+                Value::Expression(expression_of(
                     call("polars.lit", vec![("value", Value::Float(1.5))]),
                     Vec::new(),
                 )),
@@ -14071,7 +14322,7 @@ mod tests {
             ),
             Vec::<Limit>::new()
         );
-        let none = select(vec![chain(column("a"), &["Expr.cum_sum"])]);
+        let none = select(vec![expression_from(column("a"), &["Expr.cum_sum"])]);
         assert_eq!(
             polars_refuses(&none, None, Stage::Rows, A_SAMPLE_BEYOND_SAID, Vec::new()),
             Vec::<Limit>::new()
@@ -14151,7 +14402,7 @@ mod tests {
         // The words are of the schema, which is where Polars works the cast out.
         assert_eq!(said(Stage::Rows, A_DYN_FLOAT_SAID), Vec::<Limit>::new());
         // No `index_of` is given the number, so nothing is why.
-        let none = select(vec![chain(column("a"), &["Expr.cum_sum"])]);
+        let none = select(vec![expression_from(column("a"), &["Expr.cum_sum"])]);
         assert_eq!(
             polars_refuses(&none, None, Stage::Schema, A_DYN_FLOAT_SAID, Vec::new()),
             Vec::<Limit>::new()
@@ -14168,10 +14419,10 @@ mod tests {
         ]);
         let reason = "it cannot end here: An expression whose length the data or the arguments decide, neither 1 nor the height of the table, cannot end in `filter`: lengths don't match: zip node received non-equal length inputs";
         // The values of a test of a struct are never null, so their count is one on any rows.
-        let constant = filtered(chain(
+        let constant = filtered(expression_from(
             call(
                 "polars.struct",
-                vec![("exprs", many(vec![chain(column("g"), &[])]))],
+                vec![("exprs", many(vec![expression_from(column("g"), &[])]))],
             ),
             &["Expr.is_null", "Expr.value_counts", "Expr.is_null"],
         ));
@@ -14181,7 +14432,7 @@ mod tests {
         );
         // The values that differ of a column that holds some are two on rows with a null in them,
         // which is a count that the rows decide, by design and no limit.
-        let decided = filtered(chain(
+        let decided = filtered(expression_from(
             column("g"),
             &["Expr.is_not_null", "Expr.value_counts", "Expr.is_not_null"],
         ));
@@ -14198,10 +14449,10 @@ mod tests {
             Segment::Item(0),
         ]);
         let reason = "it cannot end here: An expression whose length the data or the arguments decide, neither 1 nor the height of the table, cannot end in `filter`: lengths don't match: zip node received non-equal length inputs";
-        let two = filtered(chain(
+        let two = filtered(expression_from(
             call(
                 "polars.struct",
-                vec![("exprs", many(vec![chain(column("g"), &[])]))],
+                vec![("exprs", many(vec![expression_from(column("g"), &[])]))],
             ),
             &[
                 "Expr.is_null",
@@ -14251,7 +14502,7 @@ mod tests {
     #[test]
     fn a_number_written_as_json_is_the_cause_of_a_refusal_to_parse_a_string_as_one_in_a_pivot() {
         let reason = "conversion from `str` to `f64` failed in column 'a' for 2 out of 3 values: [\"1d\", \"2d\"]";
-        let json = chain(
+        let json = expression_from(
             call("polars.element", Vec::new()),
             &["Expr.count", "Expr.struct.json_encode", "Expr.kurtosis"],
         );
@@ -14270,7 +14521,7 @@ mod tests {
         );
         // Where the string is no cause of the refusal, as the length of it asks none, the JSON is
         // not why Polars allows: a string of one value given in its place is allowed as well.
-        let length = chain(
+        let length = expression_from(
             call("polars.element", Vec::new()),
             &[
                 "Expr.count",
@@ -14291,7 +14542,7 @@ mod tests {
             vec![]
         );
         // Without the call, or in a select, the string is not the JSON of a number.
-        let without = chain(
+        let without = expression_from(
             call("polars.element", Vec::new()),
             &["Expr.count", "Expr.kurtosis"],
         );

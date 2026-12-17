@@ -85,7 +85,7 @@ pub fn read(text: &str, policy: TimeZonePolicy) -> Result<Document, ReadError> {
                 }
             }
         }
-        let step = Step::chain(placeholder, call, linked).map_err(|refusal| {
+        let step = Step::with_methods(placeholder, call, linked).map_err(|refusal| {
             let span = match refusal.location().path().first() {
                 Some(Segment::Link(link)) => groups
                     .get(first + 1 + link)
@@ -110,7 +110,7 @@ pub fn read(text: &str, policy: TimeZonePolicy) -> Result<Document, ReadError> {
     for ((step, _, _), name) in made.iter().zip(chosen) {
         let id = StepId::new(name)
             .map_err(|_| ReadError::new(Span::default(), Problem::EmptyStepName))?;
-        let step = Step::chain(id, step.call().clone(), step.links().to_vec())
+        let step = Step::with_methods(id, step.call().clone(), step.links().to_vec())
             .map_err(|refusal| refused(Span::default(), refusal))?;
         steps.push(step);
     }
@@ -823,7 +823,7 @@ fn read_expression(
         ExprKind::Ellipsis => word(Expression::hole()),
         ExprKind::Name(name) => word(Expression::input(free(name, written.span)?)),
         ExprKind::List(_) | ExprKind::Dict(_) => Err(form(Kind::Expression(&[]), written)),
-        ExprKind::Chain(chain) => chain_expression(chain, policy),
+        ExprKind::Chain(chain) => primary_expression(chain, policy),
     }
 }
 
@@ -852,12 +852,12 @@ fn literal_expression(
     ))
 }
 
-fn chain_expression(
-    chain: &Chain,
+fn primary_expression(
+    expression: &Chain,
     policy: TimeZonePolicy,
 ) -> Result<(Expression, ExpressionSpans), ReadError> {
-    let groups = groups(&chain.links)?;
-    let head = &chain.head;
+    let groups = groups(&expression.links)?;
+    let head = &expression.head;
     let (start, start_spans, rest, mut class) = match &head.kind {
         ExprKind::Name(name) if name == POLARS || name == DAGEIST => {
             let first = groups

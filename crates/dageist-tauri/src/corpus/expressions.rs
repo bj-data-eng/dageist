@@ -49,7 +49,7 @@ impl<'a> Planner<'a> {
     }
 
     /// The document that holds the expression of `plan` in `context`, and its location.
-    pub(super) fn chain(&self, context: Context, plan: &Plan) -> (Document, Location) {
+    pub(super) fn expression_from(&self, context: Context, plan: &Plan) -> (Document, Location) {
         let hosted = host_in(context, plan.root);
         let start = source_of(context.outer(), plan.root);
         let mut document = with_start(&hosted.document, &hosted.at, &start);
@@ -168,7 +168,7 @@ fn shape_of(after: After) -> Option<Shape> {
 /// The expression that holds the method `target` after a value of `class` and `shape` in the
 /// `context`th context, and as many methods after it as the engine allows and no expression has
 /// held yet, up to [`MOST_LINKS`].
-fn long_chain(
+fn long_expression(
     planner: &mut Planner<'_>,
     covered: &Covered,
     target: usize,
@@ -241,7 +241,7 @@ fn long_chain(
 /// The document of `made`.
 fn made_document(planner: &Planner<'_>, made: &Made) -> (Document, Location) {
     let context = planner.grid.contexts[made.context];
-    planner.chain(
+    planner.expression_from(
         context,
         &Plan {
             root: made.root,
@@ -278,8 +278,14 @@ pub(super) fn entry_cases(
                     for (context, class) in
                         planner.insertion_points(number, shape, INSERTION_POINTS_TRIED)
                     {
-                        let made =
-                            long_chain(planner, &coverage.methods, number, context, class, shape);
+                        let made = long_expression(
+                            planner,
+                            &coverage.methods,
+                            number,
+                            context,
+                            class,
+                            shape,
+                        );
                         let (document, at) = made_document(planner, &made);
                         let document = filled(&document);
                         let held = walked_calls(&document, &made);
@@ -764,7 +770,7 @@ pub(super) fn parameter_cases(planner: &mut Planner<'_>, coverage: &mut Coverage
                 }) else {
                     continue;
                 };
-                let made = long_chain(
+                let made = long_expression(
                     planner,
                     &Coverage::default().methods,
                     number,

@@ -14,7 +14,9 @@ use dageist_catalog::allowed::Context;
 use dageist_catalog::allowed::Representative;
 use dageist_fuzz::grid::{Choices, Judged, Known, Pattern};
 use dageist_polars_fuzz::contexts::contexts;
-use dageist_polars_fuzz::doc::{call, chain, column, column_then, float_literal, integer_literal};
+use dageist_polars_fuzz::doc::{
+    call, column, column_then, expression_from, float_literal, integer_literal,
+};
 use dageist_polars_fuzz::literals;
 use dageist_polars_fuzz::world::World;
 use polars::prelude::{DataType, Expr, NULL, NamedFrom, Series, col, lit};
@@ -145,17 +147,17 @@ fn width_json(width: Width, source: Source) -> Value {
         (Source::Typed, Width::Integer(width)) => integer_literal(width),
         (Source::Typed, Width::Float(width)) => float_literal(width),
         (Source::Typed, Width::Null) => null(),
-        (Source::Sum, Width::Integer(width)) => chain(
+        (Source::Sum, Width::Integer(width)) => expression_from(
             call("polars.lit", json!({ "value": { "integer": width - 1 } })),
             vec![call("Expr.add", json!({ "other": integer_literal(1) }))],
         ),
-        (Source::Sum, Width::Float(width)) => chain(
+        (Source::Sum, Width::Float(width)) => expression_from(
             call("polars.lit", json!({ "value": { "float": width - 1.0 } })),
             vec![call("Expr.add", json!({ "other": integer_literal(1) }))],
         ),
         (Source::Sum, Width::Null) => {
             let first = null();
-            chain(
+            expression_from(
                 first["expression"]["start"].clone(),
                 vec![call("Expr.add", json!({ "other": integer_literal(1) }))],
             )

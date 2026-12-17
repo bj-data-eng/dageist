@@ -18,11 +18,11 @@ import {
   grid,
 } from '../../test-support/grid-gaps';
 import type { Start } from '../../test-support/grid-gaps';
-import { HOLE_START, chain } from '../../test-support/expressions';
+import { HOLE_START, expressionFrom } from '../../test-support/expressions';
 import { isDrawn } from '../../test-support/insertionPoints';
 import { sorted } from '../../test-support/sorted';
 import { stepOptionParameters } from './catalogue';
-import { chainBodyOf, listsOf, startWordOf } from './words';
+import { expressionBodyOf, listsOf, startWordOf } from './words';
 import type { Catalogue } from './catalogue';
 import { settingOf } from './controls';
 import type { Gap } from './limits';
@@ -171,7 +171,7 @@ describe('the literals an expression begins with', () => {
     const typed = STARTS.filter((start) => start.kind.startsWith('typed'));
     expect(typed).toHaveLength(5);
     for (const start of typed) {
-      const body = chainBodyOf(start.expression);
+      const body = expressionBodyOf(start.expression);
       expect(body.body, start.kind).toBe('typed');
       expect(listsOf(startWordOf(body)), start.kind).toContain('values');
     }
@@ -248,7 +248,7 @@ describe('a gap that is found and not declared, or declared and not found', () =
     const unpicked: Start = {
       kind: 'connectedValue',
       name: 'nothing',
-      expression: chain(HOLE_START),
+      expression: expressionFrom(HOLE_START),
       leads: (after) => after.kind === 'value' && after.shape === 'one',
     };
     const run = findGaps(grid, catalogue, [...STARTS, unpicked], grid.contexts);

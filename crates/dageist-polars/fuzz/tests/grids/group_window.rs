@@ -26,7 +26,8 @@ use dageist_editor::document::Document;
 use dageist_fuzz::grid::{Choices, Judged, Known, Pattern, Scale};
 use dageist_polars_fuzz::axes::{self, Does};
 use dageist_polars_fuzz::doc::{
-    call, chain, column, column_then, document, grouping, integer_literal, many, named, then,
+    call, column, column_then, document, expression_from, grouping, integer_literal, many, named,
+    then,
 };
 use dageist_polars_fuzz::literals;
 use dageist_polars_fuzz::parity;
@@ -61,7 +62,7 @@ pub(super) struct Keys {
 }
 
 fn range(end: i64) -> Value {
-    chain(
+    expression_from(
         call(
             "polars.int_range",
             json!({ "start": integer_literal(0), "end": integer_literal(end) }),

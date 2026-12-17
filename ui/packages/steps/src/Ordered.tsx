@@ -23,7 +23,7 @@ import {
 import type { EntryWrapProps, RowWrapProps } from '@dageist/design';
 import { Dragged, GRIP } from '@dageist/design';
 
-import { DragSettingsContext, pointerOnly } from './Chain';
+import { DragSettingsContext, pointerOnly } from './Expression';
 import type { StepEdits } from './editor';
 import type { Reordering } from './model/ordering';
 

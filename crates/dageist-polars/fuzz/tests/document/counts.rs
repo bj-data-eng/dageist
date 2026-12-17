@@ -5,8 +5,8 @@
 //! they are held.
 
 use crate::support::{
-    RequestContext, call, chain, document, engine_context, field, field_then, fixture_engine,
-    integer_literal, many, named, native_rows, step, working_rows,
+    RequestContext, call, document, engine_context, expression_from, field, field_then,
+    fixture_engine, integer_literal, many, named, native_rows, step, working_rows,
 };
 use dageist_editor::document::{Document, Outcome, Report};
 use dageist_engine_contract::{Change, ColumnChange, Counted, StepRows, TimeZonePolicy};
@@ -118,9 +118,9 @@ fn a_step_is_given_the_rows_the_step_before_kept() {
         step(
             "late",
             "LazyFrame.filter",
-            json!({ "predicates": many(vec![chain(
+            json!({ "predicates": many(vec![expression_from(
                 call("polars.col", json!({ "name": { "columns": ["document_id"] } })),
-                vec![call("Expr.eq", json!({ "other": chain(
+                vec![call("Expr.eq", json!({ "other": expression_from(
                     call("polars.lit", json!({ "value": { "string": "A-1001" } })),
                     vec![],
                 ) }))],
@@ -501,7 +501,7 @@ fn several_columns_chosen_by_name_are_passed_on_by_neither() {
     let report = run_on(&document(vec![step(
         "pick",
         "LazyFrame.with_columns",
-        json!({ "exprs": many(vec![chain(
+        json!({ "exprs": many(vec![expression_from(
             call("polars.col", json!({ "name": { "columns": ["owner", "document_id"] } })),
             vec![],
         )]) }),

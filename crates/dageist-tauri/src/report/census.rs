@@ -328,7 +328,7 @@ fn origins() -> Vec<OriginView> {
 }
 
 /// An expression begins with a function that makes an expression or with a condition.
-const fn starts_a_chain(kind: EntryKind) -> bool {
+const fn is_root_kind(kind: EntryKind) -> bool {
     match kind {
         EntryKind::Function | EntryKind::Condition => true,
         EntryKind::Expression
@@ -807,7 +807,7 @@ fn problems() -> Vec<ProblemView> {
         OutOfRange => [ProblemView::OutOfRange { index: 0, len: 0 }],
         UnknownEntry => [ProblemView::UnknownEntry { entry: String::new() }],
         NoStart => [ProblemView::NoStart { entry: "" }],
-        TakesNoChain => [ProblemView::TakesNoChain { entry: "" }],
+        TakesNoExpression => [ProblemView::TakesNoExpression { entry: "" }],
         NotAGroup => [ProblemView::NotAGroup { entry: None }],
         NotACondition => [ProblemView::NotACondition { entry: None }],
         CannotAdd => [ProblemView::CannotAdd { reason: String::new() }],
@@ -880,7 +880,7 @@ fn starts(typed_values: &[Value]) -> Vec<Value> {
                 dageist_catalog::entries()
                     .iter()
                     .filter(|entry| {
-                        starts_a_chain(entry.kind())
+                        is_root_kind(entry.kind())
                             && !["polars.col", "polars.lit"].contains(&entry.id().as_str())
                     })
                     .map(|entry| json!({ "kind": "function", "entry": entry.id().as_str() })),

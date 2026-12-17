@@ -6,7 +6,9 @@ use dageist_engine_contract::{
 };
 use serde_json::{Value, json};
 
-use crate::support::{RequestContext, call, chain, document, engine_context, field, schema, step};
+use crate::support::{
+    RequestContext, call, document, engine_context, expression_from, field, schema, step,
+};
 
 fn columns(names: &[&str]) -> Value {
     json!({ "columns": names })
@@ -85,7 +87,7 @@ fn the_walk_refuses_a_column_drop_nans_looks_at_where_a_test_for_a_nan_is_refuse
 }
 
 fn share(literal: Value) -> Value {
-    chain(call("polars.lit", json!({ "value": literal })), vec![])
+    expression_from(call("polars.lit", json!({ "value": literal })), vec![])
 }
 
 fn quantile(share: Value) -> String {
@@ -166,7 +168,7 @@ fn literal(value: Value, word: Option<&str>) -> Value {
     if let Some(word) = word {
         arguments["dtype"] = json!({ "dtype": word });
     }
-    chain(call("polars.lit", arguments), vec![])
+    expression_from(call("polars.lit", arguments), vec![])
 }
 
 /// Whether the walk of `LazyFrame.fill_null` of `value`, with `matches_supertype` as given, asks the
@@ -308,7 +310,7 @@ fn a_fill_null_is_given_a_value_or_a_strategy_and_a_limit_only_beside_a_directio
     let selected = |method: Value| {
         rule_of(&walked(&one(
             "LazyFrame.select",
-            json!({ "exprs": { "many": [chain(call("polars.col", json!({ "name": columns(&["a"]) })), vec![method])] } }),
+            json!({ "exprs": { "many": [expression_from(call("polars.col", json!({ "name": columns(&["a"]) })), vec![method])] } }),
         )))
         .map(|found| found.0)
     };
@@ -1274,7 +1276,7 @@ fn a_gather_is_refused_indices_that_are_no_integer() {
     // A float literal is a float, which Polars takes no more than a column
     // of one.
     assert_eq!(
-        gather(chain(
+        gather(expression_from(
             call("polars.lit", json!({ "value": { "float": 1.5 } })),
             Vec::new()
         ))

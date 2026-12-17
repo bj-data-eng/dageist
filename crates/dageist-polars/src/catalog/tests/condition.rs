@@ -83,7 +83,7 @@ fn documented_otherwise() -> Expr {
 }
 
 /// `when(foo > 2).then(1).when(bar > 2).then(4)`: an expression with no `otherwise`.
-fn documented_chain() -> Conditional {
+fn documented_chained_then() -> Conditional {
     let when = start(conditions(vec![col("foo").gt(lit(2))])).unwrap();
     let then = link("When.then", when, statement(lit(1))).unwrap();
     let chained = then_when(then, vec![col("bar").gt(lit(2))]);
@@ -144,7 +144,7 @@ fn an_expression_ends_in_otherwise_with_the_documented_values() {
     // `when(foo > 2).then(1).when(bar > 2).then(4).otherwise(-1)`: [4, 1, 1].
     let expr = finish(
         "ChainedThen.otherwise",
-        documented_chain(),
+        documented_chained_then(),
         statement(lit(-1)),
     )
     .unwrap();

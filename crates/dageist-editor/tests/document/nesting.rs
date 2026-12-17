@@ -262,7 +262,7 @@ fn grouped(levels: &[Level]) -> Result<Document, dageist_editor::document::Docum
         )],
     );
     Document::new(vec![
-        Step::chain(StepId::new("a").expect("an id"), group_by, vec![agg]).expect("a step"),
+        Step::with_methods(StepId::new("a").expect("an id"), group_by, vec![agg]).expect("a step"),
     ])
 }
 

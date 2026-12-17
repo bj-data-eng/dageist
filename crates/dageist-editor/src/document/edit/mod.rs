@@ -2,9 +2,9 @@
 //! each edit is and how a `Location` names where it is made.
 
 mod arguments;
-mod chains;
 mod conditions;
 mod error;
+mod expressions;
 mod groups;
 mod path;
 mod starting;
@@ -76,12 +76,12 @@ impl Document {
                 if let Some(slot) = links.get_mut(*at) {
                     *slot = link;
                 }
-                Step::chain(step.id().clone(), step.call().clone(), links)
+                Step::with_methods(step.id().clone(), step.call().clone(), links)
             }
             _ => {
                 let call =
                     rebuild_call(step.call(), way, 0, leaf).map_err(|fault| fault.at(location))?;
-                Step::chain(step.id().clone(), call, step.links().to_vec())
+                Step::with_methods(step.id().clone(), call, step.links().to_vec())
             }
         }
         .map_err(|refusal| {

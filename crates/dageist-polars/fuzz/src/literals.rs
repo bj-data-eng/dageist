@@ -73,7 +73,7 @@ impl Written {
     /// The expression argument that is the literal.
     #[must_use]
     pub fn expression(&self, word: Option<&str>) -> Value {
-        doc::chain(self.call(word), Vec::new())
+        doc::expression_from(self.call(word), Vec::new())
     }
 
     /// The label of the literal of the value given the dtype `word`.

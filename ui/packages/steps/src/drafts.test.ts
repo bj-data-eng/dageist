@@ -18,13 +18,13 @@ describe('a draft that is half done', () => {
   it('is wanted while the step and the call that would hold its parameter are there', () => {
     expect(stillWanted(document, item('sort', [parameterSegment('by')]))).toBe(true);
     // The parameter of a method deep in an expression: the call is the method.
-    const inChain = [
+    const inExpression = [
       parameterSegment('named_exprs'),
       valueSegment(0),
       linkSegment(1),
       parameterSegment('partition_by'),
     ];
-    expect(stillWanted(document, item('step_index', inChain))).toBe(true);
+    expect(stillWanted(document, item('step_index', inExpression))).toBe(true);
   });
 
   it('is not wanted once its step is gone, or the call that would hold it is', () => {

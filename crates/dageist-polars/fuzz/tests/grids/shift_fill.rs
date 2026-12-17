@@ -12,7 +12,7 @@
 use dageist_catalog::allowed::Representative;
 use dageist_fuzz::grid::{Choices, Grid, Known, Pattern};
 use dageist_polars_fuzz::doc::{
-    call, chain, column, column_call, float_literal, integer_literal, named, then,
+    call, column, column_call, expression_from, float_literal, integer_literal, named, then,
 };
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Question};
 use dageist_polars_fuzz::literals;
@@ -148,7 +148,7 @@ fn case(point: &Point) -> Result<Case, String> {
     if let Some(count) = point.count.ok_or("no count")? {
         arguments["n"] = integer_literal(count);
     }
-    let shifted = chain(column_call(&held.name), vec![call("Expr.shift", arguments)]);
+    let shifted = expression_from(column_call(&held.name), vec![call("Expr.shift", arguments)]);
     let working = World::get().of(&[&held.label]);
     match context {
         Context::Select => Case::of_step(

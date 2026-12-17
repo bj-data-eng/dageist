@@ -9,7 +9,7 @@ use dageist_engine_contract::{Dtype, Inputs, RefusalSource, TimeUnit, TimeZonePo
 use serde_json::{Value, json};
 
 use crate::support::{
-    FixtureEngine, RequestContext, call, chain, document, field, field_then, schema, step,
+    FixtureEngine, RequestContext, call, document, expression_from, field, field_then, schema, step,
 };
 
 const RULE: &str = "holidays-are-a-list-of-dates";
@@ -61,7 +61,7 @@ fn lit(value: Value, dtype: Option<&str>) -> Value {
     if let Some(dtype) = dtype {
         arguments["dtype"] = json!({ "dtype": dtype });
     }
-    chain(call("polars.lit", arguments), vec![])
+    expression_from(call("polars.lit", arguments), vec![])
 }
 
 /// `d.dt.is_business_day(holidays=holidays)`.
@@ -88,7 +88,7 @@ fn add_business_days(holidays: Value) -> Walk {
 
 /// `business_day_count(d, d, holidays=holidays)`.
 fn business_day_count(holidays: Value) -> Walk {
-    walked(chain(
+    walked(expression_from(
         call(
             "polars.business_day_count",
             json!({ "start": field("d"), "end": field("d"), "holidays": holidays }),
@@ -99,7 +99,7 @@ fn business_day_count(holidays: Value) -> Walk {
 
 /// The walk of a numeric literal without an explicit dtype, as the receiver of `is_business_day`.
 fn is_business_day_of_a_number(holidays: Value) -> Walk {
-    walked(chain(
+    walked(expression_from(
         call("polars.lit", json!({ "value": { "integer": 1 } })),
         vec![call(
             "Expr.dt.is_business_day",
@@ -197,7 +197,7 @@ fn holidays_that_are_a_list_of_dates_are_taken() {
 fn holidays_the_walk_does_not_know_the_dtype_of_are_not_refused() {
     // The first row of a column of lists of lists is a list of lists, which the walk gives no class
     // and does not tell: the rule reads what it knows.
-    let holidays = chain(
+    let holidays = expression_from(
         call("polars.col", json!({ "name": { "columns": ["ll"] } })),
         vec![call("Expr.first", json!({}))],
     );

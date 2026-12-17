@@ -4,8 +4,8 @@
 //! gives; the engine-fuzz grid `named_and_indexed` holds the same functions to Polars cell by cell.
 
 use crate::support::{
-    FixtureEngine, RequestContext, call, chain, document, field, integer_literal, many, schema,
-    step,
+    FixtureEngine, RequestContext, call, document, expression_from, field, integer_literal, many,
+    schema, step,
 };
 use dageist_catalog::allowed::{Count, Representative, Shape};
 use dageist_editor::allowed::{After, Ending};
@@ -68,11 +68,11 @@ fn select_of(items: Vec<Value>, source: &Schema) -> Walk {
 }
 
 fn selecting(start: Value) -> Walk {
-    select_of(vec![chain(start, vec![])], &source())
+    select_of(vec![expression_from(start, vec![])], &source())
 }
 
 fn selecting_then(start: Value, links: Vec<Value>) -> Walk {
-    select_of(vec![chain(start, links)], &source())
+    select_of(vec![expression_from(start, links)], &source())
 }
 
 fn item(walk: &Walk, at: usize) -> &WalkedExpression {
@@ -237,7 +237,7 @@ fn an_index_a_column_of_ones_and_one_of_zeros_are_no_key_of_a_join() {
                 "LazyFrame.join",
                 json!({
                     "other": { "table": "other" },
-                    "left_on": many(vec![chain(start.clone(), vec![])]),
+                    "left_on": many(vec![expression_from(start.clone(), vec![])]),
                     "right_on": many(vec![field("rk")]),
                 }),
             )]),
@@ -425,14 +425,17 @@ fn an_index_the_table_lacks_is_refused_where_strict_and_a_table_of_no_column_has
     }
     let empty = Schema::default();
     for entry in ["polars.first", "polars.last"] {
-        let walk = select_of(vec![chain(of_names(entry, &[]), vec![])], &empty);
+        let walk = select_of(vec![expression_from(of_names(entry, &[]), vec![])], &empty);
         assert_eq!(
             rule_of(&walk),
             Some("column-place-is-in-the-table"),
             "{entry}"
         );
     }
-    let walk = select_of(vec![chain(nth(&[0], Some(false)), vec![])], &empty);
+    let walk = select_of(
+        vec![expression_from(nth(&[0], Some(false)), vec![])],
+        &empty,
+    );
     assert_eq!(rule_of(&walk), None);
     assert_eq!(
         Rule::ColumnPlaceIsInTheTable.name(),
@@ -489,8 +492,8 @@ fn a_call_given_what_gives_no_expression_gives_none_unless_it_joins_or_flattens_
                     .is_some_and(|names| !names.is_empty())
         })
     };
-    let nothing = || chain(nth(&[], None), vec![]);
-    let nothing_left = || chain(nth(&[9], Some(false)), vec![]);
+    let nothing = || expression_from(nth(&[], None), vec![]);
+    let nothing_left = || expression_from(nth(&[9], Some(false)), vec![]);
     let boolean = || field("b");
     let constraint = || json!({ "pairs": [[{ "columns": ["a"] }, integer_literal(1)]] });
     let condition = |predicates: Vec<Value>, constraints: Option<Value>| {
@@ -498,7 +501,7 @@ fn a_call_given_what_gives_no_expression_gives_none_unless_it_joins_or_flattens_
         if let Some(constraints) = constraints {
             given["constraints"] = constraints;
         }
-        chain(
+        expression_from(
             call("polars.when", given),
             vec![
                 call("When.then", json!({ "statement": field("a") })),
@@ -507,7 +510,7 @@ fn a_call_given_what_gives_no_expression_gives_none_unless_it_joins_or_flattens_
         )
     };
     let then_when = |predicates: Vec<Value>| {
-        chain(
+        expression_from(
             call(
                 "polars.when",
                 json!({ "predicates": many(vec![boolean()]) }),
@@ -524,7 +527,7 @@ fn a_call_given_what_gives_no_expression_gives_none_unless_it_joins_or_flattens_
         )
     };
     let filter = |predicates: Vec<Value>| {
-        chain(
+        expression_from(
             call("polars.col", json!({ "name": { "columns": ["a"] } })),
             vec![call(
                 "Expr.filter",
@@ -533,7 +536,7 @@ fn a_call_given_what_gives_no_expression_gives_none_unless_it_joins_or_flattens_
         )
     };
     let as_an_operand = |held: Value| {
-        chain(
+        expression_from(
             call("polars.col", json!({ "name": { "columns": ["a"] } })),
             vec![call("Expr.add", json!({ "other": held }))],
         )
@@ -603,7 +606,7 @@ fn numbers() -> Schema {
 }
 
 fn number(name: &str) -> Value {
-    chain(
+    expression_from(
         call("polars.col", json!({ "name": { "columns": [name] } })),
         vec![],
     )
@@ -615,9 +618,9 @@ fn what_flattens_its_inputs_is_named_by_the_first_input_that_gives_an_expression
     // gives an expression, which is `m` in all but `coalesce(nth(), n)` and
     // `concat_str(nth(), n, m)`, where it is `n`, whether the input left out is a function of no
     // column or a call given one, nested or not.
-    let nothing = || chain(nth(&[], None), vec![]);
+    let nothing = || expression_from(nth(&[], None), vec![]);
     let given_none = |link: Value| {
-        chain(
+        expression_from(
             call("polars.col", json!({ "name": { "columns": ["n"] } })),
             vec![link],
         )
@@ -637,7 +640,7 @@ fn what_flattens_its_inputs_is_named_by_the_first_input_that_gives_an_expression
             all.extend(rest);
             json!({ "exprs": many(all) })
         };
-        chain(call(entry, arguments), vec![])
+        expression_from(call(entry, arguments), vec![])
     };
     for (label, expression, expected) in [
         (
@@ -661,7 +664,7 @@ fn what_flattens_its_inputs_is_named_by_the_first_input_that_gives_an_expression
             inputs(
                 "polars.sum_horizontal",
                 vec![
-                    chain(
+                    expression_from(
                         call("polars.col", json!({ "name": { "columns": ["n"] } })),
                         vec![
                             call("Expr.alias", json!({ "name": { "string": "z" } })),
@@ -726,7 +729,7 @@ fn a_struct_pairs_what_it_is_given_with_its_inputs_where_one_is_left_out() {
     // `{'b': Struct({'b': Int64})}`; `struct(nth(), a=n, n=m)` is taken. The tables hold no line
     // for a struct given a named input (#211), so the walk refuses each by its structure; what it
     // says of the names and of the fields is what these hold.
-    let nothing = || chain(nth(&[], None), vec![]);
+    let nothing = || expression_from(nth(&[], None), vec![]);
     let named_inputs = |pairs: Vec<(&str, Value)>| {
         let pairs: Vec<Value> = pairs
             .into_iter()
@@ -739,7 +742,7 @@ fn a_struct_pairs_what_it_is_given_with_its_inputs_where_one_is_left_out() {
         if !listed.is_empty() {
             arguments["exprs"] = many(listed);
         }
-        chain(call("polars.struct", arguments), after)
+        expression_from(call("polars.struct", arguments), after)
     };
     let read = |name: &str| call("Expr.struct.field", json!({ "name": { "field": name } }));
     for (label, expression, expected) in [
@@ -800,9 +803,9 @@ fn a_constraint_beside_a_predicate_that_is_left_out_is_read_as_a_constraint() {
     // with no explicit dtype, and refuses one with a dtype by the structure of the tables (#179),
     // where a constraint read as the predicate it stands beside would be refused by the rule that a
     // predicate gives a Boolean.
-    let nothing = || chain(nth(&[], None), vec![]);
+    let nothing = || expression_from(nth(&[], None), vec![]);
     let filtered = |value: Value| {
-        chain(
+        expression_from(
             call("polars.col", json!({ "name": { "columns": ["n"] } })),
             vec![call(
                 "Expr.filter",
@@ -813,7 +816,7 @@ fn a_constraint_beside_a_predicate_that_is_left_out_is_read_as_a_constraint() {
             )],
         )
     };
-    let typed = chain(
+    let typed = expression_from(
         call(
             "polars.lit",
             json!({ "value": { "integer": 1 }, "dtype": { "dtype": "Int64" } }),
@@ -841,15 +844,15 @@ fn a_condition_is_named_for_its_first_value_as_that_value_is_walked_whatever_fol
         ("m", Dtype::Int64),
         ("f", Dtype::Boolean),
     ]);
-    let nothing = || chain(nth(&[], None), vec![]);
+    let nothing = || expression_from(nth(&[], None), vec![]);
     let given_none = |column: &str| {
-        chain(
+        expression_from(
             call("polars.col", json!({ "name": { "columns": [column] } })),
             vec![call("Expr.fill_null", json!({ "value": nothing() }))],
         )
     };
     let plus_none = || {
-        chain(
+        expression_from(
             call("polars.col", json!({ "name": { "columns": ["n"] } })),
             vec![call("Expr.add", json!({ "other": nothing() }))],
         )
@@ -860,10 +863,10 @@ fn a_condition_is_named_for_its_first_value_as_that_value_is_walked_whatever_fol
         } else {
             json!({ "exprs": many(vec![first, second]) })
         };
-        chain(call(entry, arguments), after)
+        expression_from(call(entry, arguments), after)
     };
     let when = |first: Value| {
-        chain(
+        expression_from(
             call(
                 "polars.when",
                 json!({ "predicates": many(vec![number("f")]) }),
@@ -940,7 +943,7 @@ fn a_condition_is_named_for_its_first_value_as_that_value_is_walked_whatever_fol
         ),
         (
             "a condition with no `otherwise` that is the first value of a condition, the first value of which is a flattening call",
-            chain(
+            expression_from(
                 call(
                     "polars.when",
                     json!({ "predicates": many(vec![number("f")]) }),
@@ -948,7 +951,7 @@ fn a_condition_is_named_for_its_first_value_as_that_value_is_walked_whatever_fol
                 vec![
                     call(
                         "When.then",
-                        json!({ "statement": chain(
+                        json!({ "statement": expression_from(
                             call("polars.when", json!({ "predicates": many(vec![number("f")]) })),
                             vec![call("When.then", json!({ "statement": flattened(
                                 "polars.coalesce",
@@ -989,7 +992,7 @@ fn a_struct_made_of_a_condition_with_no_otherwise_has_the_name_of_the_condition_
         ("f", Dtype::Boolean),
     ]);
     let unfinished = || {
-        chain(
+        expression_from(
             call(
                 "polars.when",
                 json!({ "predicates": many(vec![number("f")]) }),
@@ -998,7 +1001,7 @@ fn a_struct_made_of_a_condition_with_no_otherwise_has_the_name_of_the_condition_
         )
     };
     let made = |second: &str| {
-        chain(
+        expression_from(
             call(
                 "polars.struct",
                 json!({ "exprs": many(vec![unfinished(), number(second)]) }),

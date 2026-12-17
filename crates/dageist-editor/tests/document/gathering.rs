@@ -5,8 +5,8 @@
 //! engine-fuzz grids hold the same calls to Polars cell by cell.
 
 use crate::support::{
-    RequestContext, call, chain, document, engine_context, field, field_then, integer_literal,
-    many, schema, step,
+    RequestContext, call, document, engine_context, expression_from, field, field_then,
+    integer_literal, many, schema, step,
 };
 use dageist_catalog::allowed::{Count, Representative, Shape};
 use dageist_editor::allowed::{After, Ending};
@@ -88,7 +88,7 @@ fn select_of(items: Vec<Value>) -> Walk {
 
 /// The walk of a select of the one function `function` given `arguments`.
 fn selecting(function: &str, arguments: Value) -> Walk {
-    select_of(vec![chain(call(function, arguments), vec![])])
+    select_of(vec![expression_from(call(function, arguments), vec![])])
 }
 
 /// The arguments of a function that takes a first expression and more.
@@ -298,8 +298,9 @@ fn a_list_gathered_has_the_supertype_of_its_expressions_as_its_inner_dtype() {
 #[test]
 fn a_list_gathered_of_list_literals_holds_what_they_hold() {
     // Python Polars 2.2.0: `pl.concat_list(pl.lit([1, 2]), pl.lit([3]))` is `List(Int64)`.
-    let typed =
-        |values: Vec<Value>| chain(call("polars.lit", json!({ "value": many(values) })), vec![]);
+    let typed = |values: Vec<Value>| {
+        expression_from(call("polars.lit", json!({ "value": many(values) })), vec![])
+    };
     let walk = selecting(
         "polars.concat_list",
         first_and_more(vec![
@@ -439,7 +440,7 @@ fn field_of(name: &str, then: Vec<Value>) -> Value {
         json!({ "name": { "field": name } }),
     )];
     links.extend(then);
-    chain(
+    expression_from(
         call("polars.col", json!({ "name": { "columns": ["s"] } })),
         links,
     )
@@ -452,7 +453,7 @@ fn the_functions_name_their_column_as_python_does() {
     // gathering of expressions and the order of the rows for the first of them. A select that
     // writes one name twice is refused where a field read writes it, which is where the walk asks.
     let format_of = |template: &str, columns: &[&str]| {
-        chain(
+        expression_from(
             call(
                 "polars.format",
                 json!({
@@ -463,7 +464,8 @@ fn the_functions_name_their_column_as_python_does() {
             vec![],
         )
     };
-    let start = |function: &str, arguments: Value| chain(call(function, arguments), vec![]);
+    let start =
+        |function: &str, arguments: Value| expression_from(call(function, arguments), vec![]);
     // The indices of a condition are a count, which stands beside one value and not beside the
     // rows.
     let sum = || vec![call("Expr.sum", json!({}))];
@@ -544,7 +546,7 @@ fn a_window_refuses_the_ranking_of_its_rows_by_one_value_a_method_took_of_one_va
         }
         let mut links = then;
         links.push(call("Expr.over", over));
-        select_of(vec![chain(
+        select_of(vec![expression_from(
             call("polars.arg_sort_by", first_and_more(vec![key])),
             links,
         )])

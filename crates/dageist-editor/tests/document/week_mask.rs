@@ -9,7 +9,7 @@ use dageist_engine_contract::{Dtype, Inputs, RefusalSource, TimeZonePolicy};
 use serde_json::{Value, json};
 
 use crate::support::{
-    FixtureEngine, RequestContext, call, chain, document, field, field_then, schema, step,
+    FixtureEngine, RequestContext, call, document, expression_from, field, field_then, schema, step,
 };
 
 fn walked_document(written: &str) -> Walk {
@@ -57,7 +57,7 @@ fn counted_between(mask: &[Option<bool>]) -> Walk {
     walked_document(&document(vec![step(
         "s",
         "LazyFrame.select",
-        json!({ "exprs": { "many": [chain(
+        json!({ "exprs": { "many": [expression_from(
             call("polars.business_day_count", json!({
                 "start": field("d"),
                 "end": field("d"),

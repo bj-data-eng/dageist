@@ -1,7 +1,7 @@
 //! Making groups of a condition's tests, taking them apart and changing what a group is, and
 //! adding the further cases of a `when` and taking them away.
 
-use crate::support::{call, chain, col_call, field_then, integer_literal, many, step};
+use crate::support::{call, col_call, expression_from, field_then, integer_literal, many, step};
 use dageist_editor::document::EditProblem;
 use dageist_engine_contract::Segment;
 use serde_json::{Value as Json, json};
@@ -37,7 +37,7 @@ fn conditions_at(at: usize) -> dageist_engine_contract::Location {
 
 /// A test of the field `name` that compares it with `number`.
 fn greater(name: &str, number: i64) -> Json {
-    chain(
+    expression_from(
         col_call(name),
         vec![call("Expr.gt", json!({ "other": integer_literal(number) }))],
     )
@@ -45,7 +45,7 @@ fn greater(name: &str, number: i64) -> Json {
 
 /// A test with no part picked, as a new one is added.
 fn started() -> Json {
-    chain(
+    expression_from(
         json!({ "hole": null }),
         vec![call("Expr.eq", json!({ "other": hole() }))],
     )
@@ -53,7 +53,7 @@ fn started() -> Json {
 
 /// A group of `function` that holds `tests`, and no method after it.
 fn group(function: &str, tests: Vec<Json>) -> Json {
-    chain(call(function, json!({ "exprs": many(tests) })), vec![])
+    expression_from(call(function, json!({ "exprs": many(tests) })), vec![])
 }
 
 #[test]
@@ -112,7 +112,7 @@ fn a_group_is_put_into_a_group_to_make_a_nested_one_and_a_test_into_the_nested_g
 
 #[test]
 fn a_group_is_put_into_the_tests_of_a_when() {
-    let when = chain(
+    let when = expression_from(
         call(
             "polars.when",
             json!({ "predicates": many(vec![greater("a", 1)]) }),
@@ -141,7 +141,7 @@ fn a_group_is_put_into_the_tests_of_a_when() {
         ],
     );
     let edited = document.group_items(&list, ANY).expect("grouped");
-    let expected = chain(
+    let expected = expression_from(
         call(
             "polars.when",
             json!({ "predicates": many(vec![group(ANY, vec![greater("a", 1)])]) }),
@@ -223,8 +223,8 @@ fn a_function_that_makes_no_group_is_refused_for_every_edit_that_makes_one() {
 fn what_is_no_group_cannot_be_taken_apart_or_made_another_group() {
     let document = read(vec![filter(vec![
         greater("a", 1),
-        chain(json!({ "hole": null }), vec![]),
-        chain(
+        expression_from(json!({ "hole": null }), vec![]),
+        expression_from(
             call(ANY, json!({ "exprs": many(vec![greater("b", 2)]) })),
             vec![call("Expr.not_", json!({}))],
         ),
@@ -266,7 +266,7 @@ fn only_a_list_with_a_test_is_grouped_and_only_an_item_is_taken_apart() {
 /// A condition of the tests `tests`: its first case and the method of each further one, then the
 /// `otherwise`, and a method after it.
 fn condition(links: Vec<Json>) -> Json {
-    chain(
+    expression_from(
         call(
             "polars.when",
             json!({ "predicates": many(vec![greater("a", 1)]) }),

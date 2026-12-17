@@ -13,8 +13,8 @@ use dageist_engine_contract::{
 use serde_json::{Value, json};
 
 use crate::support::{
-    FixtureEngine, RequestContext, call, chain, document, field, field_then, fixture_engine,
-    integer_literal, many, schema, step, string_literal,
+    FixtureEngine, RequestContext, call, document, expression_from, field, field_then,
+    fixture_engine, integer_literal, many, schema, step, string_literal,
 };
 
 fn unclassified(name: &str) -> Dtype {
@@ -199,7 +199,7 @@ fn a_clause_names_the_class_alone_where_the_dtype_given_is_not_known() {
         method(
             "bin",
             "Expr.shift",
-            json!({ "fill_value": chain(
+            json!({ "fill_value": expression_from(
                 call("polars.col", json!({ "name": { "columns": ["m_wide"] } })),
                 vec![call("Expr.round", json!({ "decimals": { "integer": 1 } }))],
             ) }),
@@ -220,7 +220,7 @@ fn the_clause_of_an_index_given_a_struct_names_the_parameter_and_the_class() {
 #[test]
 fn the_clause_of_an_angle_given_a_struct_names_the_parameter_and_the_class() {
     let item = |y: &str, x: &str| {
-        chain(
+        expression_from(
             call("polars.arctan2", json!({ "y": field(y), "x": field(x) })),
             vec![],
         )
@@ -284,7 +284,7 @@ fn the_clause_of_an_argument_the_tables_do_not_judge_names_the_parameter_and_the
 fn the_clause_of_two_expressions_the_tables_do_not_judge_names_the_class_that_is_not() {
     let clause = clause_of(
         Rule::ElementDtypeIsMeasured,
-        chain(
+        expression_from(
             call(
                 "polars.coalesce",
                 json!({ "exprs": field("l_dur"), "more_exprs": many(vec![field("l_dur")]) }),
@@ -405,7 +405,7 @@ fn arrays_of_other_widths_give_the_width_of_the_operand_that_differs() {
 #[test]
 fn the_values_of_a_condition_that_are_arrays_of_other_widths_name_the_widths() {
     let condition = |then: &str, otherwise: &str| {
-        chain(
+        expression_from(
             call(
                 "polars.when",
                 json!({ "predicates": many(vec![field("f")]) }),
@@ -424,7 +424,7 @@ fn the_values_of_a_condition_that_are_arrays_of_other_widths_name_the_widths() {
 
 #[test]
 fn a_window_given_another_mapping_strategy_names_it() {
-    let item = chain(
+    let item = expression_from(
         call("polars.col", json!({ "name": { "columns": ["a"] } })),
         vec![
             call("Expr.head", json!({ "n": integer_literal(2) })),
@@ -457,7 +457,7 @@ fn a_date_shifted_with_a_literal_names_the_literal_given() {
     assert_eq!(
         clause_of(
             Rule::MomentIsNotShiftedInAnOpenNumber,
-            item(chain(
+            item(expression_from(
                 call("polars.lit", json!({ "value": { "float": 2.5 } })),
                 vec![]
             ))
@@ -470,7 +470,7 @@ fn a_date_shifted_with_a_literal_names_the_literal_given() {
 #[test]
 fn a_literal_clipped_by_a_struct_names_the_bound() {
     let item = |bound: &str| {
-        chain(
+        expression_from(
             call("polars.lit", json!({ "value": { "integer": 5 } })),
             vec![call("Expr.clip", json!({ bound: field("st") }))],
         )
@@ -512,7 +512,7 @@ fn holidays_that_are_not_a_list_of_dates_name_the_dtype_given() {
 #[test]
 fn holidays_of_a_class_the_walk_follows_no_further_name_the_class() {
     // The precision and the scale of a decimal are not followed through `round`.
-    let holidays = chain(
+    let holidays = expression_from(
         call("polars.col", json!({ "name": { "columns": ["m_wide"] } })),
         vec![call("Expr.round", json!({ "decimals": { "integer": 1 } }))],
     );
@@ -534,7 +534,7 @@ fn holidays_of_a_class_the_walk_follows_no_further_name_the_class() {
 fn a_statement_and_its_clause_read_as_one_reason_with_no_punctuation_doubled() {
     let refusal = refused_by(
         Rule::StructIsNoBoundOfALiteral,
-        chain(
+        expression_from(
             call("polars.lit", json!({ "value": { "integer": 5 } })),
             vec![call("Expr.clip", json!({ "lower_bound": field("st") }))],
         ),
@@ -684,7 +684,7 @@ fn a_field_that_the_struct_lacks_is_named_and_the_fields_it_has_are_not_listed()
 #[test]
 fn a_shift_fill_of_a_struct_that_the_walk_knows_no_field_of_names_the_class_alone() {
     // `to_struct` with no names gives a struct whose fields Polars reads from the rows.
-    let fill = chain(
+    let fill = expression_from(
         call("polars.col", json!({ "name": { "columns": ["l_int"] } })),
         vec![call("Expr.list.to_struct", json!({}))],
     );
@@ -704,7 +704,7 @@ fn the_bounds_of_a_linear_space_of_no_dtype_in_common_name_the_dtypes_given() {
         let engine = FixtureEngine::with_range(|_| Ok(RangeCount::Exact(3)));
         let walk = selecting_by(
             &engine,
-            chain(
+            expression_from(
                 call(
                     "polars.linear_space",
                     json!({ "start": start, "end": end, "num_samples": integer_literal(5) }),
@@ -762,7 +762,7 @@ fn an_append_of_arrays_of_two_widths_is_refused_by_the_rule_of_widths_and_names_
 
 #[test]
 fn the_values_of_a_condition_with_two_branches_that_are_arrays_of_two_widths_name_the_widths() {
-    let condition = chain(
+    let condition = expression_from(
         call(
             "polars.when",
             json!({ "predicates": many(vec![field("f")]) }),
@@ -784,7 +784,7 @@ fn the_values_of_a_condition_with_two_branches_that_are_arrays_of_two_widths_nam
 fn a_power_of_a_struct_of_no_known_field_names_the_class_alone() {
     // `to_struct` with no names gives a struct whose fields Polars reads from the rows: it is no
     // struct of no field, and `Struct()` was never given.
-    let exponent = chain(
+    let exponent = expression_from(
         call("polars.col", json!({ "name": { "columns": ["l_int"] } })),
         vec![call("Expr.list.to_struct", json!({}))],
     );
@@ -824,7 +824,7 @@ fn an_array_of_a_connected_list_has_no_known_width_and_the_refusal_says_so() {
         method(
             "r2",
             "Expr.arr.dot",
-            json!({ "other": chain(json!({ "input": "arrs" }), vec![]) }),
+            json!({ "other": expression_from(json!({ "input": "arrs" }), vec![]) }),
         ),
     );
     assert_eq!(
@@ -836,7 +836,7 @@ fn an_array_of_a_connected_list_has_no_known_width_and_the_refusal_says_so() {
 #[test]
 fn the_values_of_a_condition_where_a_width_is_not_known_say_which() {
     let inputs = inputs_of_arrays();
-    let input = |name: &str| chain(json!({ "input": name }), vec![]);
+    let input = |name: &str| expression_from(json!({ "input": name }), vec![]);
     let head = |column: &str| {
         field_then(
             column,
@@ -844,7 +844,7 @@ fn the_values_of_a_condition_where_a_width_is_not_known_say_which() {
         )
     };
     let condition = |then: Value, otherwise: Value| {
-        chain(
+        expression_from(
             call(
                 "polars.when",
                 json!({ "predicates": many(vec![input("flags")]) }),
@@ -877,7 +877,7 @@ fn the_values_of_a_condition_where_a_width_is_not_known_say_which() {
 fn a_power_of_a_struct_whose_fields_the_walk_does_not_carry_names_the_class_alone() {
     // A `splitn` into more fields than a struct the walk carries gives a struct of fields that are
     // not known at all.
-    let exponent = chain(
+    let exponent = expression_from(
         call("polars.col", json!({ "name": { "columns": ["s"] } })),
         vec![call(
             "Expr.str.splitn",

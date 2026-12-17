@@ -11,8 +11,8 @@ use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern};
 use dageist_polars::polars_types::from_polars_schema;
 use dageist_polars_fuzz::ask::{self, Connected};
 use dageist_polars_fuzz::doc::{
-    call, chain, choice, column, column_then, document, dtype, float_literal, integer_literal,
-    many, step, then,
+    call, choice, column, column_then, document, dtype, expression_from, float_literal,
+    integer_literal, many, step, then,
 };
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome};
 use dageist_polars_fuzz::parity;
@@ -247,7 +247,7 @@ fn bare_call(entry: &str) -> Value {
 }
 
 fn null_literal() -> Value {
-    chain(
+    expression_from(
         call("polars.lit", json!({ "value": { "boolean": null } })),
         Vec::new(),
     )
@@ -277,7 +277,7 @@ fn order_axis() -> Choices<bool> {
 
 fn compared(column_name: &str, method: &str, literal: &Value, reversed: bool) -> Value {
     if reversed {
-        chain(
+        expression_from(
             literal.clone(),
             vec![compare(method, column(column_name)), cast("Int64")],
         )
@@ -285,7 +285,7 @@ fn compared(column_name: &str, method: &str, literal: &Value, reversed: bool) ->
         column_then(
             column_name,
             vec![
-                compare(method, chain(literal.clone(), Vec::new())),
+                compare(method, expression_from(literal.clone(), Vec::new())),
                 cast("Int64"),
             ],
         )
@@ -304,7 +304,7 @@ fn strict(old: Value, new: Value, default: Value) -> Value {
 }
 
 fn condition(predicate: Value, when_true: Value, otherwise: Value) -> Value {
-    chain(
+    expression_from(
         call(
             "polars.when",
             json!({ "predicates": many(vec![predicate]) }),
@@ -318,7 +318,7 @@ fn condition(predicate: Value, when_true: Value, otherwise: Value) -> Value {
 
 fn replacement_cases() -> Vec<Trial> {
     let same_ones = || {
-        let one = chain(
+        let one = expression_from(
             literal_of(json!({ "integer": 1 }), Some("Int32")),
             Vec::new(),
         );
@@ -530,7 +530,7 @@ fn replacement_cases() -> Vec<Trial> {
         }
         cases.push(select(
             format!("{method} broadcasts a text literal beside a column"),
-            chain(
+            expression_from(
                 call("polars.lit", json!({ "value": { "string": "abc" } })),
                 links,
             ),
@@ -570,14 +570,14 @@ fn interval(lower: Value, upper: Value) -> Value {
 }
 
 fn typed_null(word: &str) -> Value {
-    chain(
+    expression_from(
         literal_of(json!({ "boolean": null }), Some(word)),
         Vec::new(),
     )
 }
 
 fn when_then(predicate: Value, statement: Value) -> Value {
-    chain(
+    expression_from(
         call(
             "polars.when",
             json!({ "predicates": many(vec![predicate]) }),
@@ -770,7 +770,7 @@ fn null_join_cases() -> Vec<Trial> {
                     cast("Duration(time_unit='us')"),
                     interval(
                         column("a"),
-                        chain(
+                        expression_from(
                             literal_of(json!({ "integer": 1 }), Some("Date")),
                             Vec::new(),
                         ),
@@ -912,7 +912,7 @@ fn float_cases() -> Vec<Trial> {
             ),
             join(
                 format!("{method} with a fraction first, then summed"),
-                chain(
+                expression_from(
                     half.clone(),
                     vec![compare(method, column("k")), bare_call("Expr.sum")],
                 ),
@@ -935,7 +935,7 @@ fn float_cases() -> Vec<Trial> {
         ),
         join(
             "a fraction compared with the count of k",
-            chain(
+            expression_from(
                 half.clone(),
                 vec![
                     compare(
@@ -1300,7 +1300,7 @@ fn cast_controls() -> Vec<Trial> {
 
 fn struct_controls() -> Vec<Trial> {
     let in_struct = |number| {
-        chain(
+        expression_from(
             call(
                 "polars.struct",
                 json!({ "exprs": many(vec![column_then("x", vec![cast("Int8")])]) }),

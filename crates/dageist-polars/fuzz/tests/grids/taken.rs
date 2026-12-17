@@ -88,15 +88,15 @@ fn number(value: i64) -> Call {
     call("polars.lit", vec![("value", Value::Integer(value))])
 }
 
-fn chain(start: Call, links: Vec<Call>) -> Expression {
-    checked_expression(Start::Call(start), links).expect("a chain")
+fn expression_from(start: Call, links: Vec<Call>) -> Expression {
+    checked_expression(Start::Call(start), links).expect("an expression")
 }
 
 /// One value that stands for a value of a dtype: the first value of a column, or a number.
 fn one_value(column_name: Option<&str>) -> Expression {
     match column_name {
-        Some(name) => chain(column(name), vec![call("Expr.first", Vec::new())]),
-        None => chain(number(1), Vec::new()),
+        Some(name) => expression_from(column(name), vec![call("Expr.first", Vec::new())]),
+        None => expression_from(number(1), Vec::new()),
     }
 }
 
@@ -108,9 +108,12 @@ fn taken(expression: &Expression) -> Expression {
     let mut links = expression.links().to_vec();
     links.push(call(
         "Expr.head",
-        vec![("n", Value::Expression(chain(number(1), Vec::new())))],
+        vec![(
+            "n",
+            Value::Expression(expression_from(number(1), Vec::new())),
+        )],
     ));
-    checked_expression(Start::Call(start.clone()), links).expect("a chain")
+    checked_expression(Start::Call(start.clone()), links).expect("an expression")
 }
 
 /// The window over `k` that ends the expression, whose values are a value for each row of a group
@@ -118,7 +121,10 @@ fn taken(expression: &Expression) -> Expression {
 fn over(strategy: Option<&str>) -> Call {
     let mut arguments = vec![(
         "partition_by",
-        Value::Many(vec![Value::Expression(chain(column("k"), Vec::new()))]),
+        Value::Many(vec![Value::Expression(expression_from(
+            column("k"),
+            Vec::new(),
+        ))]),
     )];
     if let Some(word) = strategy {
         arguments.push(("mapping_strategy", Value::Choice(word.to_owned())));
@@ -388,7 +394,10 @@ fn check(
                     checked_call(
                         function("Expr.shift"),
                         vec![
-                            ("n", Value::Expression(chain(number(1), Vec::new()))),
+                            (
+                                "n",
+                                Value::Expression(expression_from(number(1), Vec::new())),
+                            ),
                             ("fill_value", Value::Expression(make(given, false)?)),
                         ],
                     )
@@ -1064,14 +1073,17 @@ impl ArgumentForm {
         match self {
             Self::One => one_value(Some(name)),
             Self::Taken => taken(&one_value(Some(name))),
-            Self::Count => chain(
+            Self::Count => expression_from(
                 column(name),
                 vec![call(
                     "Expr.head",
-                    vec![("n", Value::Expression(chain(number(2), Vec::new())))],
+                    vec![(
+                        "n",
+                        Value::Expression(expression_from(number(2), Vec::new())),
+                    )],
                 )],
             ),
-            Self::Rows => chain(column(name), Vec::new()),
+            Self::Rows => expression_from(column(name), Vec::new()),
         }
     }
 }
@@ -1091,25 +1103,34 @@ fn scalar_verdict(point: &ScalarPoint, frame: &DataFrame) -> Verdict {
     let mut links = vec![call("Expr.first", Vec::new())];
     let mut arguments = vec![(param.name(), Value::Expression(given))];
     if param.method() == "Expr.slice" && param.name() == "length" {
-        arguments.push(("offset", Value::Expression(chain(number(0), Vec::new()))));
+        arguments.push((
+            "offset",
+            Value::Expression(expression_from(number(0), Vec::new())),
+        ));
     }
     // The key that ranks the values of `top_k_by` and `bottom_k_by`, whose count is tested.
     if matches!(param.method(), "Expr.top_k_by" | "Expr.bottom_k_by") && param.name() == "k" {
         arguments.push((
             "by",
-            Value::Many(vec![Value::Expression(chain(column("a"), Vec::new()))]),
+            Value::Many(vec![Value::Expression(expression_from(
+                column("a"),
+                Vec::new(),
+            ))]),
         ));
     }
     // The other of the two parameters `extend_constant` needs: the value, or how many times.
     if param.method() == "Expr.extend_constant" {
         let other = if param.name() == "n" { "value" } else { "n" };
-        arguments.push((other, Value::Expression(chain(number(1), Vec::new()))));
+        arguments.push((
+            other,
+            Value::Expression(expression_from(number(1), Vec::new())),
+        ));
     }
     links.push(checked_call(param.entry, arguments).expect("the call"));
     if point.windowed {
         links.push(over(None));
     }
-    let document = document_of(chain(column("a"), links));
+    let document = document_of(expression_from(column("a"), links));
     let (polars, walk) = (polars_says(&document, frame), walk_says(&document, frame));
     // These calls themselves take a count. A window refuses them even given a scalar.
     let takes_a_count = matches!(

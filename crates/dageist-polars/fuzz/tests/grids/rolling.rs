@@ -54,7 +54,7 @@ use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Scale, Verdicts}
 use dageist_polars::polars_types::from_polars_dtype;
 use dageist_polars_fuzz::axes;
 use dageist_polars_fuzz::contexts;
-use dageist_polars_fuzz::doc::{call, chain, column, column_call, many, then};
+use dageist_polars_fuzz::doc::{call, column, column_call, expression_from, many, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals;
 use dageist_polars_fuzz::world::{Column, KIND_OF_COLUMN, World};
@@ -495,12 +495,12 @@ fn expression(spec: &Spec) -> Result<Value, String> {
                 json!({ "dtype": dageist_polars_fuzz::doc::dtype(&word.to_string()) }),
             ));
         }
-        arguments.insert("by".to_owned(), chain(key_start, key_links));
+        arguments.insert("by".to_owned(), expression_from(key_start, key_links));
         let text = spec.window.clone().unwrap_or_else(|| window_of(key));
         arguments.insert("window_size".to_owned(), json!({ "duration": text }));
     }
     links.push(call(spec.call.method.id(), Value::Object(arguments)));
-    Ok(chain(start, links))
+    Ok(expression_from(start, links))
 }
 
 /// The case of the cell: the expression in its context, on a table of the columns the cell holds.

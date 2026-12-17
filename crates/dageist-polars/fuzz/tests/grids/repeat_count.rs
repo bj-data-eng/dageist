@@ -17,7 +17,7 @@ use dageist_catalog::allowed::Context;
 use dageist_catalog::{Applies, Counting};
 use dageist_fuzz::grid::{Choices, Judged, Known, Pattern};
 use dageist_polars_fuzz::contexts::contexts;
-use dageist_polars_fuzz::doc::{call, chain, column_then, integer_literal};
+use dageist_polars_fuzz::doc::{call, column_then, expression_from, integer_literal};
 use polars::prelude::{DataType, NamedFrom, Series, col, lit, repeat};
 use serde_json::json;
 
@@ -117,7 +117,7 @@ fn counts_held() -> Vec<Series> {
 fn made(entry: &'static str, count: Count) -> Made {
     let n = match count {
         Count::Typed(number) => integer_literal(number),
-        Count::Sum(number) => chain(
+        Count::Sum(number) => expression_from(
             call("polars.lit", json!({ "value": { "integer": number - 1 } })),
             vec![call("Expr.add", json!({ "other": integer_literal(1) }))],
         ),
@@ -129,7 +129,7 @@ fn made(entry: &'static str, count: Count) -> Made {
         json!({ "n": n })
     };
     Made {
-        json: chain(call(entry, arguments), vec![]),
+        json: expression_from(call(entry, arguments), vec![]),
         native: Box::new(move |prefix| {
             let n = match count {
                 Count::Typed(number) => lit(number),

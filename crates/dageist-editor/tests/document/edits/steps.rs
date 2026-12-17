@@ -1,6 +1,6 @@
 //! Adding, swapping, removing and moving steps.
 
-use crate::support::{call, chain, field, many, named, step};
+use crate::support::{call, expression_from, field, many, named, step};
 use dageist_editor::catalog::StepFrame;
 use dageist_editor::document::{Document, EditProblem};
 use serde_json::{Value, json};
@@ -42,7 +42,7 @@ fn a_sort_is_added_with_one_key_still_to_be_picked() {
 
 #[test]
 fn a_filter_is_added_with_an_equality_of_a_column_and_a_value_still_to_be_picked() {
-    let equality = chain(
+    let equality = expression_from(
         json!({ "hole": null }),
         vec![call("Expr.eq", json!({ "other": hole() }))],
     );

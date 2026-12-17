@@ -17,7 +17,7 @@ import { fieldNameOf, isElement, shapeOf, startCall, testOf, typedOf, whenOf } f
 /** A group of offers, as a list holds it. */
 export type Group =
   /** The row that begins an expression of its own where a value is picked. */
-  | 'chain'
+  | 'expression'
   /** A numeric or string literal, as the engine parses it. */
   | 'values'
   /** The connected values and lists. */
@@ -78,7 +78,7 @@ export const GROUPS_OF_WORD = {
   typedStart: ['values', 'functions', 'inputs', 'fields'],
   method: ['options', 'methods'],
   insertion: ['methods', 'wraps'],
-  value: ['chain', 'values', 'inputs', 'fields', 'functions'],
+  value: ['expression', 'values', 'inputs', 'fields', 'functions'],
   argument: ['values', 'inputs', 'fields'],
   step: ['options', 'steps'],
   newStep: ['steps'],
@@ -117,12 +117,12 @@ export function listsOf(word: ListedWord): readonly Group[] {
  * Whether the row that begins an expression of its own is shown, which it is while nothing is
  * typed.
  */
-export function listsChainRow(typed: string): boolean {
+export function listsExpressionRow(typed: string): boolean {
   return typed === '';
 }
 
 /** What a value slot draws when it holds one word and not an expression. */
-export type WordShape = Exclude<Shape, { readonly kind: 'chain' }>;
+export type WordShape = Exclude<Shape, { readonly kind: 'expression' }>;
 
 /**
  * What a value in the document is when it is a connected input or a numeric or string literal,
@@ -133,7 +133,7 @@ export type StartShape = Extract<Shape, { readonly kind: 'input' | 'literal' }>;
 /** How a slot draws the value it holds. */
 export type ValueDrawing =
   /** As the expression it is, which begins with a column or a function and has methods. */
-  | { readonly drawn: 'chain' }
+  | { readonly drawn: 'expression' }
   /**
    * As one word that a method can be added after: a connected input or a numeric or string literal,
    * in the document.
@@ -155,10 +155,10 @@ const UNSET: WordShape = { kind: 'unset' };
  */
 export function valueDrawing(expression: ExpressionView | null, inDocument: boolean): ValueDrawing {
   const shape = expression === null ? UNSET : shapeOf(expression);
-  if (shape.kind === 'chain') {
-    return inDocument ? { drawn: 'chain' } : { drawn: 'word', shape: UNSET };
+  if (shape.kind === 'expression') {
+    return inDocument ? { drawn: 'expression' } : { drawn: 'word', shape: UNSET };
   }
-  if (shape.kind === 'column' && inDocument && expression !== null) return { drawn: 'chain' };
+  if (shape.kind === 'column' && inDocument && expression !== null) return { drawn: 'expression' };
   // A method is added at a location of the document, so a value that is not in it has nothing to
   // add to.
   if ((shape.kind === 'input' || shape.kind === 'literal') && inDocument) {
@@ -168,7 +168,7 @@ export function valueDrawing(expression: ExpressionView | null, inDocument: bool
 }
 
 /** How an expression is laid out, by what it begins with. */
-export type ChainBody =
+export type ExpressionBody =
   /** A `when`, with its condition, its `then` and its `otherwise` on lines of their own. */
   | { readonly body: 'when'; readonly layout: WhenLayout }
   /** `element`, which stands for the values of one cell of a pivot. */
@@ -181,7 +181,7 @@ export type ChainBody =
   | { readonly body: 'start' };
 
 /** Returns how the expression `expression` is laid out. */
-export function chainBodyOf(expression: ExpressionView): ChainBody {
+export function expressionBodyOf(expression: ExpressionView): ExpressionBody {
   const layout = whenOf(expression);
   if (layout !== null) return { body: 'when', layout };
   const call = startCall(expression.start);
@@ -199,7 +199,7 @@ export function chainBodyOf(expression: ExpressionView): ChainBody {
  * where it has `options` to set.
  */
 export function startWordOf(
-  body: ChainBody,
+  body: ExpressionBody,
   options = false,
 ): Extract<ListedWord, { readonly word: 'chainStart' | 'typedStart' | 'functionStart' }> {
   if (body.body === 'typed') return { word: 'typedStart' };
@@ -213,7 +213,7 @@ export type LineDrawing =
   /** A group of lines of its own, any of them or all of them. */
   | { readonly drawn: 'group'; readonly group: ConditionGroup }
   /** An expression of its own, which ends in a comparison. */
-  | { readonly drawn: 'chain' };
+  | { readonly drawn: 'expression' };
 
 /** Returns how the line `expression` of a condition is drawn, given the entries that compare. */
 export function lineDrawing(
@@ -223,7 +223,7 @@ export function lineDrawing(
   const group = groupOf(expression);
   if (group !== null) return { drawn: 'group', group };
   const test = testOf(expression, comparisons);
-  return test === null ? { drawn: 'chain' } : { drawn: 'condition', test };
+  return test === null ? { drawn: 'expression' } : { drawn: 'condition', test };
 }
 
 /** Where a method is added after the column of a comparison line, and what the list says of it. */

@@ -8,8 +8,8 @@
 //! from a run.
 
 use crate::support::{
-    RequestContext, call, chain, document, engine_context, field, field_then, fixture_engine,
-    integer_literal, many, schema, step,
+    RequestContext, call, document, engine_context, expression_from, field, field_then,
+    fixture_engine, integer_literal, many, schema, step,
 };
 use dageist_catalog::allowed::{Count, Inner, Representative, Shape};
 use dageist_editor::allowed::{After, Ending};
@@ -477,14 +477,14 @@ fn what_a_method_takes_of_one_value_is_one_value_only_where_it_keeps_the_value()
         ),
         (
             "the head(0) of a literal",
-            chain(literal(), vec![head(0)]),
+            expression_from(literal(), vec![head(0)]),
             Representative::Int32,
             Shape::Counted,
             Some(Count::Exactly(0)),
         ),
         (
             "the tail(3) of a literal",
-            chain(
+            expression_from(
                 literal(),
                 vec![call("Expr.tail", json!({ "n": integer_literal(3) }))],
             ),
@@ -503,7 +503,7 @@ fn what_a_method_takes_of_one_value_is_one_value_only_where_it_keeps_the_value()
         ),
         (
             "the runs of a literal",
-            chain(literal(), vec![call("Expr.rle", json!({}))]),
+            expression_from(literal(), vec![call("Expr.rle", json!({}))]),
             Representative::Struct,
             Shape::Counted,
             Some(Count::Exactly(1)),
@@ -743,7 +743,7 @@ fn a_join_key_that_takes_some_of_the_values_is_not_elementwise() {
         refusal_source(&counted),
         RefusalSource::Polars(Stage::Schema)
     );
-    let literal = join(chain(
+    let literal = join(expression_from(
         call("polars.lit", json!({ "value": { "integer": 1 } })),
         vec![head(2), call("Expr.abs", json!({}))],
     ));
@@ -836,7 +836,7 @@ fn a_method_meets_values_as_many_as_one_another_or_one() {
 #[test]
 fn the_values_of_a_condition_are_as_many_as_one_another() {
     let condition = |predicate: Value, then: Value, otherwise: Value| {
-        chain(
+        expression_from(
             call(
                 "polars.when",
                 json!({ "predicates": many(vec![predicate]) }),
@@ -849,7 +849,7 @@ fn the_values_of_a_condition_are_as_many_as_one_another() {
     };
     let counted_predicate = on("f", vec![head(2)]);
     let boolean = |on: bool| {
-        chain(
+        expression_from(
             call("polars.lit", json!({ "value": { "boolean": on } })),
             Vec::new(),
         )
@@ -885,7 +885,7 @@ fn what_a_method_takes_of_one_value_ends_where_one_value_does() {
     for method in [call("Expr.arg_unique", json!({})), head(2)] {
         let walk = walk_of(
             "LazyFrame.sort",
-            json!({ "by": many(vec![chain(literal(), vec![method])]) }),
+            json!({ "by": many(vec![expression_from(literal(), vec![method])]) }),
         );
         assert_eq!(walk.refusal(), None);
     }
@@ -915,7 +915,7 @@ fn a_replacement_of_one_value_is_not_given_a_count_of_more_than_one_to_meet_it()
     // values of `new` and of `default`, and does not broadcast the values to the one: a count of
     // two values beside one is refused, a count of at most one is not known to be.
     let literal = |number: i64| {
-        chain(
+        expression_from(
             call("polars.lit", json!({ "value": { "integer": number } })),
             Vec::new(),
         )
@@ -965,7 +965,7 @@ fn a_replacement_of_one_value_is_not_given_a_count_of_more_than_one_to_meet_it()
 #[test]
 fn a_search_gives_an_index_for_each_value_it_looks_for() {
     // The sorted values of `a` are searched for one value, for the rows, and for a count.
-    let typed = chain(
+    let typed = expression_from(
         call(
             "polars.lit",
             json!({ "value": { "integer": 2 }, "dtype": { "dtype": "Int64" } }),
@@ -1090,7 +1090,7 @@ fn a_window_takes_no_value_that_a_method_took_of_one_value_by_whatever_it_meets_
         )])
     };
     let condition = |predicate: Value, then: Value, otherwise: Value| {
-        select_of(vec![chain(
+        select_of(vec![expression_from(
             call(
                 "polars.when",
                 json!({ "predicates": many(vec![predicate]) }),
@@ -1129,7 +1129,7 @@ fn a_window_takes_no_value_that_a_method_took_of_one_value_by_whatever_it_meets_
         ),
         (
             "a literal + take",
-            select_of(vec![chain(
+            select_of(vec![expression_from(
                 call("polars.lit", json!({ "value": { "integer": 1 } })),
                 vec![call("Expr.add", json!({ "other": taken() })), over.clone()],
             )]),
@@ -1237,12 +1237,12 @@ fn untyped(number: Value) -> Value {
 
 /// A numeric literal without an explicit dtype, as an expression that is an argument.
 fn untyped_argument(number: Value) -> Value {
-    chain(untyped(number), Vec::new())
+    expression_from(untyped(number), Vec::new())
 }
 
 /// The walk of a select of one expression, which begins with `start` and goes on with `links`.
-fn walk_of_chain(start: Value, links: Vec<Value>) -> Walk {
-    select_of(vec![chain(start, links)])
+fn walk_of_expression(start: Value, links: Vec<Value>) -> Walk {
+    select_of(vec![expression_from(start, links)])
 }
 
 /// A condition that gives `then` where `f` holds and `otherwise` where it does not.
@@ -1280,9 +1280,9 @@ fn the_bound_of_a_numeric_literal_without_an_explicit_dtype_is_refused_by_its_ow
     let numbers = [json!({ "integer": 1 }), json!({ "float": 1.5 })];
     for bound_id in ["lower_bound", "upper_bound"] {
         for number in &numbers {
-            let alone = walk_of_chain(untyped(number.clone()), vec![bound(bound_id)]);
+            let alone = walk_of_expression(untyped(number.clone()), vec![bound(bound_id)]);
             assert!(refused_by_the_bound_rule(&alone), "{bound_id} of {number}");
-            let kept_open = walk_of_chain(
+            let kept_open = walk_of_expression(
                 untyped(number.clone()),
                 vec![call("Expr.abs", json!({})), bound(bound_id)],
             );
@@ -1292,7 +1292,7 @@ fn the_bound_of_a_numeric_literal_without_an_explicit_dtype_is_refused_by_its_ow
             );
             // A sum of two such numbers is open too, which the walk does not follow: it says it cannot
             // tell the dtype before the bound, and does not offer it, where Polars refuses it.
-            let summed = walk_of_chain(
+            let summed = walk_of_expression(
                 untyped(number.clone()),
                 vec![
                     call(
@@ -1317,7 +1317,7 @@ fn the_bound_of_a_numeric_literal_without_an_explicit_dtype_is_refused_by_its_ow
                 untyped_argument(number.clone()),
             );
             links.push(bound(bound_id));
-            let of_a_condition = walk_of_chain(start, links);
+            let of_a_condition = walk_of_expression(start, links);
             assert!(
                 refused_by_the_bound_rule(&of_a_condition),
                 "{bound_id} of a condition of {number}"
@@ -1369,12 +1369,12 @@ fn the_bound_of_a_number_that_has_a_dtype_is_no_refusal_of_the_rule() {
         for (name, start, links) in &cases {
             let mut links = links.clone();
             links.push(bound(bound_id));
-            let walk = walk_of_chain(start.clone(), links);
+            let walk = walk_of_expression(start.clone(), links);
             assert!(!refused_by_the_bound_rule(&walk), "{bound_id} of {name}");
         }
         let (start, mut links) = condition(untyped_argument(json!({ "integer": 1 })), field("a"));
         links.push(bound(bound_id));
-        let walk = walk_of_chain(start, links);
+        let walk = walk_of_expression(start, links);
         assert!(
             !refused_by_the_bound_rule(&walk),
             "{bound_id} of a condition that has a column among its values"
@@ -1392,7 +1392,7 @@ fn the_bound_of_a_number_that_has_a_dtype_is_no_refusal_of_the_rule() {
 #[test]
 fn a_bound_asked_of_a_condition_that_is_not_ended_is_refused_for_its_structure() {
     for bound_id in ["lower_bound", "upper_bound"] {
-        let walk = walk_of_chain(
+        let walk = walk_of_expression(
             call(
                 "polars.when",
                 json!({ "predicates": many(vec![field("f")]) }),
@@ -1650,7 +1650,7 @@ fn list_explode_is_taken_after_what_polars_takes_it_after_and_arr_explode_after_
         (
             "a number typed in",
             Representative::Int32,
-            select_of(vec![chain(literal, vec![explode(&json!({}))])]),
+            select_of(vec![expression_from(literal, vec![explode(&json!({}))])]),
         ),
     ] {
         assert_eq!(walk.refusal(), None, "{id} of {what}");

@@ -54,7 +54,7 @@
 
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
 use dageist_polars_fuzz::contexts;
-use dageist_polars_fuzz::doc::{self, call, chain, column, many, then};
+use dageist_polars_fuzz::doc::{self, call, column, expression_from, many, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals;
 use dageist_polars_fuzz::world::{Column, World};
@@ -158,7 +158,7 @@ fn operand_expression(
     match operand {
         Operand::Column(column, form) => {
             let (start, links) = given(column, *form, expression_context, "as an expression")?;
-            Ok(chain(start, links))
+            Ok(expression_from(start, links))
         }
         Operand::Literal(written, word) => Ok(written.expression(word.as_deref())),
     }
@@ -212,7 +212,7 @@ fn expression(spec: &Spec) -> Result<Value, String> {
     if let Some(samples) = settings.min_samples {
         arguments.insert("min_samples".to_owned(), doc::integer(samples));
     }
-    Ok(chain(
+    Ok(expression_from(
         call(spec.which.id(), Value::Object(arguments)),
         Vec::new(),
     ))
@@ -845,7 +845,7 @@ impl Named {
         if which.rolls() {
             arguments.insert("window_size".to_owned(), doc::integer(WINDOW));
         }
-        let held = chain(call(which.id(), Value::Object(arguments)), Vec::new());
+        let held = expression_from(call(which.id(), Value::Object(arguments)), Vec::new());
         let mut selected = vec![held];
         if self.beside {
             selected.push(if self.renamed {

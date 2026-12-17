@@ -20,7 +20,8 @@ use dageist_catalog::{Applies, Entry};
 use dageist_fuzz::grid::{Choices, Grid, Known, Pattern};
 use dageist_polars_fuzz::axes::{self, Param};
 use dageist_polars_fuzz::doc::{
-    call, chain, column, column_then, dtype, integer_literal, many, named, string_literal, then,
+    call, column, column_then, dtype, expression_from, integer_literal, many, named,
+    string_literal, then,
 };
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Question};
 use dageist_polars_fuzz::literals::{self, Written};
@@ -226,7 +227,7 @@ fn keys_of(key: &Key) -> Result<Vec<Value>, String> {
     Ok(match key {
         Key::Columns(names) => names.iter().map(|name| column(name)).collect(),
         Key::Literal => vec![integer_literal(1)],
-        Key::Condition => vec![chain(
+        Key::Condition => vec![expression_from(
             call(
                 "polars.when",
                 json!({ "predicates": many(vec![column_then("n", vec![call("Expr.gt", json!({ "other": integer_literal(1) }))])]) }),
@@ -446,7 +447,7 @@ fn legacy_operand(family: LegacyFamily, kind: Operand, receiver: bool) -> Value 
         (LegacyFamily::String, _) => ("t", string_literal("x")),
         (LegacyFamily::Date, true) => (
             "d",
-            chain(
+            expression_from(
                 call(
                     "polars.date",
                     json!({ "year": integer_literal(2000), "month": integer_literal(1), "day": integer_literal(1) }),
@@ -1110,7 +1111,7 @@ fn a_condition_given_a_predicate_the_tables_refuse_is_what_polars_says_in_a_grou
         )
         .judge(|point| {
             let otherwise = if point.same { column("m") } else { column("n") };
-            let condition = chain(
+            let condition = expression_from(
                 call(
                     "polars.when",
                     json!({ "predicates": many(vec![point.predicate.clone().unwrap_or_default()]) }),

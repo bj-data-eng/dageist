@@ -79,7 +79,7 @@
 
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
 use dageist_polars_fuzz::contexts;
-use dageist_polars_fuzz::doc::{self, call, chain, column, many, then};
+use dageist_polars_fuzz::doc::{self, call, column, expression_from, many, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals;
 use dageist_polars_fuzz::world::{Column, World};
@@ -254,7 +254,7 @@ fn operand_expression(
     match operand {
         Operand::Column(column, form) => {
             let (start, links) = given(column, *form, expression_context, "as an expression")?;
-            Ok(chain(start, links))
+            Ok(expression_from(start, links))
         }
         Operand::Literal(written, word) => Ok(written.expression(word.as_deref())),
     }
@@ -286,7 +286,7 @@ fn part_expression(part: &Part, expression_context: ExpressionContext) -> Result
                 then(held, links.clone())
             })
         }
-        Part::Len => Ok(chain(call("polars.len", json!({})), Vec::new())),
+        Part::Len => Ok(expression_from(call("polars.len", json!({})), Vec::new())),
         Part::Nested(held, wraps) => {
             let mut held = operand_expression(
                 &Operand::Column(held.clone(), Form::Column),
@@ -294,10 +294,11 @@ fn part_expression(part: &Part, expression_context: ExpressionContext) -> Result
             )?;
             for wrap in wraps {
                 held = match wrap {
-                    Wrap::List => {
-                        chain(call("polars.concat_list", gathered(vec![held])), Vec::new())
-                    }
-                    Wrap::Array => chain(
+                    Wrap::List => expression_from(
+                        call("polars.concat_list", gathered(vec![held])),
+                        Vec::new(),
+                    ),
+                    Wrap::Array => expression_from(
                         call("polars.concat_arr", gathered(vec![held.clone(), held])),
                         Vec::new(),
                     ),
@@ -313,7 +314,7 @@ fn part_expression(part: &Part, expression_context: ExpressionContext) -> Result
                     expression_context,
                 )?);
             }
-            Ok(chain(
+            Ok(expression_from(
                 call("polars.concat_arr", gathered(items)),
                 Vec::new(),
             ))
@@ -382,7 +383,10 @@ fn expression(spec: &Spec) -> Result<Value, String> {
             }
         }
     }
-    Ok(chain(call(spec.which.id(), arguments), Vec::new()))
+    Ok(expression_from(
+        call(spec.which.id(), arguments),
+        Vec::new(),
+    ))
 }
 
 /// The context of an item of `select`.
@@ -1426,7 +1430,7 @@ impl Names {
             (Which::ArgWhere, _) => json!({ "condition": held }),
             _ => gathered(vec![held, column(&integer.name)]),
         };
-        let mut selected = vec![chain(call(which.id(), arguments), Vec::new())];
+        let mut selected = vec![expression_from(call(which.id(), arguments), Vec::new())];
         match self.beside.unwrap_or(Named::Nothing) {
             Named::Nothing => {}
             Named::TheField => selected.push(field("x")),

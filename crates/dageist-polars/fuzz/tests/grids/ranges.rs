@@ -13,7 +13,8 @@ use dageist_fuzz::grid::{
 use dageist_polars::polars_types::from_polars_scalar;
 use dageist_polars_fuzz::ask::{self, Connected};
 use dageist_polars_fuzz::doc::{
-    call, chain, column as field, column_then as field_then, document, integer_literal, many, step,
+    call, column as field, column_then as field_then, document, expression_from, integer_literal,
+    many, step,
 };
 use dageist_polars_fuzz::parity;
 use dageist_polars_fuzz::{fixture_engine, with_engine};
@@ -437,7 +438,7 @@ fn a_range_of_literal_arguments_gives_the_count_polars_gives_it() {
 }
 
 fn lit(arguments: Value) -> Value {
-    chain(call("polars.lit", arguments), vec![])
+    expression_from(call("polars.lit", arguments), vec![])
 }
 
 /// The parts of a `Date` and a `Time` that a string such as `2024-01-31 05:30:15.000250` has.
@@ -523,7 +524,7 @@ fn start_of(id: &str, arguments: Vec<(&str, Value)>) -> Value {
         .into_iter()
         .map(|(name, value)| (name.to_owned(), value))
         .collect();
-    chain(call(id, Value::Object(arguments)), vec![])
+    expression_from(call(id, Value::Object(arguments)), vec![])
 }
 
 /// One case of a range of literal arguments: the call, and the number of values Polars gives it,
@@ -1157,7 +1158,7 @@ fn counts_typed_in() -> Vec<Typed> {
             repeat(vec![
                 (
                     "value",
-                    chain(
+                    expression_from(
                         call("polars.lit", json!({ "value": { "string": "a" } })),
                         vec![],
                     ),
@@ -1170,7 +1171,7 @@ fn counts_typed_in() -> Vec<Typed> {
             repeat(vec![
                 (
                     "value",
-                    chain(
+                    expression_from(
                         call("polars.lit", json!({ "value": { "boolean": null } })),
                         vec![],
                     ),
@@ -1603,7 +1604,7 @@ fn contexts() -> Choices<RangeContext> {
             )
         }),
         ("the fill of a shift", |start| {
-            select_of(vec![chain(
+            select_of(vec![expression_from(
                 call("polars.col", json!({ "name": { "columns": ["a"] } })),
                 vec![
                     call("Expr.first", json!({})),
@@ -1634,7 +1635,7 @@ fn contexts() -> Choices<RangeContext> {
             )
         }),
         ("the key of a window", |start| {
-            select_of(vec![chain(
+            select_of(vec![expression_from(
                 call("polars.col", json!({ "name": { "columns": ["a"] } })),
                 vec![
                     call("Expr.sum", json!({})),
@@ -1646,7 +1647,7 @@ fn contexts() -> Choices<RangeContext> {
             )])
         }),
         ("a window over the values", |start| {
-            select_of(vec![chain(
+            select_of(vec![expression_from(
                 start_call(start),
                 vec![call(
                     "Expr.over",
@@ -1690,7 +1691,7 @@ fn start_call(expression: &Value) -> Value {
 }
 
 fn on_start(expression: &Value, links: Vec<Value>) -> Value {
-    chain(start_call(expression), links)
+    expression_from(start_call(expression), links)
 }
 
 fn with_form(range: &Range, parameter: &str, form: &Value) -> Value {
@@ -1881,7 +1882,7 @@ fn a_range_is_not_sliced_by_a_negative_length_as_polars_refuses_it() {
         .assert_agree(&[], 4);
 }
 
-fn chains_from_a_range() -> Vec<(&'static str, Value)> {
+fn methods_after_a_range() -> Vec<(&'static str, Value)> {
     vec![
         ("cum_sum", call("Expr.cum_sum", json!({}))),
         ("reverse", call("Expr.reverse", json!({}))),
@@ -1901,7 +1902,7 @@ fn chains_from_a_range() -> Vec<(&'static str, Value)> {
     ]
 }
 
-fn chains_a_cut_is_folded_into() -> Vec<(&'static str, Vec<Value>)> {
+fn methods_a_slice_is_folded_into() -> Vec<(&'static str, Vec<Value>)> {
     let one = |id: &str, arguments: Value| vec![call(id, arguments)];
     vec![
         ("head", one("Expr.head", json!({ "n": integer_literal(5) }))),
@@ -1986,7 +1987,7 @@ fn ranges_to_cut() -> Vec<(&'static str, Value)> {
         ),
     ]
 }
-fn chain_cuts(
+fn slice_grid(
     name: &'static str,
     firsts: impl IntoIterator<Item = (&'static str, Vec<Value>)>,
     cells: usize,
@@ -2023,10 +2024,10 @@ fn a_range_is_not_sliced_by_a_negative_length_after_any_expression_the_engine_of
             vec![call("Expr.gt", json!({ "other": integer_literal(3) }))],
         )]) }),
     );
-    let mut firsts = chains_from_a_range();
+    let mut firsts = methods_after_a_range();
     firsts.push(("filter", filter));
 
-    chain_cuts(
+    slice_grid(
         "range-ordinary-chain-cuts",
         firsts.into_iter().map(|(name, first)| (name, vec![first])),
         120,
@@ -2036,9 +2037,9 @@ fn a_range_is_not_sliced_by_a_negative_length_after_any_expression_the_engine_of
 #[test]
 fn a_range_is_not_sliced_by_a_negative_length_after_an_expression_polars_used_to_fold() {
     // Polars 2.1.0 sometimes folded a negative slice length into an earlier call and allowed it.
-    chain_cuts(
+    slice_grid(
         "range-foldable-chain-cuts",
-        chains_a_cut_is_folded_into(),
+        methods_a_slice_is_folded_into(),
         132,
     );
 }
@@ -2071,13 +2072,13 @@ fn a_slice_by_a_negative_length_is_refused_of_a_value_with_a_column_and_of_one_w
             ("end", integer_literal(4)),
         ])
     };
-    let on = |start: Value, links: Vec<Value>| chain(start, links);
+    let on = |start: Value, links: Vec<Value>| expression_from(start, links);
     let input = |name: &str| json!({ "input": name });
     let literal = |number: i64| call("polars.lit", json!({ "value": { "integer": number } }));
     let with = |id: &str, parameter: &str, other: Value| call(id, json!({ parameter: other }));
     let cum = || call("Expr.cum_sum", json!({}));
     let when = |predicate: Value, value: Value, otherwise: Value| {
-        chain(
+        expression_from(
             call(
                 "polars.when",
                 json!({ "predicates": many(vec![predicate]) }),
@@ -2089,7 +2090,7 @@ fn a_slice_by_a_negative_length_is_refused_of_a_value_with_a_column_and_of_one_w
         )
     };
     let boolean = |on: bool| {
-        chain(
+        expression_from(
             call("polars.lit", json!({ "value": { "boolean": on } })),
             vec![],
         )

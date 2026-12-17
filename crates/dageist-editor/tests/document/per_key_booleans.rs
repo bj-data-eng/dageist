@@ -10,8 +10,8 @@ use dageist_engine_contract::{Dtype, RefusalSource, Schema, TimeUnit, TimeZonePo
 use serde_json::{Value, json};
 
 use crate::support::{
-    RequestContext, call, chain, document, engine_context, field, field_then, integer_literal,
-    many, schema, step,
+    RequestContext, call, document, engine_context, expression_from, field, field_then,
+    integer_literal, many, schema, step,
 };
 
 fn walked(written: &str) -> Walk {
@@ -65,7 +65,7 @@ fn walk_of(id: &str, parameter: &str, given: Value) -> Walk {
             id,
             json!({ "k": { "integer": 2 }, "by": keys, parameter: given }),
         )])),
-        "polars.arg_sort_by" => selected(chain(
+        "polars.arg_sort_by" => selected(expression_from(
             call(
                 id,
                 json!({ "exprs": field("a"), "more_exprs": many(vec![field("b")]), parameter: given }),

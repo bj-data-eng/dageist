@@ -809,14 +809,14 @@ fn source_word(source: RefusalSource) -> String {
 fn what_the_walk_allows_where_the_corpus_puts_a_call_is_what_the_tables_allow_there() {
     let grid = grid();
     let mut disagree = Vec::new();
-    let in_the_chains: HashSet<&str> = parts()
+    let in_the_expressions: HashSet<&str> = parts()
         .iter()
         .filter(|part| part.file == "corpus-methods.json" || part.file == "corpus-starts.json")
         .flat_map(|part| &part.documents)
         .map(|held| held.name.as_str())
         .collect();
     for fact in held() {
-        if !in_the_chains.contains(fact.document.as_str()) {
+        if !in_the_expressions.contains(fact.document.as_str()) {
             continue;
         }
         let (Follows::Value { dtype, shape }, Some(context)) = (&fact.follows, &fact.context)

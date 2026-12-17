@@ -6,7 +6,7 @@ use dageist_editor::document::Document;
 use dageist_engine_contract::TimeZonePolicy;
 use dageist_polars_fuzz::ask::{self, Connected};
 use dageist_polars_fuzz::doc::{
-    self, call, chain, column_call, document, float_literal, integer_literal, many, step,
+    self, call, column_call, document, expression_from, float_literal, integer_literal, many, step,
 };
 use polars::prelude::{DataFrame, Engine, IntoSeries, ListChunked, NamedFrom, Series};
 use serde_json::{Value, json};
@@ -35,7 +35,7 @@ fn replacing_step(entry: &str, parameter: &str, size: Value) -> dageist_editor::
     let text = document(vec![step(
         "s",
         "LazyFrame.select",
-        json!({ "exprs": many(vec![chain(column_call("a"), vec![call(entry, arguments)])]) }),
+        json!({ "exprs": many(vec![expression_from(column_call("a"), vec![call(entry, arguments)])]) }),
     )]);
     Document::read(&text, TimeZonePolicy::Validate)
         .expect("a document")

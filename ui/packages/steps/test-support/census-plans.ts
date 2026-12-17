@@ -769,7 +769,7 @@ function problemOf(kind: string, found: unknown, needs: string): unknown {
       return { kind, index: 3, len: 2 };
     case 'unknownEntry':
     case 'noStart':
-    case 'takesNoChain':
+    case 'takesNoExpression':
       return { kind, entry: 'Expr.a' };
     case 'notAGroup':
     case 'notACondition':
@@ -797,7 +797,7 @@ export type DtypeShown = (run: RunView, key: string) => string | null;
 
 /** What the editor shows, as the model prepares the run. */
 const PREPARED_DTYPE: DtypeShown = (run, key) =>
-  prepareRun([], run).steps[0]?.chains.get(key)?.source ?? null;
+  prepareRun([], run).steps[0]?.expressionDtypes.get(key)?.source ?? null;
 
 /** Holds how a column changed, how an expression resolved, what a parameter holds by default and how an edit came out against the model's functions. */
 function planFamilies(census: Census, found: Findings, dtypeShown: DtypeShown): void {

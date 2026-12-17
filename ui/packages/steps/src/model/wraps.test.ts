@@ -22,16 +22,16 @@ const IN_CONDITION: InsertionPointView = {
 };
 
 describe('where an expression is wrapped', () => {
-  const chain = [parameterSegment('exprs'), { kind: 'item', index: 0 } as const];
+  const expression = [parameterSegment('exprs'), { kind: 'item', index: 0 } as const];
 
   it('is what the expression begins with where the list of methods was opened before the first method', () => {
-    expect(wrapPathOf(chain, 0)).toEqual([...chain, START_SEGMENT]);
+    expect(wrapPathOf(expression, 0)).toEqual([...expression, START_SEGMENT]);
   });
 
   it('is the method before the index the list of methods was opened at', () => {
     // `quantity › mul unit_price`, with the list opened after `mul`, which is the first method.
-    expect(wrapPathOf(chain, 1)).toEqual([...chain, linkSegment(0)]);
-    expect(wrapPathOf(chain, 3)).toEqual([...chain, linkSegment(2)]);
+    expect(wrapPathOf(expression, 1)).toEqual([...expression, linkSegment(0)]);
+    expect(wrapPathOf(expression, 3)).toEqual([...expression, linkSegment(2)]);
   });
 });
 

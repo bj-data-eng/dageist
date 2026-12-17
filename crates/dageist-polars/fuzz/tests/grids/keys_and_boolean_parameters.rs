@@ -72,7 +72,7 @@
 
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Scale, Verdicts};
 use dageist_polars_fuzz::contexts;
-use dageist_polars_fuzz::doc::{self, call, chain, column, many, then};
+use dageist_polars_fuzz::doc::{self, call, column, expression_from, many, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals::{self, Written};
 use dageist_polars_fuzz::timezones;
@@ -314,7 +314,7 @@ fn key_expression(
     match operand {
         Operand::Column(column, form) => {
             let (start, links) = given(column, *form, expression_context, "as a key")?;
-            Ok(chain(start, links))
+            Ok(expression_from(start, links))
         }
         Operand::Literal(written, word) => Ok(written.expression(word.as_deref())),
     }
@@ -385,13 +385,13 @@ fn expression(spec: &Spec) -> Result<Value, String> {
             let (start, mut links) =
                 given(held, *form, spec.expression_context, "as the receiver")?;
             links.push(call(spec.which.id(), arguments));
-            chain(start, links)
+            expression_from(start, links)
         }
-        Some(Receiver::List(held)) => chain(
+        Some(Receiver::List(held)) => expression_from(
             call("polars.concat_list", json!({ "exprs": column(&held.name) })),
             vec![call(spec.which.id(), arguments)],
         ),
-        Some(Receiver::Array(held)) => chain(
+        Some(Receiver::Array(held)) => expression_from(
             call(
                 "polars.concat_arr",
                 json!({ "exprs": column(&held.name), "more_exprs": many(vec![column(&held.name)]) }),
@@ -410,9 +410,9 @@ fn expression(spec: &Spec) -> Result<Value, String> {
                 json!({ "time_zone": { "time_zone": zone } }),
             ));
             links.push(call(spec.which.id(), arguments));
-            chain(start, links)
+            expression_from(start, links)
         }
-        None => chain(call(spec.which.id(), arguments), Vec::new()),
+        None => expression_from(call(spec.which.id(), arguments), Vec::new()),
     };
     Ok(then(held, spec.after.clone()))
 }

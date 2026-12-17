@@ -4,8 +4,8 @@
 //! the engine-fuzz grids hold the same calls to Polars cell by cell.
 
 use crate::support::{
-    FixtureEngine, RequestContext, call, chain, document, field, integer_literal, many, schema,
-    step,
+    FixtureEngine, RequestContext, call, document, expression_from, field, integer_literal, many,
+    schema, step,
 };
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
 use dageist_editor::allowed::{After, Ending, InsertionPoint};
@@ -96,7 +96,7 @@ fn selecting(function: &str, expressions: Vec<Value>) -> Walk {
     walked(step(
         "s",
         "LazyFrame.select",
-        json!({ "exprs": many(vec![chain(call(function, arguments(function, expressions)), vec![])]) }),
+        json!({ "exprs": many(vec![expression_from(call(function, arguments(function, expressions)), vec![])]) }),
     ))
 }
 
@@ -112,7 +112,7 @@ fn selecting_then(
         step(
             "s",
             "LazyFrame.select",
-            json!({ "exprs": many(vec![chain(call(function, arguments(function, expressions)), vec![link])]) }),
+            json!({ "exprs": many(vec![expression_from(call(function, arguments(function, expressions)), vec![link])]) }),
         ),
     )
 }
@@ -122,7 +122,7 @@ fn filtering(function: &str, expressions: Vec<Value>) -> Walk {
     walked(step(
         "s",
         "LazyFrame.filter",
-        json!({ "predicates": many(vec![chain(call(function, arguments(function, expressions)), vec![])]) }),
+        json!({ "predicates": many(vec![expression_from(call(function, arguments(function, expressions)), vec![])]) }),
     ))
 }
 
@@ -156,7 +156,7 @@ fn select_after(dtype: Representative, shape: Shape) -> Option<InsertionPoint> {
 
 /// A `Datetime` literal, in the zone `zone`.
 fn datetime_in(zone: &str) -> Value {
-    chain(
+    expression_from(
         call(
             "polars.datetime",
             json!({
@@ -329,7 +329,7 @@ fn a_predicate_that_is_the_call_is_a_boolean_where_the_call_gives_one() {
 
 /// A `Datetime` literal with no time zone.
 fn naive_datetime() -> Value {
-    chain(
+    expression_from(
         call(
             "polars.datetime",
             json!({ "year": integer_literal(2026), "month": integer_literal(3), "day": integer_literal(5) }),
@@ -446,11 +446,11 @@ fn a_naive_supertype_and_a_datetime_in_utc_are_refused_as_the_ends_of_a_range() 
         step(
             "s",
             "LazyFrame.select",
-            json!({ "exprs": many(vec![chain(
+            json!({ "exprs": many(vec![expression_from(
                 call(
                     "polars.datetime_range",
                     json!({
-                        "start": chain(
+                        "start": expression_from(
                             call(
                                 "polars.min_horizontal",
                                 json!({ "exprs": many(vec![naive_datetime(), naive_datetime()]) }),
@@ -489,7 +489,7 @@ fn a_numeric_literal_kept_open_through_its_calls_leaves_the_supertype_unsaid_too
     let open = selecting(
         "polars.sum_horizontal",
         vec![
-            chain(
+            expression_from(
                 call("polars.lit", json!({ "value": { "integer": 1 } })),
                 vec![call("Expr.abs", json!({}))],
             ),
@@ -706,7 +706,7 @@ fn a_call_gives_no_dtype_in_full_where_the_supertype_is_not_known() {
 
 /// The field `name` of the struct column `column`.
 fn field_of(column: &str, name: &str) -> Value {
-    chain(
+    expression_from(
         call("polars.col", json!({ "name": { "columns": [column] } })),
         vec![call(
             "Expr.struct.field",
@@ -717,7 +717,7 @@ fn field_of(column: &str, name: &str) -> Value {
 
 /// The field of the struct column `column` after it is renamed `name`.
 fn renamed_field_of(column: &str, name: &str) -> Value {
-    chain(
+    expression_from(
         call("polars.col", json!({ "name": { "columns": [column] } })),
         vec![
             call(
@@ -755,7 +755,8 @@ fn every_call_is_named_after_the_first_of_its_expressions_and_the_running_sum_cu
     // Python Polars 2.2.0 names each call after its first expression, which an item that reads a
     // field of that name beside it repeats, and `cum_sum_horizontal` `cum_sum`.
     for function in EVERY_FUNCTION {
-        let call = |expressions: Vec<Value>| chain(call_of(function, expressions), vec![]);
+        let call =
+            |expressions: Vec<Value>| expression_from(call_of(function, expressions), vec![]);
         let named_x = call(vec![field_of("s1", "x"), field("a")]);
         let named_a = call(vec![field("a"), field_of("s1", "x")]);
         let running = function == "polars.cum_sum_horizontal";
@@ -845,7 +846,7 @@ fn a_sum_that_does_not_ignore_nulls_takes_a_list_an_array_and_a_struct() {
             let walk = walked(step(
                 "s",
                 "LazyFrame.select",
-                json!({ "exprs": many(vec![chain(
+                json!({ "exprs": many(vec![expression_from(
                     call(
                         "polars.sum_horizontal",
                         json!({
@@ -871,7 +872,7 @@ fn a_sum_that_does_not_ignore_nulls_adds_lists_as_they_are_whatever_they_are_bes
         walked(step(
             "s",
             "LazyFrame.select",
-            json!({ "exprs": many(vec![chain(
+            json!({ "exprs": many(vec![expression_from(
                 call(
                     "polars.sum_horizontal",
                     json!({

@@ -5,8 +5,8 @@
 //! Python Polars documents for each method.
 
 use crate::support::{
-    RequestContext, call, chain, document, engine_context, field, field_then, integer_literal,
-    many, named, native_dtype, step, working_rows,
+    RequestContext, call, document, engine_context, expression_from, field, field_then,
+    integer_literal, many, named, native_dtype, step, working_rows,
 };
 use dageist_editor::document::{Document, Outcome, Report};
 use dageist_engine_contract::{StepId, TimeZonePolicy};
@@ -88,14 +88,14 @@ pub(crate) fn word(choice: &str) -> Value {
 
 /// `row_days`, with a null where it is 2: `0, null, null, 0, null, null, 1`.
 pub(crate) fn with_gaps() -> Value {
-    let gap = chain(
+    let gap = expression_from(
         call(
             "polars.lit",
             json!({ "value": { "boolean": null }, "dtype": { "dtype": "Int64" } }),
         ),
         vec![],
     );
-    chain(
+    expression_from(
         call(
             "polars.when",
             json!({ "predicates": many(vec![field_then(
@@ -112,12 +112,12 @@ pub(crate) fn with_gaps() -> Value {
 
 /// Follows the expression `start` gives with the methods `then`.
 pub(crate) fn after(start: &Value, then: Vec<Value>) -> Value {
-    let mut chained = start.clone();
-    chained["expression"]["then"]
+    let mut with_methods = start.clone();
+    with_methods["expression"]["then"]
         .as_array_mut()
         .expect("links")
         .extend(then);
-    chained
+    with_methods
 }
 
 #[test]

@@ -12,7 +12,8 @@ use dageist_engine_contract::{Dtype, Inputs, LiteralValue, TimeUnit, TimeZonePol
 use serde_json::{Value, json};
 
 use crate::support::{
-    FixtureEngine, RequestContext, call, chain, document, field, integer_literal, schema, step,
+    FixtureEngine, RequestContext, call, document, expression_from, field, integer_literal, schema,
+    step,
 };
 
 /// The requests the walk of `select(expression)` asks of an engine that counts every range as
@@ -40,7 +41,7 @@ fn asked(expression: Value) -> Vec<RangeRequest> {
 }
 
 fn start(entry: &str, arguments: Value) -> Value {
-    chain(call(entry, arguments), vec![])
+    expression_from(call(entry, arguments), vec![])
 }
 
 /// An integer literal, as the engine is asked of it.
@@ -150,14 +151,14 @@ fn an_integer_range_asks_a_bound_the_call_leaves_out_as_omitted_and_one_a_column
 
 #[test]
 fn an_integer_that_is_cast_or_followed_by_a_method_is_dynamic_and_not_a_literal() {
-    let cast = chain(
+    let cast = expression_from(
         call(
             "polars.lit",
             json!({ "value": { "integer": 5 }, "dtype": { "dtype": "Int8" } }),
         ),
         vec![],
     );
-    let followed = chain(
+    let followed = expression_from(
         call("polars.lit", json!({ "value": { "integer": 5 } })),
         vec![call("Expr.abs", json!({}))],
     );
@@ -431,7 +432,7 @@ fn a_literal_bound_asks_its_dtype_and_whether_it_allows_objects_as_authored() {
         if let Some(allowed) = allow_object {
             arguments["allow_object"] = json!({ "boolean": allowed });
         }
-        chain(call("polars.lit", arguments), vec![])
+        expression_from(call("polars.lit", arguments), vec![])
     };
     let constant = |allow_object| {
         RangeBound::Constant(Box::new(TemporalConstant::Literal {

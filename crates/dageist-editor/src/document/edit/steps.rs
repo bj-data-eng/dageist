@@ -45,7 +45,7 @@ impl Document {
         let call = step_call(entry, frame).map_err(|fault| fault.at(&location))?;
         let links = step_links(entry, frame).map_err(|fault| fault.at(&location))?;
         let id = self.fresh_id(entry)?;
-        let step = Step::chain(id.clone(), call, links)
+        let step = Step::with_methods(id.clone(), call, links)
             .map_err(|refusal| EditError::of_refusal(refusal.in_step(at, Some(id))))?;
         let mut steps = self.steps().to_vec();
         steps.insert(at, step);
@@ -72,7 +72,7 @@ impl Document {
         let entry = entry_named(entry, step)?;
         let call = step_call(entry, frame).map_err(|fault| fault.at(step))?;
         let links = step_links(entry, frame).map_err(|fault| fault.at(step))?;
-        let made = Step::chain(found.id().clone(), call, links).map_err(|refusal| {
+        let made = Step::with_methods(found.id().clone(), call, links).map_err(|refusal| {
             EditError::of_refusal(refusal.in_step(index, Some(found.id().clone())))
         })?;
         self.with_step(index, made)
