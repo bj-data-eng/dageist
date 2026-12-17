@@ -19,7 +19,7 @@ use crate::scenarios::*;
 /// In the first generation the question named `PANIC_QUESTION` is answered as a panic of Polars,
 /// after which the worker ends; the questions asked before it are held without an answer, and the
 /// worker writes `request` when it holds the first of them. A worker that replaces it answers every
-/// question. Each text asked of a generation is written on a line of its `questions` file, in the
+/// question. Each string asked of a generation is written on a line of its `questions` file, in the
 /// order it arrived.
 pub(crate) fn serve_panic_fixture(
     input: &mut impl Read,
@@ -35,7 +35,7 @@ pub(crate) fn serve_panic_fixture(
         let ControlBody::Request(request) = control.into_body() else {
             panic!("expected a question");
         };
-        let WireOperation::Ask(WireQuery::ParseDate { date: text }) = request.operation else {
+        let WireOperation::Ask(WireQuery::ParseDate { date: string }) = request.operation else {
             panic!("expected a question");
         };
         let mut lines = OpenOptions::new()
@@ -43,9 +43,9 @@ pub(crate) fn serve_panic_fixture(
             .create(true)
             .open(&record)
             .unwrap();
-        writeln!(lines, "{text}").unwrap();
+        writeln!(lines, "{string}").unwrap();
         drop(lines);
-        if first && text != PANIC_QUESTION {
+        if first && string != PANIC_QUESTION {
             fs::write(epoch_marker(root, "request", epoch), []).unwrap();
             continue;
         }
@@ -53,7 +53,7 @@ pub(crate) fn serve_panic_fixture(
             let panic = PolarsPanic::new(PANIC_MESSAGE, Some(PANIC_LOCATION));
             WireResult::Engine(WireEngineError::from_model(&EngineError::panicked(panic)))
         } else {
-            WireResult::Value(format!("{}:{text}", id.get()))
+            WireResult::Value(format!("{}:{string}", id.get()))
         };
         super::send_control(
             output,

@@ -14,10 +14,10 @@ pub(crate) fn respond(
     root: &Path,
     epoch: Epoch,
     id: RequestId,
-    text: &str,
+    string: &str,
     reply: ControlBody,
 ) {
-    let (name, byte) = text.split_once(':').expect("generated fault and byte");
+    let (name, byte) = string.split_once(':').expect("generated fault and byte");
     let fault = Fault::ALL
         .into_iter()
         .find(|fault| fault.name() == name)

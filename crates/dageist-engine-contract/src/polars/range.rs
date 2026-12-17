@@ -224,7 +224,13 @@ impl fmt::Display for RangeError {
             Self::IntegerDtype(dtype) => {
                 write!(formatter, "a range of {dtype} is not a range of integers")
             }
-            Self::BoundOutsideDtype { endpoint, value, dtype, least, most } => {
+            Self::BoundOutsideDtype {
+                endpoint,
+                value,
+                dtype,
+                least,
+                most,
+            } => {
                 let name = match endpoint {
                     RangeEndpoint::Start => "start",
                     RangeEndpoint::End => "end",
@@ -239,7 +245,10 @@ impl fmt::Display for RangeError {
                 "{count} values are more than Polars holds in a column, which is at most {MAX_RANGE_VALUES}"
             ),
             Self::NegativeSamples(count) => {
-                write!(formatter, "num_samples must be a non-negative integer, got {count}")
+                write!(
+                    formatter,
+                    "num_samples must be a non-negative integer, got {count}"
+                )
             }
             Self::NegativeRepeats(count) => {
                 write!(formatter, "n must not be negative, got {count}")
@@ -248,12 +257,15 @@ impl fmt::Display for RangeError {
                 "`interval` must be positive: Polars refuses a zero or negative interval, \
                  unless the end is before the start, where it gives no value",
             ),
-            Self::DateInterval(text) => write!(
+            Self::DateInterval(string) => write!(
                 formatter,
-                "`interval` input for `date_range` must consist of full days, got: {text}"
+                "`interval` input for `date_range` must consist of full days, got: {string}"
             ),
             Self::TimeIntervalUnit(unit) => {
-                write!(formatter, "invalid interval unit for time_range: found '{unit}'")
+                write!(
+                    formatter,
+                    "invalid interval unit for time_range: found '{unit}'"
+                )
             }
             Self::IntervalBelowUnit { interval, unit } => write!(
                 formatter,

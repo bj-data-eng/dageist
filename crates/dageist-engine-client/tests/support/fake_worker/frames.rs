@@ -42,12 +42,12 @@ pub(crate) fn serve_parallel_retirement_fixture(
         );
     }
     let first = if native { 2 } else { 1 };
-    let WireOperation::Ask(WireQuery::ParseDate { date: text }) =
+    let WireOperation::Ask(WireQuery::ParseDate { date: string }) =
         read_request_opening(input, epoch, first)
     else {
         panic!("the earlier request stays pending");
     };
-    assert_eq!(text, "earlier held request");
+    assert_eq!(string, "earlier held request");
     fs::write(epoch_marker(root, "parallel-earlier-open", epoch), []).unwrap();
     let initiating = RequestId::new(first + 1).unwrap();
     let later = read_request_opening(input, epoch, initiating.get());
@@ -57,7 +57,7 @@ pub(crate) fn serve_parallel_retirement_fixture(
         );
     } else {
         assert!(
-            matches!(later, WireOperation::Ask(WireQuery::ParseDate { date: text }) if text == "later deadline request")
+            matches!(later, WireOperation::Ask(WireQuery::ParseDate { date: string }) if string == "later deadline request")
         );
     }
     fs::write(epoch_marker(root, "parallel-later-open", epoch), []).unwrap();
@@ -123,12 +123,12 @@ pub(crate) fn serve_held_opening_fixture(
     let ControlBody::Request(request) = control.into_body() else {
         panic!("completed large question");
     };
-    let WireOperation::Ask(WireQuery::ParseDate { date: text }) = request.operation else {
+    let WireOperation::Ask(WireQuery::ParseDate { date: string }) = request.operation else {
         panic!("expected only the held question");
     };
     assert!(
-        text.len() > FrameKind::Control.payload_limit()
-            && text.ends_with(" end of controlled streamed text")
+        string.len() > FrameKind::Control.payload_limit()
+            && string.ends_with(" end of controlled streamed text")
     );
     send_control(
         output,
@@ -163,7 +163,7 @@ pub(crate) fn serve_held_opening_fixture(
         fs::write(epoch_marker(root, "released-1", epoch), []).unwrap();
     } else {
         assert!(
-            matches!(operation, WireOperation::Ask(WireQuery::ParseDate { date: text }) if text == "after expiry")
+            matches!(operation, WireOperation::Ask(WireQuery::ParseDate { date: string }) if string == "after expiry")
         );
         send_control(
             output,
@@ -200,20 +200,20 @@ pub(crate) fn serve_overlap_release_fixture(
     );
 
     let expect_date = |input: &mut _, number, expected: &str| {
-        let WireOperation::Ask(WireQuery::ParseDate { date: text }) =
+        let WireOperation::Ask(WireQuery::ParseDate { date: string }) =
             read_request_opening(input, epoch, number)
         else {
             panic!("expected a date question at {number}");
         };
-        assert_eq!(text, expected);
+        assert_eq!(string, expected);
     };
-    let send_date = |output: &mut _, number, text: &str| {
+    let send_date = |output: &mut _, number, string: &str| {
         send_control(
             output,
             epoch,
             RequestId::new(number),
             ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ParseDate(
-                WireResult::Value(format!("{number}:{text}")),
+                WireResult::Value(format!("{number}:{string}")),
             ))),
         );
     };
@@ -264,13 +264,13 @@ pub(crate) fn serve_settled_credit_fixture(
     fs::write(marker("credit-first-open"), []).unwrap();
     let mut held = BTreeMap::new();
     for number in 3..=9 {
-        let WireOperation::Ask(WireQuery::ParseDate { date: text }) =
+        let WireOperation::Ask(WireQuery::ParseDate { date: string }) =
             read_request_opening(input, epoch, number)
         else {
             panic!("expected a held question at {number}");
         };
         assert!(
-            held.insert(text.clone(), RequestId::new(number).unwrap())
+            held.insert(string.clone(), RequestId::new(number).unwrap())
                 .is_none()
         );
     }
@@ -307,8 +307,8 @@ pub(crate) fn serve_settled_credit_fixture(
     answer_and_settle(input, output, ninth);
     wait_for_path(&marker("credit-answer-rest"));
 
-    for (text, id) in held {
-        let reply = WireReply::Ask(WireQueryAnswer::ParseDate(WireResult::Value(text)));
+    for (string, id) in held {
+        let reply = WireReply::Ask(WireQueryAnswer::ParseDate(WireResult::Value(string)));
         send_control(output, epoch, Some(id), ControlBody::Reply(reply));
     }
     assert!(
@@ -546,9 +546,12 @@ pub(crate) fn serve_frame_fixture(
                             dtype: WireDtype::from_model(&Dtype::UInt16).unwrap(),
                         }))
                     }
-                    WireOperation::ParseParameter { dtype, text } => {
+                    WireOperation::ParseParameter {
+                        dtype,
+                        text: string,
+                    } => {
                         assert_eq!(dtype, "Int128");
-                        assert_eq!(text, FIXTURE_PARAMETER);
+                        assert_eq!(string, FIXTURE_PARAMETER);
                         let parameter =
                             Scalar::new(Dtype::Int128, ScalarValue::Integer(i128::MAX)).unwrap();
                         WireReply::ParseParameter(WireResult::Value(

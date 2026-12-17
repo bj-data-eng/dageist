@@ -550,7 +550,7 @@ impl WireRangeRequest {
     /// When a numeric argument is noncanonical, the dtype violates its wire model,
     /// or a temporal value's postorder representation is malformed.
     pub fn into_model(self) -> Result<RangeRequest, ModelError> {
-        let integer = |text: String| decode_decimal("range integer", &text);
+        let integer = |string: String| decode_decimal("range integer", &string);
         Ok(match self {
             Self::Integer {
                 start,

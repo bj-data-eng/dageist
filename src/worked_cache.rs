@@ -621,8 +621,8 @@ fn debug_weight(value: &impl fmt::Debug, bound: usize) -> Option<usize> {
         bytes: usize,
     }
     impl fmt::Write for Weight {
-        fn write_str(&mut self, text: &str) -> fmt::Result {
-            self.bytes = self.bytes.saturating_add(text.len());
+        fn write_str(&mut self, string: &str) -> fmt::Result {
+            self.bytes = self.bytes.saturating_add(string.len());
             if self.bytes > self.bound {
                 Err(fmt::Error)
             } else {

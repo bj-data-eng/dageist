@@ -173,9 +173,13 @@ macro_rules! use_polars_questions {
             fn parse_date(
                 &self,
                 context: &RequestContext,
-                text: &str,
+                string: &str,
             ) -> Result<String, QueryError<DateParseError>> {
-                match self.question(context, || Ok(WireQuery::ParseDate { date: text.into() }))? {
+                match self.question(context, || {
+                    Ok(WireQuery::ParseDate {
+                        date: string.into(),
+                    })
+                })? {
                     Answer::ParseDate(outcome) => outcome,
                     _ => Err(wrong_answer()),
                 }
@@ -184,11 +188,11 @@ macro_rules! use_polars_questions {
             fn check_pattern(
                 &self,
                 context: &RequestContext,
-                text: &str,
+                string: &str,
             ) -> Result<(), QueryError<PatternError>> {
                 match self.question(context, || {
                     Ok(WireQuery::CheckPattern {
-                        pattern: text.into(),
+                        pattern: string.into(),
                     })
                 })? {
                     Answer::CheckPattern(outcome) => outcome,
@@ -199,10 +203,12 @@ macro_rules! use_polars_questions {
             fn check_json_path(
                 &self,
                 context: &RequestContext,
-                text: &str,
+                string: &str,
             ) -> Result<(), QueryError<PatternError>> {
                 match self.question(context, || {
-                    Ok(WireQuery::CheckJsonPath { path: text.into() })
+                    Ok(WireQuery::CheckJsonPath {
+                        path: string.into(),
+                    })
                 })? {
                     Answer::CheckJsonPath(outcome) => outcome,
                     _ => Err(wrong_answer()),
@@ -212,11 +218,11 @@ macro_rules! use_polars_questions {
             fn pattern_groups(
                 &self,
                 context: &RequestContext,
-                text: &str,
+                string: &str,
             ) -> Result<Vec<String>, QueryError<PatternError>> {
                 match self.question(context, || {
                     Ok(WireQuery::PatternGroups {
-                        pattern: text.into(),
+                        pattern: string.into(),
                     })
                 })? {
                     Answer::PatternGroups(outcome) => outcome,
@@ -227,13 +233,13 @@ macro_rules! use_polars_questions {
             fn check_duration(
                 &self,
                 context: &RequestContext,
-                text: &str,
+                string: &str,
                 using: DurationUse,
                 on: &TemporalDtype,
             ) -> Result<(), QueryError<DurationError>> {
                 match self.question(context, || {
                     Ok(WireQuery::CheckDuration {
-                        duration: text.into(),
+                        duration: string.into(),
                         using: using.into(),
                         on: on.into(),
                     })

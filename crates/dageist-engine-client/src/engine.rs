@@ -96,9 +96,9 @@ impl InputReads for EngineClient {
         &self,
         request: &RequestContext,
         dtype: &str,
-        text: &str,
+        string: &str,
     ) -> Result<Scalar, QueryError<InputError>> {
-        EngineClient::parse_parameter(self, request, dtype, text)
+        EngineClient::parse_parameter(self, request, dtype, string)
     }
 
     fn describe_inputs(

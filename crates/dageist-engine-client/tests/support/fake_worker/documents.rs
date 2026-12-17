@@ -523,11 +523,11 @@ pub(crate) fn serve_document_child_fixture(
     for number in 3..=9 {
         let request = exact_request(input, epoch, number);
         assert!(request.parent_document.is_none());
-        let WireOperation::Ask(WireQuery::ParseDate { date: text }) = request.operation else {
+        let WireOperation::Ask(WireQuery::ParseDate { date: string }) = request.operation else {
             panic!("each earlier public holder opens one ordinary question");
         };
         assert!(
-            held.insert(text.clone(), RequestId::new(number).unwrap())
+            held.insert(string.clone(), RequestId::new(number).unwrap())
                 .is_none()
         );
     }
@@ -682,13 +682,13 @@ pub(crate) fn serve_document_child_fixture(
         RequestId::new(13),
         ControlBody::Reply(WireReply::Schema(WireResult::Value(source_schema))),
     );
-    for (text, id) in held {
+    for (string, id) in held {
         send_control(
             output,
             epoch,
             Some(id),
             ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ParseDate(
-                WireResult::Value(text),
+                WireResult::Value(string),
             ))),
         );
     }
@@ -710,7 +710,7 @@ pub(crate) fn serve_held_document_cancellation(
     if !first {
         let operation = read_request_opening(input, epoch, 1);
         assert!(
-            matches!(operation, WireOperation::Ask(WireQuery::ParseDate { date: text }) if text == "fresh after the gate")
+            matches!(operation, WireOperation::Ask(WireQuery::ParseDate { date: string }) if string == "fresh after the gate")
         );
         send_control(
             output,
@@ -867,7 +867,7 @@ pub(crate) fn serve_multipart_walk_fixture(
     expect_schema_resolution_settle(input, epoch, parent);
     let later = read_request_opening(input, epoch, 3);
     assert!(
-        matches!(later, WireOperation::Ask(WireQuery::ParseDate { date: text }) if text == "ordinary request after multipart Walk")
+        matches!(later, WireOperation::Ask(WireQuery::ParseDate { date: string }) if string == "ordinary request after multipart Walk")
     );
     send_control(
         output,
@@ -1843,7 +1843,7 @@ pub(crate) fn working_document_terminal(
                         schema: schema.clone(),
                         changes: if failed && index == 0 {
                             vec![dageist_engine_contract::wire::WireColumnChange::Replaced {
-                                name: "moment".to_owned(),
+                                name: "timestamp".to_owned(),
                             }]
                         } else {
                             vec![]

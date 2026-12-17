@@ -330,11 +330,11 @@ fn a_live_document_borrows_one_child_credit_for_editor_questions() {
         let held: Vec<_> = (0..7)
             .map(|index| {
                 scope.spawn(move || {
-                    let text = format!("held-for-child-{index}");
+                    let string = format!("held-for-child-{index}");
                     let answer = client
-                        .parse_date(&context(MARKER_BUDGET * 2), &text)
+                        .parse_date(&context(MARKER_BUDGET * 2), &string)
                         .unwrap();
-                    assert_eq!(answer, text);
+                    assert_eq!(answer, string);
                 })
             })
             .collect();

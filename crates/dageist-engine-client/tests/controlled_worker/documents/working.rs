@@ -117,7 +117,7 @@ fn a_working_document_preserves_its_mode(case: WorkingDocumentFixture) {
                 assert_eq!(schema, source);
                 if matches!(case, WorkingDocumentFixture::CountedFailure) && index == 0 {
                     assert_eq!(changes.len(), 1);
-                    assert_eq!(changes[0].name(), "moment");
+                    assert_eq!(changes[0].name(), "timestamp");
                 } else {
                     assert!(changes.is_empty());
                 }

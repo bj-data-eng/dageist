@@ -60,15 +60,15 @@ fn read_back(written: &Written) -> Vec<(Kind, Vec<u8>)> {
 
 /// A document of `steps` steps, as a node's file holds one, with `seed` in each step's value.
 fn document(steps: u32, seed: u32) -> Vec<u8> {
-    let mut text = String::from("{\n  \"version\": 1,\n  \"steps\": [\n");
+    let mut string = String::from("{\n  \"version\": 1,\n  \"steps\": [\n");
     for step in 0..steps {
-        text.push_str(&format!(
+        string.push_str(&format!(
             "    {{ \"id\": \"step-{step}\", \"call\": {{ \"entry\": \"LazyFrame.with_columns\", \"arguments\": {{ \"value\": {} }} }} }},\n",
             (step * 7919 + seed) % 1000
         ));
     }
-    text.push_str("  ]\n}\n");
-    text.into_bytes()
+    string.push_str("  ]\n}\n");
+    string.into_bytes()
 }
 
 /// `versions` versions of a document, each a small edit of the one before.
@@ -77,13 +77,13 @@ fn history(versions: u32) -> Vec<Vec<u8>> {
     let mut all = vec![current.clone()];
     for version in 1..versions {
         // Change one step's value, as setting an argument does.
-        let text = String::from_utf8(current).expect("text");
+        let string = String::from_utf8(current).expect("text");
         let step = (version * 13) % 60;
         let marker = format!("\"id\": \"step-{step}\"");
-        let at = text.find(&marker).expect("the step") + marker.len();
-        let value_at = text[at..].find("\"value\": ").expect("a value") + at + 9;
-        let end = text[value_at..].find(' ').expect("the value ends") + value_at;
-        current = format!("{}{}{}", &text[..value_at], version, &text[end..]).into_bytes();
+        let at = string.find(&marker).expect("the step") + marker.len();
+        let value_at = string[at..].find("\"value\": ").expect("a value") + at + 9;
+        let end = string[value_at..].find(' ').expect("the value ends") + value_at;
+        current = format!("{}{}{}", &string[..value_at], version, &string[end..]).into_bytes();
         all.push(current.clone());
     }
     all

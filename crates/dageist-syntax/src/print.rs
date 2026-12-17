@@ -6,7 +6,7 @@
 //! each of its calls whenever it has more than one, so that a sequence of steps reads a step to a
 //! line, and is then put in brackets, as Python needs to parse it across lines.
 
-use crate::tree::{Argument, ArgumentKind, Trailed, Expr, ExprKind, Trailer, LiteralValue};
+use crate::tree::{Argument, ArgumentKind, Expr, ExprKind, LiteralValue, Trailed, Trailer};
 
 /// How many characters a line may hold, as the common Python formatters hold it.
 pub const WIDTH: usize = 88;
@@ -59,10 +59,9 @@ fn calls(trailed: &Trailed) -> usize {
 }
 
 fn has_comments(trailed: &Trailed) -> bool {
-    trailed
-        .trailers
-        .iter()
-        .any(|trailer| matches!(trailer, Trailer::Attribute { comments, .. } if !comments.is_empty()))
+    trailed.trailers.iter().any(
+        |trailer| matches!(trailer, Trailer::Attribute { comments, .. } if !comments.is_empty()),
+    )
 }
 
 fn width(text: &str) -> usize {
@@ -120,7 +119,9 @@ fn head(expression: &Expr) -> Option<String> {
 
 fn flat_trailer(trailer: &Trailer) -> Option<String> {
     match trailer {
-        Trailer::Attribute { name, comments, .. } => comments.is_empty().then(|| format!(".{name}")),
+        Trailer::Attribute { name, comments, .. } => {
+            comments.is_empty().then(|| format!(".{name}"))
+        }
         Trailer::Call { arguments, .. } => Some(format!(
             "({})",
             arguments

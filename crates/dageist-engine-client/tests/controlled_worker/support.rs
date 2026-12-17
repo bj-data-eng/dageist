@@ -109,9 +109,9 @@ pub(crate) fn ready(client: &EngineClient) -> WorkerReadiness {
         .expect("worker readiness")
 }
 
-pub(crate) fn parse_date(client: &EngineClient, text: &str) -> String {
+pub(crate) fn parse_date(client: &EngineClient, string: &str) -> String {
     client
-        .parse_date(&context(CALL_BUDGET), text)
+        .parse_date(&context(CALL_BUDGET), string)
         .expect("date reply")
 }
 
@@ -142,9 +142,9 @@ pub(crate) fn worker_failure(error: &EngineError) -> &WorkerFailure {
 }
 
 pub(crate) fn large_string() -> String {
-    let mut text = "x".repeat(FrameKind::Control.payload_limit());
-    text.push_str(" end of controlled streamed text");
-    text
+    let mut string = "x".repeat(FrameKind::Control.payload_limit());
+    string.push_str(" end of controlled streamed text");
+    string
 }
 
 pub(crate) fn assert_stale_handle(error: &EngineError, epoch: Epoch, kind: &str) {

@@ -134,7 +134,7 @@ pub trait InputReads {
         &self,
         request: &RequestContext,
         dtype: &str,
-        text: &str,
+        string: &str,
     ) -> Result<Scalar, QueryError<InputError>>;
 
     /// Describes the named bindings, including first values for connected lists.

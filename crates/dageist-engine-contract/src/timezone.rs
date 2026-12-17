@@ -137,10 +137,10 @@ impl std::error::Error for TimeZoneError {}
 /// Under validation, an unrecognized database name or fixed offset gives the
 /// same diagnostic as the pinned Polars release.
 pub fn resolve_time_zone(
-    text: &str,
+    string: &str,
     policy: TimeZonePolicy,
 ) -> Result<Option<ResolvedTimeZone>, TimeZoneError> {
-    let name = match text {
+    let name = match string {
         "" => return Ok(None),
         "*" => return Ok(Some(ResolvedTimeZone(Zone::Selector))),
         "+00:00" | "00:00" | "utc" => "UTC",

@@ -127,7 +127,7 @@ pub fn graph_message(edit: &Edit, before: &Graph, after: &Graph) -> String {
     }
 }
 
-/// The message moving or sizing the box of `node` is saved with.
+/// The message moving or sizing `node` is saved with.
 #[must_use]
 pub fn move_message(graph: &Graph, node: &NodeId) -> String {
     format!("Move {}", name(graph, node))
@@ -152,20 +152,20 @@ mod tests {
     const TIMING: &str = "0197a3c2-7a44-7f02-8b3d-91c5e7f2a610";
     const VALUES: &str = "0197a3c3-0b19-7c88-a4e2-5d7f3b9c1e02";
 
-    fn id(text: &str) -> NodeId {
-        NodeId::new(text).unwrap()
+    fn id(uuid: &str) -> NodeId {
+        NodeId::new(uuid).unwrap()
     }
 
     fn graph() -> Graph {
         let mut graph = Graph::new();
-        for (text, kind, name) in [
+        for (uuid, kind, name) in [
             (DOCUMENTS, Kind::Source, "Documents"),
             (TIMING, Kind::Transform, "Document timing"),
             (VALUES, Kind::Parameters, "Parameters"),
         ] {
             graph = graph
                 .edit(&Edit::Add {
-                    id: id(text),
+                    id: id(uuid),
                     kind,
                     follows: None,
                     name: Some(Name::new(name).unwrap()),

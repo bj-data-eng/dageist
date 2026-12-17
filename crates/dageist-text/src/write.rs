@@ -374,7 +374,8 @@ fn expression(expression: &Expression, location: &Location) -> Result<Expr, Writ
         Root::Input(name) => free(name, &under(location, Segment::Root))?,
         Root::Call(call) => {
             let (before, attributes) = names::written(names::entry_of(call));
-            let mut trailers: Vec<Trailer> = attributes.into_iter().map(Trailer::attribute).collect();
+            let mut trailers: Vec<Trailer> =
+                attributes.into_iter().map(Trailer::attribute).collect();
             trailers.push(Trailer::call(arguments(
                 call,
                 &under(location, Segment::Root),

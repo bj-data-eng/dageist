@@ -84,7 +84,7 @@ fn calendar_outside(root: &Path) -> PathBuf {
 
 /// A graph with a node of every kind and a reference of every kind: two sources, one whose file
 /// lies inside `root` and one outside it, a Parameters node, a transform reading all three and
-/// an output of the transform's table, with a box placed with and without a size, and the
+/// an output of the transform's table, with node bounds set with and without a width and a height, and the
 /// transform's document.
 fn sample(root: &Path) -> (Saved, Nodes) {
     let (graph, source) = add(&Graph::new(), Kind::Source, "Documents");
@@ -197,7 +197,7 @@ fn sample(root: &Path) -> (Saved, Nodes) {
                 size: None,
             },
         )
-        .expect("a box");
+        .expect("node bounds");
     layout
         .set(
             &graph,
@@ -210,7 +210,7 @@ fn sample(root: &Path) -> (Saved, Nodes) {
                 }),
             },
         )
-        .expect("a box");
+        .expect("node bounds");
     let documents = BTreeMap::from([(
         timing.clone(),
         "{\"version\": 1, \"steps\": []}\n".to_owned(),
@@ -402,7 +402,7 @@ fn a_nodes_history_is_the_commits_that_changed_its_folder_latest_first() {
     workspace
         .save(&renamed, "Rename Document timing to Step timing")
         .expect("saved");
-    // Moving a box changes the layout, not the node.
+    // Moving a node changes the layout, not the node.
     let mut moved = renamed.clone();
     moved
         .layout
@@ -414,7 +414,7 @@ fn a_nodes_history_is_the_commits_that_changed_its_folder_latest_first() {
                 size: None,
             },
         )
-        .expect("a box");
+        .expect("node bounds");
     workspace.save(&moved, "Move Step timing").expect("saved");
     let other = rename(&moved, &nodes.source, "Records");
     workspace

@@ -20,17 +20,17 @@ impl fmt::Display for EmptyStepId {
 impl std::error::Error for EmptyStepId {}
 
 impl StepId {
-    /// The identifier `text`.
+    /// The identifier `string`.
     ///
     /// # Errors
     ///
-    /// When `text` is empty.
-    pub fn new(text: impl Into<String>) -> Result<Self, EmptyStepId> {
-        let text = text.into();
-        if text.is_empty() {
+    /// When `string` is empty.
+    pub fn new(string: impl Into<String>) -> Result<Self, EmptyStepId> {
+        let string = string.into();
+        if string.is_empty() {
             Err(EmptyStepId)
         } else {
-            Ok(Self(text))
+            Ok(Self(string))
         }
     }
 

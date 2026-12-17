@@ -81,20 +81,20 @@ impl LocalPolarsQuestions for Questions<'_> {
     fn parse_date(
         &self,
         context: &RequestContext,
-        text: &str,
+        string: &str,
     ) -> Result<String, QueryError<DateParseError>> {
         self.record(context, "read date");
-        assert_eq!(text, "13 Mar 2026");
+        assert_eq!(string, "13 Mar 2026");
         Ok("2026-03-13".into())
     }
 
     fn check_pattern(
         &self,
         context: &RequestContext,
-        text: &str,
+        string: &str,
     ) -> Result<(), QueryError<PatternError>> {
         self.record(context, "check pattern");
-        assert_eq!(text, "[");
+        assert_eq!(string, "[");
         Err(QueryError::Rejected(PatternError::new(
             "unclosed class".into(),
         )))
@@ -103,10 +103,10 @@ impl LocalPolarsQuestions for Questions<'_> {
     fn check_json_path(
         &self,
         context: &RequestContext,
-        text: &str,
+        string: &str,
     ) -> Result<(), QueryError<PatternError>> {
         self.record(context, "check json path");
-        assert_eq!(text, "$.");
+        assert_eq!(string, "$.");
         Err(QueryError::Rejected(PatternError::new(
             "unexpected end of the path".into(),
         )))
@@ -115,22 +115,22 @@ impl LocalPolarsQuestions for Questions<'_> {
     fn pattern_groups(
         &self,
         context: &RequestContext,
-        text: &str,
+        string: &str,
     ) -> Result<Vec<String>, QueryError<PatternError>> {
         self.record(context, "pattern groups");
-        assert_eq!(text, "(?<later>a)(?<first>b)");
+        assert_eq!(string, "(?<later>a)(?<first>b)");
         Ok(vec!["later".into(), "first".into()])
     }
 
     fn check_duration(
         &self,
         context: &RequestContext,
-        text: &str,
+        string: &str,
         using: DurationUse,
         on: &TemporalDtype,
     ) -> Result<(), QueryError<DurationError>> {
         self.record(context, "check duration");
-        assert_eq!(text, "3h");
+        assert_eq!(string, "3h");
         assert_eq!(using, DurationUse::Truncate);
         assert_eq!(
             on,

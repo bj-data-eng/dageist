@@ -167,11 +167,11 @@ impl LocalPolarsQuestions for TestEngine {
     delegate! {
         fn cast_literal(request: &RequestContext, value: &LiteralValue, dtype: &DocumentDtype)
             -> Result<Scalar, QueryError<LiteralError>>;
-        fn parse_date(request: &RequestContext, text: &str) -> Result<String, QueryError<DateParseError>>;
-        fn check_pattern(request: &RequestContext, text: &str) -> Result<(), QueryError<PatternError>>;
-        fn check_json_path(request: &RequestContext, text: &str) -> Result<(), QueryError<PatternError>>;
-        fn pattern_groups(request: &RequestContext, text: &str) -> Result<Vec<String>, QueryError<PatternError>>;
-        fn check_duration(request: &RequestContext, text: &str, using: DurationUse, on: &TemporalDtype)
+        fn parse_date(request: &RequestContext, string: &str) -> Result<String, QueryError<DateParseError>>;
+        fn check_pattern(request: &RequestContext, string: &str) -> Result<(), QueryError<PatternError>>;
+        fn check_json_path(request: &RequestContext, string: &str) -> Result<(), QueryError<PatternError>>;
+        fn pattern_groups(request: &RequestContext, string: &str) -> Result<Vec<String>, QueryError<PatternError>>;
+        fn check_duration(request: &RequestContext, string: &str, using: DurationUse, on: &TemporalDtype)
             -> Result<(), QueryError<DurationError>>;
         fn range_count(request: &RequestContext, range: &RangeRequest)
             -> Result<RangeCount, QueryError<RangeError>>;
@@ -310,7 +310,7 @@ impl InputReads for TestEngine {
     delegate! {
         fn read_column(request: &RequestContext, frame: &EngineFrame, column: &str)
             -> Result<ConnectedColumn, QueryError<InputError>>;
-        fn parse_parameter(request: &RequestContext, dtype: &str, text: &str) -> Result<Scalar, QueryError<InputError>>;
+        fn parse_parameter(request: &RequestContext, dtype: &str, string: &str) -> Result<Scalar, QueryError<InputError>>;
         fn describe_inputs(request: &RequestContext, inputs: &Inputs) -> Result<Vec<InputDescription>, QueryError<InputError>>;
     }
 }

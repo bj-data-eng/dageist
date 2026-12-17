@@ -235,7 +235,7 @@ mod dtypes {
             ]
         );
         // Each is one of the spellings the document reads.
-        let spelled: Vec<&str> = spellings().iter().map(|(text, _)| *text).collect();
+        let spelled: Vec<&str> = spellings().iter().map(|(string, _)| *string).collect();
         for name in &listed {
             assert!(spelled.contains(&name.as_str()), "{name}");
             assert_eq!(read(name).expect("it reads").to_string(), *name);

@@ -1,7 +1,7 @@
 //! A dageist graph's workspace: a folder of text files in a git repository, where every edit is
 //! saved as a commit.
 //!
-//! A workspace holds `workspace.json` with the version of its format, `layout.json` with the boxes
+//! A workspace holds `workspace.json` with the version of its format, `layout.json` with the node bounds
 //! of every node, and a folder for each node under `nodes/`, named by the node's id, which holds
 //! `node.json` and, for a transform, `steps.json`, its step document. Its `.dageist/` folder holds
 //! the application's own state, and its `data/` folder the data files its sources read; neither is
@@ -38,13 +38,13 @@ use dageist_graph::{Graph, Layout, NodeId};
 
 pub use store::{Author, Change, Options, Workspace};
 
-/// What a workspace saves and opens: a graph, the layout of its boxes, and the step document of
-/// each transform, as the text the engine reads and writes.
+/// What a workspace saves and opens: a graph, the layout of its node bounds, and the step document of
+/// each transform, as the text form the engine reads and writes.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Saved {
     /// The graph.
     pub graph: Graph,
-    /// Where its boxes stand.
+    /// The canvas position and node bounds of its nodes.
     pub layout: Layout,
     /// Each transform's step document, by the transform's id.
     pub documents: BTreeMap<NodeId, String>,

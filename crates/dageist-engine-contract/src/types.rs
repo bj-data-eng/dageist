@@ -204,7 +204,7 @@ impl DuplicateColumn {
 
 impl fmt::Display for DuplicateColumn {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "duplicate field name {:?}", self.name())
+        write!(formatter, "duplicate column name {:?}", self.name())
     }
 }
 

@@ -144,12 +144,12 @@ async fn direct_reply_publishes_before_another_blocks_final_chunk() {
     };
     assert_eq!(control.epoch(), later.epoch);
     assert_eq!(control.request_id(), Some(later.id));
-    let ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ParseDate(WireResult::Value(text)))) =
+    let ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ParseDate(WireResult::Value(string)))) =
         control.into_body()
     else {
         panic!("the direct reply keeps its operation");
     };
-    assert_eq!(text, "interleaved date");
+    assert_eq!(string, "interleaved date");
     assert_eq!(reserved_block.unfinished_block(), Some((6, 2)));
     assert!(expectations.open(later).is_err());
 
@@ -1616,12 +1616,15 @@ async fn an_unclaimed_oversized_document_action_yields_to_cooperative_stop() {
     };
     // JSON escapes every NUL as six bytes. The decoded string is much smaller
     // than the 64 MiB wire budget which either control would exceed.
-    let text = "\0".repeat(11 * 1024 * 1024);
+    let string = "\0".repeat(11 * 1024 * 1024);
     let continuation = WireContinuation {
         remaining_ms: 0,
         ordinal: turn.ordinal,
         decision: WireDecision::Engine {
-            error: WireEngineError::from_model(&EngineError::request("oversized decision", &text)),
+            error: WireEngineError::from_model(&EngineError::request(
+                "oversized decision",
+                &string,
+            )),
         },
     };
     let claim = Arc::new(DecisionClaim::default());
@@ -1644,7 +1647,7 @@ async fn an_unclaimed_oversized_document_action_yields_to_cooperative_stop() {
     let request = Arc::new(
         PreparedRequest::child(
             child,
-            WireOperation::Ask(WireQuery::ParseDate { date: text }),
+            WireOperation::Ask(WireQuery::ParseDate { date: string }),
             turn,
         )
         .unwrap(),

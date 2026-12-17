@@ -286,14 +286,14 @@ fn aggregate_limit_is_checked_at_declaration_and_before_budget_sampling() {
     ));
 }
 
-fn date_request(text: String) -> WireControl {
+fn date_request(date: String) -> WireControl {
     WireControl::new(
         EPOCH,
         Some(ID),
         ControlBody::Request(WireRequest {
             remaining_ms: 0,
             parent_document: None,
-            operation: WireOperation::Ask(WireQuery::ParseDate { date: text }),
+            operation: WireOperation::Ask(WireQuery::ParseDate { date }),
         }),
     )
     .unwrap()

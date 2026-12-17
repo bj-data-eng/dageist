@@ -1,4 +1,4 @@
-//! Authored editor steps shared by text and native integration tests.
+//! Authored editor steps shared by text-form and native integration tests.
 
 use dageist_editor::allowed::Literal;
 use dageist_editor::catalog::StepFrame;

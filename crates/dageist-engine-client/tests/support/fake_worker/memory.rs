@@ -21,7 +21,7 @@ pub(crate) const MEMORY: WireMemory = WireMemory {
 /// The question the worker holds, with the request it was asked in.
 struct Held {
     id: RequestId,
-    text: String,
+    string: String,
 }
 
 fn read_held_question(input: &mut impl Read, epoch: Epoch) -> Held {
@@ -31,12 +31,12 @@ fn read_held_question(input: &mut impl Read, epoch: Epoch) -> Held {
     let ControlBody::Request(request) = control.into_body() else {
         panic!("expected a question");
     };
-    let WireOperation::Ask(WireQuery::ParseDate { date: text }) = request.operation else {
+    let WireOperation::Ask(WireQuery::ParseDate { date: string }) = request.operation else {
         panic!("expected a question to hold");
     };
     Held {
         id,
-        text: text.clone(),
+        string: string.clone(),
     }
 }
 
@@ -46,7 +46,7 @@ fn answer(output: &mut impl Write, epoch: Epoch, held: &Held) {
         epoch,
         Some(held.id),
         ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ParseDate(
-            WireResult::Value(format!("{}:{}", held.id.get(), held.text)),
+            WireResult::Value(format!("{}:{}", held.id.get(), held.string)),
         ))),
     );
 }
@@ -90,7 +90,7 @@ pub(crate) fn serve_memory_fixture(
         let ControlBody::Request(request) = control.into_body() else {
             panic!("expected a question");
         };
-        let WireOperation::Ask(WireQuery::ParseDate { date: text }) = request.operation else {
+        let WireOperation::Ask(WireQuery::ParseDate { date: string }) = request.operation else {
             panic!("expected a question");
         };
         answer(
@@ -98,7 +98,7 @@ pub(crate) fn serve_memory_fixture(
             epoch,
             &Held {
                 id,
-                text: text.clone(),
+                string: string.clone(),
             },
         );
     }
@@ -129,7 +129,7 @@ pub(crate) fn serve_silent_memory_fixture(
                     fs::write(epoch_marker(root, "memory-asked", epoch), []).unwrap();
                 }
             }
-            WireOperation::Ask(WireQuery::ParseDate { date: text }) => {
+            WireOperation::Ask(WireQuery::ParseDate { date: string }) => {
                 if epoch_marker(root, "release", epoch).exists()
                     && let Some(late) = unanswered.take()
                 {
@@ -145,7 +145,7 @@ pub(crate) fn serve_silent_memory_fixture(
                     epoch,
                     &Held {
                         id,
-                        text: text.clone(),
+                        string: string.clone(),
                     },
                 );
             }

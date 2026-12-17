@@ -4,7 +4,7 @@
 //! An edit names the revision it was made against and is refused as stale
 //! when what it edits has moved on, so that an edit made on an old view is
 //! never made on a newer state. The graph, the layout and each document count
-//! their revisions apart: moving a box does not make an open step edit stale,
+//! their revisions apart: moving a node does not make an open step edit stale,
 //! and editing one transform's steps does not make an edit of the graph stale.
 
 use std::collections::BTreeMap;
@@ -224,7 +224,7 @@ impl Session {
         Ok(Ok(edited.added))
     }
 
-    /// Sets the bounds of the box of `node`, on the layout at `revision`.
+    /// Sets the node bounds of `node`, on the layout at `revision`.
     ///
     /// # Errors
     ///
@@ -245,7 +245,7 @@ impl Session {
     }
 
     /// What a workspace saves of the session: the graph, the layout, and each transform's
-    /// document as the text [`Document::write_indented`] gives, which diffs line by line.
+    /// document as the string [`Document::write_indented`] gives, which diffs line by line.
     #[must_use]
     pub fn saved(&self) -> Saved {
         Saved {
@@ -284,8 +284,8 @@ impl Session {
                 continue;
             }
             let document = match documents.remove(node) {
-                Some(text) => {
-                    Document::read(&text, policy).map_err(|error| SavedError::UnreadSteps {
+                Some(string) => {
+                    Document::read(&string, policy).map_err(|error| SavedError::UnreadSteps {
                         node: node.clone(),
                         error,
                     })?

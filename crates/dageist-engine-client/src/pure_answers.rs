@@ -123,8 +123,8 @@ mod tests {
 
     use super::*;
 
-    fn key(text: String) -> Option<QuestionKey> {
-        QuestionKey::of(&WireOperation::Ask(WireQuery::ParseDate { date: text }))
+    fn key(string: String) -> Option<QuestionKey> {
+        QuestionKey::of(&WireOperation::Ask(WireQuery::ParseDate { date: string }))
     }
 
     fn record(cache: &mut PureAnswers, index: usize, result: String) -> bool {
@@ -146,13 +146,13 @@ mod tests {
 
     #[test]
     fn canonical_question_identity_includes_the_variant_and_literal_bits() {
-        let text = "2024-03-29".to_owned();
-        let date = key(text.clone()).unwrap();
+        let string = "2024-03-29".to_owned();
+        let date = key(string.clone()).unwrap();
         let pattern = QuestionKey::of(&WireOperation::Ask(WireQuery::CheckPattern {
-            pattern: text.clone(),
+            pattern: string.clone(),
         }))
         .unwrap();
-        assert!(date == key(text).unwrap());
+        assert!(date == key(string).unwrap());
         assert!(date != pattern);
 
         let literal = |number| {

@@ -130,9 +130,9 @@ impl InputReads for InsideTheDocument {
         &self,
         request: &RequestContext,
         dtype: &str,
-        text: &str,
+        string: &str,
     ) -> Result<Scalar, QueryError<InputError>> {
-        engine().parse_parameter(request, dtype, text)
+        engine().parse_parameter(request, dtype, string)
     }
 
     fn describe_inputs(
@@ -766,7 +766,7 @@ fn work_done_on_a_session_holds_for_a_live_session_only_while_no_revision_it_use
     let before = session.clone();
     assert!(before.same_work(&session));
 
-    // A move of a box changes the layout and nothing a walk reads.
+    // A move of a node changes the layout and nothing a walk reads.
     let layout = session.layout_revision();
     session
         .set_bounds(
@@ -828,7 +828,7 @@ fn a_transform_has_a_document_of_its_own_and_removing_it_drops_its_document_and_
         .unwrap()
         .unwrap();
     assert_eq!(session.layout_revision(), layout + 1);
-    // Moving the box leaves the graph's revision where it was.
+    // Moving the node leaves the graph's revision where it was.
     assert_eq!(session.graph_revision(), 2);
     edit(
         &mut session,

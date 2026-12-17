@@ -217,8 +217,8 @@ impl Scalar {
 
 fn check_value(dtype: &Dtype, value: &ScalarValue) -> Result<(), ScalarError> {
     let mut leaf = dtype;
-    while let Dtype::List(element) = leaf {
-        leaf = element;
+    while let Dtype::List(inner) = leaf {
+        leaf = inner;
     }
     if matches!(
         leaf,

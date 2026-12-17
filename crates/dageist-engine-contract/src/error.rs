@@ -120,7 +120,7 @@ impl fmt::Display for StaleHandle {
     }
 }
 
-/// The text of a diagnostic whose original is not kept.
+/// The message of a diagnostic whose original is not kept.
 #[derive(Debug)]
 pub(crate) struct DiagnosticText(pub(crate) String);
 
@@ -136,14 +136,16 @@ impl EngineError {
     /// A copy that keeps the context, the classification and the wording of the error.
     ///
     /// An error holds its original cause, which cannot be copied, so the copy holds the cause's
-    /// text in its place.
+    /// message in its place.
     #[must_use]
     pub fn duplicate(&self) -> Self {
-        let text = |source: &dyn Error| Box::new(DiagnosticText(source.to_string()));
+        let string = |source: &dyn Error| Box::new(DiagnosticText(source.to_string()));
         let source = match &self.source {
-            EngineErrorSource::Backend(source) => EngineErrorSource::Backend(text(source.as_ref())),
+            EngineErrorSource::Backend(source) => {
+                EngineErrorSource::Backend(string(source.as_ref()))
+            }
             EngineErrorSource::Io(source) => EngineErrorSource::RemoteIo {
-                source: text(source),
+                source: string(source),
                 kind: source.kind().into(),
                 raw_os_error: source.raw_os_error(),
             },
@@ -152,19 +154,21 @@ impl EngineError {
                 kind,
                 raw_os_error,
             } => EngineErrorSource::RemoteIo {
-                source: text(source.as_ref()),
+                source: string(source.as_ref()),
                 kind: *kind,
                 raw_os_error: *raw_os_error,
             },
             EngineErrorSource::Request(message) => EngineErrorSource::Request(message.clone()),
             EngineErrorSource::Cancelled => EngineErrorSource::Cancelled,
             EngineErrorSource::DeadlineExceeded => EngineErrorSource::DeadlineExceeded,
-            EngineErrorSource::Stopped(source) => EngineErrorSource::Stopped(text(source.as_ref())),
+            EngineErrorSource::Stopped(source) => {
+                EngineErrorSource::Stopped(string(source.as_ref()))
+            }
             EngineErrorSource::OutOfMemory(source) => {
-                EngineErrorSource::OutOfMemory(text(source.as_ref()))
+                EngineErrorSource::OutOfMemory(string(source.as_ref()))
             }
             EngineErrorSource::Unavailable(source) => {
-                EngineErrorSource::Unavailable(text(source.as_ref()))
+                EngineErrorSource::Unavailable(string(source.as_ref()))
             }
             EngineErrorSource::StaleHandle(handle) => EngineErrorSource::StaleHandle(*handle),
             EngineErrorSource::LimitExceeded(exceeded) => {

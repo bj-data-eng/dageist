@@ -16,8 +16,8 @@
 //! nothing of. [`Graph::gaps`] says what a node still lacks, and
 //! [`Graph::order`] gives the order nodes are worked out in.
 //!
-//! The [`Layout`] holds where each node's box stands, apart from the graph,
-//! so that moving a box is not a change to what the pipeline does.
+//! The [`Layout`] holds each node's canvas position and node bounds, apart from the graph,
+//! so that moving a node is not a change to what the pipeline does.
 
 #![forbid(unsafe_code)]
 

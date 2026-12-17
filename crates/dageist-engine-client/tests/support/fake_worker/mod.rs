@@ -330,14 +330,14 @@ pub(crate) fn worker(scenario: &str, root: &Path) {
         };
         assert_eq!(request.parent_document, None);
         assert!((1..=CALL_BUDGET.as_millis() as u64).contains(&request.remaining_ms));
-        let WireOperation::Ask(WireQuery::ParseDate { date: text }) = &request.operation else {
+        let WireOperation::Ask(WireQuery::ParseDate { date: string }) = &request.operation else {
             panic!("expected questions operation");
         };
         if scenario == "stream-ceiling" {
-            assert!(text == "ordinary query after oversized control");
+            assert!(string == "ordinary query after oversized control");
         }
         let reply = ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ParseDate(
-            WireResult::Value(format!("{}:{text}", id.get())),
+            WireResult::Value(format!("{}:{string}", id.get())),
         )));
         if first && scenario == "abort" {
             process::abort();
@@ -346,7 +346,7 @@ pub(crate) fn worker(scenario: &str, root: &Path) {
             process::exit(if first { 41 } else { 42 });
         }
         if first && scenario == "duplicate-reply" && id.get() == 2 {
-            assert_eq!(text, "break pipe");
+            assert_eq!(string, "break pipe");
             send_control(
                 &mut output,
                 epoch,
@@ -361,7 +361,7 @@ pub(crate) fn worker(scenario: &str, root: &Path) {
             fs::write(epoch_marker(root, "request", epoch), []).unwrap();
             match scenario {
                 "generated-protocol" => {
-                    protocol_fuzz::respond(&mut output, root, epoch, id, text, reply);
+                    protocol_fuzz::respond(&mut output, root, epoch, id, string, reply);
                     continue;
                 }
                 "stream-echo" => {

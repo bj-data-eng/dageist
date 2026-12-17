@@ -1,5 +1,5 @@
 use crate::{
-    ArgumentKind, Comment, Expr, ExprKind, Trailer, LiteralValue, Position, Span, SyntaxProblem,
+    ArgumentKind, Comment, Expr, ExprKind, LiteralValue, Position, Span, SyntaxProblem, Trailer,
     parse, print, print_line,
 };
 

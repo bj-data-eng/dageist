@@ -250,12 +250,12 @@ impl DtypeNode {
                 precision: wire_dimension(*precision, "precision")?,
                 scale: wire_dimension(*scale, "scale")?,
             },
-            Dtype::List(element) => {
-                Self::encode(element, depth + 1, nodes)?;
+            Dtype::List(inner) => {
+                Self::encode(inner, depth + 1, nodes)?;
                 Self::List {}
             }
-            Dtype::Array(element, width) => {
-                Self::encode(element, depth + 1, nodes)?;
+            Dtype::Array(inner, width) => {
+                Self::encode(inner, depth + 1, nodes)?;
                 Self::Array {
                     width: wire_dimension(*width, "width")?,
                 }
@@ -312,9 +312,9 @@ impl DtypeNode {
                 model_dimension(precision, "precision")?,
                 model_dimension(scale, "scale")?,
             ),
-            Self::List {} => Dtype::List(element(&mut children)?),
+            Self::List {} => Dtype::List(inner(&mut children)?),
             Self::Array { width } => {
-                Dtype::Array(element(&mut children)?, model_dimension(width, "width")?)
+                Dtype::Array(inner(&mut children)?, model_dimension(width, "width")?)
             }
             Self::Struct { field_names } => Dtype::Struct(
                 field_names
@@ -329,11 +329,11 @@ impl DtypeNode {
     }
 }
 
-fn element(children: &mut impl Iterator<Item = Dtype>) -> Result<Box<Dtype>, ModelError> {
+fn inner(children: &mut impl Iterator<Item = Dtype>) -> Result<Box<Dtype>, ModelError> {
     children
         .next()
         .map(Box::new)
-        .ok_or_else(|| ModelError::shape("dtype", "one element dtype"))
+        .ok_or_else(|| ModelError::shape("dtype", "one inner dtype"))
 }
 
 fn wire_dimension(value: usize, field: &'static str) -> Result<u64, ModelError> {

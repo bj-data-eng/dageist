@@ -11,7 +11,7 @@ use dageist_engine_contract::{
     Call, DocumentDtype, Expression, Root, Segment, StepId, TimeZonePolicy, Value,
 };
 use dageist_syntax::{
-    Argument, ArgumentKind, Trailed, Comment, Expr, ExprKind, Trailer, Literal, LiteralValue, Span,
+    Argument, ArgumentKind, Comment, Expr, ExprKind, Literal, LiteralValue, Span, Trailed, Trailer,
 };
 
 use crate::error::{Problem, ReadError};
@@ -33,7 +33,7 @@ use crate::spans::{self, CallSpans, ExpressionSpans, Parts, ValueSpans};
 /// # Errors
 ///
 /// When the source text is not in the notation, names what the catalogue lacks or leaves out,
-/// gives an argument the catalogue refuses, or puts a call where it cannot stand. The error has
+/// gives an argument the catalogue refuses, or puts a call in a context where it is not valid. The error has
 /// the span of the part of the source text refused, and the reason.
 pub fn read(text: &str, policy: TimeZonePolicy) -> Result<Document, ReadError> {
     let source = dageist_syntax::parse(text)
@@ -62,7 +62,7 @@ pub fn read(text: &str, policy: TimeZonePolicy) -> Result<Document, ReadError> {
         let given = step_name(group)?;
         let entry = resolve(Owner::Frame, group)?;
         let (call, _) = bind(entry, arguments, group.name_span(), policy)?;
-        // A step is checked for where it stands as it is read; its name is known once every
+        // A step is checked in its context as it is read; its name is known once every
         // step's entry and given name are.
         let placeholder = StepId::new(names::stem(entry))
             .map_err(|_| ReadError::new(group.name_span(), Problem::EmptyStepName))?;
@@ -654,7 +654,9 @@ const fn expects(kind: Kind) -> &'static str {
         Kind::Value(ValueType::String) => "a string",
         Kind::Value(ValueType::Date) => "a date",
         Kind::Value(ValueType::Any) => "an integer, a float, a string or a Boolean",
-        Kind::Value(ValueType::AnyOrList) => "an integer, a float, a string, a Boolean or a list literal",
+        Kind::Value(ValueType::AnyOrList) => {
+            "an integer, a float, a string, a Boolean or a list literal"
+        }
         Kind::Boolean => "a Boolean",
         Kind::Choice(_) => "a choice",
         Kind::Dtype => "a dtype",
@@ -937,7 +939,10 @@ fn dtype_spelling(written: &Expr) -> Result<String, ReadError> {
             "Duration" => "Duration(time_unit='us')".to_owned(),
             other => other.to_owned(),
         }),
-        [Trailer::Attribute { name, .. }, Trailer::Call { arguments, .. }] => {
+        [
+            Trailer::Attribute { name, .. },
+            Trailer::Call { arguments, .. },
+        ] => {
             let parameters: &[(&str, Option<&str>)] = match name.as_str() {
                 "List" => &[("inner", None)],
                 "Datetime" => &[("time_unit", Some("'us'")), ("time_zone", Some("None"))],

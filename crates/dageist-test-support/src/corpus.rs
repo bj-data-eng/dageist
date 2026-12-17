@@ -7,7 +7,7 @@
 
 use std::path::{Path, PathBuf};
 
-/// The steps of the corpus's transform, as the text of their file.
+/// The steps of the corpus's transform, as the contents of their file.
 const TIMING_STEPS: &str =
     include_str!("../corpus/timing/nodes/00000000-0000-7000-8000-000000000006/steps.json");
 
@@ -25,7 +25,7 @@ pub fn timing_table(name: &str) -> PathBuf {
     timing_corpus().join("data").join(name)
 }
 
-/// The steps of the corpus's transform, as the text of a step document.
+/// The steps of the corpus's transform, as the text form of a step document.
 #[must_use]
 pub fn timing_steps() -> &'static str {
     TIMING_STEPS

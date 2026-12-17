@@ -102,49 +102,49 @@ impl LocalPolarsQuestions for FixtureQuestions {
     fn parse_date(
         &self,
         _: &RequestContext,
-        text: &str,
+        string: &str,
     ) -> Result<String, QueryError<DateParseError>> {
-        panic!("unexpected date question: {text:?}")
+        panic!("unexpected date question: {string:?}")
     }
 
     fn check_pattern(
         &self,
         context: &RequestContext,
-        text: &str,
+        string: &str,
     ) -> Result<(), QueryError<PatternError>> {
         context.check().map_err(QueryError::Engine)?;
         match self.pattern {
-            Some(reply) => reply(text).map_err(QueryError::Rejected),
-            None => panic!("unexpected pattern question: {text:?}"),
+            Some(reply) => reply(string).map_err(QueryError::Rejected),
+            None => panic!("unexpected pattern question: {string:?}"),
         }
     }
 
     fn check_json_path(
         &self,
         _: &RequestContext,
-        text: &str,
+        string: &str,
     ) -> Result<(), QueryError<PatternError>> {
-        panic!("unexpected json-path question: {text:?}")
+        panic!("unexpected json-path question: {string:?}")
     }
 
     fn pattern_groups(
         &self,
         _: &RequestContext,
-        text: &str,
+        string: &str,
     ) -> Result<Vec<String>, QueryError<PatternError>> {
-        panic!("unexpected pattern-groups question: {text:?}")
+        panic!("unexpected pattern-groups question: {string:?}")
     }
 
     fn check_duration(
         &self,
         context: &RequestContext,
-        text: &str,
+        string: &str,
         using: DurationUse,
         on: &TemporalDtype,
     ) -> Result<(), QueryError<DurationError>> {
         context.check().map_err(QueryError::Engine)?;
         let reply = self.duration.expect("unexpected duration question");
-        reply(text, using, on).map_err(QueryError::Rejected)
+        reply(string, using, on).map_err(QueryError::Rejected)
     }
 
     fn range_count(

@@ -381,11 +381,11 @@ fn eight_public_openings_hold_the_ninth_until_settle() {
         let held: Vec<_> = (0..7)
             .map(|index| {
                 scope.spawn(move || {
-                    let text = format!("credit-held-{index}");
+                    let string = format!("credit-held-{index}");
                     let answer = client
-                        .parse_date(&context(budget), &text)
+                        .parse_date(&context(budget), &string)
                         .expect("held date reply");
-                    assert_eq!(answer, text);
+                    assert_eq!(answer, string);
                 })
             })
             .collect();

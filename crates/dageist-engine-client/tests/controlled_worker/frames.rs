@@ -88,10 +88,10 @@ fn streamed_requests_and_replies() {
     let fixture = Fixture::new();
     let client = fixture.client("stream-echo", TimeZonePolicy::Validate);
     let initial = ready(&client);
-    let text = large_string();
-    let answer = parse_date(&client, &text);
+    let string = large_string();
+    let answer = parse_date(&client, &string);
     assert!(
-        answer.strip_prefix("1:") == Some(text.as_str()),
+        answer.strip_prefix("1:") == Some(string.as_str()),
         "large echo differs"
     );
     assert!(epoch_marker(&fixture.0, "received-transfer", initial.epoch).exists());
@@ -112,8 +112,8 @@ fn oversized_control_is_rejected_before_writing() {
     let initial = ready(&client);
     let error = {
         // The literal alone fills 64 MiB, before the JSON envelope and final budget.
-        let text = "x".repeat(64 * 1024 * 1024);
-        question_failure(client.parse_date(&context(Duration::from_secs(15)), &text))
+        let string = "x".repeat(64 * 1024 * 1024);
+        question_failure(client.parse_date(&context(Duration::from_secs(15)), &string))
     };
     let failure = worker_failure(&error);
     assert!(matches!(failure.underlying(), WorkerFailure::Encode(_)));
@@ -216,9 +216,9 @@ fn blocked_request_checks_early_response_scope() {
         let fixture = Fixture::new();
         let client = fixture.client(scenario, TimeZonePolicy::Validate);
         let initial = ready(&client);
-        let text = large_string();
+        let string = large_string();
         let request = context(CALL_BUDGET);
-        let error = question_failure(client.parse_date(&request, &text));
+        let error = question_failure(client.parse_date(&request, &string));
         if scenario == "stream-early-expiry" {
             assert!(error.is_deadline_exceeded());
         } else {

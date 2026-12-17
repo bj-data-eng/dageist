@@ -58,7 +58,7 @@ impl Case {
     }
 
     /// Makes a case from generation entropy. The base is drawn from a small alphabet, so that
-    /// it repeats itself as text does, and the target is the base after a run of edits:
+    /// it repeats itself as a text file does, and the target is the base after a run of edits:
     /// inserting, deleting, replacing and moving ranges.
     fn generate(entropy: &[u8]) -> Self {
         let mut bytes = entropy.iter().copied();

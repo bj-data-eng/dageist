@@ -4,7 +4,8 @@ use crate::error::{MAX_DEPTH, SyntaxError, SyntaxProblem};
 use crate::lex::{Token, TokenKind, tokens};
 use crate::span::Span;
 use crate::tree::{
-    Argument, ArgumentKind, Trailed, Comment, Expr, ExprKind, Trailer, Literal, LiteralValue, SyntaxTree,
+    Argument, ArgumentKind, Comment, Expr, ExprKind, Literal, LiteralValue, SyntaxTree, Trailed,
+    Trailer,
 };
 
 /// Python's keywords. `True`, `False` and `None` are literals; any other is refused where a name

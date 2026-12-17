@@ -56,11 +56,11 @@ fn engine_diagnostics_preserve_context_message_and_control_classification() {
             [false, true, false],
         ),
     ];
-    for (original, text, classification) in cases {
+    for (original, string, classification) in cases {
         let wire = WireEngineError::from_model(&original);
         let restored = json_roundtrip(&wire).into_model();
-        assert_eq!(original.to_string(), text);
-        assert_eq!(restored.to_string(), text);
+        assert_eq!(original.to_string(), string);
+        assert_eq!(restored.to_string(), string);
         assert_eq!(
             restored.source().map(ToString::to_string),
             original.source().map(ToString::to_string)
@@ -268,11 +268,11 @@ fn all_build_variants_keep_fields_and_display_and_remote_strings_are_owned() {
             "failed to build",
         ),
     ];
-    for (original, text) in cases {
+    for (original, string) in cases {
         let wire = WireBuildError::from_model(&original);
         let restored = json_roundtrip(&wire).into_model();
-        assert_eq!(original.to_string(), text);
-        assert_eq!(restored.to_string(), text);
+        assert_eq!(original.to_string(), string);
+        assert_eq!(restored.to_string(), string);
         assert_eq!(
             restored.source().map(ToString::to_string),
             original.source().map(ToString::to_string)
@@ -514,7 +514,7 @@ fn a_client_conclusion_held_by_a_worker_stops_a_build_with_debug_assertions() {
     }
 }
 
-/// Any other build reports the fault as the backend failure it is, with the error's text.
+/// Any other build reports the fault as the backend failure it is, with the error's message.
 #[cfg(not(debug_assertions))]
 #[test]
 fn a_client_conclusion_held_by_a_worker_is_reported_as_a_backend_failure() {
@@ -589,8 +589,8 @@ fn a_worker_cannot_send_the_clients_own_conclusions() {
         r#"{"context":"engine subprocess","cause":{"kind":"unavailable","message":"incompatible"}}"#,
         r#"{"context":"engine handle","cause":{"kind":"stale_handle","handle":"frame"}}"#,
     ];
-    for text in own {
-        let refused = serde_json::from_str::<WireEngineError>(text).expect_err(text);
+    for string in own {
+        let refused = serde_json::from_str::<WireEngineError>(string).expect_err(string);
         assert!(
             refused.to_string().contains("the client's own conclusion"),
             "{refused}"

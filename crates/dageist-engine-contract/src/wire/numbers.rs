@@ -6,12 +6,12 @@ use super::model::ModelError;
 
 pub(super) fn encode_hex(bytes: &[u8]) -> String {
     const DIGITS: &[u8; 16] = b"0123456789abcdef";
-    let mut text = String::with_capacity(2 * bytes.len());
+    let mut string = String::with_capacity(2 * bytes.len());
     for &byte in bytes {
-        text.push(char::from(DIGITS[usize::from(byte >> 4)]));
-        text.push(char::from(DIGITS[usize::from(byte & 15)]));
+        string.push(char::from(DIGITS[usize::from(byte >> 4)]));
+        string.push(char::from(DIGITS[usize::from(byte & 15)]));
     }
-    text
+    string
 }
 
 const fn hex_digit(digit: u8) -> Option<u8> {
@@ -24,7 +24,7 @@ const fn hex_digit(digit: u8) -> Option<u8> {
 
 pub(super) fn decode_hex<const N: usize>(
     field: &'static str,
-    text: &str,
+    string: &str,
 ) -> Result<[u8; N], ModelError> {
     let invalid = || {
         ModelError::invalid(
@@ -32,11 +32,11 @@ pub(super) fn decode_hex<const N: usize>(
             format!("expected {} lowercase hexadecimal digits", 2 * N),
         )
     };
-    if text.len() != 2 * N {
+    if string.len() != 2 * N {
         return Err(invalid());
     }
     let mut output = [0; N];
-    for (byte, digits) in output.iter_mut().zip(text.as_bytes().as_chunks::<2>().0) {
+    for (byte, digits) in output.iter_mut().zip(string.as_bytes().as_chunks::<2>().0) {
         let high = hex_digit(digits[0]).ok_or_else(invalid)?;
         let low = hex_digit(digits[1]).ok_or_else(invalid)?;
         *byte = (high << 4) | low;
@@ -46,11 +46,11 @@ pub(super) fn decode_hex<const N: usize>(
 
 pub(super) fn decode_decimal<T: FromStr + Display>(
     field: &'static str,
-    text: &str,
+    string: &str,
 ) -> Result<T, ModelError> {
     let invalid = || ModelError::invalid(field, "expected a canonical decimal integer in range");
-    let value: T = text.parse().map_err(|_| invalid())?;
-    if value.to_string() != text {
+    let value: T = string.parse().map_err(|_| invalid())?;
+    if value.to_string() != string {
         return Err(invalid());
     }
     Ok(value)

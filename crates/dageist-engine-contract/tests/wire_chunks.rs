@@ -80,13 +80,16 @@ fn the_chunk_data_cap_includes_the_address() {
 #[test]
 fn block_stream_metadata_has_checked_duration_and_preserves_all_facts() {
     let wire = WireBlockStream::new(StreamId::new(9).unwrap(), 19, 7, 2, Duration::new(3, 4));
-    let text = r#"{"stream":9,"length":19,"rows":7,"columns":2,"build_time":{"seconds":3,"nanoseconds":4}}"#;
-    assert_eq!(serde_json::to_string(&wire).unwrap(), text);
-    assert_eq!(serde_json::from_str::<WireBlockStream>(text).unwrap(), wire);
+    let string = r#"{"stream":9,"length":19,"rows":7,"columns":2,"build_time":{"seconds":3,"nanoseconds":4}}"#;
+    assert_eq!(serde_json::to_string(&wire).unwrap(), string);
+    assert_eq!(
+        serde_json::from_str::<WireBlockStream>(string).unwrap(),
+        wire
+    );
     for changed in [
-        text.replace("\"nanoseconds\":4", "\"nanoseconds\":1000000000"),
-        text.replace("\"stream\":9", "\"stream\":0"),
-        text.replace("\"columns\":2", "\"columns\":2,\"unknown\":0"),
+        string.replace("\"nanoseconds\":4", "\"nanoseconds\":1000000000"),
+        string.replace("\"stream\":9", "\"stream\":0"),
+        string.replace("\"columns\":2", "\"columns\":2,\"unknown\":0"),
     ] {
         assert!(serde_json::from_str::<WireBlockStream>(&changed).is_err());
     }

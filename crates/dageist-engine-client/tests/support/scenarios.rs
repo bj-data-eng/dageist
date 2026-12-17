@@ -344,7 +344,7 @@ impl WorkingDocumentFixture {
         use dageist_engine_contract::TimeUnit;
         if matches!(self, Self::CountedFailure) {
             Schema::try_from_columns(vec![
-                Field::new("moment", Dtype::Datetime(TimeUnit::Microseconds, None)),
+                Field::new("timestamp", Dtype::Datetime(TimeUnit::Microseconds, None)),
                 Field::new("bad", Dtype::String),
             ])
             .unwrap()
@@ -372,7 +372,7 @@ impl WorkingDocumentFixture {
             Self::CountedFailure => {
                 let bad = Expression::from_parts(column("bad"), vec![]);
                 let offset = Expression::from_parts(
-                    column("moment"),
+                    column("timestamp"),
                     vec![Call::from_parts(
                         "Expr.dt.offset_by",
                         vec![NamedArgument::new("by", Value::Expression(bad))],

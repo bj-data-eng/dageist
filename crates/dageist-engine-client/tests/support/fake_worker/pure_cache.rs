@@ -20,13 +20,13 @@ use crate::scenarios::pure_cache::{
     Case, DISTINCT, REBUILT_ANSWER, REJECT_REASON, REJECTED, REPEATED, RETIRE,
 };
 
-pub(crate) fn record(root: &Path, epoch: Epoch, text: &str) {
+pub(crate) fn record(root: &Path, epoch: Epoch, string: &str) {
     let mut trace = OpenOptions::new()
         .create(true)
         .append(true)
         .open(epoch_marker(root, "pure-cache-wire", epoch))
         .unwrap();
-    writeln!(trace, "{text}").unwrap();
+    writeln!(trace, "{string}").unwrap();
 }
 
 pub(crate) fn request(control: WireControl, epoch: Epoch) -> (RequestId, WireRequest) {
@@ -40,22 +40,22 @@ pub(crate) fn request(control: WireControl, epoch: Epoch) -> (RequestId, WireReq
 }
 
 pub(crate) fn date_string(operation: WireOperation) -> String {
-    let WireOperation::Ask(WireQuery::ParseDate { date: text }) = operation else {
+    let WireOperation::Ask(WireQuery::ParseDate { date: string }) = operation else {
         panic!("expected a date question");
     };
-    text
+    string
 }
 
 pub(crate) fn answer_date(
     output: &mut impl Write,
     epoch: Epoch,
     id: RequestId,
-    text: &str,
+    string: &str,
     rebuilt: bool,
 ) {
-    let result = match text {
+    let result = match string {
         REPEATED if rebuilt => WireResult::Value(REBUILT_ANSWER.to_owned()),
-        REPEATED | DISTINCT => WireResult::Value(text.to_owned()),
+        REPEATED | DISTINCT => WireResult::Value(string.to_owned()),
         REJECTED => WireResult::Rejected(WireDateParseError::from_model(&DateParseError::new(
             REJECT_REASON.to_owned(),
         ))),
@@ -84,13 +84,13 @@ pub(crate) fn serve(
     while let Some(open) = read_control(input) {
         let (id, question) = request(open, epoch);
         assert!(question.parent_document.is_none());
-        let text = date_string(question.operation);
-        record(root, epoch, &text);
-        if text == RETIRE {
+        let string = date_string(question.operation);
+        record(root, epoch, &string);
+        if string == RETIRE {
             assert!(matches!(case, Case::Rebuilt | Case::SameBuild) && first);
             return;
         }
-        answer_date(output, epoch, id, &text, case == Case::Rebuilt && !first);
+        answer_date(output, epoch, id, &string, case == Case::Rebuilt && !first);
     }
 }
 

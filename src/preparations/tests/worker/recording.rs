@@ -135,9 +135,9 @@ impl InputReads for Recording {
         &self,
         request: &RequestContext,
         dtype: &str,
-        text: &str,
+        string: &str,
     ) -> Result<Scalar, QueryError<InputError>> {
-        self.native.parse_parameter(request, dtype, text)
+        self.native.parse_parameter(request, dtype, string)
     }
 
     fn describe_inputs(
