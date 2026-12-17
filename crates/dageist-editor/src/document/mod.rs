@@ -70,7 +70,7 @@
 //!   against the step's number alone.
 //! - **A way that leads somewhere else.** The way down through the arguments is
 //!   followed as it stands. It is refused where it leads nowhere
-//!   ([`EditProblem::Nothing`], [`EditProblem::DoesNotFit`]), but not where
+//!   ([`EditProblem::Absent`], [`EditProblem::DoesNotFit`]), but not where
 //!   what it leads to is another item, argument or method than the one it was
 //!   made for.
 //!

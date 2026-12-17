@@ -371,7 +371,7 @@ impl<'a> StructArgument<'a> {
 pub(super) enum Gives {
     /// The call decides no field: it gives what the tables say, and keeps the fields of the
     /// struct it follows where it gives one.
-    Nothing,
+    FromTables,
     /// A struct, whose fields are known or not.
     Struct(Option<Fields>),
     /// One value, the field of a struct that was read, or `None` where the walk does not know it.
@@ -492,7 +492,7 @@ pub(super) fn gives(
                 Rule::StructIsFilledForwardOrBackward,
                 format!("`strategy='{strategy}'`"),
             )),
-            _ => Ok(Gives::Nothing),
+            _ => Ok(Gives::FromTables),
         },
         "Expr.struct.drop" if follows_a_struct => {
             let names = given(chosen, "names");
@@ -712,7 +712,7 @@ pub(super) fn gives(
                 Fields::new(fields.iter().map(Field::physical).collect()).ok()
             })))
         }
-        _ => Ok(Gives::Nothing),
+        _ => Ok(Gives::FromTables),
     }
 }
 
@@ -917,7 +917,7 @@ impl Gives {
     /// The dtype a call gives, and the fields of the struct it gives, where it decides them.
     pub(super) fn result(&self) -> Option<(Option<ResultDtype>, Option<Fields>)> {
         Some(match self {
-            Self::Nothing => return None,
+            Self::FromTables => return None,
             Self::Struct(Some(fields)) => (
                 Some(ResultDtype::of_dtype(fields.dtype())),
                 Some(fields.clone()),

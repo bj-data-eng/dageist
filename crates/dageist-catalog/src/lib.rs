@@ -504,7 +504,7 @@ pub enum AsManyAs {
 pub enum Writes {
     /// What the parameter holds is read, not written: a key, a condition, a
     /// table.
-    Nothing,
+    NoColumns,
     /// Each expression the parameter holds, and each entry of pairs of a
     /// column's name and an expression, writes the columns it names.
     Columns,
@@ -559,7 +559,7 @@ impl Parameter {
             shape,
             default,
             role: Role::Plain,
-            writes: Writes::Nothing,
+            writes: Writes::NoColumns,
             keyword_only: false,
             variadic: None,
             at_least_one: false,

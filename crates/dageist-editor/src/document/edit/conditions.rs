@@ -66,9 +66,9 @@ impl Document {
     ///
     /// When `entry` is not in the catalogue ([`EditProblem::UnknownEntry`]), makes no group
     /// ([`EditProblem::NotAGroup`]) or cannot begin an expression, or the group cannot be made
-    /// ([`EditProblem::Refused`]); when the `Location` names no argument ([`EditProblem::Nothing`]) or
+    /// ([`EditProblem::Refused`]); when the `Location` names no argument ([`EditProblem::Absent`]) or
     /// no list ([`EditProblem::WrongLocation`]), or the list holds no item to group
-    /// ([`EditProblem::Nothing`]). Whether the items are conditions is the walk's to judge, as for
+    /// ([`EditProblem::Absent`]). Whether the items are conditions is the walk's to judge, as for
     /// any other edit.
     pub fn group_items(&self, list: &Location, entry: &str) -> Result<Self, EditError> {
         let entry = group_entry(entry, list)?;
@@ -188,7 +188,7 @@ impl Document {
     ///
     /// When the `Location` names no expression, the expression is no condition
     /// ([`EditProblem::NotACondition`]), or it has no such further case
-    /// ([`EditProblem::OutOfRange`]).
+    /// ([`EditProblem::OutOfBounds`]).
     pub fn remove_case(&self, condition: &Location, at: usize) -> Result<Self, EditError> {
         self.with_expression(condition, condition.path().len(), &|held| {
             let thens = thens_of(held)?;

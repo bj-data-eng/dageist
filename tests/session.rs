@@ -714,7 +714,7 @@ fn a_refused_step_stops_the_transform_and_what_reads_it_gets_nothing() {
     .unwrap();
     assert_eq!(problems(&session, &transform), [Problem::StepsStopped]);
     assert!(
-        problems(&session, &output).contains(&Problem::NothingGiven {
+        problems(&session, &output).contains(&Problem::NoTableGiven {
             slot: Slot::Written,
             from: transform,
         })

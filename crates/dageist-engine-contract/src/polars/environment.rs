@@ -178,7 +178,7 @@ mod tests {
     }
 
     /// The changes of settings that choose nothing: each variable is hidden from the worker.
-    fn nothing_chosen() -> Vec<EnvironmentChange> {
+    fn default_settings_changes() -> Vec<EnvironmentChange> {
         vec![
             remove("POLARS_OVERRIDE_TOTAL_MEMORY_MB"),
             remove("POLARS_MAX_THREADS"),
@@ -197,7 +197,7 @@ mod tests {
     fn validation_launches_with_the_spill_directories_and_no_diagnostics_or_bypass() {
         let mut expected = before_the_policy();
         expected.push(remove("POLARS_IGNORE_TIMEZONE_PARSE_ERROR"));
-        expected.extend(nothing_chosen());
+        expected.extend(default_settings_changes());
         assert_eq!(
             launch(TimeZonePolicy::Validate, &EngineSettings::default()),
             expected
@@ -208,7 +208,7 @@ mod tests {
     fn the_bypass_policy_launches_with_the_bypass_set_to_one() {
         let mut expected = before_the_policy();
         expected.push(set("POLARS_IGNORE_TIMEZONE_PARSE_ERROR", "1"));
-        expected.extend(nothing_chosen());
+        expected.extend(default_settings_changes());
         assert_eq!(
             launch(TimeZonePolicy::Bypass, &EngineSettings::default()),
             expected

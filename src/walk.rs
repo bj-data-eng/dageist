@@ -39,7 +39,7 @@ pub enum Problem {
         reason: String,
     },
     /// A slot reads a node that gives nothing, because of its own problems.
-    NothingGiven {
+    NoTableGiven {
         /// The slot.
         slot: Slot,
         /// The node read.
@@ -80,7 +80,7 @@ impl fmt::Display for Problem {
             Self::Gap(Gap::NoFile) => formatter.write_str("no file is chosen"),
             Self::FileUnreadable(reason) => write!(formatter, "the file cannot be read: {reason}"),
             Self::ParameterUnreadable { name, reason } => write!(formatter, "{name}: {reason}"),
-            Self::NothingGiven { slot: read, from } => {
+            Self::NoTableGiven { slot: read, from } => {
                 write!(
                     formatter,
                     "{} reads {from}, which gives nothing",
@@ -453,7 +453,7 @@ impl Session {
                         .and_then(|read| read.columns.clone())
                     {
                         Some(columns) => worked.columns = Some(columns),
-                        None => worked.problems.push(Problem::NothingGiven {
+                        None => worked.problems.push(Problem::NoTableGiven {
                             slot: Slot::Written,
                             from: reference.node().clone(),
                         }),
@@ -495,7 +495,7 @@ impl Session {
             return Ok(Some(()));
         };
         let Some(frame) = workings.frame(table.node()) else {
-            worked.problems.push(Problem::NothingGiven {
+            worked.problems.push(Problem::NoTableGiven {
                 slot: Slot::Table,
                 from: table.node().clone(),
             });
@@ -577,7 +577,7 @@ impl Session {
             }
             Reference::Table { .. } | Reference::Column { .. } => {
                 let Some(frame) = workings.frame(read) else {
-                    return Ok(Err(Problem::NothingGiven {
+                    return Ok(Err(Problem::NoTableGiven {
                         slot: slot.clone(),
                         from: read.clone(),
                     }));

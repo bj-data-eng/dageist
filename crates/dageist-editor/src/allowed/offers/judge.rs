@@ -49,7 +49,7 @@ fn form_of(entry: &Entry, chosen: &Chosen<'_>) -> Vec<(&'static str, String)> {
 enum OptionsGive {
     /// They change no result the table records: no option is set to other than
     /// its default.
-    Nothing,
+    AllDefaults,
     /// The lines that bear on them agree on this.
     Gives(Produces),
     /// The lines that bear on them give different results.
@@ -143,7 +143,7 @@ fn read_options(
             .any(|(chosen_name, chosen_word)| chosen_name == name && chosen_word == word)
     };
     let Some(read_receiver) = measured_as_of(id, receiver) else {
-        return OptionsGive::Nothing;
+        return OptionsGive::AllDefaults;
     };
     // A call given the dtype it gives, as a cast is, gives that dtype whatever it follows, so what
     // it gives is not the class the line was read for that it merely equals.
@@ -173,7 +173,7 @@ fn read_options(
         }
     }
     let Some(first) = gives.first().cloned() else {
-        return OptionsGive::Nothing;
+        return OptionsGive::AllDefaults;
     };
     if gives.iter().all(|produces| *produces == first) {
         OptionsGive::Gives(first)
@@ -362,7 +362,7 @@ pub(super) fn judge(
         // supertype of two of them.
         match read_options(entry, subject_class, chosen.options) {
             _ if coerces(id) => {}
-            OptionsGive::Nothing => {}
+            OptionsGive::AllDefaults => {}
             OptionsGive::Unknown => result = None,
             OptionsGive::Gives(produces) => {
                 result = Some(produces.result.clone());
@@ -410,7 +410,7 @@ pub(super) fn judge(
         // And of the options chosen, which the option table says what they give
         // on the dtype of the value the method follows.
         match read_options(entry, Some(dtype), chosen.options) {
-            OptionsGive::Nothing => {}
+            OptionsGive::AllDefaults => {}
             OptionsGive::Unknown => result = None,
             OptionsGive::Gives(produces) => {
                 result = Some(produces.result.clone());
@@ -773,7 +773,7 @@ pub(super) fn judge(
     // makes fields gives what it says of them: not what the tables measured on a struct of two.
     let mut fields = None;
     match &struct_gives {
-        Gives::Nothing => {
+        Gives::FromTables => {
             if result.as_ref().and_then(ResultDtype::class) == Some(Representative::Struct) {
                 let keeps = receiver_class == Some(Representative::Struct);
                 let (written, held) = fields::kept(chosen.fields.filter(|_| keeps));
