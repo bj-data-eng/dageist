@@ -1043,7 +1043,10 @@ pub fn forbids_unpivot_name(name: &str) -> (Rule, String) {
 ///
 /// The rule that forbids the step and Polars' words, where the two dtypes have no supertype.
 #[must_use]
-pub fn unpivot_opaque_meeting(held: &Dtype, next: &Dtype) -> Option<Result<Dtype, (Rule, String)>> {
+pub fn unpivot_opaque_supertype(
+    held: &Dtype,
+    next: &Dtype,
+) -> Option<Result<Dtype, (Rule, String)>> {
     if *next == Dtype::Null {
         return Some(Ok(held.clone()));
     }
@@ -1546,7 +1549,7 @@ pub fn is_a_set_of_lists(entry: &str) -> bool {
 /// two structs of other names, at execution. The kernel has none either for the inner dtype `Null`
 /// where it meets a null, a list or an array, which it makes of them the dtype of the other.
 #[must_use]
-pub fn meets_without_a_kernel(first: &Dtype, second: &Dtype) -> bool {
+pub fn supertype_has_no_kernel(first: &Dtype, second: &Dtype) -> bool {
     fn is_a_number(dtype: &Dtype) -> bool {
         matches!(
             dtype,
@@ -1655,7 +1658,7 @@ fn forbids_argument_naming(
         && matches!(receiver, Dtype::List(_))
         && elements_of(receiver)
             .zip(elements_of(argument))
-            .is_some_and(|(first, second)| meets_without_a_kernel(first, second))
+            .is_some_and(|(first, second)| supertype_has_no_kernel(first, second))
     {
         return Some((
             Rule::ElementDtypeIsImplemented,

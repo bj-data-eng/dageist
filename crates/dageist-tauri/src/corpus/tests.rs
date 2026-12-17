@@ -751,7 +751,7 @@ const UNKNOWN_NOT_HELD: &[(&str, &str)] = &[
         "no document the corpus plans calculates with a struct, whose fields it does not make; one was not tried, and may be built",
     ),
     (
-        "structs-of-other-fields-meet",
+        "supertype-of-structs-with-other-fields",
         "no document the corpus plans meets a struct with a struct of other fields; one was not tried, and may be built",
     ),
 ];

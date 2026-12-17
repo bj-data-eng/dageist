@@ -325,7 +325,7 @@ impl Step {
             walker.path.clear();
         }
         walker.grouping(self)?;
-        walker.selected_items_meet();
+        walker.selected_items_broadcast();
         walker.written_names_are_distinct();
         walker.step_options(self.call());
         walker.nan_test_columns()?;
@@ -539,7 +539,7 @@ struct Around<'a> {
     /// `having` is given, and is no operand of another call.
     alone: bool,
     /// Whether the method after it is an aggregate, which takes one value of what it gives.
-    meets_an_aggregate: bool,
+    followed_by_an_aggregation: bool,
     /// Whether the expression the method is part of reads no column, which `name.keep` needs.
     reads_no_column: bool,
 }
@@ -560,7 +560,7 @@ enum Cur {
         values: Vec<Valued>,
         /// What the predicates and values met so far give together: one value meets each of them,
         /// and the others are as many as one another.
-        meeting: (Shape, Count),
+        broadcast_length: (Shape, Count),
         /// Where a predicate or a value so far is one that a method took of one value: which a
         /// window refuses and which a parameter read as one value refuses.
         taken: Taken,

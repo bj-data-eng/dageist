@@ -14,8 +14,8 @@ use polars::prelude::{DataType, Expr, IntoLazy, LazyFrame};
 use dageist_catalog::allowed::default_word;
 use dageist_catalog::allowed::table::{
     ContextLine, CountLine, DtypeKey, DtypeLine, ExpressionEnd, OptionLine, OptionValue, Outcome,
-    Produces, Reason, Shape, TABLE_NAME_BEFORE_CLAUSE, later_expressions_of, measured_classes,
-    meets, subject_of,
+    Produces, Reason, Shape, TABLE_NAME_BEFORE_CLAUSE, coerces, later_expressions_of,
+    measured_classes, subject_of,
 };
 use dageist_catalog::allowed::{
     Context, Nested, Outer, forbids_argument_of_classes, forbids_conversion, forbids_receiver,
@@ -760,7 +760,7 @@ fn refused_by_a_rule(
     // The first expression of a function that meets its expressions is judged beside one of its own
     // dtype, as a pair.
     let receiver = receiver.or_else(|| {
-        meets(entry)
+        coerces(entry)
             .then(|| arguments.first().map(|(_, argument)| *argument))
             .flatten()
     })?;
@@ -839,7 +839,7 @@ pub(super) fn dtype_line(job: &DtypeJob) -> DtypeLine {
             let value = argument_expression(job.entry.id().as_str(), parameter, dtype, LEFT)?;
             given.push((parameter, argument_for(job.entry, parameter, value)));
         }
-        let call = if let (true, Some(_)) = (meets(job.entry.id().as_str()), job.receiver) {
+        let call = if let (true, Some(_)) = (coerces(job.entry.id().as_str()), job.receiver) {
             meeting(job.entry, receiver, argument)?
         } else if job.entry.applies() == Applies::Function {
             function(job.entry.id().as_str(), given)?

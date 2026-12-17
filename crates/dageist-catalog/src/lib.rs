@@ -618,11 +618,11 @@ impl Parameter {
         self
     }
 
-    /// The same parameter, which gives as many values as `meets` or one: Polars refuses a
+    /// The same parameter, which gives as many values as `as_many_as` or one: Polars refuses a
     /// replacement whose `new` has other numbers of values than its `old` and is not one value,
     /// and a strict one whose `default` has other numbers than the value it follows.
-    const fn given_as_many_as(mut self, meets: AsManyAs) -> Self {
-        self.as_many_as = Some(meets);
+    const fn given_as_many_as(mut self, as_many_as: AsManyAs) -> Self {
+        self.as_many_as = Some(as_many_as);
         self
     }
 

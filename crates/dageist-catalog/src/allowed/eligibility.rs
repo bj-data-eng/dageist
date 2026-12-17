@@ -12,8 +12,8 @@ use super::measuring_frame::without_the_measuring_frame;
 use super::rules;
 use super::table::{
     Looked, NOT_MEASURED, OptionValue, Outcome, Produces, Reason, SENSITIVE, Shape,
-    TABLE_NAME_BEFORE_CLAUSE, Tables, dtype_name, has_a_subject, is_of_nested_dtypes,
-    measured_classes, meets, read_as,
+    TABLE_NAME_BEFORE_CLAUSE, Tables, coerces, dtype_name, has_a_subject, is_of_nested_dtypes,
+    measured_classes, read_as,
 };
 
 /// How the statement of the refusal of a count of values begins; [`count_statement`] adds the context
@@ -523,7 +523,7 @@ fn is_about_counts(refusal: &Refusal) -> bool {
     }
 }
 
-/// `refusal` of an expression that is or meets a connected list, as it is said of such an
+/// `refusal` of an expression that is or coerces a connected list, as it is said of such an
 /// expression: where it is about how many values the expression gives, the list is the values of
 /// another table, a count of its own and not the rows of this one. A refusal of anything else, a
 /// dtype for one, is as it was.
@@ -928,8 +928,8 @@ pub fn on_receiver(
     }
     // What two expressions meet in is what the pair says: the lines of one alone say nothing of a
     // pair, which Polars may refuse where each runs alone.
-    if receiver.is_none() && meets(id) && (arguments.len() > 1 || !unclassed.is_empty()) {
-        return meet(entry, arguments, unclassed, options);
+    if receiver.is_none() && coerces(id) && (arguments.len() > 1 || !unclassed.is_empty()) {
+        return coerce_pairs(entry, arguments, unclassed, options);
     }
     let stood_in_for = stood_in_for(entry, options);
     // The refusal where the tables hold no line for the call: it names the dtype the method
@@ -983,14 +983,14 @@ pub fn on_receiver(
         // What `is_in` is given and has no class is not judged by the tables, which say nothing of
         // it: Polars judges it as it builds.
         .filter(|parameter| !(id == "Expr.is_in" && unclassed.contains(parameter)))
-        // The expression after the first of a function that meets them is measured beside the
+        // The expression after the first of a function that coerces them is measured beside the
         // first, as a pair, and not alone: the first alone is judged beside one of its own dtype.
-        .filter(|parameter| !is_met_after_the_first(entry, receiver, parameter))
+        .filter(|parameter| !is_coerced_after_the_first(entry, receiver, parameter))
         .collect();
     // What the method is refused for with none of its arguments, which it is measured with where
     // it needs none. Where arguments are given, the lines of the calls that have them say what
-    // Polars does of the call, and which of two failures it meets first, as it casts an argument
-    // it is given before it meets the value it follows, so the refusal of an argument is the one
+    // Polars does of the call, and which of two failures it coerces first, as it casts an argument
+    // it is given before it coerces the value it follows, so the refusal of an argument is the one
     // told.
     // What `is_in` is given and the tables say nothing of is left to Polars, which no line of the
     // call with none of its arguments says.
@@ -1007,9 +1007,9 @@ pub fn on_receiver(
             .map(catalog::Parameter::name)
             .find(|parameter| parameter == name)
             .ok_or_else(|| Refusal::structure(format!("`{id}` has no parameter `{name}`")))?;
-        // What stands after the first of a function that meets its expressions is judged with the
+        // What stands after the first of a function that coerces its expressions is judged with the
         // first, as a pair, where both are given.
-        if is_met_after_the_first(entry, receiver, parameter) {
+        if is_coerced_after_the_first(entry, receiver, parameter) {
             continue;
         }
         given_fits.push(line(Some(parameter), Some(*dtype))?);
@@ -1090,9 +1090,9 @@ pub fn on_receiver(
 }
 
 /// Whether `parameter` holds the expression after the first of a function that
-/// [meets](super::table::MEETING) its expressions and gives the first a parameter of its own,
+/// [coerces](super::table::COERCING) its expressions and gives the first a parameter of its own,
 /// which has no line of its own where the first is not given beside it.
-fn is_met_after_the_first(
+fn is_coerced_after_the_first(
     entry: &Entry,
     receiver: Option<Representative>,
     parameter: &str,
@@ -1102,7 +1102,7 @@ fn is_met_after_the_first(
         && super::table::subject_of(entry) != Some(parameter)
 }
 
-/// What a function that [meets](super::table::MEETING) the expressions it is given says of them, the
+/// What a function that [coerces](super::table::COERCING) the expressions it is given says of them, the
 /// dtypes of two or more by the names of the parameters that hold them, in the order they are
 /// written: what the first and the second meet in, as the pairs of the dtype table say. Of more than
 /// two, only those of one class are judged, as a pair of it; of more classes, what they meet in is
@@ -1112,7 +1112,7 @@ fn is_met_after_the_first(
 /// # Errors
 ///
 /// The first refusal of a pair, in the order they are written.
-fn meet(
+fn coerce_pairs(
     entry: &'static Entry,
     arguments: &[(&str, Representative)],
     unclassed: &[&str],
@@ -1127,7 +1127,7 @@ fn meet(
     if !unclassed.is_empty() || (arguments.len() > 2 && !alike) {
         return Ok(ReceiverFit::of(None));
     }
-    let met = arguments[0].1;
+    let first_class = arguments[0].1;
     let (name, class) = arguments[1];
     let parameter = entry
         .parameters()
@@ -1135,9 +1135,9 @@ fn meet(
         .map(catalog::Parameter::name)
         .find(|parameter| *parameter == name)
         .ok_or_else(|| Refusal::structure(format!("`{id}` has no parameter `{name}`")))?;
-    match tables.dtype(id, Some(parameter), Some(met), Some(class)) {
+    match tables.dtype(id, Some(parameter), Some(first_class), Some(class)) {
         Looked::NotJudged => {
-            let unmeasured = [(arguments[0].0, met), (name, class)]
+            let unmeasured = [(arguments[0].0, first_class), (name, class)]
                 .into_iter()
                 .find(|(_, class)| read_as(id, *class).is_none());
             Err(match unmeasured {
@@ -1149,7 +1149,7 @@ fn meet(
             })
         }
         Looked::Missing => Err(Refusal::structure(format!(
-            "`{id}` is not supported on `{met}` with `{class}`"
+            "`{id}` is not supported on `{first_class}` with `{class}`"
         ))),
         // The correlation of ranks, which `spearman` takes of each expression, is of any dtype that
         // ranks: the dtype `pearson` does not take is not refused, and what it gives of it is not
@@ -1162,7 +1162,7 @@ fn meet(
                 && reason
                     .text
                     .starts_with("`corr` operation not supported for dtype")
-                && !the_ranks_are_of_a_cast_that_fails(met, class)
+                && !the_ranks_are_of_a_cast_that_fails(first_class, class)
                 && options.contains(&("method", "spearman")) =>
         {
             Ok(ReceiverFit::of(None))
@@ -1172,12 +1172,12 @@ fn meet(
     }
 }
 
-/// Whether the correlation of ranks of two expressions of the classes `met` and `class` casts one
+/// Whether the correlation of ranks of two expressions of the classes `first_class` and `class` casts one
 /// to the supertype of both, which Polars 2.2.0 cannot: a list, an array, a struct or a `Duration`
 /// to `String`, a `Duration` to `Date` or `Datetime`, and a numeric value to `Struct`. A numeric
 /// value is cast to a struct of one field alone, which the class does not tell, so a struct
 /// beside one is refused.
-fn the_ranks_are_of_a_cast_that_fails(met: Representative, class: Representative) -> bool {
+fn the_ranks_are_of_a_cast_that_fails(first_class: Representative, class: Representative) -> bool {
     let a_cast_to_string_fails = |held: Representative| {
         held.is_nested() || matches!(held, Representative::Struct | Representative::Duration)
     };
@@ -1187,7 +1187,7 @@ fn the_ranks_are_of_a_cast_that_fails(met: Representative, class: Representative
             Representative::Date | Representative::Datetime | Representative::DatetimeZoned
         )
     };
-    [(met, class), (class, met)]
+    [(first_class, class), (class, first_class)]
         .into_iter()
         .any(|(held, beside)| {
             (held == Representative::String && a_cast_to_string_fails(beside))

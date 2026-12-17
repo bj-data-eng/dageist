@@ -9,7 +9,7 @@ use super::chosen::Chosen;
 use super::insertion_point::{After, ConditionState, InsertionPoint};
 use super::outcome::{Allowance, Ending, Unknown};
 use dageist_catalog::allowed::table::{
-    Outcome, Produces, Shape, Tables, is_method, meets, restored, subject_of,
+    Outcome, Produces, Shape, Tables, coerces, is_method, restored, subject_of,
 };
 use dageist_catalog::allowed::{
     Inner, Outer, ReceiverFit, Representative, ResultDtype, boolean_needed, check_conversions,
@@ -263,7 +263,7 @@ pub(super) fn judge(
                 .any(|(_, class)| *class == Representative::Struct));
     // A struct combined with a struct whose fields differ is cast field by field, and Polars
     // refuses or not by what the fields are, which the tables, measured on one struct, do not say.
-    let meets_other_fields = is_method(entry)
+    let supertype_of_other_fields = is_method(entry)
         && receiver_class == Some(Representative::Struct)
         && chosen.fields.is_some_and(|receiver| {
             chosen
@@ -285,7 +285,7 @@ pub(super) fn judge(
         return refuse(refusal);
     }
     // What the options set are refused for, on the dtype of the value the method follows.
-    if is_method(entry) && !struct_arithmetic && !meets_other_fields {
+    if is_method(entry) && !struct_arithmetic && !supertype_of_other_fields {
         let receiver = match insertion_point.after {
             After::Value { dtype, .. } => Some(dtype),
             _ => None,
@@ -321,7 +321,7 @@ pub(super) fn judge(
         let lines_of: Vec<(&str, Representative)> = chosen
             .arguments
             .iter()
-            .filter(|(name, _)| chosen.options.is_empty() || *name != subject || meets(id))
+            .filter(|(name, _)| chosen.options.is_empty() || *name != subject || coerces(id))
             .copied()
             .collect();
         let fit = match on_receiver(entry, None, &lines_of, chosen.unclassed, chosen.options) {
@@ -361,7 +361,7 @@ pub(super) fn judge(
         // options were measured beside one expression of one dtype, which say nothing of the
         // supertype of two of them.
         match read_options(entry, subject_class, chosen.options) {
-            _ if meets(id) => {}
+            _ if coerces(id) => {}
             OptionsGive::Nothing => {}
             OptionsGive::Unknown => result = None,
             OptionsGive::Gives(produces) => {
@@ -396,7 +396,7 @@ pub(super) fn judge(
         true,
     ) = (
         insertion_point.after,
-        is_method(entry) && !struct_arithmetic && !meets_other_fields,
+        is_method(entry) && !struct_arithmetic && !supertype_of_other_fields,
     ) {
         let fit = on_receiver(
             entry,
@@ -543,7 +543,7 @@ pub(super) fn judge(
         }
     }
     // What follows a struct by arithmetic keeps its shape and has no dtype the tables say.
-    if (struct_arithmetic || meets_other_fields)
+    if (struct_arithmetic || supertype_of_other_fields)
         && let After::Value { shape: kept, .. } = insertion_point.after
     {
         shape = kept;
@@ -743,7 +743,7 @@ pub(super) fn judge(
         // What a function that combines its expressions gives is what the tables say of them, a
         // class of its own that the rules have judged.
         if chosen.gives.is_some()
-            || (meets(id) && result.as_ref().is_some_and(|given| given.class().is_some()))
+            || (coerces(id) && result.as_ref().is_some_and(|given| given.class().is_some()))
         {
             Ending::Allowed
         } else if boolean_needed || matches!(ends, Outcome::Refused(_)) {
@@ -873,9 +873,9 @@ pub(super) fn judge(
     if struct_arithmetic {
         result = None;
         ending = Ending::NotKnown(Unknown::ArithmeticOnAStruct);
-    } else if meets_other_fields {
+    } else if supertype_of_other_fields {
         result = None;
-        ending = Ending::NotKnown(Unknown::StructsOfOtherFieldsMeet);
+        ending = Ending::NotKnown(Unknown::SupertypeOfStructsWithOtherFields);
     }
     Ok(Allowance {
         result,

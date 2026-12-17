@@ -162,8 +162,8 @@ pub(super) fn named_by_col(root: &Call) -> Option<Vec<String>> {
         Some(_) => return None,
         None => {}
     }
-    let mut met = std::collections::HashSet::new();
-    names.retain(|name| met.insert(name.clone()));
+    let mut seen = std::collections::HashSet::new();
+    names.retain(|name| seen.insert(name.clone()));
     (!names.is_empty()
         && !names
             .iter()

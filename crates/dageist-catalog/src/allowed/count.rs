@@ -24,7 +24,7 @@ impl Count {
     /// the same, which two counts that are fixed and differ are not, nor a count and a bound that
     /// it exceeds.
     #[must_use]
-    pub const fn meeting(self, other: Self) -> Option<Self> {
+    pub const fn intersect(self, other: Self) -> Option<Self> {
         match (self, other) {
             (Self::Exactly(first), Self::Exactly(second)) => {
                 if first == second {
@@ -120,9 +120,17 @@ mod tests {
             (AtMost(4), NotKnown, Some(AtMost(4))),
             (NotKnown, NotKnown, Some(NotKnown)),
         ];
-        for (first, second, met) in cases {
-            assert_eq!(first.meeting(second), met, "{first:?} with {second:?}");
-            assert_eq!(second.meeting(first), met, "{second:?} with {first:?}");
+        for (first, second, intersection) in cases {
+            assert_eq!(
+                first.intersect(second),
+                intersection,
+                "{first:?} with {second:?}"
+            );
+            assert_eq!(
+                second.intersect(first),
+                intersection,
+                "{second:?} with {first:?}"
+            );
         }
     }
 }

@@ -13,7 +13,7 @@ use dageist_catalog::allowed::{
 use dageist_catalog::allowed::{
     ResultDtype, forbids_explode_of, forbids_explode_of_none, forbids_gather_indices_of,
     forbids_unnest_name, forbids_unnest_of, forbids_unpivot_name, is_a_pattern,
-    unpivot_opaque_meeting,
+    unpivot_opaque_supertype,
 };
 use dageist_catalog::fill;
 use dageist_engine_contract::{
@@ -750,18 +750,19 @@ impl Walker<'_> {
             let Some(next) = self.source.get(name) else {
                 continue;
             };
-            match unpivot_opaque_meeting(&held, next) {
-                Some(Ok(met)) => held = met,
+            match unpivot_opaque_supertype(&held, next) {
+                Some(Ok(supertype)) => held = supertype,
                 Some(Err(refused)) => {
                     self.refuse_rule(location, refused);
                     return Ok(());
                 }
                 None if held == *next => {}
                 None => {
-                    let Some(met) = self.meet_as_coalesce(&held, next, &location)? else {
+                    let Some(supertype) = self.supertype_as_coalesce(&held, next, &location)?
+                    else {
                         return Ok(());
                     };
-                    held = met;
+                    held = supertype;
                 }
             }
         }
@@ -772,7 +773,7 @@ impl Walker<'_> {
     /// them, as exact as the tables follow it. `None` where the walk refuses them, which it does at
     /// `location`, or cannot say their supertype, which marks the step not known and ends the walk of
     /// the columns: what is not known is not guessed.
-    fn meet_as_coalesce(
+    fn supertype_as_coalesce(
         &mut self,
         held: &Dtype,
         next: &Dtype,
@@ -800,7 +801,7 @@ impl Walker<'_> {
         }
         // The expressions of the select are those inside another's arguments first, and the select's
         // own is the last.
-        let met = walk
+        let supertype = walk
             .expressions()
             .last()
             .and_then(|expression| expression.calls().first())
@@ -812,7 +813,7 @@ impl Walker<'_> {
         // Where the tables cannot tell the supertype of the two, the step is not known, in the
         // words the coalesce of the two gives, and the columns after them are not judged against a
         // dtype the walk does not have.
-        let words = match (walk.not_known(), &met) {
+        let words = match (walk.not_known(), &supertype) {
             (Some(words), _) => Some(words.to_owned()),
             (None, None) => {
                 Some("the supertype of the two columns `unpivot` combines is not known".to_owned())
@@ -823,7 +824,7 @@ impl Walker<'_> {
             self.not_known.get_or_insert(words);
             return Ok(None);
         }
-        Ok(met)
+        Ok(supertype)
     }
 
     /// Asks whether the columns that `drop_nans` is told to look at may each be tested for a NaN,

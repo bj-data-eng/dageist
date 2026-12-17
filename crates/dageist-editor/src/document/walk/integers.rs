@@ -160,7 +160,7 @@ pub(super) fn decides(column: Representative, literal: ComparedLiteral) -> bool 
         }
         ComparedLiteral::FloatWithoutDtype(value) => rounded(value, 2f64.powi(53)),
         ComparedLiteral::Float { value, narrow } => {
-            let meets_as_float32 = matches!(
+            let coerces_as_float32 = matches!(
                 column,
                 Representative::Int8
                     | Representative::Int16
@@ -169,7 +169,7 @@ pub(super) fn decides(column: Representative, literal: ComparedLiteral) -> bool 
             );
             rounded(
                 value,
-                if narrow && meets_as_float32 {
+                if narrow && coerces_as_float32 {
                     2f64.powi(24)
                 } else {
                     2f64.powi(53)

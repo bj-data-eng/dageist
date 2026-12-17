@@ -32,7 +32,7 @@ impl Walker<'_> {
             literal: receiver_is_literal,
             opaque: receiver_opaque,
             alone,
-            meets_an_aggregate,
+            followed_by_an_aggregation,
             reads_no_column,
             ..
         } = around;
@@ -133,7 +133,7 @@ impl Walker<'_> {
                 arguments,
                 context.outer(),
                 alone,
-                meets_an_aggregate,
+                followed_by_an_aggregation,
             )
             && let Err(refusal) = rule_forbids_a_literal_beside_values_in_a_group(parameter, given)
         {

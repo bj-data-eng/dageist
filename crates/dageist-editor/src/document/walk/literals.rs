@@ -296,7 +296,7 @@ pub(super) fn takes_an_operand(entry: &Entry) -> bool {
 /// Whether the argument `name` of `entry` is cast to a supertype with the value the method follows,
 /// as an operand, a value that fills it or the collection it is looked up in is, and not as a key
 /// that groups or orders it.
-pub(super) fn meets_the_receiver(entry: &Entry, name: &str) -> bool {
+pub(super) fn is_an_operand_of_the_receiver(entry: &Entry, name: &str) -> bool {
     entry.id().as_str() == "Expr.is_in"
         || entry
             .parameters()

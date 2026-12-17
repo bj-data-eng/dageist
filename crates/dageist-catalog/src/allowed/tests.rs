@@ -218,9 +218,9 @@ fn the_dtype_table_has_a_line_for_every_method_receiver_and_argument() {
             .iter()
             .any(|p| p.is_needed() && matches!(p.kind(), Kind::Expression(_)));
         let n = measured_classes(entry.id().as_str()).len();
-        // A function that meets its expressions has a line for its first alone and one for each
+        // A function that coerces its expressions has a line for its first alone and one for each
         // pair of dtypes, the first as the receiver and the second as the argument.
-        if table::meets(entry.id().as_str()) {
+        if table::coerces(entry.id().as_str()) {
             expected += n + n * n;
             continue;
         }
@@ -1105,29 +1105,29 @@ fn the_elements_of_a_set_of_lists_are_refused_what_the_rule_names_and_nothing_el
 /// `Null` is itself, and one with another dtype has no supertype.
 #[test]
 fn the_dtypes_an_unpivot_meets_without_a_class_meet_as_polars_finds() {
-    use crate::allowed::rules::unpivot_opaque_meeting;
+    use crate::allowed::rules::unpivot_opaque_supertype;
     let opaque = |name: &str| Dtype::Unclassified {
         name: name.to_owned(),
         display: name.to_lowercase(),
     };
     let (binary, categorical, enumeration) =
         (opaque("Binary"), opaque("Categorical"), opaque("Enum"));
-    let meet = |held: &Dtype, next: &Dtype| unpivot_opaque_meeting(held, next);
-    // The dtype Null meets any dtype in that dtype, whichever comes first.
+    let supertype = |held: &Dtype, next: &Dtype| unpivot_opaque_supertype(held, next);
+    // The supertype of the dtype Null and any other dtype is that dtype, whichever comes first.
     for dtype in [&Dtype::Int64, &binary, &categorical, &enumeration] {
-        assert_eq!(meet(&Dtype::Null, dtype), Some(Ok(dtype.clone())));
-        assert_eq!(meet(dtype, &Dtype::Null), Some(Ok(dtype.clone())));
+        assert_eq!(supertype(&Dtype::Null, dtype), Some(Ok(dtype.clone())));
+        assert_eq!(supertype(dtype, &Dtype::Null), Some(Ok(dtype.clone())));
     }
     // `String` beside one of the three, whichever comes first.
-    assert_eq!(meet(&binary, &Dtype::String), Some(Ok(binary.clone())));
-    assert_eq!(meet(&Dtype::String, &binary), Some(Ok(binary.clone())));
+    assert_eq!(supertype(&binary, &Dtype::String), Some(Ok(binary.clone())));
+    assert_eq!(supertype(&Dtype::String, &binary), Some(Ok(binary.clone())));
     for kind in [&categorical, &enumeration] {
-        assert_eq!(meet(kind, &Dtype::String), Some(Ok(Dtype::String)));
-        assert_eq!(meet(&Dtype::String, kind), Some(Ok(Dtype::String)));
+        assert_eq!(supertype(kind, &Dtype::String), Some(Ok(Dtype::String)));
+        assert_eq!(supertype(&Dtype::String, kind), Some(Ok(Dtype::String)));
     }
     // The same dtype, and another of the three.
     for kind in [&binary, &categorical, &enumeration] {
-        assert_eq!(meet(kind, kind), Some(Ok(kind.clone())));
+        assert_eq!(supertype(kind, kind), Some(Ok(kind.clone())));
     }
     for (first, second) in [
         (&binary, &categorical),
@@ -1135,7 +1135,7 @@ fn the_dtypes_an_unpivot_meets_without_a_class_meet_as_polars_finds() {
         (&categorical, &enumeration),
         (&enumeration, &binary),
     ] {
-        let said = meet(first, second).expect("the rule judges the pair");
+        let said = supertype(first, second).expect("the rule judges the pair");
         assert_eq!(
             said.expect_err("no dtype in common").0,
             Rule::UnpivotValuesShareADtype
@@ -1151,7 +1151,7 @@ fn the_dtypes_an_unpivot_meets_without_a_class_meet_as_polars_finds() {
     ] {
         for kind in [&binary, &categorical, &enumeration] {
             for (held, next) in [(kind, &other), (&other, kind)] {
-                let said = meet(held, next).expect("the rule judges the pair");
+                let said = supertype(held, next).expect("the rule judges the pair");
                 let (rule, words) = said.expect_err("no dtype in common");
                 assert_eq!(rule, Rule::UnpivotValuesShareADtype);
                 assert_eq!(
@@ -1163,8 +1163,8 @@ fn the_dtypes_an_unpivot_meets_without_a_class_meet_as_polars_finds() {
     }
     // The tables judge two dtypes none of which is one of the three, and the rule judges nothing of
     // a dtype the walk does not know.
-    assert_eq!(meet(&Dtype::Int64, &Dtype::Date), None);
-    assert_eq!(meet(&Dtype::String, &Dtype::String), None);
-    assert_eq!(meet(&binary, &opaque("Object")), None);
-    assert_eq!(meet(&opaque("Object"), &categorical), None);
+    assert_eq!(supertype(&Dtype::Int64, &Dtype::Date), None);
+    assert_eq!(supertype(&Dtype::String, &Dtype::String), None);
+    assert_eq!(supertype(&binary, &opaque("Object")), None);
+    assert_eq!(supertype(&opaque("Object"), &categorical), None);
 }

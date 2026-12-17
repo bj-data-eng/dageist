@@ -758,7 +758,7 @@ pub fn has_a_subject(entry: &catalog::Entry) -> bool {
     is_method(entry) || subject_of(entry).is_some()
 }
 
-/// The methods whose answer depends on the inner dtype of a list or an array, where Polars meets it
+/// The methods whose answer depends on the inner dtype of a list or an array, where Polars coerces it
 /// with another operand or fills, orders or compares by it: arithmetic finds the supertype of the
 /// inner dtype and the other operand, a comparison of lists compares elements that may have no
 /// common supertype, and a fill, a replacement, a search and a shift meet the elements with the
@@ -819,16 +819,16 @@ pub const SENSITIVE: [&str; 48] = [
     "polars.sum_horizontal",
 ];
 
-/// The functions that begin an expression from several expressions that Polars meets in one dtype
+/// The functions that begin an expression from several expressions that Polars coerces in one dtype
 /// before it combines them: the values of a row of a table are compared, summed, joined, filled
 /// from one another, gathered into a list or an array, or summed up to each, and what comes of a
 /// pair of dtypes is not what each gives alone, as an integer beside a float is a float and a
 /// string beside an integer is refused by a sum. The tables hold their lines for the first
 /// expression alone, with no receiver, and for each pair of dtypes, the dtype of the first as the
 /// receiver and that of the second as the argument. A call of more than two is judged only of
-/// expressions of one class, as a pair of it: Polars meets three or more by the supertype of one
+/// expressions of one class, as a pair of it: Polars coerces three or more by the supertype of one
 /// after another, to which it casts each, which the pairs do not say.
-pub const MEETING: [&str; 16] = [
+pub const COERCING: [&str; 16] = [
     "polars.all_horizontal",
     "polars.any_horizontal",
     "polars.arctan2",
@@ -847,13 +847,13 @@ pub const MEETING: [&str; 16] = [
     "polars.sum_horizontal",
 ];
 
-/// Whether the function `entry` meets the expressions it is given in one dtype, as [`MEETING`] says.
+/// Whether the function `entry` coerces the expressions it is given in one dtype, as [`COERCING`] says.
 #[must_use]
-pub fn meets(entry: &str) -> bool {
-    MEETING.contains(&entry)
+pub fn coerces(entry: &str) -> bool {
+    COERCING.contains(&entry)
 }
 
-/// Whether the function `entry` that [meets](MEETING) its expressions finds no supertype of
+/// Whether the function `entry` that [coerces](COERCING) its expressions finds no supertype of
 /// `Datetime`s in two time zones: `min_horizontal`, `max_horizontal`, `sum_horizontal`,
 /// `mean_horizontal`, `coalesce` and `concat_list`, which Polars casts to the supertype of their
 /// dtypes, `rolling_corr` and `rolling_cov`, which it casts to a supertype before it slides the
@@ -861,7 +861,7 @@ pub fn meets(entry: &str) -> bool {
 /// `any_horizontal` cast to `Boolean` and `concat_str` to `String`, and `Datetime`s of any time
 /// zones are cast to either as they are.
 #[must_use]
-pub fn meets_by_supertype(entry: &str) -> bool {
+pub fn coerces_to_supertype(entry: &str) -> bool {
     matches!(
         entry,
         "polars.coalesce"
@@ -876,12 +876,12 @@ pub fn meets_by_supertype(entry: &str) -> bool {
     )
 }
 
-/// The parameter that holds the expressions after the first of a function that [meets](MEETING)
+/// The parameter that holds the expressions after the first of a function that [coerces](COERCING)
 /// them: the second expression parameter where Python gives the first a parameter of its own, as
 /// `coalesce` and `concat_str` do, and the only one where all of them are Python's `*exprs`.
 #[must_use]
 pub fn later_expressions_of(entry: &catalog::Entry) -> Option<&'static str> {
-    if !meets(entry.id().as_str()) {
+    if !coerces(entry.id().as_str()) {
         return None;
     }
     let mut expressions = entry
@@ -1112,7 +1112,7 @@ pub fn subject_of(entry: &catalog::Entry) -> Option<&'static str> {
 /// is refused or is a null, which the strings of the rows decide: the tables measure those methods
 /// with it unset, as they measure the strings of the sample, which parse as none of them. `method`
 /// and `propagate_nans` of `corr` are read with the pair it is given: the tables measure an option
-/// of a function that meets its expressions beside the first's own dtype, which says nothing of a
+/// of a function that coerces its expressions beside the first's own dtype, which says nothing of a
 /// first beside another, so the walk reads the pairs, and for `spearman`, which ranks each
 /// expression, lifts what only a pair of `pearson` refuses. `week_mask` of the business-day calls
 /// is a list of seven Booleans, not one Boolean: it is no option of the table, and the walk reads

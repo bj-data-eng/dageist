@@ -14,7 +14,7 @@ use std::borrow::Cow;
 /// What a function that finds the supertype of its expressions gives: the class of their supertype,
 /// and the unit, the zone and the width that class has where the expressions that are of it agree
 /// on one, which the pairs of the dtype table do not say, as they hold one example of a class.
-pub(super) struct Met {
+pub(super) struct Supertype {
     /// The class of their supertype.
     pub(super) class: Representative,
     /// The unit of a `Datetime` or a `Duration`: the coarsest of the expressions that are of the
@@ -60,7 +60,7 @@ enum Wrapped {
     InAnArray,
 }
 
-impl Met {
+impl Supertype {
     /// The supertype of `arguments`, where the table says it as `result`.
     pub(super) fn of(
         function: &str,
@@ -622,7 +622,7 @@ impl Walker<'_> {
     /// The names of the zones of two of the `Datetime` values that a function casts to their
     /// supertype, where both are known and they differ: Polars finds no supertype of the `Datetime`
     /// values of two zones.
-    pub(super) fn meeting_clash(
+    pub(super) fn supertype_zone_clash(
         &self,
         arguments: &[(String, Operand)],
     ) -> Option<(String, String)> {

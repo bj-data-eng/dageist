@@ -1721,7 +1721,9 @@ fn list_explode_is_taken_after_what_polars_takes_it_after_and_arr_explode_after_
 /// `k.head(2).list.explode()` and `a.head(2)` in each engine, refuses `a.head(2)` beside `k` and
 /// the explode of it beside `a` as it does without the explode, and takes a count beside one
 /// value). No two items of a select write one name, which Polars refuses.
-fn list_explode_of_a_count_that_is_no_list_is_that_count_beside_the_values_it_meets(id: &str) {
+fn list_explode_of_a_count_that_is_no_list_is_that_count_beside_the_values_it_is_broadcast_with(
+    id: &str,
+) {
     let explode = || call(id, json!({}));
     let one_value = |name: &str| on(name, vec![call("Expr.first", json!({}))]);
     // The columns `a` and `k` of the table the file's tests use, and the pairs of `Null` and of
@@ -1844,7 +1846,7 @@ fn explode_and_list_explode_is_taken_after_what_polars_takes_it_after_and_arr_ex
 #[test]
 fn explode_and_list_explode_of_a_count_that_is_no_list_is_that_count_beside_the_values_it_meets() {
     for id in COLUMN_EXPLODES {
-        list_explode_of_a_count_that_is_no_list_is_that_count_beside_the_values_it_meets(id);
+        list_explode_of_a_count_that_is_no_list_is_that_count_beside_the_values_it_is_broadcast_with(id);
     }
 }
 

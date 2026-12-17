@@ -41,7 +41,7 @@ pub enum Unknown {
     ArithmeticOnAStruct,
     /// Structs whose fields differ are combined, which Polars casts field by field and refuses or
     /// not by what the fields are.
-    StructsOfOtherFieldsMeet,
+    SupertypeOfStructsWithOtherFields,
 }
 
 impl Unknown {
@@ -56,7 +56,7 @@ impl Unknown {
         Self::SeveralColumnsOfAFieldRead,
         Self::AnUnnestAmongPredicates,
         Self::ArithmeticOnAStruct,
-        Self::StructsOfOtherFieldsMeet,
+        Self::SupertypeOfStructsWithOtherFields,
     ];
 
     /// The name of the reason.
@@ -72,7 +72,7 @@ impl Unknown {
             Self::SeveralColumnsOfAFieldRead => "several-columns-of-a-field-read",
             Self::AnUnnestAmongPredicates => "an-unnest-among-predicates",
             Self::ArithmeticOnAStruct => "arithmetic-on-a-struct",
-            Self::StructsOfOtherFieldsMeet => "structs-of-other-fields-meet",
+            Self::SupertypeOfStructsWithOtherFields => "supertype-of-structs-with-other-fields",
         }
     }
 }
@@ -89,7 +89,7 @@ impl fmt::Display for Unknown {
             Self::SeveralColumnsOfAFieldRead => "`struct.field` of several names gives several columns, which are one expression only in `select` or `sort`",
             Self::AnUnnestAmongPredicates => "`struct.unnest` among the predicates of `filter` gives a predicate for each field, or no predicate",
             Self::ArithmeticOnAStruct => "arithmetic on a `Struct` is applied field by field, so its dtype depends on the dtype of each field",
-            Self::StructsOfOtherFieldsMeet => "`Struct`s with different fields are cast field by field to a supertype, which depends on the dtype of each field",
+            Self::SupertypeOfStructsWithOtherFields => "`Struct`s with different fields are cast field by field to a supertype, which depends on the dtype of each field",
         })
     }
 }

@@ -49,7 +49,7 @@ pub use rules::{
     forbids_sample_given, forbids_shift_fill, forbids_unique_key_without_dtype,
     forbids_unique_keys, forbids_unnest_name, forbids_unnest_of, forbids_unpivot_name,
     forbids_week_mask, format_refusal, governing, is_a_having_predicate, is_a_pattern,
-    key_count_rule, rule_governs, rule_needs_boolean_end, rule_statement, unpivot_opaque_meeting,
+    key_count_rule, rule_governs, rule_needs_boolean_end, rule_statement, unpivot_opaque_supertype,
     width_of_an_array_cut,
 };
 pub use table::{Outcome, Produces, Reason, Shape, dtype_name, unknown_dtype};

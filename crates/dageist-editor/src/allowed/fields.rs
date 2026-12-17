@@ -864,10 +864,10 @@ pub(super) fn arithmetic_refused(
                 | Representative::Boolean
         )
     };
-    let met_by_a_number = chosen.arguments.iter().any(|(_, class)| is_a_number(class))
+    let has_a_numeric_argument = chosen.arguments.iter().any(|(_, class)| is_a_number(class))
         || !chosen.literals_without_dtype.is_empty()
         || (!struct_receiver && struct_argument && receiver.as_ref().is_some_and(is_a_number));
-    if !met_by_a_number {
+    if !has_a_numeric_argument {
         return None;
     }
     let sides = chosen
