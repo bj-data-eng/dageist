@@ -120,8 +120,8 @@ fn read_source_tree(
     source_files(directory, &mut sources)?;
     let mut test_only: Vec<PathBuf> = Vec::new();
     for source in &sources {
-        let text = fs::read_to_string(source)?;
-        for name in build_sources::test_only_modules(&text) {
+        let contents = fs::read_to_string(source)?;
+        for name in build_sources::test_only_modules(&contents) {
             test_only.extend(build_sources::test_only_paths(source, &name));
         }
     }
@@ -129,13 +129,13 @@ fn read_source_tree(
         if test_only.iter().any(|path| source.starts_with(path)) {
             continue;
         }
-        let text = fs::read_to_string(&source)?;
+        let contents = fs::read_to_string(&source)?;
         let name = source.strip_prefix(root)?;
         let name = name.to_str().ok_or("non-Unicode worker build input path")?;
         println!("cargo::rerun-if-changed={}", source.display());
         records.insert(
             format!("source/{}", name.replace(std::path::MAIN_SEPARATOR, "/")),
-            build_sources::without_trailing_tests(&text)
+            build_sources::without_trailing_tests(&contents)
                 .as_bytes()
                 .to_vec(),
         );
@@ -228,8 +228,8 @@ fn track_git_path(repo: &Path, name: &str) -> Result<(), Box<dyn std::error::Err
 
 fn git(repo: &Path, arguments: &[&str]) -> Result<String, Box<dyn std::error::Error>> {
     let output = git_command(repo).args(arguments).output()?;
-    let text = String::from_utf8(successful(output, "read Git build identity")?)?;
-    Ok(text.trim_end_matches(['\r', '\n']).to_owned())
+    let stdout = String::from_utf8(successful(output, "read Git build identity")?)?;
+    Ok(stdout.trim_end_matches(['\r', '\n']).to_owned())
 }
 
 fn git_command(repo: &Path) -> Command {

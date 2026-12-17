@@ -189,16 +189,16 @@ fn native_worker_refuses_a_duration_polars_panics_on_and_keeps_answering() {
             "ns",
         ),
     ];
-    for (probe, text, on, unit) in refused {
+    for (probe, duration, on, unit) in refused {
         let error = agrees_on_refusal(
             probe,
-            in_process.check_duration(&request, text, DurationUse::Round, &on),
-            worker.check_duration(&request, text, DurationUse::Round, &on),
+            in_process.check_duration(&request, duration, DurationUse::Round, &on),
+            worker.check_duration(&request, duration, DurationUse::Round, &on),
         );
         assert_eq!(
             error.reason(),
             format!(
-                "interval {text} is too small for time unit {unit} and was rounded down to zero"
+                "interval {duration} is too small for time unit {unit} and was rounded down to zero"
             ),
             "{probe}"
         );
@@ -2367,7 +2367,7 @@ fn streamed_literal(
         chunk.fill(marker);
     }
     let string = String::from_utf8(bytes).expect("the stream fixture is ASCII");
-    // Both wire string values carry the full text in JSON. The ASCII contents alone exceed
+    // Both wire string values carry the full string in JSON. The ASCII contents alone exceed
     // the ordinary control-frame limit, even before adding the request or reply fields.
     let control_limit = FrameKind::Control.payload_limit();
     assert!(string.len() > control_limit);

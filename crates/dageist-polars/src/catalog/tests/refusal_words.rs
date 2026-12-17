@@ -1,5 +1,5 @@
 //! The words of the refusals that name a kind of argument, and of the one that passes Polars' error
-//! as Polars' reason, each written here by hand as the whole text of the message.
+//! as Polars' reason, each written here by hand as the whole message.
 
 use dageist_engine_contract::BuildError;
 use polars::prelude::{col, lit};

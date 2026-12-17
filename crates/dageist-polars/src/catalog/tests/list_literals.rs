@@ -470,7 +470,7 @@ fn an_element_python_cannot_read_is_named_by_the_type_found() {
 fn a_null_beside_elements_of_more_than_one_dtype_is_refused_as_polars_refuses_it() {
     // Python names the dtype it gives the list, the first of `String`, `Float64` and `Int64` that
     // one of the elements has, and the first element of another dtype. Polars raises it as a
-    // mismatch of the schema; the text is Polars' message for the list, without the context
+    // mismatch of the schema; the message is Polars' own for the list, without the context
     // Polars attaches to an error it raises while it builds a `Series`.
     for (items, said) in [
         (

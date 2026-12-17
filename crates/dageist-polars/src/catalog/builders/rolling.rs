@@ -72,12 +72,12 @@ fn dynamic(
     min_samples_default: usize,
     fn_params: Option<RollingFnParams>,
 ) -> Result<RollingOptionsDynamicWindow, BuildError> {
-    let text = arguments.duration("window_size")?;
-    if !fits_polars(&text) {
+    let duration = arguments.duration("window_size")?;
+    if !fits_polars(&duration) {
         return Err(refused(TOO_LARGE));
     }
     Ok(RollingOptionsDynamicWindow {
-        window_size: Duration::try_parse(&text).map_err(super::super::backend_error)?,
+        window_size: Duration::try_parse(&duration).map_err(super::super::backend_error)?,
         min_samples: match arguments.get("min_samples") {
             None => min_samples_default,
             Some(argument) => count("min_samples", argument)?,

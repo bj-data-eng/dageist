@@ -387,12 +387,12 @@ fn interval(
     arguments: &Arguments,
     default: &'static str,
 ) -> Result<(String, Duration), BuildError> {
-    let text = match arguments.get("interval") {
+    let duration = match arguments.get("interval") {
         None => default.to_owned(),
         Some(_) => arguments.duration("interval")?,
     };
-    let parsed = Duration::try_parse(&text).map_err(backend_error)?;
-    Ok((text, parsed))
+    let parsed = Duration::try_parse(&duration).map_err(backend_error)?;
+    Ok((duration, parsed))
 }
 
 /// `polars.int_range`: integers from `start` up to but not including `end`, stepping by
@@ -427,9 +427,9 @@ pub(super) fn polars_date_range(arguments: &Arguments) -> Result<Expr, BuildErro
 /// and no time unit is given.
 pub(super) fn polars_datetime_range(arguments: &Arguments) -> Result<Expr, BuildError> {
     lazily(arguments)?;
-    let (text, interval) = interval(arguments, "1d")?;
+    let (duration, interval) = interval(arguments, "1d")?;
     let time_unit = match arguments.get("time_unit") {
-        None if text.contains("ns") => Some(TimeUnit::Nanoseconds),
+        None if duration.contains("ns") => Some(TimeUnit::Nanoseconds),
         None => None,
         Some(_) => Some(time_unit(arguments, "time_unit", TIME_UNIT, None)?),
     };
@@ -459,9 +459,9 @@ pub(crate) fn time_literal(hours: i64, minutes: i64, seconds: i64, microseconds:
 /// of the day, an interval apart. Python refuses an interval of days, weeks, months and years.
 pub(super) fn polars_time_range(arguments: &Arguments) -> Result<Expr, BuildError> {
     lazily(arguments)?;
-    let (text, interval) = interval(arguments, "1h")?;
+    let (duration, interval) = interval(arguments, "1h")?;
     for unit in ["y", "mo", "w", "d"] {
-        if text.contains(unit) {
+        if duration.contains(unit) {
             return Err(backend_error(PolarsError::InvalidOperation(
                 format!("invalid interval unit for time_range: found '{unit}'").into(),
             )));

@@ -52,10 +52,12 @@ fn parse(expr: Expr, reading: &TemporalParse, arguments: &Arguments) -> Result<E
         TemporalParse::Datetime { unit, zone } => {
             let zone = match zone {
                 None => None,
-                Some(text) => check_time_zone(text).map_err(|error| BuildError::NotATimeZone {
-                    parameter: "time_zone".into(),
-                    error,
-                })?,
+                Some(time_zone) => {
+                    check_time_zone(time_zone).map_err(|error| BuildError::NotATimeZone {
+                        parameter: "time_zone".into(),
+                        error,
+                    })?
+                }
             };
             expr.str().to_datetime(
                 unit.map(to_polars_unit),

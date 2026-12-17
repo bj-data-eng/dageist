@@ -13,15 +13,15 @@ use dageist_engine_contract::Dtype;
 /// When the receiver's time zone cannot be used, the duration cannot fit, or
 /// Polars refuses to use it in the operation.
 pub fn check_duration(
-    text: &str,
+    duration: &str,
     using: DurationUse,
     on: &TemporalDtype,
 ) -> Result<(), DurationError> {
     // A key that is not known accepts a window of any length that an integer or a `Datetime` key
     // does.
     if using.follows_a_key() && *on == TemporalDtype::Unknown {
-        return check_native(text, using, &counted_key())
-            .or_else(|_| check_native(text, using, &any_datetime()));
+        return check_native(duration, using, &counted_key())
+            .or_else(|_| check_native(duration, using, &any_datetime()));
     }
     let native = match on {
         TemporalDtype::Date => try_to_polars_dtype(&Dtype::Date),
@@ -32,7 +32,7 @@ pub fn check_duration(
         TemporalDtype::Unknown => Ok(any_datetime()),
     }
     .map_err(|error| DurationError::new(error.to_string()))?;
-    check_native(text, using, &native)
+    check_native(duration, using, &native)
 }
 
 #[cfg(test)]
@@ -79,7 +79,7 @@ mod tests {
                 DurationUse::Truncate,
                 DurationUse::Round,
             ] {
-                for text in [
+                for duration in [
                     "1d",
                     "2d12h",
                     "1ns",
@@ -89,9 +89,9 @@ mod tests {
                     "9223372036854775808ns",
                 ] {
                     assert_eq!(
-                        check_duration(text, using, &on),
-                        check_native(text, using, &native),
-                        "{on:?} {using:?} {text:?}",
+                        check_duration(duration, using, &on),
+                        check_native(duration, using, &native),
+                        "{on:?} {using:?} {duration:?}",
                     );
                 }
             }

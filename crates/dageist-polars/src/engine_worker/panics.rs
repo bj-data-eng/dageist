@@ -102,7 +102,7 @@ fn location_of(info: &PanicHookInfo<'_>) -> Option<String> {
 fn message_of(payload: &(dyn Any + Send)) -> String {
     payload
         .downcast_ref::<&str>()
-        .map(|text| (*text).to_owned())
+        .map(|message| (*message).to_owned())
         .or_else(|| payload.downcast_ref::<String>().cloned())
         .unwrap_or_else(|| NO_MESSAGE.to_owned())
 }

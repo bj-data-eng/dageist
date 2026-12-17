@@ -7,17 +7,17 @@
 use dageist_engine_contract::polars::PatternError;
 use polars::prelude::{IntoLazy, col, df, lit};
 
-/// Whether `text` is a JSON path that Polars can compile.
+/// Whether `json_path` is a JSON path that Polars can compile.
 ///
 /// # Errors
 ///
 /// Polars' own reason, where the string is not one.
-pub fn check_json_path(text: &str) -> Result<(), PatternError> {
+pub fn check_json_path(json_path: &str) -> Result<(), PatternError> {
     crate::startup::ensure();
     df!("t" => ["{}"])
         .map_err(|error| PatternError::new(error.to_string()))?
         .lazy()
-        .select([col("t").str().json_path_match(lit(text))])
+        .select([col("t").str().json_path_match(lit(json_path))])
         .collect()
         .map(drop)
         .map_err(|error| PatternError::new(error.to_string()))

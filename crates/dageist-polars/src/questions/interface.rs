@@ -77,43 +77,43 @@ impl LocalPolarsQuestions for InProcessEngine {
     fn parse_date(
         &self,
         context: &RequestContext,
-        text: &str,
+        date: &str,
     ) -> Result<String, QueryError<DateParseError>> {
-        probe(context, || parse_date(text))
+        probe(context, || parse_date(date))
     }
 
     fn check_pattern(
         &self,
         context: &RequestContext,
-        text: &str,
+        pattern: &str,
     ) -> Result<(), QueryError<PatternError>> {
-        probe(context, || check_pattern(text))
+        probe(context, || check_pattern(pattern))
     }
 
     fn check_json_path(
         &self,
         context: &RequestContext,
-        text: &str,
+        json_path: &str,
     ) -> Result<(), QueryError<PatternError>> {
-        probe(context, || check_json_path(text))
+        probe(context, || check_json_path(json_path))
     }
 
     fn pattern_groups(
         &self,
         context: &RequestContext,
-        text: &str,
+        pattern: &str,
     ) -> Result<Vec<String>, QueryError<PatternError>> {
-        probe(context, || pattern_groups(text))
+        probe(context, || pattern_groups(pattern))
     }
 
     fn check_duration(
         &self,
         context: &RequestContext,
-        text: &str,
+        duration: &str,
         using: DurationUse,
         on: &TemporalDtype,
     ) -> Result<(), QueryError<DurationError>> {
-        probe(context, || check_duration(text, using, on))
+        probe(context, || check_duration(duration, using, on))
     }
 
     fn range_count(
@@ -164,12 +164,12 @@ mod tests {
             .parse_date(&context, "10/03/2026")
             .expect("a date");
         assert_eq!(date, "2026-03-10");
-        let text = "not a date";
-        let error = questions.parse_date(&context, text).expect_err("a refusal");
+        let date = "not a date";
+        let error = questions.parse_date(&context, date).expect_err("a refusal");
         let QueryError::Rejected(reason) = error else {
             panic!("a domain rejection");
         };
-        assert_eq!(reason, parse_date(text).expect_err("the same refusal"));
+        assert_eq!(reason, parse_date(date).expect_err("the same refusal"));
     }
 
     #[test]

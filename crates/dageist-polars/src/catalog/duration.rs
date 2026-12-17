@@ -33,14 +33,18 @@ pub const fn any_datetime() -> DataType {
     DataType::Datetime(TimeUnit::Nanoseconds, None)
 }
 
-/// Whether Polars parses `text` as a duration for the method `using` on a temporal value of the
+/// Whether Polars parses `duration` as a duration for the method `using` on a temporal value of the
 /// dtype `on`, in a duration it can hold: what it refuses depends on the dtype, as a `Date`
 /// cannot be truncated by a duration of days and hours together.
 ///
 /// # Errors
 ///
 /// Polars' own reason, where the method refuses the string, or that it is too large to hold.
-pub fn check_duration(text: &str, using: DurationUse, on: &DataType) -> Result<(), DurationError> {
+pub fn check_duration(
+    duration: &str,
+    using: DurationUse,
+    on: &DataType,
+) -> Result<(), DurationError> {
     // A window follows a key that is an integer, a `Date` or a `Datetime`, and no other dtype: the
     // tables refuse every other key, and what is asked of one of them has no bearing on its
     // length.
@@ -52,27 +56,27 @@ pub fn check_duration(text: &str, using: DurationUse, on: &DataType) -> Result<(
     {
         return Ok(());
     }
-    if !fits_polars(text) {
+    if !fits_polars(duration) {
         return Err(DurationError::new(TOO_LARGE.to_owned()));
     }
-    if let Some(unit) = rounding_by_zero(text, using, on) {
+    if let Some(unit) = rounding_by_zero(duration, using, on) {
         return Err(DurationError::new(format!(
-            "interval {text} is too small for time unit {unit} and was rounded down to zero"
+            "interval {duration} is too small for time unit {unit} and was rounded down to zero"
         )));
     }
-    ask_polars(text, using, on).map_err(DurationError::new)
+    ask_polars(duration, using, on).map_err(DurationError::new)
 }
 
 /// The words the engine refuses a duration that Polars cannot hold with.
 pub(crate) const TOO_LARGE: &str =
     "Polars holds a `Duration` of at most `2^63 - 1` nanoseconds; write a shorter duration string";
 
-/// The time unit of the `Datetime`, where Polars' round of it by `text` divides by the duration in
+/// The time unit of the `Datetime`, where Polars' round of it by `duration` divides by the duration in
 /// that time unit and the duration is zero. A `Datetime` with no time zone, or in UTC, is rounded
 /// by integer arithmetic where the duration has no months and no weeks, and a duration of less
 /// than one of its units, or of zero, is zero to it, whatever the amounts: `round` is the only
 /// method that divides by it.
-fn rounding_by_zero(text: &str, using: DurationUse, on: &DataType) -> Option<&'static str> {
+fn rounding_by_zero(duration: &str, using: DurationUse, on: &DataType) -> Option<&'static str> {
     let DataType::Datetime(unit, zone) = on else {
         return None;
     };
@@ -80,7 +84,7 @@ fn rounding_by_zero(text: &str, using: DurationUse, on: &DataType) -> Option<&'s
         return None;
     }
     // What Polars cannot parse, or refuses of a negative duration, it says itself.
-    let length = Duration::try_parse(text).ok()?;
+    let length = Duration::try_parse(duration).ok()?;
     let by_integers = !length.negative() && length.months() == 0 && length.weeks() == 0;
     let word = match unit {
         TimeUnit::Nanoseconds => "ns",
@@ -92,18 +96,18 @@ fn rounding_by_zero(text: &str, using: DurationUse, on: &DataType) -> Option<&'s
 }
 
 /// What Polars says when `using` is executed on one value of the dtype `on` with the duration
-/// `text`, up to its first blank line, which is where it starts to say which expression it was.
-fn ask_polars(text: &str, using: DurationUse, on: &DataType) -> Result<(), String> {
+/// `duration`, up to its first blank line, which is where it starts to say which expression it was.
+fn ask_polars(duration: &str, using: DurationUse, on: &DataType) -> Result<(), String> {
     crate::startup::ensure();
     let temporal = col("t");
     let asked = match using {
-        DurationUse::Offset => temporal.dt().offset_by(lit(text)),
-        DurationUse::Truncate => temporal.dt().truncate(lit(text)),
-        DurationUse::Round => temporal.dt().round(lit(text)),
+        DurationUse::Offset => temporal.dt().offset_by(lit(duration)),
+        DurationUse::Truncate => temporal.dt().truncate(lit(duration)),
+        DurationUse::Round => temporal.dt().round(lit(duration)),
         // The key is the temporal value, and the value the window follows is one integer beside it.
         DurationUse::Window => {
             let options = RollingOptionsDynamicWindow {
-                window_size: Duration::try_parse(text).map_err(|error| error.to_string())?,
+                window_size: Duration::try_parse(duration).map_err(|error| error.to_string())?,
                 min_samples: 1,
                 closed_window: ClosedWindow::Right,
                 fn_params: None,
@@ -113,7 +117,7 @@ fn ask_polars(text: &str, using: DurationUse, on: &DataType) -> Result<(), Strin
         // The key is the temporal value, and the value is one integer beside it.
         DurationUse::HalfLife => col("v").ewm_mean_by(
             temporal,
-            Duration::try_parse(text).map_err(|error| error.to_string())?,
+            Duration::try_parse(duration).map_err(|error| error.to_string())?,
         ),
     };
     df!("v" => [1_i64], "t" => [0_i64])
@@ -223,15 +227,15 @@ impl Parts {
     }
 }
 
-/// Whether the duration string `text` is one Polars holds. Polars adds the amounts up with
+/// Whether the duration string `duration` is one Polars holds. Polars adds the amounts up with
 /// arithmetic that is not checked, so that a build with overflow checks panics and one without
 /// wraps around, and it does not convert months, weeks and days into nanoseconds until the
 /// duration is used, in its length (`duration_ns`) and in the longest it may be
 /// (`nte_duration_ns`), as a window, a half-life, a literal and a join's tolerance do. This is
 /// checked here, the same in every build, and only to find an amount that is too large: what is
 /// not a duration string for another reason is Polars' to refuse.
-pub(crate) fn fits_polars(text: &str) -> bool {
-    let bytes = text.as_bytes();
+pub(crate) fn fits_polars(duration: &str) -> bool {
+    let bytes = duration.as_bytes();
     let mut at = usize::from(matches!(bytes.first(), Some(b'-' | b'+')));
     let mut parts = Parts::default();
     while at < bytes.len() && bytes[at].is_ascii_digit() {

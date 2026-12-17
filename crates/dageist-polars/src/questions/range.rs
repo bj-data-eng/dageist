@@ -280,10 +280,10 @@ fn temporal_range_count(
     } else {
         "1d"
     };
-    let text = request.interval.as_deref().unwrap_or(default);
+    let interval_string = request.interval.as_deref().unwrap_or(default);
     // Polars adds the amounts of an interval up unchecked, which a build with overflow checks
     // panics on and one without wraps around, so that a length it cannot hold is not asked of it.
-    if !catalog::fits_polars(text) {
+    if !catalog::fits_polars(interval_string) {
         return Err(RangeError::Polars(catalog::TOO_LARGE.to_owned()));
     }
     for bound in [&request.start, &request.end] {
@@ -293,18 +293,18 @@ fn temporal_range_count(
             return Err(RangeError::NanosecondDatetime(refusal));
         }
     }
-    let interval = Duration::try_parse(text)
+    let interval = Duration::try_parse(interval_string)
         .map_err(|error| RangeError::Polars(first_paragraph(&error.to_string())))?;
     if interval.is_zero() || interval.negative() {
         return Err(RangeError::NonPositiveInterval);
     }
     if dtype == TemporalRangeDtype::Date && !interval.is_full_days() {
-        return Err(RangeError::DateInterval(text.to_owned()));
+        return Err(RangeError::DateInterval(interval_string.to_owned()));
     }
     if dtype == TemporalRangeDtype::Time
         && let Some(unit) = ["y", "mo", "w", "d"]
             .into_iter()
-            .find(|unit| text.contains(unit))
+            .find(|unit| interval_string.contains(unit))
     {
         return Err(RangeError::TimeIntervalUnit(unit));
     }
@@ -321,7 +321,7 @@ fn temporal_range_count(
         };
         if interval.nanoseconds() < tick {
             return Err(RangeError::IntervalBelowUnit {
-                interval: text.to_owned(),
+                interval: interval_string.to_owned(),
                 unit,
             });
         }
@@ -344,8 +344,8 @@ fn temporal_range_count(
         ("start", Argument::Expression(start.clone())),
         ("end", Argument::Expression(end.clone())),
     ];
-    if let Some(text) = &request.interval {
-        given.push(("interval", Argument::Duration(text.clone())));
+    if let Some(interval) = &request.interval {
+        given.push(("interval", Argument::Duration(interval.clone())));
     }
     if let Some(closed) = request.closed {
         given.push(("closed", Argument::Choice(closed_word(closed).to_owned())));
@@ -389,7 +389,7 @@ fn temporal_range_count(
             &interval,
             &Calendar {
                 dtype: &dtype,
-                text,
+                interval_string,
                 time_unit,
                 time_zone,
                 closed: request.closed,
@@ -454,7 +454,7 @@ fn datetime_beyond_nanoseconds(constant: &TemporalConstant) -> Option<String> {
 /// What a range of intervals that need the calendar is made of.
 struct Calendar<'a> {
     dtype: &'a TemporalRangeDtype,
-    text: &'a str,
+    interval_string: &'a str,
     time_unit: Option<TimeUnit>,
     time_zone: Option<&'a str>,
     closed: Option<RangeClosed>,
@@ -528,7 +528,7 @@ fn calendar_refusal(
     let unit = range
         .time_unit
         .or_else(|| {
-            (range.dtype == &TemporalRangeDtype::Datetime && range.text.contains("ns"))
+            (range.dtype == &TemporalRangeDtype::Datetime && range.interval_string.contains("ns"))
                 .then_some(TimeUnit::Nanoseconds)
         })
         .or_else(|| {
@@ -701,8 +701,8 @@ fn asked(expressions: Vec<Expr>) -> Asked {
     }
 }
 
-fn first_paragraph(text: &str) -> String {
-    text.split("\n\n").next().unwrap_or(text).to_owned()
+fn first_paragraph(message: &str) -> String {
+    message.split("\n\n").next().unwrap_or(message).to_owned()
 }
 
 #[cfg(test)]

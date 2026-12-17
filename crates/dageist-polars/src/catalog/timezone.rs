@@ -8,7 +8,7 @@ use polars::prelude::{PlSmallStr, TimeZone};
 /// # Errors
 ///
 /// The pinned Polars diagnostic when the string is not a time zone.
-pub fn check_time_zone(text: &str) -> Result<Option<TimeZone>, TimeZoneError> {
-    TimeZone::opt_try_new(Some(PlSmallStr::from(text)))
+pub fn check_time_zone(time_zone: &str) -> Result<Option<TimeZone>, TimeZoneError> {
+    TimeZone::opt_try_new(Some(PlSmallStr::from(time_zone)))
         .map_err(|error| TimeZoneError::from_diagnostic(error.to_string()))
 }

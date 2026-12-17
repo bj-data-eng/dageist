@@ -9,15 +9,15 @@
 use dageist_engine_contract::polars::PatternError;
 use polars::prelude::{DataFrame, DataType, Field, IntoLazy, PlSmallStr, Schema, col, lit};
 
-/// Whether `text` is a regular expression Polars can compile.
+/// Whether `pattern` is a regular expression Polars can compile.
 ///
 /// # Errors
 ///
 /// Polars' own reason, where the string is not one.
-pub fn check_pattern(text: &str) -> Result<(), PatternError> {
+pub fn check_pattern(pattern: &str) -> Result<(), PatternError> {
     lit("")
         .str()
-        .extract_groups(text)
+        .extract_groups(pattern)
         .map(drop)
         .map_err(|error| PatternError::new(error.to_string()))
 }
@@ -27,7 +27,7 @@ pub fn check_pattern(text: &str) -> Result<(), PatternError> {
 /// # Errors
 ///
 /// Polars' own reason, where the string is no pattern, or where it cannot work out the schema.
-pub fn pattern_groups(text: &str) -> Result<Vec<String>, PatternError> {
+pub fn pattern_groups(pattern: &str) -> Result<Vec<String>, PatternError> {
     crate::startup::ensure();
     let name = PlSmallStr::from_static("t");
     let schema = Schema::from_iter([Field::new(name.clone(), DataType::String)]);
@@ -35,7 +35,7 @@ pub fn pattern_groups(text: &str) -> Result<Vec<String>, PatternError> {
         .lazy()
         .select([col(name)
             .str()
-            .extract_groups(text)
+            .extract_groups(pattern)
             .map_err(|error| PatternError::new(error.to_string()))?]);
     let schema = frame
         .collect_schema()

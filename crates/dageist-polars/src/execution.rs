@@ -875,7 +875,7 @@ impl Builder<'_> {
         // execution the walk refuses an invalid pattern first, and a step it refuses is not
         // built; this asks Polars of what the walk let through, and of an execution that is not
         // traced.
-        for (parameter, text) in patterns(call, entry) {
+        for (parameter, pattern) in patterns(call, entry) {
             let typed_expression = entry.parameters().iter().any(|known| {
                 known.name() == parameter && matches!(known.kind(), Kind::Expression(_))
             });
@@ -883,7 +883,7 @@ impl Builder<'_> {
                 self.checked(
                     self.questions
                         .engine
-                        .check_pattern(self.questions.request, text),
+                        .check_pattern(self.questions.request, pattern),
                     |error| BuildError::NotAPattern {
                         parameter: parameter.into(),
                         error,
@@ -918,10 +918,10 @@ impl Builder<'_> {
                     }
                 })?)
             }
-            Value::Duration(text) => Argument::Duration(text.clone()),
-            Value::Pattern(text) => Argument::Pattern(text.clone()),
+            Value::Duration(duration) => Argument::Duration(duration.clone()),
+            Value::Pattern(pattern) => Argument::Pattern(pattern.clone()),
             Value::TimeZone(zone) => Argument::TimeZone(zone.clone()),
-            Value::Path(text) => Argument::Path(text.clone()),
+            Value::Path(path) => Argument::Path(path.clone()),
             Value::Table(name) => {
                 match table(self.engine, self.inputs, name).map_err(Stop::Engine)? {
                     Some(table) => Argument::Table(table),
@@ -1017,14 +1017,14 @@ impl Builder<'_> {
                     }
                     _ => TemporalDtype::Unknown,
                 };
-                for &(parameter, text, using) in &durations {
+                for &(parameter, duration, using) in &durations {
                     if using.follows_a_key() {
                         continue;
                     }
                     self.checked(
                         self.questions.engine.check_duration(
                             self.questions.request,
-                            text,
+                            duration,
                             using,
                             &temporal,
                         ),
@@ -1063,7 +1063,7 @@ impl Builder<'_> {
             let arguments = self.arguments(method, method_entry)?;
             // The length of a window follows the key it is given, which the arguments are built to
             // tell: a key that is not given has no bearing on its length.
-            for &(parameter, text, using) in &durations {
+            for &(parameter, duration, using) in &durations {
                 if !using.follows_a_key() {
                     continue;
                 }
@@ -1076,9 +1076,12 @@ impl Builder<'_> {
                     continue;
                 };
                 self.checked(
-                    self.questions
-                        .engine
-                        .check_duration(self.questions.request, text, using, &on),
+                    self.questions.engine.check_duration(
+                        self.questions.request,
+                        duration,
+                        using,
+                        &on,
+                    ),
                     |error| BuildError::NotADuration {
                         parameter: parameter.into(),
                         error,

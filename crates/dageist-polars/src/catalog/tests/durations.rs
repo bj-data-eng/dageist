@@ -14,11 +14,11 @@ fn a_duration_string_is_integer_amounts_of_units_and_is_refused_in_the_words_pol
         DurationUse::Truncate,
         DurationUse::Round,
     ] {
-        for text in ["1d", "1h", "30m", "1mo", "1w", "1y", "500ms", "+1d", "1q"] {
+        for duration in ["1d", "1h", "30m", "1mo", "1w", "1y", "500ms", "+1d", "1q"] {
             assert_eq!(
-                check_duration(text, using, &any_datetime()),
+                check_duration(duration, using, &any_datetime()),
                 Ok(()),
-                "{text} {using:?}"
+                "{duration} {using:?}"
             );
         }
         let refused = [
@@ -48,10 +48,10 @@ fn a_duration_string_is_integer_amounts_of_units_and_is_refused_in_the_words_pol
                 "Polars holds a `Duration` of at most `2^63 - 1` nanoseconds; write a shorter duration string",
             ),
         ];
-        for (text, reason) in refused {
-            let error = check_duration(text, using, &any_datetime()).expect_err(text);
-            assert_eq!(error.reason(), reason, "{text} {using:?}");
-            assert_eq!(error.to_string(), reason, "{text} {using:?}");
+        for (duration, reason) in refused {
+            let error = check_duration(duration, using, &any_datetime()).expect_err(duration);
+            assert_eq!(error.reason(), reason, "{duration} {using:?}");
+            assert_eq!(error.to_string(), reason, "{duration} {using:?}");
         }
     }
 }
@@ -144,19 +144,21 @@ fn a_round_by_a_duration_of_zero_is_refused_where_polars_divides_by_it_and_nowhe
     );
     // A duration that the time unit holds, a whole day, and a month, which Polars does not
     // round as an integer, are no duration of zero.
-    for text in ["1ms", "999us1ms", "1d", "1w", "1mo"] {
+    for duration in ["1ms", "999us1ms", "1d", "1w", "1mo"] {
         assert_eq!(
-            check_duration(text, DurationUse::Round, &utc),
+            check_duration(duration, DurationUse::Round, &utc),
             Ok(()),
-            "{text}"
+            "{duration}"
         );
     }
-    for text in ["0d", "0ns", "999us", "1us1ns"] {
-        let error = check_duration(text, DurationUse::Round, &utc).expect_err(text);
+    for duration in ["0d", "0ns", "999us", "1us1ns"] {
+        let error = check_duration(duration, DurationUse::Round, &utc).expect_err(duration);
         assert_eq!(
             error.reason(),
-            format!("interval {text} is too small for time unit ms and was rounded down to zero"),
-            "{text}"
+            format!(
+                "interval {duration} is too small for time unit ms and was rounded down to zero"
+            ),
+            "{duration}"
         );
     }
     // A `Datetime` with a zone goes the way of its calendar, which refuses a duration of zero in

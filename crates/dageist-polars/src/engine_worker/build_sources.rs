@@ -9,10 +9,10 @@
 
 use std::path::{Path, PathBuf};
 
-/// The names of the modules `text` declares under `#[cfg(test)]` with a semicolon, as
+/// The names of the modules `source` declares under `#[cfg(test)]` with a semicolon, as
 /// `#[cfg(test)]` and `mod tests;` on lines of their own do.
-pub(super) fn test_only_modules(text: &str) -> Vec<String> {
-    let mut lines = text.lines().map(str::trim).peekable();
+pub(super) fn test_only_modules(source: &str) -> Vec<String> {
+    let mut lines = source.lines().map(str::trim).peekable();
     let mut found = Vec::new();
     while let Some(line) = lines.next() {
         if line != "#[cfg(test)]" {
@@ -46,14 +46,14 @@ pub(super) fn test_only_paths(source: &Path, name: &str) -> [PathBuf; 2] {
     [base.join(format!("{name}.rs")), base.join(name)]
 }
 
-/// `text` without a module of tests that ends it, if one does.
+/// `source` without a module of tests that ends it, if one does.
 ///
 /// The module is `#[cfg(test)]` and `mod name {` at the left margin, and every line after them
 /// is empty or indented, but for the closing brace, which is the last line there is.
-pub(super) fn without_trailing_tests(text: &str) -> &str {
+pub(super) fn without_trailing_tests(source: &str) -> &str {
     let mut offset = 0;
     let mut marker = None;
-    let lines: Vec<&str> = text.split_inclusive('\n').collect();
+    let lines: Vec<&str> = source.split_inclusive('\n').collect();
     for (at, line) in lines.iter().enumerate() {
         if line.trim_end() == "#[cfg(test)]"
             && lines
@@ -66,7 +66,7 @@ pub(super) fn without_trailing_tests(text: &str) -> &str {
         }
         offset += line.len();
     }
-    marker.map_or(text, |end| &text[..end])
+    marker.map_or(source, |end| &source[..end])
 }
 
 /// Whether the lines that follow the opening of a module end it and the file: each is empty or
@@ -97,32 +97,32 @@ mod tests {
 
     #[test]
     fn a_module_of_tests_that_ends_the_file_is_left_out() {
-        let text = "fn run() {}\n\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn it() {\n        assert!(true);\n    }\n}\n";
-        assert_eq!(without_trailing_tests(text), "fn run() {}\n\n");
+        let source = "fn run() {}\n\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn it() {\n        assert!(true);\n    }\n}\n";
+        assert_eq!(without_trailing_tests(source), "fn run() {}\n\n");
     }
 
     #[test]
     fn a_file_where_code_follows_the_tests_is_kept_whole() {
-        let text = "#[cfg(test)]\nmod tests {\n    fn it() {}\n}\n\nfn run() {}\n";
-        assert_eq!(without_trailing_tests(text), text);
+        let source = "#[cfg(test)]\nmod tests {\n    fn it() {}\n}\n\nfn run() {}\n";
+        assert_eq!(without_trailing_tests(source), source);
     }
 
     #[test]
     fn a_file_with_a_test_item_other_than_a_module_is_kept_whole() {
-        let text = "#[cfg(test)]\nfn hook() {}\n\nfn run() {}\n";
-        assert_eq!(without_trailing_tests(text), text);
+        let source = "#[cfg(test)]\nfn hook() {}\n\nfn run() {}\n";
+        assert_eq!(without_trailing_tests(source), source);
     }
 
     #[test]
     fn a_string_at_the_left_margin_inside_the_module_keeps_the_file_whole() {
-        let text = "fn run() {}\n#[cfg(test)]\nmod tests {\n    const A: &str = \"\nleft\";\n}\n";
-        assert_eq!(without_trailing_tests(text), text);
+        let source = "fn run() {}\n#[cfg(test)]\nmod tests {\n    const A: &str = \"\nleft\";\n}\n";
+        assert_eq!(without_trailing_tests(source), source);
     }
 
     #[test]
     fn a_module_declared_under_cfg_test_is_found_by_name() {
-        let text = "mod real;\n\n#[cfg(test)]\nmod condition_stages;\n#[cfg(test)]\npub(crate) mod tests;\n#[cfg(feature = \"x\")]\nmod other;\n";
-        assert_eq!(test_only_modules(text), ["condition_stages", "tests"]);
+        let source = "mod real;\n\n#[cfg(test)]\nmod condition_stages;\n#[cfg(test)]\npub(crate) mod tests;\n#[cfg(feature = \"x\")]\nmod other;\n";
+        assert_eq!(test_only_modules(source), ["condition_stages", "tests"]);
     }
 
     #[test]

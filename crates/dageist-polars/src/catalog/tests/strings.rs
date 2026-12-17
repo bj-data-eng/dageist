@@ -628,8 +628,8 @@ fn the_fields_a_pattern_names_are_the_struct_polars_works_out_of_its_groups() {
 // The methods that take a pattern, against what Polars' documentation shows and what Python
 // Polars 2.1 gives: the expected cells are written here by hand.
 
-fn pattern(text: &str) -> Argument {
-    Argument::Pattern(text.to_owned())
+fn pattern(regex: &str) -> Argument {
+    Argument::Pattern(regex.to_owned())
 }
 
 /// The rows the methods of patterns are executed on: a null, a string with a dollar sign, two
@@ -671,7 +671,7 @@ fn counts(frame: &DataFrame, id: &str, arguments: &Arguments) -> Vec<Option<u32>
 #[test]
 fn a_test_for_a_pattern_finds_a_regular_expression_or_a_literal_string_as_the_boolean_says() {
     let rows = dated();
-    let given = |text: &str| given("pattern", pattern(text));
+    let given = |regex: &str| given("pattern", pattern(regex));
     assert_eq!(
         booleans(&rows, "Expr.str.contains", &given("cat|bit")),
         [Some(false), Some(true), Some(true), None, Some(false)]
@@ -752,8 +752,8 @@ fn matches_are_counted_and_found_by_their_offset_in_characters() {
 fn a_replacement_puts_a_string_for_the_first_match_or_for_each_and_refers_to_groups_as_the_regex_crate_does()
  {
     let rows = dated();
-    let replacing = |text: &str, with: &str| {
-        given("pattern", pattern(text)).with("value", expression_arg(lit(with)))
+    let replacing = |regex: &str, with: &str| {
+        given("pattern", pattern(regex)).with("value", expression_arg(lit(with)))
     };
     assert_eq!(
         strings(&rows, "Expr.str.replace", &replacing("a", "_")),
