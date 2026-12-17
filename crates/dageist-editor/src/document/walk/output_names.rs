@@ -4,7 +4,7 @@
 use super::by_index::{Picked, is_by_index, picked};
 use super::literals::is_a_number_of_a_dtype;
 use super::structs::struct_inputs;
-use super::time::{DATETIME_PARTS, PARTS_OF_A_LENGTH, all_parts_fold};
+use super::time::{DATETIME_PARTS, DURATION_PARTS, all_parts_fold};
 use super::{WalkRefusal, WalkedCall, Walker};
 use crate::allowed::{Ending, Fields};
 use dageist_catalog::allowed::{
@@ -545,7 +545,7 @@ pub(super) fn root_output_name(
             let zoned = matches!(root.argument("time_zone"), Some(Value::TimeZone(Some(_))));
             first_part_name(root, "year", &DATETIME_PARTS, !zoned, reading)?
         }
-        "polars.duration" => first_part_name(root, "weeks", &PARTS_OF_A_LENGTH, true, reading)?,
+        "polars.duration" => first_part_name(root, "weeks", &DURATION_PARTS, true, reading)?,
         // A range is named as the first of the expressions it is given, which Python makes of
         // 0 where `int_range` is given one bound and where a bound is left to its default: `literal`.
         "polars.int_range" if root.argument("end").is_none() => Some("literal".to_owned()),

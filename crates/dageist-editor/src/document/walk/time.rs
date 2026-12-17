@@ -369,7 +369,7 @@ pub(super) const DATETIME_PARTS: [&str; 7] = [
 
 /// The parts a `Duration` is made of, which `polars.duration` folds into a literal where all
 /// are.
-pub(super) const PARTS_OF_A_LENGTH: [&str; 8] = [
+pub(super) const DURATION_PARTS: [&str; 8] = [
     "weeks",
     "days",
     "hours",
@@ -416,7 +416,7 @@ pub(super) fn is_folded_into_a_literal(
             &DATETIME_PARTS,
             matches!(root.argument("time_zone"), Some(Value::TimeZone(Some(_)))),
         ),
-        "polars.duration" => (&PARTS_OF_A_LENGTH, false),
+        "polars.duration" => (&DURATION_PARTS, false),
         _ => return Ok(false),
     };
     if zoned {

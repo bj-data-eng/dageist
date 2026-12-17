@@ -138,7 +138,7 @@ fn the_second_has_a_fraction_only_when_it_is_asked_for() {
 }
 
 /// 1 day, 2 hours, 3 minutes and 4.5 seconds, in microseconds.
-fn a_length_of_time() -> DataFrame {
+fn duration_frame() -> DataFrame {
     df!("n" => [Some(93_784_500_000_i64), None])
         .expect("a table")
         .lazy()
@@ -160,7 +160,7 @@ fn a_duration_is_counted_in_integer_and_in_fractional_units() {
     ];
     for (id, expected) in totals {
         let expr = method(id, col("n"), &no_arguments()).expect("the method builds");
-        let out = run(a_length_of_time().lazy().select([expr.alias("out")]));
+        let out = run(duration_frame().lazy().select([expr.alias("out")]));
         let column = out.column("out").expect("a column");
         assert_eq!(column.dtype(), &DataType::Int64, "{id}");
         let values: Vec<_> = column.i64().expect("whole numbers").iter().collect();
@@ -174,7 +174,7 @@ fn a_duration_is_counted_in_integer_and_in_fractional_units() {
     for (id, expected) in fractions {
         let given = Arguments::new().with("fractional", boolean(true));
         let expr = method(id, col("n"), &given).expect("the method builds");
-        let out = run(a_length_of_time().lazy().select([expr.alias("out")]));
+        let out = run(duration_frame().lazy().select([expr.alias("out")]));
         let column = out.column("out").expect("a column");
         assert_eq!(column.dtype(), &DataType::Float64, "{id}");
         let values: Vec<_> = column.f64().expect("floats").iter().collect();
