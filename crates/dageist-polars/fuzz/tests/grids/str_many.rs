@@ -377,7 +377,7 @@ fn expression_of(
 /// What stands beside the call in a select.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Beside {
-    Nothing,
+    Alone,
     AColumn,
 }
 
@@ -486,7 +486,7 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
             .map_err(|error| format!("the text cannot be set: {error}"))?;
     }
     let beside = match spec.beside {
-        Beside::Nothing => None,
+        Beside::Alone => None,
         Beside::AColumn => Some(column("n")),
     };
     match spec.expression_context {
@@ -575,7 +575,7 @@ impl Default for Point {
             patterns: base_patterns(),
             replace_with: base_replacement(),
             boolean_parameters: BooleanParameters::default(),
-            beside: Beside::Nothing,
+            beside: Beside::Alone,
             nulls: Nulls::No,
             sample: None,
             expression_context: None,
@@ -1348,7 +1348,7 @@ fn contexts_grid() -> Verdicts<Outcome> {
         .axis(
             Choices::of(
                 "beside",
-                [("nothing", Beside::Nothing), ("a column", Beside::AColumn)],
+                [("alone", Beside::Alone), ("a column", Beside::AColumn)],
             ),
             |point, beside| point.beside = *beside,
         )

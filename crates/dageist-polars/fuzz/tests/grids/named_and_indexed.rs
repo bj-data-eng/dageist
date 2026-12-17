@@ -1763,7 +1763,7 @@ enum StepOfEmptySelection {
 /// What an input of a column is: numeric, Boolean or a list, which the method it is given to asks.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Of {
-    Number,
+    Numeric,
     Boolean,
     List,
 }
@@ -1811,7 +1811,7 @@ impl Holder {
             | Self::Having
             | Self::Flattens("polars.all_horizontal" | "polars.any_horizontal") => Of::Boolean,
             Self::ListConcatReceiver | Self::ListConcatArgument => Of::List,
-            _ => Of::Number,
+            _ => Of::Numeric,
         }
     }
 
@@ -1975,7 +1975,7 @@ impl Given {
 
     fn inputs(self, of: Of) -> Vec<Value> {
         let column = || match of {
-            Of::Number => column("n"),
+            Of::Numeric => column("n"),
             Of::Boolean => column("f"),
             Of::List => expression_from(
                 dageist_polars_fuzz::doc::column_call("n"),
@@ -1986,7 +1986,7 @@ impl Given {
         // A column of another name than the one the holder reads, so that the name of what is left
         // tells which input it comes from.
         let other = || match of {
-            Of::Number => dageist_polars_fuzz::doc::column("m"),
+            Of::Numeric => dageist_polars_fuzz::doc::column("m"),
             Of::Boolean => expression_from(
                 dageist_polars_fuzz::doc::column_call("m"),
                 vec![call("Expr.is_null", json!({}))],

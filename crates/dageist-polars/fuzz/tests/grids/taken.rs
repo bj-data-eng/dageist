@@ -84,7 +84,7 @@ fn column(name: &str) -> Call {
     )
 }
 
-fn number(value: i64) -> Call {
+fn integer_literal(value: i64) -> Call {
     call("polars.lit", vec![("value", Value::Integer(value))])
 }
 
@@ -92,11 +92,11 @@ fn expression_from(root: Call, methods: Vec<Call>) -> Expression {
     checked_expression(Root::Call(root), methods).expect("an expression")
 }
 
-/// One value that stands for a value of a dtype: the first value of a column, or a number.
+/// One value that stands for a value of a dtype: the first value of a column, or an integer literal.
 fn scalar(column_name: Option<&str>) -> Expression {
     match column_name {
         Some(name) => expression_from(column(name), vec![call("Expr.first", Vec::new())]),
-        None => expression_from(number(1), Vec::new()),
+        None => expression_from(integer_literal(1), Vec::new()),
     }
 }
 
@@ -110,7 +110,7 @@ fn taken(expression: &Expression) -> Expression {
         "Expr.head",
         vec![(
             "n",
-            Value::Expression(expression_from(number(1), Vec::new())),
+            Value::Expression(expression_from(integer_literal(1), Vec::new())),
         )],
     ));
     checked_expression(Root::Call(root.clone()), methods).expect("an expression")
@@ -396,7 +396,7 @@ fn check(
                         vec![
                             (
                                 "n",
-                                Value::Expression(expression_from(number(1), Vec::new())),
+                                Value::Expression(expression_from(integer_literal(1), Vec::new())),
                             ),
                             ("fill_value", Value::Expression(make(given, false)?)),
                         ],
@@ -480,7 +480,7 @@ fn scalar_found(
         Said::RefusesTheWindow => return Found::Unbuildable("a window".to_owned()),
     }
     if walk_says(&control, frame) != Said::Accepts {
-        // The tables measure a fill by the number 1 of the dtype it fills, which a list is not.
+        // The tables measure a fill by the integer 1 of the dtype it fills, which a list is not.
         return Found::Unbuildable(format!(
             "the walk refuses the call of one value as a fill: {:?}",
             walk_says(&control, frame)
@@ -1079,7 +1079,7 @@ impl ArgumentForm {
                     "Expr.head",
                     vec![(
                         "n",
-                        Value::Expression(expression_from(number(2), Vec::new())),
+                        Value::Expression(expression_from(integer_literal(2), Vec::new())),
                     )],
                 )],
             ),
@@ -1105,7 +1105,7 @@ fn scalar_verdict(point: &ScalarPoint, frame: &DataFrame) -> Verdict {
     if param.method() == "Expr.slice" && param.name() == "length" {
         arguments.push((
             "offset",
-            Value::Expression(expression_from(number(0), Vec::new())),
+            Value::Expression(expression_from(integer_literal(0), Vec::new())),
         ));
     }
     // The key that ranks the values of `top_k_by` and `bottom_k_by`, whose count is tested.
@@ -1123,7 +1123,7 @@ fn scalar_verdict(point: &ScalarPoint, frame: &DataFrame) -> Verdict {
         let other = if param.name() == "n" { "value" } else { "n" };
         arguments.push((
             other,
-            Value::Expression(expression_from(number(1), Vec::new())),
+            Value::Expression(expression_from(integer_literal(1), Vec::new())),
         ));
     }
     methods.push(checked_call(param.entry, arguments).expect("the call"));

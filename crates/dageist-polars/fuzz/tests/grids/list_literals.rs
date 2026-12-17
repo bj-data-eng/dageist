@@ -46,7 +46,7 @@ use super::rolling::{ExpressionContext, known_unbuildable};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Beside {
     /// The list alone, which is one value whatever the table has.
-    Nothing,
+    Alone,
     /// A column, which the list is met with at each row.
     AColumn,
 }
@@ -91,7 +91,7 @@ fn list_literal_case(point: &ListLiteral) -> Result<Case, String> {
 fn beside() -> Choices<Beside> {
     Choices::of(
         "beside",
-        [("nothing", Beside::Nothing), ("a column", Beside::AColumn)],
+        [("alone", Beside::Alone), ("a column", Beside::AColumn)],
     )
 }
 
@@ -393,7 +393,7 @@ fn a_string_in_a_list_literal_of_durations_is_refused_by_both() {
     ] {
         let list = Listed::of(items.iter().map(|item| item.written()).collect());
         for word in &durations {
-            for beside in [Beside::Nothing, Beside::AColumn] {
+            for beside in [Beside::Alone, Beside::AColumn] {
                 let point = ListLiteral {
                     list: Some(list.clone()),
                     word: Some(word.clone()),

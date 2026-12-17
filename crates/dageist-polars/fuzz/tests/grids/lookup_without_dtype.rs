@@ -34,11 +34,11 @@ struct Point {
     rows: Option<usize>,
 }
 
-fn literal_with_dtype(number: i64, word: &str) -> Value {
+fn literal_with_dtype(literal: i64, word: &str) -> Value {
     expression_from(
         call(
             "polars.lit",
-            json!({ "value": { "integer": number }, "dtype": dtype(word) }),
+            json!({ "value": { "integer": literal }, "dtype": dtype(word) }),
         ),
         vec![],
     )

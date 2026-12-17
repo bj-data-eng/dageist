@@ -218,7 +218,7 @@ fn calls(name: &'static str) -> Choices<Called> {
          Polars is asked",
     )
     .leave_out(
-        "shuffle seed below nothing, with a fraction or a text",
+        "shuffle seed below zero, with a fraction or a string",
         "the grid of the seeds of the catalogue crosses every seed of every method that takes one",
     )
 }
@@ -508,7 +508,7 @@ struct After {
 }
 
 impl After {
-    fn nothing() -> Self {
+    fn no_method() -> Self {
         Self {
             methods: Vec::new(),
         }
@@ -654,7 +654,7 @@ fn afters() -> Choices<After> {
         }
     }
     Choices::new("call after")
-        .with("nothing", After::nothing())
+        .with("no method", After::no_method())
         .and(framework)
         .and(named_calls)
 }

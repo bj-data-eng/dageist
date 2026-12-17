@@ -31,7 +31,7 @@ use super::support;
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Then {
     /// No method: the shifted column is what stands in the context.
-    Nothing,
+    NoMethod,
     /// A test of whether each value is a null, which is a Boolean whatever the shift gives.
     NullTest,
     /// A comparison with the column that was shifted, which is a Boolean whatever the shift gives.
@@ -64,7 +64,7 @@ fn follows() -> Choices<Then> {
     Choices::of(
         "then",
         [
-            ("nothing", Then::Nothing),
+            ("no method", Then::NoMethod),
             ("a null test", Then::NullTest),
             ("a comparison with the column", Then::Compared),
             ("a window over a group", Then::Window),
@@ -127,7 +127,7 @@ fn cell(point: &Point) -> Result<Cell, String> {
     match then {
         Then::Compared => methods.push(call("Expr.eq", json!({ "other": column(&held.name) }))),
         Then::NullTest => methods.push(call("Expr.is_not_null", json!({}))),
-        Then::Nothing | Then::Window if boolean_here => {
+        Then::NoMethod | Then::Window if boolean_here => {
             methods.push(call("Expr.is_not_null", json!({})));
         }
         Then::Distinct(name) => methods.push(call(name, json!({}))),
@@ -139,7 +139,7 @@ fn cell(point: &Point) -> Result<Cell, String> {
             methods.push(call("Expr.n_unique", json!({})));
             methods.push(call("Expr.gt", json!({ "other": integer_literal(1) })));
         }
-        Then::Nothing | Then::Window => {}
+        Then::NoMethod | Then::Window => {}
     }
     let shifted = expression_from(column_call(&held.name), methods);
     let (table, other) = tables(&[&held.label], &[], 3);

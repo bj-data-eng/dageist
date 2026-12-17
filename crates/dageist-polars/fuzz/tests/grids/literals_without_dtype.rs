@@ -48,8 +48,8 @@ use serde_json::{Value, json};
 /// The literals a grid writes at the edges of every class, restricted to integers for the methods
 /// that only integers take. A quick run keeps one of each group present: an integer `Int32` holds,
 /// one out of its range, a float `Float32` holds and one out of its range.
-fn numbers(integers_only: bool) -> Choices<Written> {
-    let mut numbers = literals::edge_integers()
+fn numeric_literals(integers_only: bool) -> Choices<Written> {
+    let mut numeric_literals = literals::edge_integers()
         .and(literals::edge_floats())
         .named("number");
     // The original grids also asked these values between the edges and beyond Float32.
@@ -62,11 +62,11 @@ fn numbers(integers_only: bool) -> Choices<Written> {
         Written::Float(-1e40),
     ] {
         let label = control.label();
-        if !numbers.iter().any(|(held, _)| held == label) {
-            numbers = numbers.with(label, control);
+        if !numeric_literals.iter().any(|(held, _)| held == label) {
+            numeric_literals = numeric_literals.with(label, control);
         }
     }
-    numbers
+    numeric_literals
         .keep_unless(|_, written| {
             (integers_only && !matches!(written, Written::Integer(_)))
                 .then(|| "a method only integers take is crossed with integers".to_owned())
@@ -619,7 +619,7 @@ fn grid(
     contexts: Choices<LiteralContext>,
 ) -> Grid<Point> {
     Grid::<Point>::new(name)
-        .axis(numbers(integers_only), |point, written| {
+        .axis(numeric_literals(integers_only), |point, written| {
             point.number = Some(written.clone());
         })
         .axis(expressions(repeated, integers_only), |point, expression| {
@@ -925,13 +925,13 @@ fn missing_verdicts() -> Verdicts<Outcome> {
         let dtype_group = axes::dtype_group_of_class(column.class.expect("a class"));
         (!dtype_group.ends_with("integer")).then(|| "no integer class".to_owned())
     });
-    let numbers = literals::edge_integers()
+    let numeric_literals = literals::edge_integers()
         .and(literals::edge_floats())
         .named("number")
         .thin(Scale::of_run(), 2);
     let grid = Grid::<Missing>::new("missing-start")
         .axis(integer, |point, column| point.column = Some(column.clone()))
-        .axis(numbers, |point, number| {
+        .axis(numeric_literals, |point, number| {
             point.literal.value = Some(number.clone());
         })
         .axis(missing_comparisons(), |point, param| {

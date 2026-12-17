@@ -130,14 +130,14 @@ fn polars_asked(document: &Document, rows: bool) -> (Said, Option<usize>, &'stat
     let connected = Connected::new(&tables, &literals);
     let step = &document.steps()[0];
     ask::guarded(step, || {
-        let Some(planned) = ask::resolve_schema(step, 0, &frame(), connected) else {
+        let Some(resolved) = ask::resolve_schema(step, 0, &frame(), connected) else {
             return (
                 Said::Refuses("the step cannot be asked".to_owned()),
                 None,
                 "the schema",
             );
         };
-        if let Err(refused) = planned.schema {
+        if let Err(refused) = resolved.schema {
             return (Said::Refuses(refused.reason), None, "the schema");
         }
         if !rows {
@@ -176,7 +176,7 @@ fn run(entry: &str, arguments: Value) -> Ran {
 
 /// The report of the step with the schema resolved and no execution, which a range of more values
 /// than Polars holds is asked of.
-fn planned(entry: &str, arguments: Value) -> Ran {
+fn resolve_schema(entry: &str, arguments: Value) -> Ran {
     let document = Document::read(
         &document(vec![step("s", entry, arguments)]),
         TimeZonePolicy::Validate,
@@ -369,7 +369,7 @@ fn count_panic(case: &LiteralCount, payload: &(dyn std::any::Any + Send)) -> Ver
 fn compare_count(case: &LiteralCount) -> Judged<Verdict> {
     let attempted = std::panic::catch_unwind(|| {
         if case.by_hand.is_some() {
-            planned(
+            resolve_schema(
                 "LazyFrame.select",
                 json!({ "exprs": many(vec![case.call.clone()]) }),
             )

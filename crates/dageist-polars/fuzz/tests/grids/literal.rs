@@ -457,7 +457,7 @@ fn same_branch_comparison_grid(depth: Depth) -> Verdicts<dageist_polars_fuzz::ju
 #[derive(Default)]
 struct Counted {
     param: Option<Param>,
-    number: Option<Written>,
+    integer: Option<Written>,
     length_one: bool,
 }
 
@@ -486,9 +486,9 @@ fn integer_parameters() -> Choices<Param> {
 
 fn counted_case(point: &Counted) -> Result<Case, String> {
     let param = point.param.as_ref().expect("a parameter");
-    let number = point.number.as_ref().expect("a number");
+    let integer = point.integer.as_ref().expect("an integer");
     // A call that gives a struct of strings makes a field for each part it is told to make.
-    if number.is_at_least(1e6)
+    if integer.is_at_least(1e6)
         && axes::gives_after(param.entry, Representative::String) == Some(Representative::Struct)
     {
         return Err(
@@ -500,7 +500,7 @@ fn counted_case(point: &Counted) -> Result<Case, String> {
     // the rolling methods holds the windows, up to the most it asks of Polars.
     if param.entry.family() == dageist_catalog::Family::Rolling
         && param.name() == "window_size"
-        && number.is_at_least(70_001.0)
+        && integer.is_at_least(70_001.0)
     {
         return Err(
             "Polars reserves a buffer of the width of the window it is given, and aborts where it \
@@ -512,7 +512,7 @@ fn counted_case(point: &Counted) -> Result<Case, String> {
     let mut arguments = Map::new();
     for parameter in param.entry.parameters() {
         if parameter.name() == param.name() {
-            arguments.insert(parameter.name().to_owned(), number.json());
+            arguments.insert(parameter.name().to_owned(), integer.json());
         } else if parameter.is_needed() {
             arguments.insert(
                 parameter.name().to_owned(),
@@ -545,9 +545,9 @@ fn counted_grid() -> Verdicts<dageist_polars_fuzz::judge::Outcome> {
             point.param = Some(*param)
         })
         .axis(
-            literals::edge_integers().named("number"),
-            |point, number| {
-                point.number = Some(number.clone());
+            literals::edge_integers().named("integer"),
+            |point, integer| {
+                point.integer = Some(integer.clone());
             },
         );
     let question = Question::any_refusal().at(Depth::Execution);
@@ -754,7 +754,7 @@ fn known_integers() -> Vec<Known<Kind>> {
             Kind::PolarsPanicked,
             Pattern::new()
                 .is("parameter", "Expr.rolling_rank(window_size)")
-                .is("number", "0"),
+                .is("integer", "0"),
             "the rank of a window of no values panics Polars where the values hold a null, which \
              the world's column does: the data decide it, as the grid of the rolling methods holds",
         )
@@ -2855,7 +2855,7 @@ fn a_frame_slice_with_or_without_a_length_takes_an_offset_as_polars_does() {
         .named("number");
     let grid = Grid::<Counted>::new("literal-frame-slice")
         .axis(parameters, |point, param| point.param = Some(*param))
-        .axis(numbers, |point, number| point.number = Some(number.clone()))
+        .axis(numbers, |point, number| point.integer = Some(number.clone()))
         .axis(
             Choices::of("length", [("omitted", false), ("1", true)]),
             |point, length_one| point.length_one = *length_one,
@@ -2863,7 +2863,7 @@ fn a_frame_slice_with_or_without_a_length_takes_an_offset_as_polars_does() {
     let question = Question::any_refusal().at(Depth::Execution);
     grid.judge(|point| {
         let param = point.param.as_ref().expect("a parameter");
-        let offset = point.number.as_ref().expect("an offset");
+        let offset = point.integer.as_ref().expect("an offset");
         let mut arguments = Map::from_iter([(param.name().to_owned(), offset.json())]);
         if point.length_one {
             arguments.insert("length".to_owned(), integer(1));

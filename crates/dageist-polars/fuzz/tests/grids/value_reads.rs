@@ -148,9 +148,9 @@ enum Made {
     /// The value `get` gives of an integer literal.
     GetOfLiteral,
     /// The greatest value of a column.
-    Greatest,
+    Max,
     /// The sum of a column, which the table's rows do not hold an index of.
-    Total,
+    Sum,
     /// The sum of the first two values of a column.
     SumOfTwo,
     /// The sum of a column, sliced to its first value.
@@ -168,8 +168,8 @@ impl Made {
         Self::ExplicitLiteralPlusLiteral,
         Self::FirstOfLiteral,
         Self::GetOfLiteral,
-        Self::Greatest,
-        Self::Total,
+        Self::Max,
+        Self::Sum,
         Self::SumOfTwo,
         Self::SumHead,
         Self::FirstHead,
@@ -184,8 +184,8 @@ impl Made {
             Self::ExplicitLiteralPlusLiteral => "a number of Int64 and a number",
             Self::FirstOfLiteral => "the first value of a number",
             Self::GetOfLiteral => "the value get gives of a number",
-            Self::Greatest => "the greatest value",
-            Self::Total => "the sum",
+            Self::Max => "the maximum",
+            Self::Sum => "the sum",
             Self::SumOfTwo => "the sum of two values",
             Self::SumHead => "the sum cut to one value",
             Self::FirstHead => "the first value cut to one value",
@@ -223,8 +223,8 @@ impl Made {
                     json!({ "index": doc::integer_literal(0) }),
                 )],
             ),
-            Self::Greatest => column_then("n", vec![call("Expr.max", json!({}))]),
-            Self::Total => column_then("n", vec![call("Expr.sum", json!({}))]),
+            Self::Max => column_then("n", vec![call("Expr.max", json!({}))]),
+            Self::Sum => column_then("n", vec![call("Expr.sum", json!({}))]),
             Self::SumOfTwo => column_then("n", vec![head(2), call("Expr.sum", json!({}))]),
             Self::SumHead => column_then("n", vec![call("Expr.sum", json!({})), head(1)]),
             Self::FirstHead => column_then("n", vec![first(), head(1)]),
@@ -445,7 +445,7 @@ fn afters() -> Choices<After> {
 /// it, or a struct of a struct of it, whose fields the walk carries.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Wrap {
-    Nothing,
+    Unwrapped,
     Struct,
     StructOfStruct,
 }
@@ -475,7 +475,7 @@ fn expression(spec: &Spec) -> Result<Value, String> {
         "as the receiver",
     )?;
     for _ in 0..match spec.wrap {
-        Wrap::Nothing => 0,
+        Wrap::Unwrapped => 0,
         Wrap::Struct => 1,
         Wrap::StructOfStruct => 2,
     } {
@@ -637,7 +637,7 @@ impl Point {
             form: self.form.ok_or("no form")?,
             index: self.index.clone(),
             after: self.after.clone(),
-            wrap: self.wrap.unwrap_or(Wrap::Nothing),
+            wrap: self.wrap.unwrap_or(Wrap::Unwrapped),
             expression_context: self.expression_context.unwrap_or_else(select),
         })
     }
@@ -857,7 +857,7 @@ fn stored_elements() -> Choices<Stored> {
                 format!("{label} then {read}"),
                 Stored {
                     receiver: world.column(label).clone(),
-                    wrap: Wrap::Nothing,
+                    wrap: Wrap::Unwrapped,
                     methods: vec![method],
                 },
             );
@@ -874,7 +874,7 @@ fn stored_elements() -> Choices<Stored> {
                 format!("{label} then {read}"),
                 Stored {
                     receiver: world.column(label).clone(),
-                    wrap: Wrap::Nothing,
+                    wrap: Wrap::Unwrapped,
                     methods: vec![method],
                 },
             );
