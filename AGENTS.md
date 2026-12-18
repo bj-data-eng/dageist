@@ -176,11 +176,6 @@ Before the root `dageist` public API reaches v1.x.x, do not add or retain
 compatibility/migration shims or machinery in any crate, the IPC protocol or
 the view. Reaching v1 permits consideration, not automatic authorization.
 
-## Subagent Models
-
-Use a GPT-6.x Sol model, in any available version, for the coordinator and
-every subagent.
-
 ## Generated Artifacts
 
 Source remains authoritative; never hand-edit generated artifacts.
