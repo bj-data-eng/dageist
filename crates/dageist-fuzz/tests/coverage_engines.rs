@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 
-use dageist_fuzz::engine::{GeneratedEvaluation, evaluate_generated, replay};
+use dageist_fuzz::coverage_engine::{GeneratedEvaluation, evaluate_generated, replay};
 use dageist_fuzz::worker::{
     WorkerLimits, WorkerRequest, WorkerResponse, read_frame, serve_io, write_frame,
 };
@@ -336,7 +336,7 @@ fn worker_total_output_quota_retains_capture_and_rejects_later_observation() {
 #[cfg(feature = "coverage")]
 #[test]
 fn framed_coverage_reports_failure_identity_before_escalating() {
-    use dageist_fuzz::engine::CoverageDriver;
+    use dageist_fuzz::coverage_engine::CoverageDriver;
     let target = Target::new();
     let mut driver = CoverageDriver::new(&target, None).unwrap();
     let mut output = vec![];
@@ -365,12 +365,12 @@ fn framed_coverage_reports_failure_identity_before_escalating() {
 #[test]
 fn safe_arbitrary_adapter_uses_real_arbitrary_integer_contract() {
     assert_eq!(
-        dageist_fuzz::engine::arbitrary_recipe::<u16>(&[0x34, 0x12]).unwrap(),
+        dageist_fuzz::coverage_engine::arbitrary_recipe::<u16>(&[0x34, 0x12]).unwrap(),
         0x1234
     );
     // The upstream integer contract accepts exhausted entropy as zero.
     assert_eq!(
-        dageist_fuzz::engine::arbitrary_recipe::<u16>(&[]).unwrap(),
+        dageist_fuzz::coverage_engine::arbitrary_recipe::<u16>(&[]).unwrap(),
         0
     );
 }
@@ -378,7 +378,7 @@ fn safe_arbitrary_adapter_uses_real_arbitrary_integer_contract() {
 #[cfg(feature = "coverage")]
 #[test]
 fn coverage_counts_discards_and_checked_properties_and_filters_other_failures() {
-    use dageist_fuzz::{CoverageAssessment, engine::CoverageDriver};
+    use dageist_fuzz::{CoverageAssessment, coverage_engine::CoverageDriver};
     let target = Target::new();
     let mut driver = CoverageDriver::new(&target, Some(key("odd"))).unwrap();
     driver.test_one(&[255], &mut |_| Ok(())).unwrap();
@@ -388,7 +388,7 @@ fn coverage_counts_discards_and_checked_properties_and_filters_other_failures() 
     assert_eq!(driver.assessment(), CoverageAssessment::Insufficient);
     let other = driver.libfuzzer_entry(&[5], &mut |_| Ok(())).unwrap();
     assert!(
-        matches!(other, dageist_fuzz::engine::CoverageAttempt::Completed(GeneratedEvaluation::Evaluated(evaluation)) if evaluation.outcome.failure_key() == Some(&key("five")))
+        matches!(other, dageist_fuzz::coverage_engine::CoverageAttempt::Completed(GeneratedEvaluation::Evaluated(evaluation)) if evaluation.outcome.failure_key() == Some(&key("five")))
     );
     assert_eq!(driver.assessment(), CoverageAssessment::Sufficient);
     let mut captured = vec![];
@@ -409,7 +409,7 @@ fn coverage_counts_discards_and_checked_properties_and_filters_other_failures() 
 #[cfg(feature = "coverage")]
 #[test]
 fn coverage_admission_counts_all_attempts_and_stops_before_owner_calls() {
-    use dageist_fuzz::engine::{CoverageAttempt, CoverageDriver};
+    use dageist_fuzz::coverage_engine::{CoverageAttempt, CoverageDriver};
     let target = Target::new();
     assert!(CoverageDriver::with_attempt_limit(&target, None, 0).is_err());
     let mut driver = CoverageDriver::with_attempt_limit(&target, None, 3).unwrap();
@@ -446,7 +446,7 @@ fn coverage_admission_counts_all_attempts_and_stops_before_owner_calls() {
 #[cfg(feature = "coverage")]
 #[test]
 fn unsuccessful_capture_consumes_one_attempt_without_evaluating() {
-    use dageist_fuzz::engine::{CoverageAttempt, CoverageDriver};
+    use dageist_fuzz::coverage_engine::{CoverageAttempt, CoverageDriver};
     let target = Target::new();
     let mut driver = CoverageDriver::with_attempt_limit(&target, None, 1).unwrap();
     assert_eq!(
@@ -473,8 +473,8 @@ fn unsuccessful_capture_consumes_one_attempt_without_evaluating() {
 }
 
 #[cfg(feature = "property")]
-fn config() -> dageist_fuzz::engine::PropertyConfig {
-    dageist_fuzz::engine::PropertyConfig {
+fn config() -> dageist_fuzz::coverage_engine::PropertyConfig {
+    dageist_fuzz::coverage_engine::PropertyConfig {
         cases: 4,
         max_rejections: 2,
         max_shrink_iterations: 16,
@@ -485,7 +485,7 @@ fn config() -> dageist_fuzz::engine::PropertyConfig {
 #[cfg(feature = "property")]
 #[test]
 fn real_proptest_checks_semantic_properties_and_returns_concrete_failure() {
-    use dageist_fuzz::{CoverageAssessment, engine::run_property};
+    use dageist_fuzz::{CoverageAssessment, coverage_engine::run_property};
     use proptest::prelude::*;
     let target = Target::new();
     let success = run_property(&target, &Just(vec![2]), config(), &mut |_| Ok(())).unwrap();
@@ -512,7 +512,7 @@ fn real_proptest_checks_semantic_properties_and_returns_concrete_failure() {
 #[cfg(feature = "property")]
 #[test]
 fn property_rejection_only_and_unknown_panic_cannot_be_success_or_stable_failure() {
-    use dageist_fuzz::engine::run_property;
+    use dageist_fuzz::coverage_engine::run_property;
     use proptest::prelude::*;
     let target = Target::new();
     for input in [vec![255], vec![4]] {
@@ -534,7 +534,7 @@ fn property_rejection_only_and_unknown_panic_cannot_be_success_or_stable_failure
 #[cfg(feature = "property")]
 #[test]
 fn real_state_machine_strategy_feeds_the_same_owner_property_driver() {
-    use dageist_fuzz::engine::{run_property, state_machine::Sequential};
+    use dageist_fuzz::coverage_engine::{run_property, state_machine::Sequential};
     use proptest::prelude::*;
     let strategy = Sequential::new(
         (1..=3).into(),

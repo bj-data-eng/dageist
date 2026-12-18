@@ -366,7 +366,7 @@ fn assert_nine_lines(rows: &Reply, host: &Host) {
     let rows = rows.json();
     assert_eq!(rows["rows"].as_array().unwrap().len(), 9);
     let mut totals: Vec<f64> = (0..9)
-        .map(|row| cell(&rows, "line_total", row).parse().expect("a number"))
+        .map(|row| cell(&rows, "line_total", row).parse().expect("a float"))
         .collect();
     totals.sort_by(f64::total_cmp);
     for (found, expected) in totals.iter().zip(LINE_TOTALS) {

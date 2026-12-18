@@ -57,7 +57,7 @@ fn called(entry: &'static Entry, column: &Column) -> Result<Value, String> {
 }
 
 fn question() -> Question {
-    Question::any_refusal().at(Depth::Rows)
+    Question::any_refusal().at(Depth::Execution)
 }
 
 // ---------------------------------------------------------------------------
@@ -132,10 +132,10 @@ fn known_a_float_key(axis: &'static str) -> Known<Kind> {
             classes_given_a_key_that_is(|number| matches!(number, Written::Float(_))),
         ),
         "the key the filler gives for a class of floats is a float literal without an explicit \
-         dtype, which is one value beside the values the window follows, or a float, which Polars \
+         dtype, which is a scalar beside the values the window follows, or a float, which Polars \
          reads neither as a temporal value nor as an index; the walk leaves the dtype of a numeric \
          literal without an explicit dtype not known (#227), so that it neither counts such a key \
-         as one value nor refuses it as a float, as it does for a key that is a column of a known \
+         as a scalar nor refuses it as a float, as it does for a key that is a column of a known \
          class, which the grids of the rolling methods hold (#374)",
     )
     .saying_one_of(&[
@@ -161,7 +161,7 @@ fn known_a_key_without_dtype_beside_an_ewm_by_method(axis: &'static str) -> Know
             }),
         ),
         "the key the filler gives for a class of numbers is a numeric literal without an explicit \
-         dtype, which is one value beside the values the method follows, and Polars refuses a key \
+         dtype, which is a scalar beside the values the method follows, and Polars refuses a key \
          of another length, or a float, which it reads neither as a temporal value nor as an \
          index; the walk leaves a numeric literal without an explicit dtype not known (#227), so \
          that it neither meets its count with the values' nor refuses it as a float, as it does \
@@ -301,7 +301,7 @@ fn known_group_arguments(axis: &'static str) -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsRefusesOnly,
             methods(axis, &["Expr.replace_strict"]),
-            "Polars refuses the untyped numeric replacement key where it cannot convert the key \
+            "Polars refuses the untyped numeric replacement key where it cannot cast the key \
              to the receiver's dtype. The walk allows the key (#227)",
         )
         .saying("cannot use values of type"),
@@ -378,9 +378,9 @@ fn known_strings_measured_as_1d() -> Known<Kind> {
          (#226)",
     )
     .saying_one_of(&[
-        "tables of Polars at Rows: conversion from `str`",
-        "tables of Polars at Rows: cannot unpack series of type `str`",
-        "tables of Polars at Rows: casting from Utf",
+        "tables of Polars at Execution: conversion from `str`",
+        "tables of Polars at Execution: cannot unpack series of type `str`",
+        "tables of Polars at Execution: casting from Utf",
     ])
 }
 
@@ -561,7 +561,7 @@ fn keys_known() -> Vec<Known<Kind>> {
             "the tables measured these statistics on strings that do not parse as a number; Polars \
              casts the numeric strings in the world's column at execution (#226)",
         )
-        .saying("tables of Polars at Rows: conversion from `str` to `f64`"),
+        .saying("tables of Polars at Execution: conversion from `str` to `f64`"),
         Known::new(
             Kind::PolarsRefusesOnly,
             methods("form", &["Expr.dt.strftime"]).is("class", "Duration(us)"),
@@ -871,7 +871,7 @@ fn what_does_not_aggregate_in_agg_is_what_polars_says_and_gives_a_list_of_its_dt
         Known::new(
             Kind::DtypeDiffers,
             Pattern::new().has_one_of("then", ["Expr.arg_unique"]),
-            "the walk takes the indices of the first of each value as one value where it follows \
+            "the walk takes the indices of the first of each value as a scalar where it follows \
              one, which Polars gives as a list of them for each group (#244)",
         )
         .saying("Polars gives List("),
@@ -1190,7 +1190,7 @@ fn predicates() -> Choices<Predicate> {
         ("literal null then drop_nulls", |_| {
             then(Written::Null.expression(None), [no_args("Expr.drop_nulls")])
         }),
-        ("a condition of one value twice", |held| {
+        ("a condition of a scalar twice", |held| {
             let boolean = || Written::Boolean(true).expression(None);
             let predicate = column_then(&held.name, vec![no_args("Expr.is_null")]);
             condition(predicate, boolean(), Some(boolean()))
@@ -1259,8 +1259,8 @@ fn predicates() -> Choices<Predicate> {
                 let receiver = match predicate.receiver {
                     Receiver::TheColumn => ("the values", ""),
                     Receiver::TheFirst => ("the first", ""),
-                    Receiver::Null(class) => ("null", axes::kind_of_run(class)),
-                    Receiver::Literal(class) => ("literal", axes::kind_of_run(class)),
+                    Receiver::Null(class) => ("null", axes::dtype_group_of_run(class)),
+                    Receiver::Literal(class) => ("literal", axes::dtype_group_of_run(class)),
                 };
                 Ok((receiver, predicate.then.map(axes::behaviour)))
             }
@@ -1513,14 +1513,14 @@ fn predicates_known() -> Vec<Known<Kind>> {
             "Polars can negate the scalar Int128 literal in the predicate even though the neg \
              kernel used by the tables for a column of Int128 rejects it (#252)",
         )
-        .saying("tables of Polars at Rows: `neg` operation not supported for dtype `i128`"),
+        .saying("tables of Polars at Execution: `neg` operation not supported for dtype `i128`"),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().is("predicate", "a literal of Boolean, Expr.fill_nan"),
             "Polars keeps the Boolean literal through fill_nan. The measurement on a Boolean \
              column enters the unsupported is_not_nan kernel (#252)",
         )
-        .saying("tables of Polars at Rows: `is_not_nan` operation not supported for dtype `bool`"),
+        .saying("tables of Polars at Execution: `is_not_nan` operation not supported for dtype `bool`"),
         Known::new(
             Kind::Unbuildable,
             Pattern::new().one_of(

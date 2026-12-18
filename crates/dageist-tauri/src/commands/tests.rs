@@ -65,26 +65,26 @@ fn asked(other: &str) -> Vec<(&'static str, Value, First)> {
         ),
         (
             "offers_at",
-            json!({ "positions": select, "after": { "kind": "root" } }),
+            json!({ "contextPositions": select, "after": { "kind": "root" } }),
         ),
         (
             "wraps_at",
             json!({
-                "positions": select,
-                "after": { "kind": "value", "dtype": "Int64", "shape": "many" },
+                "contextPositions": select,
+                "after": { "kind": "value", "dtype": "Int64", "resultLength": "frameLength" },
             }),
         ),
         (
             "candidate_fits",
             json!({
-                "start": select,
+                "rootContextPositions": select,
                 "argument": null,
                 "candidates": [{ "kind": "column", "dtype": "String" }],
             }),
         ),
         (
             "read_literal",
-            json!({ "text": "1", "target": { "kind": "expression" }, "start": null, "argument": null }),
+            json!({ "text": "1", "target": { "kind": "expression" }, "rootContextPositions": null, "argument": null }),
         ),
     ];
     let mut asked: Vec<_> = plain
@@ -210,7 +210,7 @@ fn invoke(
         invoke_key: INVOKE_KEY.to_owned(),
     };
     match tauri::test::get_ipc_response(window, request)? {
-        InvokeResponseBody::Json(text) => Ok(serde_json::from_str(&text).expect("JSON")),
+        InvokeResponseBody::Json(body) => Ok(serde_json::from_str(&body).expect("JSON")),
         InvokeResponseBody::Raw(bytes) => Ok(json!({ "bytes": bytes.len() })),
     }
 }

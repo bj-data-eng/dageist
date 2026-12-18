@@ -14,7 +14,7 @@ import { cx } from './cx';
 export type Tone =
   | 'column'
   | 'function'
-  /** A function an expression begins with, which is written in a colour of its own. */
+  /** A root function of an expression, which is written in a colour of its own. */
   | 'call'
   | 'value'
   | 'compare'
@@ -31,7 +31,7 @@ export type Tone =
 export type Look = 'plain' | 'verb' | 'compare' | 'quoted' | 'none' | 'dots';
 
 /** What a block shows and reports. */
-export interface BlockProps {
+export interface TokenProps {
   readonly label: string;
   readonly tone: Tone;
   readonly look: Look;
@@ -49,7 +49,7 @@ export interface BlockProps {
 }
 
 /** Shows `label` as a word that can be pressed. */
-export function Block({
+export function Token({
   label,
   tone,
   look,
@@ -59,7 +59,7 @@ export function Block({
   expanded,
   buttonRef,
   onPress,
-}: BlockProps): React.JSX.Element {
+}: TokenProps): React.JSX.Element {
   return (
     <button
       ref={buttonRef}
@@ -68,7 +68,7 @@ export function Block({
       data-look={look}
       aria-label={describedAs}
       aria-expanded={expanded}
-      className={cx('dg-block', wrong && 'dg-wrong', waits && 'dg-waits')}
+      className={cx('dg-token', wrong && 'dg-wrong', waits && 'dg-waits')}
       onClick={(event) => {
         onPress(event.currentTarget);
       }}

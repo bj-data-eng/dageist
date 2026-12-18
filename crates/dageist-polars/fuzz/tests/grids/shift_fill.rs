@@ -76,7 +76,7 @@ pub(super) fn literal_of(class: Representative) -> Value {
 pub(super) fn fills() -> Choices<Value> {
     let mut axis = Choices::new("fill");
     for (label, number) in [
-        ("an open whole number", integer_literal(1)),
+        ("an open integer", integer_literal(1)),
         ("an open number with a fraction", float_literal(0.5)),
     ] {
         for (calls, methods) in literals_without_dtype::calls()
@@ -109,10 +109,10 @@ pub(super) fn fills() -> Choices<Value> {
         }
     }
     for (label, value) in [
-        ("an Int32 typed in", literal_of(Representative::Int32)),
-        ("an Int64 typed in", literal_of(Representative::Int64)),
-        ("a Float32 typed in", literal_of(Representative::Float32)),
-        ("a Float64 typed in", literal_of(Representative::Float64)),
+        ("an Int32 literal", literal_of(Representative::Int32)),
+        ("an Int64 literal", literal_of(Representative::Int64)),
+        ("a Float32 literal", literal_of(Representative::Float32)),
+        ("a Float64 literal", literal_of(Representative::Float64)),
     ] {
         axis = axis.with(label, value);
     }
@@ -203,7 +203,7 @@ fn known() -> Vec<Known<Kind>> {
 
 #[test]
 fn a_shift_filled_with_an_unresolved_literal_is_what_polars_says_for_every_column() {
-    let question = Question::any_refusal().at(Depth::Rows);
+    let question = Question::any_refusal().at(Depth::Execution);
     Grid::<Point>::new("shift-fill")
         .axis(contexts(), |point, context| point.context = Some(*context))
         .axis(columns(), |point, held| point.column = Some(held.clone()))

@@ -1,6 +1,6 @@
 //! A window in the aggregates or in the condition of `having` of a group by, over keys that make as
 //! many groups as the table has rows, fewer or more: the keys are what the catalogue's calls that
-//! make a count of values make, and a column, a numeric literal and ranges of one value and of no
+//! make a count of values make, and a column, a numeric literal and ranges of a scalar and of no
 //! value, over a table of no rows, of one, of two and of three. The window is what the catalogue's
 //! calls that keep or aggregate values make of a numeric literal, over a number, and the options of
 //! `over`; it stands in a named or a positional aggregate, beside another aggregate or alone, or in
@@ -76,13 +76,13 @@ fn over(expression: Value, arguments: Value) -> Value {
 }
 
 /// The arguments of `over` that partition by a number.
-fn by_a_number() -> Value {
+fn by_an_integer() -> Value {
     json!({ "partition_by": many(vec![integer_literal(2)]) })
 }
 
 /// The keys of the group by: the calls of the catalogue that make a count of values, each made
 /// alone, beside a column and added to one, and the keys that make no call: a column, a numeric
-/// literal, its head, and a range of one value and of no value, which count the groups the calls
+/// literal, its head, and a range of a scalar and of no value, which count the groups the calls
 /// make three of otherwise.
 fn keys() -> Choices<Keys> {
     let calls = calls();
@@ -124,15 +124,15 @@ fn keys() -> Choices<Keys> {
             named: vec![],
         },
     )
-    .with("a number typed in", alone(integer_literal(2)))
+    .with("a numeric literal", alone(integer_literal(2)))
     .with(
-        "the head of a number typed in",
+        "the head of a numeric literal",
         alone(then(
             integer_literal(1),
             [call("Expr.head", json!({ "n": integer_literal(1) }))],
         )),
     )
-    .with("polars.int_range of one value", alone(range(1)))
+    .with("polars.int_range of a scalar", alone(range(1)))
     .with("polars.int_range of none", alone(range(0)))
 }
 
@@ -168,7 +168,7 @@ fn functions() -> Choices<&'static Entry> {
 /// The windows: each function over a number, the sum of a number over a number with each option of
 /// `over` the catalogue gives, and the windows that read a column or make several values.
 fn windows() -> Choices<Value> {
-    let number_over = |function: Value| over(then(integer_literal(1), [function]), by_a_number());
+    let number_over = |function: Value| over(then(integer_literal(1), [function]), by_an_integer());
     let mut axis = Choices::new("window");
     let functions = functions();
     for (label, entry) in functions.iter() {
@@ -185,7 +185,7 @@ fn windows() -> Choices<Value> {
     }
     axis = axis.with(
         "a number over a number",
-        over(integer_literal(1), by_a_number()),
+        over(integer_literal(1), by_an_integer()),
     );
     for (label, arguments) in over_options() {
         axis = axis.with(
@@ -198,7 +198,10 @@ fn windows() -> Choices<Value> {
     }
     axis.with(
         "the sum of the range over a number",
-        over(then(range(3), [call("Expr.sum", json!({}))]), by_a_number()),
+        over(
+            then(range(3), [call("Expr.sum", json!({}))]),
+            by_an_integer(),
+        ),
     )
     .with(
         "a number over a column",
@@ -207,12 +210,12 @@ fn windows() -> Choices<Value> {
             json!({ "partition_by": many(vec![column("n")]) }),
         ),
     )
-    .with("a column over a number", over(column("m"), by_a_number()))
+    .with("a column over a number", over(column("m"), by_an_integer()))
     .with(
         "the sum of a column over a number",
         over(
             column_then("m", vec![call("Expr.sum", json!({}))]),
-            by_a_number(),
+            by_an_integer(),
         ),
     )
 }
@@ -578,8 +581,8 @@ fn known_of_the_rule() -> Vec<Known<Kind>> {
             Kind::Stricter,
             aggregate_form(
                 vec![
-                    "polars.int_range of one value".to_owned(),
-                    "the head of a number typed in".to_owned(),
+                    "polars.int_range of a scalar".to_owned(),
+                    "the head of a numeric literal".to_owned(),
                 ],
                 &["1 row", "2 rows", "3 rows"],
             )
@@ -644,8 +647,8 @@ fn known_of_having() -> Vec<Known<Kind>> {
                     "keys",
                     [
                         "polars.int_range of none",
-                        "polars.int_range of one value",
-                        "the head of a number typed in",
+                        "polars.int_range of a scalar",
+                        "the head of a numeric literal",
                     ],
                 ),
             "the rule group-keys-depend-on-the-table reads the keys and the finish that counts the \
@@ -715,8 +718,8 @@ fn polars_ends_where_the_keys_make_more_groups_than_the_table_has_rows() {
         ("polars.int_range", 1, true),
         ("polars.int_range", 2, true),
         ("polars.int_range", 3, false),
-        ("polars.int_range of one value", 0, true),
-        ("polars.int_range of one value", 1, false),
+        ("polars.int_range of a scalar", 0, true),
+        ("polars.int_range of a scalar", 1, false),
         ("polars.int_range of none", 0, false),
     ] {
         asked.push((

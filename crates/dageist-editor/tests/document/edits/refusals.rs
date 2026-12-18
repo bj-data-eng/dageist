@@ -5,7 +5,7 @@ use dageist_editor::allowed::Literal;
 use dageist_editor::catalog::StepFrame;
 use dageist_editor::document::{
     Cause, Document, EditProblem, Thing, ValueKind, Wanted, checked_call, checked_expression,
-    column_root, field_expression, literal_expression,
+    column_expression, column_root, literal_expression,
 };
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{Expression, RequestContext, Segment, TimeZonePolicy, Value};
@@ -74,21 +74,21 @@ fn a_location_with_no_part_at_its_end_is_refused_at_the_segment_that_has_none() 
     assert_refused(
         document.set_argument(&past, Value::Columns(vec!["x".to_owned()])),
         &past,
-        |problem| matches!(problem, EditProblem::Nothing),
+        |problem| matches!(problem, EditProblem::Absent),
     );
     assert_refused(document.remove_item(&past), &past, |problem| {
-        matches!(problem, EditProblem::Nothing)
+        matches!(problem, EditProblem::Absent)
     });
     let not_given = inside(2, "third", vec![parameter("validate")]);
     assert_refused(document.clear_argument(&not_given), &not_given, |problem| {
-        matches!(problem, EditProblem::Nothing)
+        matches!(problem, EditProblem::Absent)
     });
     // The way stops at the first segment that has no part there.
     let deeper = inside(2, "third", vec![parameter("validate"), Segment::Item(0)]);
     assert_refused(
         document.set_argument(&deeper, Value::Integer(1)),
         &not_given,
-        |problem| matches!(problem, EditProblem::Nothing),
+        |problem| matches!(problem, EditProblem::Absent),
     );
 }
 
@@ -132,7 +132,7 @@ fn a_location_that_names_another_type_of_part_than_the_edit_needs_is_refused() {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(fixture_engine(), &request);
     let document = document();
-    // An argument cannot be set at the first call of an expression, which is no argument.
+    // An argument cannot be set at the root of an expression, which is no argument.
     let root = inside(
         0,
         "first",
@@ -194,18 +194,42 @@ fn a_position_out_of_bounds_is_refused_for_the_list_it_was_asked_in() {
     assert_refused(
         document.insert_item(&columns, 5, Value::Columns(vec!["x".to_owned()])),
         &columns,
-        |problem| matches!(problem, EditProblem::OutOfRange { index: 5, len: 1 }),
+        |problem| {
+            matches!(
+                problem,
+                EditProblem::OutOfBounds {
+                    index: 5,
+                    length: 1
+                }
+            )
+        },
     );
     assert_refused(
         document.move_step(&step_at(0, "first"), 3),
         &step_at(0, "first"),
-        |problem| matches!(problem, EditProblem::OutOfRange { index: 3, len: 3 }),
+        |problem| {
+            matches!(
+                problem,
+                EditProblem::OutOfBounds {
+                    index: 3,
+                    length: 3
+                }
+            )
+        },
     );
     let expression = inside(0, "first", vec![parameter("exprs"), Segment::Item(0)]);
     assert_refused(
         document.insert_method(&expression, 2, "Expr.abs", None, questions),
         &expression,
-        |problem| matches!(problem, EditProblem::OutOfRange { index: 2, len: 0 }),
+        |problem| {
+            matches!(
+                problem,
+                EditProblem::OutOfBounds {
+                    index: 2,
+                    length: 0
+                }
+            )
+        },
     );
     let frame = StepFrame {
         columns: &[],
@@ -214,7 +238,15 @@ fn a_position_out_of_bounds_is_refused_for_the_list_it_was_asked_in() {
     assert_refused(
         document.add_step(4, "LazyFrame.head", &frame),
         &dageist_engine_contract::Location::default(),
-        |problem| matches!(problem, EditProblem::OutOfRange { index: 4, len: 3 }),
+        |problem| {
+            matches!(
+                problem,
+                EditProblem::OutOfBounds {
+                    index: 4,
+                    length: 3
+                }
+            )
+        },
     );
 }
 
@@ -272,7 +304,7 @@ fn an_argument_the_entry_does_not_take_is_refused_by_the_model_at_its_parameter(
 fn a_step_nested_deeper_than_a_document_may_be_written_is_refused_at_the_step() {
     let document = document();
     // Each shift holds the expression before it as its argument, which opens more arrays and objects.
-    let mut deep = field_expression("a").expect("a");
+    let mut deep = column_expression("a").expect("a");
     for _ in 0..70 {
         let shift = checked_call(
             dageist_catalog::entry("Expr.shift").expect("shift"),
@@ -302,7 +334,7 @@ fn what_an_expression_is_made_of_one_word_reads_back_as_itself() {
     let words: Vec<Expression> = vec![
         Expression::hole(),
         Expression::input("holidays"),
-        field_expression("a").expect("a"),
+        column_expression("a").expect("a"),
         literal_expression(&Literal::Integer(3)).expect("3"),
         literal_expression(&Literal::String("x".to_owned())).expect("x"),
         literal_expression(&Literal::Float(2.5)).expect("2.5"),
@@ -327,7 +359,7 @@ fn sort_by_two_keys() -> Document {
     read(vec![step(
         "order",
         "LazyFrame.sort",
-        json!({ "by": many(vec![crate::support::field("a"), crate::support::field("b")]) }),
+        json!({ "by": many(vec![crate::support::column_argument("a"), crate::support::column_argument("b")]) }),
     )])
 }
 
@@ -358,7 +390,15 @@ fn a_per_key_value_is_refused_for_a_key_the_sort_does_not_have() {
             Value::Boolean(Some(true)),
         ),
         &inside(0, "order", vec![parameter("descending")]),
-        |problem| matches!(problem, EditProblem::OutOfRange { index: 5, len: 2 }),
+        |problem| {
+            matches!(
+                problem,
+                EditProblem::OutOfBounds {
+                    index: 5,
+                    length: 2
+                }
+            )
+        },
     );
 }
 
@@ -408,7 +448,15 @@ fn a_method_is_not_moved_beyond_the_last_and_an_entry_is_not_put_out_of_bounds()
     assert_refused(
         document.move_method(&expression.clone().then(Segment::Method(0)), 2),
         &expression,
-        |problem| matches!(problem, EditProblem::OutOfRange { index: 2, len: 2 }),
+        |problem| {
+            matches!(
+                problem,
+                EditProblem::OutOfBounds {
+                    index: 2,
+                    length: 2
+                }
+            )
+        },
     );
     let mapping = inside(1, "renamed", vec![parameter("mapping")]);
     assert_refused(
@@ -419,7 +467,15 @@ fn a_method_is_not_moved_beyond_the_last_and_an_entry_is_not_put_out_of_bounds()
             Value::String("y".to_owned()),
         ),
         &mapping,
-        |problem| matches!(problem, EditProblem::OutOfRange { index: 2, len: 1 }),
+        |problem| {
+            matches!(
+                problem,
+                EditProblem::OutOfBounds {
+                    index: 2,
+                    length: 1
+                }
+            )
+        },
     );
 }
 
@@ -429,7 +485,7 @@ fn a_refusal_of_a_location_with_the_largest_index_can_be_shown() {
     // Each segment that counts from one when it is shown, at the largest number there is.
     let list = Thing::Value(ValueKind::List);
     let ways = [
-        (Segment::Item(usize::MAX), EditProblem::Nothing),
+        (Segment::Item(usize::MAX), EditProblem::Absent),
         (
             Segment::Key(usize::MAX),
             EditProblem::DoesNotFit { found: list },
@@ -462,7 +518,7 @@ fn a_refusal_of_a_location_with_the_largest_index_can_be_shown() {
         vec![parameter("columns"), Segment::Item(usize::MAX)],
     );
     let error = refused(document.remove_item(&item));
-    assert!(matches!(error.problem(), EditProblem::Nothing));
+    assert!(matches!(error.problem(), EditProblem::Absent));
     assert!(error.to_string().contains("item"), "{error}");
     // A step number that no document has, with no identifier to show it by.
     let error = refused(
@@ -503,7 +559,7 @@ fn a_location_made_for_a_step_that_was_taken_away_names_a_new_step_that_has_its_
     let sorted = read(vec![step(
         "sort",
         "LazyFrame.sort",
-        json!({ "by": many(vec![crate::support::field("a")]), "descending": { "boolean": true } }),
+        json!({ "by": many(vec![crate::support::column_argument("a")]), "descending": { "boolean": true } }),
     )]);
     let old_location = inside(0, "sort", vec![parameter("descending")]);
     let again = sorted
@@ -516,7 +572,7 @@ fn a_location_made_for_a_step_that_was_taken_away_names_a_new_step_that_has_its_
     // The `Location` for the old step is not refused: it clears an argument the new step does not
     // have.
     let error = refused(again.clear_argument(&old_location));
-    assert!(matches!(error.problem(), EditProblem::Nothing));
+    assert!(matches!(error.problem(), EditProblem::Absent));
     // ... and it edits the new step where the way leads somewhere in it.
     let edited = again
         .set_argument(&old_location, Value::Boolean(Some(false)))

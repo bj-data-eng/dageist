@@ -27,7 +27,7 @@ fn frame() -> DataFrame {
     let cast = |name: &str, dtype: DataType| {
         ints(name)
             .cast(&dtype)
-            .unwrap_or_else(|error| panic!("whole numbers cast to {dtype}: {error}"))
+            .unwrap_or_else(|error| panic!("integers cast to {dtype}: {error}"))
     };
     // A list of one integer in each row, and an array of two.
     let lists = Series::new(
@@ -130,14 +130,14 @@ fn polars_asked(document: &Document, rows: bool) -> (Said, Option<usize>, &'stat
     let connected = Connected::new(&tables, &literals);
     let step = &document.steps()[0];
     ask::guarded(step, || {
-        let Some(planned) = ask::plan(step, 0, &frame(), connected) else {
+        let Some(resolved) = ask::resolve_schema(step, 0, &frame(), connected) else {
             return (
                 Said::Refuses("the step cannot be asked".to_owned()),
                 None,
                 "the schema",
             );
         };
-        if let Err(refused) = planned.schema {
+        if let Err(refused) = resolved.schema {
             return (Said::Refuses(refused.reason), None, "the schema");
         }
         if !rows {
@@ -176,7 +176,7 @@ fn run(entry: &str, arguments: Value) -> Ran {
 
 /// The report of the step with the schema resolved and no execution, which a range of more values
 /// than Polars holds is asked of.
-fn planned(entry: &str, arguments: Value) -> Ran {
+fn resolve_schema(entry: &str, arguments: Value) -> Ran {
     let document = Document::read(
         &document(vec![step("s", entry, arguments)]),
         TimeZonePolicy::Validate,
@@ -369,7 +369,7 @@ fn count_panic(case: &LiteralCount, payload: &(dyn std::any::Any + Send)) -> Ver
 fn compare_count(case: &LiteralCount) -> Judged<Verdict> {
     let attempted = std::panic::catch_unwind(|| {
         if case.by_hand.is_some() {
-            planned(
+            resolve_schema(
                 "LazyFrame.select",
                 json!({ "exprs": many(vec![case.call.clone()]) }),
             )
@@ -442,7 +442,7 @@ fn lit(arguments: Value) -> Value {
 }
 
 /// The parts of a `Date` and a `Time` that a string such as `2024-01-31 05:30:15.000250` has.
-fn parts_of(text: &str) -> Vec<(&'static str, i64)> {
+fn components_of(text: &str) -> Vec<(&'static str, i64)> {
     let (day, clock) = text.split_once(' ').unwrap_or((text, ""));
     let mut parts = Vec::new();
     let mut numbers = day
@@ -472,7 +472,7 @@ fn parts_of(text: &str) -> Vec<(&'static str, i64)> {
 
 /// A call that makes a `Datetime` or a `Time` of the parts of `text`, each part an integer literal.
 fn made_of(id: &str, text: &str, only: &[&str]) -> Value {
-    let arguments: Vec<(&str, Value)> = parts_of(text)
+    let arguments: Vec<(&str, Value)> = components_of(text)
         .into_iter()
         .filter(|(name, _)| only.contains(name))
         .map(|(name, number)| (name, integer_literal(number)))
@@ -503,7 +503,7 @@ fn datetime(text: &str) -> Value {
 }
 
 /// A `Time` literal.
-fn time_of_day(text: &str) -> Value {
+fn time(text: &str) -> Value {
     made_of(
         "polars.time",
         text,
@@ -587,8 +587,7 @@ fn literal_counts() -> Vec<LiteralCount> {
         arguments
     };
     let at = |first: &str, last: &str| vec![("start", datetime(first)), ("end", datetime(last))];
-    let clock =
-        |first: &str, last: &str| vec![("start", time_of_day(first)), ("end", time_of_day(last))];
+    let clock = |first: &str, last: &str| vec![("start", time(first)), ("end", time(last))];
     let mut all = vec![
         // int_range
         ran(
@@ -825,14 +824,14 @@ fn literal_counts() -> Vec<LiteralCount> {
             )),
         ),
         ran(
-            "date_range of moments",
+            "date_range of datetimes",
             date_range(vec![
                 ("start", datetime("2024-01-01 05:00:00")),
                 ("end", datetime("2024-01-05 03:00:00")),
             ]),
         ),
         ran(
-            "date_range of a date and a moment",
+            "date_range of a date and a datetime",
             date_range(vec![
                 ("start", date("2024-01-01")),
                 ("end", datetime("2024-01-05 03:00:00")),
@@ -955,7 +954,7 @@ fn literal_counts() -> Vec<LiteralCount> {
             )),
         ),
         ran(
-            "datetime_range from a moment to itself",
+            "datetime_range from a datetime to itself",
             datetime_range(with(
                 at("2024-01-01 00:00:00", "2024-01-01 00:00:00"),
                 vec![("interval", interval("1h"))],
@@ -997,11 +996,11 @@ fn literal_counts() -> Vec<LiteralCount> {
         ran("time_range of the whole day", time_range(vec![])),
         ran(
             "time_range given only the start",
-            time_range(vec![("start", time_of_day("23:00:00"))]),
+            time_range(vec![("start", time("23:00:00"))]),
         ),
         ran(
             "time_range given only the end",
-            time_range(vec![("end", time_of_day("02:00:00"))]),
+            time_range(vec![("end", time("02:00:00"))]),
         ),
         ran(
             "time_range by nanoseconds",
@@ -1123,7 +1122,7 @@ fn literal_counts() -> Vec<LiteralCount> {
             ]),
         ),
         ran(
-            "linear_space of moments",
+            "linear_space of datetimes",
             linear_space(vec![
                 ("start", datetime("2024-01-01 00:00:00")),
                 ("end", datetime("2024-01-10 00:00:00")),
@@ -1254,7 +1253,7 @@ fn never_a_range() -> Vec<(&'static str, Value)> {
             ]),
         ),
         (
-            "a dtype that is no whole number",
+            "a dtype that is no integer",
             int_range(vec![
                 ("start", integer_literal(0)),
                 ("end", integer_literal(3)),
@@ -1335,7 +1334,7 @@ fn never_a_range() -> Vec<(&'static str, Value)> {
             ]),
         ),
         (
-            "moments in a zone that does not exist",
+            "datetimes in a zone that does not exist",
             datetime_range(with(
                 vec![
                     ("start", datetime("2024-01-01 00:00:00")),
@@ -1420,10 +1419,7 @@ fn never_a_range() -> Vec<(&'static str, Value)> {
         (
             "a time interval below nothing that goes forward",
             time_range(with(
-                vec![
-                    ("start", time_of_day("00:00:00")),
-                    ("end", time_of_day("05:00:00")),
-                ],
+                vec![("start", time("00:00:00")), ("end", time("05:00:00"))],
                 vec![("interval", interval("-1h"))],
             )),
         ),
@@ -1459,7 +1455,7 @@ fn never_a_range() -> Vec<(&'static str, Value)> {
             ]),
         ),
         (
-            "a date and a moment",
+            "a date and a datetime",
             linear_space(vec![
                 ("start", date("2024-01-01")),
                 ("end", datetime("2024-01-10 00:00:00")),
@@ -1541,10 +1537,7 @@ fn ranges() -> Vec<Range> {
         Range {
             id: "polars.time_range",
             parameters: vec![("start", "tm"), ("end", "tm")],
-            literals: vec![
-                ("start", time_of_day("01:00:00")),
-                ("end", time_of_day("04:00:00")),
-            ],
+            literals: vec![("start", time("01:00:00")), ("end", time("04:00:00"))],
         },
         Range {
             id: "polars.linear_space",
@@ -1571,7 +1564,7 @@ fn head(count: i64) -> Value {
     call("Expr.head", json!({ "n": integer_literal(count) }))
 }
 
-/// The forms an argument takes: one value, the one value that `head` took of one value, a count
+/// The forms an argument takes: one value, the one value that `head` took of a scalar, a count
 /// of two values, and the rows.
 fn forms(column: &str) -> Vec<(&'static str, Value)> {
     vec![
@@ -1580,7 +1573,7 @@ fn forms(column: &str) -> Vec<(&'static str, Value)> {
             on_column(column, vec![call("Expr.first", json!({}))]),
         ),
         (
-            "a value taken of one value",
+            "a value taken of a scalar",
             on_column(column, vec![call("Expr.first", json!({})), head(1)]),
         ),
         ("a count of values", on_column(column, vec![head(2)])),
@@ -1713,7 +1706,7 @@ fn parameter_cases() -> Choices<Value> {
     let mut cases = Choices::new("range and argument");
     for range in ranges() {
         cases = cases.with(
-            format!("{} typed in", range.id),
+            format!("{} literal", range.id),
             receiver_of(range.id, range.literals.clone()),
         );
         for (parameter, column) in &range.parameters {
@@ -1937,7 +1930,7 @@ fn methods_a_slice_is_folded_into() -> Vec<(&'static str, Vec<Value>)> {
     ]
 }
 
-fn below_nothing_cuts() -> Vec<(&'static str, Value)> {
+fn negative_slices() -> Vec<(&'static str, Value)> {
     vec![
         (
             "head",
@@ -1961,7 +1954,7 @@ fn below_nothing_cuts() -> Vec<(&'static str, Value)> {
     ]
 }
 
-fn ranges_to_cut() -> Vec<(&'static str, Value)> {
+fn ranges_to_slice() -> Vec<(&'static str, Value)> {
     vec![
         (
             "int_range",
@@ -1993,13 +1986,13 @@ fn slice_grid(
     cells: usize,
 ) {
     Grid::<(Value, Vec<Value>, Value)>::new(name)
-        .axis(Choices::of("range", ranges_to_cut()), |point, start| {
+        .axis(Choices::of("range", ranges_to_slice()), |point, start| {
             point.0.clone_from(start)
         })
         .axis(Choices::of("chain", firsts), |point, methods| {
             point.1.clone_from(methods)
         })
-        .axis(Choices::of("cut", below_nothing_cuts()), |point, cut| {
+        .axis(Choices::of("cut", negative_slices()), |point, cut| {
             point.2.clone_from(cut)
         })
         .judge(|(start, methods, cut)| {

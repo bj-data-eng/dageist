@@ -5,15 +5,15 @@ import {
   CHANGES,
   CONDITION_STATES,
   ERROR_KINDS,
-  NESTED_POSITIONS,
-  OUTER_POSITIONS,
+  NESTED_CONTEXT_POSITIONS,
+  OUTER_CONTEXT_POSITIONS,
   PROBLEM_KINDS,
   RULE_NAMES,
   SETTING_KINDS,
   STAGES,
   THING_KINDS,
   VALUE_KINDS,
-  VALUE_SHAPES,
+  RESULT_LENGTHS,
   VALUE_TYPES,
   WANTED,
 } from './contract';
@@ -57,7 +57,7 @@ describe('the words the decoders read', () => {
   }> = [
     {
       list: 'outer',
-      words: OUTER_POSITIONS,
+      words: OUTER_CONTEXT_POSITIONS,
       accepts: (word) =>
         decodeRun(
           replaced(report, ['steps', 4, 'walk', 'expressions', 0, 'context', 'outer'], word),
@@ -65,7 +65,7 @@ describe('the words the decoders read', () => {
     },
     {
       list: 'nested',
-      words: NESTED_POSITIONS,
+      words: NESTED_CONTEXT_POSITIONS,
       accepts: (word) =>
         decodeRun(
           replaced(report, ['steps', 4, 'walk', 'expressions', 0, 'context', 'nested'], word),
@@ -105,13 +105,13 @@ describe('the words the decoders read', () => {
         ),
     },
     {
-      list: 'valueShapes',
-      words: VALUE_SHAPES,
+      list: 'resultLengths',
+      words: RESULT_LENGTHS,
       accepts: (word) =>
         decodeRun(
           replaced(
             report,
-            ['steps', 4, 'walk', 'expressions', 0, 'calls', 1, 'follows', 'shape'],
+            ['steps', 4, 'walk', 'expressions', 0, 'calls', 1, 'follows', 'resultLength'],
             word,
           ),
         ),
@@ -216,12 +216,12 @@ function problemOfKind(kind: string): unknown {
   const held: Readonly<Record<string, unknown>> = {
     noStep: { kind: 'noStep', steps: 2 },
     stepChanged: { kind: 'stepChanged', found: 'sort' },
-    nothing: { kind: 'nothing' },
+    absent: { kind: 'absent' },
     doesNotFit: { kind: 'doesNotFit', found: thing },
     wrongLocation: { kind: 'wrongLocation', needs: 'list', found: thing },
     notPerItem: { kind: 'notPerItem' },
     noDefault: { kind: 'noDefault' },
-    outOfRange: { kind: 'outOfRange', index: 5, len: 2 },
+    outOfBounds: { kind: 'outOfBounds', index: 5, length: 2 },
     unknownEntry: { kind: 'unknownEntry', entry: 'Expr.nope' },
     notAStep: { kind: 'notAStep', entry: 'Expr.abs' },
     takesNoExpression: { kind: 'takesNoExpression', entry: 'polars.col' },
@@ -246,9 +246,9 @@ function settingOfKind(kind: string): unknown {
     float: { kind: 'float', value: 1.5, shown: '1.5' },
     string: { kind: 'string', value: 'text', shown: 'text' },
     word: { kind: 'word', value: 'word' },
-    field: { kind: 'field', column: 'column' },
+    column: { kind: 'column', column: 'column' },
     element: { kind: 'element', method: 'first' },
-    comparison: { kind: 'comparison', entry: 'Expr.eq', field: none, other: none },
+    comparison: { kind: 'comparison', entry: 'Expr.eq', column: none, other: none },
     list: { kind: 'list', items: [none] },
     pairs: { kind: 'pairs', entries: [{ key: none, value: none }] },
   };

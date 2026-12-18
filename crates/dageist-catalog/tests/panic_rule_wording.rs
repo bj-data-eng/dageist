@@ -83,7 +83,7 @@ fn the_tables_record_a_receiver_that_panics_as_the_name_of_the_rule_alone() {
 #[test]
 fn a_line_that_is_the_name_of_a_rule_alone_is_that_rule_raised_alone() {
     let refusal = recorded_refusal(&Reason {
-        stage: Stage::Rows,
+        stage: Stage::Execution,
         text: "element-dtype-is-implemented".to_owned(),
     });
     assert_eq!(
@@ -95,7 +95,7 @@ fn a_line_that_is_the_name_of_a_rule_alone_is_that_rule_raised_alone() {
         "On an `Array`, `arr.min`, `arr.max` and `reverse` need an integer or float inner dtype; `list.mean` takes no `List(Float16)`; and `list.set_union` and the other set methods take no inner dtypes with a `Struct` supertype, nor `Null` beside `Null`, `List` or `Array`. Cast the inner dtype."
     );
     let refusal = recorded_refusal(&Reason {
-        stage: Stage::Rows,
+        stage: Stage::Execution,
         text: "rolling-values-are-not-a-struct".to_owned(),
     });
     assert_eq!(

@@ -9,7 +9,7 @@
 import type {
   ArgumentView,
   InputView,
-  KindView,
+  ParameterKindView,
   ParameterView,
   ProblemView,
   RunView,
@@ -107,7 +107,7 @@ function valueTypeOf(word: string | null): ValueTypeView | null {
 }
 
 /** Returns the kind of parameter the census writes as `kind`, or `null` where the contract has no such kind. */
-function kindFrom(kind: CensusKind): KindView | null {
+function kindFrom(kind: CensusKind): ParameterKindView | null {
   switch (kind.kind) {
     case 'expression':
     case 'column':
@@ -152,7 +152,7 @@ function shapeFrom(shape: string): ShapeView | null {
 }
 
 /** A parameter of `kind` held in `shape`. */
-function parameterOf(shape: ShapeView, kind: KindView): ParameterView {
+function parameterOf(shape: ShapeView, kind: ParameterKindView): ParameterView {
   return {
     name: 'parameter',
     shown: 'parameter',
@@ -161,7 +161,7 @@ function parameterOf(shape: ShapeView, kind: KindView): ParameterView {
     shape,
     default: { kind: 'required' },
     defaultSetting: null,
-    position: null,
+    contextPosition: null,
     offered: true,
   };
 }
@@ -171,13 +171,13 @@ function formWords(form: CensusForm): string {
   return `${form.shape} of ${form.kind.kind}`;
 }
 
-/** Returns the slot of typed input as the kind of parameter it is typed into. */
-function slotKind(slot: LiteralTargetKind): KindView {
-  switch (slot.kind) {
+/** Returns the literal target of typed input as the kind of parameter it is typed into. */
+function targetKind(target: LiteralTargetKind): ParameterKindView {
+  switch (target.kind) {
     case 'expression':
       return { kind: 'expression' };
     case 'value':
-      return { kind: 'value', type: slot.type };
+      return { kind: 'value', type: target.type };
     case 'duration':
       return { kind: 'duration' };
     case 'pattern':
@@ -187,7 +187,7 @@ function slotKind(slot: LiteralTargetKind): KindView {
     case 'path':
       return { kind: 'path' };
     default:
-      return slot satisfies never;
+      return target satisfies never;
   }
 }
 
@@ -264,7 +264,7 @@ function planLiterals(census: Census, found: Findings): void {
     const root = ROOTS.find((candidate) => candidate.kind === kind);
     if (root === undefined || value.dtype === null) {
       found.lacks(`literal value ${value.literal}`);
-    } else if (!root.leads({ kind: 'value', dtype: value.dtype, shape: 'one' })) {
+    } else if (!root.leads({ kind: 'value', dtype: value.dtype, resultLength: 'scalar' })) {
       found.lacks(`literal value ${value.literal}: its root leads nowhere to ${value.dtype}`);
     }
     // A document that holds it must be shown by the words the model gives a literal.
@@ -273,8 +273,8 @@ function planLiterals(census: Census, found: Findings): void {
     else if (shownOf(held) === null) found.gap({ kind: 'shown', what: `literal ${value.literal}` });
   }
   for (const reading of census.literalReadings) {
-    const words = `reading ${JSON.stringify(reading.slot)} ${reading.literal ?? 'unread'}`;
-    if (oneControlOf(slotKind(reading.slot)).control === 'none') {
+    const words = `reading ${JSON.stringify(reading.target)} ${reading.literal ?? 'unread'}`;
+    if (oneControlOf(targetKind(reading.target)).control === 'none') {
       found.lacks(`${words}: no control`);
     }
     if (reading.literal === null) continue;
@@ -283,12 +283,12 @@ function planLiterals(census: Census, found: Findings): void {
       : undefined;
     if (kind === undefined) {
       found.lacks(`${words}: no root`);
-    } else if (reading.slot.kind === 'expression' && reading.dtype !== null) {
+    } else if (reading.target.kind === 'expression' && reading.dtype !== null) {
       // A string typed where an expression begins is a first call, which leads to the dtype the
       // host gave it.
       const { dtype } = reading;
       const root = ROOTS.find((candidate) => candidate.kind === kind);
-      if (root === undefined || !root.leads({ kind: 'value', dtype, shape: 'one' })) {
+      if (root === undefined || !root.leads({ kind: 'value', dtype, resultLength: 'scalar' })) {
         found.lacks(`${words}: its root leads nowhere to ${dtype}`);
       }
     }
@@ -357,14 +357,14 @@ function planInsertionPoints(census: Census, found: Findings): void {
     kinds.add(after.kind);
     if (after.kind === 'value') {
       classes.add(after.dtype);
-      shapes.add(after.shape);
+      shapes.add(after.resultLength);
     } else if (after.kind === 'condition') {
       states.add(after.state);
     }
   }
   const compared: ReadonlyArray<readonly [string, readonly string[], ReadonlySet<string>]> = [
     ['dtype class', census.dtypeClasses, classes],
-    ['value shape', census.valueShapes, shapes],
+    ['value shape', census.resultLengths, shapes],
     ['kind of insertion point', census.afterKinds, kinds],
     ['state of a condition', census.conditionStates, states],
   ];
@@ -461,7 +461,7 @@ function runOf(state: CensusState): RunView | { readonly problem: string } {
   const before: RawStep[] = [];
   let blocker = 'before';
   switch (state.after) {
-    case 'nothing':
+    case 'clear':
       break;
     case 'refused':
       before.push(
@@ -595,7 +595,7 @@ function planReports(census: Census, found: Findings): void {
       // A step accepted that was not counted, with no step before it that failed, has nothing to
       // say: the run read no rows.
       const readNoRows =
-        state.outcome === 'valid' && state.rows === 'notCounted' && state.after === 'nothing';
+        state.outcome === 'valid' && state.rows === 'notCounted' && state.after === 'clear';
       if (!readNoRows) found.lacks(`${words}: says nothing`);
     }
   }
@@ -702,7 +702,7 @@ function resolutionOf(word: string): unknown {
 function defaultOf(word: string): unknown {
   switch (word) {
     case 'required':
-    case 'none':
+    case 'pythonNone':
     case 'empty':
     case 'other':
       return { kind: word };
@@ -735,12 +735,12 @@ function settingOf(word: string): unknown {
       return { kind: word, value: 'a', shown: 'a' };
     case 'word':
       return { kind: word, value: 'a' };
-    case 'field':
+    case 'column':
       return { kind: word, column: 'a' };
     case 'element':
       return { kind: word, method: 'first' };
     case 'comparison':
-      return { kind: word, entry: 'Expr.eq', field: unset, other: unset };
+      return { kind: word, entry: 'Expr.eq', column: unset, other: unset };
     case 'list':
       return { kind: word, items: [] };
     case 'pairs':
@@ -757,7 +757,7 @@ function problemOf(kind: string, found: unknown, needs: string): unknown {
       return { kind, steps: 1 };
     case 'stepChanged':
       return { kind, found: 'a' };
-    case 'nothing':
+    case 'absent':
     case 'notPerItem':
     case 'noDefault':
       return { kind };
@@ -765,8 +765,8 @@ function problemOf(kind: string, found: unknown, needs: string): unknown {
       return { kind, found };
     case 'wrongLocation':
       return { kind, needs, found };
-    case 'outOfRange':
-      return { kind, index: 3, len: 2 };
+    case 'outOfBounds':
+      return { kind, index: 3, length: 2 };
     case 'unknownEntry':
     case 'notAStep':
     case 'takesNoExpression':
@@ -1006,8 +1006,8 @@ function planRows(census: Census, found: Findings): void {
   }
   for (const cell of census.cells) {
     switch (cell) {
-      case 'text':
-        if (cellText('a value') !== 'a value') found.lacks('cell text');
+      case 'string':
+        if (cellText('a value') !== 'a value') found.lacks('cell string');
         break;
       case 'null':
         if (cellText(null) !== NULL_DASH) found.lacks('cell null');

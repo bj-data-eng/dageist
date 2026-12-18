@@ -7,18 +7,28 @@ use crate::allowed::{
     After, ArgumentSlot, Candidate, Chosen, InsertionPoint, Literal, Slot, Verdict,
 };
 use dageist_catalog::allowed::Representative;
-use dageist_catalog::allowed::{Context, Outer, Shape, options};
+use dageist_catalog::allowed::{Context, Outer, ResultLength, options};
 
 fn entry(id: &str) -> &'static dageist_catalog::Entry {
     dageist_catalog::entry(id).unwrap_or_else(|| panic!("no entry {id}"))
 }
 
-fn at(context: Context, dtype: Representative, shape: Shape) -> InsertionPoint {
-    InsertionPoint::new(context, After::Value { dtype, shape })
+fn at(context: Context, dtype: Representative, result_length: ResultLength) -> InsertionPoint {
+    InsertionPoint::new(
+        context,
+        After::Value {
+            dtype,
+            result_length,
+        },
+    )
 }
 
 fn select_after(dtype: Representative) -> InsertionPoint {
-    at(Context::step(Outer::Select), dtype, Shape::Many)
+    at(
+        Context::step(Outer::Select),
+        dtype,
+        ResultLength::FrameLength,
+    )
 }
 
 fn result_of(verdict: &Verdict) -> Option<String> {
@@ -42,16 +52,19 @@ fn a_split_gives_many_lists_of_strings_and_a_join_gives_one_string() {
         "{split:?}"
     );
     assert_eq!(
-        split.allowance().map(crate::allowed::Allowance::shape),
-        Some(Shape::Many)
+        split
+            .allowance()
+            .map(crate::allowed::Allowance::result_length),
+        Some(ResultLength::FrameLength)
     );
     let join = offer(entry("Expr.str.join"), &insertion_point, &Chosen::default());
     assert_eq!(result_of(&join).as_deref(), Some("String"), "{join:?}");
     // One value for the rows: an aggregation, which Polars may hold beside a column in a select and
     // not in a join's own key.
     assert_eq!(
-        join.allowance().map(crate::allowed::Allowance::shape),
-        Some(Shape::One)
+        join.allowance()
+            .map(crate::allowed::Allowance::result_length),
+        Some(ResultLength::Scalar)
     );
 }
 
@@ -77,7 +90,7 @@ fn a_string_a_join_makes_may_be_in_a_select_beside_a_column_and_not_as_a_joins_o
         &at(
             Context::step(Outer::JoinLeft),
             Representative::String,
-            Shape::Many,
+            ResultLength::FrameLength,
         ),
         &Chosen::default(),
     );
@@ -88,7 +101,7 @@ fn a_string_a_join_makes_may_be_in_a_select_beside_a_column_and_not_as_a_joins_o
         &at(
             Context::step(Outer::JoinLeft),
             Representative::Int64,
-            Shape::Many,
+            ResultLength::FrameLength,
         ),
         &Chosen::default(),
     );
@@ -102,7 +115,7 @@ fn given_a_literal(id: &str, parameter: &'static str, literal: Literal) -> Optio
         Context::step(Outer::Select),
         After::Value {
             dtype: Representative::String,
-            shape: Shape::Many,
+            result_length: ResultLength::FrameLength,
         },
     );
     let slot = Slot::new(

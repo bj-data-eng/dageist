@@ -33,20 +33,20 @@ use dageist_engine_contract::DocumentDtype;
 use super::wire::*;
 use crate::scenarios::*;
 
-pub(crate) fn multipart_walk_field() -> Field {
-    let mut name = "x".repeat(multipart_walk_field_prefix_len());
-    name.push_str(MULTIPART_WALK_FIELD_TAIL);
+pub(crate) fn multipart_walk_column() -> Field {
+    let mut name = "x".repeat(multipart_walk_column_prefix_len());
+    name.push_str(MULTIPART_WALK_COLUMN_TAIL);
     Field::new(name, Dtype::Int64)
 }
 
-pub(crate) fn serve_cooperative_plan_fixture(
+pub(crate) fn serve_cooperative_schema_resolution_fixture(
     input: &mut impl Read,
     output: &mut impl Write,
     root: &Path,
     epoch: Epoch,
-    scenario: CooperativePlanFixture,
+    scenario: CooperativeSchemaResolutionFixture,
 ) {
-    let held_lookup = scenario == CooperativePlanFixture::HeldLookup;
+    let held_lookup = scenario == CooperativeSchemaResolutionFixture::HeldLookup;
     assert!(matches!(
         read_request_opening(input, epoch, 1),
         WireOperation::Scan { .. }
@@ -83,14 +83,14 @@ pub(crate) fn serve_cooperative_plan_fixture(
         (epoch, Some(parent))
     );
     let ControlBody::Request(plan) = opening.into_body() else {
-        panic!("the caller opens a top-level Plan");
+        panic!("the caller opens a top-level schema resolution");
     };
     assert!(plan.parent_document.is_none());
     assert!(plan.remaining_ms > 0 && u128::from(plan.remaining_ms) <= CALL_BUDGET.as_millis());
     let WireOperation::Document(document) = plan.operation else {
-        panic!("the caller opens a Plan");
+        panic!("the caller opens a schema resolution");
     };
-    assert_eq!(document.mode, WireDocumentMode::Plan { source });
+    assert_eq!(document.mode, WireDocumentMode::SchemaResolution { source });
     let step = WireStepId::from_model(&StepId::new("head").unwrap());
     assert_eq!(document.steps.as_slice(), std::slice::from_ref(&step));
     if let Some(lookup) = lookup {
@@ -100,7 +100,8 @@ pub(crate) fn serve_cooperative_plan_fixture(
         assert!(document.inputs.0.is_empty());
     }
 
-    let source_schema = WireSchema::from_model(&cooperative_plan_source_schema()).unwrap();
+    let source_schema =
+        WireSchema::from_model(&cooperative_schema_resolution_source_schema()).unwrap();
     send_control(
         output,
         epoch,
@@ -133,7 +134,7 @@ pub(crate) fn serve_cooperative_plan_fixture(
         let reply = if let Some(lookup) = lookup {
             assert!(matches!(child.operation, WireOperation::Schema { frame } if frame == lookup));
             WireReply::Schema(WireResult::Value(
-                WireSchema::from_model(&cooperative_plan_lookup_schema()).unwrap(),
+                WireSchema::from_model(&cooperative_schema_resolution_lookup_schema()).unwrap(),
             ))
         } else {
             let WireOperation::Ask(WireQuery::CastLiteral { value, dtype }) = child.operation
@@ -157,21 +158,25 @@ pub(crate) fn serve_cooperative_plan_fixture(
                 WireScalar::from_model(&value).unwrap(),
             )))
         };
-        fs::write(epoch_marker(root, "plan-stop-child-open", epoch), []).unwrap();
+        fs::write(
+            epoch_marker(root, "schema-resolution-stop-child-open", epoch),
+            [],
+        )
+        .unwrap();
         assert!(matches!(
             read_request_opening(input, epoch, sibling_number),
             WireOperation::Schema { frame } if frame == source
         ));
-        fs::write(epoch_marker(root, "plan-stop-now", epoch), []).unwrap();
+        fs::write(epoch_marker(root, "schema-resolution-stop-now", epoch), []).unwrap();
         Some(reply)
     } else {
         None
     };
 
-    let action = read_control(input).expect("the active Plan's next control");
+    let action = read_control(input).expect("the active schema resolution's next control");
     assert_eq!((action.epoch(), action.request_id()), (epoch, Some(parent)));
     let terminal = match (scenario, action.into_body()) {
-        (CooperativePlanFixture::Engine, ControlBody::Decide(decide)) => {
+        (CooperativeSchemaResolutionFixture::Engine, ControlBody::Decide(decide)) => {
             assert_eq!(decide.ordinal, 0);
             assert!(decide.remaining_ms > 0 && decide.remaining_ms <= plan.remaining_ms);
             let WireDecision::Engine { error } = decide.decision else {
@@ -179,11 +184,11 @@ pub(crate) fn serve_cooperative_plan_fixture(
             };
             assert_eq!(
                 error.clone().into_model().to_string(),
-                cooperative_plan_gate_error().to_string()
+                cooperative_schema_resolution_gate_error().to_string()
             );
             WireResult::Engine(error)
         }
-        (CooperativePlanFixture::LateDecision, ControlBody::Decide(decide)) => {
+        (CooperativeSchemaResolutionFixture::LateDecision, ControlBody::Decide(decide)) => {
             // The baseline forwards the invalid late action. Return an attributable result
             // so the focused test fails at that behavior rather than at peer exit.
             assert_eq!(decide.ordinal, 0);
@@ -194,7 +199,7 @@ pub(crate) fn serve_cooperative_plan_fixture(
                 Some(parent),
                 ControlBody::Reply(WireReply::Document(WireResult::Engine(
                     WireEngineError::from_model(&EngineError::request(
-                        "fixture Plan editor",
+                        "fixture schema resolution editor",
                         "late Decide escaped after cooperative stop",
                     )),
                 ))),
@@ -202,14 +207,14 @@ pub(crate) fn serve_cooperative_plan_fixture(
             return;
         }
         (
-            CooperativePlanFixture::HeldLookup
-            | CooperativePlanFixture::HeldCastLiteral
-            | CooperativePlanFixture::LateDecision,
+            CooperativeSchemaResolutionFixture::HeldLookup
+            | CooperativeSchemaResolutionFixture::HeldCastLiteral
+            | CooperativeSchemaResolutionFixture::LateDecision,
             ControlBody::Stop {
-                call: StoppableCall::Plan,
+                call: StoppableCall::SchemaResolution,
             },
         ) => WireResult::Value(None),
-        (_, other) => panic!("unexpected exact Plan control {other:?}"),
+        (_, other) => panic!("unexpected exact schema resolution control {other:?}"),
     };
     if let Some(reply) = child_reply {
         send_control(
@@ -225,8 +230,12 @@ pub(crate) fn serve_cooperative_plan_fixture(
         Some(parent),
         ControlBody::Reply(WireReply::Document(terminal)),
     );
-    expect_plan_settle(input, epoch, parent);
-    fs::write(epoch_marker(root, "plan-stop-settled", epoch), []).unwrap();
+    expect_schema_resolution_settle(input, epoch, parent);
+    fs::write(
+        epoch_marker(root, "schema-resolution-stop-settled", epoch),
+        [],
+    )
+    .unwrap();
 
     if scenario.holds_a_child() {
         send_control(
@@ -250,14 +259,14 @@ pub(crate) fn serve_cooperative_plan_fixture(
     assert!(read_control(input).is_none());
 }
 
-pub(crate) fn serve_document_plan_fixture(
+pub(crate) fn serve_document_schema_resolution_fixture(
     input: &mut impl Read,
     output: &mut impl Write,
     epoch: Epoch,
-    scenario: PlanFixture,
+    scenario: SchemaResolutionFixture,
 ) {
     let mut read = |id| {
-        let control = read_control(input).expect("next exact Plan control");
+        let control = read_control(input).expect("next exact schema resolution control");
         assert_eq!(control.epoch(), epoch);
         assert_eq!(control.request_id(), RequestId::new(id));
         control.into_body()
@@ -276,7 +285,7 @@ pub(crate) fn serve_document_plan_fixture(
     );
 
     let ControlBody::Request(plan) = read(2) else {
-        panic!("expected one top-level Plan parent");
+        panic!("expected one top-level schema resolution parent");
     };
     assert!(plan.parent_document.is_none());
     let mut budget = plan.remaining_ms;
@@ -284,8 +293,8 @@ pub(crate) fn serve_document_plan_fixture(
     let WireOperation::Document(document) = plan.operation else {
         panic!("expected the document operation");
     };
-    assert_eq!(document.mode, WireDocumentMode::Plan { source });
-    let steps = if scenario == PlanFixture::Empty {
+    assert_eq!(document.mode, WireDocumentMode::SchemaResolution { source });
+    let steps = if scenario == SchemaResolutionFixture::Empty {
         &[][..]
     } else {
         &["head", "reverse"][..]
@@ -295,29 +304,29 @@ pub(crate) fn serve_document_plan_fixture(
         assert_eq!(actual.into_model().unwrap().as_str(), *expected);
     }
     let [WireInput::Value { name, value }] = document.inputs.0.as_slice() else {
-        panic!("expected the typed Plan binding");
+        panic!("expected the typed schema resolution binding");
     };
     assert_eq!(name, "limit");
     let value = value.clone().into_model().unwrap();
     assert_eq!(value.dtype(), &Dtype::Int64);
     assert!(matches!(value.value(), ScalarValue::Integer(2)));
 
-    let schema = Schema::try_from_fields(vec![Field::new("a", Dtype::Int64)]).unwrap();
+    let schema = Schema::try_from_columns(vec![Field::new("a", Dtype::Int64)]).unwrap();
     let wire_schema = WireSchema::from_model(&schema).unwrap();
     let mut observed = Vec::new();
     let grant = WireHandle::new(epoch, NonZeroU64::new(2).unwrap(), HandleKind::Frame);
     let terminal = match scenario {
-        PlanFixture::Deadline => Some(WireResult::Engine(WireEngineError::from_model(
+        SchemaResolutionFixture::Deadline => Some(WireResult::Engine(WireEngineError::from_model(
             &EngineError::deadline_exceeded("fixture plan"),
         ))),
-        PlanFixture::Rejected => Some(WireResult::Rejected(WireEngineError::from_model(
-            &EngineError::request("fixture plan", "rejected source"),
-        ))),
-        PlanFixture::Empty | PlanFixture::BeforeWalk => {
+        SchemaResolutionFixture::Rejected => Some(WireResult::Rejected(
+            WireEngineError::from_model(&EngineError::request("fixture plan", "rejected source")),
+        )),
+        SchemaResolutionFixture::Empty | SchemaResolutionFixture::BeforeWalk => {
             Some(WireResult::Value(Some(WireDocumentExecution::Report {
                 source: wire_schema.clone(),
                 steps: vec![],
-                output: (scenario == PlanFixture::Empty).then_some(grant),
+                output: (scenario == SchemaResolutionFixture::Empty).then_some(grant),
             })))
         }
         _ => None,
@@ -339,12 +348,12 @@ pub(crate) fn serve_document_plan_fixture(
                 }),
             );
             let ControlBody::Decide(decide) = read(2) else {
-                panic!("the active Plan expects its next Decide");
+                panic!("the active schema resolution expects its next Decide");
             };
             assert_eq!(decide.ordinal, ordinal);
             assert!(decide.remaining_ms > 0 && decide.remaining_ms <= budget);
             budget = decide.remaining_ms;
-            if scenario == PlanFixture::Stop && ordinal == 1 {
+            if scenario == SchemaResolutionFixture::Stop && ordinal == 1 {
                 assert_eq!(decide.decision, WireDecision::Stop {});
                 break;
             }
@@ -369,7 +378,7 @@ pub(crate) fn serve_document_plan_fixture(
                 unjudged,
             } = decide.decision
             else {
-                panic!("expected the exact admitted Plan turn");
+                panic!("expected the exact admitted schema resolution turn");
             };
             assert_eq!((index, allowed, continued), (ordinal, id.clone(), ordinal));
             assert!(methods.is_empty() && !unjudged);
@@ -384,7 +393,7 @@ pub(crate) fn serve_document_plan_fixture(
             }
             let outcome = if matches!(
                 scenario,
-                PlanFixture::Refusal | PlanFixture::RefusalThenValid
+                SchemaResolutionFixture::Refusal | SchemaResolutionFixture::RefusalThenValid
             ) && ordinal == 0
             {
                 let step = id.clone().into_model().unwrap();
@@ -408,11 +417,14 @@ pub(crate) fn serve_document_plan_fixture(
                 outcome,
                 rows: WireStepRows::NotCounted {},
             });
-            if matches!(scenario, PlanFixture::AfterAllow | PlanFixture::Refusal) {
+            if matches!(
+                scenario,
+                SchemaResolutionFixture::AfterAllow | SchemaResolutionFixture::Refusal
+            ) {
                 break;
             }
         }
-        if scenario == PlanFixture::EngineDecision {
+        if scenario == SchemaResolutionFixture::EngineDecision {
             WireResult::Engine(WireEngineError::from_model(&EngineError::request(
                 "fixture editor",
                 "gate engine failure",
@@ -421,7 +433,7 @@ pub(crate) fn serve_document_plan_fixture(
             WireResult::Value(Some(WireDocumentExecution::Report {
                 source: wire_schema.clone(),
                 steps: observed,
-                output: (scenario == PlanFixture::Complete).then_some(grant),
+                output: (scenario == SchemaResolutionFixture::Complete).then_some(grant),
             }))
         }
     };
@@ -431,10 +443,10 @@ pub(crate) fn serve_document_plan_fixture(
         RequestId::new(2),
         ControlBody::Reply(WireReply::Document(terminal)),
     );
-    if scenario.malformed() || scenario == PlanFixture::Deadline {
+    if scenario.malformed() || scenario == SchemaResolutionFixture::Deadline {
         assert!(
             read_control(input).is_none(),
-            "a retiring Plan sends no follow-up control"
+            "a retiring schema resolution sends no follow-up control"
         );
         return;
     }
@@ -442,11 +454,13 @@ pub(crate) fn serve_document_plan_fixture(
     assert!(matches!(
         read(2),
         ControlBody::Settle {
-            call: StoppableCall::Plan
+            call: StoppableCall::SchemaResolution
         }
     ));
     let ControlBody::Request(followup) = read(3) else {
-        panic!("the ordinary direct Plan terminal must allow a same-epoch schema request");
+        panic!(
+            "the ordinary direct schema resolution terminal must allow a same-epoch schema request"
+        );
     };
     let WireOperation::Schema { frame } = followup.operation else {
         panic!("expected the follow-up schema on the proper lease");
@@ -509,11 +523,11 @@ pub(crate) fn serve_document_child_fixture(
     for number in 3..=9 {
         let request = exact_request(input, epoch, number);
         assert!(request.parent_document.is_none());
-        let WireOperation::Ask(WireQuery::ReadDate { date: text }) = request.operation else {
+        let WireOperation::Ask(WireQuery::ParseDate { date: string }) = request.operation else {
             panic!("each earlier public holder opens one ordinary question");
         };
         assert!(
-            held.insert(text.clone(), RequestId::new(number).unwrap())
+            held.insert(string.clone(), RequestId::new(number).unwrap())
                 .is_none()
         );
     }
@@ -530,14 +544,14 @@ pub(crate) fn serve_document_child_fixture(
         ordinal: 0,
     };
     let WireOperation::Document(document) = plan.operation else {
-        panic!("the eighth public credit belongs to the Plan parent");
+        panic!("the eighth public credit belongs to the schema resolution parent");
     };
-    assert_eq!(document.mode, WireDocumentMode::Plan { source });
+    assert_eq!(document.mode, WireDocumentMode::SchemaResolution { source });
     let step = WireStepId::from_model(&StepId::new("head").unwrap());
     assert_eq!(document.steps.as_slice(), std::slice::from_ref(&step));
     assert!(matches!(document.inputs.0.as_slice(),
         [WireInput::Table { name, node, frame }] if name == "lookup" && node == "Lookup" && *frame == lookup));
-    let source_schema = Schema::try_from_fields(vec![Field::new("amount", Dtype::Int64)]).unwrap();
+    let source_schema = Schema::try_from_columns(vec![Field::new("amount", Dtype::Int64)]).unwrap();
     let source_schema = WireSchema::from_model(&source_schema).unwrap();
     send_control(
         output,
@@ -573,7 +587,7 @@ pub(crate) fn serve_document_child_fixture(
         );
         assert!(
             read_control(input).is_none(),
-            "the unsupported Plan returns to its caller"
+            "the unsupported schema resolution returns to its caller"
         );
         return;
     }
@@ -585,7 +599,7 @@ pub(crate) fn serve_document_child_fixture(
     assert_eq!(schema.parent_document, Some(parent));
     assert!(schema.remaining_ms <= plan.remaining_ms);
     assert!(matches!(schema.operation, WireOperation::Schema { frame } if frame == lookup));
-    let lookup_schema = Schema::try_from_fields(vec![Field::new("code", Dtype::String)]).unwrap();
+    let lookup_schema = Schema::try_from_columns(vec![Field::new("code", Dtype::String)]).unwrap();
     send_control(
         output,
         epoch,
@@ -658,7 +672,7 @@ pub(crate) fn serve_document_child_fixture(
         Some(parent.request),
         ControlBody::Reply(WireReply::Document(WireResult::Value(Some(report)))),
     );
-    expect_plan_settle(input, epoch, parent.request);
+    expect_schema_resolution_settle(input, epoch, parent.request);
     let followup = exact_request(input, epoch, 13);
     assert!(followup.parent_document.is_none());
     assert!(matches!(followup.operation, WireOperation::Schema { frame } if frame == grant));
@@ -668,13 +682,13 @@ pub(crate) fn serve_document_child_fixture(
         RequestId::new(13),
         ControlBody::Reply(WireReply::Schema(WireResult::Value(source_schema))),
     );
-    for (text, id) in held {
+    for (string, id) in held {
         send_control(
             output,
             epoch,
             Some(id),
-            ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ReadDate(
-                WireResult::Value(text),
+            ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ParseDate(
+                WireResult::Value(string),
             ))),
         );
     }
@@ -696,13 +710,13 @@ pub(crate) fn serve_held_document_cancellation(
     if !first {
         let operation = read_request_opening(input, epoch, 1);
         assert!(
-            matches!(operation, WireOperation::Ask(WireQuery::ReadDate { date: text }) if text == "fresh after the gate")
+            matches!(operation, WireOperation::Ask(WireQuery::ParseDate { date: string }) if string == "fresh after the gate")
         );
         send_control(
             output,
             epoch,
             RequestId::new(1),
-            ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ReadDate(
+            ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ParseDate(
                 WireResult::Value("1:fresh after the gate".to_owned()),
             ))),
         );
@@ -728,9 +742,9 @@ pub(crate) fn serve_held_document_cancellation(
         panic!("expected a parent scope for the held gate");
     };
     let step = WireStepId::from_model(&StepId::new("head").unwrap());
-    assert_eq!(plan.mode, WireDocumentMode::Plan { source });
+    assert_eq!(plan.mode, WireDocumentMode::SchemaResolution { source });
     assert_eq!(plan.steps.as_slice(), std::slice::from_ref(&step));
-    let schema = Schema::try_from_fields(vec![Field::new("amount", Dtype::Int64)]).unwrap();
+    let schema = Schema::try_from_columns(vec![Field::new("amount", Dtype::Int64)]).unwrap();
     send_control(
         output,
         epoch,
@@ -770,15 +784,15 @@ pub(crate) fn serve_multipart_walk_fixture(
     );
 
     let WireOperation::Document(plan) = read_request_opening(input, epoch, 2) else {
-        panic!("expected the claimed Plan parent");
+        panic!("expected the claimed schema resolution parent");
     };
     let step = WireStepId::from_model(&StepId::new("wide").unwrap());
-    assert_eq!(plan.mode, WireDocumentMode::Plan { source });
+    assert_eq!(plan.mode, WireDocumentMode::SchemaResolution { source });
     assert_eq!(plan.steps.as_slice(), std::slice::from_ref(&step));
     assert!(plan.inputs.0.is_empty());
     let parent = RequestId::new(2).unwrap();
     let stream = StreamId::new(71).unwrap();
-    let schema = Schema::try_from_fields(vec![multipart_walk_field()]).unwrap();
+    let schema = Schema::try_from_columns(vec![multipart_walk_column()]).unwrap();
     let walk = WireControl::new(
         epoch,
         Some(parent),
@@ -791,7 +805,7 @@ pub(crate) fn serve_multipart_walk_fixture(
     )
     .unwrap();
     let pending = write_multipart_prefix(output, &walk, stream, TransferRole::Walk { ordinal: 0 });
-    let tail = MULTIPART_WALK_FIELD_TAIL.as_bytes();
+    let tail = MULTIPART_WALK_COLUMN_TAIL.as_bytes();
     assert!(
         WireChunk::decode(&pending)
             .unwrap()
@@ -809,7 +823,7 @@ pub(crate) fn serve_multipart_walk_fixture(
         assert!(matches!(
             stopped.into_body(),
             ControlBody::Stop {
-                call: StoppableCall::Plan
+                call: StoppableCall::SchemaResolution
             }
         ));
         write_frame(output, &pending);
@@ -850,16 +864,16 @@ pub(crate) fn serve_multipart_walk_fixture(
         );
     }
 
-    expect_plan_settle(input, epoch, parent);
+    expect_schema_resolution_settle(input, epoch, parent);
     let later = read_request_opening(input, epoch, 3);
     assert!(
-        matches!(later, WireOperation::Ask(WireQuery::ReadDate { date: text }) if text == "ordinary request after multipart Walk")
+        matches!(later, WireOperation::Ask(WireQuery::ParseDate { date: string }) if string == "ordinary request after multipart Walk")
     );
     send_control(
         output,
         epoch,
         RequestId::new(3),
-        ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ReadDate(
+        ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ParseDate(
             WireResult::Value("3:ordinary request after multipart Walk".to_owned()),
         ))),
     );
@@ -927,9 +941,9 @@ pub(crate) fn serve_multipart_terminal_fixture(
         ControlBody::Reply(WireReply::Scan(WireResult::Value(source))),
     );
     let WireOperation::Document(plan) = read_request_opening(input, epoch, 2) else {
-        panic!("expected the claimed Plan parent");
+        panic!("expected the claimed schema resolution parent");
     };
-    assert_eq!(plan.mode, WireDocumentMode::Plan { source });
+    assert_eq!(plan.mode, WireDocumentMode::SchemaResolution { source });
     let steps = ["select", "reverse-after-multipart"].map(|step| StepId::new(step).unwrap());
     assert_eq!(plan.steps, steps.each_ref().map(WireStepId::from_model),);
     assert!(plan.inputs.0.is_empty());
@@ -938,9 +952,9 @@ pub(crate) fn serve_multipart_terminal_fixture(
     let terminal_stream = StreamId::new(parent.get()).unwrap();
     assert_ne!(walk_stream, terminal_stream);
     let narrow = amount_schema();
-    let wide =
-        Schema::try_from_fields(vec![multipart_walk_field(), narrow.fields()[0].clone()]).unwrap();
-    let calls = multipart_terminal_plan_calls();
+    let wide = Schema::try_from_columns(vec![multipart_walk_column(), narrow.columns()[0].clone()])
+        .unwrap();
+    let calls = multipart_terminal_schema_resolution_calls();
 
     for (index, step) in steps.iter().enumerate() {
         let ordinal = u64::try_from(index).unwrap();
@@ -970,7 +984,7 @@ pub(crate) fn serve_multipart_terminal_fixture(
             (epoch, Some(parent))
         );
         let ControlBody::Decide(decide) = control.into_body() else {
-            panic!("expected a normal authored Plan decision");
+            panic!("expected a normal authored schema resolution decision");
         };
         assert_eq!(decide.ordinal, ordinal);
         assert!(
@@ -1053,7 +1067,7 @@ pub(crate) fn serve_multipart_terminal_fixture(
     wait_for_path(&epoch_marker(root, "terminal-release-last", epoch));
     write_frame(output, &last);
 
-    expect_plan_settle(input, epoch, parent);
+    expect_schema_resolution_settle(input, epoch, parent);
     let later = read_request_opening(input, epoch, 3);
     assert!(matches!(later, WireOperation::Schema { frame } if frame == output_handle));
     send_control(
@@ -1086,27 +1100,27 @@ pub(crate) fn serve_multipart_decide_fixture(
         ControlBody::Reply(WireReply::Scan(WireResult::Value(source))),
     );
     let parent = RequestId::new(2).unwrap();
-    let opening = read_control(input).expect("one claimed Plan opening");
+    let opening = read_control(input).expect("one claimed schema resolution opening");
     assert_eq!(
         (opening.epoch(), opening.request_id()),
         (epoch, Some(parent))
     );
     let ControlBody::Request(opening) = opening.into_body() else {
-        panic!("expected the exact direct Plan opening");
+        panic!("expected the exact direct schema resolution opening");
     };
     assert!(opening.parent_document.is_none());
     assert!(opening.remaining_ms > 0);
     let original_budget = opening.remaining_ms;
     let WireOperation::Document(plan) = opening.operation else {
-        panic!("expected the Plan operation");
+        panic!("expected the schema resolution operation");
     };
-    assert_eq!(plan.mode, WireDocumentMode::Plan { source });
+    assert_eq!(plan.mode, WireDocumentMode::SchemaResolution { source });
     assert!(plan.inputs.0.is_empty());
     let step = StepId::new("large-select").unwrap();
     let wire_step = WireStepId::from_model(&step);
     assert_eq!(plan.steps.as_slice(), std::slice::from_ref(&wire_step));
     let name = multipart_selected_column();
-    let wide = Schema::try_from_fields(vec![Field::new(name.clone(), Dtype::Int64)]).unwrap();
+    let wide = Schema::try_from_columns(vec![Field::new(name.clone(), Dtype::Int64)]).unwrap();
     let wide = WireSchema::from_model(&wide).unwrap();
     let walk = WireControl::new(
         epoch,
@@ -1214,7 +1228,7 @@ pub(crate) fn serve_multipart_decide_fixture(
         "the exact authored call and all UTF-8 selection bytes arrive"
     );
 
-    let narrow = Schema::try_from_fields(vec![Field::new("kept", Dtype::Int64)]).unwrap();
+    let narrow = Schema::try_from_columns(vec![Field::new("kept", Dtype::Int64)]).unwrap();
     let narrow = WireSchema::from_model(&narrow).unwrap();
     let output_handle = WireHandle::new(epoch, NonZeroU64::new(2).unwrap(), HandleKind::Frame);
     let report = WireDocumentExecution::Report {
@@ -1239,7 +1253,7 @@ pub(crate) fn serve_multipart_decide_fixture(
     .unwrap();
     let last = write_multipart_prefix(output, &control, terminal_stream, TransferRole::Reply);
     write_frame(output, &last);
-    expect_plan_settle(input, epoch, parent);
+    expect_schema_resolution_settle(input, epoch, parent);
     let schema = read_request_opening(input, epoch, 3);
     assert!(matches!(schema, WireOperation::Schema { frame } if frame == output_handle));
     send_control(
@@ -1275,13 +1289,13 @@ pub(crate) fn serve_multipart_lookup_fixture(
     let open = read_control(input).expect("an exact parent opening");
     assert_eq!((open.epoch(), open.request_id()), (epoch, Some(parent)));
     let ControlBody::Request(open) = open.into_body() else {
-        panic!("expected the Plan Request");
+        panic!("expected the schema resolution Request");
     };
     assert!(open.parent_document.is_none() && open.remaining_ms > 0);
     let WireOperation::Document(plan) = open.operation else {
-        panic!("expected the Plan request");
+        panic!("expected the schema resolution request");
     };
-    assert_eq!(plan.mode, WireDocumentMode::Plan { source });
+    assert_eq!(plan.mode, WireDocumentMode::SchemaResolution { source });
     assert!(
         matches!(&plan.inputs.0[..], [WireInput::Table { name, node, frame }] if
         name == "lookup" && node == "Lookup" && *frame == lookup)
@@ -1317,7 +1331,7 @@ pub(crate) fn serve_multipart_lookup_fixture(
     assert_eq!(request.parent_document, Some(turn));
     assert!(request.remaining_ms > 0 && request.remaining_ms <= open.remaining_ms);
     assert!(matches!(request.operation, WireOperation::Schema { frame } if frame == lookup));
-    let wide = Schema::try_from_fields(vec![multipart_walk_field()]).unwrap();
+    let wide = Schema::try_from_columns(vec![multipart_walk_column()]).unwrap();
     let reply = WireControl::new(
         epoch,
         Some(child),
@@ -1335,7 +1349,7 @@ pub(crate) fn serve_multipart_lookup_fixture(
         stream,
         TransferRole::ChildReply { parent: turn },
     );
-    let tail = MULTIPART_WALK_FIELD_TAIL.as_bytes();
+    let tail = MULTIPART_WALK_COLUMN_TAIL.as_bytes();
     assert!(
         WireChunk::decode(&final_frame)
             .unwrap()
@@ -1353,7 +1367,7 @@ pub(crate) fn serve_multipart_lookup_fixture(
         (epoch, Some(parent))
     );
     let ControlBody::Decide(decide) = control.into_body() else {
-        panic!("expected a normal Decide for the resumed Plan");
+        panic!("expected a normal Decide for the resumed schema resolution");
     };
     assert_eq!(decide.ordinal, turn.ordinal);
     assert!(decide.remaining_ms > 0 && decide.remaining_ms <= request.remaining_ms);
@@ -1396,7 +1410,7 @@ pub(crate) fn serve_multipart_lookup_fixture(
         Some(parent),
         ControlBody::Reply(WireReply::Document(WireResult::Value(Some(body)))),
     );
-    expect_plan_settle(input, epoch, parent);
+    expect_schema_resolution_settle(input, epoch, parent);
     assert!(
         matches!(read_request_opening(input, epoch, 5), WireOperation::Schema { frame } if frame == grant)
     );
@@ -1431,19 +1445,19 @@ pub(crate) fn serve_multipart_cast_literal_fixture(
         );
     }
     let parent = RequestId::new(3).unwrap();
-    let opening = read_control(input).expect("the exact hosted Plan opening");
+    let opening = read_control(input).expect("the exact hosted schema resolution opening");
     assert_eq!(
         (opening.epoch(), opening.request_id()),
         (epoch, Some(parent))
     );
     let ControlBody::Request(opening) = opening.into_body() else {
-        panic!("expected the top-level Plan request");
+        panic!("expected the top-level schema resolution request");
     };
     assert!(opening.parent_document.is_none() && opening.remaining_ms > 0);
     let WireOperation::Document(plan) = opening.operation else {
         panic!("expected the document operation");
     };
-    assert_eq!(plan.mode, WireDocumentMode::Plan { source });
+    assert_eq!(plan.mode, WireDocumentMode::SchemaResolution { source });
     let step = WireStepId::from_model(&StepId::new("literal-head").unwrap());
     assert_eq!(plan.steps.as_slice(), std::slice::from_ref(&step));
     assert!(matches!(plan.inputs.0.as_slice(),
@@ -1635,7 +1649,7 @@ pub(crate) fn serve_multipart_cast_literal_fixture(
         Some(parent),
         ControlBody::Reply(WireReply::Document(WireResult::Value(Some(report)))),
     );
-    expect_plan_settle(input, epoch, parent);
+    expect_schema_resolution_settle(input, epoch, parent);
     assert!(
         matches!(read_request_opening(input, epoch, 6), WireOperation::Schema { frame } if frame == grant)
     );
@@ -1712,7 +1726,7 @@ pub(crate) fn serve_working_document(
     let WireOperation::Document(document) = parent.operation else {
         panic!("expected the document mode")
     };
-    let (steps, calls) = case.plan();
+    let (steps, calls) = case.steps_and_calls();
     let ids = steps.each_ref().map(WireStepId::from_model);
     assert_eq!(
         document.mode,
@@ -1829,7 +1843,7 @@ pub(crate) fn working_document_terminal(
                         schema: schema.clone(),
                         changes: if failed && index == 0 {
                             vec![dageist_engine_contract::wire::WireColumnChange::Replaced {
-                                name: "moment".to_owned(),
+                                name: "timestamp".to_owned(),
                             }]
                         } else {
                             vec![]

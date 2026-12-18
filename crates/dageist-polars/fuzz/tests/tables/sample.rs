@@ -90,7 +90,7 @@ fn made(dtype: Representative, name: &str) -> Series {
             .unwrap_or_else(|error| panic!("lists of two cast to {dtype}: {error}")),
         other => ints(name)
             .cast(&polars_example_dtype(other))
-            .unwrap_or_else(|error| panic!("whole numbers cast to {other}: {error}")),
+            .unwrap_or_else(|error| panic!("integers cast to {other}: {error}")),
     }
 }
 

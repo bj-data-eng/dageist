@@ -1,9 +1,9 @@
-//! A hole is where the editor has not picked what an expression begins with.
+//! A hole is where the editor has not picked the root of an expression.
 
 use crate::support::{
     RequestContext, call, document, engine_context, expression_from, many, schema, step,
 };
-use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
+use dageist_catalog::allowed::{Context, Outer, Representative, ResultLength};
 use dageist_editor::allowed::{After, InsertionPoint};
 use dageist_editor::document::{Document, ReadError};
 use dageist_engine_contract::{Dtype, Inputs, Segment, TimeZonePolicy};
@@ -82,7 +82,7 @@ fn a_hole_keeps_the_expression_walked_before_its_argument() {
             Context::step(Outer::Select),
             After::Value {
                 dtype: Representative::Int64,
-                shape: Shape::Many,
+                result_length: ResultLength::FrameLength,
             },
         ))
     );

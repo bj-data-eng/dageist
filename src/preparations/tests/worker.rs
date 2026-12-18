@@ -226,7 +226,11 @@ fn a_cancelled_preparation_cannot_retain_the_graph_it_finished() {
     workspace.work_graph_out();
     assert_eq!(
         engine.take_operations(),
-        [Operation::Scan, Operation::Plan, Operation::Plan],
+        [
+            Operation::Scan,
+            Operation::SchemaResolution,
+            Operation::SchemaResolution
+        ],
     );
     assert!(fixture.ready(&fixture.request(), false).is_none());
     save_upstream(&fixture, "LazyFrame.head");
@@ -241,7 +245,11 @@ fn a_cancelled_preparation_cannot_retain_the_graph_it_finished() {
     let publish = worker.at(TestPhase::BeforePublish, target);
     assert_eq!(
         engine.take_operations(),
-        [Operation::Plan, Operation::Plan, Operation::Collect],
+        [
+            Operation::SchemaResolution,
+            Operation::SchemaResolution,
+            Operation::Collect
+        ],
         "the old walk and native collection really completed",
     );
 
@@ -259,7 +267,7 @@ fn a_cancelled_preparation_cannot_retain_the_graph_it_finished() {
         .expect("inspect exact old keys without publishing");
     assert_eq!(
         engine.take_operations(),
-        [Operation::Plan, Operation::Plan],
+        [Operation::SchemaResolution, Operation::SchemaResolution],
         "the discarded stage would have made both old plans cache hits",
     );
     assert!(fixture.ready(&fixture.request(), false).is_none());

@@ -119,7 +119,7 @@ fn only_the_operands_the_fill_the_row_count_the_power_the_divisors_and_the_share
 }
 
 #[test]
-fn a_parameter_that_holds_one_value_for_each_item_of_another_is_a_boolean_or_a_choice() {
+fn a_parameter_that_holds_a_scalar_for_each_item_of_another_is_a_boolean_or_a_choice() {
     // The step editor draws such a parameter as a control at the end of the row of each item,
     // which has room for a Boolean or a choice and for no list of its own, and says that it does
     // not draw another argument kind. This keeps that unreachable: a parameter of another argument
@@ -234,7 +234,7 @@ fn the_share_of_a_quantile_takes_numbers_only() {
 }
 
 #[test]
-fn only_the_parameters_polars_reads_as_one_value_say_how_they_must_be_given_it() {
+fn only_the_parameters_polars_reads_as_a_scalar_say_how_they_must_be_given_it() {
     // Python Polars 2.2.0, in a select: `shift`'s count and fill, `diff`'s count, a percentage change's
     // count, a quantile's and an approximate quantile's share, `top_k`'s and `bottom_k`'s count and
     // the offset and the length of `slice` refuse the rows, a count of values and the one value that
@@ -244,12 +244,12 @@ fn only_the_parameters_polars_reads_as_one_value_say_how_they_must_be_given_it()
     // takes any of them. Every expression a range or a repeat takes is taken as one value, and
     // refuses the rows, a count and the value that `head` took of one value alike, with "non-scalar
     // start passed" or "must be a scalar value".
-    let mut found: Vec<(&str, &str, catalog::OneValue)> = catalog::entries()
+    let mut found: Vec<(&str, &str, catalog::ScalarForm)> = catalog::entries()
         .iter()
         .flat_map(|entry| {
             entry.parameters().iter().filter_map(move |parameter| {
                 parameter
-                    .one_value()
+                    .scalar_form()
                     .map(|how| (entry.id().as_str(), parameter.name(), how))
             })
         })
@@ -261,72 +261,80 @@ fn only_the_parameters_polars_reads_as_one_value_say_how_they_must_be_given_it()
             (
                 "Expr.approx_quantile",
                 "quantile",
-                catalog::OneValue::Scalar
+                catalog::ScalarForm::Scalar
             ),
             (
                 "Expr.arr.count_matches",
                 "element",
-                catalog::OneValue::Scalar
+                catalog::ScalarForm::Scalar
             ),
-            ("Expr.bottom_k", "k", catalog::OneValue::Scalar),
-            ("Expr.bottom_k_by", "k", catalog::OneValue::Scalar),
-            ("Expr.diff", "n", catalog::OneValue::Scalar),
-            ("Expr.extend_constant", "n", catalog::OneValue::Scalar),
-            ("Expr.extend_constant", "value", catalog::OneValue::Scalar),
-            ("Expr.get", "index", catalog::OneValue::Scalar),
-            ("Expr.index_of", "element", catalog::OneValue::Scalar),
+            ("Expr.bottom_k", "k", catalog::ScalarForm::Scalar),
+            ("Expr.bottom_k_by", "k", catalog::ScalarForm::Scalar),
+            ("Expr.diff", "n", catalog::ScalarForm::Scalar),
+            ("Expr.extend_constant", "n", catalog::ScalarForm::Scalar),
+            ("Expr.extend_constant", "value", catalog::ScalarForm::Scalar),
+            ("Expr.get", "index", catalog::ScalarForm::Scalar),
+            ("Expr.index_of", "element", catalog::ScalarForm::Scalar),
             (
                 "Expr.list.count_matches",
                 "element",
-                catalog::OneValue::Scalar
+                catalog::ScalarForm::Scalar
             ),
-            ("Expr.pct_change", "n", catalog::OneValue::Scalar),
-            ("Expr.quantile", "quantile", catalog::OneValue::Scalar),
-            ("Expr.sample", "fraction", catalog::OneValue::Scalar),
-            ("Expr.sample", "n", catalog::OneValue::Scalar),
-            ("Expr.shift", "fill_value", catalog::OneValue::Scalar),
-            ("Expr.shift", "n", catalog::OneValue::Scalar),
-            ("Expr.slice", "length", catalog::OneValue::Scalar),
-            ("Expr.slice", "offset", catalog::OneValue::Scalar),
+            ("Expr.pct_change", "n", catalog::ScalarForm::Scalar),
+            ("Expr.quantile", "quantile", catalog::ScalarForm::Scalar),
+            ("Expr.sample", "fraction", catalog::ScalarForm::Scalar),
+            ("Expr.sample", "n", catalog::ScalarForm::Scalar),
+            ("Expr.shift", "fill_value", catalog::ScalarForm::Scalar),
+            ("Expr.shift", "n", catalog::ScalarForm::Scalar),
+            ("Expr.slice", "length", catalog::ScalarForm::Scalar),
+            ("Expr.slice", "offset", catalog::ScalarForm::Scalar),
             (
                 "Expr.str.contains_any",
                 "patterns",
-                catalog::OneValue::Scalar
+                catalog::ScalarForm::Scalar
             ),
             (
                 "Expr.str.replace_many",
                 "patterns",
-                catalog::OneValue::Scalar
+                catalog::ScalarForm::Scalar
             ),
             (
                 "Expr.str.replace_many",
                 "replace_with",
-                catalog::OneValue::Scalar
+                catalog::ScalarForm::Scalar
             ),
-            ("Expr.top_k", "k", catalog::OneValue::Scalar),
-            ("Expr.top_k_by", "k", catalog::OneValue::Scalar),
-            ("LazyFrame.quantile", "quantile", catalog::OneValue::Scalar),
-            ("LazyFrame.shift", "fill_value", catalog::OneValue::Scalar),
-            ("LazyFrame.shift", "n", catalog::OneValue::Scalar),
-            ("polars.date_range", "end", catalog::OneValue::Scalar),
-            ("polars.date_range", "start", catalog::OneValue::Scalar),
-            ("polars.datetime_range", "end", catalog::OneValue::Scalar),
-            ("polars.datetime_range", "start", catalog::OneValue::Scalar),
-            ("polars.int_range", "end", catalog::OneValue::Scalar),
-            ("polars.int_range", "start", catalog::OneValue::Scalar),
-            ("polars.linear_space", "end", catalog::OneValue::Scalar),
+            ("Expr.top_k", "k", catalog::ScalarForm::Scalar),
+            ("Expr.top_k_by", "k", catalog::ScalarForm::Scalar),
+            (
+                "LazyFrame.quantile",
+                "quantile",
+                catalog::ScalarForm::Scalar
+            ),
+            ("LazyFrame.shift", "fill_value", catalog::ScalarForm::Scalar),
+            ("LazyFrame.shift", "n", catalog::ScalarForm::Scalar),
+            ("polars.date_range", "end", catalog::ScalarForm::Scalar),
+            ("polars.date_range", "start", catalog::ScalarForm::Scalar),
+            ("polars.datetime_range", "end", catalog::ScalarForm::Scalar),
+            (
+                "polars.datetime_range",
+                "start",
+                catalog::ScalarForm::Scalar
+            ),
+            ("polars.int_range", "end", catalog::ScalarForm::Scalar),
+            ("polars.int_range", "start", catalog::ScalarForm::Scalar),
+            ("polars.linear_space", "end", catalog::ScalarForm::Scalar),
             (
                 "polars.linear_space",
                 "num_samples",
-                catalog::OneValue::Scalar
+                catalog::ScalarForm::Scalar
             ),
-            ("polars.linear_space", "start", catalog::OneValue::Scalar),
-            ("polars.ones", "n", catalog::OneValue::Scalar),
-            ("polars.repeat", "n", catalog::OneValue::Scalar),
-            ("polars.repeat", "value", catalog::OneValue::Scalar),
-            ("polars.time_range", "end", catalog::OneValue::Scalar),
-            ("polars.time_range", "start", catalog::OneValue::Scalar),
-            ("polars.zeros", "n", catalog::OneValue::Scalar),
+            ("polars.linear_space", "start", catalog::ScalarForm::Scalar),
+            ("polars.ones", "n", catalog::ScalarForm::Scalar),
+            ("polars.repeat", "n", catalog::ScalarForm::Scalar),
+            ("polars.repeat", "value", catalog::ScalarForm::Scalar),
+            ("polars.time_range", "end", catalog::ScalarForm::Scalar),
+            ("polars.time_range", "start", catalog::ScalarForm::Scalar),
+            ("polars.zeros", "n", catalog::ScalarForm::Scalar),
         ]
     );
 }

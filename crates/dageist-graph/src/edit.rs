@@ -88,7 +88,7 @@ pub enum Edit {
         node: NodeId,
         /// The value's name.
         name: ParameterName,
-        /// Its dtype and its value, as the string `text`.
+        /// Its dtype and its value, which is held as a string.
         parameter: Parameter,
     },
     /// Removes one value of a Parameters node, and clears every reference to

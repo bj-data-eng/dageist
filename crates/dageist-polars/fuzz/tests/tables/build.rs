@@ -118,7 +118,7 @@ pub(super) fn method(
 
 /// The width the tables measure `list.to_array` at, the one they measure arrays at, and the lists
 /// that have it: Polars refuses a list of another width at execution, which the data decide, so the
-/// lists the sample holds, of one value or two, are sliced to the first value and written twice, as
+/// lists the sample holds, of a scalar or two, are sliced to the first value and written twice, as
 /// `to_array` is asked of lists of two values, a null staying a null.
 fn lists_of_the_width(lists: Expr) -> Result<Expr, BuildError> {
     let first = || lists.clone().list().head(polars::prelude::lit(1));
@@ -166,7 +166,7 @@ pub(super) fn grouped(
     let mut group = start_build(frame, &arguments(root, given)?)?;
     for (id, given) in methods {
         let method = entry(id);
-        let Build::GroupedStep(build) = builder_for(method) else {
+        let Build::GroupedMethod(build) = builder_for(method) else {
             panic!("{id} does not continue a chain");
         };
         group = build(group, &arguments(method, given)?)?;
@@ -218,7 +218,7 @@ pub(super) fn null_of(dtype: &DataType) -> Result<Expr, BuildError> {
     )
 }
 
-/// A list literal of strings, `polars.lit` of it, which is one value of the dtype `List(String)`.
+/// A list literal of strings, `polars.lit` of it, which is a scalar of the dtype `List(String)`.
 pub(super) fn string_list(strings: &[&str]) -> Result<Expr, BuildError> {
     function(
         "polars.lit",
@@ -237,12 +237,12 @@ pub(super) fn string_list(strings: &[&str]) -> Result<Expr, BuildError> {
 /// The integer 1 as a literal of `dtype`, which Polars refuses to make of a dtype it cannot cast a
 /// number to.
 pub(super) fn one_of(dtype: &DataType) -> Result<Expr, BuildError> {
-    number_of(1, dtype)
+    integer_of(1, dtype)
 }
 
 /// The integer `number` as a literal of `dtype`, which Polars refuses to make of a dtype it cannot
 /// cast a number to.
-pub(super) fn number_of(number: i64, dtype: &DataType) -> Result<Expr, BuildError> {
+pub(super) fn integer_of(number: i64, dtype: &DataType) -> Result<Expr, BuildError> {
     function(
         "polars.lit",
         vec![
@@ -302,7 +302,7 @@ pub(super) fn condition_with(id: &str) -> Result<Expr, BuildError> {
         let arguments = arguments(entry, given)?;
         match (builder_for(entry), state.take()) {
             (Build::Condition(build), None) => state = Some(build(&arguments)?),
-            (Build::ConditionStep(build), Some(after)) => state = Some(build(after, &arguments)?),
+            (Build::ConditionMethod(build), Some(after)) => state = Some(build(after, &arguments)?),
             (Build::ConditionEnd(build), Some(after)) => return build(after, &arguments),
             _ => panic!("{method} cannot follow the links before it"),
         }

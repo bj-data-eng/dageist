@@ -163,7 +163,7 @@ impl Walker<'_> {
     /// different classes, whose supertype Polars finds one after another, casting each to the last,
     /// and arrays or structs whose width or fields are not all one that is known, which the tables
     /// write as one.
-    pub(super) fn meeting_not_known(
+    pub(super) fn supertype_not_known(
         &self,
         function: &str,
         arguments: &[(String, Operand)],

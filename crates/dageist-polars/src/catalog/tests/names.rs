@@ -9,7 +9,7 @@ use polars::series::IntoSeries;
 use crate::catalog::{Argument, Arguments};
 use dageist_engine_contract::BuildError;
 
-use super::build::{boolean, method, none, run, schema, string};
+use super::build::{boolean, method, no_arguments, run, schema, string};
 
 fn given(name: &'static str, argument: Argument) -> Arguments {
     Arguments::new().with(name, argument)
@@ -118,24 +118,24 @@ fn a_name_changes_its_case_by_characters_and_not_by_bytes() {
     let frame = df!("x" => [1_i64]).unwrap();
     let case = |id: &str| {
         let renamed = col("x").alias("ßÄ");
-        let expr = method(id, renamed, &none()).unwrap();
+        let expr = method(id, renamed, &no_arguments()).unwrap();
         super::build::names(frame.clone().lazy().select([expr]))
     };
     assert_eq!(case("Expr.name.to_lowercase"), ["ßä"]);
     assert_eq!(case("Expr.name.to_uppercase"), ["SSÄ"]);
-    assert_eq!(named("Expr.name.to_uppercase", &none()), "AB");
-    assert_eq!(named("Expr.name.to_lowercase", &none()), "ab");
+    assert_eq!(named("Expr.name.to_uppercase", &no_arguments()), "AB");
+    assert_eq!(named("Expr.name.to_lowercase", &no_arguments()), "ab");
 }
 
 #[test]
 fn keep_gives_the_name_of_the_first_column_the_expression_reads() {
     let frame = df!("Ab" => [1_i64], "k" => [3_i64]).unwrap();
     let names = |expr| super::build::names(frame.clone().lazy().select([expr]));
-    let keep = |expr| method("Expr.name.keep", expr, &none()).unwrap();
+    let keep = |expr| method("Expr.name.keep", expr, &no_arguments()).unwrap();
     assert_eq!(names(keep(col("Ab").alias("z"))), ["Ab"]);
     assert_eq!(names(keep((lit(1) + col("k")).alias("z"))), ["k"]);
     assert_eq!(names(keep(col("Ab") + col("k"))), ["Ab"]);
-    // Whatever stands before, what is kept is the column's, and a later name is the later one.
+    // Whatever precedes it, what is kept is the column's, and a later name is the later one.
     let prefixed = method(
         "Expr.name.prefix",
         col("Ab"),
@@ -202,7 +202,7 @@ fn a_call_that_is_not_given_its_string_does_not_build() {
         ("Expr.name.prefix_fields", "prefix"),
         ("Expr.name.suffix_fields", "suffix"),
     ] {
-        let refused = method(id, col("Ab"), &none());
+        let refused = method(id, col("Ab"), &no_arguments());
         assert!(
             matches!(&refused, Err(BuildError::Missing { parameter: missing }) if missing == parameter),
             "{id}: {refused:?}"

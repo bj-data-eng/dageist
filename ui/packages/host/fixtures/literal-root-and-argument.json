@@ -14,7 +14,7 @@
         "verdict": {
           "kind": "allowed",
           "result": null,
-          "shape": "many",
+          "resultLength": "frameLength",
           "ending": {
             "kind": "refused",
             "refusal": {
@@ -45,7 +45,7 @@
         "verdict": {
           "kind": "allowed",
           "result": "Int64",
-          "shape": "many",
+          "resultLength": "frameLength",
           "ending": {
             "kind": "refused",
             "refusal": {

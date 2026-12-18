@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::error::{DiagnosticText, EngineErrorSource, PolarsPanic, StaleHandle};
 use crate::limits::{Limit, LimitExceeded};
 use crate::polars::{
-    DateReadError, DurationError, LiteralError, PatternError, RangeEndpoint, RangeError,
+    DateParseError, DurationError, LiteralError, PatternError, RangeEndpoint, RangeError,
 };
 use crate::{
     BuildError, DuplicateInput, EngineError, InputError, Refusal, RefusalSource, Rule, RunCause,
@@ -164,13 +164,13 @@ impl WireEngineError {
         Self::from_model(&EngineError::deadline_exceeded("engine request"))
     }
 
-    /// Captures the diagnostic text and engine classification of an error a worker reports.
+    /// Captures the diagnostic message and engine classification of an error a worker reports.
     ///
     /// A stopped engine, one out of memory, an unavailable engine and a stale handle are
     /// conclusions only a client reaches, and only the client builds them, so a worker never
     /// holds one and this is never asked for one. If a worker ever did, that is a fault of the
     /// worker's own, and it is not hidden: a build with debug assertions panics, and any other
-    /// build reports the backend failure it is, with the error's text, so that the caller still
+    /// build reports the backend failure it is, with the error's message, so that the caller still
     /// gets an answer. Use [`WireEngineError::try_from_model`] to refuse such an error instead.
     ///
     /// # Panics
@@ -195,7 +195,7 @@ impl WireEngineError {
         }
     }
 
-    /// Captures the diagnostic text and engine classification of an error a worker may report.
+    /// Captures the diagnostic message and engine classification of an error a worker may report.
     ///
     /// # Errors
     ///
@@ -295,7 +295,7 @@ macro_rules! text_error {
         }
 
         impl $wire {
-            /// Captures the original diagnostic text.
+            /// Captures the original diagnostic message.
             #[must_use]
             pub fn from_model(error: &$model) -> Self {
                 Self {
@@ -313,7 +313,7 @@ macro_rules! text_error {
 }
 
 text_error!(WireLiteralError, LiteralError, reason, new);
-text_error!(WireDateReadError, DateReadError, reason, new);
+text_error!(WireDateParseError, DateParseError, reason, new);
 text_error!(WirePatternError, PatternError, reason, new);
 text_error!(WireDurationError, DurationError, reason, new);
 text_error!(
@@ -524,7 +524,7 @@ impl WireBuildError {
         }
     }
 
-    /// Reconstructs the build failure, owning any diagnostic text.
+    /// Reconstructs the build failure, owning any diagnostic message.
     #[must_use]
     pub fn into_model(self) -> BuildError {
         match self {
@@ -610,7 +610,7 @@ pub enum WireRunCause {
         refusal: WireRefusal,
     },
     /// The engine rejected the step when it resolved the step's schema.
-    Planning {
+    SchemaResolution {
         /// The backend failure.
         error: WireEngineError,
     },
@@ -629,13 +629,13 @@ impl WireRunCause {
             RunCause::NotAllowed(refusal) => Self::NotAllowed {
                 refusal: WireRefusal::from_model(refusal),
             },
-            RunCause::Planning(error) => Self::Planning {
+            RunCause::SchemaResolution(error) => Self::SchemaResolution {
                 error: WireEngineError::from_model(error),
             },
         }
     }
 
-    /// Reconstructs the typed cause with the original diagnostic text.
+    /// Reconstructs the typed cause with the original diagnostic message.
     #[must_use]
     pub fn into_model(self) -> RunCause {
         match self {
@@ -643,7 +643,9 @@ impl WireRunCause {
             Self::UnknownInput { name } => RunCause::UnknownInput(name),
             Self::Build { error } => RunCause::Build(error.into_model()),
             Self::NotAllowed { refusal } => RunCause::NotAllowed(refusal.into_model()),
-            Self::Planning { error } => RunCause::Planning(Arc::new(error.into_model())),
+            Self::SchemaResolution { error } => {
+                RunCause::SchemaResolution(Arc::new(error.into_model()))
+            }
         }
     }
 }

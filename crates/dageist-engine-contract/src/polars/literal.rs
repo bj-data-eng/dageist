@@ -30,13 +30,13 @@ impl fmt::Display for LiteralError {
 
 impl std::error::Error for LiteralError {}
 
-/// Why Polars could not read a date.
+/// Why Polars could not parse a date.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DateReadError {
+pub struct DateParseError {
     reason: String,
 }
 
-impl DateReadError {
+impl DateParseError {
     /// Records the reason given by a backend.
     #[must_use]
     pub fn new(reason: String) -> Self {
@@ -50,10 +50,10 @@ impl DateReadError {
     }
 }
 
-impl fmt::Display for DateReadError {
+impl fmt::Display for DateParseError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.reason())
     }
 }
 
-impl std::error::Error for DateReadError {}
+impl std::error::Error for DateParseError {}

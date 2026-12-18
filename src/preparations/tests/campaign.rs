@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use dageist_fuzz::engine::{PropertyConfig, replay, run_property};
+use dageist_fuzz::coverage_engine::{PropertyConfig, replay, run_property};
 use dageist_fuzz::generation::property;
 use dageist_fuzz::{
     BuildRequirements, CaseFormat, CaseOutcome, CaseTarget, FailureClass, FailureKey, FuzzError,
@@ -80,8 +80,8 @@ type Samples = [[[Arc<PreparedInput>; 2]; 2]; 2];
 type Check<T = ()> = std::result::Result<T, String>;
 
 fn replace_source(fixture: &Fixture, source: usize) {
-    let text = ["value\n1\n2\n3\n", "value\n4\n5\n6\n"][source];
-    let next = fixture.files.file("replacement.csv", text);
+    let string = ["value\n1\n2\n3\n", "value\n4\n5\n6\n"][source];
+    let next = fixture.files.file("replacement.csv", string);
     fs::rename(next, &fixture.source).expect("replace the fixture source at its configured path");
 }
 

@@ -36,12 +36,12 @@ impl Pending {
         deadline: Instant,
         request: WireRequest,
         resources: &Resources,
-        document_plans: bool,
+        document_schema_resolutions: bool,
     ) -> Result<Self, WorkerError> {
         if request.parent_document.is_some() {
             return Err(WorkerError::Protocol("document requests are unavailable"));
         }
-        if matches!(request.operation, WireOperation::Document(_)) && !document_plans {
+        if matches!(request.operation, WireOperation::Document(_)) && !document_schema_resolutions {
             return Err(WorkerError::Protocol("document requests are unavailable"));
         }
         let operation = Operation::admit(request.operation, resources)?;
@@ -89,7 +89,7 @@ pub(super) fn deadline(received: Instant, remaining_ms: u64) -> Result<Instant, 
 pub(super) fn stop_of(call: StoppableCall, operation: &Operation) -> Option<&StopSignal> {
     match call {
         StoppableCall::WorkingRows => operation.stop(),
-        StoppableCall::Plan => operation.plan_stop(),
+        StoppableCall::SchemaResolution => operation.schema_resolution_stop(),
     }
 }
 

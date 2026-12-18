@@ -21,18 +21,18 @@ const HOST_TEST_SHARES = ['packages/host/fixtures/', 'packages/host/test-support
 const TAURI_GLOBAL = /\b__TAURI(?:_INTERNALS)?__/g;
 
 /**
- * Returns every module a source text imports, with the line it does so on.
+ * Returns every module a source file's contents import, with the line it does so on.
  *
- * @param {string} text
+ * @param {string} source
  * @returns {{ specifier: string, line: number }[]}
  */
-export function importsOf(text) {
+export function importsOf(source) {
   /** @type {{ specifier: string, line: number }[]} */
   const found = [];
-  for (const match of text.matchAll(SPECIFIER)) {
+  for (const match of source.matchAll(SPECIFIER)) {
     found.push({
       specifier: match[2] ?? match[4] ?? match[6] ?? '',
-      line: text.slice(0, match.index).split('\n').length,
+      line: source.slice(0, match.index).split('\n').length,
     });
   }
   return found;
@@ -93,15 +93,15 @@ export function climbTarget(file, specifier) {
  * Returns what is wrong with one file of `owner`, the package that holds it.
  *
  * @param {string} file The file's path relative to `ui/`, with `/` separators.
- * @param {string} text The file's text.
+ * @param {string} source The file's contents.
  * @param {Set<string>} declared The names `owner`'s `package.json` declares.
  * @param {Set<string>} toolchain The names the root `package.json` declares.
  * @returns {string[]}
  */
-export function problemsIn(file, text, declared, toolchain) {
+export function problemsIn(file, source, declared, toolchain) {
   const problems = [];
   const tooling = isToolingFile(file);
-  for (const { specifier, line } of importsOf(text)) {
+  for (const { specifier, line } of importsOf(source)) {
     const name = packageOf(specifier);
     if (name === null) {
       const climb = climbTarget(file, specifier);
@@ -123,8 +123,8 @@ export function problemsIn(file, text, declared, toolchain) {
     }
   }
   if (!file.startsWith('packages/host/')) {
-    for (const match of text.matchAll(TAURI_GLOBAL)) {
-      const line = text.slice(0, match.index).split('\n').length;
+    for (const match of source.matchAll(TAURI_GLOBAL)) {
+      const line = source.slice(0, match.index).split('\n').length;
       problems.push(`${file}:${line}: names ${match[0]}; only @dageist/host knows Tauri`);
     }
   }

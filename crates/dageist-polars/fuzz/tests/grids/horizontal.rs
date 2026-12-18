@@ -74,7 +74,7 @@ use super::value_methods::{Operand, operand_forms, operands};
 
 /// The functions a call of no expression is written for: Python takes all their expressions as
 /// `*exprs`.
-const FUNCTIONS_OF_NONE: [&str; 7] = [
+const FUNCTIONS_OF_NO_EXPRESSIONS: [&str; 7] = [
     "polars.all_horizontal",
     "polars.any_horizontal",
     "polars.min_horizontal",
@@ -282,7 +282,7 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
 
 fn question() -> Question {
     Question::any_refusal()
-        .at(Depth::Rows)
+        .at(Depth::Execution)
         .with_the_empty_table()
         .with_dtypes_beyond_the_rows()
         .cannot_tell(|_| true)
@@ -391,7 +391,7 @@ fn own_receivers() -> Choices<Column> {
 /// and the greatest of an integer, a float, a string, a Boolean, a date, a datetime and a duration,
 /// the supertype of what Polars cannot find one for, a null, a decimal, a list, an array and a
 /// struct.
-const OF_EACH_KIND: [&str; 12] = [
+const OF_EACH_DTYPE: [&str; 12] = [
     "Int8",
     "UInt64",
     "Float64",
@@ -407,9 +407,9 @@ const OF_EACH_KIND: [&str; 12] = [
 ];
 
 /// The columns that three expressions and more are crossed with.
-fn of_each_kind(name: &'static str) -> Choices<Column> {
+fn of_each_dtype(name: &'static str) -> Choices<Column> {
     World::get().classes(name).keep_unless(|label, _| {
-        (!OF_EACH_KIND.contains(&label)).then(|| {
+        (!OF_EACH_DTYPE.contains(&label)).then(|| {
             "three expressions are crossed with a class of each kind: the grid of the pairs crosses \
              every class beside every class"
                 .to_owned()
@@ -418,9 +418,9 @@ fn of_each_kind(name: &'static str) -> Choices<Column> {
 }
 
 /// The grid of a call of no expression.
-fn none_grid() -> Verdicts<Outcome> {
+fn no_expressions_grid() -> Verdicts<Outcome> {
     let question = question();
-    Grid::<Point>::new("horizontal-none")
+    Grid::<Point>::new("horizontal-no-expressions")
         .axis(
             ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
             |point, expression_context| {
@@ -665,7 +665,7 @@ fn names_grid() -> Verdicts<Outcome> {
                     ("the field x", Some(Beside::TheField)),
                     ("a field named cum_sum", Some(Beside::CumSum)),
                     (
-                        "a field named as the whole numbers are",
+                        "a field named as the integers are",
                         Some(Beside::TheIntegers),
                     ),
                 ],
@@ -729,7 +729,7 @@ fn second_of_every_unit() -> Choices<Operand> {
         axis = axis.with(label, Operand::Literal(written, Some(word.to_owned())));
     }
     axis.leave_out(
-        "a value typed in without a dtype",
+        "a literal without an explicit dtype",
         "the walk gives such a number no class to meet a time unit, a time zone or a precision \
          with, so it cannot tell what the call gives (#227): the grid of the forms of the second \
          expression crosses it beside a column",
@@ -772,13 +772,13 @@ fn threes_grid() -> Verdicts<Outcome> {
         .axis(every_function("function"), |point, which| {
             point.call(*which)
         })
-        .axis(of_each_kind("first"), |point, column| {
+        .axis(of_each_dtype("first"), |point, column| {
             point.give(0, Operand::Column(column.clone(), Form::Column));
         })
-        .axis(of_each_kind("second"), |point, column| {
+        .axis(of_each_dtype("second"), |point, column| {
             point.give(1, Operand::Column(column.clone(), Form::Column));
         })
-        .axis(of_each_kind("third"), |point, column| {
+        .axis(of_each_dtype("third"), |point, column| {
             point.give(2, Operand::Column(column.clone(), Form::Column));
         })
         .judge(|point| judged(point, &question))
@@ -789,17 +789,17 @@ fn many_expressions() -> Choices<Vec<&'static str>> {
     let mut axis = Choices::new("expressions");
     for count in [4_usize, 5, 8] {
         for (label, classes) in [
-            ("whole numbers", vec!["Int64"]),
-            ("whole numbers and floats", vec!["Int64", "Float64"]),
-            ("whole numbers and text", vec!["Int64", "String"]),
+            ("integers", vec!["Int64"]),
+            ("integers and floats", vec!["Int64", "Float64"]),
+            ("integers and text", vec!["Int64", "String"]),
             ("flags", vec!["Boolean"]),
-            ("moments", vec!["Datetime(us)"]),
+            ("datetimes", vec!["Datetime(us)"]),
             (
-                "moments of every unit",
+                "datetimes of every unit",
                 vec!["Datetime(ms)", "Datetime(us)", "Datetime(ns)"],
             ),
             (
-                "moments of every unit in a zone",
+                "datetimes of every unit in a zone",
                 vec![
                     "Datetime(ms, UTC)",
                     "Datetime(us, UTC)",
@@ -902,7 +902,7 @@ fn separators_grid() -> Verdicts<Outcome> {
     let mut separators = Choices::new("separator");
     for (label, written) in literals::edge_strings().iter() {
         let literals::Written::String(string) = written else {
-            panic!("an edge of the texts is a text");
+            panic!("an edge of the strings is a string");
         };
         separators = separators.with(label.to_owned(), string.clone());
     }
@@ -1092,7 +1092,7 @@ fn known() -> Vec<Known<Kind>> {
                     .is("ignore_nulls", "false"),
                 "Polars adds the lists and the arrays of a row one to another elementwise, which \
                  it refuses where their lengths differ at execution: the lengths the data hold \
-                 decide, which the walk does not read, and a list literal as one value is a list \
+                 decide, which the walk does not read, and a list literal as a scalar is a list \
                  of the length of its own",
             )
             .saying("list lengths differed"),
@@ -1129,7 +1129,7 @@ fn known() -> Vec<Known<Kind>> {
             .saying("the schema says Float"),
             Known::new(
                 Kind::BuildRefusesOnly,
-                Pattern::new().one_of("function", FUNCTIONS_OF_NONE),
+                Pattern::new().one_of("function", FUNCTIONS_OF_NO_EXPRESSIONS),
                 "a call of no expression: the parameter `exprs` is needed, which the catalogue \
                  marks and refuses the call when it builds the step, as Polars refuses it (a \
                  compute error, \"cannot return empty fold because the number of output rows is \
@@ -1145,7 +1145,7 @@ fn known() -> Vec<Known<Kind>> {
 
 #[test]
 fn a_call_of_no_expression_is_what_polars_says() {
-    none_grid().assert_agree(&known(), 0);
+    no_expressions_grid().assert_agree(&known(), 0);
 }
 
 #[test]

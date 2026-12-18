@@ -170,7 +170,7 @@ pub(crate) fn invoke(
         invoke_key: INVOKE_KEY.to_owned(),
     };
     match tauri::test::get_ipc_response(&window(workspace), request)? {
-        InvokeResponseBody::Json(text) => Ok(serde_json::from_str(&text).expect("JSON")),
+        InvokeResponseBody::Json(body) => Ok(serde_json::from_str(&body).expect("JSON")),
         other => panic!("expected JSON, got {other:?}"),
     }
 }
@@ -223,7 +223,7 @@ fn the_starting_graph_lists_every_node_after_the_nodes_it_reads() {
             "slot": { "kind": "table" },
             "takes": "table",
             "from": { "kind": "table", "node": DOCUMENTS },
-            "fits": [
+            "feeds": [
                 { "kind": "table", "node": DOCUMENTS },
                 { "kind": "table", "node": SLA },
                 { "kind": "table", "node": NAMES },
@@ -815,7 +815,7 @@ fn a_graph_edit_committed_before_checkout_failure_survives_the_next_save() {
 /// zone outside the database, which only the bypass reads.
 fn workspace_with_a_zone_outside_the_database(folder: &std::path::Path) -> NodeId {
     let zone = "Datetime(time_unit='us', time_zone='Not/AZone')";
-    let text = json!({ "version": 1, "steps": [{
+    let json = json!({ "version": 1, "steps": [{
         "id": "literal",
         "call": { "entry": "LazyFrame.select", "arguments": { "exprs": { "list": [
             { "expression": { "root": {
@@ -826,7 +826,7 @@ fn workspace_with_a_zone_outside_the_database(folder: &std::path::Path) -> NodeI
     }] })
     .to_string();
     let document =
-        Document::read(&text, TimeZonePolicy::Bypass).expect("the bypass keeps the zone");
+        Document::read(&json, TimeZonePolicy::Bypass).expect("the bypass keeps the zone");
     let mut session = Session::new(0);
     let id = NodeId::mint();
     session

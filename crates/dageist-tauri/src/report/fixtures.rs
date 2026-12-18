@@ -3,7 +3,7 @@
 
 use serde::Serialize;
 
-use dageist_catalog::allowed::{Context, Nested, Outer, Shape};
+use dageist_catalog::allowed::{Context, Nested, Outer, ResultLength};
 use dageist_editor::allowed::{After, ConditionState};
 use dageist_engine_contract::{Change, Rule, Stage};
 
@@ -27,7 +27,7 @@ pub(crate) fn vocabulary() -> serde_json::Value {
         "rules": Rule::ALL.iter().map(|rule| rule.name()).collect::<Vec<_>>(),
         "stages": words(&Stage::ALL.map(stage_view)),
         "conditionStates": words(&ConditionState::ALL.map(condition_state_view)),
-        "valueShapes": words(&Shape::ALL.map(shape_view)),
+        "resultLengths": words(&ResultLength::ALL.map(result_length_view)),
         "changes": words(&Change::ALL.map(change_view)),
         "errorKinds": words(&crate::failure::ErrorKind::ALL),
     })
@@ -101,11 +101,11 @@ pub(crate) fn variants() -> RunView {
         lazy: false,
         outcome: OutcomeView::Valid {
             columns: vec![
-                FieldView {
+                NamedDtypeView {
                     name: "a".to_owned(),
                     dtype: "Int64".to_owned(),
                 },
-                FieldView {
+                NamedDtypeView {
                     name: "b".to_owned(),
                     dtype: "String".to_owned(),
                 },
@@ -170,7 +170,7 @@ pub(crate) fn variants() -> RunView {
                 fields: vec![
                     Some(StructView {
                         dtype: "Struct(x: Int64)".to_owned(),
-                        fields: Some(vec![FieldView {
+                        fields: Some(vec![NamedDtypeView {
                             name: "x".to_owned(),
                             dtype: "Int64".to_owned(),
                         }]),
@@ -187,7 +187,7 @@ pub(crate) fn variants() -> RunView {
             refusal: Some(WalkRefusalView {
                 location: location(path),
                 refusal: refusal(RefusalSourceView::Polars {
-                    stage: StageView::Empty,
+                    stage: StageView::EmptyExecution,
                 }),
                 at_end: true,
                 case: Some(column()),
@@ -240,7 +240,7 @@ pub(crate) fn variants() -> RunView {
         "rows_stage",
         CauseView::NotAllowed {
             refusal: refusal(RefusalSourceView::Polars {
-                stage: StageView::Rows,
+                stage: StageView::Execution,
             }),
         },
     );

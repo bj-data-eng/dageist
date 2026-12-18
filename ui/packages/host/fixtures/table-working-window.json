@@ -3,62 +3,62 @@
   "columns": [
     {
       "name": "document_id",
-      "dataType": "str",
+      "dtype": "str",
       "numeric": false
     },
     {
       "name": "timestamp",
-      "dataType": "datetime[μs]",
+      "dtype": "datetime[μs]",
       "numeric": false
     },
     {
       "name": "step_from",
-      "dataType": "str",
+      "dtype": "str",
       "numeric": false
     },
     {
       "name": "step_to",
-      "dataType": "str",
+      "dtype": "str",
       "numeric": false
     },
     {
       "name": "workflow_from",
-      "dataType": "str",
+      "dtype": "str",
       "numeric": false
     },
     {
       "name": "workflow_to",
-      "dataType": "str",
+      "dtype": "str",
       "numeric": false
     },
     {
       "name": "doctype",
-      "dataType": "str",
+      "dtype": "str",
       "numeric": false
     },
     {
       "name": "date_of_receipt",
-      "dataType": "date",
+      "dtype": "date",
       "numeric": false
     },
     {
       "name": "measure_001",
-      "dataType": "f64",
+      "dtype": "f64",
       "numeric": true
     },
     {
       "name": "measure_002",
-      "dataType": "i32",
+      "dtype": "i32",
       "numeric": true
     },
     {
       "name": "measure_003",
-      "dataType": "i32",
+      "dtype": "i32",
       "numeric": true
     },
     {
       "name": "measure_004",
-      "dataType": "f64",
+      "dtype": "f64",
       "numeric": true
     }
   ],

@@ -1,9 +1,9 @@
 //! What is chosen for the call that is offered: the dtypes of its arguments, its options and
 //! what the expression knows of the value it follows.
 
-use super::super::fields::{Fields, Input};
+use super::super::fields::{Fields, StructArgument};
 use dageist_catalog::allowed::Representative;
-use dageist_catalog::allowed::table::Shape;
+use dageist_catalog::allowed::table::ResultLength;
 use dageist_catalog::call::Constant;
 use dageist_catalog::datetime::Parts as DatetimeParts;
 use dageist_engine_contract::limits::LimitExceeded;
@@ -45,7 +45,7 @@ pub struct Chosen<'a> {
     pub(in crate::allowed) zone: Option<&'a str>,
     pub(super) zone_clash: Option<(&'a str, &'a str)>,
     pub(super) gives: Option<Representative>,
-    pub(super) shape: Option<Shape>,
+    pub(super) result_length: Option<ResultLength>,
     /// The fields of the struct the call follows, where the expression knows them.
     pub(in crate::allowed) fields: Option<&'a Fields>,
     /// The fields of each argument that is a struct whose fields the expression knows, by the
@@ -67,7 +67,7 @@ pub struct Chosen<'a> {
     /// or drop, the new names of the fields, the name of a count.
     pub(in crate::allowed) names: &'a [(&'a str, &'a str)],
     /// The integers the call is given, each by the parameter that holds it.
-    pub(in crate::allowed) numbers: &'a [(&'a str, i64)],
+    pub(in crate::allowed) integers: &'a [(&'a str, i64)],
     /// The floats the call is given, each by the parameter that holds it, where the call is a call
     /// of a document; `None` where the call is an offer, which is given no float yet.
     pub(in crate::allowed) floats: Option<&'a [(&'a str, f64)]>,
@@ -77,11 +77,11 @@ pub struct Chosen<'a> {
     /// The dtype a call that parses a string as a temporal value makes, where the call decides it:
     /// a `Date`, a `Time`, or a `Datetime` in the time unit and the time zone the call or its
     /// format gives.
-    pub(super) read_as: Option<&'a Dtype>,
+    pub(super) strptime_dtype: Option<&'a Dtype>,
     /// The name the value the call follows is written under, where the expression knows it.
     pub(in crate::allowed) output_name: Option<&'a str>,
     /// What a call that makes a struct of what it is given is given, one for each.
-    pub(in crate::allowed) inputs: &'a [Input<'a>],
+    pub(in crate::allowed) struct_arguments: &'a [StructArgument<'a>],
 }
 
 impl<'a> Chosen<'a> {
@@ -236,8 +236,8 @@ impl<'a> Chosen<'a> {
     /// The arguments that are a numeric literal without an explicit dtype, by the parameter that
     /// holds each.
     #[must_use]
-    pub const fn with_literals_without_dtype(mut self, numbers: &'a [&'a str]) -> Self {
-        self.literals_without_dtype = numbers;
+    pub const fn with_literals_without_dtype(mut self, literals: &'a [&'a str]) -> Self {
+        self.literals_without_dtype = literals;
         self
     }
 
@@ -275,8 +275,8 @@ impl<'a> Chosen<'a> {
     /// The integers the call is given, each as `(parameter, number)`: how many parts a string is
     /// split into.
     #[must_use]
-    pub const fn with_numbers(mut self, numbers: &'a [(&'a str, i64)]) -> Self {
-        self.numbers = numbers;
+    pub const fn with_integers(mut self, integers: &'a [(&'a str, i64)]) -> Self {
+        self.integers = integers;
         self
     }
 
@@ -292,8 +292,8 @@ impl<'a> Chosen<'a> {
     /// tables were measured with no format, no time unit and no time zone, and give the class of
     /// what it makes alone.
     #[must_use]
-    pub const fn reading_as(mut self, dtype: Option<&'a Dtype>) -> Self {
-        self.read_as = dtype;
+    pub const fn with_strptime_dtype(mut self, dtype: Option<&'a Dtype>) -> Self {
+        self.strptime_dtype = dtype;
         self
     }
 
@@ -316,8 +316,11 @@ impl<'a> Chosen<'a> {
     /// What a function that makes a struct is given, one for each field it makes: the name that
     /// each is written under and the dtype it has, as far as they are known.
     #[must_use]
-    pub const fn with_inputs(mut self, inputs: &'a [Input<'a>]) -> Self {
-        self.inputs = inputs;
+    pub const fn with_struct_arguments(
+        mut self,
+        struct_arguments: &'a [StructArgument<'a>],
+    ) -> Self {
+        self.struct_arguments = struct_arguments;
         self
     }
 
@@ -345,16 +348,16 @@ impl<'a> Chosen<'a> {
     /// one unless told so; a method's shape is the table's.
     #[must_use]
     pub const fn giving_many(self) -> Self {
-        self.giving_shape(Shape::Many)
+        self.giving_result_length(ResultLength::FrameLength)
     }
 
-    /// That the values the call gives are of `shape`, where the arguments it is given decide it
+    /// That the values the call gives have the `result_length`, where the arguments it is given decide it
     /// and the tables, which measured one receiver and arguments of columns, do not: a method that
     /// is given an operand of many values gives many of one, and one that takes the values of its
     /// argument gives as many as it does. It decides whether the expression may end where it does.
     #[must_use]
-    pub const fn giving_shape(mut self, shape: Shape) -> Self {
-        self.shape = Some(shape);
+    pub const fn giving_result_length(mut self, result_length: ResultLength) -> Self {
+        self.result_length = Some(result_length);
         self
     }
 
@@ -364,6 +367,6 @@ impl<'a> Chosen<'a> {
     /// tables, measured with columns, do not say.
     #[must_use]
     pub const fn giving_one(self) -> Self {
-        self.giving_shape(Shape::One)
+        self.giving_result_length(ResultLength::Scalar)
     }
 }

@@ -17,7 +17,7 @@ use dageist::{Problem, Session, Workings};
 use dageist::{WorkedCache, WorkedCacheStage};
 use dageist_engine_contract::EngineError;
 use dageist_graph::{
-    Body, CanvasPosition, Edit, File, Fit, Format, InputKind, InputName, Kind, Name, NodeBounds,
+    Body, CanvasPosition, Edit, Feed, File, Format, InputKind, InputName, Kind, Name, NodeBounds,
     NodeId, Parameter, ParameterName, Reference, Size, Slot,
 };
 use serde::{Deserialize, Serialize};
@@ -27,7 +27,7 @@ pub(crate) mod workspace;
 
 use crate::budget::Work;
 use crate::failure::{ErrorKind, ErrorView};
-use crate::report::FieldView;
+use crate::report::NamedDtypeView;
 use workspace::{WorkedSnapshot, WorkedView, Workspace};
 
 // -- Views ---------------------------------------------------------------------------------
@@ -35,7 +35,7 @@ use workspace::{WorkedSnapshot, WorkedView, Workspace};
 /// What a node is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub enum KindView {
+pub enum NodeKindView {
     /// Reads a table from a file.
     Source,
     /// Runs steps on a table.
@@ -46,7 +46,7 @@ pub enum KindView {
     Parameters,
 }
 
-impl KindView {
+impl NodeKindView {
     const fn of(kind: Kind) -> Self {
         match kind {
             Kind::Source => Self::Source,
@@ -177,20 +177,20 @@ impl ReferenceView {
 /// An output a slot can be filled from: a node's table, whole or by a column, or one value.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
-pub enum FitView {
+pub enum FeedView {
     /// The table a node gives.
     Table { node: String },
     /// One value of a Parameters node.
     Parameter { node: String, name: String },
 }
 
-impl FitView {
-    fn of(fit: &Fit) -> Self {
+impl FeedView {
+    fn of(fit: &Feed) -> Self {
         match fit {
-            Fit::Table(node) => Self::Table {
+            Feed::Table(node) => Self::Table {
                 node: node.to_string(),
             },
-            Fit::Parameter(reference) => match ReferenceView::of(reference) {
+            Feed::Parameter(reference) => match ReferenceView::of(reference) {
                 ReferenceView::Parameter { node, name } => Self::Parameter { node, name },
                 ReferenceView::Table { node } | ReferenceView::Column { node, .. } => {
                     Self::Table { node }
@@ -206,7 +206,7 @@ pub struct SlotStateView {
     slot: SlotView,
     takes: TakesView,
     from: Option<ReferenceView>,
-    fits: Vec<FitView>,
+    feeds: Vec<FeedView>,
 }
 
 /// A file a source reads or an output writes.
@@ -266,7 +266,7 @@ impl FileView {
 pub struct ParameterView {
     name: String,
     dtype: String,
-    text: String,
+    value: String,
 }
 
 /// The bounds of a node's box: where it is and, once resized, its size.
@@ -327,14 +327,14 @@ impl BoundsView {
 pub struct NodeBoxView {
     id: String,
     name: String,
-    kind: KindView,
+    kind: NodeKindView,
     /// What the node is set to, in a few words.
     summary: String,
     slots: Vec<SlotStateView>,
     /// For a transform, what may feed a new input; `None` for other kinds.
-    new_input: Option<Vec<FitView>>,
+    new_input: Option<Vec<FeedView>>,
     /// The columns of the table the node gives or would write, when they are known.
-    columns: Option<Vec<FieldView>>,
+    columns: Option<Vec<NamedDtypeView>>,
     /// A Parameters node's values; empty for other kinds.
     parameters: Vec<ParameterView>,
     file: Option<FileView>,
@@ -395,7 +395,7 @@ fn problem_text(problem: &Problem, session: &Session) -> String {
             .map_or_else(|| node.to_string(), |read| read.name().to_string())
     };
     match problem {
-        Problem::NothingGiven { from, .. } => format!("{} gives nothing yet", named(from)),
+        Problem::NoTableGiven { from, .. } => format!("{} gives no table yet", named(from)),
         other => other.to_string(),
     }
 }
@@ -415,7 +415,11 @@ fn graph_view_of(session: &Session, workings: &Workings) -> GraphView {
                     slot: SlotView::of(&slot),
                     takes: TakesView::of(kind),
                     from: from.map(ReferenceView::of),
-                    fits: graph.fits(id, Some(kind)).iter().map(FitView::of).collect(),
+                    feeds: graph
+                        .feeds(id, Some(kind))
+                        .iter()
+                        .map(FeedView::of)
+                        .collect(),
                 })
                 .collect();
             let (parameters, file) = match node.body() {
@@ -425,7 +429,7 @@ fn graph_view_of(session: &Session, workings: &Workings) -> GraphView {
                         .map(|(name, value)| ParameterView {
                             name: name.to_string(),
                             dtype: value.dtype.clone(),
-                            text: value.text.clone(),
+                            value: value.value.clone(),
                         })
                         .collect(),
                     None,
@@ -438,14 +442,14 @@ fn graph_view_of(session: &Session, workings: &Workings) -> GraphView {
             NodeBoxView {
                 id: id.to_string(),
                 name: node.name().to_string(),
-                kind: KindView::of(node.kind()),
+                kind: NodeKindView::of(node.kind()),
                 summary: summary(session, id, node.body()),
                 slots,
                 new_input: (node.kind() == Kind::Transform)
-                    .then(|| graph.fits(id, None).iter().map(FitView::of).collect()),
+                    .then(|| graph.feeds(id, None).iter().map(FeedView::of).collect()),
                 columns: worked
                     .and_then(|worked| worked.columns.as_deref())
-                    .map(FieldView::of_columns),
+                    .map(NamedDtypeView::of_columns),
                 parameters,
                 file,
                 problems: worked.map_or_else(Vec::new, |worked| {
@@ -482,13 +486,13 @@ fn unknown(error: impl std::fmt::Display) -> ErrorView {
     ErrorView::of(ErrorKind::UnknownName, error.to_string())
 }
 
-/// `text` parsed as a node id.
-pub(crate) fn known_id(text: &str) -> Result<NodeId, ErrorView> {
-    NodeId::new(text).map_err(unknown)
+/// `id` parsed as a node id.
+pub(crate) fn known_id(id: &str) -> Result<NodeId, ErrorView> {
+    NodeId::new(id).map_err(unknown)
 }
 
-fn input_name(text: &str) -> Result<InputName, ErrorView> {
-    InputName::new(text).map_err(unknown)
+fn input_name(name: &str) -> Result<InputName, ErrorView> {
+    InputName::new(name).map_err(unknown)
 }
 
 /// One edit of the graph, as the view sends it.
@@ -498,7 +502,7 @@ pub enum GraphEditRequest {
     /// Adds a node of `kind`, reading the table of `follows` when it is given, named `name` or
     /// after its kind. The host mints its id.
     Add {
-        kind: KindView,
+        kind: NodeKindView,
         follows: Option<String>,
         #[serde(default)]
         name: Option<String>,
@@ -535,7 +539,7 @@ pub enum GraphEditRequest {
         node: String,
         name: String,
         dtype: String,
-        text: String,
+        value: String,
     },
     /// Removes one value of a Parameters node.
     RemoveParameter { node: String, name: String },
@@ -601,13 +605,13 @@ impl GraphEditRequest {
                 node,
                 name,
                 dtype,
-                text,
+                value,
             } => Edit::SetParameter {
                 node: known_id(node)?,
                 name: ParameterName::new(name.as_str()).map_err(unknown)?,
                 parameter: Parameter {
                     dtype: dtype.clone(),
-                    text: text.clone(),
+                    value: value.clone(),
                 },
             },
             Self::RemoveParameter { node, name } => Edit::RemoveParameter {

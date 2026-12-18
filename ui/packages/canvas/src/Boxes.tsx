@@ -17,7 +17,7 @@ import { Popover, cn } from '@dageist/design';
 import type { NodeKind, SlotView, Takes } from '@dageist/host';
 
 import { useGraphActions } from './actions';
-import { FieldList } from './FieldList';
+import { ColumnList } from './ColumnList';
 import type { BoxOutput, BoxSlot, CanvasBox } from './graph';
 import { NEW_INPUT_PIN } from './graph';
 import {
@@ -78,7 +78,7 @@ function BoxButton({
 }
 
 /** A name and its dtype on one line, as code is written. */
-function Field({
+function NamedDtype({
   name,
   dtype,
   ink,
@@ -227,7 +227,7 @@ function ColumnPicker({
   readonly onDismiss: () => void;
 }): React.JSX.Element {
   const { connectColumn, columnsOf, nameOf } = useGraphActions();
-  const tables = slot.fits.flatMap((fit) => (fit.kind === 'table' ? [fit.node] : []));
+  const tables = slot.feeds.flatMap((feed) => (feed.kind === 'table' ? [feed.node] : []));
   return (
     <Popover anchor={anchor} onDismiss={onDismiss}>
       <div className="flex max-h-(--popover-room) min-w-56 flex-col overflow-y-auto rounded-lg border border-line bg-panel py-1 text-[12px] shadow-lg">
@@ -247,7 +247,7 @@ function ColumnPicker({
                   onDismiss();
                 }}
               >
-                <Field name={column.name} dtype={column.dtype} ink="text-column-ink" />
+                <NamedDtype name={column.name} dtype={column.dtype} ink="text-column-ink" />
               </button>
             ))}
           </div>
@@ -355,7 +355,7 @@ function OutputLine({ output }: { readonly output: BoxOutput }): React.JSX.Eleme
           output.columns === null ? (
             <span className="text-[12px] text-muted">Table · schema not resolved yet</span>
           ) : (
-            <FieldList fields={output.columns} />
+            <ColumnList columns={output.columns} />
           )
         }
       />
@@ -369,7 +369,7 @@ function OutputLine({ output }: { readonly output: BoxOutput }): React.JSX.Eleme
       title={`Value ${output.name}`}
       className="min-h-[22px] pl-3"
       labelClassName="flex-1 px-0 pr-3"
-      label={<Field name={output.name} dtype={output.dtype} ink="text-input-ink" />}
+      label={<NamedDtype name={output.name} dtype={output.dtype} ink="text-input-ink" />}
     />
   );
 }
@@ -380,29 +380,31 @@ function ParameterEditor({ box }: { readonly box: CanvasBox }): React.JSX.Elemen
   const [adding, setAdding] = useState(false);
   return (
     <div className="nodrag flex flex-col gap-1 px-3 py-2 text-[12px]">
-      {box.parameters.map((value) => (
-        <div key={value.name} className="flex items-center gap-2">
-          <span className="w-24 truncate font-mono text-input-ink">{value.name}</span>
+      {box.parameters.map((parameter) => (
+        <div key={parameter.name} className="flex items-center gap-2">
+          <span className="w-24 truncate font-mono text-input-ink">{parameter.name}</span>
           <input
             // A literal the host changed is drawn afresh.
-            key={value.text}
-            aria-label={`Literal of ${value.name}`}
-            defaultValue={value.text}
+            key={parameter.value}
+            aria-label={`Literal of ${parameter.name}`}
+            defaultValue={parameter.value}
             className="min-w-0 flex-1 rounded border border-line bg-canvas px-1 font-mono text-value outline-none"
             onBlur={(event) => {
-              const text = event.currentTarget.value;
-              if (text !== value.text) setParameter(box.id, value.name, value.dtype, text);
+              const entered = event.currentTarget.value;
+              if (entered !== parameter.value) {
+                setParameter(box.id, parameter.name, parameter.dtype, entered);
+              }
             }}
             onKeyDown={(event) => {
               if (event.key === 'Enter') event.currentTarget.blur();
             }}
           />
-          <span className="shrink-0 font-mono text-dtype">{value.dtype}</span>
+          <span className="shrink-0 font-mono text-dtype">{parameter.dtype}</span>
           <BoxButton
             label="×"
-            title={`Remove the value ${value.name}`}
+            title={`Remove the value ${parameter.name}`}
             onPress={() => {
-              removeParameter(box.id, value.name);
+              removeParameter(box.id, parameter.name);
             }}
           />
         </div>
@@ -413,13 +415,13 @@ function ParameterEditor({ box }: { readonly box: CanvasBox }): React.JSX.Elemen
           onSubmit={(event) => {
             event.preventDefault();
             const form = new FormData(event.currentTarget);
-            const text = (field: string): string => {
+            const stringOf = (field: string): string => {
               const value = form.get(field);
               return typeof value === 'string' ? value : '';
             };
-            const name = text('name').trim();
+            const name = stringOf('name').trim();
             if (name === '') return;
-            setParameter(box.id, name, text('dtype'), text('text'));
+            setParameter(box.id, name, stringOf('dtype'), stringOf('value'));
             setAdding(false);
           }}
         >
@@ -439,7 +441,7 @@ function ParameterEditor({ box }: { readonly box: CanvasBox }): React.JSX.Elemen
             ))}
           </select>
           <input
-            name="text"
+            name="value"
             aria-label="Literal of the new value"
             placeholder="literal"
             className="w-20 min-w-0 flex-1 rounded border border-line bg-canvas px-1 font-mono outline-none"
@@ -545,7 +547,7 @@ export function GraphBox({ data, selected }: NodeProps<GraphBoxNode>): React.JSX
         )}
         {box.kind === 'output' && box.columns !== null && (
           <div className="nowheel nodrag min-h-0 flex-1 overflow-y-auto border-t px-3 py-2">
-            <FieldList fields={box.columns} />
+            <ColumnList columns={box.columns} />
           </div>
         )}
         <BaseNodeFooter className="flex-row flex-wrap gap-1.5 py-2">

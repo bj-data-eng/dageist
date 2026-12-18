@@ -16,7 +16,7 @@ use dageist_engine_contract::polars::QuestionContext;
 
 use super::super::error::{Cause, DocumentRefusal, Segment};
 use super::super::model::{
-    admitted_entry, checked_call, checked_expression, field_expression, function,
+    admitted_entry, checked_call, checked_expression, column_expression, function,
     literal_expression, value_from_literal,
 };
 use super::error::EditProblem;
@@ -63,7 +63,7 @@ fn value_of(
             Kind::TimeZone => Value::TimeZone(None),
             _ => Value::String(word.clone()),
         },
-        Setting::Field(name) => Value::Expression(field_expression(name)?),
+        Setting::Column(name) => Value::Expression(column_expression(name)?),
         Setting::Element(method) => {
             let element = checked_call(function("polars.element")?, [])?;
             let method = checked_call(function(&format!("Expr.{method}"))?, [])?;
@@ -71,10 +71,11 @@ fn value_of(
         }
         Setting::Comparison {
             entry,
-            field,
+            column,
             other,
         } => {
-            let Some(Value::Expression(field)) = value_of(field, parameter, ANY_EXPRESSION)? else {
+            let Some(Value::Expression(field)) = value_of(column, parameter, ANY_EXPRESSION)?
+            else {
                 return Err(wrong_kind(parameter, KindName::Expression.name()));
             };
             let other = value_of(other, parameter, ANY_EXPRESSION)?
@@ -341,7 +342,7 @@ pub(super) fn method_call(
             }
         }
     }
-    for name in allowed::slots_at_start(entry) {
+    for name in allowed::unset_parameters_at_root(entry) {
         if given.iter().any(|(held, _)| *held == name) {
             continue;
         }
@@ -367,7 +368,7 @@ pub(super) fn method_call(
     checked_call(entry, given).map_err(Fault::refused)
 }
 
-/// The call of the function `entry` as the first call of an expression, and the
+/// The call of the function `entry` as the root of an expression, and the
 /// methods that complete what it begins: no method, except for `polars.when`,
 /// which is a condition and is added with a test, and is completed by a `then` and an
 /// `otherwise` that are still to be picked.
@@ -399,7 +400,7 @@ pub(super) fn root_calls(entry: &'static Entry) -> Result<(Call, Vec<Call>), Fau
     Ok((root, methods))
 }
 
-/// The call of the function `entry` as the first call of an expression that holds `expression` as its
+/// The call of the function `entry` as the root of an expression that holds `expression` as its
 /// first value, and the methods that complete what it begins, as [`root_calls`] gives them.
 /// `expression` is the one item of the list the first parameter that takes an expression holds, or its
 /// one value; the other parameters the function must be given are added as holes. `None` where

@@ -4,15 +4,15 @@ use super::arguments::option_words;
 use super::by_index::{Picked, is_a_value_of_named_columns, is_by_index, picked};
 use super::conditions::{array_widths, arrays_of_other_widths, structs_of_other_fields, unify};
 use super::counts::{
-    broadcast, differs_from_the_receiver_in_number, given_other_than_one_value,
-    gives_other_numbers_of_values, is_made_of_literals, is_one_value, meet,
+    broadcast, broadcast_pair, differs_from_the_receiver_in_number, given_other_than_a_scalar,
+    gives_other_numbers_of_values, is_an_aggregation, is_made_of_literals,
     replaces_by_another_count, taken_after, takes_expressions, wholly_single,
 };
 use super::gathered::has_a_part;
 use super::integers::{Fold, fold_of_a_missing_comparison};
 use super::literals::{
-    ForLookup, dynamic_after, keeps_the_class, list_literal_of, literal_without_dtype,
-    meets_the_receiver, takes_an_operand, widens,
+    ForLookup, dynamic_after, is_an_operand_of_the_receiver, keeps_the_class, list_literal_of,
+    literal_without_dtype, takes_an_operand, widens,
 };
 use super::nulls::{
     Comparisons, is_a_null, is_not_elementwise, keeps_a_null, root_is_a_null,
@@ -23,32 +23,35 @@ use super::output_names::{
     root_output_name, root_through,
 };
 use super::structs::{StructInput, width_after};
-use super::time::{Met, incompatible_bounds, is_folded_into_a_literal, range_class, unit_after};
+use super::time::{
+    Supertype, incompatible_bounds, is_folded_into_a_literal, range_class, unit_after,
+};
 use super::{
     Around, Cur, FieldsAt, NameAt, Operand, Taken, Valued, WalkedCall, WalkedExpression, Walker,
     Zone,
 };
 use crate::allowed;
 use crate::allowed::{
-    After, Chosen, ConditionState, Ending, Fields, Input, InsertionPoint, Unknown, Verdict,
+    After, Chosen, ConditionState, Ending, Fields, InsertionPoint, StructArgument, Unknown, Verdict,
 };
 use crate::document::model::admitted_entry;
 use crate::document::ranges::{Made, made_by};
-use dageist_catalog::allowed::table::{meets, meets_by_supertype};
+use dageist_catalog::allowed::table::{coerces, coerces_to_supertype};
 use dageist_catalog::allowed::{
     Context, Count, Inner, LiteralWithoutDtype, Nested, Outer, Receiver, Representative,
-    ResultDtype, Shape, adapted_dtype, adapts_numbers_only, could_be_taken_by_a_number, dtype_name,
-    format_refusal, is_count, is_left_unresolved, is_refused_as_a_count, is_required,
-    keeps_its_dtype, key_count_rule, operand_adapts, receiver_beside, refusal_of_a_connected_list,
-    rule_forbids_a_column_place_the_table_lacks, rule_forbids_a_column_read_in_a_pivot,
+    ResultDtype, ResultLength, adapted_dtype, adapts_to_numeric_only, dtype_name, format_refusal,
+    is_count, is_left_unresolved, is_numeric, is_refused_as_a_count, is_required, keeps_its_dtype,
+    key_count_rule, operand_adapts, receiver_beside, refusal_of_a_connected_list,
+    rule_forbids_a_column_index_the_table_lacks, rule_forbids_a_column_read_in_a_pivot,
     rule_forbids_a_datetime_nanoseconds_do_not_hold, rule_forbids_a_dtype_with_no_one_or_zero,
     rule_forbids_a_folded_function_in_a_join_key, rule_forbids_a_key_known_not_elementwise,
     rule_forbids_a_parameter_given_more_than_one_value, rule_forbids_a_range_that_cannot_be_made,
     rule_refusal, rule_refusal_because, unknown_dtype,
 };
 use dageist_catalog::call::{
-    constants, datetime_parts, durations, floats, json_paths, names, non_literal_every, numbers,
-    patterns, read_as, replacement_lists_refused, time_zones, week_mask_refused, zfill_too_wide,
+    constants, datetime_parts, durations, floats, integers, json_paths, names, non_literal_every,
+    parsed_dtype, patterns, replacement_lists_refused, time_zones, week_mask_refused,
+    zfill_too_wide,
 };
 use dageist_catalog::{Applies, Counting};
 use dageist_engine_contract::{
@@ -113,14 +116,14 @@ impl Walker<'_> {
                 .iter()
                 .all(|method| admitted_entry(method).applies() == Applies::Condition);
         let location = self.here();
-        let context = Context::from_positions(&self.slots);
+        let context = Context::from_context_positions(&self.context_positions);
         let unsaid = Operand {
             dtype: None,
             literal_without_dtype: None,
             dynamic: false,
             dynamic_in_supertype: false,
             gathered_dynamic: false,
-            shape: Shape::Many,
+            result_length: ResultLength::FrameLength,
             literal: false,
             count: Count::NotKnown,
             taken: Taken::default(),
@@ -147,7 +150,7 @@ impl Walker<'_> {
         // What a function that finds the supertype of its expressions gives, which is not what the
         // first call itself says: that supertype, and the unit, the zone and the width it has where
         // the expressions agree on one.
-        let mut root_met: Option<Met> = None;
+        let mut root_supertype: Option<Supertype> = None;
         let mut root_arguments: Vec<(String, Operand)> = Vec::new();
         match expression.root() {
             Root::Call(root) => {
@@ -198,8 +201,8 @@ impl Walker<'_> {
                     "polars.datetime_range" | "polars.linear_space"
                 ) {
                     self.bounds_clash(&root_arguments)
-                } else if meets_by_supertype(root.entry_id()) {
-                    self.meeting_clash(&root_arguments)
+                } else if coerces_to_supertype(root.entry_id()) {
+                    self.supertype_zone_clash(&root_arguments)
                 } else {
                     None
                 };
@@ -226,7 +229,7 @@ impl Walker<'_> {
                 // keeps it open beside the expressions it is combined with, and finds no supertype
                 // of it and a `Datetime`, so the supertype is left not known where the function
                 // finds the supertype of its expressions (#227).
-                let kept_dynamic = |operand: &Operand| meets(root.entry_id()) && operand.dynamic;
+                let kept_dynamic = |operand: &Operand| coerces(root.entry_id()) && operand.dynamic;
                 let given: Vec<(&str, Representative)> = root_arguments
                     .iter()
                     .filter(|(_, operand)| !kept_dynamic(operand))
@@ -250,17 +253,21 @@ impl Walker<'_> {
                     .and_then(|dtype| Fields::of_dtype(&dtype));
                 let inputs_made: Vec<StructInput> =
                     self.struct_inputs_made(root, &all_start_arguments);
-                let input_names: Vec<Input<'_>> = inputs_made
+                let input_names: Vec<StructArgument<'_>> = inputs_made
                     .iter()
                     .map(|input| {
-                        Input::new(input.name.as_deref(), input.class, input.fields.as_ref())
-                            .literal_without_dtype_if(input.from_literal_without_dtype)
-                            .with_width(input.width)
+                        StructArgument::new(
+                            input.name.as_deref(),
+                            input.class,
+                            input.fields.as_ref(),
+                        )
+                        .literal_without_dtype_if(input.from_literal_without_dtype)
+                        .with_width(input.width)
                     })
                     .collect();
                 root_given = inputs_made.first().and_then(|input| input.name.clone());
                 let names = names(root, entry);
-                let numbers = numbers(root, entry);
+                let numbers = integers(root, entry);
                 let datetime = datetime_parts(root, entry);
                 let week_mask = week_mask_refused(root, entry);
                 let chosen = Chosen::default()
@@ -273,8 +280,8 @@ impl Walker<'_> {
                             && matches!(root.argument("value"), Some(Value::Boolean(None))),
                     )
                     .with_names(&names)
-                    .with_numbers(&numbers)
-                    .with_inputs(&input_names);
+                    .with_integers(&numbers)
+                    .with_struct_arguments(&input_names);
                 let chosen = match class {
                     Some(dtype) => chosen.giving(dtype),
                     None => chosen,
@@ -295,12 +302,12 @@ impl Walker<'_> {
                     if counted_by_arguments {
                         // A range or a repeat gives as many values as its arguments fix, which is
                         // neither one value nor as many as the table has rows.
-                        chosen.giving_shape(Shape::Counted)
-                    } else if gives_one_value(root.entry_id())
+                        chosen.giving_result_length(ResultLength::Counted)
+                    } else if is_an_aggregating_function(root.entry_id())
                         || (!ranks_every_row(root.entry_id())
                             && root_arguments
                                 .iter()
-                                .all(|(_, operand)| operand.shape == Shape::One))
+                                .all(|(_, operand)| operand.result_length == ResultLength::Scalar))
                     {
                         chosen.giving_one()
                     } else {
@@ -379,25 +386,26 @@ impl Walker<'_> {
                         .find(|(name, _)| name == "condition")
                         .map(|(_, operand)| operand)
                         .filter(|operand| operand.known && operand.reliable);
-                    let most = match condition.map(|operand| (operand.shape, operand.count)) {
-                        Some((Shape::One, _)) => Some(1),
-                        Some((Shape::Counted, count)) => count.most(),
+                    let most = match condition.map(|operand| (operand.result_length, operand.count))
+                    {
+                        Some((ResultLength::Scalar, _)) => Some(1),
+                        Some((ResultLength::Counted, count)) => count.most(),
                         _ => None,
                     };
                     most.map_or(Count::NotKnown, Count::AtMost)
                 });
-                let met_in_count =
-                    (verdict.is_allowed() && meets_in_count(root.entry_id())).then(|| {
-                        self.meet_all(
+                let broadcast_in_count =
+                    (verdict.is_allowed() && broadcasts_its_inputs(root.entry_id())).then(|| {
+                        self.broadcast_all(
                             root_arguments
                                 .iter()
                                 .filter(|(_, operand)| operand.known && operand.reliable)
-                                .map(|(_, operand)| (operand.shape, operand.count))
+                                .map(|(_, operand)| (operand.result_length, operand.count))
                                 // The positions are those of the table's rows, which the keys
                                 // that rank them are as many as.
                                 .chain(
                                     ranks_every_row(root.entry_id())
-                                        .then_some((Shape::Many, Count::NotKnown)),
+                                        .then_some((ResultLength::FrameLength, Count::NotKnown)),
                                 ),
                             self.is_given_a_list(root, &root_arguments),
                         )
@@ -405,13 +413,13 @@ impl Walker<'_> {
                 // What it gives is a count where the values it gathers are, or the values that hold, and
                 // the contexts of the tables that a count may stand in are asked of that.
                 if let Verdict::Allowed(allowance) = &verdict {
-                    let counted = matches!(met_in_count, Some((Shape::Counted, _)))
+                    let counted = matches!(broadcast_in_count, Some((ResultLength::Counted, _)))
                         || held_by_condition.is_some();
-                    if counted && allowance.shape() != Shape::Counted {
+                    if counted && allowance.result_length() != ResultLength::Counted {
                         verdict = allowed::offer(
                             entry,
                             &InsertionPoint::new(context, After::Root),
-                            &chosen.giving_shape(Shape::Counted),
+                            &chosen.giving_result_length(ResultLength::Counted),
                             self.questions,
                         )?;
                     }
@@ -420,15 +428,20 @@ impl Walker<'_> {
                 // gives on one dtype of a class, and the unit, the zone and the precision of what
                 // it is given decide it in full.
                 let exact = match &verdict {
-                    Verdict::Allowed(allowance) if meets(root.entry_id()) => self
+                    Verdict::Allowed(allowance) if coerces(root.entry_id()) => self
                         .gathered_dtype(root.entry_id(), &root_arguments)
                         .or_else(|| {
-                            Met::of_a_width(root.entry_id(), &root_arguments, allowance.result())
+                            Supertype::of_a_width(
+                                root.entry_id(),
+                                &root_arguments,
+                                allowance.result(),
+                            )
                         })
                         .or_else(|| {
-                            Met::of(root.entry_id(), allowance.result(), &root_arguments).and_then(
-                                |met| met.dtype(root.entry_id(), &root_arguments, &self.zones),
-                            )
+                            Supertype::of(root.entry_id(), allowance.result(), &root_arguments)
+                                .and_then(|supertype| {
+                                    supertype.dtype(root.entry_id(), &root_arguments, &self.zones)
+                                })
                         })
                         // What is gathered into a list or an array that has a unit, a zone or a
                         // precision at some depth is not the one the tables measured, which has
@@ -453,7 +466,7 @@ impl Walker<'_> {
                     None
                 };
                 if verdict.is_allowed() && counted_by_arguments {
-                    let refusal = given_other_than_one_value(entry, &root_arguments)
+                    let refusal = given_other_than_a_scalar(entry, &root_arguments)
                         .and_then(|(parameter, given)| {
                             rule_forbids_a_parameter_given_more_than_one_value(parameter, given)
                                 .err()
@@ -492,7 +505,7 @@ impl Walker<'_> {
                             context,
                             After::Value {
                                 dtype: class,
-                                shape: Shape::Many,
+                                result_length: ResultLength::FrameLength,
                             },
                         ),
                         &Chosen::default(),
@@ -527,7 +540,7 @@ impl Walker<'_> {
                 if !refused_by_a_rule(&verdict)
                     && let Some(Picked::Refused(said)) =
                         picked(root, self.read_against(), self.in_a_pivot_aggregate())
-                    && let Err(refusal) = rule_forbids_a_column_place_the_table_lacks(&said)
+                    && let Err(refusal) = rule_forbids_a_column_index_the_table_lacks(&said)
                 {
                     verdict = Verdict::Refused(refusal);
                 }
@@ -569,17 +582,21 @@ impl Walker<'_> {
                         }
                         // The two expressions of a correlation, a covariance and an angle are as
                         // many as one another, or one of them is one value.
-                        if meets(root.entry_id())
+                        if coerces(root.entry_id())
                             && unclassed.is_empty()
                             && let Some(reason) =
-                                self.meeting_not_known(root.entry_id(), &root_arguments)
+                                self.supertype_not_known(root.entry_id(), &root_arguments)
                         {
                             self.blind(reason);
                             last_end = None;
                         } else {
-                            root_met = meets(root.entry_id())
+                            root_supertype = coerces(root.entry_id())
                                 .then(|| {
-                                    Met::of(root.entry_id(), allowance.result(), &root_arguments)
+                                    Supertype::of(
+                                        root.entry_id(),
+                                        allowance.result(),
+                                        &root_arguments,
+                                    )
                                 })
                                 .flatten();
                         }
@@ -587,11 +604,11 @@ impl Walker<'_> {
                             Cur::Condition {
                                 state: ConditionState::When,
                                 values: Vec::new(),
-                                meeting: self.meet_all(
+                                broadcast_length: self.broadcast_all(
                                     root_arguments
                                         .iter()
                                         .filter(|(_, operand)| operand.known && operand.reliable)
-                                        .map(|(_, operand)| (operand.shape, operand.count)),
+                                        .map(|(_, operand)| (operand.result_length, operand.count)),
                                     self.is_given_a_list(root, &root_arguments),
                                 ),
                                 taken: root_arguments
@@ -603,33 +620,35 @@ impl Walker<'_> {
                                 widths: Vec::new(),
                                 structs: Vec::new(),
                                 single: root_arguments.iter().all(|(_, operand)| {
-                                    !operand.known || operand.shape == Shape::One
+                                    !operand.known || operand.result_length == ResultLength::Scalar
                                 }),
                                 values_single: true,
                                 known: root_arguments.iter().all(|(_, operand)| operand.known),
                             }
                         } else {
                             Cur::Value {
-                                dtype: class.or(root_met.as_ref().map(|met| met.class)).or_else(
-                                    || {
+                                dtype: class
+                                    .or(root_supertype.as_ref().map(|supertype| supertype.class))
+                                    .or_else(|| {
                                         gives_one_dtype(root.entry_id())
                                             .then(|| {
                                                 allowance.result().and_then(ResultDtype::class)
                                             })
                                             .flatten()
-                                    },
-                                ),
+                                    }),
                                 // What a function that gathers its expressions gives is as many values
                                 // as they are where they are a count, which is a count beside the table
                                 // and not the table's rows.
-                                shape: match (met_in_count, held_by_condition) {
-                                    (Some((Shape::Counted, _)), _) | (_, Some(_)) => Shape::Counted,
-                                    _ => allowance.shape(),
+                                result_length: match (broadcast_in_count, held_by_condition) {
+                                    (Some((ResultLength::Counted, _)), _) | (_, Some(_)) => {
+                                        ResultLength::Counted
+                                    }
+                                    _ => allowance.result_length(),
                                 },
-                                count: match (made, met_in_count, held_by_condition) {
+                                count: match (made, broadcast_in_count, held_by_condition) {
                                     (Some(Made::Counts(count)), _, _) => count,
                                     (_, _, Some(count)) => count,
-                                    (_, Some((Shape::Counted, count)), _) => count,
+                                    (_, Some((ResultLength::Counted, count)), _) => count,
                                     _ => Count::NotKnown,
                                 },
                                 // A function that makes a value of what it is given gives one that
@@ -639,7 +658,7 @@ impl Walker<'_> {
                                     .fold(Taken::default(), |all, (_, operand)| {
                                         all.or(operand.taken)
                                     })
-                                    .if_one(allowance.shape())
+                                    .if_one(allowance.result_length())
                                     .or(Taken {
                                         ranked: ranks_every_row(root.entry_id())
                                             && root_arguments
@@ -662,7 +681,7 @@ impl Walker<'_> {
                 calls.push(WalkedCall::not_asked());
                 cur = Cur::Value {
                     dtype: None,
-                    shape: Shape::Many,
+                    result_length: ResultLength::FrameLength,
                     count: Count::NotKnown,
                     taken: Taken::default(),
                 };
@@ -670,7 +689,7 @@ impl Walker<'_> {
             Root::Input(name) => {
                 cur = Cur::Value {
                     dtype: None,
-                    shape: Shape::Many,
+                    result_length: ResultLength::FrameLength,
                     count: Count::NotKnown,
                     taken: Taken::default(),
                 };
@@ -704,19 +723,21 @@ impl Walker<'_> {
         let mut unit = match expression.root() {
             Root::Call(root) => self
                 .root_time_unit(root)
-                .or_else(|| root_met.as_ref().and_then(|met| met.unit)),
+                .or_else(|| root_supertype.as_ref().and_then(|supertype| supertype.unit)),
             _ => None,
         };
         let mut width = match expression.root() {
-            Root::Call(root) => self
-                .root_width(root)
-                .or_else(|| root_met.as_ref().and_then(|met| met.width)),
+            Root::Call(root) => self.root_width(root).or_else(|| {
+                root_supertype
+                    .as_ref()
+                    .and_then(|supertype| supertype.width)
+            }),
             _ => None,
         };
         let mut zone = match expression.root() {
             Root::Call(root) => self
                 .root_time_zone(root)
-                .or_else(|| root_met.as_ref().and_then(|met| met.zone)),
+                .or_else(|| root_supertype.as_ref().and_then(|supertype| supertype.zone)),
             _ => None,
         };
         let mut held_fields: Vec<Option<FieldsAt>> = Vec::new();
@@ -783,7 +804,7 @@ impl Walker<'_> {
                 && statements.iter().all(|statement| {
                     root_is_a_null(statement) && statement.methods().iter().all(keeps_a_null)
                 }));
-        // Whether the value the expression has so far is a number that Polars keeps open: a numeric
+        // Whether the value the expression has so far is a dynamic literal: a numeric
         // literal without an explicit dtype, or `repeat` of one, and what the calls that keep it so
         // leave of it.
         let mut dynamic = match expression.root() {
@@ -800,7 +821,7 @@ impl Walker<'_> {
         // Whether each value of the condition the expression holds is a number that Polars keeps
         // open.
         let mut values_dynamic: Vec<bool> = Vec::new();
-        // What the expression is to a lookup: a number that Polars keeps open, or the list that
+        // What the expression is to a lookup: a dynamic literal, or the list that
         // gathers such numbers.
         let mut for_lookup = if dynamic {
             ForLookup::Dynamic
@@ -870,8 +891,8 @@ impl Walker<'_> {
                         ..
                     }
             );
-            let receiver_shape = match &cur {
-                Cur::Value { shape, .. } => Some(*shape),
+            let receiver_result_length = match &cur {
+                Cur::Value { result_length, .. } => Some(*result_length),
                 _ => None,
             };
             // Polars decides some comparisons of missing values of a column of integers while it
@@ -902,7 +923,8 @@ impl Walker<'_> {
             // The difference of one value is a null, as no value comes before it.
             let null_kept = (null_so_far
                 && (keeps_a_null(method) || entry.applies() == Applies::Condition))
-                || (method.entry_id() == "Expr.diff" && receiver_shape == Some(Shape::One));
+                || (method.entry_id() == "Expr.diff"
+                    && receiver_result_length == Some(ResultLength::Scalar));
             null_so_far = null_kept;
             let (next, walked_call) = self.method(
                 method,
@@ -934,16 +956,19 @@ impl Walker<'_> {
                     null_kept,
                     literal: is_made_of_literals(expression, at),
                     alone: held.is_some(),
-                    meets_an_aggregate: expression.methods().get(at + 1).is_some_and(is_one_value),
+                    followed_by_an_aggregation: expression
+                        .methods()
+                        .get(at + 1)
+                        .is_some_and(is_an_aggregation),
                     reads_no_column: root == RootName::Absent,
                 },
             )?;
             // An aggregate that directly follows the literal that begins the expression is a value
             // Polars settles as it folds the literal, as it settles the number that stands alone
-            // as a key. An aggregate after a call that kept the number open keeps it open, as what
+            // as a key. An aggregate after a call that kept the literal dynamic keeps it open, as what
             // gathers the values of a repeat or of a condition does.
             let settled_by_an_aggregate = at == 0
-                && is_one_value(method)
+                && is_an_aggregation(method)
                 && matches!(expression.root(), Root::Call(root)
                     if root.entry_id() == "polars.lit");
             let followed_for_lookup = if settled_by_an_aggregate {
@@ -956,7 +981,7 @@ impl Walker<'_> {
                 .and_then(Verdict::allowance)
                 .and_then(allowed::Allowance::result)
                 .and_then(ResultDtype::class);
-            let meets_dynamic_literals = followed_for_lookup == ForLookup::Dynamic
+            let coerces_dynamic_literals = followed_for_lookup == ForLookup::Dynamic
                 && arguments
                     .iter()
                     .any(|(name, _)| operand_adapts(entry, name))
@@ -979,7 +1004,7 @@ impl Walker<'_> {
             for_lookup = match followed_for_lookup {
                 ForLookup::Dynamic if method.entry_id() == "Expr.implode" => ForLookup::Gathered,
                 ForLookup::Dynamic
-                    if (dynamic || meets_dynamic_literals)
+                    if (dynamic || coerces_dynamic_literals)
                         && !matches!(method.entry_id(), "Expr.cum_sum" | "Expr.fill_null") =>
                 {
                     ForLookup::Dynamic
@@ -1030,7 +1055,7 @@ impl Walker<'_> {
             fields = self.fields_after(&walked_call);
             held_fields.push(fields);
             held_names.push(listed.clone());
-            widened = widens(entry, &arguments, receiver_shape, &next, widened);
+            widened = widens(entry, &arguments, receiver_result_length, &next, widened);
             if branches_are_one
                 && all_single
                 && matches!(
@@ -1045,7 +1070,7 @@ impl Walker<'_> {
             // nature, as an aggregate is, where the one value after a method that follows the
             // condition and gives a value for each of what it follows is only the one that the
             // condition may be, which is not counted.
-            if branches_are_one && is_one_value(method) {
+            if branches_are_one && is_an_aggregation(method) {
                 branches_are_one = false;
             }
             cur = next;
@@ -1067,7 +1092,7 @@ impl Walker<'_> {
             && matches!(
                 &cur,
                 Cur::Value {
-                    shape: Shape::Counted,
+                    result_length: ResultLength::Counted,
                     ..
                 }
             );
@@ -1085,7 +1110,7 @@ impl Walker<'_> {
             && matches!(
                 &cur,
                 Cur::Value {
-                    shape: Shape::Many,
+                    result_length: ResultLength::FrameLength,
                     ..
                 }
             )
@@ -1116,7 +1141,7 @@ impl Walker<'_> {
             {
                 ending = Some(Ending::NotKnown(Unknown::ALiteralWithoutDtypeInAKey));
                 // What the key holds is the reason it is not told, rather than the dtype a call
-                // after a condition of open numbers lacks, which it is the first of to say.
+                // after a condition of dynamic literals lacks, which it is the first of to say.
                 if !not_known_before {
                     self.not_known = None;
                 }
@@ -1170,11 +1195,11 @@ impl Walker<'_> {
         let next = match &cur {
             Cur::Value {
                 dtype: Some(dtype),
-                shape,
+                result_length,
                 ..
             } => Some(After::Value {
                 dtype: *dtype,
-                shape: *shape,
+                result_length: *result_length,
             }),
             Cur::Condition { state, .. } => Some(After::Condition(*state)),
             _ => None,
@@ -1182,7 +1207,7 @@ impl Walker<'_> {
         let count = match &cur {
             Cur::Value {
                 dtype: Some(_),
-                shape: Shape::Counted,
+                result_length: ResultLength::Counted,
                 count,
                 ..
             } => Some(*count),
@@ -1271,7 +1296,7 @@ impl Walker<'_> {
         let operand = match cur {
             Cur::Value {
                 dtype,
-                shape,
+                result_length,
                 count,
                 taken,
             } => Operand {
@@ -1285,7 +1310,7 @@ impl Walker<'_> {
                 dynamic,
                 dynamic_in_supertype: for_lookup == ForLookup::Dynamic,
                 gathered_dynamic: for_lookup == ForLookup::Gathered,
-                shape,
+                result_length,
                 literal: is_made_of_literals(expression, expression.methods().len()),
                 count,
                 taken,
@@ -1308,7 +1333,7 @@ impl Walker<'_> {
             },
             Cur::Condition {
                 values,
-                meeting,
+                broadcast_length,
                 taken,
                 widths,
                 single,
@@ -1323,18 +1348,18 @@ impl Walker<'_> {
                 // A condition that is given one value for each group, and gives one for each, as
                 // its predicates and its values are one value, is one value in a group; elsewhere
                 // it is the rows, as what is made of one value and rows is.
-                shape: if meeting.0 == Shape::Counted {
-                    Shape::Counted
+                result_length: if broadcast_length.0 == ResultLength::Counted {
+                    ResultLength::Counted
                 } else if matches!(context.outer(), Outer::Aggregate | Outer::Having)
                     && single
                     && values_single
                 {
-                    Shape::One
+                    ResultLength::Scalar
                 } else {
-                    Shape::Many
+                    ResultLength::FrameLength
                 },
                 literal: false,
-                count: meeting.1,
+                count: broadcast_length.1,
                 taken,
                 known: true,
                 reliable: !branches_are_one,
@@ -1362,7 +1387,8 @@ impl Walker<'_> {
             && operand.known
             && operand.reliable
         {
-            self.selected.push((location, operand.shape, operand.count));
+            self.selected
+                .push((location, operand.result_length, operand.count));
         }
         Ok(operand)
     }
@@ -1381,9 +1407,9 @@ impl Walker<'_> {
             self.blind(format!("no connected input is named {name:?}"));
             return Ok(WalkedCall::not_asked());
         };
-        let (dtype, shape) = match literal {
-            InputLiteral::Value(dtype) => (dtype, Shape::One),
-            InputLiteral::List(dtype) => (dtype, Shape::Counted),
+        let (dtype, result_length) = match literal {
+            InputLiteral::Value(dtype) => (dtype, ResultLength::Scalar),
+            InputLiteral::List(dtype) => (dtype, ResultLength::Counted),
         };
         let Some(class) = Representative::of(dtype) else {
             self.blind(format!(
@@ -1394,7 +1420,7 @@ impl Walker<'_> {
         let verdict = allowed::offer_input(
             &InsertionPoint::new(context, After::Root),
             class,
-            shape,
+            result_length,
             self.questions,
         )?;
         match &verdict {
@@ -1406,7 +1432,7 @@ impl Walker<'_> {
                 *last_end = Some(allowance.can_end().clone());
                 *cur = Cur::Value {
                     dtype: Some(class),
-                    shape: allowance.shape(),
+                    result_length: allowance.result_length(),
                     count: Count::NotKnown,
                     taken: Taken::default(),
                 };
@@ -1447,9 +1473,9 @@ impl Walker<'_> {
         let fields_followed: Option<Fields> = fields.map(|at| self.fieldsets[at.0].clone());
         let entry = admitted_entry(method);
         let names = names(method, entry);
-        let numbers = numbers(method, entry);
+        let numbers = integers(method, entry);
         let floats = floats(method, entry);
-        let read_as = read_as(method, entry);
+        let parsed_dtype = parsed_dtype(method, entry);
         let constants = constants(method, entry);
         // What the method follows is the values of another table where the expression began with
         // a connected list and still gives a count of its values.
@@ -1457,7 +1483,7 @@ impl Walker<'_> {
             && matches!(
                 &cur,
                 Cur::Value {
-                    shape: Shape::Counted,
+                    result_length: ResultLength::Counted,
                     ..
                 }
             );
@@ -1494,30 +1520,28 @@ impl Walker<'_> {
         let cur = match (cur, receiver_literal_without_dtype) {
             (
                 Cur::Value {
-                    shape,
+                    result_length,
                     count,
                     taken,
                     dtype: alone,
                 },
                 Some(number),
             ) if takes_an_operand(entry) => {
-                let meetings: Vec<(Receiver, &Operand)> = arguments
+                let besides: Vec<(Receiver, &Operand)> = arguments
                     .iter()
                     .filter_map(|(name, operand)| {
-                        receiver_beside(entry, name, number).map(|meeting| (meeting, operand))
+                        receiver_beside(entry, name, number).map(|beside| (beside, operand))
                     })
                     .collect();
-                let keeps = !meetings.is_empty()
-                    && meetings
-                        .iter()
-                        .all(|(meeting, _)| *meeting == Receiver::Keeps);
+                let keeps = !besides.is_empty()
+                    && besides.iter().all(|(beside, _)| *beside == Receiver::Keeps);
                 let dtype = if keeps {
                     alone
                 } else {
-                    meetings
+                    besides
                         .iter()
-                        .filter(|(meeting, operand)| {
-                            *meeting == Receiver::Adapts && operand.literal_without_dtype.is_none()
+                        .filter(|(beside, operand)| {
+                            *beside == Receiver::Adapts && operand.literal_without_dtype.is_none()
                         })
                         .map(|(_, operand)| operand.dtype)
                         .collect::<Option<Vec<_>>>()
@@ -1528,19 +1552,18 @@ impl Walker<'_> {
                 };
                 // A number that stays no dtype beside values for each row is a value for each row
                 // with them, as it is where its dtype is known.
-                let shape = if dtype.is_none()
-                    && shape == Shape::One
-                    && meetings
-                        .iter()
-                        .any(|(_, operand)| operand.known && operand.shape == Shape::Many)
-                {
-                    Shape::Many
+                let result_length = if dtype.is_none()
+                    && result_length == ResultLength::Scalar
+                    && besides.iter().any(|(_, operand)| {
+                        operand.known && operand.result_length == ResultLength::FrameLength
+                    }) {
+                    ResultLength::FrameLength
                 } else {
-                    shape
+                    result_length
                 };
                 Cur::Value {
                     dtype,
-                    shape,
+                    result_length,
                     count,
                     taken,
                 }
@@ -1548,7 +1571,7 @@ impl Walker<'_> {
             // A numeric literal without an explicit dtype that is cast has the dtype it is cast to.
             (
                 Cur::Value {
-                    shape,
+                    result_length,
                     count,
                     taken,
                     ..
@@ -1559,7 +1582,7 @@ impl Walker<'_> {
                     Some(Value::Dtype(dtype)) => Representative::of(dtype.as_dtype()),
                     _ => None,
                 },
-                shape,
+                result_length,
                 count,
                 taken,
             },
@@ -1569,7 +1592,7 @@ impl Walker<'_> {
             Cur::Dead => return Ok((Cur::Dead, WalkedCall::not_asked())),
             Cur::Value {
                 dtype: None,
-                shape,
+                result_length,
                 count,
                 taken,
             } => {
@@ -1589,7 +1612,7 @@ impl Walker<'_> {
                                 allowed::refused_for_every_receiver_without_dtype(
                                     entry,
                                     context,
-                                    *shape,
+                                    *result_length,
                                     (name.as_str(), operand.dtype?),
                                     number,
                                     self.questions,
@@ -1616,7 +1639,7 @@ impl Walker<'_> {
                 return Ok((
                     Cur::Value {
                         dtype: None,
-                        shape: *shape,
+                        result_length: *result_length,
                         count: *count,
                         taken: *taken,
                     },
@@ -1625,11 +1648,11 @@ impl Walker<'_> {
             }
             Cur::Value {
                 dtype: Some(dtype),
-                shape,
+                result_length,
                 ..
             } => After::Value {
                 dtype: *dtype,
-                shape: *shape,
+                result_length: *result_length,
             },
             Cur::Condition { state, .. } => After::Condition(*state),
         };
@@ -1689,8 +1712,8 @@ impl Walker<'_> {
                     && is_required(entry, name)
                     // A number that adapts to numbers only is no number of any dtype beside
                     // another, which Polars refuses for some methods.
-                    && (!adapts_numbers_only(entry, name)
-                        || receiver.is_some_and(could_be_taken_by_a_number))
+                    && (!adapts_to_numeric_only(entry, name)
+                        || receiver.is_some_and(is_numeric))
             }
             _ => false,
         };
@@ -1719,7 +1742,7 @@ impl Walker<'_> {
                 .find(|(given, _)| *given == name)
                 .map(|(_, class)| *class)
         };
-        let meeting: Vec<&str> = entry
+        let supertyped_names: Vec<&str> = entry
             .parameters()
             .iter()
             .filter_map(|parameter| {
@@ -1742,9 +1765,9 @@ impl Walker<'_> {
                 (class_of_given("value"), receiver),
                 (Some(filler), Some(follows)) if filler != follows
             );
-        let mut meeting = meeting;
+        let mut supertyped_names = supertyped_names;
         if fills_with_a_null_of_another_dtype {
-            meeting.push("value");
+            supertyped_names.push("value");
         }
         // Polars joins three lists or more by the supertype of one after another, to which it casts
         // each, which the pairs of the tables do not say, so what `list.concat` gives of several
@@ -1764,9 +1787,9 @@ impl Walker<'_> {
                 .iter()
                 .any(|class| *class != joined_classes[0])
         {
-            meeting.push("other");
+            supertyped_names.push("other");
         }
-        let supertyped = !meeting.is_empty();
+        let supertyped = !supertyped_names.is_empty();
         // What the tables are not told is not guessed: an argument whose dtype
         // is not known leaves the call to be offered for any dtype that fits,
         // which says it stands, not that this argument fits. The dtype a call is given is
@@ -1781,7 +1804,7 @@ impl Walker<'_> {
             // the argument, but no dtype is said of what it gives.
             let judged: Vec<(&str, Representative)> = given
                 .iter()
-                .filter(|(name, _)| !meeting.contains(name))
+                .filter(|(name, _)| !supertyped_names.contains(name))
                 .copied()
                 .collect();
             let unjudged: Vec<&str> = arguments
@@ -1829,9 +1852,9 @@ impl Walker<'_> {
                     .following_width(width)
                     .following_fields(fields_followed.as_ref())
                     .with_names(&names)
-                    .with_numbers(&numbers)
+                    .with_integers(&numbers)
                     .with_floats(&floats)
-                    .reading_as(read_as.as_ref())
+                    .with_strptime_dtype(parsed_dtype.as_ref())
                     .with_constants(&constants)
                     .named(output_name)
                     .in_zone(zone_name.as_deref())
@@ -1890,16 +1913,16 @@ impl Walker<'_> {
                 }
                 _ => None,
             };
-            let (dtype, shape) = match same {
-                Some((result, shape)) => (result.class(), shape),
-                None => (None, Shape::Many),
+            let (dtype, result_length) = match same {
+                Some((result, result_length)) => (result.class(), result_length),
+                None => (None, ResultLength::FrameLength),
             };
-            // One value is met by each of the values of an operand of many, whatever dtype the
+            // One value is broadcast to the values of an operand of many, whatever dtype the
             // operand that is not known has.
-            let shape = broadcast(
+            let result_length = broadcast(
                 method,
                 arguments,
-                shape,
+                result_length,
                 matches!(
                     insertion_point.context().outer(),
                     Outer::Aggregate | Outer::Having
@@ -1907,7 +1930,7 @@ impl Walker<'_> {
             );
             // What a method that takes some of the values gives of how many is the arguments' to
             // say, whether or not the dtype of one of them is known.
-            let (shape, count) = match (&verdict, after) {
+            let (result_length, count) = match (&verdict, after) {
                 (
                     Verdict::Allowed(allowance),
                     After::Value {
@@ -1916,8 +1939,12 @@ impl Walker<'_> {
                     },
                 ) if Counting::of(entry, &words).is_some() => {
                     let receiver = match &cur {
-                        Cur::Value { shape, count, .. } => (*shape, *count),
-                        _ => (Shape::Many, Count::NotKnown),
+                        Cur::Value {
+                            result_length,
+                            count,
+                            ..
+                        } => (*result_length, *count),
+                        _ => (ResultLength::FrameLength, Count::NotKnown),
                     };
                     self.counted_after(
                         method,
@@ -1930,19 +1957,19 @@ impl Walker<'_> {
                             Outer::Aggregate | Outer::Having
                         ),
                     )
-                    .unwrap_or((shape, Count::NotKnown))
+                    .unwrap_or((result_length, Count::NotKnown))
                 }
-                _ => (shape, Count::NotKnown),
+                _ => (result_length, Count::NotKnown),
             };
             let receiver_taken = match &cur {
                 Cur::Value { taken, .. } => *taken,
                 _ => Taken::default(),
             };
-            let taken = taken_after(method, receiver_taken, arguments, shape);
+            let taken = taken_after(method, receiver_taken, arguments, result_length);
             return Ok((
                 Cur::Value {
                     dtype,
-                    shape,
+                    result_length,
                     count,
                     taken,
                 },
@@ -1968,11 +1995,11 @@ impl Walker<'_> {
         let given_values_single = arguments
             .iter()
             .filter(|(name, _)| name == "statement")
-            .all(|(_, operand)| !operand.known || operand.shape == Shape::One);
+            .all(|(_, operand)| !operand.known || operand.result_length == ResultLength::Scalar);
         let given_single = arguments
             .iter()
             .filter(|(name, _)| matches!(name.as_str(), "predicates" | "statement"))
-            .all(|(_, operand)| !operand.known || operand.shape == Shape::One);
+            .all(|(_, operand)| !operand.known || operand.result_length == ResultLength::Scalar);
         // A condition that ends gives the dtype its values have, when they
         // have one.
         let gives = match (&cur, entry.id().as_str()) {
@@ -2025,9 +2052,9 @@ impl Walker<'_> {
             .following_width(width)
             .following_fields(fields_followed.as_ref())
             .with_names(&names)
-            .with_numbers(&numbers)
+            .with_integers(&numbers)
             .with_floats(&floats)
-            .reading_as(read_as.as_ref())
+            .with_strptime_dtype(parsed_dtype.as_ref())
             .with_constants(&constants)
             .named(output_name)
             .in_zone(zone_name.as_deref())
@@ -2041,7 +2068,7 @@ impl Walker<'_> {
         // the zone or the precision of that supertype, which the class the tables measured does not
         // say: the class is all that is known of it.
         let verdict = match verdict {
-            Verdict::Allowed(allowance) if is_a_meeting_of_lists(entry.id().as_str()) => {
+            Verdict::Allowed(allowance) if combines_lists(entry.id().as_str()) => {
                 let class_alone = allowance.result().and_then(|result| {
                     let dtype = result.dtype()?;
                     if !has_a_part(dtype) && !holds_an_array(dtype) {
@@ -2103,17 +2130,17 @@ impl Walker<'_> {
                 ..
             }
         ) {
-            let met: Vec<(&str, Option<usize>)> = arguments
+            let supertyped_pair: Vec<(&str, Option<usize>)> = arguments
                 .iter()
                 .filter(|(name, operand)| {
                     matches!(operand.dtype, Some(Representative::Array(_)))
                         && !joins_nulls(operand.dtype)
-                        && meets_the_receiver(entry, name)
+                        && is_an_operand_of_the_receiver(entry, name)
                 })
                 .map(|(name, operand)| (name.as_str(), operand.width))
                 .collect();
             // The receiver's width is in the case's dtype; the operand's that differs is not.
-            if let Some((name, other)) = met
+            if let Some((name, other)) = supertyped_pair
                 .iter()
                 .find(|(_, other)| width.is_none() || *other != width)
             {
@@ -2167,9 +2194,9 @@ impl Walker<'_> {
         }
         // Polars refuses the rows of a replacement given values of other numbers than it takes,
         // which the shapes of the arguments say.
-        if let Cur::Value { shape, .. } = &cur
+        if let Cur::Value { result_length, .. } = &cur
             && !branches_are_one
-            && gives_other_numbers_of_values(entry, arguments, *shape)
+            && gives_other_numbers_of_values(entry, arguments, *result_length)
         {
             let refusal = rule_refusal(Rule::ReplacementValuesMatchInNumber);
             self.refuse(&refusal, false);
@@ -2187,8 +2214,12 @@ impl Walker<'_> {
         // it is not the shape that was offered, the expression may end where it does by the one it
         // is.
         let receiver = match &cur {
-            Cur::Value { shape, count, .. } => (*shape, *count),
-            _ => (Shape::Many, Count::NotKnown),
+            Cur::Value {
+                result_length,
+                count,
+                ..
+            } => (*result_length, *count),
+            _ => (ResultLength::FrameLength, Count::NotKnown),
         };
         // The values a replacement lists and the default it gives are as many as what they meet, or
         // one, where one of them is a count too.
@@ -2230,7 +2261,7 @@ impl Walker<'_> {
         // A parameter that Polars reads as one value is given one: not the rows, not a count, and, where it
         // must be one that Polars can tell is one, not one that a method took of one value.
         if matches!(cur, Cur::Value { .. })
-            && let Some((parameter, given)) = given_other_than_one_value(entry, arguments)
+            && let Some((parameter, given)) = given_other_than_a_scalar(entry, arguments)
             && let Err(refusal) =
                 rule_forbids_a_parameter_given_more_than_one_value(parameter, given)
         {
@@ -2266,11 +2297,11 @@ impl Walker<'_> {
                     ),
                     // The offers refuse a method of an expression after a condition before it is
                     // asked, so no count is given of it.
-                    _ => Ok((Shape::Many, Count::NotKnown)),
+                    _ => Ok((ResultLength::FrameLength, Count::NotKnown)),
                 };
-                let (shape, count) = match counted {
+                let (result_length, count) = match counted {
                     // What a key drops of the values it reads is how many the data decide, as what
-                    // a filter keeps is, where a group by meets it with the other keys and the rows.
+                    // a filter keeps is, where a group by coerces it with the other keys and the rows.
                     Ok(_)
                         if insertion_point.context() == Context::step(Outer::GroupKey)
                             && matches!(
@@ -2278,7 +2309,7 @@ impl Walker<'_> {
                                 "Expr.drop_nulls" | "Expr.drop_nans"
                             ) =>
                     {
-                        (Shape::Counted, Count::NotKnown)
+                        (ResultLength::Counted, Count::NotKnown)
                     }
                     Ok(found) => found,
                     Err(refusal) => {
@@ -2297,11 +2328,11 @@ impl Walker<'_> {
                         ));
                     }
                 };
-                if shape != allowance.shape() {
+                if result_length != allowance.result_length() {
                     let again = allowed::offer(
                         entry,
                         &insertion_point,
-                        &chosen.giving_shape(shape),
+                        &chosen.giving_result_length(result_length),
                         self.questions,
                     )?;
                     if let Verdict::Allowed(refreshed) = &again {
@@ -2311,9 +2342,9 @@ impl Walker<'_> {
                 }
                 Cur::Value {
                     dtype: allowance.result().and_then(ResultDtype::class),
-                    shape,
+                    result_length,
                     count,
-                    taken: taken_after(method, receiver_taken, arguments, shape),
+                    taken: taken_after(method, receiver_taken, arguments, result_length),
                 }
             }
             (
@@ -2326,7 +2357,7 @@ impl Walker<'_> {
                     single,
                     values_single,
                     known,
-                    meeting,
+                    broadcast_length,
                     taken,
                     ..
                 },
@@ -2337,7 +2368,7 @@ impl Walker<'_> {
                     .fold(taken, |all, (_, operand)| all.or(operand.taken));
                 // The predicates and the values a condition is given are as many as one another,
                 // unless the values are one expression, whose predicates Polars drops.
-                let mut meeting = meeting;
+                let mut broadcast_length = broadcast_length;
                 if !branches_are_one {
                     let parts = arguments
                         .iter()
@@ -2346,10 +2377,10 @@ impl Walker<'_> {
                                 && operand.known
                                 && operand.reliable
                         })
-                        .map(|(name, operand)| (name, (operand.shape, operand.count)));
+                        .map(|(name, operand)| (name, (operand.result_length, operand.count)));
                     for (name, part) in parts {
-                        match meet(meeting, part) {
-                            Some(met) => meeting = met,
+                        match broadcast_pair(broadcast_length, part) {
+                            Some(next) => broadcast_length = next,
                             None => {
                                 // The case is the condition; the parameter that does not meet is
                                 // what it does not show.
@@ -2401,7 +2432,8 @@ impl Walker<'_> {
                         // their supertype, which Polars refuses or not by what the fields are.
                         if structs_of_other_fields(&values, &structs) {
                             known = false;
-                            *last_end = Some(Ending::NotKnown(Unknown::StructsOfOtherFieldsMeet));
+                            *last_end =
+                                Some(Ending::NotKnown(Unknown::SupertypeOfStructsWithOtherFields));
                         }
                         // Arrays that are the values of a condition are an array where they are
                         // of one width, which is known, and a list where they are not.
@@ -2420,24 +2452,25 @@ impl Walker<'_> {
                             ));
                         }
                         let dtype = if known { unify(&values) } else { None };
-                        let (shape, count) = if meeting.0 == Shape::Counted {
-                            meeting
+                        let (result_length, count) = if broadcast_length.0 == ResultLength::Counted
+                        {
+                            broadcast_length
                         } else if (branches_are_one && values_single)
                             || (!branches_are_one && single)
                         {
-                            (Shape::One, Count::NotKnown)
+                            (ResultLength::Scalar, Count::NotKnown)
                         } else {
                             // Where the values are one expression the predicates are dropped,
                             // and the values give the shape.
-                            (Shape::Many, Count::NotKnown)
+                            (ResultLength::FrameLength, Count::NotKnown)
                         };
                         // What the condition gives is not the shape that its last method was
                         // offered with: a count may not end where the rows do.
-                        if shape != allowance.shape() {
+                        if result_length != allowance.result_length() {
                             let again = allowed::offer(
                                 entry,
                                 &insertion_point,
-                                &chosen.giving_shape(shape),
+                                &chosen.giving_result_length(result_length),
                                 self.questions,
                             )?;
                             if let Verdict::Allowed(refreshed) = &again {
@@ -2458,9 +2491,9 @@ impl Walker<'_> {
                         return Ok((
                             Cur::Value {
                                 dtype,
-                                shape,
+                                result_length,
                                 count,
-                                taken: taken.if_one(shape),
+                                taken: taken.if_one(result_length),
                             },
                             walked_call,
                         ));
@@ -2476,13 +2509,13 @@ impl Walker<'_> {
                     Outer::Aggregate | Outer::Having
                 ) && single
                     && values_single
-                    && meeting.0 != Shape::Counted
-                    && allowance.shape() != Shape::One
+                    && broadcast_length.0 != ResultLength::Counted
+                    && allowance.result_length() != ResultLength::Scalar
                 {
                     let again = allowed::offer(
                         entry,
                         &insertion_point,
-                        &chosen.giving_shape(Shape::One),
+                        &chosen.giving_result_length(ResultLength::Scalar),
                         self.questions,
                     )?;
                     if let Verdict::Allowed(refreshed) = &again {
@@ -2493,7 +2526,7 @@ impl Walker<'_> {
                 Cur::Condition {
                     state,
                     values,
-                    meeting,
+                    broadcast_length,
                     taken,
                     zones,
                     widths,
@@ -2509,9 +2542,9 @@ impl Walker<'_> {
     }
 }
 
-/// Whether a function that begins an expression from expressions gives one value whatever it is
+/// Whether a root function from expressions gives one value whatever it is
 /// given: a correlation or a covariance of two columns is one number.
-fn gives_one_value(function: &str) -> bool {
+fn is_an_aggregating_function(function: &str) -> bool {
     matches!(function, "polars.corr" | "polars.cov")
 }
 
@@ -2526,7 +2559,7 @@ fn holds_an_array(dtype: &Dtype) -> bool {
 
 /// Whether the method joins two lists, or treats their elements as sets, and gives a list whose
 /// inner dtype is the supertype of theirs: `list.concat` and the four set methods of lists.
-fn is_a_meeting_of_lists(entry: &str) -> bool {
+fn combines_lists(entry: &str) -> bool {
     matches!(
         entry,
         "Expr.list.concat"
@@ -2537,9 +2570,9 @@ fn is_a_meeting_of_lists(entry: &str) -> bool {
     )
 }
 
-/// Whether a function that begins an expression from two expressions meets them in a count: they
+/// Whether a root function from two expressions coerces them in a count: they
 /// are as many values as one another, or one of them is one value.
-fn meets_in_count(function: &str) -> bool {
+fn broadcasts_its_inputs(function: &str) -> bool {
     matches!(
         function,
         "polars.arctan2"
@@ -2659,7 +2692,7 @@ fn refused_by_a_rule(verdict: &Verdict) -> bool {
 /// an expression, and for the predicates and the constraints of a condition or a filter where they
 /// are more than one, which Python joins with `all_horizontal`. One predicate alone, with no
 /// constraint, is the condition itself, and one that gives no expression makes the call give none.
-/// A function that begins an expression, flattens its inputs and is given only inputs that give
+/// A root function that flattens its inputs and is given only inputs that give
 /// none gives none for the walk too, where Polars answers function by function. Polars flattens the
 /// keys of a window's order where they are more than one, and the receiver of `list.concat`, as
 /// well, and there the walk still gives none (#419).
@@ -2735,7 +2768,7 @@ fn members_joined(call: &Call) -> usize {
 
 #[cfg(test)]
 mod tests {
-    use dageist_catalog::allowed::{Count, Inner, Representative, Shape};
+    use dageist_catalog::allowed::{Count, Inner, Representative, ResultLength};
     use dageist_engine_contract::{Dtype, TimeUnit};
 
     use super::{Operand, words_of_another_dtype};
@@ -2749,7 +2782,7 @@ mod tests {
             dynamic: false,
             dynamic_in_supertype: false,
             gathered_dynamic: false,
-            shape: Shape::Many,
+            result_length: ResultLength::FrameLength,
             literal: false,
             count: Count::NotKnown,
             taken: Taken::default(),

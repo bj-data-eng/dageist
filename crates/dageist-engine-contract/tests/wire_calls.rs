@@ -82,7 +82,7 @@ fn every_raw_value_variant_round_trips_and_methods_and_pairs_stay_in_order() {
                     DocumentDtype::parse("List(Int64)", TimeZonePolicy::Validate)
                         .expect("a document dtype"),
                 ),
-                Value::Duration("non-duration raw text".into()),
+                Value::Duration("non-duration raw string".into()),
                 Value::Pattern("[".into()),
                 Value::TimeZone(None),
                 Value::Path("path\nwith\0bytes".into()),
@@ -285,7 +285,7 @@ fn locations_keep_relative_and_indexed_anchors_and_every_path_segment() {
 #[test]
 fn locations_reject_missing_fields_empty_ids_and_ids_without_indexes() {
     let empty =
-        serde_json::from_str::<WireStepId>(r#""""#).expect("empty text parses structurally");
+        serde_json::from_str::<WireStepId>(r#""""#).expect("empty string parses structurally");
     assert!(matches!(
         empty.into_model(),
         Err(ModelError::Invalid { .. })

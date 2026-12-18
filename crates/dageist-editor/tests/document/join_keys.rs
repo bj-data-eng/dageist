@@ -2,7 +2,7 @@
 //! The independent Polars plan for these cases is in the engine-fuzz join-key grid.
 
 use crate::support::{
-    RequestContext, call, col_then, document, engine_context, expression_from, field,
+    RequestContext, call, col_then, column_argument, document, engine_context, expression_from,
     fixture_engine, integer_literal, many, schema, step,
 };
 use dageist_catalog::allowed::{Context, Outer};
@@ -90,7 +90,10 @@ fn a_join_that_pairs_the_same_two_names_twice_is_refused_at_the_key_that_repeats
     let walked = join_of(
         left(),
         right(),
-        keys(vec![field("k"), first("k")], vec![field("rk"), first("rk")]),
+        keys(
+            vec![column_argument("k"), first("k")],
+            vec![column_argument("rk"), first("rk")],
+        ),
     );
     let (location, source) = refused(&walked).expect("the tables refuse it");
     assert_eq!(location, item("left_on", 1));
@@ -106,7 +109,10 @@ fn the_refusal_of_a_repeated_pair_names_both_key_names_of_the_pair() {
     let walked = join_of(
         left(),
         right(),
-        keys(vec![field("k"), first("k")], vec![field("rk"), first("rk")]),
+        keys(
+            vec![column_argument("k"), first("k")],
+            vec![column_argument("rk"), first("rk")],
+        ),
     );
     let refusal = walked.refusal().expect("the pair is repeated").refusal();
     let parts = dageist_catalog::allowed::reason_parts(refusal);
@@ -119,9 +125,18 @@ fn a_name_repeated_on_one_side_only_is_not_refused() {
     // left is paired with `rk` and with `ra`, and `rk` twice on the right with `k`
     // and with `a`.
     for (left_on, right_on) in [
-        (vec![field("k"), first("k")], vec![field("rk"), field("ra")]),
-        (vec![field("k"), field("a")], vec![field("rk"), first("rk")]),
-        (vec![field("k"), field("k")], vec![field("rk"), field("ra")]),
+        (
+            vec![column_argument("k"), first("k")],
+            vec![column_argument("rk"), column_argument("ra")],
+        ),
+        (
+            vec![column_argument("k"), column_argument("a")],
+            vec![column_argument("rk"), first("rk")],
+        ),
+        (
+            vec![column_argument("k"), column_argument("k")],
+            vec![column_argument("rk"), column_argument("ra")],
+        ),
     ] {
         let walked = join_of(left(), right(), keys(left_on, right_on));
         assert_eq!(refused(&walked), None);
@@ -135,7 +150,10 @@ fn a_key_is_named_by_the_column_its_expression_begins_with_whatever_follows_it()
     let expressions = [
         col_then("k", vec![call("Expr.is_null", json!({}))]),
         col_then("k", vec![call("Expr.sum", json!({}))]),
-        col_then("k", vec![call("Expr.sub", json!({ "other": field("a") }))]),
+        col_then(
+            "k",
+            vec![call("Expr.sub", json!({ "other": column_argument("a") }))],
+        ),
     ];
     for (at, expression) in expressions.into_iter().enumerate() {
         let right_expression = renamed(&expression);
@@ -143,16 +161,16 @@ fn a_key_is_named_by_the_column_its_expression_begins_with_whatever_follows_it()
             left(),
             right(),
             keys(
-                vec![field("k"), expression],
-                vec![field("rk"), right_expression],
+                vec![column_argument("k"), expression],
+                vec![column_argument("rk"), right_expression],
             ),
         );
         let (location, source) =
-            refused(&walked).unwrap_or_else(|| panic!("chain {at} is refused"));
-        assert_eq!(location, item("left_on", 1), "chain {at}");
+            refused(&walked).unwrap_or_else(|| panic!("expression {at} is refused"));
+        assert_eq!(location, item("left_on", 1), "expression {at}");
         assert!(
             source == RefusalSource::Rule(Rule::JoinKeyNamesAreNotRepeated),
-            "chain {at}"
+            "expression {at}"
         );
     }
 }
@@ -189,7 +207,7 @@ fn a_literal_is_named_literal_and_a_condition_by_its_first_value() {
         expression_from(
             call(
                 "polars.when",
-                json!({ "predicates": many(vec![field("f")]) }),
+                json!({ "predicates": many(vec![column_argument("f")]) }),
             ),
             vec![
                 call("When.then", json!({ "statement": then })),
@@ -201,8 +219,11 @@ fn a_literal_is_named_literal_and_a_condition_by_its_first_value() {
         left(),
         right(),
         keys(
-            vec![when(field("a"), field("k")), field("a")],
-            vec![field("rk"), field("rk")],
+            vec![
+                when(column_argument("a"), column_argument("k")),
+                column_argument("a"),
+            ],
+            vec![column_argument("rk"), column_argument("rk")],
         ),
     );
     assert_eq!(
@@ -214,8 +235,11 @@ fn a_literal_is_named_literal_and_a_condition_by_its_first_value() {
         left(),
         right(),
         keys(
-            vec![when(field("k"), field("a")), field("a")],
-            vec![field("rk"), field("rk")],
+            vec![
+                when(column_argument("k"), column_argument("a")),
+                column_argument("a"),
+            ],
+            vec![column_argument("rk"), column_argument("rk")],
         ),
     );
     assert_eq!(refused(&walked), None);
@@ -227,13 +251,13 @@ fn keys_given_as_on_are_paired_with_themselves() {
     let walked = join_of(
         shared.clone(),
         shared.clone(),
-        json!({ "on": many(vec![field("k"), first("k")]) }),
+        json!({ "on": many(vec![column_argument("k"), first("k")]) }),
     );
     assert_eq!(refused(&walked).map(|found| found.0), Some(item("on", 1)));
     let walked = join_of(
         shared.clone(),
         shared,
-        json!({ "on": many(vec![field("k"), field("a")]) }),
+        json!({ "on": many(vec![column_argument("k"), column_argument("a")]) }),
     );
     assert_eq!(refused(&walked), None);
 }
@@ -266,7 +290,11 @@ fn on_is_judged_against_the_other_table_too() {
 fn on_a_column_the_other_table_lacks_is_not_known_to_the_tables() {
     // `k` is the left's only. Polars cannot find it on the right; the tables
     // cannot say what a column that is not there is, so they do not call it allowed.
-    let walked = join_of(left(), right(), json!({ "on": many(vec![field("k")]) }));
+    let walked = join_of(
+        left(),
+        right(),
+        json!({ "on": many(vec![column_argument("k")]) }),
+    );
     assert_eq!(refused(&walked), None);
     assert!(walked.not_known().is_some(), "{:?}", walked.not_known());
 }
@@ -277,7 +305,7 @@ fn on_a_column_both_tables_have_is_known_and_allowed() {
     let walked = join_of(
         shared.clone(),
         shared,
-        json!({ "on": many(vec![field("k")]) }),
+        json!({ "on": many(vec![column_argument("k")]) }),
     );
     assert_eq!(refused(&walked), None);
     assert_eq!(walked.not_known(), None);
@@ -289,7 +317,7 @@ fn on_is_walked_as_a_left_key_and_as_a_right_key() {
     let walked = join_of(
         shared.clone(),
         shared,
-        json!({ "on": many(vec![field("k")]) }),
+        json!({ "on": many(vec![column_argument("k")]) }),
     );
     let contexts: Vec<Option<Context>> = walked
         .expressions()
@@ -346,8 +374,13 @@ fn a_key_that_expands_to_several_shifts_the_pairs_after_it_so_none_is_judged() {
             wide_left(),
             wide_right(),
             keys(
-                vec![expanded, field("k"), field("k")],
-                vec![field("p"), field("z"), field("z"), field("w")],
+                vec![expanded, column_argument("k"), column_argument("k")],
+                vec![
+                    column_argument("p"),
+                    column_argument("z"),
+                    column_argument("z"),
+                    column_argument("w"),
+                ],
             ),
         );
         assert_eq!(refused(&walked), None);
@@ -362,8 +395,13 @@ fn the_pairs_before_a_key_that_expands_are_judged() {
         wide_left(),
         wide_right(),
         keys(
-            vec![field("k"), first("k"), columns(&["a", "b"])],
-            vec![field("rk"), first("rk"), field("p"), field("z")],
+            vec![column_argument("k"), first("k"), columns(&["a", "b"])],
+            vec![
+                column_argument("rk"),
+                first("rk"),
+                column_argument("p"),
+                column_argument("z"),
+            ],
         ),
     );
     assert_eq!(
@@ -380,8 +418,12 @@ fn a_key_that_is_not_picked_yet_ends_the_pairs_that_are_judged() {
         wide_left(),
         wide_right(),
         keys(
-            vec![hole(), field("k"), field("k")],
-            vec![field("rk"), field("rk"), field("rk")],
+            vec![hole(), column_argument("k"), column_argument("k")],
+            vec![
+                column_argument("rk"),
+                column_argument("rk"),
+                column_argument("rk"),
+            ],
         ),
     );
     assert_eq!(refused(&after), None);
@@ -389,8 +431,8 @@ fn a_key_that_is_not_picked_yet_ends_the_pairs_that_are_judged() {
         wide_left(),
         wide_right(),
         keys(
-            vec![field("k"), first("k"), hole()],
-            vec![field("rk"), first("rk"), field("rk")],
+            vec![column_argument("k"), first("k"), hole()],
+            vec![column_argument("rk"), first("rk"), column_argument("rk")],
         ),
     );
     assert_eq!(
@@ -408,21 +450,21 @@ fn a_key_refused_for_another_reason_keeps_its_refusal_when_it_repeats_a_pair() {
         "k",
         vec![
             call("Expr.sum", json!({})),
-            call("Expr.gt", json!({ "other": field("a") })),
+            call("Expr.gt", json!({ "other": column_argument("a") })),
         ],
     );
     let walked = join_of(
         wide_left(),
         wide_right(),
         keys(
-            vec![field("k"), mixed.clone()],
+            vec![column_argument("k"), mixed.clone()],
             vec![
-                field("rk"),
+                column_argument("rk"),
                 col_then(
                     "rk",
                     vec![
                         call("Expr.sum", json!({})),
-                        call("Expr.gt", json!({ "other": field("p") })),
+                        call("Expr.gt", json!({ "other": column_argument("p") })),
                     ],
                 ),
             ],
@@ -463,22 +505,34 @@ fn a_key_that_tests_membership_in_a_list_is_elementwise_as_polars_takes_it() {
     // Python Polars 2.2.0: `a.is_in(l)` of a column of lists or of arrays is met row by row, so
     // a join may key on it and on what follows it, where a plain column, which is a set, and one
     // list that an aggregate gives, are no key.
-    let keyed = |left_on: Value| keys(vec![left_on], vec![field("rf")]);
+    let keyed = |left_on: Value| keys(vec![left_on], vec![column_argument("rf")]);
     let cases = [
-        ("a list column", keyed(is_in("a", field("l"))), true),
-        ("an array column", keyed(is_in("a", field("arr"))), true),
+        (
+            "a list column",
+            keyed(is_in("a", column_argument("l"))),
+            true,
+        ),
+        (
+            "an array column",
+            keyed(is_in("a", column_argument("arr"))),
+            true,
+        ),
         (
             "a list column and a test of the result",
             keyed(col_then(
                 "a",
                 vec![
-                    call("Expr.is_in", json!({ "other": field("l") })),
+                    call("Expr.is_in", json!({ "other": column_argument("l") })),
                     call("Expr.not_", json!({})),
                 ],
             )),
             true,
         ),
-        ("a plain column", keyed(is_in("a", field("a"))), false),
+        (
+            "a plain column",
+            keyed(is_in("a", column_argument("a"))),
+            false,
+        ),
         // Polars folds the values of a literal gathered into a list into a literal, which no
         // aggregate is; a column gathered is an aggregate, which a key may not hold beside one.
         (
@@ -525,7 +579,7 @@ fn a_key_that_tests_membership_in_a_list_is_elementwise_as_polars_takes_it() {
                 "a",
                 vec![
                     call("Expr.sum", json!({})),
-                    call("Expr.is_in", json!({ "other": field("l") })),
+                    call("Expr.is_in", json!({ "other": column_argument("l") })),
                 ],
             )),
             false,
@@ -542,7 +596,10 @@ fn a_right_key_that_tests_membership_in_a_list_is_elementwise_as_polars_takes_it
     let walked = join_of(
         right(),
         with_lists(),
-        keys(vec![field("rf")], vec![is_in("a", field("l"))]),
+        keys(
+            vec![column_argument("rf")],
+            vec![is_in("a", column_argument("l"))],
+        ),
     );
     assert_eq!(refused(&walked), None);
 }
@@ -567,12 +624,16 @@ fn a_literal_imploded_twice_beside_a_column_is_no_aggregate_of_a_key_as_polars_t
             "polars.when",
             json!({ "predicates": many(vec![col_then(
                 "a",
-                vec![call("Expr.gt", json!({ "other": field("a") }))],
+                vec![call("Expr.gt", json!({ "other": column_argument("a") }))],
             )]) }),
         ),
         vec![call("When.then", json!({ "statement": literal }))],
     );
-    let walked = join_of(with_lists(), right(), keys(vec![key], vec![field("rf")]));
+    let walked = join_of(
+        with_lists(),
+        right(),
+        keys(vec![key], vec![column_argument("rf")]),
+    );
     let source = refused(&walked).map(|found| found.1);
     assert_ne!(
         source,
@@ -588,7 +649,7 @@ fn key_that_gives(value: Value) -> Value {
             "polars.when",
             json!({ "predicates": many(vec![col_then(
                 "a",
-                vec![call("Expr.gt", json!({ "other": field("a") }))],
+                vec![call("Expr.gt", json!({ "other": column_argument("a") }))],
             )]) }),
         ),
         vec![call("When.then", json!({ "statement": value }))],
@@ -611,7 +672,7 @@ fn the_bound_of_a_dtype_beside_a_column_is_no_aggregate_of_a_key_at_schema_resol
             let walked = join_of(
                 left(),
                 right(),
-                keys(vec![key_that_gives(follows)], vec![field("rf")]),
+                keys(vec![key_that_gives(follows)], vec![column_argument("rf")]),
             );
             assert_ne!(
                 refused(&walked).map(|found| found.1),
@@ -626,7 +687,7 @@ fn the_bound_of_a_dtype_beside_a_column_is_no_aggregate_of_a_key_at_schema_resol
 fn min_by_of_a_column_beside_a_column_is_an_aggregate_of_a_key_as_polars_takes_it() {
     // The control of the bound: what gives one value of another column is evaluated, and Polars
     // 2.2.0 refuses an aggregate beside a column in a join's key.
-    let by = field("k");
+    let by = column_argument("k");
     let walked = join_of(
         left(),
         right(),
@@ -635,7 +696,7 @@ fn min_by_of_a_column_beside_a_column_is_an_aggregate_of_a_key_as_polars_takes_i
                 "a",
                 vec![call("Expr.min_by", json!({ "by": by }))],
             ))],
-            vec![field("rf")],
+            vec![column_argument("rf")],
         ),
     );
     assert_eq!(
@@ -653,7 +714,7 @@ fn a_key_that_is_a_sum_is_named_by_the_first_of_its_columns() {
         expression_from(
             call(
                 "polars.sum_horizontal",
-                json!({ "exprs": many(vec![field(first), field(second)]) }),
+                json!({ "exprs": many(vec![column_argument(first), column_argument(second)]) }),
             ),
             vec![],
         )
@@ -662,8 +723,8 @@ fn a_key_that_is_a_sum_is_named_by_the_first_of_its_columns() {
         left(),
         right(),
         keys(
-            vec![field("k"), sum("k", "a")],
-            vec![field("rk"), sum("rk", "ra")],
+            vec![column_argument("k"), sum("k", "a")],
+            vec![column_argument("rk"), sum("rk", "ra")],
         ),
     );
     let (location, source) = refused(&walked).expect("the tables refuse it");
@@ -677,8 +738,8 @@ fn a_key_that_is_a_sum_is_named_by_the_first_of_its_columns() {
         left(),
         right(),
         keys(
-            vec![field("k"), sum("a", "k")],
-            vec![field("rk"), sum("ra", "rk")],
+            vec![column_argument("k"), sum("a", "k")],
+            vec![column_argument("rk"), sum("ra", "rk")],
         ),
     );
     assert_eq!(refused(&walked), None);
@@ -708,7 +769,7 @@ fn a_key_of_on_is_named_on_each_table_for_what_it_gives_there() {
                             "methods": [],
                         },
                     },
-                    "more_exprs": many(vec![field("n")]),
+                    "more_exprs": many(vec![column_argument("n")]),
                 }),
             ),
             vec![],
@@ -723,7 +784,11 @@ fn a_key_of_on_is_named_on_each_table_for_what_it_gives_there() {
         ("d", Dtype::Int64),
         ("e", Dtype::Int64),
     ]);
-    let walked = join_of(left, right, json!({ "on": many(vec![key(), field("n")]) }));
+    let walked = join_of(
+        left,
+        right,
+        json!({ "on": many(vec![key(), column_argument("n")]) }),
+    );
     let names_on = |side: Outer| -> Option<Vec<String>> {
         walked
             .expressions()
@@ -746,11 +811,14 @@ fn condition_in_a_condition(first: Value) -> Value {
         expression_from(
             call(
                 "polars.when",
-                json!({ "predicates": many(vec![field("f")]) }),
+                json!({ "predicates": many(vec![column_argument("f")]) }),
             ),
             vec![
                 call("When.then", json!({ "statement": value })),
-                call("Then.otherwise", json!({ "statement": field("m") })),
+                call(
+                    "Then.otherwise",
+                    json!({ "statement": column_argument("m") }),
+                ),
             ],
         )
     };
@@ -761,7 +829,7 @@ fn coalesce_of(first: Value) -> Value {
     expression_from(
         call(
             "polars.coalesce",
-            json!({ "exprs": first, "more_exprs": many(vec![field("m")]) }),
+            json!({ "exprs": first, "more_exprs": many(vec![column_argument("m")]) }),
         ),
         vec![],
     )
@@ -800,7 +868,7 @@ fn a_condition_that_is_the_first_value_of_a_condition_is_named_for_it_on_each_ta
     let walked = join_of(
         both.clone(),
         both,
-        json!({ "on": many(vec![condition_in_a_condition(coalesce_of(filled)), field("n")]) }),
+        json!({ "on": many(vec![condition_in_a_condition(coalesce_of(filled)), column_argument("n")]) }),
     );
     assert_eq!(refused(&walked), None);
     let plus_none = expression_from(
@@ -823,7 +891,7 @@ fn a_condition_that_is_the_first_value_of_a_condition_is_named_for_it_on_each_ta
     let walked = join_of(
         left,
         right,
-        json!({ "on": many(vec![condition_in_a_condition(coalesce_of(plus_none)), field("m")]) }),
+        json!({ "on": many(vec![condition_in_a_condition(coalesce_of(plus_none)), column_argument("m")]) }),
     );
     let names_on = |side: Outer| -> Option<Vec<String>> {
         walked
@@ -860,17 +928,20 @@ fn a_condition_with_no_otherwise_that_is_the_first_value_of_a_condition_is_named
         expression_from(
             call(
                 "polars.when",
-                json!({ "predicates": many(vec![field("f")]) }),
+                json!({ "predicates": many(vec![column_argument("f")]) }),
             ),
             vec![
                 call(
                     "When.then",
                     json!({ "statement": expression_from(
-                        call("polars.when", json!({ "predicates": many(vec![field("f")]) })),
+                        call("polars.when", json!({ "predicates": many(vec![column_argument("f")]) })),
                         vec![call("When.then", json!({ "statement": coalesce_of(first) }))],
                     ) }),
                 ),
-                call("Then.otherwise", json!({ "statement": field("m") })),
+                call(
+                    "Then.otherwise",
+                    json!({ "statement": column_argument("m") }),
+                ),
             ],
         )
     };
@@ -894,7 +965,7 @@ fn a_condition_with_no_otherwise_that_is_the_first_value_of_a_condition_is_named
     let walked = join_of(
         left,
         right,
-        json!({ "on": many(vec![key(plus_none), field("m")]) }),
+        json!({ "on": many(vec![key(plus_none), column_argument("m")]) }),
     );
     let names_on = |side: Outer| -> Option<Vec<String>> {
         walked

@@ -13,8 +13,11 @@ use super::documents::{Held, held_at};
 pub(super) enum Follows {
     /// No value: the call begins the expression.
     Root,
-    /// A value of this class of dtype, in this shape.
-    Value { dtype: String, shape: String },
+    /// A value of this class of dtype, with this result length, in the word the tables use.
+    Value {
+        dtype: String,
+        result_length: String,
+    },
     /// A condition that has come to this state.
     Condition(String),
     /// The walk could not say.
@@ -48,12 +51,31 @@ fn word(value: &Json) -> String {
     value.as_str().unwrap_or_default().to_owned()
 }
 
+/// The word the tables use for the stage a view word names.
+fn stage_word(value: &Json) -> String {
+    match value.as_str() {
+        Some("schemaResolution") => "schema".to_owned(),
+        Some("execution") => "rows".to_owned(),
+        Some("emptyExecution") => "empty".to_owned(),
+        _ => word(value),
+    }
+}
+
+/// The word the tables use for the result length a view word names.
+fn table_word(value: &Json) -> String {
+    match value.as_str() {
+        Some("scalar") => "one".to_owned(),
+        Some("frameLength") => "many".to_owned(),
+        _ => word(value),
+    }
+}
+
 fn follows_of(json: &Json) -> Follows {
     match json["kind"].as_str() {
         Some("root") => Follows::Root,
         Some("value") => Follows::Value {
             dtype: word(&json["dtype"]),
-            shape: word(&json["shape"]),
+            result_length: table_word(&json["resultLength"]),
         },
         Some("condition") => Follows::Condition(word(&json["state"])),
         _ => Follows::Unknown,
@@ -67,7 +89,7 @@ fn verdict_of(json: &Json) -> Verdict {
             let source = &json["refusal"]["source"];
             Verdict::Refused(match source["by"].as_str() {
                 Some("rule") => format!("rule {}", word(&source["rule"])),
-                Some("polars") => format!("polars {}", word(&source["stage"])),
+                Some("polars") => format!("polars {}", stage_word(&source["stage"])),
                 _ => "structure".to_owned(),
             })
         }
@@ -77,11 +99,11 @@ fn verdict_of(json: &Json) -> Verdict {
 
 /// The location a report names, in the engine's terms.
 fn location_of(json: &Json) -> Location {
-    let index = usize::try_from(json["stepIndex"].as_u64().expect("a step")).expect("a number");
+    let index = usize::try_from(json["stepIndex"].as_u64().expect("a step")).expect("an index");
     let mut location = Location::of_step(index, None);
     for segment in json["path"].as_array().expect("a way") {
         let at =
-            || usize::try_from(segment["index"].as_u64().expect("an index")).expect("a number");
+            || usize::try_from(segment["index"].as_u64().expect("an index")).expect("an index");
         location = location.then(match segment["kind"].as_str().expect("a kind") {
             "parameter" => Segment::Parameter(word(&segment["name"])),
             "item" => Segment::Item(at()),

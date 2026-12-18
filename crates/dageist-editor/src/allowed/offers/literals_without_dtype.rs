@@ -5,10 +5,10 @@ use super::insertion_point::{After, InsertionPoint};
 use super::offer;
 use super::outcome::Verdict;
 use dageist_catalog::Entry;
-use dageist_catalog::allowed::table::Shape;
+use dageist_catalog::allowed::table::ResultLength;
 use dageist_catalog::allowed::{
-    Context, LiteralWithoutDtype, ReasonParts, Representative, ResultDtype,
-    could_be_taken_by_a_number, reason_parts,
+    Context, LiteralWithoutDtype, ReasonParts, Representative, ResultDtype, is_numeric,
+    reason_parts,
 };
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{EngineError, Refusal, RefusalSource, Stage};
@@ -27,11 +27,11 @@ pub(crate) fn same_for_any_literal_without_dtype(
     chosen: &Chosen<'_>,
     parameter: &str,
     questions: QuestionContext<'_>,
-) -> Result<Option<(ResultDtype, Shape)>, EngineError> {
-    let mut found: Option<(ResultDtype, Shape)> = None;
+) -> Result<Option<(ResultDtype, ResultLength)>, EngineError> {
+    let mut found: Option<(ResultDtype, ResultLength)> = None;
     for class in Representative::ALL
         .into_iter()
-        .filter(|class| could_be_taken_by_a_number(*class))
+        .filter(|class| is_numeric(*class))
     {
         let mut arguments = chosen.arguments.to_vec();
         arguments.push((parameter, class));
@@ -47,10 +47,11 @@ pub(crate) fn same_for_any_literal_without_dtype(
         let Some(result) = allowance.result else {
             return Ok(None);
         };
-        let shape = allowance.shape;
+        let result_length = allowance.result_length;
         match &found {
-            None => found = Some((result, shape)),
-            Some((first, first_shape)) if *first == result && *first_shape == shape => {}
+            None => found = Some((result, result_length)),
+            Some((first, first_result_length))
+                if *first == result && *first_result_length == result_length => {}
             Some(_) => return Ok(None),
         }
     }
@@ -97,7 +98,7 @@ pub(crate) fn refused_for_every_literal_without_dtype(
 pub(crate) fn refused_for_every_receiver_without_dtype(
     entry: &'static Entry,
     context: Context,
-    shape: Shape,
+    result_length: ResultLength,
     argument: (&str, Representative),
     number: LiteralWithoutDtype,
     questions: QuestionContext<'_>,
@@ -110,7 +111,7 @@ pub(crate) fn refused_for_every_receiver_without_dtype(
             context,
             After::Value {
                 dtype: class,
-                shape,
+                result_length,
             },
         );
         offer(
@@ -138,7 +139,7 @@ fn refused_for_every_dtype(
     let mut refusals: Vec<(Representative, Refusal)> = Vec::new();
     for class in Representative::ALL
         .into_iter()
-        .filter(|class| could_be_taken_by_a_number(*class) && number.fits(*class))
+        .filter(|class| is_numeric(*class) && number.fits(*class))
     {
         match offered(class)? {
             Verdict::Allowed(_) => return Ok(None),
@@ -147,7 +148,7 @@ fn refused_for_every_dtype(
     }
     if refusals
         .iter()
-        .any(|(_, refusal)| refusal.source() != RefusalSource::Polars(Stage::Schema))
+        .any(|(_, refusal)| refusal.source() != RefusalSource::Polars(Stage::SchemaResolution))
     {
         return Ok(None);
     }
@@ -193,7 +194,7 @@ pub(crate) fn refused_as_ambiguous(
     (entry.id().as_str() == "Expr.fill_null" && follows_a_temporal_dtype(insertion_point)).then(
         || {
             Refusal::backend(
-                Stage::Schema,
+                Stage::SchemaResolution,
                 format!(
                     "`{parameter}` of `{}`{AMBIGUOUS_NUMBER}`{}`{AMBIGUOUS_DTYPES}",
                     entry.id().as_str(),
@@ -242,7 +243,7 @@ mod tests {
             Context::step(dageist_catalog::allowed::Outer::Select),
             After::Value {
                 dtype,
-                shape: Shape::Many,
+                result_length: ResultLength::FrameLength,
             },
         )
     }
@@ -264,7 +265,7 @@ mod tests {
     #[test]
     fn a_refusal_of_polars_other_than_an_ambiguous_number_is_polars_error() {
         let said = "`sum` operation not supported for dtype `str`";
-        let parts = refusal_parts(&Refusal::backend(Stage::Schema, said.to_owned()));
+        let parts = refusal_parts(&Refusal::backend(Stage::SchemaResolution, said.to_owned()));
         assert_eq!(parts.statement(), None);
         assert_eq!(parts.polars(), Some(said));
     }

@@ -6,8 +6,8 @@ use polars::prelude::*;
 use serde_json::{Value, json};
 
 use crate::support::{
-    RequestContext, call, col_then, document, engine_context, field, grouping, many, named, step,
-    working_rows,
+    RequestContext, call, col_then, column_argument, document, engine_context, grouping, many,
+    named, step, working_rows,
 };
 
 fn parameter(name: &str) -> Segment {
@@ -16,7 +16,7 @@ fn parameter(name: &str) -> Segment {
 
 /// The key `k` of a group by.
 fn by_k() -> Value {
-    json!({ "list": [field("k")] })
+    json!({ "list": [column_argument("k")] })
 }
 
 fn finish(entry: &str, arguments: Value) -> Value {
@@ -126,7 +126,7 @@ fn an_aggregate_that_does_not_aggregate_is_reported_as_a_list_for_each_group() {
         Some(&Dtype::List(Box::new(Dtype::Int64)))
     );
     // The dtypes the report gives of the expressions are what they give in the group: the column
-    // alone is the list of its values, and its sum is one value.
+    // alone is the list of its values, and its sum is a scalar.
     let dtype_after = |parameter_of: usize, methods: usize| {
         let location = location_of(
             "g",
@@ -164,7 +164,7 @@ fn a_key_read_in_an_aggregate_is_no_second_column_of_its_name_in_what_the_report
         "x",
         vec![call(
             "Expr.over",
-            json!({ "order_by": many(vec![field("k")]) }),
+            json!({ "order_by": many(vec![column_argument("k")]) }),
         )],
     );
     let report = run(vec![grouping(
@@ -232,7 +232,7 @@ fn a_step_that_groups_runs_before_the_steps_after_it_and_gives_them_its_table() 
         step(
             "sorted",
             "LazyFrame.sort",
-            json!({ "by": json!({ "list": [field("len")] }) }),
+            json!({ "by": json!({ "list": [column_argument("len")] }) }),
         ),
     ]);
     assert_eq!(report.steps().len(), 2);

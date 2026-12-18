@@ -16,7 +16,7 @@
           "refusal": {
             "source": {
               "by": "polars",
-              "stage": "rows"
+              "stage": "execution"
             },
             "reason": "invalid series dtype: expected `String`, got `f64`",
             "statement": null,
@@ -40,7 +40,7 @@
         "verdict": {
           "kind": "allowed",
           "result": "Datetime(us)",
-          "shape": "many",
+          "resultLength": "frameLength",
           "ending": {
             "kind": "allowed"
           }

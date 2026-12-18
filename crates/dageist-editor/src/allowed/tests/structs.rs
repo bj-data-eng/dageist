@@ -3,8 +3,8 @@
 
 use super::local::offer;
 
-use crate::allowed::{After, Chosen, Ending, Fields, Input, InsertionPoint, Verdict};
-use dageist_catalog::allowed::{Context, Nested, Outer, Representative, Shape};
+use crate::allowed::{After, Chosen, Ending, Fields, InsertionPoint, StructArgument, Verdict};
+use dageist_catalog::allowed::{Context, Nested, Outer, Representative, ResultLength};
 use dageist_engine_contract::{Dtype, Field, RefusalSource, Rule};
 
 fn entry(id: &str) -> &'static dageist_catalog::Entry {
@@ -16,7 +16,7 @@ fn after_a_struct() -> InsertionPoint {
         Context::step(Outer::Select),
         After::Value {
             dtype: Representative::Struct,
-            shape: Shape::Many,
+            result_length: ResultLength::FrameLength,
         },
     )
 }
@@ -108,13 +108,19 @@ fn a_struct_that_keeps_its_unknown_fields_is_not_made_undecided_by_a_call_that_n
 fn a_struct_made_of_the_other_tables_columns_may_be_the_key_of_that_table() {
     // `polars.struct(ra)` is a struct of a field named `ra`, and the key it is matched with is the
     // dtype it has, as the key `a` is where the struct reads the left table's `a`.
-    let inputs = [Input::new(Some("ra"), Some(Representative::Int64), None)];
+    let inputs = [StructArgument::new(
+        Some("ra"),
+        Some(Representative::Int64),
+        None,
+    )];
     for outer in [Outer::JoinLeft, Outer::JoinRight] {
         let insertion_point = InsertionPoint::new(Context::step(outer), After::Root);
         let verdict = offer(
             entry("polars.struct"),
             &insertion_point,
-            &Chosen::default().with_inputs(&inputs).giving_many(),
+            &Chosen::default()
+                .with_struct_arguments(&inputs)
+                .giving_many(),
         );
         let allowance = verdict
             .allowance()
@@ -138,7 +144,7 @@ fn a_struct_of(fields: &[(&str, Dtype)]) -> Fields {
 }
 
 #[test]
-fn a_field_read_of_a_boolean_may_end_a_filters_predicate_and_one_of_a_number_may_not() {
+fn a_field_of_a_boolean_may_end_a_filters_predicate_and_one_of_a_number_may_not() {
     // The tables measured a read of a numeric field, which a predicate refuses; what is read is the
     // field.
     let fields = a_struct_of(&[("s", Dtype::Boolean), ("n", Dtype::Int64)]);
@@ -146,7 +152,7 @@ fn a_field_read_of_a_boolean_may_end_a_filters_predicate_and_one_of_a_number_may
         Context::step(Outer::Filter),
         After::Value {
             dtype: Representative::Struct,
-            shape: Shape::Many,
+            result_length: ResultLength::FrameLength,
         },
     );
     let read = |name: &str| {
@@ -172,13 +178,13 @@ fn a_field_read_of_a_boolean_may_end_a_filters_predicate_and_one_of_a_number_may
 }
 
 #[test]
-fn a_field_read_of_a_boolean_may_end_a_conditions_predicate() {
+fn a_field_of_a_boolean_may_end_a_conditions_predicate() {
     let fields = a_struct_of(&[("s", Dtype::Boolean)]);
     let insertion_point = InsertionPoint::new(
         Context::inside(Outer::Select, Nested::ConditionPredicate),
         After::Value {
             dtype: Representative::Struct,
-            shape: Shape::Many,
+            result_length: ResultLength::FrameLength,
         },
     );
     let verdict = offer(
@@ -236,7 +242,7 @@ fn names_given_to_an_array_of_no_known_width_are_not_judged_and_fields_are_not_m
         Context::step(Outer::Select),
         After::Value {
             dtype: Representative::Array(dageist_catalog::allowed::Inner::Int64),
-            shape: Shape::Many,
+            result_length: ResultLength::FrameLength,
         },
     );
     let verdict = offer(
@@ -275,7 +281,7 @@ fn arithmetic_on_a_struct_is_refused_where_the_context_refuses_every_method() {
             context,
             After::Value {
                 dtype,
-                shape: Shape::Many,
+                result_length: ResultLength::FrameLength,
             },
         )
     };
@@ -311,7 +317,7 @@ fn each_struct_call_the_walk_cannot_tell_says_why_in_words_of_its_own() {
         Context::step(Outer::JoinLeft),
         After::Value {
             dtype: Representative::Struct,
-            shape: Shape::Many,
+            result_length: ResultLength::FrameLength,
         },
     );
     // The fields of the struct a name is read of are not known.
@@ -343,14 +349,14 @@ fn each_struct_call_the_walk_cannot_tell_says_why_in_words_of_its_own() {
     );
     // A struct of a numeric literal without an explicit dtype as a join's key.
     let open = [
-        Input::new(Some("literal"), Some(Representative::Float64), None)
+        StructArgument::new(Some("literal"), Some(Representative::Float64), None)
             .literal_without_dtype_if(true),
     ];
     assert_eq!(
         cannot_tell(&offer(
             entry("polars.struct"),
             &InsertionPoint::new(Context::step(Outer::JoinLeft), After::Root),
-            &Chosen::default().with_inputs(&open).giving_many(),
+            &Chosen::default().with_struct_arguments(&open).giving_many(),
         )),
         "an integer or float literal without an explicit dtype keeps a dynamic dtype, such as `dyn float`, in a join key, which does not match the dtype of the other table's key; give the literal an explicit dtype"
     );
@@ -362,7 +368,7 @@ fn each_struct_call_the_walk_cannot_tell_says_why_in_words_of_its_own() {
                 Context::step(Outer::PivotAggregate),
                 After::Value {
                     dtype: Representative::Struct,
-                    shape: Shape::Many,
+                    result_length: ResultLength::FrameLength,
                 },
             ),
             &Chosen::default()
@@ -379,7 +385,7 @@ fn each_struct_call_the_walk_cannot_tell_says_why_in_words_of_its_own() {
                 Context::step(Outer::Filter),
                 After::Value {
                     dtype: Representative::Struct,
-                    shape: Shape::Many,
+                    result_length: ResultLength::FrameLength,
                 },
             ),
             &Chosen::default()
@@ -416,7 +422,7 @@ fn after(dtype: Representative) -> InsertionPoint {
         Context::step(Outer::Select),
         After::Value {
             dtype,
-            shape: Shape::Many,
+            result_length: ResultLength::FrameLength,
         },
     )
 }
@@ -447,7 +453,7 @@ fn rle_gives_the_length_of_each_run_before_its_value_as_a_struct_of_the_count_th
         &Chosen::default(),
     );
     let allowance = allowed(&verdict);
-    assert_eq!(allowance.shape(), Shape::Counted);
+    assert_eq!(allowance.result_length(), ResultLength::Counted);
     assert_eq!(
         allowance.result().and_then(|result| result.class()),
         Some(Representative::Struct)
@@ -653,7 +659,7 @@ fn an_unnest_among_the_predicates_of_a_filter_is_refused_for_the_first_field_tha
             Context::step(Outer::Filter),
             After::Value {
                 dtype: Representative::Struct,
-                shape: Shape::Many,
+                result_length: ResultLength::FrameLength,
             },
         ),
         &Chosen::default()
@@ -679,7 +685,7 @@ fn a_struct_given_as_an_exponent_is_named_by_its_dtype_where_every_field_is_know
         Context::step(Outer::Select),
         After::Value {
             dtype: Representative::Int64,
-            shape: Shape::Many,
+            result_length: ResultLength::FrameLength,
         },
     );
     let clause = |fields: &Fields| {

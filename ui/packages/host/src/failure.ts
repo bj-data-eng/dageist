@@ -7,7 +7,7 @@
 
 import type { ErrorKind, Host } from './contract';
 import { ERROR_KINDS } from './contract';
-import { DecodeError, ROOT, readField, readRecord, readString, readWord } from './decode';
+import { DecodeError, ROOT, readProperty, readRecord, readString, readWord } from './decode';
 
 /** A command the host answered with a failure, and what kind it is. */
 export class HostError extends Error {
@@ -123,9 +123,9 @@ export interface Failure {
   readonly message: string;
 }
 
-const readFailure = readRecord(['kind', 'message'], (fields, path): Failure => ({
-  kind: readField(fields, path, 'kind', readWord(ERROR_KINDS)),
-  message: readField(fields, path, 'message', readString),
+const readFailure = readRecord(['kind', 'message'], (properties, path): Failure => ({
+  kind: readProperty(properties, path, 'kind', readWord(ERROR_KINDS)),
+  message: readProperty(properties, path, 'message', readString),
 }));
 
 /**

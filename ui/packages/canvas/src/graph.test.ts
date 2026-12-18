@@ -33,8 +33,14 @@ describe('the graph the application opens on', () => {
   it('gives a Parameters node an output for each value', () => {
     const parameters = graph.boxes.find((box) => box.kind === 'parameters');
     expect(parameters?.outputs).toEqual([
-      { kind: 'value', pin: 'parameter:as_of', name: 'as_of', dtype: 'Date', text: '2026-03-02' },
-      { kind: 'value', pin: 'parameter:sla_cutoff', name: 'sla_cutoff', dtype: 'Int64', text: '1' },
+      { kind: 'value', pin: 'parameter:as_of', name: 'as_of', dtype: 'Date', value: '2026-03-02' },
+      {
+        kind: 'value',
+        pin: 'parameter:sla_cutoff',
+        name: 'sla_cutoff',
+        dtype: 'Int64',
+        value: '1',
+      },
     ]);
   });
 

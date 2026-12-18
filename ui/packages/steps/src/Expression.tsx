@@ -32,7 +32,7 @@ import type {
   ValueRequest,
 } from '@dageist/host';
 import {
-  Block,
+  Token,
   FreshContext,
   Hint,
   Line,
@@ -42,7 +42,7 @@ import {
   SyntaxUnit,
   Popover,
   Seam,
-  Slot,
+  Picker,
   Word,
 } from '@dageist/design';
 
@@ -52,7 +52,7 @@ import { useStepAt, useStepEdits } from './editor';
 import { useCatalogue, useNode } from './EngineProvider';
 import { usePreparedStep } from './engine';
 import {
-  fieldGroup,
+  columnGroup,
   inputGroup,
   listedGroups,
   methodGroups,
@@ -62,11 +62,11 @@ import {
 } from './engineLists';
 import { OptionRows, freshKey, optionOffers, useOptionToggle } from './Parameters';
 import { RootFunction, markOpening, markOpeningAfterWrap } from './RootFunction';
-import { useListState, usePositions } from './positions';
+import { useListState, useContextPositions } from './contextPositions';
 import type { ExpressionBlocksProps, MethodInsertionProps } from './expressionDrawing';
 import { ConditionBlocks, ValueSlot, useIsWrongAt } from './Values';
 import { matches, offer, titled } from './offers';
-import { useFieldHint } from './origins';
+import { useColumnHint } from './origins';
 import type { Catalogue, ConditionWord } from './model/catalogue';
 import {
   CONDITION_PREDICATES,
@@ -76,7 +76,7 @@ import {
   elementEntry,
   methodId,
   methodNameOf,
-  positionOfParameter,
+  contextPositionOfParameter,
 } from './model/catalogue';
 import { addedCase, casesOf, predicatesPathOf } from './model/cases';
 import { methodOptionParameters } from './model/controls';
@@ -84,7 +84,7 @@ import type { ExpressionView } from './model/doc';
 import {
   ROOT_SEGMENT,
   expressionOf,
-  fieldNameOf,
+  columnNameOf,
   namedArgumentOf,
   itemSegment,
   methodSegment,
@@ -94,8 +94,8 @@ import {
   under,
 } from './model/doc';
 import type { Path } from './model/doc';
-import type { Frame } from './model/frame';
-import { assertNever, findColumn } from './model/frame';
+import type { Schema } from './model/schema';
+import { assertNever, findColumn } from './model/schema';
 import { findInput, inputLines } from './model/inputs';
 import type { PreparedOffer } from './model/offers';
 import { chosenOptions } from './model/offers';
@@ -103,7 +103,7 @@ import { insertionPointRequest, rootRequest, within } from './model/insertionPoi
 import type { ExpressionDtypes } from './model/report';
 import { methodHint } from './model/report';
 import {
-  fieldArgument,
+  columnArgument,
   inputArgument,
   listArgument,
   literalExpression,
@@ -159,7 +159,7 @@ export const DragSettingsContext = createContext<DragSettings>({});
  * list. Dragging starts only after the pointer has moved, so a plain click
  * still opens the list.
  */
-const PART_SENSORS = [
+const METHOD_SENSORS = [
   PointerSensor.configure({
     activationConstraints: [new PointerActivationConstraints.Distance({ value: 6 })],
     preventActivation: () => false,
@@ -170,7 +170,7 @@ const PART_SENSORS = [
  * The word of each method now drawn, by its group and index, for putting focus on a method that was
  * moved.
  */
-const PART_BUTTONS = new Map<string, HTMLButtonElement>();
+const METHOD_BUTTONS = new Map<string, HTMLButtonElement>();
 
 /** Returns what the methods of an expression are called where the person sees them. */
 function methodNames(catalogue: Catalogue, calls: readonly CallView[]): readonly string[] {
@@ -234,7 +234,7 @@ interface ArgumentSlotProps {
   readonly callPath: Path;
   /** Where the method stands, as the engine reported it, or `null` where it did not. */
   readonly insertionPoint: InsertionPointView | null;
-  readonly frame: Frame;
+  readonly schema: Schema;
   /** Whether the engine refused the method. */
   readonly wrong: boolean;
 }
@@ -249,13 +249,13 @@ function ArgumentSlot({
   rule,
   callPath,
   insertionPoint,
-  frame,
+  schema,
   wrong,
 }: ArgumentSlotProps): React.JSX.Element {
   const node = useNode();
   const fresh = useContext(FreshContext);
-  const fieldHint = useFieldHint();
-  const outer = usePositions();
+  const columnHint = useColumnHint();
+  const outer = useContextPositions();
   const list = useListState();
   const edits = useStepEdits();
   const step = useStepAt();
@@ -273,16 +273,16 @@ function ArgumentSlot({
       ? null
       : (() => {
           const shape = shapeOf(expression);
-          return shape.kind === 'column' ? findColumn(frame, shape.name) : null;
+          return shape.kind === 'column' ? findColumn(schema, shape.name) : null;
         })();
   // The argument stands in the context of the expression, and is the argument of the method where
   // the engine has reported where the method stands.
-  const start = within(outer, parameter.position);
+  const start = within(outer, parameter.contextPosition);
   const slot: FitSlot | null =
     start.length === 0 && insertionPoint === null
       ? null
       : {
-          start: start.length === 0 ? null : start,
+          rootContextPositions: start.length === 0 ? null : start,
           argument:
             insertionPoint === null
               ? null
@@ -292,7 +292,7 @@ function ArgumentSlot({
                   insertionPoint: insertionPointRequest(insertionPoint),
                 },
         };
-  const fits = useCandidateFits(slot, list.open, frame, node);
+  const fits = useCandidateFits(slot, list.open, schema, node);
   const readings = useReadLiteral(
     list.open ? { text: list.typed, target: { kind: 'expression' }, slot } : null,
   );
@@ -308,7 +308,7 @@ function ArgumentSlot({
   };
   const offers = (typed: string): OfferGroup[] => {
     const rows = {
-      frame,
+      schema,
       node,
       typed,
       fits,
@@ -320,8 +320,8 @@ function ArgumentSlot({
       onInput: (name: string) => {
         set(inputArgument(name));
       },
-      onField: (name: string) => {
-        set(fieldArgument(name));
+      onColumn: (name: string) => {
+        set(columnArgument(name));
       },
     };
     return listedGroups(
@@ -329,13 +329,13 @@ function ArgumentSlot({
       {
         values: () => [valueGroup(rows)],
         inputs: () => [inputGroup(rows)],
-        fields: () => [fieldGroup(rows)],
+        columns: () => [columnGroup(rows)],
       },
     );
   };
   return (
-    <Hint lines={fieldHint(column)} code={false}>
-      <Slot
+    <Hint lines={columnHint(column)} code={false}>
+      <Picker
         label={shown.label}
         tone={shown.tone}
         look={shown.look}
@@ -351,7 +351,7 @@ function ArgumentSlot({
   );
 }
 
-interface MethodBlockProps {
+interface MethodTokenProps {
   /** The way to the call of the method in the step. */
   readonly path: Path;
   /** Where the method is among the methods of its expression. */
@@ -362,7 +362,7 @@ interface MethodBlockProps {
    * has reported them.
    */
   readonly dtypes: ExpressionDtypes | undefined;
-  readonly frame: Frame;
+  readonly schema: Schema;
   /** Opens the list of methods to put one after this one. */
   readonly onAddAfter: (syntaxUnit: HTMLElement) => void;
   /** The group the method may be dragged within. */
@@ -374,16 +374,16 @@ interface MethodBlockProps {
 }
 
 /** Draws one method of an expression as a word behind its caret. */
-function MethodBlock({
+function MethodToken({
   path,
   index,
   call,
   dtypes,
-  frame,
+  schema,
   onAddAfter,
   group,
   moves,
-}: MethodBlockProps): React.JSX.Element {
+}: MethodTokenProps): React.JSX.Element {
   const catalogue = useCatalogue();
   const edits = useStepEdits();
   const wrongAt = useIsWrongAt();
@@ -414,7 +414,7 @@ function MethodBlock({
     group,
     type: `part:${group}`,
     accept: `part:${group}`,
-    sensors: PART_SENSORS,
+    sensors: METHOD_SENSORS,
   });
   const moveActions = moves.map((move) => ({
     label: move.label,
@@ -425,7 +425,7 @@ function MethodBlock({
       void edits.moveMethod(path, move.to).then((sent) => {
         if (sent.status !== 'edited') return;
         requestAnimationFrame(() => {
-          PART_BUTTONS.get(`${group}:${String(move.to)}`)?.focus();
+          METHOD_BUTTONS.get(`${group}:${String(move.to)}`)?.focus();
         });
       });
     },
@@ -433,8 +433,8 @@ function MethodBlock({
   const keepWord = (element: HTMLButtonElement | null): void => {
     handleRef(element);
     const key = `${group}:${String(index)}`;
-    if (element === null) PART_BUTTONS.delete(key);
-    else PART_BUTTONS.set(key, element);
+    if (element === null) METHOD_BUTTONS.delete(key);
+    else METHOD_BUTTONS.set(key, element);
   };
   const swap = (picked: PreparedOffer): void => {
     void edits.swapMethod(path, picked.id, insertionPointRequestOf(insertionPoint));
@@ -467,7 +467,7 @@ function MethodBlock({
           ]}
           code={false}
         >
-          <Slot
+          <Picker
             label={shown}
             tone="function"
             look="plain"
@@ -505,7 +505,7 @@ function MethodBlock({
             rule={rule}
             callPath={path}
             insertionPoint={insertionPoint}
-            frame={frame}
+            schema={schema}
             wrong={wrong}
           />
         )}
@@ -515,7 +515,7 @@ function MethodBlock({
           callPath={path}
           parameters={parameters}
           around={{
-            frame,
+            schema,
             items: () => [],
             method:
               entry === null
@@ -628,7 +628,7 @@ function wordOfCondition(
 export function ExpressionBlocks({
   expression,
   path,
-  frame,
+  schema,
   onRemove,
 }: ExpressionBlocksProps): React.JSX.Element {
   const settings = useContext(DragSettingsContext);
@@ -636,12 +636,12 @@ export function ExpressionBlocks({
   const catalogue = useCatalogue();
   const node = useNode();
   const fresh = useContext(FreshContext);
-  const fieldHint = useFieldHint();
+  const columnHint = useColumnHint();
   const prepared = usePreparedStep();
   const edits = useStepEdits();
   const step = useStepAt();
   const wrongAt = useIsWrongAt();
-  const positions = usePositions();
+  const contextPositions = useContextPositions();
   const dtypes = prepared?.expressionDtypes.get(pathKey(path));
   const [insertion, setInsertion] = useState<Insertion | null>(null);
   // An expression made by carrying a column on opens its list of methods as soon as it is shown.
@@ -662,11 +662,11 @@ export function ExpressionBlocks({
   const rootPath = under(path, ROOT_SEGMENT);
   const rootWrong = wrongAt(rootPath);
   const rootCall = root.kind === 'call' ? root.call : null;
-  const name = rootCall === null ? null : fieldNameOf(rootCall);
+  const name = rootCall === null ? null : columnNameOf(rootCall);
   const rootName = name ?? (root.kind === 'input' ? root.name : '');
   const unset = root.kind === 'hole';
   const rootInput = root.kind === 'input' ? findInput(node, root.name) : null;
-  const column = name === null ? null : findColumn(frame, name);
+  const column = name === null ? null : findColumn(schema, name);
   // The word the expression begins with, which that first list of methods opens against.
   const [rootWord, setRootWord] = useState<HTMLElement | null>(null);
   const adding: Insertion | null =
@@ -675,7 +675,7 @@ export function ExpressionBlocks({
   // What the expression may begin with: the functions, the connected inputs and the columns the
   // engine allows.
   const rootList = useListState();
-  const rootKnown = positions.length > 0;
+  const rootKnown = contextPositions.length > 0;
   // A function the expression begins with has options, which are set from the word it is named by.
   const rootEntry = rootCall === null ? null : (catalogue.entries.get(rootCall.entry) ?? null);
   const rootFunctionLayout = rootFunctionLayoutOf(rootEntry);
@@ -685,11 +685,11 @@ export function ExpressionBlocks({
       ? { entry: rootEntry.id, chosen: chosenOptions(rootEntry, rootCall.arguments) }
       : null,
   );
-  const rootOffers = useOffers(rootList.open && rootKnown ? rootRequest(positions) : null);
+  const rootOffers = useOffers(rootList.open && rootKnown ? rootRequest(contextPositions) : null);
   const rootFits = useCandidateFits(
-    rootKnown ? { start: positions, argument: null } : null,
+    rootKnown ? { rootContextPositions: contextPositions, argument: null } : null,
     rootList.open,
-    frame,
+    schema,
     node,
   );
   // What is typed into the list of a literal the expression begins with is parsed as the literal
@@ -699,7 +699,7 @@ export function ExpressionBlocks({
       ? {
           text: rootList.typed,
           target: { kind: 'expression' },
-          slot: rootKnown ? { start: positions, argument: null } : null,
+          slot: rootKnown ? { rootContextPositions: contextPositions, argument: null } : null,
         }
       : null,
   );
@@ -721,7 +721,7 @@ export function ExpressionBlocks({
     expressionActions.add ? { label, onPress: addAt(at) } : null;
   const rootOffer = (typed: string): OfferGroup[] => {
     const rows = {
-      frame,
+      schema,
       node,
       typed,
       fits: rootFits,
@@ -733,7 +733,7 @@ export function ExpressionBlocks({
       onInput: (picked: string) => {
         void edits.setRoot(path, { kind: 'input', name: picked });
       },
-      onField: (picked: string) => {
+      onColumn: (picked: string) => {
         void edits.setRoot(path, { kind: 'column', name: picked });
       },
     };
@@ -757,7 +757,7 @@ export function ExpressionBlocks({
           void edits.setRootFunction(path, id);
         }),
       inputs: () => [inputGroup(rows)],
-      fields: () => [fieldGroup(rows)],
+      columns: () => [columnGroup(rows)],
     });
   };
 
@@ -778,13 +778,13 @@ export function ExpressionBlocks({
       {methods.map((call, at) => {
         const index = before + at;
         return (
-          <MethodBlock
+          <MethodToken
             key={index}
             path={under(path, methodSegment(index))}
             index={index}
             call={call}
             dtypes={dtypes}
-            frame={frame}
+            schema={schema}
             group={group}
             onAddAfter={addAt(index + 1)}
             moves={movesOf(names, at).map((move) => ({ ...move, to: before + move.to }))}
@@ -804,11 +804,11 @@ export function ExpressionBlocks({
           call === undefined ? undefined : namedArgumentOf(call, 'statement'),
         )}
         path={valuePath}
-        frame={frame}
+        schema={schema}
         label={label}
-        positions={within(
-          positions,
-          positionOfParameter(
+        contextPositions={within(
+          contextPositions,
+          contextPositionOfParameter(
             call === undefined ? null : (catalogue.entries.get(call.entry) ?? null),
             'statement',
           ),
@@ -847,7 +847,7 @@ export function ExpressionBlocks({
       )}
     >
       <Hint lines={lines} code={false}>
-        <Slot
+        <Picker
           label={label}
           tone={tone}
           look={look}
@@ -876,7 +876,7 @@ export function ExpressionBlocks({
           const whenCall = held.whenIndex === null ? when.call : methods[held.whenIndex];
           const entry =
             whenCall === undefined ? null : (catalogue.entries.get(whenCall.entry) ?? null);
-          const text = entry?.name ?? whenWord.text;
+          const shownName = entry?.name ?? whenWord.text;
           const hint = entry?.hint ?? whenWord.hint;
           const first = held.further === null;
           const caseAt = held.further;
@@ -901,24 +901,24 @@ export function ExpressionBlocks({
                   }
                   add={first ? addAfter(`Add a method after ${whenWord.text}`, before) : null}
                 >
-                  <Hint lines={[`${text} · ${hint}`]} code={false}>
-                    <Slot
-                      label={text}
+                  <Hint lines={[`${shownName} · ${hint}`]} code={false}>
+                    <Picker
+                      label={shownName}
                       tone="function"
                       look="plain"
                       names
                       buttonRef={first ? setRootWord : keepNothing}
                       describedAs={
                         first
-                          ? `Function ${text}, which the expression begins with`
-                          : `Method ${text} of ${pair}`
+                          ? `Function ${shownName}, the root of the expression`
+                          : `Method ${shownName} of ${pair}`
                       }
                       placeholder={first ? 'Search the functions' : 'Search the methods'}
                       offers={(typed) => [
                         titled(
                           first ? 'Functions' : 'Methods',
-                          matches(typed, text, hint)
-                            ? [offer(text, 'function', hint, () => undefined)]
+                          matches(typed, shownName, hint)
+                            ? [offer(shownName, 'function', hint, () => undefined)]
                             : [],
                         ),
                       ]}
@@ -934,8 +934,11 @@ export function ExpressionBlocks({
                         ? undefined
                         : namedArgumentOf(whenCall, CONDITION_PREDICATES)
                   }
-                  frame={frame}
-                  positions={within(positions, positionOfParameter(entry, CONDITION_PREDICATES))}
+                  schema={schema}
+                  contextPositions={within(
+                    contextPositions,
+                    contextPositionOfParameter(entry, CONDITION_PREDICATES),
+                  )}
                   tone="function"
                 />
               </Line>
@@ -947,7 +950,7 @@ export function ExpressionBlocks({
           );
         })}
         <Line>
-          <Block
+          <Token
             label={`+ ${whenWord.text}`}
             tone="ink"
             look="plain"
@@ -988,14 +991,14 @@ export function ExpressionBlocks({
           add={addAfter(`Add a method after ${elementWord}`, 0)}
         >
           <Hint lines={[`${elementWord} · ${elementHint}`]} code={false}>
-            <Slot
+            <Picker
               label={elementWord}
               tone="function"
               look="plain"
               wrong={rootWrong || elementRoot === null}
               names
               buttonRef={setRootWord}
-              describedAs={`Function ${elementWord}, which the expression begins with`}
+              describedAs={`Function ${elementWord}, the root of the expression`}
               placeholder="Search the functions"
               offers={(typed) => [
                 titled(
@@ -1018,13 +1021,13 @@ export function ExpressionBlocks({
         entry={rootEntry}
         call={rootCall}
         callPath={rootPath}
-        frame={frame}
+        schema={schema}
         name={rootSlot(
           rootEntry?.name ?? rootCall.entry,
           ROOT_FUNCTION_TONE,
           'plain',
           [`${rootEntry?.name ?? rootCall.entry} · ${rootEntry?.hint ?? 'not in the catalogue'}`],
-          `Function ${rootEntry?.name ?? rootCall.entry}, which the expression begins with`,
+          `Function ${rootEntry?.name ?? rootCall.entry}, the root of the expression`,
         )}
         methods={methods.length > 0 ? methodsDrawn : null}
       />
@@ -1038,7 +1041,7 @@ export function ExpressionBlocks({
           'value',
           expressionBody.isString ? 'quoted' : 'plain',
           [],
-          `Literal ${expressionBody.shown}, which the expression begins with`,
+          `Literal ${expressionBody.shown}, the root of the expression`,
         )}
         {methodsDrawn}
       </>
@@ -1050,10 +1053,10 @@ export function ExpressionBlocks({
           unset ? 'column' : rootName,
           unset ? 'value' : root.kind === 'input' ? 'input' : 'column',
           unset ? 'none' : 'plain',
-          rootInput === null ? fieldHint(column) : inputLines(rootInput),
+          rootInput === null ? columnHint(column) : inputLines(rootInput),
           unset
-            ? 'The column, input or function the expression begins with, not set'
-            : `${root.kind === 'input' ? 'Input' : 'Column'} ${rootName}, which the expression begins with`,
+            ? 'The root of the expression, a column, an input or a function, is not set'
+            : `${root.kind === 'input' ? 'Input' : 'Column'} ${rootName}, the root of the expression`,
         )}
         {methodsDrawn}
       </>

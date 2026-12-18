@@ -15,11 +15,11 @@ pub const TIME_UNIT: &[&str] = &["ns", "us", "ms"];
 /// The words Python's `epoch` takes for `time_unit`: the three units of a `TimeUnit`, and seconds
 /// and days, which `epoch` works out of them.
 pub const EPOCH_UNIT: &[&str] = &["ns", "us", "ms", "s", "d"];
-/// The words Python's `Ambiguous` takes: which of the two datetimes an ambiguous datetime, as at a
-/// DST transition where the clocks go back, stands for, and what to do where no word is given.
+/// The words Python's `Ambiguous` takes: which of the two datetimes an ambiguous datetime, at a DST
+/// transition, stands for, and what to do where no word is given.
 pub const AMBIGUOUS: &[&str] = &["earliest", "latest", "raise", "null"];
 /// The words Python's `replace_time_zone` takes for `non_existent`: what a non-existent datetime,
-/// as at a DST transition where the clocks go forward, gives.
+/// at a DST transition, gives.
 pub const NON_EXISTENT: &[&str] = &["raise", "null"];
 /// The words Python's `add_business_days` takes for `roll`: what a `Date` that is no business day
 /// gives, an error, the next business day or the one before.

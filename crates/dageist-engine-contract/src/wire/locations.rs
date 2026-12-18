@@ -115,7 +115,7 @@ impl WireSegment {
             },
             Segment::Root => Self::Root {},
             Segment::Method(index) => Self::Method {
-                index: encode_index("path link index", *index)?,
+                index: encode_index("path method index", *index)?,
             },
         })
     }
@@ -127,7 +127,7 @@ impl WireSegment {
             Self::Key { index } => Segment::Key(decode_index("path key index", index)?),
             Self::Value { index } => Segment::Value(decode_index("path value index", index)?),
             Self::Root {} => Segment::Root,
-            Self::Method { index } => Segment::Method(decode_index("path link index", index)?),
+            Self::Method { index } => Segment::Method(decode_index("path method index", index)?),
         })
     }
 }

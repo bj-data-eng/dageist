@@ -31,11 +31,11 @@ import type { Reordering } from './model/ordering';
  * Which of the things of one list is dragged: a plain item or entry, a column on the line, or a row
  * of the list.
  */
-export type Part = 'thing' | 'line' | 'row';
+export type DragKind = 'thing' | 'line' | 'row';
 
 /** A thing put down: where it was picked up and where it was put down, among the things of its part. */
 export interface Dropped {
-  readonly part: Part;
+  readonly part: DragKind;
   readonly from: number;
   readonly to: number;
   /** The element that was dragged, which says how many of its neighbours stand in view. */
@@ -126,7 +126,7 @@ export function Ordered({
 function useDraggable(
   id: string,
   index: number,
-  part: Part,
+  part: DragKind,
   grip: string,
   disabled = false,
 ): { readonly ref: (element: Element | null) => void; readonly dragged: boolean } {
@@ -174,7 +174,7 @@ export function DraggableThing({ index, children }: DraggableThingProps): React.
 }
 
 /** Wraps a column of a list of columns that stands on the line, so that it can be dragged. */
-export function DraggableField({ id, index, children }: EntryWrapProps): React.JSX.Element {
+export function DraggableColumn({ id, index, children }: EntryWrapProps): React.JSX.Element {
   const { ref, dragged } = useDraggable(id, index, 'line', BY_FIRST_WORD);
   return (
     <Dragged ref={ref} dragged={dragged}>

@@ -1,10 +1,10 @@
 //! Independent native Polars controls and observations joined with the editor walk.
 
 use crate::support::{
-    RequestContext, call, col_then, document, engine_context, expression_from, field,
+    RequestContext, call, col_then, column_argument, document, engine_context, expression_from,
     fixture_engine, integer_literal, many, named, parameter_scalar, step,
 };
-use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
+use dageist_catalog::allowed::{Context, Outer, Representative, ResultLength};
 use dageist_editor::allowed::{After, InsertionPoint};
 use dageist_editor::document::{Document, Walk, WalkedExpression};
 use dageist_engine_contract::{
@@ -101,8 +101,11 @@ fn expression_at<'a>(walk: &'a Walk, path: &[Segment]) -> &'a WalkedExpression {
         .unwrap_or_else(|| panic!("no expression at {path:?}"))
 }
 
-fn after(dtype: Representative, shape: Shape) -> After {
-    After::Value { dtype, shape }
+fn after(dtype: Representative, shape: ResultLength) -> After {
+    After::Value {
+        dtype,
+        result_length: shape,
+    }
 }
 
 fn at(context: Context, after: After) -> Option<InsertionPoint> {
@@ -138,7 +141,7 @@ fn a_literal_without_dtype_is_the_dtype_polars_gives_it_and_is_no_predicate_with
             vec![],
         )]) }),
     );
-    let refusal = walk.refusal().expect("a whole number is no predicate");
+    let refusal = walk.refusal().expect("an integer is no predicate");
     assert!(refusal.at_end());
     assert_eq!(
         refusal.refusal().source(),
@@ -154,10 +157,10 @@ fn a_literal_without_dtype_that_ends_a_condition_takes_the_dtype_of_the_values_b
     let condition = expression_from(
         call(
             "polars.when",
-            json!({ "predicates": many(vec![field("f")]) }),
+            json!({ "predicates": many(vec![column_argument("f")]) }),
         ),
         vec![
-            call("When.then", json!({ "statement": field("a") })),
+            call("When.then", json!({ "statement": column_argument("a") })),
             call("Then.otherwise", json!({ "statement": integer_literal(0) })),
             call("Expr.is_null", json!({})),
         ],
@@ -176,8 +179,14 @@ fn a_literal_without_dtype_that_ends_a_condition_takes_the_dtype_of_the_values_b
     assert_eq!(
         expression_at(&walk, &item("exprs", 0)).insertion_points()[2..],
         [
-            at(select, after(Representative::Int64, Shape::Many)),
-            at(select, after(Representative::Boolean, Shape::Many)),
+            at(
+                select,
+                after(Representative::Int64, ResultLength::FrameLength)
+            ),
+            at(
+                select,
+                after(Representative::Boolean, ResultLength::FrameLength)
+            ),
         ]
     );
 }
@@ -251,8 +260,14 @@ fn the_report_gives_each_expression_its_context_and_what_each_method_follows() {
     assert_eq!(
         walked.insertion_points(),
         [
-            at(select, after(Representative::Int64, Shape::Many)),
-            at(select, after(Representative::Int64, Shape::Many)),
+            at(
+                select,
+                after(Representative::Int64, ResultLength::FrameLength)
+            ),
+            at(
+                select,
+                after(Representative::Int64, ResultLength::FrameLength)
+            ),
         ]
     );
     // Polars' own answer is beside it.

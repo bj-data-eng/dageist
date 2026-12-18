@@ -10,7 +10,7 @@ use dageist_engine_contract::{Dtype, RefusalSource, Schema, TimeUnit, TimeZonePo
 use serde_json::{Value, json};
 
 use crate::support::{
-    RequestContext, call, col_then, document, engine_context, expression_from, field,
+    RequestContext, call, col_then, column_argument, document, engine_context, expression_from,
     integer_literal, many, schema, step,
 };
 
@@ -53,7 +53,7 @@ fn booleans(items: &[Option<bool>]) -> Value {
 /// The walk of the entry `id` with the keys `a` and `b` and the Booleans `given` for the parameter
 /// `parameter`, each as the entry takes them.
 fn walk_of(id: &str, parameter: &str, given: Value) -> Walk {
-    let keys = many(vec![field("a"), field("b")]);
+    let keys = many(vec![column_argument("a"), column_argument("b")]);
     match id {
         "LazyFrame.sort" => walked(&document(vec![step(
             "s",
@@ -68,7 +68,7 @@ fn walk_of(id: &str, parameter: &str, given: Value) -> Walk {
         "polars.arg_sort_by" => selected(expression_from(
             call(
                 id,
-                json!({ "exprs": field("a"), "more_exprs": many(vec![field("b")]), parameter: given }),
+                json!({ "exprs": column_argument("a"), "more_exprs": many(vec![column_argument("b")]), parameter: given }),
             ),
             vec![],
         )),
@@ -76,7 +76,7 @@ fn walk_of(id: &str, parameter: &str, given: Value) -> Walk {
             "a",
             vec![call(
                 id,
-                json!({ "by": many(vec![field("a")]), "more_by": many(vec![field("b")]), parameter: given }),
+                json!({ "by": many(vec![column_argument("a")]), "more_by": many(vec![column_argument("b")]), parameter: given }),
             )],
         )),
         _ => selected(col_then(
@@ -157,7 +157,7 @@ fn one_boolean_or_a_boolean_for_each_key_is_taken() {
 fn a_ranking_given_no_key_is_taken_as_a_step_given_none_is() {
     // Polars panics on a ranking of a column given no key where the table has rows, where it takes
     // the empty list of `sort_by` and of the steps, and its typing takes the list: the call it is
-    // meant to accept stays allowed, and the grid `keys-none` names the panic as a Polars bug.
+    // meant to accept stays allowed, and the grid `keys-empty` names the panic as a Polars bug.
     for id in ["Expr.top_k_by", "Expr.bottom_k_by"] {
         let walk = selected(col_then(
             "a",
@@ -227,7 +227,7 @@ fn a_ranking_claims_the_datetime_of_its_column_with_the_unit_and_the_zone_the_co
             let mut methods = between;
             methods.push(call(
                 id,
-                json!({ "by": many(vec![field("b")]), "k": integer_literal(1) }),
+                json!({ "by": many(vec![column_argument("b")]), "k": integer_literal(1) }),
             ));
             let walk = walked_over(
                 &table,

@@ -123,17 +123,17 @@ mod tests {
 
     use super::*;
 
-    fn key(text: String) -> Option<QuestionKey> {
-        QuestionKey::of(&WireOperation::Ask(WireQuery::ReadDate { date: text }))
+    fn key(string: String) -> Option<QuestionKey> {
+        QuestionKey::of(&WireOperation::Ask(WireQuery::ParseDate { date: string }))
     }
 
     fn record(cache: &mut PureAnswers, index: usize, result: String) -> bool {
         let key = key(index.to_string()).unwrap();
-        let answer = WireQueryAnswer::ReadDate(WireResult::Value(result.clone()));
+        let answer = WireQueryAnswer::ParseDate(WireResult::Value(result.clone()));
         let captured = key.capture(&answer);
         let stored = captured.is_some();
         let mut response = Response::Question(Box::new(QuestionReply::new(
-            Answer::ReadDate(Ok(result)),
+            Answer::ParseDate(Ok(result)),
             captured,
         )));
         cache.remember(Some(key), &mut response);
@@ -146,13 +146,13 @@ mod tests {
 
     #[test]
     fn canonical_question_identity_includes_the_variant_and_literal_bits() {
-        let text = "2024-03-29".to_owned();
-        let date = key(text.clone()).unwrap();
+        let string = "2024-03-29".to_owned();
+        let date = key(string.clone()).unwrap();
         let pattern = QuestionKey::of(&WireOperation::Ask(WireQuery::CheckPattern {
-            pattern: text.clone(),
+            pattern: string.clone(),
         }))
         .unwrap();
-        assert!(date == key(text).unwrap());
+        assert!(date == key(string).unwrap());
         assert!(date != pattern);
 
         let literal = |number| {

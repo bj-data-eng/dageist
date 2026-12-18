@@ -28,8 +28,8 @@ fn healthy_requests() {
     assert_eq!(initial.welcome.time_zone_policy, TimeZonePolicy::Validate);
     assert_eq!(initial.welcome.capabilities, [Capability::Questions]);
     assert_eq!(initial.welcome.build, BUILD);
-    assert_eq!(read_date(&client, "first"), "1:first");
-    assert_eq!(read_date(&client, "second"), "2:second");
+    assert_eq!(parse_date(&client, "first"), "1:first");
+    assert_eq!(parse_date(&client, "second"), "2:second");
     assert_eq!(ready(&client).epoch, initial.epoch);
     assert_eq!(fixture.launches().len(), 1);
     client.shutdown().unwrap();
@@ -46,7 +46,7 @@ fn healthy_idle_reaps_and_reopens() {
     let client = fixture.client("healthy", TimeZonePolicy::Validate);
     let first = ready(&client);
     let request_started = Instant::now();
-    assert_eq!(read_date(&client, "before idle"), "1:before idle");
+    assert_eq!(parse_date(&client, "before idle"), "1:before idle");
 
     let idle_budget = Duration::from_secs(60);
     wait_for_path_until(
@@ -57,10 +57,10 @@ fn healthy_idle_reaps_and_reopens() {
     wait_for_worker_exit(&fixture, first.epoch);
     assert_eq!(fixture.launches().len(), 1, "an idle close stays stopped");
 
-    assert_eq!(read_date(&client, "after idle"), "1:after idle");
+    assert_eq!(parse_date(&client, "after idle"), "1:after idle");
     let next = ready(&client);
     assert!(next.epoch.get() > first.epoch.get());
-    assert_eq!(read_date(&client, "same new worker"), "2:same new worker");
+    assert_eq!(parse_date(&client, "same new worker"), "2:same new worker");
     let launches = fixture.launches();
     assert_eq!(launches.len(), 2);
     assert_eq!(launches[0].epoch, first.epoch);
@@ -125,7 +125,7 @@ fn worker_environment_is_the_hosts() {
         let client = fixture.client("environment", policy);
         assert_eq!(ready(&client).welcome.time_zone_policy, policy);
         assert_eq!(
-            read_date(&client, "environment checked"),
+            parse_date(&client, "environment checked"),
             "1:environment checked"
         );
         client.shutdown().unwrap();
@@ -198,7 +198,7 @@ fn required_capabilities_precede_the_first_operation() {
         ],
     )
     .expect("create a host client");
-    let operation = question_failure(client.read_date(&context(CALL_BUDGET), "unadmitted"));
+    let operation = question_failure(client.parse_date(&context(CALL_BUDGET), "unadmitted"));
     let ready = client.readiness(&context(CALL_BUDGET)).unwrap_err();
     let retry = client.retry(&context(CALL_BUDGET)).unwrap_err();
     let launch = fixture.launches().pop().unwrap();
@@ -232,11 +232,11 @@ fn corrupt_output_retires_generation() {
         let initial = ready(&client);
         if scenario == "duplicate-reply" {
             assert_eq!(
-                read_date(&client, "completed earlier"),
+                parse_date(&client, "completed earlier"),
                 "1:completed earlier"
             );
         }
-        let error = question_failure(client.read_date(&context(CALL_BUDGET), "break pipe"));
+        let error = question_failure(client.parse_date(&context(CALL_BUDGET), "break pipe"));
         let failure = worker_failure(&error);
         let request_id = match scenario {
             "wrong-epoch" | "wrong-id" | "duplicate-reply" | "malformed" => None,
@@ -272,7 +272,7 @@ fn retired_epoch_preserves_the_truncated_reply() {
     let fixture = Fixture::new();
     let client = fixture.client("truncated", TimeZonePolicy::Validate);
     let original = ready(&client);
-    let error = question_failure(client.read_date(&context(CALL_BUDGET), "one admitted request"));
+    let error = question_failure(client.parse_date(&context(CALL_BUDGET), "one admitted request"));
     let failure = worker_failure(&error);
     let correlation = Some((original.epoch, RequestId::new(1)));
     assert_eq!(failure.retired_epoch(), Some(original.epoch));
@@ -306,17 +306,17 @@ fn replacement_failure_is_terminal() {
 
 fn exhaust_replacement(client: &EngineClient) -> [Epoch; 2] {
     let original = ready(client);
-    let first = question_failure(client.read_date(&context(CALL_BUDGET), "original request"));
+    let first = question_failure(client.parse_date(&context(CALL_BUDGET), "original request"));
     assert_first_request_exit(&first, 41, original.epoch);
 
     let replacement = ready_after_retirement(client);
     assert_ne!(replacement.epoch, original.epoch);
-    let second = question_failure(client.read_date(&context(CALL_BUDGET), "replacement request"));
+    let second = question_failure(client.parse_date(&context(CALL_BUDGET), "replacement request"));
     assert_first_request_exit(&second, 42, replacement.epoch);
 
     let readiness = client.readiness(&context(CALL_BUDGET)).unwrap_err();
     assert_first_request_exit(&readiness, 42, replacement.epoch);
-    let question = question_failure(client.read_date(&context(CALL_BUDGET), "later request"));
+    let question = question_failure(client.parse_date(&context(CALL_BUDGET), "later request"));
     assert_first_request_exit(&question, 42, replacement.epoch);
 
     [original.epoch, replacement.epoch]
@@ -368,7 +368,7 @@ fn explicit_retry_recovers_after_automatic_replacement_stops() {
         "explicit retry leaves a healthy worker in place"
     );
     assert_eq!(
-        read_date(&client, "after explicit retry"),
+        parse_date(&client, "after explicit retry"),
         "1:after explicit retry"
     );
     let launches = fixture.launches();
@@ -383,7 +383,7 @@ fn replacement_cancellation_retires_its_generation() {
     let fixture = Fixture::new();
     let client = fixture.client("exit-then-stall", TimeZonePolicy::Validate);
     let original = ready(&client);
-    let first = question_failure(client.read_date(&context(CALL_BUDGET), "original request"));
+    let first = question_failure(client.parse_date(&context(CALL_BUDGET), "original request"));
     assert_first_request_exit(&first, 41, original.epoch);
 
     let replacement = ready_after_retirement(&client);
@@ -457,7 +457,7 @@ fn sent_cancellation_reaps() {
 fn cancel_sent_question(fixture: &Fixture, client: &EngineClient, epoch: Epoch) -> EngineError {
     let request = context(CALL_BUDGET);
     thread::scope(|scope| {
-        let active = scope.spawn(|| client.read_date(&request, "in worker"));
+        let active = scope.spawn(|| client.parse_date(&request, "in worker"));
         fixture.wait_for_request(epoch);
         request.cancel();
         question_failure(active.join().unwrap())
@@ -469,7 +469,7 @@ fn sent_deadline_reaps() {
     let fixture = Fixture::new();
     let client = fixture.client("partial-reply", TimeZonePolicy::Validate);
     let initial = ready(&client);
-    let error = question_failure(client.read_date(&context(Duration::from_secs(2)), "in worker"));
+    let error = question_failure(client.parse_date(&context(Duration::from_secs(2)), "in worker"));
     assert!(error.is_deadline_exceeded() && error.source().is_none());
     assert!(epoch_marker(&fixture.0, "request", initial.epoch).exists());
     assert!(epoch_marker(&fixture.0, "partial", initial.epoch).exists());
@@ -482,10 +482,10 @@ fn unsent_deadline_leaves_worker_healthy() {
     let client = fixture.client("held-request", TimeZonePolicy::Validate);
     let initial = ready(&client);
     thread::scope(|scope| {
-        let active = scope.spawn(|| read_date(&client, &large_string()));
+        let active = scope.spawn(|| parse_date(&client, &large_string()));
         wait_for_path(&epoch_marker(&fixture.0, "held-opening", initial.epoch));
         let error =
-            question_failure(client.read_date(&context(Duration::from_millis(150)), "unsent"));
+            question_failure(client.parse_date(&context(Duration::from_millis(150)), "unsent"));
         assert!(error.is_deadline_exceeded());
         fs::write(
             epoch_marker(&fixture.0, "resume-opening", initial.epoch),
@@ -494,7 +494,7 @@ fn unsent_deadline_leaves_worker_healthy() {
         .unwrap();
         assert_eq!(active.join().unwrap(), "1:held");
     });
-    assert_eq!(read_date(&client, "after expiry"), "2:after expiry");
+    assert_eq!(parse_date(&client, "after expiry"), "2:after expiry");
     assert_eq!(ready(&client).epoch, initial.epoch);
     assert_eq!(fixture.launches().len(), 1);
     client.shutdown().unwrap();
@@ -505,7 +505,7 @@ fn stderr_is_drained_and_bounded() {
     let fixture = Fixture::new();
     let client = fixture.client("stderr", TimeZonePolicy::Validate);
     let initial = ready(&client);
-    let error = question_failure(client.read_date(&context(CALL_BUDGET), "write stderr"));
+    let error = question_failure(client.parse_date(&context(CALL_BUDGET), "write stderr"));
     let failure = worker_failure(&error);
     assert_eq!(
         failure.correlation(),
@@ -536,7 +536,7 @@ fn check_cold_latch(
         .readiness(&context(CALL_BUDGET))
         .expect_err("ordinary readiness must observe the initial startup failure");
     let operation =
-        question_failure(client.read_date(&context(CALL_BUDGET), "blocked before Welcome"));
+        question_failure(client.parse_date(&context(CALL_BUDGET), "blocked before Welcome"));
     for error in [readiness, operation] {
         assert_eq!(error.to_string(), startup.to_string());
         assert_eq!(worker_failure(&error).correlation(), Some((original, None)));

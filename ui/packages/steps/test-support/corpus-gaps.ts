@@ -31,7 +31,7 @@ import { linesPath } from '../src/model/conditions';
 import type { ExpressionView, Path } from '../src/model/doc';
 import {
   ROOT_SEGMENT,
-  fieldNameOf,
+  columnNameOf,
   itemSegment,
   keySegment,
   methodSegment,
@@ -157,11 +157,11 @@ export function argumentFits(control: ParameterControl, value: ArgumentView): st
       if (value.kind === 'list') {
         return value.items.every((item) => item.kind === 'boolean' || item.kind === 'choice')
           ? null
-          : 'an item that is no flag or choice';
+          : 'an item that is no Boolean or choice';
       }
       return value.kind === 'boolean' || value.kind === 'choice'
         ? null
-        : `a ${value.kind}, where a flag or a choice for each item is drawn`;
+        : `a ${value.kind}, where a Boolean or a choice for each item is drawn`;
     default:
       return control satisfies never;
   }
@@ -181,7 +181,7 @@ function rootKindOf(root: RootView, inputs: readonly InputView[]): RootKind | nu
       return input?.kind === 'list' ? 'connectedList' : null;
     }
     case 'call': {
-      if (fieldNameOf(root.call) !== null) return 'column';
+      if (columnNameOf(root.call) !== null) return 'column';
       if (root.call.entry === 'polars.lit') {
         switch (root.call.arguments[0]?.value.kind) {
           case 'integer':
@@ -209,7 +209,7 @@ function rootKindOf(root: RootView, inputs: readonly InputView[]): RootKind | nu
 function offersFor(insertionPoint: InsertionPointView, entry: string, verdict: VerdictView) {
   return {
     insertionPoint,
-    entries: [{ entry, verdict, argument: null, leftOut: null, slots: [] }],
+    entries: [{ entry, verdict, argument: null, leftOut: null, unsetParameters: [] }],
   };
 }
 
@@ -217,7 +217,7 @@ function offersFor(insertionPoint: InsertionPointView, entry: string, verdict: V
 const ALLOWED: VerdictView = {
   kind: 'allowed',
   result: null,
-  shape: 'one',
+  resultLength: 'scalar',
   ending: { kind: 'allowed' },
 };
 
@@ -676,7 +676,7 @@ function rootWord(root: RootView, inputs: readonly InputView[]): string {
       return input?.kind === 'list' ? 'connectedList' : `input ${root.name}`;
     }
     case 'call': {
-      if (fieldNameOf(root.call) !== null) return 'column';
+      if (columnNameOf(root.call) !== null) return 'column';
       if (root.call.entry === 'polars.lit') {
         const kind = root.call.arguments[0]?.value.kind;
         if (kind === 'integer') return 'literal integer';

@@ -264,14 +264,14 @@ impl FrameLeases {
     pub(crate) fn table_handle(&self, table: TableRef<'_>) -> OperationResult<WireTableRef> {
         let handle = self.active_handle(self.table_lease(table), Failure::StaleTable)?;
         Ok(match table {
-            TableRef::Window(_) => WireTableRef::Window(handle),
+            TableRef::WorkingWindow(_) => WireTableRef::WorkingWindow(handle),
             TableRef::Stored(_) => WireTableRef::Stored(handle),
         })
     }
 
     fn table_lease<'a>(&self, table: TableRef<'a>) -> Result<&'a ResourceLease, HandleError> {
         match table {
-            TableRef::Window(table) => table.payload(&self.owner),
+            TableRef::WorkingWindow(table) => table.payload(&self.owner),
             TableRef::Stored(table) => table.payload(&self.owner),
         }
     }
@@ -476,11 +476,11 @@ impl FrameLeases {
                 WireInputError::into_model,
                 Response::ReadColumn,
             ),
-            WireReply::ReadParameter(outcome) => checked_reply(
+            WireReply::ParseParameter(outcome) => checked_reply(
                 outcome,
                 |value: WireScalar| value.into_model().map_err(WorkerFailure::Model),
                 WireInputError::into_model,
-                Response::ReadParameter,
+                Response::ParseParameter,
             ),
             WireReply::DescribeInputs(outcome) => checked_reply(
                 outcome,
@@ -1535,15 +1535,18 @@ mod tests {
     }
 
     #[test]
-    fn abandoned_table_replies_release_the_exact_window_and_stored_tokens() {
+    fn abandoned_table_replies_release_the_exact_working_window_and_stored_tokens() {
         let leases = Arc::new(FrameLeases::new());
         leases.publish(FIRST);
-        let window = handle(FIRST, 1, HandleKind::Table);
+        let working_window = handle(FIRST, 1, HandleKind::Table);
         let stored = handle(FIRST, 2, HandleKind::ParquetTable);
         let mut last_token = 0;
 
         for (token, reply) in [
-            (window, WireReply::LoadKeys(WireResult::Value(window))),
+            (
+                working_window,
+                WireReply::LoadKeys(WireResult::Value(working_window)),
+            ),
             (stored, WireReply::OpenParquet(WireResult::Value(stored))),
         ] {
             let (response, retires_worker) =
@@ -1552,8 +1555,8 @@ mod tests {
             match (&response, token.kind()) {
                 (Response::LoadKeys(Ok(table)), HandleKind::Table) => {
                     assert_eq!(
-                        leases.table_handle(TableRef::Window(table)).unwrap(),
-                        WireTableRef::Window(token)
+                        leases.table_handle(TableRef::WorkingWindow(table)).unwrap(),
+                        WireTableRef::WorkingWindow(token)
                     );
                 }
                 (Response::OpenParquet(Ok(table)), HandleKind::ParquetTable) => {

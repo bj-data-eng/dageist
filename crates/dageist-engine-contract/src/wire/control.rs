@@ -30,8 +30,8 @@ mod hex_identity {
     pub(super) fn deserialize<'de, D: Deserializer<'de>>(
         deserializer: D,
     ) -> Result<[u8; 32], D::Error> {
-        let text = String::deserialize(deserializer)?;
-        decode_hex("identity", &text).map_err(serde::de::Error::custom)
+        let string = String::deserialize(deserializer)?;
+        decode_hex("identity", &string).map_err(serde::de::Error::custom)
     }
 }
 
@@ -187,7 +187,7 @@ pub enum StoppableCall {
     /// A read of working rows.
     WorkingRows,
     /// A document whose schema is resolved, which the editor walks.
-    Plan,
+    SchemaResolution,
 }
 
 /// One closed kind of control message.
@@ -503,13 +503,13 @@ mod budget {
     pub(super) const MARKER: &[u8] = br#""remaining_ms":"00000000000000000000""#;
 
     pub(super) fn digits(value: u64) -> [u8; WIDTH] {
-        let mut text = [b'0'; WIDTH];
+        let mut string = [b'0'; WIDTH];
         let mut rest = value;
-        for digit in text.iter_mut().rev() {
+        for digit in string.iter_mut().rev() {
             *digit = b'0' + (rest % 10) as u8;
             rest /= 10;
         }
-        text
+        string
     }
 
     #[expect(
@@ -517,18 +517,19 @@ mod budget {
         reason = "serde passes the field by reference"
     )]
     pub(super) fn serialize<S: Serializer>(value: &u64, serializer: S) -> Result<S::Ok, S::Error> {
-        let text = digits(*value);
-        serializer.serialize_str(std::str::from_utf8(&text).expect("ASCII digits"))
+        let string = digits(*value);
+        serializer.serialize_str(std::str::from_utf8(&string).expect("ASCII digits"))
     }
 
     pub(super) fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u64, D::Error> {
-        let text = Cow::<str>::deserialize(deserializer)?;
-        if text.len() != WIDTH || !text.bytes().all(|byte| byte.is_ascii_digit()) {
+        let string = Cow::<str>::deserialize(deserializer)?;
+        if string.len() != WIDTH || !string.bytes().all(|byte| byte.is_ascii_digit()) {
             return Err(de::Error::custom(format!(
                 "a time budget is {WIDTH} decimal digits"
             )));
         }
-        text.parse()
+        string
+            .parse()
             .map_err(|_| de::Error::custom("a time budget is a 64-bit value"))
     }
 }

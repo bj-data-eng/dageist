@@ -28,8 +28,8 @@ impl Resource {
         }
     }
 
-    fn is_window(&self) -> bool {
-        matches!(self, Self::Table(PinnedTable::Window(_)))
+    fn is_working_window(&self) -> bool {
+        matches!(self, Self::Table(PinnedTable::WorkingWindow(_)))
     }
 
     /// The estimated bytes of the rows this lease holds, where the engine knows them.
@@ -43,21 +43,21 @@ impl Resource {
 
 #[derive(Clone)]
 pub(super) enum PinnedTable {
-    Window(Table),
+    WorkingWindow(Table),
     Stored(ParquetTable),
 }
 
 impl PinnedTable {
     fn kind(&self) -> HandleKind {
         match self {
-            Self::Window(_) => HandleKind::Table,
+            Self::WorkingWindow(_) => HandleKind::Table,
             Self::Stored(_) => HandleKind::ParquetTable,
         }
     }
 
     pub(super) fn as_ref(&self) -> TableRef<'_> {
         match self {
-            Self::Window(table) => TableRef::Window(table),
+            Self::WorkingWindow(table) => TableRef::WorkingWindow(table),
             Self::Stored(table) => TableRef::Stored(table),
         }
     }
@@ -71,7 +71,7 @@ pub(super) struct Resources {
     epoch: Epoch,
     last: u64,
     live: BTreeMap<NonZeroU64, Resource>,
-    windows: usize,
+    working_windows: usize,
     working_bytes: usize,
 }
 
@@ -81,7 +81,7 @@ impl Resources {
             epoch,
             last: 0,
             live: BTreeMap::new(),
-            windows: 0,
+            working_windows: 0,
             working_bytes: 0,
         }
     }
@@ -92,8 +92,8 @@ impl Resources {
     }
 
     /// Refuses a request that would make one more working window than the engine keeps.
-    pub(super) fn admit_window(&self) -> Result<(), EngineError> {
-        Limit::LiveWindows.check(self.windows as u64 + 1)
+    pub(super) fn admit_working_window(&self) -> Result<(), EngineError> {
+        Limit::LiveWorkingWindows.check(self.working_windows as u64 + 1)
     }
 
     /// Refuses a request that could make working rows the engine has no room for: one more set
@@ -107,7 +107,7 @@ impl Resources {
         table: WireTableRef,
     ) -> Result<Result<PinnedTable, EngineError>, WorkerError> {
         let (handle, kind) = match table {
-            WireTableRef::Window(handle) => (handle, HandleKind::Table),
+            WireTableRef::WorkingWindow(handle) => (handle, HandleKind::Table),
             WireTableRef::Stored(handle) => (handle, HandleKind::ParquetTable),
         };
         self.resolve(handle, kind, |resource| match resource {
@@ -173,7 +173,7 @@ impl Resources {
         }
         for handle in handles {
             if let Some(resource) = self.live.remove(&handle.token()) {
-                self.windows -= usize::from(resource.is_window());
+                self.working_windows -= usize::from(resource.is_working_window());
                 self.working_bytes -= resource.working_bytes();
             }
         }
@@ -198,7 +198,7 @@ impl Resources {
             return Err(WorkerError::Protocol("stale prospective resource token"));
         }
         self.last = handle.token().get();
-        self.windows += usize::from(resource.is_window());
+        self.working_windows += usize::from(resource.is_working_window());
         self.working_bytes += resource.working_bytes();
         self.live.insert(handle.token(), resource);
         Ok(())
@@ -331,27 +331,35 @@ mod tests {
         let foreign = Epoch::new(2).expect("another epoch");
         let owner = HandleOwner::new();
         let mut resources = Resources::new(epoch);
-        let window = resources
-            .issue(Resource::Table(PinnedTable::Window(Table::with_payload(
-                &owner, "window",
-            ))))
-            .expect("a window token");
+        let working_window = resources
+            .issue(Resource::Table(PinnedTable::WorkingWindow(
+                Table::with_payload(&owner, "window"),
+            )))
+            .expect("a working window token");
         let stored = resources
             .issue(Resource::Table(PinnedTable::Stored(
                 ParquetTable::with_payload(&owner, "stored"),
             )))
             .expect("a stored token");
-        assert_eq!(stored.token().get(), window.token().get() + 1);
-        assert_eq!(window.kind(), HandleKind::Table);
+        assert_eq!(stored.token().get(), working_window.token().get() + 1);
+        assert_eq!(working_window.kind(), HandleKind::Table);
         assert_eq!(stored.kind(), HandleKind::ParquetTable);
-        assert!(resources.table(WireTableRef::Window(stored)).is_err());
+        assert!(
+            resources
+                .table(WireTableRef::WorkingWindow(stored))
+                .is_err()
+        );
         let crossed = WireHandle::new(epoch, stored.token(), HandleKind::Table);
-        assert!(resources.table(WireTableRef::Window(crossed)).is_err());
+        assert!(
+            resources
+                .table(WireTableRef::WorkingWindow(crossed))
+                .is_err()
+        );
         let other_epoch = WireHandle::new(foreign, stored.token(), HandleKind::ParquetTable);
         assert!(resources.table(WireTableRef::Stored(other_epoch)).is_err());
 
-        let window_pin = resources
-            .table(WireTableRef::Window(window))
+        let working_window_pin = resources
+            .table(WireTableRef::WorkingWindow(working_window))
             .unwrap()
             .expect("a native pin");
         let stored_pin = resources
@@ -359,11 +367,11 @@ mod tests {
             .unwrap()
             .expect("a native pin");
         resources
-            .release(&[stored, window])
+            .release(&[stored, working_window])
             .expect("a mixed release");
         assert!(
             resources
-                .table(WireTableRef::Window(window))
+                .table(WireTableRef::WorkingWindow(working_window))
                 .unwrap()
                 .is_err()
         );
@@ -373,13 +381,13 @@ mod tests {
                 .unwrap()
                 .is_err()
         );
-        let TableRef::Window(window) = window_pin.as_ref() else {
-            panic!("the window pin must keep its role");
+        let TableRef::WorkingWindow(working_window) = working_window_pin.as_ref() else {
+            panic!("the working window pin must keep its role");
         };
         let TableRef::Stored(stored) = stored_pin.as_ref() else {
             panic!("the stored pin must keep its role");
         };
-        assert_eq!(window.payload::<&str>(&owner), Ok(&"window"));
+        assert_eq!(working_window.payload::<&str>(&owner), Ok(&"window"));
         assert_eq!(stored.payload::<&str>(&owner), Ok(&"stored"));
     }
 }

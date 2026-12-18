@@ -1,5 +1,5 @@
 //! The sample the application opens on, in `samples/orders`: made into a workspace as the host
-//! makes it, every node works out with no problem, and the chain of transforms gives the summary
+//! makes it, every node works out with no problem, and the transforms, one after another, give the summary
 //! worked out here by hand from the sample's rows.
 
 use dageist_engine_contract::FrameRows;

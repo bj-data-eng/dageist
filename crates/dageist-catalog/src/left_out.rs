@@ -154,7 +154,7 @@ pub fn left_out() -> &'static [LeftOut] {
 //   holds no null.
 // - `Expr.repeat_by` gives a list for each value, as long as the count the column it is given holds
 //   for that row, and refuses a negative count at execution, with "conversion from `i64` to `u32`
-//   failed": how long each list is and whether a row is refused are for the rows to say, which no
+//   failed": how long each sub-list is and whether a row is refused are for the rows to say, which no
 //   table of the walk measures, so it waits for a way to say what a column holds.
 // - `Expr.item` gives the single value of an expression and refuses one that has none or more than
 //   one, with "aggregation 'item' expected a single value, got 4 values". The shapes of the walk say

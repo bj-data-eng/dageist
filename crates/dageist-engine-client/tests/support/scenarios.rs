@@ -62,7 +62,7 @@ pub(crate) const MEMORY_BEFORE_REPLACEMENT_EXIT: &str = "exit-twice-after-memory
 pub(crate) const PANIC_BESIDE_QUESTION: &str = "panic-beside-question";
 
 /// The question the worker of `PANIC_BESIDE_QUESTION` answers as a panic of Polars.
-pub(crate) const PANIC_TEXT: &str = "the question that panics";
+pub(crate) const PANIC_QUESTION: &str = "the question that panics";
 
 /// What the panic says, and where it was raised.
 pub(crate) const PANIC_MESSAGE: &str = "cannot get ref Float64 from Boolean";
@@ -81,7 +81,7 @@ pub(crate) const REJECTED_FRAME_PATH: &str = "refused controlled dataframe.parqu
 
 pub(crate) const FIXTURE_PARAMETER: &str = "170141183460469231731687303715884105727";
 
-pub(crate) const WINDOW_DIRECTORY: &str = "controlled window cache";
+pub(crate) const WORKING_WINDOW_DIRECTORY: &str = "controlled window cache";
 
 pub(crate) const STORED_DIRECTORY: &str = "controlled stored cache";
 
@@ -96,7 +96,7 @@ pub(crate) const MIXED_BLOCK_PREFIX: &str = "mixed-block-first-chunk";
 pub(crate) const MIXED_FRAME_RETURNED: &str = "mixed-frame-returned-with-block-pending";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum PlanFixture {
+pub(crate) enum SchemaResolutionFixture {
     Complete,
     Stop,
     Empty,
@@ -110,10 +110,10 @@ pub(crate) enum PlanFixture {
     AfterEngine,
 }
 
-impl PlanFixture {
+impl SchemaResolutionFixture {
     pub(crate) fn name(self) -> &'static str {
         match self {
-            Self::Complete => "frame-document-plan",
+            Self::Complete => "frame-document-schema-resolution",
             Self::Stop => "frame-document-editor-stop",
             Self::Empty => "frame-document-empty",
             Self::Refusal => "frame-document-refusal",
@@ -143,17 +143,17 @@ impl PlanFixture {
     }
 }
 
-pub(crate) const MULTIPART_WALK_FIELD_TAIL: &str = "last authenticated column bytes";
+pub(crate) const MULTIPART_WALK_COLUMN_TAIL: &str = "last authenticated column bytes";
 
-pub(crate) fn multipart_walk_field_prefix_len() -> usize {
+pub(crate) fn multipart_walk_column_prefix_len() -> usize {
     FrameKind::Control.payload_limit() + WireChunk::data_limit() / 2
 }
 
 pub(crate) fn amount_schema() -> Schema {
-    Schema::try_from_fields(vec![Field::new("amount", Dtype::Int64)]).unwrap()
+    Schema::try_from_columns(vec![Field::new("amount", Dtype::Int64)]).unwrap()
 }
 
-pub(crate) fn multipart_terminal_plan_calls() -> [Call; 2] {
+pub(crate) fn multipart_terminal_schema_resolution_calls() -> [Call; 2] {
     let col = Root::Call(Call::from_parts(
         "polars.col",
         vec![NamedArgument::new(
@@ -232,7 +232,7 @@ pub(crate) fn oversized_cast_literal() -> LiteralValue {
 }
 
 pub(crate) fn cast_literal_lookup_schema() -> Schema {
-    Schema::try_from_fields(vec![Field::new("category", Dtype::String)]).unwrap()
+    Schema::try_from_columns(vec![Field::new("category", Dtype::String)]).unwrap()
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -272,40 +272,40 @@ pub(crate) fn wait_for_path_until(path: &Path, deadline: Instant) {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum CooperativePlanFixture {
+pub(crate) enum CooperativeSchemaResolutionFixture {
     HeldLookup,
     HeldCastLiteral,
     LateDecision,
     Engine,
 }
 
-impl CooperativePlanFixture {
+impl CooperativeSchemaResolutionFixture {
     pub(crate) fn holds_a_child(self) -> bool {
         matches!(self, Self::HeldLookup | Self::HeldCastLiteral)
     }
 
     pub(crate) fn name(self) -> &'static str {
         match self {
-            Self::HeldLookup => "frame-document-plan-stop-held-lookup",
-            Self::HeldCastLiteral => "frame-document-plan-stop-held-cast-literal",
-            Self::LateDecision => "frame-document-plan-stop-late-decision",
-            Self::Engine => "frame-document-plan-stop-engine",
+            Self::HeldLookup => "frame-document-schema-resolution-stop-held-lookup",
+            Self::HeldCastLiteral => "frame-document-schema-resolution-stop-held-cast-literal",
+            Self::LateDecision => "frame-document-schema-resolution-stop-late-decision",
+            Self::Engine => "frame-document-schema-resolution-stop-engine",
         }
     }
 }
 
 pub(crate) const COOPERATIVE_CAST_LITERAL: &str = "held cast literal é";
 
-pub(crate) fn cooperative_plan_gate_error() -> EngineError {
-    EngineError::request("fixture Plan editor", "ordinary gate error")
+pub(crate) fn cooperative_schema_resolution_gate_error() -> EngineError {
+    EngineError::request("fixture schema resolution editor", "ordinary gate error")
 }
 
-pub(crate) fn cooperative_plan_source_schema() -> Schema {
-    Schema::try_from_fields(vec![Field::new("amount", Dtype::Int64)]).unwrap()
+pub(crate) fn cooperative_schema_resolution_source_schema() -> Schema {
+    Schema::try_from_columns(vec![Field::new("amount", Dtype::Int64)]).unwrap()
 }
 
-pub(crate) fn cooperative_plan_lookup_schema() -> Schema {
-    Schema::try_from_fields(vec![Field::new("code", Dtype::String)]).unwrap()
+pub(crate) fn cooperative_schema_resolution_lookup_schema() -> Schema {
+    Schema::try_from_columns(vec![Field::new("code", Dtype::String)]).unwrap()
 }
 
 #[derive(Clone, Copy)]
@@ -343,8 +343,8 @@ impl WorkingDocumentFixture {
     pub(crate) fn source_schema(self) -> Schema {
         use dageist_engine_contract::TimeUnit;
         if matches!(self, Self::CountedFailure) {
-            Schema::try_from_fields(vec![
-                Field::new("moment", Dtype::Datetime(TimeUnit::Microseconds, None)),
+            Schema::try_from_columns(vec![
+                Field::new("timestamp", Dtype::Datetime(TimeUnit::Microseconds, None)),
                 Field::new("bad", Dtype::String),
             ])
             .unwrap()
@@ -353,7 +353,7 @@ impl WorkingDocumentFixture {
         }
     }
 
-    pub(crate) fn plan(self) -> ([StepId; 2], [Call; 2]) {
+    pub(crate) fn steps_and_calls(self) -> ([StepId; 2], [Call; 2]) {
         let reverse = Call::from_parts("LazyFrame.reverse", vec![]);
         let head = Call::from_parts(
             "LazyFrame.head",
@@ -372,7 +372,7 @@ impl WorkingDocumentFixture {
             Self::CountedFailure => {
                 let bad = Expression::from_parts(column("bad"), vec![]);
                 let offset = Expression::from_parts(
-                    column("moment"),
+                    column("timestamp"),
                     vec![Call::from_parts(
                         "Expr.dt.offset_by",
                         vec![NamedArgument::new("by", Value::Expression(bad))],
@@ -441,7 +441,7 @@ pub(crate) fn working_document_row_error() -> EngineError {
 pub(crate) fn working_document_refusal(step: StepId) -> StepRefusal {
     StepRefusal::new(
         Location::of_step(0, Some(step)).then(Segment::Root),
-        RunCause::Planning(Arc::new(EngineError::backend(io::Error::other(
+        RunCause::SchemaResolution(Arc::new(EngineError::backend(io::Error::other(
             "column absent was not found",
         )))),
     )

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { DecodeError } from './decode';
 import { decodeCatalogue } from './decode-catalogue';
 import catalogueFixture from '../fixtures/catalogue.json';
-import { at, replaced, withField, without } from '../test-support/tamper';
+import { at, replaced, withProperty, without } from '../test-support/tamper';
 
 // The fixture is the host's catalogue, written from Rust by its snapshot test. It is read as
 // `unknown`, as the host's answer is, and the decoder is what says what it is.
@@ -100,7 +100,7 @@ describe('the catalogue the host sends', () => {
           shape: { shape: 'one' },
           default: { kind: 'integer', value: 1 },
           defaultSetting: { kind: 'integer', value: 1, shown: '1' },
-          position: null,
+          contextPosition: null,
           offered: true,
         },
         {
@@ -109,9 +109,9 @@ describe('the catalogue the host sends', () => {
           hint: 'value to fill the resulting nulls with',
           kind: { kind: 'expression' },
           shape: { shape: 'one' },
-          default: { kind: 'none' },
+          default: { kind: 'pythonNone' },
           defaultSetting: null,
-          position: null,
+          contextPosition: null,
           offered: true,
         },
       ],
@@ -197,18 +197,21 @@ describe('the catalogue the host sends', () => {
     expect(kindOf('Expr.dt.replace_time_zone', 'ambiguous')).toMatchObject({ kind: 'choice' });
   });
 
-  it('is read with the position of an expression parameter that a named position holds', () => {
+  it('is read with the context position of an expression parameter that a named context position holds', () => {
     const entries = decodeCatalogue(catalogue).entries;
-    const position = (id: string, name: string) =>
+    const contextPosition = (id: string, name: string) =>
       entries.find((entry) => entry.id === id)?.parameters.find((found) => found.name === name)
-        ?.position;
-    expect(position('LazyFrame.join', 'right_on')).toEqual({ kind: 'outer', name: 'join_right' });
-    expect(position('Expr.over', 'partition_by')).toEqual({
+        ?.contextPosition;
+    expect(contextPosition('LazyFrame.join', 'right_on')).toEqual({
+      kind: 'outer',
+      name: 'join_right',
+    });
+    expect(contextPosition('Expr.over', 'partition_by')).toEqual({
       kind: 'nested',
       name: 'over.partition_by',
     });
-    expect(position('Expr.shift', 'n')).toBeNull();
-    expect(position('LazyFrame.join', 'how')).toBeNull();
+    expect(contextPosition('Expr.shift', 'n')).toBeNull();
+    expect(contextPosition('LazyFrame.join', 'how')).toBeNull();
   });
 
   it('is read with the dtypes a document names by one word', () => {
@@ -287,13 +290,13 @@ describe('the catalogue the host sends', () => {
     );
   });
 
-  it('is refused where a parameter names a position the tables do not', () => {
+  it('is refused where a parameter names a context position the tables do not', () => {
     const over = parameterPath(catalogue, 'Expr.over', 'partition_by');
     const refused = refusal(
-      replaced(catalogue, [...over, 'position'], { kind: 'nested', name: 'over.by' }),
+      replaced(catalogue, [...over, 'contextPosition'], { kind: 'nested', name: 'over.by' }),
     );
     expect(refused.path).toBe(
-      `$.entries[${String(over[1])}].parameters[${String(over[3])}].position.name`,
+      `$.entries[${String(over[1])}].parameters[${String(over[3])}].contextPosition.name`,
     );
     expect(refused.problem).toContain('must be one of "over.partition_by"');
   });
@@ -318,7 +321,7 @@ describe('the catalogue the host sends', () => {
     expect(refusal(replaced(catalogue, [...base, 'lazy'], 'yes')).message).toBe(
       `$.entries[${String(shift)}].lazy: must be a Boolean, not a string`,
     );
-    expect(refusal(withField(catalogue, [], 'version', 1)).message).toBe(
+    expect(refusal(withProperty(catalogue, [], 'version', 1)).message).toBe(
       '$: has the key "version", which the contract lacks',
     );
     expect(refusal(replaced(catalogue, ['entries'], {})).message).toBe(

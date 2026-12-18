@@ -2,14 +2,14 @@
  * @file The design system: primitive components every feature draws with.
  * Nothing here knows about dataframes, steps or tables. The colour and font
  * tokens these components use are defined in the shell's stylesheet, which
- * also imports `blocks.css`, the styles of the words "code" is written in.
+ * also imports `tokens.css`, the styles of the words "code" is written in.
  * The components under `shadcn/` are copied from shadcn/ui
  * (https://ui.shadcn.com), MIT License, Copyright (c) 2023 shadcn, and
  * drawn in the same tokens.
  */
 
-export { Block, Equals, Seam, Word } from './Block';
-export type { BlockProps, Look, Tone } from './Block';
+export { Token, Equals, Seam, Word } from './Token';
+export type { TokenProps, Look, Tone } from './Token';
 export { FreshContext, Line, Lines, Note, Notes } from './Lists';
 export type { Fresh } from './Lists';
 export {
@@ -21,9 +21,9 @@ export {
   GivenSelect,
   Ground,
   Method,
-  PartName,
-  PartValue,
-  Parts,
+  ParameterName,
+  ArgumentCell,
+  ParameterGrid,
 } from './Rows';
 export { Hint } from './Hint';
 export type { HintLines, HintProps } from './Hint';
@@ -37,8 +37,8 @@ export { SyntaxUnit } from './SyntaxUnit';
 export type { SyntaxUnitActions, SyntaxUnitProps, SideAction } from './SyntaxUnit';
 export { Popover } from './Popover';
 export type { PopoverProps } from './Popover';
-export { ManySlot, Slot, entriesInView } from './Slot';
-export type { Entry, EntryWrapProps, ManySlotProps, SlotProps } from './Slot';
+export { MultiPicker, Picker, entriesInView } from './Picker';
+export type { Entry, EntryWrapProps, MultiPickerProps, PickerProps } from './Picker';
 export { ToggleButton } from './ToggleButton';
 export type { ToggleButtonProps } from './ToggleButton';
 export { TokenInput } from './TokenInput';

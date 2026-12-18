@@ -9,7 +9,7 @@ use polars::prelude::{DataFrame, DataType, Engine, Expr, IntoLazy, NamedFrom, Se
 use crate::catalog::{Argument, Arguments};
 use dageist_engine_contract::BuildError;
 
-use super::build::{boolean, integers, method, none, run};
+use super::build::{boolean, integers, method, no_arguments, run};
 
 /// The frame `frame` selected through `expression`, as the column `out`.
 fn selected(frame: &DataFrame, expression: Expr) -> DataFrame {
@@ -137,7 +137,7 @@ fn set_sorted_refuses_an_argument_that_is_no_boolean() {
             col("a"),
             &Arguments::new().with(name, Argument::Choice("yes".to_owned())),
         );
-        assert!(refused.is_err(), "{name} took a word for a flag");
+        assert!(refused.is_err(), "{name} took a string for a Boolean");
     }
 }
 
@@ -172,7 +172,7 @@ fn shuffle_with_a_seed_gives_the_order_python_gives() {
 #[test]
 fn shuffle_without_a_seed_gives_the_values_in_some_order() {
     for arguments in [
-        none(),
+        no_arguments(),
         Arguments::new().with("seed", Argument::Boolean(None)),
     ] {
         let built = method("Expr.shuffle", col("a"), &arguments).expect("the method builds");
@@ -198,7 +198,7 @@ fn shuffle_without_a_seed_gives_the_values_in_some_order() {
 fn shuffle_builds_no_seed_where_none_is_given_and_the_seed_where_one_is() {
     let unseeded = col("a").shuffle(None);
     for arguments in [
-        none(),
+        no_arguments(),
         Arguments::new().with("seed", Argument::Boolean(None)),
     ] {
         let built = method("Expr.shuffle", col("a"), &arguments).expect("the method builds");

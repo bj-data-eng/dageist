@@ -4,7 +4,7 @@
 use super::by_index::{Picked, is_by_index, picked};
 use super::literals::is_a_number_of_a_dtype;
 use super::structs::struct_inputs;
-use super::time::{DATETIME_PARTS, PARTS_OF_A_LENGTH, all_parts_fold};
+use super::time::{DATETIME_PARTS, DURATION_PARTS, all_parts_fold};
 use super::{WalkRefusal, WalkedCall, Walker};
 use crate::allowed::{Ending, Fields};
 use dageist_catalog::allowed::{
@@ -162,8 +162,8 @@ pub(super) fn named_by_col(root: &Call) -> Option<Vec<String>> {
         Some(_) => return None,
         None => {}
     }
-    let mut met = std::collections::HashSet::new();
-    names.retain(|name| met.insert(name.clone()));
+    let mut seen = std::collections::HashSet::new();
+    names.retain(|name| seen.insert(name.clone()));
     (!names.is_empty()
         && !names
             .iter()
@@ -177,7 +177,7 @@ pub(super) fn picks_by_a_pattern(root: &Root) -> bool {
         if call.entry_id() == "polars.col" && named_by_col(call).is_none())
 }
 
-/// The first column the first call of an expression reads and the first `methods` calls after it, the
+/// The first column the root of an expression reads and the first `methods` calls after it, the
 /// expression as `name.keep` finds it where it stands after them: what a later call is given is no
 /// part of it, for `lit(1).name.keep().add(col("a"))` keeps the name of no column.
 pub(super) fn root_through(
@@ -490,7 +490,7 @@ fn gives_no_expression(expression: &Expression, reading: Reading<'_>) -> bool {
         )
 }
 
-/// The name that the first call of an expression gives it, which `methods` tell where a condition's
+/// The name that the root of an expression gives it, which `methods` tell where a condition's
 /// first value is one of them.
 pub(super) fn root_output_name(
     root: &Root,
@@ -545,7 +545,7 @@ pub(super) fn root_output_name(
             let zoned = matches!(root.argument("time_zone"), Some(Value::TimeZone(Some(_))));
             first_part_name(root, "year", &DATETIME_PARTS, !zoned, reading)?
         }
-        "polars.duration" => first_part_name(root, "weeks", &PARTS_OF_A_LENGTH, true, reading)?,
+        "polars.duration" => first_part_name(root, "weeks", &DURATION_PARTS, true, reading)?,
         // A range is named as the first of the expressions it is given, which Python makes of
         // 0 where `int_range` is given one bound and where a bound is left to its default: `literal`.
         "polars.int_range" if root.argument("end").is_none() => Some("literal".to_owned()),

@@ -14,8 +14,8 @@ use polars::prelude::{DataType, Expr, IntoLazy, LazyFrame};
 use dageist_catalog::allowed::default_word;
 use dageist_catalog::allowed::table::{
     ContextLine, CountLine, DtypeKey, DtypeLine, ExpressionEnd, OptionLine, OptionValue, Outcome,
-    Produces, Reason, Shape, TABLE_NAME_BEFORE_CLAUSE, later_expressions_of, measured_classes,
-    meets, subject_of,
+    Produces, Reason, ResultLength, TABLE_NAME_BEFORE_CLAUSE, coerces, later_expressions_of,
+    measured_classes, subject_of,
 };
 use dageist_catalog::allowed::{
     Context, Nested, Outer, forbids_argument_of_classes, forbids_conversion, forbids_receiver,
@@ -32,7 +32,7 @@ use dageist_polars::catalog::{Argument, Arguments};
 
 use super::build::{
     boolean, builder_for, column, condition_with, element, entry, expression, expressions,
-    function, grouped, integer, method, null_of, number_of, one_of, patterns, required_choices,
+    function, grouped, integer, integer_of, method, null_of, one_of, patterns, required_choices,
     required_values, step, string_list,
 };
 use super::probe::{Plan, measure, outcome};
@@ -139,7 +139,7 @@ fn argument_for(entry: &Entry, parameter: &str, value: Expr) -> Argument {
 /// first value it is given and refuses a column of, with "invalid series dtype".
 ///
 /// So are the bounds, the number of samples, the value and the number of times of the functions that
-/// make a range or a repeat, which Polars reads as one value and refuses a column of: "non-scalar start
+/// make a range or a repeat, which Polars reads as a scalar and refuses a column of: "non-scalar start
 /// passed".
 ///
 /// So are the patterns of `contains_any` and `replace_many`, and what `replace_many` replaces them
@@ -190,9 +190,9 @@ pub(super) const SCALAR_ONLY: [(&str, &str); 42] = [
     ("Expr.str.replace_many", "replace_with"),
 ];
 
-/// The parts of a date that the functions which make one take, whose calendar has no month and no
+/// The components of a date that the functions which make one take, whose calendar has no month and no
 /// day of 0, which a Boolean column holds as false.
-const PARTS_OF_A_DATE: [(&str, &str); 4] = [
+const DATE_COMPONENTS: [(&str, &str); 4] = [
     ("polars.date", "month"),
     ("polars.date", "day"),
     ("polars.datetime", "month"),
@@ -244,7 +244,7 @@ fn argument_expression(
     if scope.group {
         if parameter == "by" && entry.starts_with("Expr.rolling_") && entry.ends_with("_by") {
             // The key of a window is the values of the group, cast to the dtype of the argument:
-            // a key of one value beside the values of a group is a count Polars refuses for one
+            // a key of a scalar beside the values of a group is a count Polars refuses for one
             // group and not for another, and names whichever it meets first.
             Ok(element().cast(polars_example_dtype(dtype)))
         } else if NOT_NULL_FOR_A_GROUP.contains(&(entry, parameter)) {
@@ -252,7 +252,7 @@ fn argument_expression(
         } else {
             null_of(&polars_example_dtype(dtype))
         }
-    } else if PARTS_OF_A_DATE.contains(&(entry, parameter)) && dtype == Representative::Boolean {
+    } else if DATE_COMPONENTS.contains(&(entry, parameter)) && dtype == Representative::Boolean {
         // A column of true: the month 1 and the day 1, which Polars makes a date of. The sample's
         // column holds a false, which is no month and no day, and whether a row holds one is for
         // the rows to say.
@@ -292,16 +292,16 @@ fn argument_expression(
     ) && (dtype.is_nested() || dtype == Representative::Struct)
     {
         // No number casts to a list, an array or a struct, and Polars repeats, extends a column with
-        // and looks up a value of each: the first value of a column of the dtype is one value of it.
+        // and looks up a value of each: the first value of a column of the dtype is a scalar of it.
         method(
             super::build::entry("Expr.first"),
             column(scope.argument),
             Vec::new(),
         )
     } else if (entry, parameter) == ("Expr.str.to_integer", "base") {
-        // The base 10, which is one value of a base, where a column of the sample holds the number
+        // The base 10, which is a scalar of a base, where a column of the sample holds the number
         // 1, which is no base, and Polars refuses it where it parses a string.
-        number_of(10, &polars_example_dtype(dtype))
+        integer_of(10, &polars_example_dtype(dtype))
     } else if SCALAR_ONLY.contains(&(entry, parameter))
         || (scope.literals && LITERAL_IN_CONTEXTS.contains(&(entry, parameter)))
     {
@@ -327,7 +327,7 @@ fn window_over(key: Representative) -> &'static str {
 /// Python's `over` is refused without something to group or order by, and `*more_exprs` extends
 /// `partition_by`, so unless `partition_by` or `order_by` is what is tested, which each stand
 /// alone, it is given the key. A rounding to significant figures is given two, which a number of
-/// the dtypes has. A cast is given the dtype of its receiver, which it converts to itself, and a
+/// the dtypes has. A cast is given the dtype of its receiver, which it casts to itself, and a
 /// reinterpretation `signed`, which every number takes. A replacement is given what it replaces by
 /// and what it replaces, columns of the receiver's dtype, and a default where it is strict, as the
 /// column that stands for an argument, so that a value the columns do not list is not refused; an
@@ -375,7 +375,7 @@ fn companions(
                 )
             })
             .collect(),
-        // The other bound of a range is one value of the dtype that is tested, as the bound is.
+        // The other bound of a range is a scalar of the dtype that is tested, as the bound is.
         (
             "polars.int_range"
             | "polars.date_range"
@@ -432,7 +432,7 @@ fn companions(
             ("strict", Argument::Boolean(Some(false))),
         ],
         ("Expr.str.to_integer", _) => vec![("strict", Argument::Boolean(Some(false)))],
-        // A time zone every `Datetime` is given, or converted to: one that has no gap or repeat.
+        // A time zone every `Datetime` is given, or cast to: one that has no gap or repeat.
         ("Expr.dt.replace_time_zone" | "Expr.dt.convert_time_zone", _) => {
             vec![("time_zone", Argument::TimeZone(Some("UTC".to_owned())))]
         }
@@ -734,13 +734,13 @@ fn settled(entry: &Entry, options: &[(&str, &str)], outcome: Outcome) -> Outcome
     match outcome {
         Outcome::Allowed(Some(produces)) if drops_values(entry) => {
             Outcome::Allowed(Some(Produces {
-                shape: Shape::Many,
+                result_length: ResultLength::FrameLength,
                 ..produces
             }))
         }
         Outcome::Allowed(Some(produces)) if declared_counted(entry, options) => {
             Outcome::Allowed(Some(Produces {
-                shape: Shape::Counted,
+                result_length: ResultLength::Counted,
                 ..produces
             }))
         }
@@ -760,14 +760,14 @@ fn refused_by_a_rule(
     // The first expression of a function that meets its expressions is judged beside one of its own
     // dtype, as a pair.
     let receiver = receiver.or_else(|| {
-        meets(entry)
+        coerces(entry)
             .then(|| arguments.first().map(|(_, argument)| *argument))
             .flatten()
     })?;
     // A receiver Polars panics on is the rule alone: the line's own combination is the case.
     if let Some(rule) = forbids_receiver(entry, &receiver.example_dtype()) {
         return Some(Outcome::Refused(Reason {
-            stage: Stage::Rows,
+            stage: Stage::Execution,
             text: rule.name().to_owned(),
         }));
     }
@@ -776,14 +776,14 @@ fn refused_by_a_rule(
         forbids_argument_of_classes(entry, parameter, receiver, *argument)
     })?;
     Some(Outcome::Refused(Reason {
-        stage: Stage::Rows,
+        stage: Stage::Execution,
         text: format!("{}{TABLE_NAME_BEFORE_CLAUSE}{said}", rule.name()),
     }))
 }
 
-/// A function that meets its expressions, given a column of the dtype of the receiver and one of
+/// A function that takes the supertype of its expressions, given a column of the dtype of the receiver and one of
 /// the dtype of the argument, and what else it needs to run.
-fn meeting(
+fn supertype_function(
     entry: &'static Entry,
     receiver: Representative,
     argument: Representative,
@@ -839,8 +839,8 @@ pub(super) fn dtype_line(job: &DtypeJob) -> DtypeLine {
             let value = argument_expression(job.entry.id().as_str(), parameter, dtype, LEFT)?;
             given.push((parameter, argument_for(job.entry, parameter, value)));
         }
-        let call = if let (true, Some(_)) = (meets(job.entry.id().as_str()), job.receiver) {
-            meeting(job.entry, receiver, argument)?
+        let call = if let (true, Some(_)) = (coerces(job.entry.id().as_str()), job.receiver) {
+            supertype_function(job.entry, receiver, argument)?
         } else if job.entry.applies() == Applies::Function {
             function(job.entry.id().as_str(), given)?
         } else {
@@ -1137,7 +1137,7 @@ fn function_on(
     let mut given = companions(id, Some(subject), scope, receiver, receiver);
     given.retain(|(name, _)| !extra.iter().any(|(given, _)| given == name));
     given.extend(extra);
-    // The subject of a function that reads it as one value is one value of the dtype, which a
+    // The subject of a function that reads it as a scalar is a scalar of the dtype, which a
     // column is not.
     let held = if SCALAR_ONLY.contains(&(id, subject)) {
         argument_expression(id, subject, receiver, scope)?
@@ -1176,7 +1176,7 @@ fn continued_subject(
     // What gives a count of values that the data or the arguments decide goes on to one value, as a
     // count of its values or whether all of them are: no context takes the count itself, and what
     // is measured is whether the method may stand in the context at all. A predicate of a `having`
-    // is one value for each group, whatever the group gives. The key of a window is not a
+    // is a scalar for each group, whatever the group gives. The key of a window is not a
     // predicate, and is no aggregate: a window groups by the rows of its group, which an aggregate
     // is not.
     let aggregated = aggregated
@@ -1263,7 +1263,7 @@ fn conditional(predicate: Expr, then: Expr, otherwise: Expr) -> Result<Expr, Bui
     };
     let state = when(&arguments)?;
     let (then_build, arguments) = build("When.then", vec![("statement", expression(then))])?;
-    let Build::ConditionStep(then_build) = then_build else {
+    let Build::ConditionMethod(then_build) = then_build else {
         panic!("When.then continues a condition")
     };
     let state = then_build(state, &arguments)?;
@@ -1275,7 +1275,12 @@ fn conditional(predicate: Expr, then: Expr, otherwise: Expr) -> Result<Expr, Bui
 }
 
 /// The step of `outer` holding `held`, built on the sample tables.
-fn host(outer: Outer, held: Expr, frames: &Frames, empty: bool) -> Result<LazyFrame, BuildError> {
+fn step_in_context(
+    outer: Outer,
+    held: Expr,
+    frames: &Frames,
+    empty: bool,
+) -> Result<LazyFrame, BuildError> {
     let left = frames.left(empty);
     let other = || Argument::Table(frames.other(empty));
     match outer {
@@ -1374,7 +1379,7 @@ fn context_plan(
     if expression_end == ExpressionEnd::Continues {
         held = continued_held(context.outer(), held)?;
     }
-    host(context.outer(), held, frames, empty)
+    step_in_context(context.outer(), held, frames, empty)
 }
 
 /// Whether a key of the dtype cannot be cast to the dtype of the other table's key, as a list, an
@@ -1532,9 +1537,9 @@ fn context_lines(
     options: &OptionIndex,
     counts: &[CountLine],
 ) -> Vec<ContextLine> {
-    let counts: HashMap<(Context, Shape), Outcome> = counts
+    let counts: HashMap<(Context, ResultLength), Outcome> = counts
         .iter()
-        .map(|line| ((line.context, line.shape), line.outcome.clone()))
+        .map(|line| ((line.context, line.result_length), line.outcome.clone()))
         .collect();
     let mut jobs = Vec::new();
     for entry in dageist_catalog::entries()
@@ -1592,7 +1597,7 @@ fn context_line(
     expression_end: ExpressionEnd,
     candidates: &HashMap<&'static str, Vec<Candidate>>,
     form_candidates: &HashMap<(&'static str, Form), Vec<Candidate>>,
-    counts: &HashMap<(Context, Shape), Outcome>,
+    counts: &HashMap<(Context, ResultLength), Outcome>,
 ) -> ContextLine {
     let id = entry.id().as_str();
     let form_words: Vec<(&str, &str)> = form.into_iter().collect();
@@ -1636,7 +1641,7 @@ fn context_line(
                     argument: None,
                     rules,
                     outcome: Outcome::Refused(Reason {
-                        stage: Stage::Schema,
+                        stage: Stage::SchemaResolution,
                         text: "no dtype of the dtype table fits".to_owned(),
                     }),
                 };
@@ -1863,7 +1868,7 @@ fn context_line(
     };
     let outcome = match (
         counted && expression_end == ExpressionEnd::Ends,
-        counts.get(&(context, Shape::Counted)),
+        counts.get(&(context, ResultLength::Counted)),
     ) {
         // Where an expression that ends is a count, the table of counts says what Polars does.
         (true, Some(Outcome::Refused(reason))) => Outcome::Refused(reason.clone()),
@@ -1879,7 +1884,7 @@ fn context_line(
                 // What a count gives is a count, whatever three rows say of it.
                 (None, Applies::Function) if counted => {
                     standalone(&*subject, &frames).map(|produces| Produces {
-                        shape: Shape::Counted,
+                        result_length: ResultLength::Counted,
                         ..produces
                     })
                 }
@@ -1920,7 +1925,7 @@ fn standalone(subject: Subject<'_>, frames: &Frames) -> Option<Produces> {
 
 /// The expression that gives `shape` where `boolean` says the context needs a `Boolean`, read from
 /// the values of a column in the scope: the column, one value of it, or the first two.
-fn counted_subject(shape: Shape, boolean: bool, scope: Scope) -> Result<Expr, BuildError> {
+fn counted_subject(shape: ResultLength, boolean: bool, scope: Scope) -> Result<Expr, BuildError> {
     let values = match (boolean, scope.group) {
         (true, false) => column(scope.boolean),
         // The values of a group are of the column it reads, which a test of each makes `Boolean`.
@@ -1928,13 +1933,13 @@ fn counted_subject(shape: Shape, boolean: bool, scope: Scope) -> Result<Expr, Bu
         (false, _) => scope.root(),
     };
     match shape {
-        Shape::Many => Ok(values),
-        Shape::One => method(
+        ResultLength::FrameLength => Ok(values),
+        ResultLength::Scalar => method(
             entry(if boolean { "Expr.all" } else { "Expr.sum" }),
             values,
             Vec::new(),
         ),
-        Shape::Counted => method(
+        ResultLength::Counted => method(
             entry("Expr.head"),
             values,
             vec![("n", expression(integer(2)))],
@@ -1943,9 +1948,13 @@ fn counted_subject(shape: Shape, boolean: bool, scope: Scope) -> Result<Expr, Bu
 }
 
 fn count_lines() -> Vec<CountLine> {
-    let jobs: Vec<(Context, Shape)> = Context::all()
+    let jobs: Vec<(Context, ResultLength)> = Context::all()
         .into_iter()
-        .flat_map(|context| Shape::ALL.into_iter().map(move |shape| (context, shape)))
+        .flat_map(|context| {
+            ResultLength::ALL
+                .into_iter()
+                .map(move |shape| (context, shape))
+        })
         .collect();
     in_parallel(&jobs, |(context, shape)| count_line(*context, *shape))
 }
@@ -1953,7 +1962,7 @@ fn count_lines() -> Vec<CountLine> {
 /// What Polars does with an expression of `shape` that ends in `context`: of the values of an
 /// integer column, or of `Boolean`s where the context needs them, as many as the table has rows,
 /// one of them, or the first two.
-fn count_line(context: Context, shape: Shape) -> CountLine {
+fn count_line(context: Context, shape: ResultLength) -> CountLine {
     let boolean = needs_boolean(context);
     let subject: Maker = Box::new(move |scope| counted_subject(shape, boolean, scope));
     let probe = Frames::new(
@@ -1985,7 +1994,7 @@ fn count_line(context: Context, shape: Shape) -> CountLine {
     };
     CountLine {
         context,
-        shape,
+        result_length: shape,
         outcome,
     }
 }
@@ -2035,9 +2044,9 @@ pub(super) fn option_parameters(entry: &'static Entry) -> Vec<OptionParameter> {
             !dageist_catalog::allowed::table::NOT_MEASURED
                 .contains(&(entry.id().as_str(), parameter.name()))
         })
-        // The dtype a method converts values to is measured by the cast, for what it accepts is
+        // The dtype a method casts values to is measured by the cast, for what it accepts is
         // what a cast accepts.
-        .filter(|parameter| parameter.converts().is_empty())
+        .filter(|parameter| parameter.casts().is_empty())
         .filter_map(|parameter| {
             let values = match parameter.kind() {
                 Kind::Boolean => {
@@ -2298,7 +2307,7 @@ pub(super) fn option_line(
                 .map(|(name, text, _)| (*name, text.clone()))
                 .collect(),
             outcome: Outcome::Refused(Reason {
-                stage: Stage::Schema,
+                stage: Stage::SchemaResolution,
                 text: format!("{}{TABLE_NAME_BEFORE_CLAUSE}{said}", rule.name()),
             }),
         };

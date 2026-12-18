@@ -5,7 +5,7 @@
 //! Python Polars documents for each method.
 
 use crate::support::{
-    RequestContext, call, col_then, document, engine_context, expression_from, field,
+    RequestContext, call, col_then, column_argument, document, engine_context, expression_from,
     integer_literal, many, named, native_dtype, step, working_rows,
 };
 use dageist_editor::document::{Document, Outcome, Report};
@@ -105,7 +105,10 @@ pub(crate) fn with_gaps() -> Value {
         ),
         vec![
             call("When.then", json!({ "statement": gap })),
-            call("Then.otherwise", json!({ "statement": field("row_days") })),
+            call(
+                "Then.otherwise",
+                json!({ "statement": column_argument("row_days") }),
+            ),
         ],
     )
 }
@@ -146,7 +149,7 @@ fn a_sort_by_orders_a_column_by_another_and_more_keys_break_its_ties() {
     let by_time = selecting(method(
         "step_to",
         "Expr.sort_by",
-        json!({ "by": many(vec![field("timestamp")]) }),
+        json!({ "by": many(vec![column_argument("timestamp")]) }),
     ));
     assert_eq!(dtype_of(&by_time), DataType::String);
     assert_eq!(
@@ -158,7 +161,7 @@ fn a_sort_by_orders_a_column_by_another_and_more_keys_break_its_ties() {
     let latest_first = selecting(method(
         "step_to",
         "Expr.sort_by",
-        json!({ "by": many(vec![field("timestamp")]), "descending": boolean(true) }),
+        json!({ "by": many(vec![column_argument("timestamp")]), "descending": boolean(true) }),
     ));
     assert_eq!(
         cells(&latest_first),
@@ -171,7 +174,7 @@ fn a_sort_by_orders_a_column_by_another_and_more_keys_break_its_ties() {
     let by_two = selecting(method(
         "document_id",
         "Expr.sort_by",
-        json!({ "by": many(vec![field("row_days")]), "more_by": many(vec![field("timestamp")]) }),
+        json!({ "by": many(vec![column_argument("row_days")]), "more_by": many(vec![column_argument("timestamp")]) }),
     ));
     assert_eq!(
         cells(&by_two),
@@ -237,7 +240,7 @@ fn a_change_is_the_part_of_the_value_n_rows_before_that_a_value_has_grown_by() {
     // The days plus one are `1, 3, 3, 1, 3, 3, 2`: the second is 2 times the first more, the
     // third the same as the second, and the seventh a third less than the sixth.
     let days_plus_one = after(
-        &field("row_days"),
+        &column_argument("row_days"),
         vec![call("Expr.add", json!({ "other": integer_literal(1) }))],
     );
     let changes = selecting(after(

@@ -79,9 +79,9 @@ pub dageist_graph::EditError::WrongKind::node: dageist_graph::NodeId
 impl core::error::Error for dageist_graph::EditError
 impl core::fmt::Display for dageist_graph::EditError
 pub fn dageist_graph::EditError::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub enum dageist_graph::Fit
-pub dageist_graph::Fit::Parameter(dageist_graph::Reference)
-pub dageist_graph::Fit::Table(dageist_graph::NodeId)
+pub enum dageist_graph::Feed
+pub dageist_graph::Feed::Parameter(dageist_graph::Reference)
+pub dageist_graph::Feed::Table(dageist_graph::NodeId)
 pub enum dageist_graph::Format
 pub dageist_graph::Format::Csv
 pub dageist_graph::Format::Parquet
@@ -129,7 +129,7 @@ pub struct dageist_graph::Graph
 impl dageist_graph::Graph
 pub fn dageist_graph::Graph::edit(&self, edit: &dageist_graph::Edit) -> core::result::Result<dageist_graph::Edited, dageist_graph::EditError>
 impl dageist_graph::Graph
-pub fn dageist_graph::Graph::fits(&self, node: &dageist_graph::NodeId, kind: core::option::Option<dageist_graph::InputKind>) -> alloc::vec::Vec<dageist_graph::Fit>
+pub fn dageist_graph::Graph::feeds(&self, node: &dageist_graph::NodeId, kind: core::option::Option<dageist_graph::InputKind>) -> alloc::vec::Vec<dageist_graph::Feed>
 pub fn dageist_graph::Graph::gaps(&self, id: &dageist_graph::NodeId) -> alloc::vec::Vec<dageist_graph::Gap>
 pub fn dageist_graph::Graph::is_empty(&self) -> bool
 pub fn dageist_graph::Graph::len(&self) -> usize
@@ -144,8 +144,8 @@ pub dageist_graph::Input::kind: dageist_graph::InputKind
 pub struct dageist_graph::InputName(_)
 impl dageist_graph::InputName
 pub fn dageist_graph::InputName::as_str(&self) -> &str
-pub fn dageist_graph::InputName::made_from(text: &str) -> Self
-pub fn dageist_graph::InputName::new(text: impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, dageist_graph::NameError>
+pub fn dageist_graph::InputName::made_from(string: &str) -> Self
+pub fn dageist_graph::InputName::new(string: impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, dageist_graph::NameError>
 impl core::fmt::Display for dageist_graph::InputName
 pub fn dageist_graph::InputName::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct dageist_graph::Layout
@@ -158,12 +158,12 @@ pub fn dageist_graph::Layout::set(&mut self, graph: &dageist_graph::Graph, node:
 pub struct dageist_graph::Name(_)
 impl dageist_graph::Name
 pub fn dageist_graph::Name::as_str(&self) -> &str
-pub fn dageist_graph::Name::new(text: &str) -> core::result::Result<Self, dageist_graph::NameError>
+pub fn dageist_graph::Name::new(string: &str) -> core::result::Result<Self, dageist_graph::NameError>
 impl core::fmt::Display for dageist_graph::Name
 pub fn dageist_graph::Name::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct dageist_graph::NameError
 pub dageist_graph::NameError::reason: &'static str
-pub dageist_graph::NameError::text: alloc::string::String
+pub dageist_graph::NameError::string: alloc::string::String
 pub dageist_graph::NameError::what: &'static str
 impl core::error::Error for dageist_graph::NameError
 impl core::fmt::Display for dageist_graph::NameError
@@ -183,7 +183,7 @@ pub struct dageist_graph::NodeId(_)
 impl dageist_graph::NodeId
 pub fn dageist_graph::NodeId::as_str(&self) -> &str
 pub fn dageist_graph::NodeId::mint() -> Self
-pub fn dageist_graph::NodeId::new(text: impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, dageist_graph::NameError>
+pub fn dageist_graph::NodeId::new(string: impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, dageist_graph::NameError>
 impl core::fmt::Display for dageist_graph::NodeId
 pub fn dageist_graph::NodeId::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct dageist_graph::NotInGraph(pub dageist_graph::NodeId)
@@ -192,11 +192,11 @@ impl core::fmt::Display for dageist_graph::NotInGraph
 pub fn dageist_graph::NotInGraph::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct dageist_graph::Parameter
 pub dageist_graph::Parameter::dtype: alloc::string::String
-pub dageist_graph::Parameter::text: alloc::string::String
+pub dageist_graph::Parameter::value: alloc::string::String
 pub struct dageist_graph::ParameterName(_)
 impl dageist_graph::ParameterName
 pub fn dageist_graph::ParameterName::as_str(&self) -> &str
-pub fn dageist_graph::ParameterName::new(text: impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, dageist_graph::NameError>
+pub fn dageist_graph::ParameterName::new(string: impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, dageist_graph::NameError>
 impl core::fmt::Display for dageist_graph::ParameterName
 pub fn dageist_graph::ParameterName::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct dageist_graph::Size

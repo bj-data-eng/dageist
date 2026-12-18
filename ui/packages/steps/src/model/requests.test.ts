@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import type { KindView, LiteralView } from '@dageist/host';
+import type { ParameterKindView, LiteralView } from '@dageist/host';
 
 import {
   HOLE,
   canBeLeftUnpicked,
-  fieldArgument,
+  columnArgument,
   booleanArgument,
   inputArgument,
   listArgument,
@@ -36,7 +36,7 @@ const list = (items: readonly LiteralView[]): LiteralView => ({
 
 const valueOf = (
   type: 'integer' | 'float' | 'string' | 'date' | 'any' | 'anyorlist',
-): KindView => ({
+): ParameterKindView => ({
   kind: 'value',
   type,
 });
@@ -203,13 +203,13 @@ describe('a literal as the argument of a parameter', () => {
   it('is the string where the parameter takes a duration, a pattern, a time zone or a path', () => {
     expect(literalArgument({ kind: 'duration' }, stringLiteral('1d'))).toEqual({
       kind: 'duration',
-      text: '1d',
+      value: '1d',
     });
     expect(
       literalArgument({ kind: 'pattern', literalParameter: null }, stringLiteral('a.*')),
     ).toEqual({
       kind: 'pattern',
-      text: 'a.*',
+      value: 'a.*',
     });
     expect(literalArgument({ kind: 'timeZone', none: null }, stringLiteral('UTC'))).toEqual({
       kind: 'timeZone',
@@ -217,7 +217,7 @@ describe('a literal as the argument of a parameter', () => {
     });
     expect(literalArgument({ kind: 'path' }, stringLiteral('a/b'))).toEqual({
       kind: 'path',
-      text: 'a/b',
+      value: 'a/b',
     });
   });
 
@@ -258,7 +258,7 @@ describe('a picked word as the argument of a parameter', () => {
 describe('the other arguments the editor builds', () => {
   it('are a hole, a column, an input, a Boolean and lists', () => {
     expect(HOLE).toEqual({ kind: 'expression', expression: { kind: 'hole' } });
-    expect(fieldArgument('document_id')).toEqual({
+    expect(columnArgument('document_id')).toEqual({
       kind: 'expression',
       expression: { kind: 'column', name: 'document_id' },
     });
@@ -267,9 +267,9 @@ describe('the other arguments the editor builds', () => {
       expression: { kind: 'input', name: 'holidays' },
     });
     expect(booleanArgument(false)).toEqual({ kind: 'boolean', value: false });
-    expect(listArgument([HOLE, fieldArgument('a')])).toEqual({
+    expect(listArgument([HOLE, columnArgument('a')])).toEqual({
       kind: 'list',
-      items: [HOLE, fieldArgument('a')],
+      items: [HOLE, columnArgument('a')],
     });
     expect(listOfOne(booleanArgument(true))).toEqual({
       kind: 'list',

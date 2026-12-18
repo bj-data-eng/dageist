@@ -9,7 +9,8 @@ use dageist_engine_contract::{Dtype, Inputs, RefusalSource, TimeUnit, TimeZonePo
 use serde_json::{Value, json};
 
 use crate::support::{
-    FixtureEngine, RequestContext, call, col_then, document, expression_from, field, schema, step,
+    FixtureEngine, RequestContext, call, col_then, column_argument, document, expression_from,
+    schema, step,
 };
 
 const RULE: &str = "holidays-are-a-list-of-dates";
@@ -91,7 +92,7 @@ fn business_day_count(holidays: Value) -> Walk {
     walked(expression_from(
         call(
             "polars.business_day_count",
-            json!({ "start": field("d"), "end": field("d"), "holidays": holidays }),
+            json!({ "start": column_argument("d"), "end": column_argument("d"), "holidays": holidays }),
         ),
         vec![],
     ))
@@ -123,30 +124,24 @@ fn holidays_that_are_not_a_list_of_dates_are_refused_by_their_rule_beside_any_re
             "a literal without an explicit dtype",
             lit(json!({ "integer": 1 }), None),
         ),
-        (
-            "a number with a fraction",
-            lit(json!({ "float": 1.5 }), None),
-        ),
+        ("a float", lit(json!({ "float": 1.5 }), None)),
         ("a null", lit(json!({ "boolean": null }), None)),
-        ("a date", field("d")),
-        ("a whole number", field("i")),
-        ("a text", field("s")),
-        ("a list of whole numbers", field("li")),
-        ("a list of lists of dates", field("ll")),
-        ("an array of dates", field("la")),
+        ("a date", column_argument("d")),
+        ("an integer", column_argument("i")),
+        ("a string", column_argument("s")),
+        ("a list of integers", column_argument("li")),
+        ("a list of lists of dates", column_argument("ll")),
+        ("an array of dates", column_argument("la")),
         (
-            "a list typed in of whole numbers",
+            "a list literal of integers",
             lit(json!({ "list": [{ "integer": 1 }] }), None),
         ),
+        ("an empty list literal", lit(json!({ "list": [] }), None)),
         (
-            "a list typed in of nothing",
-            lit(json!({ "list": [] }), None),
-        ),
-        (
-            "a null of a list of whole numbers",
+            "a null of a list of integers",
             lit(json!({ "boolean": null }), Some("List(Int64)")),
         ),
-        ("a list of moments", field("lt")),
+        ("a list of datetimes", column_argument("lt")),
         (
             "a null of a list of floats",
             lit(json!({ "boolean": null }), Some("List(Float64)")),
@@ -162,7 +157,7 @@ fn holidays_that_are_not_a_list_of_dates_are_refused_by_their_rule_beside_any_re
         assert_eq!(
             refused_by(&is_business_day_of_a_number(holidays.clone())).as_deref(),
             Some(RULE),
-            "a number typed without a dtype follows: {what}"
+            "a literal without an explicit dtype follows: {what}"
         );
     }
 }
@@ -170,13 +165,13 @@ fn holidays_that_are_not_a_list_of_dates_are_refused_by_their_rule_beside_any_re
 #[test]
 fn holidays_that_are_a_list_of_dates_are_taken() {
     let taken = [
-        ("a column of lists of dates", field("dl")),
+        ("a column of lists of dates", column_argument("dl")),
         (
             "a null of a list of dates",
             lit(json!({ "boolean": null }), Some("List(Date)")),
         ),
         (
-            "a list typed in, given the dtype of a list of dates",
+            "a list literal, given the dtype of a list of dates",
             lit(
                 json!({ "list": [{ "string": "2020-01-06" }] }),
                 Some("List(Date)"),
@@ -213,7 +208,7 @@ fn a_week_mask_python_refuses_is_refused_before_the_holidays_are_read() {
         "d",
         vec![call(
             "Expr.dt.is_business_day",
-            json!({ "week_mask": mask, "holidays": field("d") }),
+            json!({ "week_mask": mask, "holidays": column_argument("d") }),
         )],
     ));
     assert_eq!(
@@ -232,15 +227,15 @@ fn the_refusal_names_the_dtype_the_holidays_are() {
             .to_owned()
     };
     let list = "dtype of holidays list must be List(Date), got";
-    // A number typed without a dtype has no dtype to name, a column has the one it holds, and
+    // A literal without an explicit dtype has no dtype to name, a column has the one it holds, and
     // a call the walk gives only a class reads that class.
     for (walk, got) in [
         (
             is_business_day(lit(json!({ "integer": 1 }), None)),
             "a literal without an explicit dtype",
         ),
-        (is_business_day(field("li")), "List(Int64)"),
-        (is_business_day(field("d")), "Date"),
+        (is_business_day(column_argument("li")), "List(Int64)"),
+        (is_business_day(column_argument("d")), "Date"),
     ] {
         let said = said(walk);
         assert!(said.ends_with(&format!("{list} {got} instead")), "{said}");

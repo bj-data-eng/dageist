@@ -423,7 +423,7 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
 
 fn question() -> Question {
     Question::any_refusal()
-        .at(Depth::Rows)
+        .at(Depth::Execution)
         .with_the_empty_table()
         .with_dtypes_beyond_the_rows()
         .cannot_tell(|_| true)
@@ -632,7 +632,7 @@ fn by_contexts_grid() -> Verdicts<Outcome> {
 
 /// The receivers whose result Polars 2.2.0 gives one dtype at schema resolution and another at
 /// execution, which the walk reports as the refusal at execution.
-const PLANNED_AS_ITS_OWN: [&str; 11] = [
+const SCHEMA_DIFFERS_FROM_EXECUTION: [&str; 11] = [
     "Date",
     "Datetime(ms)",
     "Datetime(ns)",
@@ -677,7 +677,7 @@ fn known() -> Vec<Known<Kind>> {
             .saying("takes an integer `"),
             Known::new(
                 Kind::WalkRefusesOnly,
-                Pattern::new().one_of("receiver", PLANNED_AS_ITS_OWN),
+                Pattern::new().one_of("receiver", SCHEMA_DIFFERS_FROM_EXECUTION),
                 "Polars 2.2.0 resolves the mean and the sum of a date, a datetime, a time, a \
                  duration, a string and nulls, and the standard deviation and the variance of all \
                  but a duration, to the dtype of what they follow at schema resolution and \
@@ -713,7 +713,7 @@ fn known() -> Vec<Known<Kind>> {
                 Pattern::new()
                     .one_of("context", KEYS)
                     .one_of("form", ["one value", "a literal"]),
-                "a key that is wholly one value, a literal or the one value of a column, is taken \
+                "a key that is wholly a scalar, a literal or the one value of a column, is taken \
                  whole by Polars whatever calls it holds, as a sort key or an order key of a \
                  window, and is not evaluated: the walk refuses an exponentially weighted method of \
                  such a key by what it refuses when it is run (the limit of a key that is wholly \
@@ -729,9 +729,9 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new().is("form", "the first row"),
-                "the first row is one value on every table that has a row, which Polars meets with \
-                 each of the rows of the others or takes as one value, and the walk reads it as a \
-                 count the data decide, which is neither one value nor the table's rows: stricter \
+                "the first row is a scalar on every table that has a row, which Polars meets with \
+                 each of the rows of the others or takes as a scalar, and the walk reads it as a \
+                 count the data decide, which is neither a scalar nor the table's rows: stricter \
                  by design",
             )
             .saying_one_of(&[

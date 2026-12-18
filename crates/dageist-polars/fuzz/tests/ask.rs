@@ -77,11 +77,12 @@ fn a_sample_past_what_is_asked_is_no_plan_no_schema_and_no_rows() {
             let given = replacing_step(entry, parameter, size);
             let table = table_for(entry);
             let connected = Connected::tables(&|_| None);
-            let planned = ask::plan(&given, 0, &table, connected).expect("a plan");
-            let refused = planned.schema.expect_err("a refusal");
+            let resolved =
+                ask::resolve_schema(&given, 0, &table, connected).expect("a schema resolution");
+            let refused = resolved.schema.expect_err("a refusal");
             assert_eq!(refused.reason, doc::SAMPLE_NOT_ASKED, "{entry} {parameter}");
             assert!(refused.at_build, "{entry} {parameter}");
-            assert!(planned.traces.is_empty(), "{entry} {parameter}");
+            assert!(resolved.traces.is_empty(), "{entry} {parameter}");
             let schema = ask::schema_of(&given, 0, &table, connected).expect("a schema");
             assert_eq!(
                 schema.expect_err("a refusal").reason,

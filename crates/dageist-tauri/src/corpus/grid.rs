@@ -9,7 +9,7 @@
 use std::sync::OnceLock;
 
 use dageist_catalog::Entry;
-use dageist_catalog::allowed::{Context, Representative, Shape};
+use dageist_catalog::allowed::{Context, Representative, ResultLength};
 use dageist_editor::allowed::{self, After, ConditionState, InsertionPoint};
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{RefusalSource, RequestContext};
@@ -20,7 +20,7 @@ pub(super) enum Cell {
     /// It may stand there, and gives this class of dtype where the tables know it, in this shape.
     Allowed {
         class: Option<Representative>,
-        shape: Shape,
+        result_length: ResultLength,
         /// Whether the expression may end at the entry in this context.
         ends: bool,
     },
@@ -76,8 +76,11 @@ impl Grid {
 fn afters() -> Vec<After> {
     let mut afters = vec![After::Root];
     for dtype in Representative::ALL {
-        for shape in Shape::ALL {
-            afters.push(After::Value { dtype, shape });
+        for result_length in ResultLength::ALL {
+            afters.push(After::Value {
+                dtype,
+                result_length,
+            });
         }
     }
     afters.extend(ConditionState::ALL.map(After::Condition));
@@ -99,7 +102,7 @@ fn row(context: Context, afters: &[After]) -> Vec<Vec<Cell>> {
                         class: allowance
                             .result()
                             .and_then(dageist_catalog::allowed::ResultDtype::class),
-                        shape: allowance.shape(),
+                        result_length: allowance.result_length(),
                         ends: allowance.can_end().is_allowed(),
                     },
                     allowed::Verdict::Refused(refusal) => Cell::Refused(refusal.source()),

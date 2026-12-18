@@ -175,7 +175,7 @@ impl ReadyReply {
             )?,
             Outcome::LoadedKeys(result) => resource_reply(
                 result,
-                |table| Resource::Table(PinnedTable::Window(table)),
+                |table| Resource::Table(PinnedTable::WorkingWindow(table)),
                 |body| control(WireReply::LoadKeys(body)),
                 WireEngineError::from_model,
             )?,
@@ -381,7 +381,9 @@ fn grant_control(
                 WireConnectedColumn::from_model(handle, column).map_err(WorkerError::Model)?;
             WireReply::ReadColumn(WireResult::Value(grant))
         }
-        Resource::Table(PinnedTable::Window(_)) => WireReply::LoadKeys(WireResult::Value(handle)),
+        Resource::Table(PinnedTable::WorkingWindow(_)) => {
+            WireReply::LoadKeys(WireResult::Value(handle))
+        }
         Resource::Table(PinnedTable::Stored(_)) => {
             WireReply::OpenParquet(WireResult::Value(handle))
         }

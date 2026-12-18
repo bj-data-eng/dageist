@@ -22,7 +22,7 @@ fn sorted(arguments: &Arguments) -> Result<SortOptions, BuildError> {
 }
 
 /// The elements of one list, each different one once, as `unique` is built.
-fn each_once(arguments: &Arguments) -> Result<Expr, BuildError> {
+fn unique_elements(arguments: &Arguments) -> Result<Expr, BuildError> {
     Ok(if arguments.boolean("maintain_order", false)? {
         element().unique_stable()
     } else {
@@ -103,7 +103,7 @@ pub(super) fn list_reverse(expr: Expr, _arguments: &Arguments) -> Built {
 }
 
 pub(super) fn list_unique(expr: Expr, arguments: &Arguments) -> Built {
-    Ok(expr.list().eval(each_once(arguments)?))
+    Ok(expr.list().eval(unique_elements(arguments)?))
 }
 
 pub(super) fn list_drop_nulls(expr: Expr, _arguments: &Arguments) -> Built {
@@ -207,7 +207,7 @@ pub(super) fn arr_all(expr: Expr, arguments: &Arguments) -> Built {
 }
 
 pub(super) fn arr_unique(expr: Expr, arguments: &Arguments) -> Built {
-    Ok(expr.arr().eval(each_once(arguments)?, true))
+    Ok(expr.arr().eval(unique_elements(arguments)?, true))
 }
 
 pub(super) fn arr_to_list(expr: Expr, _arguments: &Arguments) -> Built {

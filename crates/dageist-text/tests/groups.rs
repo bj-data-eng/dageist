@@ -14,7 +14,7 @@ fn call(entry: &str, arguments: &str) -> String {
     format!(r#"{{"entry":"{entry}","arguments":{{{arguments}}}}}"#)
 }
 
-/// An expression that begins with `start` and continues with the methods `then`.
+/// An expression that begins with `root` and continues with the methods `then`.
 fn expression_from(root: &str, then: &[String]) -> String {
     format!(
         r#"{{"expression":{{"root":{root},"methods":[{}]}}}}"#,
@@ -29,7 +29,7 @@ fn column(name: &str, then: &[String]) -> String {
     )
 }
 
-fn number(value: i64) -> String {
+fn integer(value: i64) -> String {
     expression_from(
         &call("polars.lit", &format!(r#""value":{{"integer":{value}}}"#)),
         &[],
@@ -158,7 +158,7 @@ fn a_having_and_an_agg_follow_the_group_by_as_polars_writes_them() {
                 "x",
                 &[
                     call("Expr.sum", ""),
-                    call("Expr.gt", &format!(r#""other":{}"#, number(1))),
+                    call("Expr.gt", &format!(r#""other":{}"#, integer(1))),
                 ]
             )])
         ),
@@ -269,7 +269,7 @@ fn a_step_that_groups_is_among_the_steps_before_and_after_it() {
                 r#""predicates":{}"#,
                 many(&[column(
                     "x",
-                    &[call("Expr.gt", &format!(r#""other":{}"#, number(0)))]
+                    &[call("Expr.gt", &format!(r#""other":{}"#, integer(0)))]
                 )])
             ),
         ),

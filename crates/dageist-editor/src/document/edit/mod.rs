@@ -70,7 +70,7 @@ impl Document {
                 let method = step
                     .methods()
                     .get(*at)
-                    .ok_or_else(|| Fault::beyond(1, EditProblem::Nothing).at(location))?;
+                    .ok_or_else(|| Fault::beyond(1, EditProblem::Absent).at(location))?;
                 let method =
                     rebuild_call(method, rest, 1, leaf).map_err(|fault| fault.at(location))?;
                 let mut methods = step.methods().to_vec();

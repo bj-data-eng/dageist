@@ -1,6 +1,6 @@
 //! A list literal, `polars.lit` of a list, held to Polars over grids, both ways.
 //!
-//! Python infers a list as one value of the dtype `List(T)`: `lit([1, 2, 3])` is `List(Int64)`,
+//! Python infers a list as a scalar of the dtype `List(T)`: `lit([1, 2, 3])` is `List(Int64)`,
 //! `lit([])` and `lit([None])` are `List(Null)`, and `lit(values, dtype=List(T))` builds the list
 //! of that dtype, strictly, as the constructor of a series does. The grids cross:
 //!
@@ -36,7 +36,7 @@ use dageist_polars_fuzz::axes::{self, Param};
 use dageist_polars_fuzz::contexts;
 use dageist_polars_fuzz::doc::{call, column, column_call, expression_from, integer_literal, many};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Question};
-use dageist_polars_fuzz::lists::{self, Element, Listed};
+use dageist_polars_fuzz::lists::{self, InnerDtype, Listed};
 use dageist_polars_fuzz::world::{Column, World};
 use serde_json::{Value, json};
 
@@ -45,15 +45,15 @@ use super::rolling::{ExpressionContext, known_unbuildable};
 /// What a list is asked beside: no column, or an integer column.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Beside {
-    /// The list alone, which is one value whatever the table has.
-    Nothing,
+    /// The list alone, which is a scalar whatever the table has.
+    Alone,
     /// A column, which the list is met with at each row.
     AColumn,
 }
 
 fn question() -> Question {
     Question::any_refusal()
-        .at(Depth::Rows)
+        .at(Depth::Execution)
         .with_dtypes()
         .with_the_empty_table()
 }
@@ -91,7 +91,7 @@ fn list_literal_case(point: &ListLiteral) -> Result<Case, String> {
 fn beside() -> Choices<Beside> {
     Choices::of(
         "beside",
-        [("nothing", Beside::Nothing), ("a column", Beside::AColumn)],
+        [("alone", Beside::Alone), ("a column", Beside::AColumn)],
     )
 }
 
@@ -105,7 +105,7 @@ fn list_literal_grid(name: &'static str, lists: Choices<Listed>) -> Grid<ListLit
 }
 
 /// What the grids of the contexts and the parameters name beside the value of a list: where a list
-/// literal is one value of its dtype that Polars reads as the many values a parameter takes.
+/// literal is a scalar of its dtype that Polars reads as the many values a parameter takes.
 fn known_parameters() -> Vec<Known<Kind>> {
     let mut known = known_values();
     known.push(
@@ -134,7 +134,7 @@ fn known_parameters() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().is("parameter", "Expr.list.set_difference(other)"),
-            "Polars casts a list literal to the dtype of the list it meets, as one value, where \
+            "Polars casts a list literal to the dtype of the list it meets, as a scalar, where \
              the tables, measured with columns, record the cast of a column it refuses (#258)",
         )
         .saying("not supported")
@@ -324,7 +324,7 @@ fn known_fills() -> Vec<Known<Kind>> {
             Pattern::new()
                 .one_of("column", scalars)
                 .is("context", "window"),
-            "a column of one value in a row, filled with a list literal, keeps its dtype in the \
+            "a column of a scalar in a row, filled with a list literal, keeps its dtype in the \
              in-memory engine and drops the fill, and the streaming engine panics, which the walk \
              refuses in both (a Polars bug candidate, #292)",
         )
@@ -386,14 +386,14 @@ fn a_string_in_a_list_literal_of_durations_is_refused_by_both() {
         "no list of `Duration` among the dtypes"
     );
     for items in [
-        vec![Element::String],
-        vec![Element::String, Element::String],
-        vec![Element::String, Element::Null],
-        vec![Element::Null, Element::String],
+        vec![InnerDtype::String],
+        vec![InnerDtype::String, InnerDtype::String],
+        vec![InnerDtype::String, InnerDtype::Null],
+        vec![InnerDtype::Null, InnerDtype::String],
     ] {
         let list = Listed::of(items.iter().map(|item| item.written()).collect());
         for word in &durations {
-            for beside in [Beside::Nothing, Beside::AColumn] {
+            for beside in [Beside::Alone, Beside::AColumn] {
                 let point = ListLiteral {
                     list: Some(list.clone()),
                     word: Some(word.clone()),
@@ -431,7 +431,7 @@ fn a_list_of_strings_a_temporal_value_is_parsed_from_is_what_polars_says_with_ev
 /// The lists the grids of the contexts and of the parameters cross: one of each group of the
 /// sequences up to two elements, whose first and next elements decide what Python makes of them,
 /// and a list of a date, whose dtype is inferred as a list of its dtype.
-fn lists_of_each_kind() -> Choices<(Listed, Option<&'static str>)> {
+fn lists_of_each_inner_dtype() -> Choices<(Listed, Option<&'static str>)> {
     let mut axis = Choices::new("list");
     for (label, list) in lists::sequences(2).iter() {
         axis = axis.with(label.to_owned(), (list.clone(), None));
@@ -509,7 +509,7 @@ fn a_list_is_in_every_context_as_polars_says() {
                 point.expression_context = Some(*expression_context);
             },
         )
-        .axis(lists_of_each_kind(), |point, list| {
+        .axis(lists_of_each_inner_dtype(), |point, list| {
             point.list = Some(list.clone());
         })
         .judge(|point| question.judge(context_case(point)))
@@ -553,12 +553,12 @@ fn parameter_case(point: &Parameter) -> Result<Case, String> {
 fn parameters() -> Choices<Param> {
     axes::expression_parameters("parameter").one_of_each(
         Scale::of_run(),
-        "role, reading of one value, broadcasting and family of the method",
+        "role, reading of a scalar, broadcasting and family of the method",
         |_, param| {
             format!(
                 "{:?} {:?} {} {} {:?}",
                 param.parameter.role(),
-                param.parameter.one_value(),
+                param.parameter.scalar_form(),
                 param.parameter.broadcasts(),
                 param.parameter.broadcasts_in_a_window(),
                 param.entry.family()
@@ -582,7 +582,7 @@ fn a_list_given_as_any_expression_parameter_is_what_polars_says_in_a_select_and_
             point.column = Some(held.clone());
         })
         .axis(parameters(), |point, param| point.param = Some(*param))
-        .axis(lists_of_each_kind(), |point, list| {
+        .axis(lists_of_each_inner_dtype(), |point, list| {
             point.list = Some(list.clone());
         })
         .axis(windows(), |point, window| point.window = *window)
@@ -622,7 +622,7 @@ fn a_shift_filled_with_a_list_is_what_polars_says_for_every_column() {
         .axis(World::get().classes("column"), |point, held| {
             point.column = Some(held.clone());
         })
-        .axis(lists_of_each_kind(), |point, list| {
+        .axis(lists_of_each_inner_dtype(), |point, list| {
             point.list = Some(list.clone());
         })
         .axis(

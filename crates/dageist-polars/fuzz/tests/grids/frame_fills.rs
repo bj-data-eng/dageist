@@ -165,10 +165,10 @@ impl Filler {
 
     fn label(self) -> &'static str {
         match self {
-            Self::IntegerWithoutDtype => "a whole number",
+            Self::IntegerWithoutDtype => "an integer",
             Self::FloatWithoutDtype => "a number with a fraction",
             Self::BooleanWithoutDtype => "a flag",
-            Self::Int64 => "a whole number as Int64",
+            Self::Int64 => "an integer as Int64",
             Self::Float64 => "a number with a fraction as Float64",
             Self::Boolean => "a flag as Boolean",
         }
@@ -291,7 +291,7 @@ impl Point {
 }
 
 fn question() -> Question {
-    Question::any_refusal().at(Depth::Rows)
+    Question::any_refusal().at(Depth::Execution)
 }
 
 /// The question a cell asks: in the engine it names, or the one Polars picks.
@@ -408,9 +408,9 @@ fn expression_of(operand: &Operand) -> Result<Value, String> {
 }
 
 /// The kind of a dtype word a literal is given: no dtype, or the kind of its class.
-fn kind_of_word(word: Option<&str>) -> &'static str {
+fn dtype_group_of_word(word: Option<&str>) -> &'static str {
     word.map_or("no dtype", |word| {
-        Representative::from_name(word).map_or("a dtype of no class", axes::kind_of_run)
+        Representative::from_name(word).map_or("a dtype of no class", axes::dtype_group_of_run)
     })
 }
 
@@ -419,7 +419,7 @@ fn kind_of_word(word: Option<&str>) -> &'static str {
 /// integer among them; and for a literal given a dtype, the kind of its value and of the dtype.
 fn kind_of_operand(operand: &Operand) -> String {
     match operand {
-        Operand::Column(held, form) => format!("{form:?} of {}", held.kind()),
+        Operand::Column(held, form) => format!("{form:?} of {}", held.dtype_group()),
         Operand::Literal(written, word) => {
             let kind = match (written, word) {
                 (Written::Integer(number), None) => {
@@ -427,11 +427,11 @@ fn kind_of_operand(operand: &Operand) -> String {
                 }
                 (Written::Integer(_), Some(_)) => "whole".to_owned(),
                 (Written::Float(_), _) => "a number with a fraction".to_owned(),
-                (Written::String(_), _) => "a text".to_owned(),
+                (Written::String(_), _) => "a string".to_owned(),
                 (Written::Boolean(_), _) => "a flag".to_owned(),
                 (Written::Null, _) => "a null".to_owned(),
             };
-            format!("{kind} as {}", kind_of_word(word.as_deref()))
+            format!("{kind} as {}", dtype_group_of_word(word.as_deref()))
         }
     }
 }
@@ -445,8 +445,8 @@ type Given = (Value, Option<String>);
 fn expressions(name: &'static str) -> Choices<Given> {
     let mut axis = operands(name);
     for (label, written) in [
-        ("a text typed in", Written::String("x".to_owned())),
-        ("a flag typed in", Written::Boolean(true)),
+        ("a string literal", Written::String("x".to_owned())),
+        ("a Boolean literal", Written::Boolean(true)),
     ] {
         axis = axis.with(label, Operand::Literal(written, None));
     }
@@ -485,13 +485,13 @@ fn expressions(name: &'static str) -> Choices<Given> {
     // its dtype.
     for (label, list) in lists::sequences(2).iter() {
         made = made.with(
-            format!("a list typed in {label}"),
+            format!("a list literal {label}"),
             (list.expression(None), None),
         );
     }
     for (label, list) in lists::temporal_strings().iter().take(1) {
         made = made.with(
-            format!("a list typed in {label} as List(Date)"),
+            format!("a list literal {label} as List(Date)"),
             (list.expression(Some("List(Date)")), None),
         );
     }
@@ -623,7 +623,7 @@ fn limits() -> Choices<Option<Written>> {
     }
     axis.one_of_each(
         Scale::of_run(),
-        "the sign of the limit and the smallest class of whole numbers that holds it",
+        "the sign of the limit and the smallest class of integers that holds it",
         |label, written| match written {
             Some(Written::Integer(number)) => {
                 format!("{:?}", literals::sign_and_dtype_of_integer(*number))
@@ -778,11 +778,11 @@ fn keys() -> Vec<(&'static str, Keys)> {
     ];
     for (label, form) in [
         ("the column", Form::Column),
-        ("one value of the column", Form::OneValue),
+        ("one value of the column", Form::Scalar),
         ("the first row of the column", Form::FirstRow),
         ("a literal of its class", Form::Literal),
         ("a typed null of its class", Form::NullWithDtype),
-        ("a whole number with no dtype", Form::IntegerWithoutDtype),
+        ("an integer with no dtype", Form::IntegerWithoutDtype),
     ] {
         all.push((label, Keys::Of(vec![Key::Held(form)])));
     }
@@ -791,7 +791,7 @@ fn keys() -> Vec<(&'static str, Keys)> {
         Keys::Of(vec![Key::BooleanWithoutDtype]),
     ));
     all.push((
-        "the column and a column of whole numbers",
+        "the column and a column of integers",
         Keys::Of(vec![Key::Held(Form::Column), Key::Helper]),
     ));
     all.push((
@@ -1397,12 +1397,12 @@ fn every_step_over_a_table_of_no_column_gives_the_rows_python_gives() {
 // ---------------------------------------------------------------------------
 // What the grids know of where the walk and Polars part
 
-/// The forms of a value that are one value: a literal, one value of a column, a string or a Boolean
+/// The forms of a value that are a scalar: a literal, one value of a column, a string or a Boolean
 /// literal, and a typed null; a column and the first row of one are not.
-const ONE_VALUE: [&str; 5] = [
+const SCALAR_FORMS: [&str; 5] = [
     " a literal",
     " one value",
-    " typed in",
+    " literal",
     "a typed null",
     " as ",
 ];
@@ -1433,7 +1433,7 @@ fn known_unique() -> Vec<Known<Kind>> {
                 .is("engine", "in memory"),
             "a key of the first row of a column, which is one row where the table has more: the \
              in-memory engine refuses it as a series whose length does not match the table's \
-             height, where the streaming engine and the one Polars picks take it as one value for \
+             height, where the streaming engine and the one Polars picks take it as a scalar for \
              every row; the walk allows it, as the same key in the others is accepted (a Polars \
              bug candidate, #292)",
         )
@@ -1480,7 +1480,7 @@ const NO_CLASS_AND_NESTED: [&str; 6] = [
 
 /// Why the walk refuses a shift whose fill has no dtype in common with what it shifts, where Polars'
 /// streaming engine, which is the one it picks, runs it on some counts and tables.
-const NO_DTYPE_IN_COMMON: &str = "Polars' streaming engine, which is the one it picks, does not \
+const NO_SUPERTYPE: &str = "Polars' streaming engine, which is the one it picks, does not \
      refuse a shift whose fill has no dtype in common with what it shifts at schema resolution, \
      and panics at execution where the shift keeps some of the rows and fills the others, and \
      gives a column where the count keeps all the rows or no row, or the table has no row, which \
@@ -1584,9 +1584,9 @@ fn known_by_design() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().contains_one_of("value", [" the first row"]),
-            "the first row is one value on every table that has a row, which Polars meets with \
-             each of the rows of the others or takes as one value, and the walk reads it as a \
-             count the data decide, which is neither one value nor the table's rows: stricter \
+            "the first row is a scalar on every table that has a row, which Polars meets with \
+             each of the rows of the others or takes as a scalar, and the walk reads it as a \
+             count the data decide, which is neither a scalar nor the table's rows: stricter \
              by design",
         )
         .saying("rule values-meet-in-count"),
@@ -1601,9 +1601,9 @@ fn known_by_design() -> Vec<Known<Kind>> {
              stricter by design",
         )
         .saying_one_of(&[
-            "tables of Polars at Rows: fill null strategy not yet supported",
-            "tables of Polars at Rows: fill-null strategy",
-            "tables of Polars at Rows: `mean` operation not supported",
+            "tables of Polars at Execution: fill null strategy not yet supported",
+            "tables of Polars at Execution: fill-null strategy",
+            "tables of Polars at Execution: `mean` operation not supported",
             "rule struct-is-filled-forward-or-backward",
         ]),
         Known::new(
@@ -1615,10 +1615,10 @@ fn known_by_design() -> Vec<Known<Kind>> {
              stricter by design",
         )
         .saying_one_of(&[
-            "tables of Polars at Rows: must specify one field in the struct",
-            "tables of Polars at Rows: conversion from `struct",
-            "tables of Polars at Rows: cannot cast ",
-            "tables of Polars at Rows: casting from ",
+            "tables of Polars at Execution: must specify one field in the struct",
+            "tables of Polars at Execution: conversion from `struct",
+            "tables of Polars at Execution: cannot cast ",
+            "tables of Polars at Execution: casting from ",
         ]),
     ];
     let temporal = "Polars' streaming engine, which is the one it picks, panics where a shift keeps \
@@ -1644,17 +1644,17 @@ fn known_by_design() -> Vec<Known<Kind>> {
     let nested_or_unclassified = Pattern::new().contains_one_of("column", NO_CLASS_AND_NESTED);
     known.push(streaming_line(
         &nested_or_unclassified,
-        NO_DTYPE_IN_COMMON,
+        NO_SUPERTYPE,
         "rule shift-fill-meets-the-shifted-dtype",
     ));
     known.push(dtypes_line(
         &nested_or_unclassified,
-        NO_DTYPE_IN_COMMON,
+        NO_SUPERTYPE,
         "rule shift-fill-meets-the-shifted-dtype",
     ));
     known.push(streaming_line(
         &Pattern::new().contains_one_of("value", NO_CLASS),
-        NO_DTYPE_IN_COMMON,
+        NO_SUPERTYPE,
         "rule shift-fill-meets-the-shifted-dtype",
     ));
     known.push(streaming_line(
@@ -1793,21 +1793,21 @@ fn known_values() -> Vec<Known<Kind>> {
     vec![
         Known::new(
             Kind::WalkRefusesOnly,
-            Pattern::new().contains_one_of("value", ONE_VALUE),
-            "a literal is one value, which Polars casts to the dtype it fills or broadcasts as it \
+            Pattern::new().contains_one_of("value", SCALAR_FORMS),
+            "a literal is a scalar, which Polars casts to the dtype it fills or broadcasts as it \
              does not a column, and the tables measure the argument as a column of its dtype: a \
              string, a Boolean, a duration, a list, an array or a struct filled into another dtype \
              is refused by the tables, at execution or at schema resolution, where Polars casts \
              the one value (#258)",
         )
         .saying_one_of(&[
-            "tables of Polars at Rows: Polars panicked: should not fail: SchemaMismatch",
-            "tables of Polars at Rows: cannot cast ",
-            "tables of Polars at Rows: casting from ",
-            "tables of Polars at Schema: casting from ",
-            "tables of Polars at Rows: conversion from `struct",
-            "tables of Polars at Rows: must specify one field in the struct",
-            "tables of Polars at Schema: must specify one field in the struct",
+            "tables of Polars at Execution: Polars panicked: should not fail: SchemaMismatch",
+            "tables of Polars at Execution: cannot cast ",
+            "tables of Polars at Execution: casting from ",
+            "tables of Polars at SchemaResolution: casting from ",
+            "tables of Polars at Execution: conversion from `struct",
+            "tables of Polars at Execution: must specify one field in the struct",
+            "tables of Polars at SchemaResolution: must specify one field in the struct",
         ]),
         Known::new(
             Kind::WalkRefusesOnly,

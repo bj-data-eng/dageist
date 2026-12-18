@@ -1,8 +1,8 @@
-//! Authored editor steps shared by text and native integration tests.
+//! Authored editor steps shared by text-form and native integration tests.
 
 use dageist_editor::allowed::Literal;
 use dageist_editor::catalog::StepFrame;
-use dageist_editor::document::{Document, column_root, field_expression, literal_expression};
+use dageist_editor::document::{Document, column_expression, column_root, literal_expression};
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{Location, Segment, Value};
 
@@ -64,7 +64,7 @@ pub fn previous_order(questions: QuestionContext<'_>) -> Document {
                 .then(Segment::Method(1))
                 .then(Segment::Parameter("partition_by".to_owned())),
             Value::List(vec![Value::Expression(
-                field_expression("customer_id").expect("a column"),
+                column_expression("customer_id").expect("a column"),
             )]),
         )
         .expect("over is given its column")

@@ -7,7 +7,7 @@
 use std::sync::OnceLock;
 
 use dageist_engine_contract::polars::{
-    DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, PatternError,
+    DateParseError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, PatternError,
     QueryError, RangeCount, RangeError, RangeRequest, TemporalDtype,
 };
 use dageist_engine_contract::{
@@ -98,13 +98,13 @@ pub fn engine_context(request: &RequestContext) -> EngineContext<'_, FixtureEngi
 }
 
 pub fn schema<const N: usize>(columns: [(&str, Dtype); N]) -> Schema {
-    Schema::try_from_fields(
+    Schema::try_from_columns(
         columns
             .into_iter()
             .map(|(name, dtype)| Field::new(name, dtype))
             .collect(),
     )
-    .expect("the schema fixture has unique field names")
+    .expect("the schema fixture has unique column names")
 }
 
 impl LocalPolarsQuestions for FixtureEngine {
@@ -129,46 +129,46 @@ impl LocalPolarsQuestions for FixtureEngine {
         self.questions.cast_literal(context, value, dtype)
     }
 
-    fn read_date(
+    fn parse_date(
         &self,
         context: &RequestContext,
-        text: &str,
-    ) -> Result<String, QueryError<DateReadError>> {
-        self.questions.read_date(context, text)
+        string: &str,
+    ) -> Result<String, QueryError<DateParseError>> {
+        self.questions.parse_date(context, string)
     }
 
     fn check_pattern(
         &self,
         context: &RequestContext,
-        text: &str,
+        string: &str,
     ) -> Result<(), QueryError<PatternError>> {
-        self.questions.check_pattern(context, text)
+        self.questions.check_pattern(context, string)
     }
 
     fn check_json_path(
         &self,
         context: &RequestContext,
-        text: &str,
+        string: &str,
     ) -> Result<(), QueryError<PatternError>> {
-        self.questions.check_json_path(context, text)
+        self.questions.check_json_path(context, string)
     }
 
     fn pattern_groups(
         &self,
         context: &RequestContext,
-        text: &str,
+        string: &str,
     ) -> Result<Vec<String>, QueryError<PatternError>> {
-        self.questions.pattern_groups(context, text)
+        self.questions.pattern_groups(context, string)
     }
 
     fn check_duration(
         &self,
         context: &RequestContext,
-        text: &str,
+        string: &str,
         using: DurationUse,
         on: &TemporalDtype,
     ) -> Result<(), QueryError<DurationError>> {
-        self.questions.check_duration(context, text, using, on)
+        self.questions.check_duration(context, string, using, on)
     }
 
     fn range_count(

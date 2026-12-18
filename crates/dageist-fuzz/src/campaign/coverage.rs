@@ -363,7 +363,7 @@ fn run_with_executor(
         schema: 1,
         target: context.target.clone(),
         build: context.build.clone(),
-        encoding: "engine entropy, not canonical codec bytes".into(),
+        encoding: "coverage engine entropy, not canonical codec bytes".into(),
     };
     let mut totals = Totals::new(session.initialize(&initial_inputs(o, &basis)?)?);
     session.write_basis(
@@ -465,7 +465,7 @@ fn run_with_executor(
             "-reload=0".into(),
             format!(
                 "-artifact_prefix={}/",
-                session.engine_artifacts_path().display()
+                session.coverage_engine_artifacts_path().display()
             )
             .into(),
             session.corpus_path().as_os_str().to_owned(),
@@ -641,7 +641,7 @@ fn run_with_executor(
     )?;
     if summary.detail.is_empty() {
         summary.detail = format!(
-            "{} bounded engine rounds; streamed observations; aggregate progress in session-state/progress.json; capped entropy retention may lose coverage; fresh engine state each round; OS memory unbounded; {} discarded entropy inputs; immutable terminal record {}",
+            "{} bounded coverage engine rounds; streamed observations; aggregate progress in session-state/progress.json; capped entropy retention may lose coverage; fresh coverage engine state each round; OS memory unbounded; {} discarded entropy inputs; immutable terminal record {}",
             totals.rounds,
             totals.discarded_entries,
             "describes the final finite round; aggregate counts are in the progress checkpoint"

@@ -91,7 +91,7 @@ fn series(dtype: Representative, name: &str) -> Series {
         .into_series(),
         other => ints(name)
             .cast(&polars_example_dtype(other))
-            .unwrap_or_else(|error| panic!("whole numbers cast to {other}: {error}")),
+            .unwrap_or_else(|error| panic!("integers cast to {other}: {error}")),
     }
 }
 
@@ -355,11 +355,11 @@ fn invoke(
         }
         Build::Frame(build) => build(frames.left.clone(), &arguments).map(drop),
         Build::Grouping(build) => build(frames.left.clone(), &arguments).map(drop),
-        Build::GroupedStep(build) => build(group(frames), &arguments).map(drop),
+        Build::GroupedMethod(build) => build(group(frames), &arguments).map(drop),
         Build::GroupedEnd(build) => build(group(frames), &arguments).map(drop),
         Build::Function(build) => build(&arguments).map(drop),
         Build::Condition(build) => build(&arguments).map(drop),
-        Build::ConditionStep(build) => {
+        Build::ConditionMethod(build) => {
             build(condition_before(entry.id().as_str()), &arguments).map(drop)
         }
         Build::ConditionEnd(build) => {

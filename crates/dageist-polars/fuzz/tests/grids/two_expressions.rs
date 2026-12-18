@@ -1,7 +1,7 @@
 //! Five functions of two expressions held to Polars over grids, both ways.
 //!
 //! The functions are `polars.corr` and `polars.cov`, which give the correlation and the covariance
-//! of two expressions as one value, `polars.rolling_corr` and `polars.rolling_cov`, which give them
+//! of two expressions as a scalar, `polars.rolling_corr` and `polars.rolling_cov`, which give them
 //! over a window that slides along the rows, a value for each row, and `polars.arctan2`, which gives
 //! the angle of each pair of values.
 //!
@@ -262,7 +262,7 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
 
 pub(super) fn question() -> Question {
     Question::any_refusal()
-        .at(Depth::Rows)
+        .at(Depth::Execution)
         .with_the_empty_table()
         .with_dtypes_beyond_the_rows()
         .cannot_tell(|_| true)
@@ -550,7 +550,7 @@ pub(super) fn second_of_every_unit() -> Choices<Operand> {
         axis = axis.with(label, Operand::Literal(written, Some(word.to_owned())));
     }
     axis.leave_out(
-        "a value typed in without a dtype",
+        "a literal without an explicit dtype",
         "the walk gives such a number no class to meet a time unit, a time zone or a precision \
          with, so it cannot tell what the call gives (#227): the grid of the forms of the second \
          expression crosses it beside a column",
@@ -588,7 +588,7 @@ pub(super) fn counts(name: &'static str) -> Choices<(Operand, Vec<Value>)> {
     let column = |form: Form| Operand::Column(float(), form);
     Choices::new(name)
         .with("a column", (column(Form::Column), Vec::new()))
-        .with("one value", (column(Form::OneValue), Vec::new()))
+        .with("one value", (column(Form::Scalar), Vec::new()))
         .with("the first row", (column(Form::FirstRow), Vec::new()))
         .with(
             "two values",
@@ -752,7 +752,7 @@ fn samples_grid() -> Verdicts<Outcome> {
     let mut samples = Choices::new("min_samples");
     for (label, written) in literals::edge_integers().iter() {
         let literals::Written::Integer(number) = written else {
-            panic!("an edge of the whole numbers is a whole number");
+            panic!("an edge of the integers is an integer");
         };
         samples = samples.with(label.to_owned(), *number);
     }
@@ -980,9 +980,9 @@ fn known() -> Vec<Known<Kind>> {
                 Pattern::new()
                     .one_of("function", Which::ALL.map(Which::id))
                     .is("form", "the first row"),
-                "the first row is one value on every table that has a row, which Polars meets with \
-                 each of the rows of the others or accepts as one value, and the walk reads it as \
-                 a count the data decide, which is neither one value nor the table's rows: \
+                "the first row is a scalar on every table that has a row, which Polars meets with \
+                 each of the rows of the others or accepts as a scalar, and the walk reads it as \
+                 a count the data decide, which is neither a scalar nor the table's rows: \
                  stricter by design",
             )
             .saying("rule values-meet-in-count"),
@@ -991,9 +991,9 @@ fn known() -> Vec<Known<Kind>> {
                 Pattern::new()
                     .one_of("function", Which::ALL.map(Which::id))
                     .one_of("first", ["the first row"]),
-                "the first row is one value on every table that has a row, which Polars meets with \
-                 each of the rows of the others or accepts as one value, and the walk reads it as \
-                 a count the data decide, which is neither one value nor the table's rows: \
+                "the first row is a scalar on every table that has a row, which Polars meets with \
+                 each of the rows of the others or accepts as a scalar, and the walk reads it as \
+                 a count the data decide, which is neither a scalar nor the table's rows: \
                  stricter by design",
             )
             .saying("rule values-meet-in-count"),
@@ -1002,9 +1002,9 @@ fn known() -> Vec<Known<Kind>> {
                 Pattern::new()
                     .one_of("function", Which::ALL.map(Which::id))
                     .one_of("second", ["the first row"]),
-                "the first row is one value on every table that has a row, which Polars meets with \
-                 each of the rows of the others or accepts as one value, and the walk reads it as \
-                 a count the data decide, which is neither one value nor the table's rows: \
+                "the first row is a scalar on every table that has a row, which Polars meets with \
+                 each of the rows of the others or accepts as a scalar, and the walk reads it as \
+                 a count the data decide, which is neither a scalar nor the table's rows: \
                  stricter by design",
             )
             .saying("rule values-meet-in-count"),

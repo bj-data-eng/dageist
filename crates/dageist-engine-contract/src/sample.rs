@@ -23,7 +23,7 @@ pub fn partition_file_name(index: usize) -> String {
 /// Reports whether `directory` holds a generated documents table.
 ///
 /// A new table appears in `directory` only once it is complete, so this is
-/// not true for a table that is still being written into an empty place or
+/// not true for a table that is still being written into an empty directory or
 /// whose writing was interrupted.
 #[must_use]
 pub fn documents_generated(directory: &Path) -> bool {

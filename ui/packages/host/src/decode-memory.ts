@@ -9,7 +9,7 @@ import {
   DecodeError,
   ROOT,
   readCount,
-  readField,
+  readProperty,
   readNullable,
   readRecord,
   readString,
@@ -28,25 +28,25 @@ const readPercent: Decode<number> = (value, path) => {
 
 const readMachine: Decode<MachineMemoryView> = readRecord(
   ['used', 'total', 'percent'],
-  (fields, path) => ({
-    used: readField(fields, path, 'used', readString),
-    total: readField(fields, path, 'total', readString),
-    percent: readField(fields, path, 'percent', readPercent),
+  (properties, path) => ({
+    used: readProperty(properties, path, 'used', readString),
+    total: readProperty(properties, path, 'total', readString),
+    percent: readProperty(properties, path, 'percent', readPercent),
   }),
 );
 
 const readEngine: Decode<EngineMemoryView> = readRecord(
   ['size', 'counted', 'limit'],
-  (fields, path) => ({
-    size: readField(fields, path, 'size', readNullable(readString)),
-    counted: readField(fields, path, 'counted', readNullable(readString)),
-    limit: readField(fields, path, 'limit', readNullable(readString)),
+  (properties, path) => ({
+    size: readProperty(properties, path, 'size', readNullable(readString)),
+    counted: readProperty(properties, path, 'counted', readNullable(readString)),
+    limit: readProperty(properties, path, 'limit', readNullable(readString)),
   }),
 );
 
-const readMemory: Decode<MemoryView> = readRecord(['machine', 'engine'], (fields, path) => ({
-  machine: readField(fields, path, 'machine', readMachine),
-  engine: readField(fields, path, 'engine', readNullable(readEngine)),
+const readMemory: Decode<MemoryView> = readRecord(['machine', 'engine'], (properties, path) => ({
+  machine: readProperty(properties, path, 'machine', readMachine),
+  engine: readProperty(properties, path, 'engine', readNullable(readEngine)),
 }));
 
 /**

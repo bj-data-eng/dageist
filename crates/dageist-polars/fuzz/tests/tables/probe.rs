@@ -5,7 +5,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use polars::prelude::{DataFrame, DataType, LazyFrame, PolarsError};
 
-use dageist_catalog::allowed::table::{Outcome, Produces, Reason, Shape};
+use dageist_catalog::allowed::table::{Outcome, Produces, Reason, ResultLength};
 use dageist_catalog::allowed::{Representative, ResultDtype, dtype_name};
 use dageist_engine_contract::BuildError;
 use dageist_engine_contract::Stage;
@@ -106,10 +106,10 @@ impl Measured {
             result: ResultDtype::of_dtype(from_polars_dtype(dtype)),
             // The sample's tables have three rows. Another number of values than one or those is
             // a count that the data or the arguments decide.
-            shape: match self.rows.height() {
-                1 => Shape::One,
-                SAMPLE_ROWS => Shape::Many,
-                _ => Shape::Counted,
+            result_length: match self.rows.height() {
+                1 => ResultLength::Scalar,
+                SAMPLE_ROWS => ResultLength::FrameLength,
+                _ => ResultLength::Counted,
             },
         })
     }
@@ -140,13 +140,13 @@ fn built(plan: Plan<'_>, frames: &Frames, empty: bool, stage: Stage) -> Result<L
 }
 
 fn run(plan: Plan<'_>, frames: &Frames) -> Result<Measured, Reason> {
-    let mut frame = built(plan, frames, false, Stage::Schema)?;
+    let mut frame = built(plan, frames, false, Stage::SchemaResolution)?;
     let schema = frame
         .collect_schema()
-        .map_err(|error| polars_reason(Stage::Schema, &error))?;
+        .map_err(|error| polars_reason(Stage::SchemaResolution, &error))?;
     let rows = frame
         .collect()
-        .map_err(|error| polars_reason(Stage::Rows, &error))?;
+        .map_err(|error| polars_reason(Stage::Execution, &error))?;
     let same = |left: &DataType, right: &DataType| {
         left == right
             || Representative::of(&from_polars_dtype(left))
@@ -160,7 +160,7 @@ fn run(plan: Plan<'_>, frames: &Frames) -> Result<Measured, Reason> {
             .any(|((_, planned), (_, ran))| !same(planned, ran))
     {
         return Err(Reason {
-            stage: Stage::Rows,
+            stage: Stage::Execution,
             text: format!(
                 "the schema says {} and the rows give {}",
                 dtypes_of(&schema),
@@ -168,9 +168,9 @@ fn run(plan: Plan<'_>, frames: &Frames) -> Result<Measured, Reason> {
             ),
         });
     }
-    built(plan, frames, true, Stage::Empty)?
+    built(plan, frames, true, Stage::EmptyExecution)?
         .collect()
-        .map_err(|error| polars_reason(Stage::Empty, &error))?;
+        .map_err(|error| polars_reason(Stage::EmptyExecution, &error))?;
     Ok(Measured { schema, rows })
 }
 
@@ -191,7 +191,7 @@ pub(super) fn measure(plan: Plan<'_>, frames: &Frames) -> Result<Measured, Reaso
             panic!("the generator built an invalid call: {}", bug.0);
         }
         Err(Reason {
-            stage: Stage::Rows,
+            stage: Stage::Execution,
             text: panic_text(payload.as_ref()),
         })
     })

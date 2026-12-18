@@ -19,7 +19,7 @@ use polars::prelude::{
     StructChunked,
 };
 
-use super::structs::{Fieldset, Kind, Structs};
+use super::structs::{FieldDtype, Fieldset, Structs};
 
 /// The name of the column the join's `index`th key is paired with on the other
 /// side, when a case pairs a key with a bare column: `key`, then `key2`, `key3`.
@@ -111,7 +111,7 @@ fn column(dtype: Representative, name: &str) -> Series {
             .unwrap_or_else(|error| panic!("lists of two cast to {dtype}: {error}")),
         other => ints(name)
             .cast(&polars_example_dtype(other))
-            .unwrap_or_else(|error| panic!("whole numbers cast to {other}: {error}")),
+            .unwrap_or_else(|error| panic!("integers cast to {other}: {error}")),
     }
 }
 
@@ -120,10 +120,10 @@ fn column(dtype: Representative, name: &str) -> Series {
 fn struct_of(fields: &Fieldset, name: &str) -> Series {
     let columns: Vec<Series> = fields
         .iter()
-        .map(|field| match field.kind() {
-            Kind::Scalar(inner) => column(inner.class(), field.name()),
-            Kind::List(inner) => column(Representative::List(*inner), field.name()),
-            Kind::Struct(inner) => struct_of(inner, field.name()),
+        .map(|field| match field.dtype() {
+            FieldDtype::Scalar(inner) => column(inner.class(), field.name()),
+            FieldDtype::List(inner) => column(Representative::List(*inner), field.name()),
+            FieldDtype::Struct(inner) => struct_of(inner, field.name()),
         })
         .collect();
     StructChunked::from_series(name.into(), 3, columns.iter())
@@ -158,7 +158,7 @@ fn list_of(inner: Inner, name: &str, equal_lengths: bool) -> Series {
         .with_name(name.into())
 }
 
-/// `dtype` as a column can hold it: a list whose element dtype Polars has not resolved is a list of
+/// `dtype` as a column can hold it: a list whose inner dtype Polars has not resolved is a list of
 /// nulls, for Polars panics making a column of the one it has not.
 fn resolved(dtype: &DataType) -> DataType {
     match dtype {
@@ -452,17 +452,18 @@ mod tests {
 
     #[test]
     fn a_struct_column_has_the_fields_a_case_names_and_the_rows_every_column_has() {
-        use super::super::structs::{Field, Fieldset, Kind};
+        use super::super::structs::{Field, FieldDtype, Fieldset};
         let inner =
-            Fieldset::new(vec![Field::new("p", Kind::Scalar(Inner::Date))]).expect("fields");
+            Fieldset::new(vec![Field::new("p", FieldDtype::Scalar(Inner::Date))]).expect("fields");
         let sets = [
             Fieldset::new(vec![]).expect("no fields"),
-            Fieldset::new(vec![Field::new("only", Kind::List(Inner::Float32))]).expect("fields"),
+            Fieldset::new(vec![Field::new("only", FieldDtype::List(Inner::Float32))])
+                .expect("fields"),
             Fieldset::new(vec![
-                Field::new("k", Kind::Scalar(Inner::DatetimeZoned)),
-                Field::new("n", Kind::Struct(inner)),
-                Field::new("z", Kind::Scalar(Inner::Null)),
-                Field::new("d", Kind::Scalar(Inner::Decimal)),
+                Field::new("k", FieldDtype::Scalar(Inner::DatetimeZoned)),
+                Field::new("n", FieldDtype::Struct(inner)),
+                Field::new("z", FieldDtype::Scalar(Inner::Null)),
+                Field::new("d", FieldDtype::Scalar(Inner::Decimal)),
             ])
             .expect("fields"),
         ];

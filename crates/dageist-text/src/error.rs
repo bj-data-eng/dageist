@@ -81,7 +81,7 @@ pub enum Problem {
     /// A literal followed by methods, such as `(1).abs()`, which Python calls on the Python `int`.
     MethodOfALiteral,
     /// An integer literal that no 64-bit integer holds, as written.
-    NumberOutOfRange(String),
+    IntegerOutOfRange(String),
     /// A name that stands for something else where an input would: `lf`, `pl`, `dg` or a Python
     /// keyword.
     ReservedName(String),
@@ -101,7 +101,7 @@ pub enum Problem {
     /// A dtype the document cannot hold, or one written in no form of Python Polars.
     Dtype(DtypeError),
     /// What the engine's constructors refuse, which an edit in the step editor is refused for too:
-    /// an argument the catalogue does not take, a call that cannot stand where it is, a method of
+    /// an argument the catalogue does not take, a call that is not valid in its context, a method of
     /// a `pl.when` expression out of its order, a step name given twice. The refusal's location is
     /// within the call, expression or document the constructor was making; the span says where in
     /// the source text.
@@ -143,17 +143,15 @@ impl fmt::Display for Problem {
                 "`None` where an expression goes is the argument left out in some Polars methods; \
                  leave it out, or write `pl.lit(None)`",
             ),
-            Self::MethodOfALiteral => formatter
-                .write_str("a literal has no methods here; start the chain from `pl.lit(...)`"),
-            Self::NumberOutOfRange(written) => {
-                write!(
-                    formatter,
-                    "{written} is beyond what a whole number of 64 bits holds"
-                )
+            Self::MethodOfALiteral => formatter.write_str(
+                "a literal has no methods here; start the expression from `pl.lit(...)`",
+            ),
+            Self::IntegerOutOfRange(written) => {
+                write!(formatter, "{written} is beyond what an `Int64` holds")
             }
             Self::ReservedName(name) => write!(
                 formatter,
-                "`{name}` cannot name an input: it stands for something else in the text"
+                "`{name}` cannot name an input: it means something else in the source text"
             ),
             Self::Form { expects, found } => {
                 write!(formatter, "{expects} goes here, not {found}")

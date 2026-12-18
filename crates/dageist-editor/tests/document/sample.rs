@@ -157,7 +157,7 @@ fn a_call_that_gives_both_and_a_negative_seed_is_refused_for_giving_both() {
 }
 
 #[test]
-fn a_sample_reads_its_count_as_one_value_and_the_sample_of_a_list_may_be_given_a_column() {
+fn a_sample_reads_its_count_as_a_scalar_and_the_sample_of_a_list_may_be_given_a_column() {
     let as_a_column = walked(vec![sampled(
         "n",
         "Expr.sample",
@@ -182,7 +182,7 @@ fn a_sample_reads_its_count_as_one_value_and_the_sample_of_a_list_may_be_given_a
 }
 
 #[test]
-fn the_count_of_a_sample_meets_the_count_of_a_slice_and_of_another_sample_where_it_is_known() {
+fn the_count_of_a_sample_intersects_the_count_of_a_slice_and_of_another_sample_where_it_is_known() {
     let two = || sampled("n", "Expr.sample", json!({ "n": integer_literal(2) }));
     let three = || sampled("n", "Expr.sample", json!({ "n": integer_literal(3) }));
     assert_eq!(the_rule_of(&walked(vec![two(), two()])), None);
@@ -403,7 +403,7 @@ fn refusal_of_a_window_key(
 }
 
 #[test]
-fn a_window_key_that_is_one_value_or_in_a_join_is_refused_before_the_call_that_gives_both() {
+fn a_window_key_that_is_a_scalar_or_in_a_join_is_refused_before_the_call_that_gives_both() {
     let first = || vec![call("Expr.first", json!({}))];
     let head = || vec![call("Expr.head", json!({ "n": integer_literal(1) }))];
     let parameter = |name: &str| Segment::Parameter(name.to_owned());
@@ -421,7 +421,7 @@ fn a_window_key_that_is_one_value_or_in_a_join_is_refused_before_the_call_that_g
                 let refused = refusal_of_a_window_key(location, entry, receiver, methods);
                 assert_eq!(
                     refused.source,
-                    RefusalSource::Polars(Stage::Rows),
+                    RefusalSource::Polars(Stage::Execution),
                     "{entry} {location} {form}"
                 );
                 assert!(
@@ -469,7 +469,7 @@ fn a_window_key_that_is_one_value_or_in_a_join_is_refused_before_the_call_that_g
                 let refused = refusal_of_a_window_key(location, entry, receiver, methods);
                 assert_eq!(
                     refused.source,
-                    RefusalSource::Polars(Stage::Schema),
+                    RefusalSource::Polars(Stage::SchemaResolution),
                     "{entry} {location} {form}"
                 );
                 assert!(

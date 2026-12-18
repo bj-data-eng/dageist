@@ -131,15 +131,15 @@ export function waitingArgument(request: ValueRequest | null): ArgumentView | un
     case 'dtype':
       return { kind: 'dtype', name: request.name };
     case 'duration':
-      return { kind: 'duration', text: request.text };
+      return { kind: 'duration', value: request.value };
     case 'pattern':
-      return { kind: 'pattern', text: request.text };
+      return { kind: 'pattern', value: request.value };
     case 'timeZone':
       return { kind: 'timeZone', zone: request.zone };
     case 'table':
       return { kind: 'table', name: request.name };
     case 'path':
-      return { kind: 'path', text: request.text };
+      return { kind: 'path', value: request.value };
     case 'expression':
     case 'integer':
     case 'float':

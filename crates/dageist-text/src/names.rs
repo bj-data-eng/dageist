@@ -52,7 +52,7 @@ pub(crate) enum Owner<'a> {
 }
 
 /// The qualified names to try for `path`, in order: the one its owner gives first, then where the
-/// catalogue has it elsewhere, so that the engine refuses it for where it stands with its reason.
+/// catalogue has it elsewhere, so that the engine refuses it in its context, with its reason.
 fn candidates(owner: Owner<'_>, path: &str) -> Vec<String> {
     let first = match owner {
         Owner::Frame => format!("LazyFrame.{path}"),

@@ -13,7 +13,7 @@ function gridOf(words: readonly number[]): Grid {
   };
 }
 
-describe('the entries a grid allows at a position', () => {
+describe('the entries a grid allows at a context position', () => {
   it('are those whose bit is set in the words, the bit entry % 32 of the word entry / 32', () => {
     // Bit 0 and bit 31 of the first word, and bits 0 and 7 of the second: e0, e31, e32 and e39.
     expect(allowedAt(gridOf([2 ** 31 + 1, 129]), 0, 0)).toEqual(['e0', 'e31', 'e32', 'e39']);
@@ -32,7 +32,7 @@ describe('the entries a grid allows at a position', () => {
     expect(allowedAt(gridOf([2 ** 32 - 1, 0]), 0, 0)).toHaveLength(32);
   });
 
-  it('are refused for a position the grid does not hold', () => {
+  it('are refused for a context position the grid does not hold', () => {
     expect(() => allowedAt(gridOf([0, 0]), 1, 0)).toThrow('no insertion point');
     expect(() => allowedAt(gridOf([0, 0]), 0, 1)).toThrow('no insertion point');
   });

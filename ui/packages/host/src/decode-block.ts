@@ -17,10 +17,10 @@ import type { Decode } from './decode';
 import {
   DecodeError,
   ROOT,
-  fieldPath,
+  propertyPath,
   itemPath,
   kindOf,
-  readField,
+  readProperty,
   readList,
   readRecord,
   readString,
@@ -29,9 +29,9 @@ import {
 /** The bytes that give the length of the header. */
 const LENGTH_BYTES = 4;
 /** The path of the header in the frame. */
-const HEADER = fieldPath(ROOT, 'header');
+const HEADER = propertyPath(ROOT, 'header');
 /** The path of the Arrow stream in the frame. */
-const ARROW = fieldPath(ROOT, 'arrow');
+const ARROW = propertyPath(ROOT, 'arrow');
 /** The Arrow types that hold strings. */
 const STRING_TYPES: readonly number[] = [Type.Utf8, Type.LargeUtf8, Type.Utf8View];
 
@@ -41,9 +41,9 @@ interface Header {
   readonly report: string;
 }
 
-const readHeader: Decode<Header> = readRecord(['numbers', 'report'], (fields, path) => ({
-  numbers: readField(fields, path, 'numbers', readList(readString)),
-  report: readField(fields, path, 'report', readString),
+const readHeader: Decode<Header> = readRecord(['numbers', 'report'], (properties, path) => ({
+  numbers: readProperty(properties, path, 'numbers', readList(readString)),
+  report: readProperty(properties, path, 'report', readString),
 }));
 
 /** What went wrong, as a phrase for a reason. */
@@ -53,15 +53,15 @@ function reasonOf(error: unknown): string {
 
 /** Reads the header out of `bytes`, which are the bytes of the frame after the length. */
 function parseHeader(bytes: Uint8Array): Header {
-  let text: string;
+  let decoded: string;
   try {
-    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    decoded = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
   } catch (error) {
     throw new DecodeError(HEADER, `is not valid UTF-8 (${reasonOf(error)})`);
   }
   let parsed: unknown;
   try {
-    parsed = JSON.parse(text);
+    parsed = JSON.parse(decoded);
   } catch (error) {
     throw new DecodeError(HEADER, `is not JSON (${reasonOf(error)})`);
   }
@@ -88,7 +88,7 @@ function parseTable(bytes: Uint8Array, names: readonly string[]): Table {
     );
   }
   fields.forEach((field, index) => {
-    const path = itemPath(fieldPath(ARROW, 'columns'), index);
+    const path = itemPath(propertyPath(ARROW, 'columns'), index);
     if (asked && field.name !== names[index]) {
       throw new DecodeError(
         path,
@@ -107,7 +107,7 @@ function parseTable(bytes: Uint8Array, names: readonly string[]): Table {
 
 /** Refuses the cell at `row` of the column `name`, which is `value` and not a string or null. */
 function refuseCell(name: string, row: number, value: unknown): never {
-  const path = itemPath(fieldPath(fieldPath(ARROW, 'columns'), name), row);
+  const path = itemPath(propertyPath(propertyPath(ARROW, 'columns'), name), row);
   throw new DecodeError(path, `must be a string or null, not ${kindOf(value)}`);
 }
 

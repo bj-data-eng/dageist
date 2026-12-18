@@ -18,13 +18,13 @@ import {
   OfferList,
   SyntaxUnit,
   Popover,
-  Slot,
+  Picker,
 } from '@dageist/design';
 import type {
   ArgumentRequest,
   ArgumentView,
   LiteralView,
-  PositionView,
+  ContextPositionView,
   ValueRequest,
 } from '@dageist/host';
 
@@ -36,7 +36,7 @@ import { useStepAt, useStepEdits } from './editor';
 import { useCatalogue, useNode } from './EngineProvider';
 import { usePreparedStep } from './engine';
 import {
-  fieldGroup,
+  columnGroup,
   inputGroup,
   listedGroups,
   refusalOf,
@@ -44,9 +44,9 @@ import {
   valueGroup,
 } from './engineLists';
 import { markOpening } from './RootFunction';
-import { anyField, counted, fieldOffers, matches, offer, titled } from './offers';
-import { useFieldHint } from './origins';
-import { PositionsContext, useListState, usePositions } from './positions';
+import { anyColumn, counted, columnOffers, matches, offer, titled } from './offers';
+import { useColumnHint } from './origins';
+import { ContextPositionsContext, useListState, useContextPositions } from './contextPositions';
 import type { ConditionGroup, GroupWord, LineKind } from './model/conditions';
 import {
   GROUP_WORDS,
@@ -71,15 +71,15 @@ import {
   pathKey,
   under,
 } from './model/doc';
-import type { Frame } from './model/frame';
-import { findColumn } from './model/frame';
+import type { Schema } from './model/schema';
+import { findColumn } from './model/schema';
 import { findInput, inputLines } from './model/inputs';
 import { lineIntoNewListAction } from './model/actions';
 import { comparisonOption, comparisonOptions } from './model/catalogue';
-import { NO_POSITIONS, insertionPointRequest, rootRequest } from './model/insertionPoint';
+import { NO_CONTEXT_POSITIONS, insertionPointRequest, rootRequest } from './model/insertionPoint';
 import {
   HOLE,
-  fieldArgument,
+  columnArgument,
   inputArgument,
   listArgument,
   literalExpression,
@@ -88,7 +88,7 @@ import type { ValueDrawing, WordShape } from './model/words';
 import {
   OFFERED_INPUTS,
   actionsOf,
-  fieldInsertion,
+  columnInsertion,
   lineDrawing,
   listsExpressionRow,
   noAddition,
@@ -127,14 +127,14 @@ export interface ValueSlotProps {
   readonly listed?: LiteralShape | null | undefined;
   /** The way to the value in the step, or `null` for one that is not in the document yet. */
   readonly path: Path | null;
-  readonly frame: Frame;
+  readonly schema: Schema;
   /** What the value is for, for assistive technology. */
   readonly label: string;
   /**
    * The positions that hold an expression picked here, which is where the engine's tables are
    * asked what it may begin with; `null` where no named position does.
    */
-  readonly positions: readonly PositionView[] | null;
+  readonly contextPositions: readonly ContextPositionView[] | null;
   /** The argument of a method that is picked here, which the engine says what fits; `null` where it is not one. */
   readonly argument: ArgumentRequest | null;
   /** The id that, when it is what was just added, opens the slot's list as soon as it is shown. */
@@ -149,7 +149,7 @@ export interface ValueSlotProps {
  * Returns how a literal is shown as a block: in the words the engine gave it, a string between
  * quotation marks the block draws.
  */
-function literalBlock(shown: string, isString: boolean): { label: string; look: Look } {
+function literalToken(shown: string, isString: boolean): { label: string; look: Look } {
   return { label: shown, look: isString ? 'quoted' : 'plain' };
 }
 
@@ -163,9 +163,9 @@ export function ValueSlot({
   expression,
   listed = null,
   path,
-  frame,
+  schema,
   label,
-  positions,
+  contextPositions,
   argument,
   openId,
   onRemove,
@@ -174,7 +174,7 @@ export function ValueSlot({
   const catalogue = useCatalogue();
   const node = useNode();
   const fresh = useContext(FreshContext);
-  const fieldHint = useFieldHint();
+  const columnHint = useColumnHint();
   const edits = useStepEdits();
   const step = useStepAt();
   const list = useListState();
@@ -187,17 +187,19 @@ export function ValueSlot({
   const [inserting, setInserting] = useState<HTMLElement | null>(null);
   // What may stand here, as the engine says of the position: the functions an expression may begin
   // with, and which of the columns, inputs and literals fit.
-  const rootKnown = positions !== null && positions.length > 0;
-  const rootOffers = useOffers(list.open && rootKnown ? rootRequest(positions) : null);
+  const rootKnown = contextPositions !== null && contextPositions.length > 0;
+  const rootOffers = useOffers(list.open && rootKnown ? rootRequest(contextPositions) : null);
   const slot: FitSlot | null =
-    !rootKnown && argument === null ? null : { start: rootKnown ? positions : null, argument };
-  const fits = useCandidateFits(slot, list.open, frame, node);
+    !rootKnown && argument === null
+      ? null
+      : { rootContextPositions: rootKnown ? contextPositions : null, argument };
+  const fits = useCandidateFits(slot, list.open, schema, node);
   const readings = useReadLiteral(
     list.open ? { text: list.typed, target: { kind: 'expression' }, slot } : null,
   );
   const offers = (typed: string): OfferGroup[] => {
     const rows = {
-      frame,
+      schema,
       node,
       typed,
       fits,
@@ -209,8 +211,8 @@ export function ValueSlot({
       onInput: (name: string) => {
         onSet(inputArgument(name));
       },
-      onField: (name: string) => {
-        onSet(fieldArgument(name));
+      onColumn: (name: string) => {
+        onSet(columnArgument(name));
       },
     };
     // An expression of its own begins with a column, which the engine says may stand here or not.
@@ -232,7 +234,7 @@ export function ValueSlot({
         expression: () => [titled(null, listsExpressionRow(typed) ? [expressionOffer] : [])],
         values: () => [valueGroup({ ...rows, readings })],
         inputs: () => [inputGroup(rows)],
-        fields: () => [fieldGroup(rows)],
+        columns: () => [columnGroup(rows)],
         // A function begins the expression that is in the document, so it has a location to begin
         // at.
         functions: () =>
@@ -250,11 +252,11 @@ export function ValueSlot({
     // An expression is written where it stands. What it begins with takes the whole expression
     // away.
     return (
-      <PositionsContext.Provider value={positions ?? NO_POSITIONS}>
+      <ContextPositionsContext.Provider value={contextPositions ?? NO_CONTEXT_POSITIONS}>
         <ExpressionBlocks
           expression={expression}
           path={path}
-          frame={frame}
+          schema={schema}
           onRemove={
             onRemove ??
             (() => {
@@ -262,7 +264,7 @@ export function ValueSlot({
             })
           }
         />
-      </PositionsContext.Provider>
+      </ContextPositionsContext.Provider>
     );
   }
 
@@ -286,17 +288,17 @@ export function ValueSlot({
       lines: input === null ? [] : inputLines(input),
     };
   } else if (shape.kind === 'column') {
-    const column = findColumn(frame, shape.name);
+    const column = findColumn(schema, shape.name);
     shown = {
       label: shape.name,
       tone: 'column',
       look: 'plain',
       wrong: column === null,
-      lines: fieldHint(column),
+      lines: columnHint(column),
     };
   } else if (shape.kind === 'literal') {
     shown = {
-      ...literalBlock(shape.shown, shape.isString),
+      ...literalToken(shape.shown, shape.isString),
       tone: 'value',
       wrong: false,
       lines: [],
@@ -323,7 +325,7 @@ export function ValueSlot({
         }
       >
         <Hint lines={shown.lines} code={false}>
-          <Slot
+          <Picker
             label={shown.label}
             tone={shown.tone}
             look={shown.look}
@@ -357,7 +359,7 @@ interface ComparisonLineBlocksProps {
   readonly comparisonLine: ComparisonLine;
   /** The way to the expression that is the comparison line. */
   readonly path: Path;
-  readonly frame: Frame;
+  readonly schema: Schema;
   /** Takes the line away, which each of the three words offers. */
   readonly remove: SideAction | null;
   /** Adds a line after this one, which the comparison and the value offer. */
@@ -371,7 +373,7 @@ interface ComparisonLineBlocksProps {
 function ComparisonLineBlocks({
   comparisonLine,
   path,
-  frame,
+  schema,
   remove,
   add,
 }: ComparisonLineBlocksProps): React.JSX.Element {
@@ -380,28 +382,28 @@ function ComparisonLineBlocks({
   const prepared = usePreparedStep();
   const edits = useStepEdits();
   const step = useStepAt();
-  const fieldHint = useFieldHint();
-  const positions = usePositions();
+  const columnHint = useColumnHint();
+  const contextPositions = useContextPositions();
   const wrongAt = useIsWrongAt();
-  const column = comparisonLine.column === null ? null : findColumn(frame, comparisonLine.column);
+  const column = comparisonLine.column === null ? null : findColumn(schema, comparisonLine.column);
   const methodPath = under(path, methodSegment(0));
   const valuePath = under(methodPath, parameterSegment('other'));
   // The value is the argument of the method the comparison is written as, which follows the
   // column: the engine says what fits it.
   const argument: ArgumentRequest | null =
-    column === null || positions.length === 0
+    column === null || contextPositions.length === 0
       ? null
       : {
           entry: comparisonLine.comparison.entry,
           parameter: 'other',
           insertionPoint: {
-            positions,
-            after: { kind: 'value', dtype: column.dtype, shape: 'many' },
+            contextPositions: contextPositions,
+            after: { kind: 'value', dtype: column.dtype, resultLength: 'frameLength' },
           },
         };
   const insertionPoint = prepared?.expressionDtypes.get(pathKey(path))?.insertionPoints[0] ?? null;
   const [inserting, setInserting] = useState<HTMLElement | null>(null);
-  const insertion = fieldInsertion(comparisonLine);
+  const insertion = columnInsertion(comparisonLine);
 
   // What each comparison is written as and means is the engine's, as the catalogue lists it.
   const held = comparisonOption(catalogue, comparisonLine.comparison.entry);
@@ -411,8 +413,8 @@ function ComparisonLineBlocks({
         remove={remove}
         add={insertion === null ? null : { label: insertion.label, onPress: setInserting }}
       >
-        <Hint lines={fieldHint(column)} code={false}>
-          <Slot
+        <Hint lines={columnHint(column)} code={false}>
+          <Picker
             label={comparisonLine.column ?? 'column'}
             tone={comparisonLine.column === null ? 'value' : 'column'}
             look={comparisonLine.column === null ? 'none' : 'plain'}
@@ -428,10 +430,10 @@ function ComparisonLineBlocks({
             offers={(typed) => [
               counted(
                 'Columns',
-                fieldOffers(
-                  frame,
+                columnOffers(
+                  schema,
                   typed,
-                  anyField((name) => {
+                  anyColumn((name) => {
                     void edits.setRoot(path, { kind: 'column', name });
                   }),
                 ),
@@ -451,7 +453,7 @@ function ComparisonLineBlocks({
         />
       )}
       <SyntaxUnit remove={remove} add={add}>
-        <Slot
+        <Picker
           label={held.sign}
           tone="compare"
           look="compare"
@@ -485,13 +487,13 @@ function ComparisonLineBlocks({
         <ValueSlot
           expression={expressionOf(comparisonLine.other)}
           path={valuePath}
-          frame={frame}
+          schema={schema}
           label={
             comparisonLine.column === null
               ? 'The value the column is compared with'
               : `Value compared with ${comparisonLine.column}`
           }
-          positions={positions.length === 0 ? null : positions}
+          contextPositions={contextPositions.length === 0 ? null : contextPositions}
           argument={argument}
           onSet={(request) => {
             void edits.setArgument(valuePath, request);
@@ -508,9 +510,9 @@ interface ConditionProps {
   readonly path: Path;
   /** What the document holds for the list, or `undefined` where it is not given. */
   readonly argument: ArgumentView | undefined;
-  readonly frame: Frame;
+  readonly schema: Schema;
   /** The positions that hold the condition: a filter's predicates, or a `when`'s. */
-  readonly positions: readonly PositionView[];
+  readonly contextPositions: readonly ContextPositionView[];
   /** The colour of the word that heads the list: that of the step, or a function's under a `when`. */
   readonly tone: Tone;
 }
@@ -629,7 +631,7 @@ interface GroupWordProps {
 function GroupWordSlot({ word, tone, onPick, more }: GroupWordProps): React.JSX.Element {
   const wording = groupWording(word);
   return (
-    <Slot
+    <Picker
       label={wording.text}
       tone={tone}
       look="plain"
@@ -664,7 +666,7 @@ interface LineItemsProps {
   /** The way to the list the lines are in. */
   readonly listPath: Path;
   readonly items: readonly ArgumentView[];
-  readonly frame: Frame;
+  readonly schema: Schema;
   readonly tone: Tone;
   /** The group the lines make, which decides the word that joins one line to the next. */
   readonly word: GroupWord;
@@ -683,7 +685,7 @@ interface LineItemsProps {
 function LineItems({
   listPath,
   items,
-  frame,
+  schema,
   tone,
   word,
   adding,
@@ -725,7 +727,7 @@ function LineItems({
                 <ExpressionBlocks
                   expression={expression}
                   path={itemPath}
-                  frame={frame}
+                  schema={schema}
                   onRemove={removeLine}
                 />
               </Line>
@@ -736,7 +738,7 @@ function LineItems({
                 <GroupLine
                   group={drawing.group}
                   path={itemPath}
-                  frame={frame}
+                  schema={schema}
                   tone={tone}
                   onRemove={removeLine}
                   onAddAfter={addAfter}
@@ -749,7 +751,7 @@ function LineItems({
                 <ComparisonLineBlocks
                   comparisonLine={drawing.comparisonLine}
                   path={itemPath}
-                  frame={frame}
+                  schema={schema}
                   remove={remove}
                   add={add}
                 />
@@ -770,7 +772,7 @@ interface GroupLineProps {
   readonly tone: Tone;
   /** The way to the group in the step. */
   readonly path: Path;
-  readonly frame: Frame;
+  readonly schema: Schema;
   /** Takes the group away from the list it is a line of. */
   readonly onRemove: () => void;
   /** Opens the list that adds a line after the group in the list it is a line of. */
@@ -784,7 +786,7 @@ interface GroupLineProps {
 function GroupLine({
   group,
   path,
-  frame,
+  schema,
   tone,
   onRemove,
   onAddAfter,
@@ -845,7 +847,7 @@ function GroupLine({
       <LineItems
         listPath={listPath}
         items={itemsOf(group.lines)}
-        frame={frame}
+        schema={schema}
         tone={tone}
         word={group.word}
         adding={adding}
@@ -867,8 +869,8 @@ function GroupLine({
 export function ConditionBlocks({
   path,
   argument,
-  frame,
-  positions,
+  schema,
+  contextPositions,
   tone,
 }: ConditionProps): React.JSX.Element {
   const edits = useStepEdits();
@@ -906,7 +908,7 @@ export function ConditionBlocks({
   };
 
   const body = empty ? (
-    <Slot
+    <Picker
       label="condition"
       tone="value"
       look="none"
@@ -966,7 +968,7 @@ export function ConditionBlocks({
       <LineItems
         listPath={listPath}
         items={items}
-        frame={frame}
+        schema={schema}
         tone={tone}
         word={layout.word}
         adding={adding}
@@ -978,5 +980,9 @@ export function ConditionBlocks({
       {adding.list}
     </>
   );
-  return <PositionsContext.Provider value={positions}>{body}</PositionsContext.Provider>;
+  return (
+    <ContextPositionsContext.Provider value={contextPositions}>
+      {body}
+    </ContextPositionsContext.Provider>
+  );
 }

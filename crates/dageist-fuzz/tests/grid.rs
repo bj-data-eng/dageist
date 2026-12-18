@@ -70,14 +70,16 @@ struct Point {
     right: u32,
 }
 
-fn numbers(name: &'static str, values: &[u32]) -> Choices<u32> {
+fn integers(name: &'static str, values: &[u32]) -> Choices<u32> {
     Choices::of(name, values.iter().map(|value| (value.to_string(), *value)))
 }
 
 fn grid(left: &[u32], right: &[u32]) -> Grid<Point> {
     Grid::<Point>::new("toy")
-        .axis(numbers("left", left), |point, value| point.left = *value)
-        .axis(numbers("right", right), |point, value| point.right = *value)
+        .axis(integers("left", left), |point, value| point.left = *value)
+        .axis(integers("right", right), |point, value| {
+            point.right = *value
+        })
 }
 
 /// The toy judge: an even sum agrees, an odd one differs, and a left of 9 cannot be built.
@@ -288,7 +290,7 @@ fn the_patterns_match_a_label_whole_by_its_prefix_among_several_by_a_word_in_it_
 
 #[test]
 fn an_axis_names_what_it_leaves_out_and_a_choice_it_refuses_is_left_out_with_the_reason() {
-    let axis = numbers("n", &[1, 2, 3, 4])
+    let axis = integers("n", &[1, 2, 3, 4])
         .leave_out("0", "zero is no count")
         .keep_unless(|_, value| (*value > 3).then(|| format!("{value} is too many")));
     assert_eq!(axis.labels().collect::<Vec<_>>(), ["1", "2", "3"]);
@@ -309,32 +311,32 @@ fn an_axis_names_what_it_leaves_out_and_a_choice_it_refuses_is_left_out_with_the
 #[test]
 #[should_panic(expected = "the label \"2\" is on the axis n twice")]
 fn a_label_given_twice_on_an_axis_is_refused() {
-    let _ = numbers("n", &[1, 2]).with("2", 7);
+    let _ = integers("n", &[1, 2]).with("2", 7);
 }
 
 #[test]
 #[should_panic(expected = "the label \"1\" is on the axis n twice")]
 fn a_label_left_out_and_kept_is_refused() {
-    let _ = numbers("n", &[1, 2]).leave_out("1", "one");
+    let _ = integers("n", &[1, 2]).leave_out("1", "one");
 }
 
 #[test]
 #[should_panic(expected = "the axis left is on the grid twice")]
 fn an_axis_given_twice_is_refused() {
-    let _ = grid(&[1], &[1]).axis(numbers("left", &[2]), |point, value| point.left = *value);
+    let _ = grid(&[1], &[1]).axis(integers("left", &[2]), |point, value| point.left = *value);
 }
 
 #[test]
 fn a_quick_run_keeps_every_nth_choice_and_a_full_one_keeps_them_all() {
     let values: Vec<u32> = (0..10).collect();
-    let quick = numbers("n", &values).thin(Scale::Quick, 3);
+    let quick = integers("n", &values).thin(Scale::Quick, 3);
     assert_eq!(quick.labels().collect::<Vec<_>>(), ["0", "3", "6", "9"]);
     let thinned = quick.thinned().expect("thinned");
     assert_eq!(
-        (thinned.rule.as_str(), thinned.kept, thinned.of),
+        (thinned.thinning.as_str(), thinned.kept, thinned.of),
         ("one choice in every 3", 4, 10)
     );
-    let full = numbers("n", &values).thin(Scale::Full, 3);
+    let full = integers("n", &values).thin(Scale::Full, 3);
     assert_eq!(full.len(), 10);
     assert!(full.thinned().is_none());
 }
@@ -343,11 +345,11 @@ fn a_quick_run_keeps_every_nth_choice_and_a_full_one_keeps_them_all() {
 fn a_quick_run_keeps_the_first_choice_of_each_kind_and_a_full_one_keeps_them_all() {
     let values: Vec<u32> = (0..10).collect();
     let parity = |_: &str, value: &u32| value % 3;
-    let quick = numbers("n", &values).one_of_each(Scale::Quick, "remainder of three", parity);
+    let quick = integers("n", &values).one_of_each(Scale::Quick, "remainder of three", parity);
     assert_eq!(quick.labels().collect::<Vec<_>>(), ["0", "1", "2"]);
     let thinned = quick.thinned().expect("thinned");
-    assert_eq!(thinned.rule, "one of each remainder of three");
-    let full = numbers("n", &values).one_of_each(Scale::Full, "remainder of three", parity);
+    assert_eq!(thinned.thinning, "one of each remainder of three");
+    let full = integers("n", &values).one_of_each(Scale::Full, "remainder of three", parity);
     assert_eq!(full.len(), 10);
 }
 
@@ -356,12 +358,12 @@ fn a_thinned_grid_accepts_full_grid_expectations_and_reports_retained_difference
     let grid_at = |scale| {
         Grid::<Point>::new("quick-toy")
             .axis(
-                numbers("left", &[1, 3, 4]).thin(scale, 2),
+                integers("left", &[1, 3, 4]).thin(scale, 2),
                 |point, value| {
                     point.left = *value;
                 },
             )
-            .axis(numbers("right", &[2]), |point, value| point.right = *value)
+            .axis(integers("right", &[2]), |point, value| point.right = *value)
     };
     let known = [
         Known::new(Toy::Differ, Pattern::new().is("left", "1"), "one differs"),
@@ -395,7 +397,7 @@ fn a_partial_grid_validates_the_axes_of_its_own_lines() {
     );
     let quick = Grid::<Point>::new("quick-toy")
         .axis(
-            numbers("left", &[2, 3]).thin(Scale::Quick, 2),
+            integers("left", &[2, 3]).thin(Scale::Quick, 2),
             |point, value| {
                 point.left = *value;
             },
@@ -427,7 +429,7 @@ fn a_run_is_full_unless_it_asks_for_a_quick_one() {
 
 #[test]
 fn an_axis_relabelled_keeps_its_values_and_what_it_leaves_out() {
-    let axis = numbers("n", &[1, 2])
+    let axis = integers("n", &[1, 2])
         .leave_out("0", "zero")
         .relabel(|label, value| format!("{label} is {}", value * 10));
     assert_eq!(axis.labels().collect::<Vec<_>>(), ["1 is 10", "2 is 20"]);
@@ -437,18 +439,18 @@ fn an_axis_relabelled_keeps_its_values_and_what_it_leaves_out() {
 
 #[test]
 fn a_choice_of_one_axis_joined_replaces_the_same_label_left_out_of_the_other() {
-    let joined = numbers("n", &[1])
+    let joined = integers("n", &[1])
         .leave_out("2", "two is even")
-        .and(numbers("other", &[2]).leave_out("1", "one is odd"));
+        .and(integers("other", &[2]).leave_out("1", "one is odd"));
     assert_eq!(joined.labels().collect::<Vec<_>>(), ["1", "2"]);
     assert!(joined.left_out().is_empty());
 }
 
 #[test]
 fn two_axes_join_with_what_each_leaves_out() {
-    let joined = numbers("n", &[1])
+    let joined = integers("n", &[1])
         .leave_out("0", "zero")
-        .and(numbers("other", &[2]).leave_out("3", "three"));
+        .and(integers("other", &[2]).leave_out("3", "three"));
     assert_eq!(joined.name(), "n");
     assert_eq!(joined.labels().collect::<Vec<_>>(), ["1", "2"]);
     assert_eq!(joined.left_out().len(), 2);

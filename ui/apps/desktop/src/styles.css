@@ -1,6 +1,6 @@
 @import 'tailwindcss';
 /* The blocks the design system draws with. Their colours are the tokens below. */
-@import '../../../packages/design/src/blocks.css';
+@import '../../../packages/design/src/tokens.css';
 
 /* The feature packages hold most of the markup, so scan them for class names. */
 @source '../../../packages';
@@ -33,7 +33,7 @@
   --color-value: #f3c98b;
   --color-compare: #ff9d5c;
   --color-dtype: #7fd6a4;
-  /* A function that starts a chain. */
+  /* A function that is the root of an expression. */
   --color-call: var(--color-verb-select);
   /* Something that cannot be worked out. */
   --color-wrong: #ff7385;

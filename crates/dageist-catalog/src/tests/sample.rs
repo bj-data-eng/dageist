@@ -23,7 +23,7 @@ fn sample_given_both_is_refused_with_pythons_words_and_one_or_neither_is_taken()
     }
 }
 
-fn given_a_number(parameter: &'static str) -> NamedArgument {
+fn given_an_integer(parameter: &'static str) -> NamedArgument {
     NamedArgument::new(parameter, Value::Integer(1))
 }
 
@@ -38,21 +38,21 @@ fn sample_is_refused_at_the_fraction_for_both_in_either_entry_and_no_other_entry
                 entry(id).expect("an entry"),
             )
         };
-        let (at, rule, _) = refused(vec![given_a_number("n"), given_a_number("fraction")])
+        let (at, rule, _) = refused(vec![given_an_integer("n"), given_an_integer("fraction")])
             .expect("both are refused");
         assert_eq!(
             (at, rule),
             (Some("fraction"), Rule::SampleTakesNOrAFraction)
         );
         let null = NamedArgument::new("n", Value::Boolean(None));
-        assert!(refused(vec![null, given_a_number("fraction")]).is_some());
-        assert!(refused(vec![given_a_number("n")]).is_none());
-        assert!(refused(vec![given_a_number("fraction")]).is_none());
+        assert!(refused(vec![null, given_an_integer("fraction")]).is_some());
+        assert!(refused(vec![given_an_integer("n")]).is_none());
+        assert!(refused(vec![given_an_integer("fraction")]).is_none());
         assert!(refused(vec![]).is_none());
     }
     let other = Call::from_parts(
         "Expr.head",
-        vec![given_a_number("n"), given_a_number("fraction")],
+        vec![given_an_integer("n"), given_an_integer("fraction")],
     );
     assert!(sample_given_refused(&other, entry("Expr.head").expect("an entry")).is_none());
 }

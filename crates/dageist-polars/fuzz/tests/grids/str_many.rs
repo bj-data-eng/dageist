@@ -26,7 +26,7 @@
 //!   literal at the edges given each dtype or none, and a null given each dtype or none, beside a
 //!   string receiver;
 //! - the list literals: every sequence of the classes of their elements to three, the list of one
-//!   element of each class with the dtype of a list of it, the list of one value at each edge of
+//!   element of each class with the dtype of a list of it, the list of a scalar at each edge of
 //!   every class and one string at each edge of the strings, and every sequence of the classes of
 //!   their elements to three given every dtype word;
 //! - the patterns made of expressions: a column of every class imploded once and twice, its first
@@ -77,7 +77,7 @@ use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
 use dageist_polars_fuzz::contexts;
 use dageist_polars_fuzz::doc::{self, call, column, expression_from, many, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Kind, Outcome, Question};
-use dageist_polars_fuzz::lists::{self, Element, Listed};
+use dageist_polars_fuzz::lists::{self, InnerDtype, Listed};
 use dageist_polars_fuzz::literals::{self, Written};
 use dageist_polars_fuzz::world::{Column, World};
 use polars::prelude::{DataType, NamedFrom, Series, df};
@@ -377,7 +377,7 @@ fn expression_of(
 /// What stands beside the call in a select.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Beside {
-    Nothing,
+    Alone,
     AColumn,
 }
 
@@ -486,7 +486,7 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
             .map_err(|error| format!("the text cannot be set: {error}"))?;
     }
     let beside = match spec.beside {
-        Beside::Nothing => None,
+        Beside::Alone => None,
         Beside::AColumn => Some(column("n")),
     };
     match spec.expression_context {
@@ -554,7 +554,7 @@ struct Point {
 
 /// The string that a pattern list holds where a cell varies nothing: a string of the framework.
 fn a_string() -> Written {
-    Element::String.written()
+    InnerDtype::String.written()
 }
 
 /// The list of patterns a call is given where a cell varies nothing: one string.
@@ -575,7 +575,7 @@ impl Default for Point {
             patterns: base_patterns(),
             replace_with: base_replacement(),
             boolean_parameters: BooleanParameters::default(),
-            beside: Beside::Nothing,
+            beside: Beside::Alone,
             nulls: Nulls::No,
             sample: None,
             expression_context: None,
@@ -700,7 +700,7 @@ fn patterns_grid() -> Verdicts<Outcome> {
 }
 
 /// The list literals: every sequence of the classes of their elements, the list of one element of
-/// each class with the dtype of a list of it, the list of one value at each edge of every class and
+/// each class with the dtype of a list of it, the list of a scalar at each edge of every class and
 /// the strings at the edges, each as a list of one.
 fn list_literals() -> Choices<Held> {
     let mut axis = Choices::new("patterns");
@@ -742,7 +742,7 @@ fn list_literals() -> Choices<Held> {
          a null, and a longer one adds none",
     )
     .leave_out(
-        "a list of two kinds of element or more given a dtype word",
+        "a list of two inner dtypes or more given a dtype word",
         "the grid of the lists given every dtype word crosses every sequence of the classes of \
          their elements, to three, beside the dtypes of the run; a list of one element of each \
          class is given its own word here",
@@ -783,7 +783,7 @@ fn list_literal_dtypes() -> Choices<Held> {
         }
     }
     axis.leave_out(
-        "a list of more than three elements given a dtype word, but a date, a moment in no time zone, \
+        "a list of more than three elements given a dtype word, but a date, a datetime in no time zone, \
          a time of day or a length of time itself",
         "Python 2.2.0 accepts a list of two elements or more given the dtype of a list exactly \
          when it accepts each pair of its elements, and one given any other scalar dtype itself, a \
@@ -793,7 +793,7 @@ fn list_literal_dtypes() -> Choices<Held> {
          every first element. A longer list was not asked, and is read as these two rules say",
     )
     .leave_out(
-        "a list of more than three elements given a date, a moment in no time zone, a time of day or \
+        "a list of more than three elements given a date, a datetime in no time zone, a time of day or \
          a length of time itself",
         "Python 2.2.0 ignores such a dtype for some lists, which it then infers from their \
          elements, and refuses the others, in a way that neither a pair of the elements nor the \
@@ -841,7 +841,7 @@ fn built(name: &'static str) -> Choices<Held> {
         axis = axis
             .with(
                 format!("{label} one value imploded"),
-                Held::Imploded(column.clone(), Form::OneValue, 1),
+                Held::Imploded(column.clone(), Form::Scalar, 1),
             )
             .with(
                 format!("{label} the first row imploded"),
@@ -914,27 +914,32 @@ const LIST_OF_STRINGS: &str = "List(String)";
 /// else of the two lists.
 fn lengths(name: &'static str) -> Choices<Held> {
     let mut axis = Choices::new(name);
-    let mut sequences: Vec<Vec<Element>> = vec![Vec::new()];
+    let mut sequences: Vec<Vec<InnerDtype>> = vec![Vec::new()];
     let mut last = sequences.clone();
     for _ in 0..3 {
         let mut next = Vec::new();
-        for kinds in &last {
-            for kind in [Element::String, Element::Null] {
-                let mut longer = kinds.clone();
-                longer.push(kind);
+        for inner_dtypes in &last {
+            for inner_dtype in [InnerDtype::String, InnerDtype::Null] {
+                let mut longer = inner_dtypes.clone();
+                longer.push(inner_dtype);
                 next.push(longer);
             }
         }
         sequences.extend(next.clone());
         last = next;
     }
-    for kinds in sequences {
-        let list = Listed::of(kinds.iter().map(|kind| kind.written()).collect());
+    for inner_dtypes in sequences {
+        let list = Listed::of(
+            inner_dtypes
+                .iter()
+                .map(|inner_dtype| inner_dtype.written())
+                .collect(),
+        );
         axis = axis.with(
             format!("typed {}", list.label()),
             Held::ListLiteral(list.clone(), None),
         );
-        if !kinds.contains(&Element::String) {
+        if !inner_dtypes.contains(&InnerDtype::String) {
             axis = axis.with(
                 format!("typed {}", list.label_as(Some(LIST_OF_STRINGS))),
                 Held::ListLiteral(list, Some(LIST_OF_STRINGS.to_owned())),
@@ -951,7 +956,7 @@ fn lengths(name: &'static str) -> Choices<Held> {
          differently from three: it meets zero, one, and as many as the other list",
     )
     .leave_out(
-        "a list that holds a text, given the dtype List(String)",
+        "a list that holds a string, given the dtype List(String)",
         "a string makes the list `List(String)` without it, so the list is the same one",
     )
     .leave_out(
@@ -1107,7 +1112,7 @@ fn replacement_forms_grid() -> Verdicts<Outcome> {
                     (
                         "typed [a, null]",
                         Held::ListLiteral(
-                            Listed::of(vec![a_string(), Element::Null.written()]),
+                            Listed::of(vec![a_string(), InnerDtype::Null.written()]),
                             None,
                         ),
                     ),
@@ -1118,7 +1123,7 @@ fn replacement_forms_grid() -> Verdicts<Outcome> {
                 ],
             )
             .leave_out(
-                "the lists of no text, of three texts and of nulls alone",
+                "the lists of no text, of three strings and of nulls alone",
                 "the grid of the lengths crosses every list of strings and nulls to three with \
                  every other, which is more than a form of what replaces the patterns needs: each \
                  form here is judged beside one string, two strings, two strings and a null among \
@@ -1257,7 +1262,7 @@ fn samples() -> Choices<Vec<Option<String>>> {
         ],
     )
     .leave_out(
-        "a text with a character of three or four bytes",
+        "a string with a character of three or four bytes",
         "`find_many` counts the characters of a string by the bytes that begin one, so a character \
          of two bytes, which é is, is counted once, as one of three or four bytes is, so the rows \
          hold the one of two bytes and no other",
@@ -1348,7 +1353,7 @@ fn contexts_grid() -> Verdicts<Outcome> {
         .axis(
             Choices::of(
                 "beside",
-                [("nothing", Beside::Nothing), ("a column", Beside::AColumn)],
+                [("alone", Beside::Alone), ("a column", Beside::AColumn)],
             ),
             |point, beside| point.beside = *beside,
         )
@@ -1358,11 +1363,11 @@ fn contexts_grid() -> Verdicts<Outcome> {
                 [
                     ("the rows of the world", Nulls::No),
                     (
-                        "texts that are all null as the receiver",
+                        "strings that are all null as the receiver",
                         Nulls::TheReceiver,
                     ),
                     (
-                        "texts that are all null as the patterns",
+                        "strings that are all null as the patterns",
                         Nulls::ThePatterns,
                     ),
                 ],
@@ -1396,7 +1401,7 @@ fn known_strings() -> Vec<Known<Kind>> {
         Known::new(
             Kind::Unbuildable,
             Pattern::new()
-                .is("table", "texts that are all null as the patterns")
+                .is("table", "strings that are all null as the patterns")
                 .is("patterns", "typed [a, a]"),
             "a list literal reads no column, so there is no string column to make null as the \
              patterns",
@@ -1424,9 +1429,9 @@ fn known_strings() -> Vec<Known<Kind>> {
             Pattern::new()
                 .one_of("method", ["Expr.str.extract_many", "Expr.str.find_many"])
                 .contains_one_of("patterns", [" the first row"]),
-            "the first row is one value on every table that has a row, which Polars meets with \
-             each of the rows of the others or accepts as one value, and the walk reads it as a \
-             count the data decide, which is neither one value nor the table's rows: stricter by \
+            "the first row is a scalar on every table that has a row, which Polars meets with \
+             each of the rows of the others or accepts as a scalar, and the walk reads it as a \
+             count the data decide, which is neither a scalar nor the table's rows: stricter by \
              design",
         )
         .saying("rule values-meet-in-count"),
@@ -1438,7 +1443,7 @@ fn known_strings() -> Vec<Known<Kind>> {
             "a head of one row is one list for the whole column, and a head of the three rows the \
              table has is a list for each row, which Polars accepts where the count is one or the \
              table's, and the walk reads the count of a head as one the data decide, which is \
-             neither one value nor the table's rows: stricter by design",
+             neither a scalar nor the table's rows: stricter by design",
         )
         .saying("rule values-meet-in-count"),
         Known::new(

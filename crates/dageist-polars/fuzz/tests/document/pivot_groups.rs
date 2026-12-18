@@ -33,7 +33,7 @@ enum Cell {
     Integer(i64),
     Float(f64),
     String(String),
-    Missing,
+    Null,
 }
 
 /// The table: two groups of `k`, split by `h`, with a column for each dtype the aggregates meet.
@@ -120,7 +120,7 @@ fn cells_of(rows: &DataFrame) -> Vec<Vec<Cell>> {
                     AnyValue::UInt32(integer) => Cell::Integer(i64::from(integer)),
                     AnyValue::Float64(float) => Cell::Float(float),
                     AnyValue::String(string) => Cell::String(string.to_owned()),
-                    AnyValue::Null => Cell::Missing,
+                    AnyValue::Null => Cell::Null,
                     other => panic!("a cell of a kind no expectation names: {other:?}"),
                 })
                 .collect()
@@ -179,7 +179,7 @@ fn ran(text: &str, frame: &DataFrame) -> Result<Vec<Vec<Cell>>, String> {
                 .downcast_ref::<String>()
                 .map(String::as_str)
                 .or_else(|| payload.downcast_ref::<&str>().copied())
-                .unwrap_or("with no text")
+                .unwrap_or("with no message")
         ))
     })
 }
@@ -209,24 +209,9 @@ fn every_aggregate_of_the_group_sorted_in_a_pivot_gives_one_value_for_each_group
     // The numbers `n` of the group `x` are 1, 2, 4 and 5, those of `y` are 3 and 6, and a group
     // that holds no row gives no value, or a count of 0.
     let aggregates = [
-        (
-            "Expr.first",
-            Cell::Integer(1),
-            Cell::Integer(3),
-            Cell::Missing,
-        ),
-        (
-            "Expr.last",
-            Cell::Integer(5),
-            Cell::Integer(6),
-            Cell::Missing,
-        ),
-        (
-            "Expr.max",
-            Cell::Integer(5),
-            Cell::Integer(6),
-            Cell::Missing,
-        ),
+        ("Expr.first", Cell::Integer(1), Cell::Integer(3), Cell::Null),
+        ("Expr.last", Cell::Integer(5), Cell::Integer(6), Cell::Null),
+        ("Expr.max", Cell::Integer(5), Cell::Integer(6), Cell::Null),
         (
             "Expr.n_unique",
             Cell::Integer(4),
@@ -259,16 +244,8 @@ fn the_largest_string_of_the_group_sorted_in_a_pivot_is_the_string_of_each_group
     assert_eq!(
         ran(&text, &working("s")),
         Ok(vec![
-            vec![
-                Cell::Integer(1),
-                Cell::String("t".to_owned()),
-                Cell::Missing
-            ],
-            vec![
-                Cell::Integer(2),
-                Cell::Missing,
-                Cell::String("u".to_owned())
-            ],
+            vec![Cell::Integer(1), Cell::String("t".to_owned()), Cell::Null],
+            vec![Cell::Integer(2), Cell::Null, Cell::String("u".to_owned())],
         ])
     );
 }
@@ -290,9 +267,9 @@ fn the_skew_of_the_means_of_arrays_sorted_in_a_pivot_is_the_skew_of_each_group()
             vec![
                 Cell::Integer(1),
                 Cell::Float(0.578_740_245_002_337),
-                Cell::Missing,
+                Cell::Null,
             ],
-            vec![Cell::Integer(2), Cell::Missing, Cell::Float(0.0)],
+            vec![Cell::Integer(2), Cell::Null, Cell::Float(0.0)],
         ];
         let found = ran(&pivot(values, methods(), maintain_order), &working(values));
         assert!(

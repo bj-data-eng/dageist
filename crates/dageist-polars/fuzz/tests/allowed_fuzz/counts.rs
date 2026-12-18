@@ -13,14 +13,14 @@
 //! that the case gives where one decides the count:
 //!
 //! - twelve rows, which are the sample's three four times over: the first values that a number
-//!   takes, and the values of a table that are unchanged, are then neither the rows nor one value;
+//!   takes, and the values of a table that are unchanged, are then neither the rows nor a scalar;
 //! - four rows that tie, the second and third twice: the values that differ and the values that
 //!   occur most are then two, where the sample's columns leave one value, or all of them;
 //! - three rows with a null in the middle one of every column that holds none: a test of a column,
-//!   a comparison and a length, which the sample's rows leave as one value, give two then, and so
+//!   a comparison and a length, which the sample's rows leave as a scalar, give two then, and so
 //!   do the values that differ of them;
 //! - the number of `head`, `tail`, `limit`, `top_k`, `bottom_k`, `gather_every`, `slice` and
-//!   `repeat` made 2 values, which is neither one value, which Polars broadcasts, nor the three
+//!   `repeat` made 2 values, which is neither a scalar, which Polars broadcasts, nor the three
 //!   rows.
 //!
 //! Every control changes every count the case holds, so it is asked of one count only: of the item
@@ -29,7 +29,7 @@
 //! none. Another count's refusal for lengths says nothing of the refused one's.
 //!
 //! A refusal that stays when the count differs is not this: a sort key that Polars drops for
-//! being one value, and a part it folds, are allowed with any rows, which the probes ask about
+//! being one value, and a subexpression it folds, are allowed with any rows, which the probes ask about
 //! apart from the case.
 
 use dageist_catalog::Counting;
@@ -50,7 +50,7 @@ pub const STRICTER_BY_DESIGN: &str = "stricter by design where a count is the ro
 
 /// The rules that refuse values that meet in other counts than they take, where Polars allows the
 /// case if the counts are by chance the ones it takes. The key of a rolling window given a duration
-/// is one: a key of one value beside the values of a group that holds one row.
+/// is one: a key of a scalar beside the values of a group that holds one row.
 const COUNT_RULES: [&str; 3] = [
     "values-meet-in-count",
     "window-input-is-not-counted",
@@ -120,7 +120,7 @@ fn an_integer(call: &Call, name: &str, integer: i64) -> Option<Value> {
 }
 
 /// The call of a method that gives the first, the last or every nth values, or the values from an
-/// offset, with the number that decides the count made one that is neither one value nor three
+/// offset, with the number that decides the count made one that is neither a scalar nor three
 /// rows: 2 values, from the first row.
 fn with_another_count(call: &Call) -> Option<Call> {
     let entry = dageist_catalog::entry(call.entry_id())?;
@@ -326,8 +326,8 @@ pub fn is_a_count_no_rows_change(
     if !is_a_count_refusal(refused) {
         return false;
     }
-    // A count that a control makes another, or a part that Polars does not evaluate, which a probe
-    // of the part alone shows, is settled by that evidence and is no limit.
+    // A count that a control makes another, or a subexpression that Polars does not evaluate, which a probe
+    // of the subexpression alone shows, is settled by that evidence and is no limit.
     if settle(case, refused).is_some()
         || super::probe::settle(case, refused).is_some()
         || super::probe::settle_apart(case, refused, prediction, observed).is_some()
@@ -370,8 +370,8 @@ pub fn is_a_count_no_rows_change(
 /// every count the case holds, so it is asked of the item of the step that holds the refused
 /// location, and of nothing where that holds a count in more than one location, or none, or Polars
 /// refuses it on the sample's rows, or the tables do not refuse it for a count: another count's
-/// refusal for lengths is no sign of the refused one's. Where Polars drops the part in the case, as
-/// a sort key of one value, it is the part alone, allowed on the sample's rows and holding one
+/// refusal for lengths is no sign of the refused one's. Where Polars drops the subexpression in the case, as
+/// a sort key of a scalar, it is the subexpression alone, allowed on the sample's rows and holding one
 /// count, that is asked the same. `None` where the tables' refusal is not of a count, or Polars
 /// allows the case then too, panics on it, or refuses it for another reason than lengths.
 pub fn settle(case: &Case, refused: &Refused) -> Option<Settled> {
@@ -388,7 +388,7 @@ pub fn settle(case: &Case, refused: &Refused) -> Option<Settled> {
                 .find_map(refused_for_lengths_once_the_count_is_another)
                 .map(|settled| Settled {
                     control: settled.control,
-                    reason: format!("{}, of the part alone", settled.reason),
+                    reason: format!("{}, of the subexpression alone", settled.reason),
                 })
         })
 }
@@ -433,12 +433,12 @@ mod tests {
 
     #[test]
     fn a_count_that_is_the_rows_or_one_value_by_chance_is_refused_for_lengths_on_more_rows() {
-        // A filter's predicate of one value, a sort key of one value, and the bound of a clip that
-        // is one value beside a column: each is refused for lengths once the rows are twelve.
+        // A filter's predicate of a scalar, a sort key of a scalar, and the bound of a clip that
+        // is a scalar beside a column: each is refused for lengths once the rows are twelve.
         for name in [
             "by-design-a-count-of-one-by-chance-as-a-filter-predicate.case",
             "by-design-a-count-of-one-by-chance-as-a-sort-key.case",
-            "by-design-a-count-met-by-chance-as-the-bound-of-a-clip.case",
+            "by-design-a-count-broadcast-by-chance-as-the-bound-of-a-clip.case",
         ] {
             let case = kept(name);
             let settled = settle(&case, &refusal(&case)).unwrap_or_else(|| panic!("{name}"));
@@ -471,10 +471,10 @@ mod tests {
 
     #[test]
     fn a_count_that_polars_never_evaluates_is_no_count_by_chance() {
-        // A sort key of one value is dropped whatever the rows are: the case is allowed on more
-        // rows too, which is not the count's doing, and a probe asks about such a part.
+        // A sort key of a scalar is dropped whatever the rows are: the case is allowed on more
+        // rows too, which is not the count's doing, and a probe asks about such a subexpression.
         for name in [
-            "stricter-a-count-met-by-an-operand-in-a-sort-key-of-one-value.case",
+            "stricter-a-count-broadcast-by-an-operand-in-a-sort-key-of-one-value.case",
             "stricter-a-count-given-to-a-condition-in-a-sort-key-of-one-value.case",
             "stricter-a-window-over-a-count-in-a-sort-key-of-one-value.case",
         ] {
@@ -485,7 +485,7 @@ mod tests {
 
     #[test]
     fn a_refusal_that_is_no_count_is_not_asked() {
-        // The tables refuse a comparison in a sort key of one value, which more rows do not change.
+        // The tables refuse a comparison in a sort key of a scalar, which more rows do not change.
         let case = kept("stricter-a-comparison-in-a-sort-key-of-one-value.case");
         assert_eq!(settle(&case, &refusal(&case)), None);
     }
@@ -496,7 +496,7 @@ mod tests {
         // The values that occur most are one on the sample's rows, as are the first value that a
         // literal 1 takes and the every first value, which is every row; made two by rows that tie
         // or by the number, Polars refuses them for lengths. And a count that is one by chance in a
-        // part that Polars drops as a sort key is one the part alone shows.
+        // subexpression that Polars drops as a sort key is one the subexpression alone shows.
         for name in [
             "by-design-the-values-that-occur-most-are-one-by-chance.case",
             "by-design-a-count-given-as-one-as-a-sort-key.case",
@@ -595,17 +595,21 @@ mod tests {
 
     #[test]
     fn a_part_is_asked_alone_only_where_it_is_allowed_on_the_sample() {
-        // The part of the sort key that Polars drops is asked apart from the case, and said to be
-        // so, where it is allowed on the sample's rows: a part that is refused there is no count
+        // The subexpression of the sort key that Polars drops is asked apart from the case, and said to be
+        // so, where it is allowed on the sample's rows: a subexpression that is refused there is no count
         // by chance, but one the probes settle.
         let case = kept("by-design-a-count-by-chance-in-a-sort-key-that-is-one-value.case");
         let refused = refusal(&case);
         let settled = settle(&case, &refused).expect("a count by chance");
-        assert!(settled.reason.ends_with("of the part alone"), "{settled:?}");
+        assert!(
+            settled.reason.ends_with("of the subexpression alone"),
+            "{settled:?}"
+        );
         for alone in counts_alone(&case, &refused) {
             assert_eq!(observe(&alone).refusal, None);
         }
-        let dropped = kept("stricter-a-count-met-by-an-operand-in-a-sort-key-of-one-value.case");
+        let dropped =
+            kept("stricter-a-count-broadcast-by-an-operand-in-a-sort-key-of-one-value.case");
         let refused = refusal(&dropped);
         // Refused on the sample's rows as it stands alone, so asked of no control.
         assert!(

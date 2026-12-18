@@ -54,7 +54,7 @@ fn an_early_child_result_requires_its_exact_opening_receipt() {
     };
     let stream = StreamId::new(9);
     let mut progress = ChildProgress::default();
-    let schema = dageist_engine_contract::Schema::try_from_fields(vec![]).unwrap();
+    let schema = dageist_engine_contract::Schema::try_from_columns(vec![]).unwrap();
     progress.observed = Some(Response::Schema(Ok(schema.clone())));
 
     assert!(progress.take_ready().is_none());

@@ -9,7 +9,7 @@ use crate::catalog::{Argument, Arguments};
 use crate::questions::{check_pattern, pattern_groups};
 use dageist_engine_contract::BuildError;
 
-use super::build::{boolean, dtype_of, expression_arg, method, none, run, string};
+use super::build::{boolean, dtype_of, expression_arg, method, no_arguments, run, string};
 
 /// The string `id` gives each row of `frame`'s column `t`, a null as `None`.
 fn strings(frame: &DataFrame, id: &str, arguments: &Arguments) -> Vec<Option<String>> {
@@ -18,7 +18,7 @@ fn strings(frame: &DataFrame, id: &str, arguments: &Arguments) -> Vec<Option<Str
     out.column("out")
         .expect("a column")
         .str()
-        .expect("text")
+        .expect("a string")
         .iter()
         .map(|value| value.map(str::to_owned))
         .collect()
@@ -31,7 +31,7 @@ fn some(values: &[Option<&str>]) -> Vec<Option<String>> {
         .collect()
 }
 
-fn integer_literal(value: i64) -> Argument {
+fn integer_expression(value: i64) -> Argument {
     expression_arg(lit(value))
 }
 
@@ -49,7 +49,7 @@ fn the_case_of_a_string_changes_as_the_documentation_shows() {
     ])
     .unwrap();
     assert_eq!(
-        strings(&quotes, "Expr.str.to_titlecase", &none()),
+        strings(&quotes, "Expr.str.to_titlecase", &no_arguments()),
         some(&[
             Some("'E.T. Phone Home'"),
             Some("You Talkin' To Me?"),
@@ -59,11 +59,11 @@ fn the_case_of_a_string_changes_as_the_documentation_shows() {
     );
     let mixed = df!("t" => [Some("Café Ünï"), None]).unwrap();
     assert_eq!(
-        strings(&mixed, "Expr.str.to_uppercase", &none()),
+        strings(&mixed, "Expr.str.to_uppercase", &no_arguments()),
         some(&[Some("CAFÉ ÜNÏ"), None])
     );
     assert_eq!(
-        strings(&mixed, "Expr.str.to_lowercase", &none()),
+        strings(&mixed, "Expr.str.to_lowercase", &no_arguments()),
         some(&[Some("café ünï"), None])
     );
 }
@@ -72,7 +72,7 @@ fn the_case_of_a_string_changes_as_the_documentation_shows() {
 fn a_string_is_reversed_by_characters_and_not_by_bytes() {
     let words = df!("t" => [Some("héllo"), Some(""), None]).unwrap();
     assert_eq!(
-        strings(&words, "Expr.str.reverse", &none()),
+        strings(&words, "Expr.str.reverse", &no_arguments()),
         some(&[Some("olléh"), Some(""), None])
     );
 }
@@ -82,7 +82,7 @@ fn lengths_count_characters_and_bytes_and_are_unsigned_counts() {
     // `Café` is four characters and five bytes, `東京` two characters and six bytes.
     let words = df!("t" => [Some("Café"), Some("345"), Some("東京"), None]).unwrap();
     let counted = |id: &str| -> Vec<Option<u32>> {
-        let expr = method(id, col("t"), &none()).expect("the method builds");
+        let expr = method(id, col("t"), &no_arguments()).expect("the method builds");
         run(words.clone().lazy().select([expr.alias("out")]))
             .column("out")
             .expect("a column")
@@ -105,7 +105,7 @@ fn lengths_count_characters_and_bytes_and_are_unsigned_counts() {
 fn trimming_takes_whitespace_when_no_characters_are_given_and_those_given_otherwise() {
     let words = df!("t" => [" hello", "\nworld"]).unwrap();
     assert_eq!(
-        strings(&words, "Expr.str.strip_chars", &none()),
+        strings(&words, "Expr.str.strip_chars", &no_arguments()),
         some(&[Some("hello"), Some("world")])
     );
     // A string given strips the characters in it from both ends, and whitespace only if it
@@ -201,30 +201,30 @@ fn a_substring_is_taken_from_an_offset_the_head_or_the_tail_as_the_documentation
         strings(
             &fruit,
             "Expr.str.slice",
-            &given("offset", integer_literal(-3))
+            &given("offset", integer_expression(-3))
         ),
         some(&[Some("ear"), None, Some("aya"), Some("uit")])
     );
     // Up to five characters from the start, and from the end.
     assert_eq!(
-        strings(&fruit, "Expr.str.head", &given("n", integer_literal(5))),
+        strings(&fruit, "Expr.str.head", &given("n", integer_expression(5))),
         some(&[Some("pear"), None, Some("papay"), Some("drago")])
     );
     assert_eq!(
-        strings(&fruit, "Expr.str.tail", &given("n", integer_literal(5))),
+        strings(&fruit, "Expr.str.tail", &given("n", integer_expression(5))),
         some(&[Some("pear"), None, Some("apaya"), Some("fruit")])
     );
     // A length ends the slice, from the offset.
     let slice = Arguments::new()
-        .with("offset", integer_literal(1))
-        .with("length", integer_literal(3));
+        .with("offset", integer_expression(1))
+        .with("length", integer_expression(3));
     assert_eq!(
         strings(&fruit, "Expr.str.slice", &slice),
         some(&[Some("ear"), None, Some("apa"), Some("rag")])
     );
     // A negative count leaves out that many from the other end.
     assert_eq!(
-        strings(&fruit, "Expr.str.head", &given("n", integer_literal(-2))),
+        strings(&fruit, "Expr.str.head", &given("n", integer_expression(-2))),
         some(&[Some("pe"), None, Some("papa"), Some("dragonfru")])
     );
 }
@@ -236,7 +236,7 @@ fn a_slice_counts_characters_and_a_count_may_be_a_column() {
         strings(
             &words,
             "Expr.str.slice",
-            &given("offset", integer_literal(1))
+            &given("offset", integer_expression(1))
         ),
         some(&[Some("éllo")])
     );
@@ -254,7 +254,7 @@ fn a_slice_counts_characters_and_a_count_may_be_a_column() {
 fn padding_adds_the_character_given_up_to_the_length_and_never_cuts() {
     let animals = df!("t" => [Some("cow"), Some("monkey"), Some("hippopotamus"), None]).unwrap();
     let to_eight = |character: Option<&str>| {
-        let mut arguments = given("length", integer_literal(8));
+        let mut arguments = given("length", integer_expression(8));
         if let Some(character) = character {
             arguments = arguments.with("fill_char", string(character));
         }
@@ -292,7 +292,7 @@ fn zeros_are_added_after_a_sign_to_the_length() {
         strings(
             &numbers,
             "Expr.str.zfill",
-            &given("length", integer_literal(4))
+            &given("length", integer_expression(4))
         ),
         some(&[Some("-001"), Some("0123"), Some("999999"), None])
     );
@@ -306,7 +306,7 @@ fn a_fill_character_is_one_character_as_python_takes_it() {
                 id,
                 col("t"),
                 &Arguments::new()
-                    .with("length", integer_literal(4))
+                    .with("length", integer_expression(4))
                     .with("fill_char", string(wrong)),
             );
             assert!(
@@ -328,7 +328,7 @@ fn a_fill_character_is_one_character_as_python_takes_it() {
             &fruit,
             "Expr.str.pad_end",
             &Arguments::new()
-                .with("length", integer_literal(6))
+                .with("length", integer_expression(6))
                 .with("fill_char", string("é"))
         ),
         some(&[Some("pearéé")])
@@ -386,9 +386,9 @@ fn substrings(words: &DataFrame, arguments: &Arguments) -> Vec<Option<Vec<String
         .map(|at| {
             lists.get_as_series(at).map(|row| {
                 row.str()
-                    .expect("text")
+                    .expect("a string")
                     .iter()
-                    .map(|substring| substring.expect("a piece").to_owned())
+                    .map(|substring| substring.expect("a substring").to_owned())
                     .collect()
             })
         })
@@ -492,7 +492,7 @@ fn a_join_gives_one_string_and_skips_nulls_unless_it_is_asked_to_keep_them() {
             .column("out")
             .expect("a column")
             .str()
-            .expect("text")
+            .expect("a string")
             .iter()
             .map(|value| value.map(str::to_owned))
             .collect()
@@ -501,13 +501,13 @@ fn a_join_gives_one_string_and_skips_nulls_unless_it_is_asked_to_keep_them() {
         joined(&given("delimiter", string("-"))),
         some(&[Some("1-3")])
     );
-    assert_eq!(joined(&none()), some(&[Some("13")]));
+    assert_eq!(joined(&no_arguments()), some(&[Some("13")]));
     assert_eq!(
         joined(&given("ignore_nulls", boolean(false))),
         some(&[None])
     );
     // One value, whatever the rows, and a string, whatever it joins.
-    let one = method("Expr.str.join", col("i"), &none()).unwrap();
+    let one = method("Expr.str.join", col("i"), &no_arguments()).unwrap();
     assert_eq!(dtype_of(&one), DataType::String);
 }
 
@@ -518,12 +518,9 @@ fn a_str_method_refuses_integers() {
         "Expr.str.len_chars",
         "Expr.str.reverse",
     ] {
-        let on_numbers = method(id, col("i"), &none()).expect("the method builds");
+        let on_numbers = method(id, col("i"), &no_arguments()).expect("the method builds");
         let frame = super::build::sample().select([on_numbers.alias("out")]);
-        assert!(
-            frame.clone().collect().is_err(),
-            "{id} refuses whole numbers"
-        );
+        assert!(frame.clone().collect().is_err(), "{id} refuses integers");
     }
 }
 
@@ -631,8 +628,8 @@ fn the_fields_a_pattern_names_are_the_struct_polars_works_out_of_its_groups() {
 // The methods that take a pattern, against what Polars' documentation shows and what Python
 // Polars 2.1 gives: the expected cells are written here by hand.
 
-fn pattern(text: &str) -> Argument {
-    Argument::Pattern(text.to_owned())
+fn pattern(regex: &str) -> Argument {
+    Argument::Pattern(regex.to_owned())
 }
 
 /// The rows the methods of patterns are executed on: a null, a string with a dollar sign, two
@@ -674,7 +671,7 @@ fn counts(frame: &DataFrame, id: &str, arguments: &Arguments) -> Vec<Option<u32>
 #[test]
 fn a_test_for_a_pattern_finds_a_regular_expression_or_a_literal_string_as_the_boolean_says() {
     let rows = dated();
-    let given = |text: &str| given("pattern", pattern(text));
+    let given = |regex: &str| given("pattern", pattern(regex));
     assert_eq!(
         booleans(&rows, "Expr.str.contains", &given("cat|bit")),
         [Some(false), Some(true), Some(true), None, Some(false)]
@@ -755,8 +752,8 @@ fn matches_are_counted_and_found_by_their_offset_in_characters() {
 fn a_replacement_puts_a_string_for_the_first_match_or_for_each_and_refers_to_groups_as_the_regex_crate_does()
  {
     let rows = dated();
-    let replacing = |text: &str, with: &str| {
-        given("pattern", pattern(text)).with("value", expression_arg(lit(with)))
+    let replacing = |regex: &str, with: &str| {
+        given("pattern", pattern(regex)).with("value", expression_arg(lit(with)))
     };
     assert_eq!(
         strings(&rows, "Expr.str.replace", &replacing("a", "_")),
@@ -886,7 +883,7 @@ fn a_group_is_extracted_by_its_number_and_every_match_by_the_pattern() {
                 .map(|at| {
                     lists.get_as_series(at).map(|row| {
                         row.str()
-                            .expect("text")
+                            .expect("a string")
                             .iter()
                             .map(|substring| substring.expect("a match").to_owned())
                             .collect::<Vec<_>>()
@@ -939,7 +936,7 @@ fn the_groups_of_a_pattern_are_the_fields_of_a_struct_of_what_each_matched() {
             .field_by_name(name)
             .expect("a field")
             .str()
-            .expect("text")
+            .expect("a string")
             .iter()
             .map(|cell| cell.map(str::to_owned))
             .collect()
@@ -963,7 +960,7 @@ fn the_groups_of_a_pattern_are_the_fields_of_a_struct_of_what_each_matched() {
 fn the_characters_of_a_pattern_are_escaped_to_mean_themselves() {
     let rows = dated();
     assert_eq!(
-        strings(&rows, "Expr.str.escape_regex", &none()),
+        strings(&rows, "Expr.str.escape_regex", &no_arguments()),
         some(&[
             Some("Crab"),
             Some("cat and dog"),

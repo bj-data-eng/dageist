@@ -10,7 +10,7 @@ use super::{Operand, Taken, WalkRefusal, Walker};
 use crate::allowed;
 use crate::document::model::admitted_entry;
 use dageist_catalog::allowed::{
-    Count, Inner, Outer, Representative, Shape, broadcasts, refusal_of_a_connected_list,
+    Count, Inner, Outer, Representative, ResultLength, broadcasts, refusal_of_a_connected_list,
     rule_forbids_a_range_that_cannot_be_made, rule_refusal, rule_refusal_because,
 };
 use dageist_catalog::{Applies, AsManyAs, Counting, Entry, Kind};
@@ -21,14 +21,14 @@ use dageist_engine_contract::{
 
 impl Walker<'_> {
     /// Asks whether the table is sliced by numbers Polars cannot slice it by: every 0th row, and a
-    /// slice that is given a length whose offset and length together run past the last row number
+    /// slice that is given a length whose offset and length together exceed the last row index
     /// that Polars counts, which is an integer of 63 bits. A slice given no length runs to the end.
-    pub(super) fn cut_by_a_number(&mut self) {
+    pub(super) fn sliced_by_a_number(&mut self) {
         let (parameter, said) = match self.step.entry_id() {
             "LazyFrame.gather_every" => match self.step.argument("n") {
                 Some(Value::Integer(0)) => (
                     "n",
-                    "gather_every needs n above nothing: Polars refuses to take every 0th row",
+                    "`gather_every` takes `n >= 1`: Polars refuses to take every 0th row",
                 ),
                 _ => return,
             },
@@ -45,7 +45,7 @@ impl Walker<'_> {
                 }
                 (
                     "offset",
-                    "a slice cannot start where it runs past the last row Polars counts, which is row 9223372036854775807",
+                    "a slice is out of bounds where `offset` plus `length` exceeds 9223372036854775807, the last row Polars counts",
                 )
             }
             _ => return,
@@ -60,15 +60,15 @@ impl Walker<'_> {
     /// Meets what parts give together, refusing where they are not as many as one another, and
     /// giving what they are before the first that is not. `of_a_list` says a part is a connected
     /// list's values, which the words of the refusal then say.
-    pub(super) fn meet_all(
+    pub(super) fn broadcast_all(
         &mut self,
-        parts: impl Iterator<Item = (Shape, Count)>,
+        parts: impl Iterator<Item = (ResultLength, Count)>,
         of_a_list: bool,
-    ) -> (Shape, Count) {
-        let mut met = (Shape::One, Count::NotKnown);
+    ) -> (ResultLength, Count) {
+        let mut broadcast = (ResultLength::Scalar, Count::NotKnown);
         for part in parts {
-            match meet(met, part) {
-                Some(next) => met = next,
+            match broadcast_pair(broadcast, part) {
+                Some(next) => broadcast = next,
                 None => {
                     let refusal = rule_refusal(Rule::ValuesMeetInCount);
                     let refusal = if of_a_list {
@@ -77,38 +77,41 @@ impl Walker<'_> {
                         refusal
                     };
                     self.refuse(&refusal, false);
-                    return met;
+                    return broadcast;
                 }
             }
         }
-        met
+        broadcast
     }
 
     /// Asks whether the items of a select, or of the columns a step adds, are as many as one another:
-    /// one value is met by each of the others, and the others are as many as one another. A step that
+    /// one value is broadcast by each of the others, and the others are as many as one another. A step that
     /// adds columns to a table gives them as many values as the table has rows, so none is a count
     /// of values that the data or the arguments decide, as the first values of a column are.
-    pub(super) fn selected_items_meet(&mut self) {
+    pub(super) fn selected_items_broadcast(&mut self) {
         let adds = matches!(
             self.step.entry_id(),
             "LazyFrame.with_columns" | "LazyFrame.with_columns_seq"
         );
-        let mut met = (Shape::One, Count::NotKnown);
+        let mut broadcast = (ResultLength::Scalar, Count::NotKnown);
         for at in 0..self.selected.len() {
-            let (location, shape, count) = self.selected[at].clone();
-            if shape == Shape::One {
+            let (location, result_length, count) = self.selected[at].clone();
+            if result_length == ResultLength::Scalar {
                 continue;
             }
             // The table's rows are what the columns of a step that adds them meet.
             let next = if adds {
-                meet((Shape::Many, Count::NotKnown), (shape, count))
+                broadcast_pair(
+                    (ResultLength::FrameLength, Count::NotKnown),
+                    (result_length, count),
+                )
             } else {
-                meet(met, (shape, count))
+                broadcast_pair(broadcast, (result_length, count))
             };
             match next {
-                Some(next) => met = next,
+                Some(next) => broadcast = next,
                 None => {
-                    // A list among the items so far, or this one, is what the others are met with.
+                    // A list among the items so far, or this one, is what the others are broadcast with.
                     let listed = self.selected[..=at]
                         .iter()
                         .any(|(held, _, _)| self.of_lists.contains(held));
@@ -138,12 +141,12 @@ impl Walker<'_> {
     pub(super) fn counted_after(
         &self,
         method: &Call,
-        receiver: (Shape, Count),
+        receiver: (ResultLength, Count),
         receiver_dtype: Representative,
         arguments: &[(String, Operand)],
         offered: &allowed::Allowance,
         in_group: bool,
-    ) -> Result<(Shape, Count), Refusal> {
+    ) -> Result<(ResultLength, Count), Refusal> {
         let entry = admitted_entry(method);
         let (words, _) = option_words(method, entry);
         let words: Vec<(&str, &str)> = words
@@ -159,18 +162,23 @@ impl Walker<'_> {
         };
         // The values a method that gives a count meets as it follows them: a test of which hold,
         // as many as the values it follows, or one.
-        let meets = |receiver: (Shape, Count)| -> Result<(Shape, Count), Refusal> {
-            let mut met = receiver;
-            for (name, given) in arguments {
-                if !(given.known && given.reliable && meets_receiver(entry, name, given)) {
-                    continue;
+        let broadcast_with_receiver =
+            |receiver: (ResultLength, Count)| -> Result<(ResultLength, Count), Refusal> {
+                let mut broadcast = receiver;
+                for (name, given) in arguments {
+                    if !(given.known
+                        && given.reliable
+                        && broadcasts_with_receiver(entry, name, given))
+                    {
+                        continue;
+                    }
+                    broadcast = broadcast_pair(broadcast, (given.result_length, given.count))
+                        .ok_or_else(|| {
+                            rule_refusal_because(Rule::ValuesMeetInCount, &format!("`{name}`"))
+                        })?;
                 }
-                met = meet(met, (given.shape, given.count)).ok_or_else(|| {
-                    rule_refusal_because(Rule::ValuesMeetInCount, &format!("`{name}`"))
-                })?;
-            }
-            Ok(met)
-        };
+                Ok(broadcast)
+            };
         if let Some(counting) = Counting::of(entry, &words) {
             // Polars gives a column that is no list or array as it is, whatever the Boolean
             // options, so the values of it that `explode` and `list.explode` give are the values it
@@ -183,11 +191,11 @@ impl Walker<'_> {
                 return Ok(receiver);
             }
             // The values it follows and then what it is given to put after them: one column of
-            // as many values as both hold, which neither is met with the other.
+            // as many values as both hold, which neither is broadcast with the other.
             if let Counting::Followed(parameter) | Counting::Extended(parameter) = counting {
                 let after = if matches!(counting, Counting::Followed(_)) {
                     operand(parameter).map_or(Count::NotKnown, |given| {
-                        values_held((given.shape, given.count))
+                        values_held((given.result_length, given.count))
                     })
                 } else {
                     match integer_literal(method, parameter) {
@@ -197,57 +205,61 @@ impl Walker<'_> {
                         None => Count::NotKnown,
                     }
                 };
-                return Ok((Shape::Counted, values_held(receiver).plus(after)));
+                return Ok((ResultLength::Counted, values_held(receiver).plus(after)));
             }
             if let Counting::TheArgument(parameter) = counting {
-                return Ok(
-                    operand(parameter).map_or((Shape::Many, Count::NotKnown), |given| {
-                        (given.shape, given.count)
-                    }),
-                );
+                return Ok(operand(parameter)
+                    .map_or((ResultLength::FrameLength, Count::NotKnown), |given| {
+                        (given.result_length, given.count)
+                    }));
             }
             if counting == Counting::TheCondition {
                 // The values it follows and the tests of them are as many as one another, and
-                // what holds is a count, however few values the receiver has: one value is met
+                // what holds is a count, however few values the receiver has: one value is broadcast
                 // by each test.
-                let (shape, _) = meets(receiver)?;
-                let most = match (receiver.0, shape) {
-                    (Shape::One, Shape::One) => Some(1),
-                    (Shape::Counted, _) => receiver.1.most(),
+                let (result_length, _) = broadcast_with_receiver(receiver)?;
+                let most = match (receiver.0, result_length) {
+                    (ResultLength::Scalar, ResultLength::Scalar) => Some(1),
+                    (ResultLength::Counted, _) => receiver.1.most(),
                     _ => None,
                 };
-                return Ok((Shape::Counted, most.map_or(Count::NotKnown, Count::AtMost)));
+                return Ok((
+                    ResultLength::Counted,
+                    most.map_or(Count::NotKnown, Count::AtMost),
+                ));
             }
-            // What it follows is met by what it ranks by, as the keys of a sort are, so a receiver of
+            // What it follows is broadcast by what it ranks by, as the keys of a sort are, so a receiver of
             // one value ranked by many is as many as they, and by counts that differ is refused.
-            let receiver = meets(receiver)?;
+            let receiver = broadcast_with_receiver(receiver)?;
             let held = match receiver.0 {
-                Shape::One => Some(Count::Exactly(1)),
-                Shape::Counted => Some(receiver.1),
-                Shape::Many => None,
+                ResultLength::Scalar => Some(Count::Exactly(1)),
+                ResultLength::Counted => Some(receiver.1),
+                ResultLength::FrameLength => None,
             };
             let count = counted_by(method, counting, held);
             // What is taken of one value is one value where it leaves it, and a count where it
             // leaves none or does not say. The runs of one value are one run, a count of exactly one:
             // Polars takes it for a column of one row, which it does not take for one value.
             return Ok(
-                if receiver.0 == Shape::One
+                if receiver.0 == ResultLength::Scalar
                     && count == Count::Exactly(1)
                     && counting != Counting::TheRuns
                 {
-                    (Shape::One, Count::NotKnown)
+                    (ResultLength::Scalar, Count::NotKnown)
                 } else {
-                    (Shape::Counted, count)
+                    (ResultLength::Counted, count)
                 },
             );
         }
         // A window gives each row of its group the value it gives the group: a count is not as
         // long as the group, unless the window joins the values of a group or explodes them.
-        if entry.id().as_str() == "Expr.over" && receiver.0 == Shape::Counted {
+        if entry.id().as_str() == "Expr.over" && receiver.0 == ResultLength::Counted {
             return match method.argument("mapping_strategy") {
-                Some(Value::Choice(word)) if word == "join" => Ok((Shape::Many, Count::NotKnown)),
+                Some(Value::Choice(word)) if word == "join" => {
+                    Ok((ResultLength::FrameLength, Count::NotKnown))
+                }
                 Some(Value::Choice(word)) if word == "explode" => {
-                    Ok((Shape::Counted, Count::NotKnown))
+                    Ok((ResultLength::Counted, Count::NotKnown))
                 }
                 Some(Value::Choice(word)) => Err(rule_refusal_because(
                     Rule::WindowInputIsNotCounted,
@@ -258,39 +270,40 @@ impl Walker<'_> {
         }
         // The offer of a method that follows a count says the count where the tables say a value for
         // each of the values it follows; a count that the tables themselves say is not that.
-        let table = match (offered.shape(), receiver.0) {
-            (Shape::Counted, Shape::Counted) => Shape::Many,
-            (Shape::Counted, _) => return Ok((Shape::Counted, Count::NotKnown)),
-            (shape, _) => shape,
+        let table = match (offered.result_length(), receiver.0) {
+            (ResultLength::Counted, ResultLength::Counted) => ResultLength::FrameLength,
+            (ResultLength::Counted, _) => return Ok((ResultLength::Counted, Count::NotKnown)),
+            (result_length, _) => result_length,
         };
         let widened = broadcast(method, arguments, table, in_group);
         // An aggregate reduces what it follows, wherever the tables measured it, and a method that
-        // gives a value for each of the values it follows keeps them, which one value met by many
-        // widens, and one value met by a count is. What an aggregate follows is met by what it is
+        // gives a value for each of the values it follows keeps them, which one value broadcast by many
+        // widens, and one value broadcast by a count is. What an aggregate follows is broadcast by what it is
         // given beside it, and the values are as many as one another where they are many.
-        if is_one_value(method) {
-            meets(receiver)?;
+        if is_an_aggregation(method) {
+            broadcast_with_receiver(receiver)?;
             return Ok((widened, Count::NotKnown));
         }
-        if offered.shape() == Shape::One && receiver.0 != Shape::One {
+        if offered.result_length() == ResultLength::Scalar && receiver.0 != ResultLength::Scalar {
             return Ok((widened, Count::NotKnown));
         }
-        let receiver_shape = if receiver.0 == Shape::One && widened == Shape::Many {
-            (Shape::Many, Count::NotKnown)
-        } else {
-            receiver
-        };
-        meets(receiver_shape)
+        let receiver_result_length =
+            if receiver.0 == ResultLength::Scalar && widened == ResultLength::FrameLength {
+                (ResultLength::FrameLength, Count::NotKnown)
+            } else {
+                receiver
+            };
+        broadcast_with_receiver(receiver_result_length)
     }
 }
 
 /// How many values a column holds of the shape and the count it is known to have: one value is one,
 /// a count is what it is, and the table's rows are not a count the walk knows.
-fn values_held(held: (Shape, Count)) -> Count {
+fn values_held(held: (ResultLength, Count)) -> Count {
     match held {
-        (Shape::One, _) => Count::Exactly(1),
-        (Shape::Counted, count) => count,
-        (Shape::Many, _) => Count::NotKnown,
+        (ResultLength::Scalar, _) => Count::Exactly(1),
+        (ResultLength::Counted, count) => count,
+        (ResultLength::FrameLength, _) => Count::NotKnown,
     }
 }
 
@@ -303,11 +316,11 @@ pub(super) fn taken_after(
     method: &Call,
     receiver_taken: Taken,
     arguments: &[(String, Operand)],
-    shape: Shape,
+    result_length: ResultLength,
 ) -> Taken {
     // What ranks the rows by a value that was taken is read by whatever follows it: the rows
     // that a sort puts in order by a key of one value that a method took of one value.
-    let sorts_by_a_taken_key = shape == Shape::Many
+    let sorts_by_a_taken_key = result_length == ResultLength::FrameLength
         && method.entry_id() == "Expr.sort_by"
         && arguments.iter().any(|(name, operand)| {
             matches!(name.as_str(), "by" | "more_by") && operand.taken.window
@@ -318,7 +331,7 @@ pub(super) fn taken_after(
             || sorts_by_a_taken_key,
         ..Taken::default()
     };
-    if shape != Shape::One {
+    if result_length != ResultLength::Scalar {
         return ranked;
     }
     let entry = admitted_entry(method);
@@ -335,7 +348,7 @@ pub(super) fn taken_after(
         return Taken::ALL.or(ranked);
     }
     // An aggregate reduces what it follows, and keeps what it is given to read, as a statistic its share.
-    if is_one_value(method) {
+    if is_an_aggregation(method) {
         return read.or(ranked);
     }
     receiver_taken.or(read).or(ranked)
@@ -344,10 +357,10 @@ pub(super) fn taken_after(
 /// Whether a value that a method took of one value, given to the parameter `name` of `entry`, makes
 /// what the call gives one that a window refuses. It does wherever the call reads the value, as a part
 /// of a `Datetime`, a bound, a fill, a statistic's share or a strict replacement's default, and
-/// whether or not Polars meets it with each of the values the call follows. It does not where the
+/// whether or not Polars broadcasts it to the values the call follows. It does not where the
 /// call only looks up in it or by it: the keys of a sort order the values and are no part of them,
 /// and what a replacement lists is a table of values it looks up. The lists `is_in` looks up in are
-/// met row by row with the values it follows, so they are carried where they are known to be lists.
+/// broadcast row by row with the values it follows, so they are carried where they are known to be lists.
 fn carries_to_a_window(entry: &Entry, name: &str, operand: &Operand) -> bool {
     match (entry.id().as_str(), name) {
         // The keys of a sort order the values, and the key of a call that picks a value by it, or
@@ -356,7 +369,7 @@ fn carries_to_a_window(entry: &Entry, name: &str, operand: &Operand) -> bool {
         | ("Expr.min_by" | "Expr.max_by", "by")
         | ("Expr.dot", "other")
         | ("Expr.replace" | "Expr.replace_strict", "old" | "new") => false,
-        ("Expr.is_in", "other") => is_met_by_its_dtype(entry, name, operand),
+        ("Expr.is_in", "other") => is_broadcast_by_its_dtype(entry, name, operand),
         _ => true,
     }
 }
@@ -377,25 +390,30 @@ fn carries_to_a_scalar(entry: &Entry, name: &str) -> bool {
     )
 }
 
-/// What two values that a call meets give together: one value is met by each of the other, and
+/// What two values that a call broadcasts give together: one value is broadcast by each of the other, and
 /// the others are as many as one another. `None` where they are not: the table's rows are not a
 /// count, and two counts that are fixed and differ are not the same.
-pub(super) fn meet(first: (Shape, Count), second: (Shape, Count)) -> Option<(Shape, Count)> {
+pub(super) fn broadcast_pair(
+    first: (ResultLength, Count),
+    second: (ResultLength, Count),
+) -> Option<(ResultLength, Count)> {
     match (first.0, second.0) {
-        (Shape::One, _) => Some(second),
-        (_, Shape::One) | (Shape::Many, Shape::Many) => Some(first),
-        (Shape::Counted, Shape::Counted) => first
+        (ResultLength::Scalar, _) => Some(second),
+        (_, ResultLength::Scalar) | (ResultLength::FrameLength, ResultLength::FrameLength) => {
+            Some(first)
+        }
+        (ResultLength::Counted, ResultLength::Counted) => first
             .1
-            .meeting(second.1)
-            .map(|count| (Shape::Counted, count)),
+            .intersect(second.1)
+            .map(|count| (ResultLength::Counted, count)),
         _ => None,
     }
 }
 
-/// Whether the parameter `name` of the method `entry` is met with the value the method follows, as
+/// Whether the parameter `name` of the method `entry` is broadcast with the value the method follows, as
 /// the other side of an operation is, and so must give as many values as it, or one. What the
 /// method takes the values of, and what a window keys by, are not.
-fn meets_receiver(entry: &Entry, name: &str, operand: &Operand) -> bool {
+fn broadcasts_with_receiver(entry: &Entry, name: &str, operand: &Operand) -> bool {
     let id = entry.id().as_str();
     if id == "Expr.over" {
         return false;
@@ -403,18 +421,18 @@ fn meets_receiver(entry: &Entry, name: &str, operand: &Operand) -> bool {
     if let Some(Counting::TheArgument(parameter)) = Counting::of(entry, &[]) {
         return parameter != name;
     }
-    is_met_by_its_dtype(entry, name, operand)
+    is_broadcast_by_its_dtype(entry, name, operand)
         && entry
             .parameters()
             .iter()
             .any(|parameter| parameter.name() == name)
 }
 
-/// Whether the operand `name` of `entry` is met with each value of the value the method follows, as
+/// Whether the operand `name` of `entry` is broadcast with each value of the value the method follows, as
 /// the catalogue says of the parameter, except where the dtype of the operand decides it: `is_in` meets
 /// a list or an array row by row with the values it follows, and is given no other operand but what
-/// its rule refuses, so an operand that is not known to be one is not met.
-fn is_met_by_its_dtype(entry: &Entry, name: &str, operand: &Operand) -> bool {
+/// its rule refuses, so an operand that is not known to be one is not broadcast.
+fn is_broadcast_by_its_dtype(entry: &Entry, name: &str, operand: &Operand) -> bool {
     if entry.id().as_str() == "Expr.is_in" && name == "other" {
         return operand.dtype.is_some_and(Representative::is_nested);
     }
@@ -425,9 +443,9 @@ fn is_met_by_its_dtype(entry: &Entry, name: &str, operand: &Operand) -> bool {
 /// is a numeric literal that Polars cannot slice by: negative for how many values the first, the
 /// last and `limit` keep and for the length of a slice, and for every offset and count a float with
 /// a non-zero fractional part, which Polars refuses as no integer, whatever its value is. The
-/// number is read as the step engine makes it, so a float or a string given the dtype of integers
+/// number is cast as the step engine casts it, so a float or a string given the dtype of integers
 /// is the integer it casts to.
-pub(super) fn cut_below_nothing(
+pub(super) fn negative_or_float_slice_length(
     method: &Call,
     questions: QuestionContext<'_>,
 ) -> Result<Option<String>, EngineError> {
@@ -437,7 +455,7 @@ pub(super) fn cut_below_nothing(
         "Expr.gather_every" => {
             return Ok(
                 matches!(method.argument("n"), Some(Value::Integer(0))).then(|| {
-                    "gather_every needs n above nothing: Polars refuses to take every 0th value"
+                    "`gather_every` takes `n >= 1`: Polars refuses to take every 0th value"
                         .to_owned()
                 }),
             );
@@ -445,21 +463,21 @@ pub(super) fn cut_below_nothing(
         _ => return Ok(None),
     };
     for parameter in parameters {
-        let Some(number) = cut_number(method, parameter, questions)? else {
+        let Some(number) = slice_number(method, parameter, questions)? else {
             continue;
         };
         match number {
-            CutNumber::Integer(number) if number < 0 && *parameter != "offset" => {
+            SliceNumber::Integer(number) if number < 0 && *parameter != "offset" => {
                 return Ok(Some(format!(
-                    "values cannot be cut by {parameter} {number}: Polars cannot extract a length below nothing from them"
+                    "values cannot be sliced by `{parameter}` {number}: Polars cannot extract a negative length from them"
                 )));
             }
-            CutNumber::Float => {
+            SliceNumber::Float => {
                 return Ok(Some(format!(
-                    "values cannot be cut by {parameter} given as a number with a fraction: Polars needs it to be integral"
+                    "values cannot be sliced by `{parameter}` given as a float with a non-zero fractional part: Polars needs an integer"
                 )));
             }
-            CutNumber::Integer(_) => {}
+            SliceNumber::Integer(_) => {}
         }
     }
     Ok(None)
@@ -469,7 +487,7 @@ pub(super) fn cut_below_nothing(
 /// is a literal: Polars reads it as a non-negative integer, as it casts it to an unsigned integer
 /// of 64 bits, and refuses one that is null, negative, no number, or a string that is no such
 /// integer, whatever the values and the dtype of the column are. A float is truncated toward zero,
-/// so that a negative float above -1 is read as `0`, and one from 2^64 up is cast to null. Its
+/// so that a negative float above -1 is cast to `0`, and one from 2^64 up is cast to null. Its
 /// streaming engine panics where its in-memory engine refuses.
 pub(super) fn extension_count_unreadable(
     method: &Call,
@@ -480,7 +498,7 @@ pub(super) fn extension_count_unreadable(
     }
     let literal = match method.argument("n") {
         Some(Value::Integer(number)) => {
-            return Ok((*number < 0).then(|| below_nothing(i128::from(*number))));
+            return Ok((*number < 0).then(|| negative_count(i128::from(*number))));
         }
         Some(Value::Expression(expression)) if expression.methods().is_empty() => {
             match expression.root() {
@@ -494,7 +512,9 @@ pub(super) fn extension_count_unreadable(
         return Ok(None);
     };
     Ok(match (literal.argument("dtype"), value) {
-        (None, Value::Integer(number)) => (*number < 0).then(|| below_nothing(i128::from(*number))),
+        (None, Value::Integer(number)) => {
+            (*number < 0).then(|| negative_count(i128::from(*number)))
+        }
         (None, Value::Float(number)) => float_unreadable(*number),
         (None, Value::String(string)) => string_unreadable(string),
         (None, Value::Boolean(None)) => Some(NULL_COUNT.to_owned()),
@@ -509,9 +529,9 @@ pub(super) fn extension_count_unreadable(
 const NULL_COUNT: &str =
     "n can not be None for extend_constant: Polars reads it as the number of values to add";
 
-fn below_nothing(number: i128) -> String {
+fn negative_count(number: i128) -> String {
     format!(
-        "n {number} is below nothing: Polars reads the number of values extend_constant adds as an unsigned whole number"
+        "n {number} is negative: Polars casts the number of values `extend_constant` adds to a `UInt64`"
     )
 }
 
@@ -519,7 +539,7 @@ fn float_unreadable(number: f64) -> Option<String> {
     // The non-negative integers of 64 bits end below 2^64, which a float is cast to null at.
     (!(number > -1.0 && number < 18_446_744_073_709_551_616.0)).then(|| {
         format!(
-            "n {number} is no number of values: Polars reads the number extend_constant adds as an unsigned whole number of 64 bits, and cuts a fraction toward nothing"
+            "n {number} is out of bounds for a `UInt64`: Polars casts the number of values `extend_constant` adds to a `UInt64`, truncating a float toward zero"
         )
     })
 }
@@ -527,7 +547,7 @@ fn float_unreadable(number: f64) -> Option<String> {
 fn string_unreadable(string: &str) -> Option<String> {
     string.parse::<u64>().err().map(|_| {
         format!(
-            "n \"{string}\" is no number of values: Polars reads the text extend_constant adds by as an unsigned whole number"
+            "n \"{string}\" is not a `UInt64`: Polars parses the string `extend_constant` adds by as a `UInt64`"
         )
     })
 }
@@ -535,14 +555,14 @@ fn string_unreadable(string: &str) -> Option<String> {
 fn scalar_unreadable(value: &ScalarValue) -> Option<String> {
     match value {
         ScalarValue::Null => Some(NULL_COUNT.to_owned()),
-        ScalarValue::Integer(number) => (*number < 0).then(|| below_nothing(*number)),
+        ScalarValue::Integer(number) => (*number < 0).then(|| negative_count(*number)),
         ScalarValue::Float32(bits) => float_unreadable(f64::from(f32::from_bits(*bits))),
         ScalarValue::Float64(bits) => float_unreadable(f64::from_bits(*bits)),
         ScalarValue::Float16(bits) => float_unreadable(half_value(*bits)),
         ScalarValue::String(string) => string_unreadable(string),
-        ScalarValue::Date(number) => (*number < 0).then(|| below_nothing(i128::from(*number))),
+        ScalarValue::Date(number) => (*number < 0).then(|| negative_count(i128::from(*number))),
         ScalarValue::Datetime(number) | ScalarValue::Duration(number) => {
-            (*number < 0).then(|| below_nothing(i128::from(*number)))
+            (*number < 0).then(|| negative_count(i128::from(*number)))
         }
         ScalarValue::Unsigned(_)
         | ScalarValue::Boolean(_)
@@ -565,7 +585,7 @@ fn half_value(bits: u16) -> f64 {
 }
 
 /// A numeric literal that a slice reads.
-enum CutNumber {
+enum SliceNumber {
     /// An integer, as written or as a dtype of integers makes it.
     Integer(i128),
     /// A float literal without an explicit dtype, which Polars does not read as an integer.
@@ -573,13 +593,13 @@ enum CutNumber {
 }
 
 /// The number the call is given for `parameter` where it is a literal alone, and what it is.
-fn cut_number(
+fn slice_number(
     method: &Call,
     parameter: &str,
     questions: QuestionContext<'_>,
-) -> Result<Option<CutNumber>, EngineError> {
+) -> Result<Option<SliceNumber>, EngineError> {
     let literal = match method.argument(parameter) {
-        Some(Value::Integer(number)) => return Ok(Some(CutNumber::Integer(i128::from(*number)))),
+        Some(Value::Integer(number)) => return Ok(Some(SliceNumber::Integer(i128::from(*number)))),
         Some(Value::Expression(expression)) if expression.methods().is_empty() => {
             match expression.root() {
                 Root::Call(root) if root.entry_id() == "polars.lit" => root,
@@ -592,11 +612,11 @@ fn cut_number(
         return Ok(None);
     };
     Ok(match (literal.argument("dtype"), value) {
-        (None, Value::Integer(number)) => Some(CutNumber::Integer(i128::from(*number))),
-        (None, Value::Float(_)) => Some(CutNumber::Float),
+        (None, Value::Integer(number)) => Some(SliceNumber::Integer(i128::from(*number))),
+        (None, Value::Float(_)) => Some(SliceNumber::Float),
         (Some(Value::Dtype(dtype)), value) => cast_literal(value, dtype, questions)?
             .and_then(|scalar| integer_value(scalar.value()))
-            .map(CutNumber::Integer),
+            .map(SliceNumber::Integer),
         _ => None,
     })
 }
@@ -751,19 +771,19 @@ fn counted_by(method: &Call, counting: Counting, held: Option<Count>) -> Count {
 }
 
 /// The number of values a method gives, which is many where it gives one value of the value it
-/// follows and is given an operand of many: the one value is met by each of them, as the count of
+/// follows and is given an operand of many: the one value is broadcast by each of them, as the count of
 /// nulls is by the base of a logarithm that is a column.
 pub(super) fn broadcast(
     method: &Call,
     arguments: &[(String, Operand)],
-    shape: Shape,
+    result_length: ResultLength,
     in_group: bool,
-) -> Shape {
+) -> ResultLength {
     let entry = admitted_entry(method);
     // A window gives each row of its group the value it gives the group, so one value over a
     // window is as many values as the table has rows, unless the window explodes, which gives
     // one row for each group, and a partitioned one as many as the groups of the rows.
-    if entry.id().as_str() == "Expr.over" && shape == Shape::One {
+    if entry.id().as_str() == "Expr.over" && result_length == ResultLength::Scalar {
         let explodes = matches!(
             method.argument("mapping_strategy"),
             Some(Value::Choice(word)) if word == "explode"
@@ -777,29 +797,30 @@ pub(super) fn broadcast(
         // Where a group evaluates it, what is ordered is the rows of the group, which it explodes
         // to a list of them for each group.
         let ordered = in_group
-            && arguments
-                .iter()
-                .any(|(name, operand)| name == "order_by" && operand.shape == Shape::Many);
+            && arguments.iter().any(|(name, operand)| {
+                name == "order_by" && operand.result_length == ResultLength::FrameLength
+            });
         return if explodes && !partitions && !ordered {
-            shape
+            result_length
         } else {
-            Shape::Many
+            ResultLength::FrameLength
         };
     }
-    // Polars meets a receiver of one value with each value of an operand of many, whatever the
+    // Polars broadcasts a receiver of one value to each value of an operand of many, whatever the
     // parameter is: a fact about the method, which the catalogue holds apart from how a numeric
     // literal without an explicit dtype adapts. What a replacement lists is a table of values,
     // which gives no more values than what it follows, and a shift takes one value only: neither
     // broadcasts.
     let given_many = arguments.iter().any(|(name, operand)| {
-        operand.shape == Shape::Many && is_met_by_its_dtype(entry, name, operand)
+        operand.result_length == ResultLength::FrameLength
+            && is_broadcast_by_its_dtype(entry, name, operand)
     });
     // An aggregate is one value of what it follows and what it is given, whatever they are: one
     // value beside the values of another is the one value the aggregate of them makes.
-    if shape == Shape::One && given_many && !is_one_value(method) {
-        Shape::Many
+    if result_length == ResultLength::Scalar && given_many && !is_an_aggregation(method) {
+        ResultLength::FrameLength
     } else {
-        shape
+        result_length
     }
 }
 
@@ -810,7 +831,7 @@ pub(super) fn broadcast(
 pub(super) fn gives_other_numbers_of_values(
     entry: &Entry,
     arguments: &[(String, Operand)],
-    receiver: Shape,
+    receiver: ResultLength,
 ) -> bool {
     let operand = |name: &str| {
         arguments
@@ -821,14 +842,15 @@ pub(super) fn gives_other_numbers_of_values(
     };
     entry.parameters().iter().any(|parameter| {
         let gives_many = parameter.as_many_as().is_some()
-            && operand(parameter.name()).is_some_and(|mine| mine.shape == Shape::Many);
+            && operand(parameter.name())
+                .is_some_and(|mine| mine.result_length == ResultLength::FrameLength);
         if !gives_many {
             return false;
         }
         match parameter.as_many_as() {
-            Some(AsManyAs::TheReceiver) => receiver == Shape::One,
+            Some(AsManyAs::TheReceiver) => receiver == ResultLength::Scalar,
             Some(AsManyAs::Parameter(other)) => {
-                operand(other).is_some_and(|other| other.shape == Shape::One)
+                operand(other).is_some_and(|other| other.result_length == ResultLength::Scalar)
             }
             // Exactly as many is judged by [`differs_from_the_receiver_in_number`].
             Some(AsManyAs::ExactlyTheReceiver) | None => false,
@@ -840,24 +862,26 @@ pub(super) fn gives_other_numbers_of_values(
 /// was given: "an expression as long as the table", "an expression whose length depends on the data"
 /// or, for a parameter that must be a scalar, "a value selected by a method such as `head` or
 /// `filter`". An expression that was not walked to its end is not judged.
-pub(super) fn given_other_than_one_value<'a>(
+pub(super) fn given_other_than_a_scalar<'a>(
     entry: &'a Entry,
     arguments: &[(String, Operand)],
 ) -> Option<(&'a str, &'static str)> {
     entry.parameters().iter().find_map(|parameter| {
-        let how = parameter.one_value()?;
+        let how = parameter.scalar_form()?;
         let operand = arguments
             .iter()
             .find(|(name, _)| name == parameter.name())
             .map(|(_, operand)| operand)
             .filter(|operand| operand.known && operand.reliable)?;
-        let given = match operand.shape {
-            Shape::Many => "an expression as long as the table",
-            Shape::Counted => "an expression whose length depends on the data",
-            Shape::One if operand.taken.scalar && how == dageist_catalog::OneValue::Scalar => {
+        let given = match operand.result_length {
+            ResultLength::FrameLength => "an expression as long as the table",
+            ResultLength::Counted => "an expression whose length depends on the data",
+            ResultLength::Scalar
+                if operand.taken.scalar && how == dageist_catalog::ScalarForm::Scalar =>
+            {
                 "a value selected by a method such as `head` or `filter`"
             }
-            Shape::One => return None,
+            ResultLength::Scalar => return None,
         };
         Some((parameter.name(), given))
     })
@@ -869,7 +893,7 @@ pub(super) fn given_other_than_one_value<'a>(
 pub(super) fn replaces_by_another_count(
     entry: &Entry,
     arguments: &[(String, Operand)],
-    receiver: (Shape, Count),
+    receiver: (ResultLength, Count),
 ) -> bool {
     let operand = |name: &str| {
         arguments
@@ -877,7 +901,7 @@ pub(super) fn replaces_by_another_count(
             .find(|(given, _)| given == name)
             .map(|(_, operand)| operand)
             .filter(|operand| operand.known && operand.reliable)
-            .map(|operand| (operand.shape, operand.count))
+            .map(|operand| (operand.result_length, operand.count))
     };
     entry.parameters().iter().any(|parameter| {
         let (Some(mine), Some(as_many)) = (operand(parameter.name()), parameter.as_many_as())
@@ -891,13 +915,13 @@ pub(super) fn replaces_by_another_count(
             AsManyAs::ExactlyTheReceiver => return false,
         };
         other.is_some_and(|other| {
-            let apart = (mine.0 == Shape::Counted || other.0 == Shape::Counted)
-                && meet(mine, other).is_none();
-            // What is met is not met by one value alone: Polars broadcasts the one value of what
+            let apart = (mine.0 == ResultLength::Counted || other.0 == ResultLength::Counted)
+                && broadcast_pair(mine, other).is_none();
+            // What is broadcast is not broadcast by one value alone: Polars broadcasts the one value of what
             // it meets to the values it is given, and not the values to the one, so a count of
             // more than one value beside one is as many as it is not.
-            let more_than_one = mine.0 == Shape::Counted
-                && other.0 == Shape::One
+            let more_than_one = mine.0 == ResultLength::Counted
+                && other.0 == ResultLength::Scalar
                 && mine.1.most().is_none_or(|most| most > 1);
             apart || more_than_one
         })
@@ -907,11 +931,11 @@ pub(super) fn replaces_by_another_count(
 /// Whether the call `entry` is given, for a parameter that gives exactly as many values as the value
 /// it follows, values that are not as many: one value beside many, many beside one, a count of values
 /// that is not the rows, or two counts that are not known to be the same. A rolling window's key is
-/// met with the values it follows one by one, and is not broadcast to them nor they to it.
+/// broadcast with the values it follows one by one, and is not broadcast to them nor they to it.
 pub(super) fn differs_from_the_receiver_in_number(
     entry: &Entry,
     arguments: &[(String, Operand)],
-    receiver: (Shape, Count),
+    receiver: (ResultLength, Count),
 ) -> bool {
     entry.parameters().iter().any(|parameter| {
         if parameter.as_many_as() != Some(AsManyAs::ExactlyTheReceiver) {
@@ -922,11 +946,12 @@ pub(super) fn differs_from_the_receiver_in_number(
             .find(|(given, _)| given == parameter.name())
             .map(|(_, operand)| operand)
             .filter(|operand| operand.known && operand.reliable)
-            .map(|operand| (operand.shape, operand.count))
+            .map(|operand| (operand.result_length, operand.count))
         else {
             return false;
         };
-        (mine.0 == Shape::One) != (receiver.0 == Shape::One) || meet(mine, receiver).is_none()
+        (mine.0 == ResultLength::Scalar) != (receiver.0 == ResultLength::Scalar)
+            || broadcast_pair(mine, receiver).is_none()
     })
 }
 
@@ -950,7 +975,7 @@ pub(super) fn operands(call: &Call) -> Vec<&Expression> {
     found
 }
 
-pub(in crate::document) const ONE_VALUE: [&str; 44] = [
+pub(in crate::document) const AGGREGATIONS: [&str; 44] = [
     "Expr.sum",
     "Expr.min",
     "Expr.max",
@@ -992,7 +1017,7 @@ pub(in crate::document) const ONE_VALUE: [&str; 44] = [
     "Expr.get",
     "Expr.lower_bound",
     "Expr.upper_bound",
-    // The functions that begin an expression and give one value: of two expressions, and of the
+    // The root functions that give one value: of two expressions, and of the
     // rows of the table.
     "polars.corr",
     "polars.cov",
@@ -1012,7 +1037,7 @@ pub(super) fn imploded(values: Operand) -> Operand {
         dynamic: false,
         dynamic_in_supertype: false,
         gathered_dynamic: false,
-        shape: Shape::One,
+        result_length: ResultLength::Scalar,
         count: Count::NotKnown,
         known: values.known && listed.is_some(),
         reliable: values.reliable && listed.is_some(),
@@ -1043,7 +1068,7 @@ pub(super) fn is_made_of_literals(expression: &Expression, upto: usize) -> bool 
         || (takes_expressions(admitted_entry(root)) && of_literals(root)))
         && methods
             .iter()
-            .all(|method| !is_one_value(method) && !is_counting(method) && of_literals(method))
+            .all(|method| !is_an_aggregation(method) && !is_counting(method) && of_literals(method))
 }
 
 /// Where Polars refuses values beside a literal in what a group by evaluates, as a method maps the
@@ -1060,7 +1085,7 @@ struct Beside {
     one_in_having: bool,
     /// Whether the refusal is of the call where it ends, and is not the one that Polars makes
     /// where an aggregate takes one value of what the call gives.
-    unless_met_by_an_aggregate: bool,
+    unless_followed_by_an_aggregation: bool,
 }
 
 /// What Polars refuses of what a literal receiver of `entry` is given for `parameter`, as the grid
@@ -1078,7 +1103,7 @@ fn beside_a_literal(entry: &str, parameter: &str) -> Option<Beside> {
                 rows_in_having_beside: true,
                 one_in_agg: false,
                 one_in_having: true,
-                unless_met_by_an_aggregate: true,
+                unless_followed_by_an_aggregation: true,
             })
         }
         // What sorts a literal by the values of the group is as long as they are, not as it is,
@@ -1090,7 +1115,7 @@ fn beside_a_literal(entry: &str, parameter: &str) -> Option<Beside> {
             rows_in_having_beside: false,
             one_in_agg: false,
             one_in_having: false,
-            unless_met_by_an_aggregate: true,
+            unless_followed_by_an_aggregation: true,
         }),
         // A replacement of a literal by values for each row is not yet implemented.
         ("Expr.replace" | "Expr.replace_strict", "old" | "new") => Some(Beside {
@@ -1100,7 +1125,7 @@ fn beside_a_literal(entry: &str, parameter: &str) -> Option<Beside> {
             rows_in_having_beside: true,
             one_in_agg: true,
             one_in_having: true,
-            unless_met_by_an_aggregate: false,
+            unless_followed_by_an_aggregation: false,
         }),
         // What fills a literal replaced takes one value of an aggregate in `having` as the others
         // take it, and in `agg` takes the values of the group too.
@@ -1112,7 +1137,7 @@ fn beside_a_literal(entry: &str, parameter: &str) -> Option<Beside> {
             rows_in_having_beside: true,
             one_in_agg: true,
             one_in_having: true,
-            unless_met_by_an_aggregate: true,
+            unless_followed_by_an_aggregation: true,
         }),
         _ => None,
     }
@@ -1126,11 +1151,13 @@ pub(super) fn given_values_beside_a_literal<'a>(
     arguments: &'a [(String, Operand)],
     outer: Outer,
     alone: bool,
-    met_by_an_aggregate: bool,
+    followed_by_an_aggregation: bool,
 ) -> Option<(&'a str, &'static str)> {
     arguments.iter().find_map(|(name, operand)| {
         let refused = beside_a_literal(entry.id().as_str(), name)?;
-        if !operand.known || (refused.unless_met_by_an_aggregate && met_by_an_aggregate) {
+        if !operand.known
+            || (refused.unless_followed_by_an_aggregation && followed_by_an_aggregation)
+        {
             return None;
         }
         let having = outer == Outer::Having;
@@ -1140,11 +1167,11 @@ pub(super) fn given_values_beside_a_literal<'a>(
             (true, true) => refused.rows_in_having_alone,
             (true, false) => refused.rows_in_having_beside,
         };
-        match operand.shape {
-            Shape::Many | Shape::Counted if rows => {
+        match operand.result_length {
+            ResultLength::FrameLength | ResultLength::Counted if rows => {
                 Some((name.as_str(), "the values of the group"))
             }
-            Shape::One
+            ResultLength::Scalar
                 if !operand.literal
                     && ((refused.one_in_having && having) || (refused.one_in_agg && !having)) =>
             {
@@ -1155,8 +1182,8 @@ pub(super) fn given_values_beside_a_literal<'a>(
     })
 }
 
-pub(super) fn is_one_value(call: &Call) -> bool {
-    ONE_VALUE.contains(&call.entry_id()) || is_a_value_of_named_columns(call)
+pub(super) fn is_an_aggregation(call: &Call) -> bool {
+    AGGREGATIONS.contains(&call.entry_id()) || is_a_value_of_named_columns(call)
 }
 
 /// Whether the call takes some of the values it follows, so that how many it gives is for the data
@@ -1189,14 +1216,14 @@ pub(super) fn wholly_single(expression: &Expression, upto: usize, literals: bool
         !is_counting(call)
             && (is_a_replacement(call)
             // An interval with a null bound that has no dtype is folded whole into a null, and
-            // what its other bound reads is not met.
+            // what its other bound reads is not broadcast.
             || (call.entry_id() == "Expr.is_between"
                 && operands(call).into_iter().any(is_a_null_literal_without_dtype))
             || operands(call)
                 .into_iter()
                 .all(|inside| wholly_single(inside, inside.methods().len(), true)))
     };
-    if let Some(last) = methods.iter().rposition(is_one_value) {
+    if let Some(last) = methods.iter().rposition(is_an_aggregation) {
         return methods[last + 1..].iter().all(single);
     }
     match expression.root() {
@@ -1213,7 +1240,7 @@ pub(super) fn wholly_single(expression: &Expression, upto: usize, literals: bool
             false
         }
         // A correlation and a covariance are one value whatever their two expressions are.
-        Root::Call(start) if is_one_value(start) => methods.iter().all(single),
+        Root::Call(start) if is_an_aggregation(start) => methods.iter().all(single),
         // A function that makes a `Datetime` of what it is given is one value where each of them
         // is.
         Root::Call(root) if takes_expressions(admitted_entry(root)) => {
@@ -1223,7 +1250,7 @@ pub(super) fn wholly_single(expression: &Expression, upto: usize, literals: bool
     }
 }
 
-/// Whether `start` is a function that begins an expression and takes expressions, as the ones
+/// Whether `start` is a root function that takes expressions, as the ones
 /// that make a date, a `Datetime` or a `Duration` do: it gives as many values as its widest
 /// argument.
 pub(super) fn takes_expressions(entry: &Entry) -> bool {

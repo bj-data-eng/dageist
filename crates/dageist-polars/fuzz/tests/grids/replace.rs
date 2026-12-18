@@ -55,7 +55,7 @@ use dageist_polars_fuzz::contexts;
 use dageist_polars_fuzz::doc::{call, column, column_call, expression_from, many, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals::{self, Literal};
-use dageist_polars_fuzz::world::{Column, KIND_OF_COLUMN, World};
+use dageist_polars_fuzz::world::{Column, DTYPE_GROUP_OF_COLUMN, World};
 use polars::prelude::df;
 use serde_json::{Value, json};
 
@@ -65,7 +65,7 @@ enum Form {
     /// The column.
     Column,
     /// The first value of the column, which a table of zero rows gives a null for.
-    OneValue,
+    Scalar,
     /// The first row of the column: no null of it, and no value of a table of zero rows, so that it
     /// executes on both tables where the column holds a null.
     FirstRow,
@@ -79,7 +79,7 @@ impl Form {
             "form",
             [
                 ("a column", Self::Column),
-                ("one value", Self::OneValue),
+                ("one value", Self::Scalar),
                 ("the first row", Self::FirstRow),
                 ("a literal", Self::Literal),
             ],
@@ -89,7 +89,7 @@ impl Form {
     fn methods(self) -> Vec<Value> {
         match self {
             Self::Column | Self::Literal => Vec::new(),
-            Self::OneValue => vec![call("Expr.first", json!({}))],
+            Self::Scalar => vec![call("Expr.first", json!({}))],
             Self::FirstRow => vec![call("Expr.head", json!({ "n": integer_literal(1) }))],
         }
     }
@@ -113,7 +113,7 @@ enum Given {
     /// The receiver's column.
     Column,
     /// The first value of the receiver's column.
-    OneValue,
+    Scalar,
     /// The first two values of the receiver's column, a count the data decide.
     Count,
 }
@@ -125,7 +125,7 @@ impl Given {
         ("a typed null", Self::NullWithDtype),
         ("an untyped null", Self::NullWithoutDtype),
         ("a column", Self::Column),
-        ("one value of a column", Self::OneValue),
+        ("one value of a column", Self::Scalar),
         ("a count of a column", Self::Count),
     ];
 
@@ -301,7 +301,7 @@ fn argument(spec: &Spec, arg: &Arg) -> Result<Option<Value>, String> {
             Vec::new(),
         ),
         Arg::Given(Given::Column) => expression_from(source(spec, name), Vec::new()),
-        Arg::Given(Given::OneValue) => {
+        Arg::Given(Given::Scalar) => {
             expression_from(source(spec, name), vec![call("Expr.first", json!({}))])
         }
         Arg::Given(Given::Count) => expression_from(
@@ -431,7 +431,7 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
 
 fn question() -> Question {
     Question::any_refusal()
-        .at(Depth::Rows)
+        .at(Depth::Execution)
         .with_the_empty_table()
         .with_dtypes_beyond_the_rows()
         .cannot_tell(|_| true)
@@ -556,7 +556,7 @@ impl Point {
         let standing = Arg::Given(if class.is_some() {
             Given::Literal
         } else {
-            Given::OneValue
+            Given::Scalar
         });
         spec.old = standing.clone();
         spec.new = standing.clone();
@@ -631,7 +631,7 @@ fn scenarios() -> Choices<Scenario> {
             ),
             (
                 "one value for one value",
-                case(Given::OneValue, Given::OneValue, Given::OneValue),
+                case(Given::Scalar, Given::Scalar, Given::Scalar),
             ),
             (
                 "a count for a count",
@@ -647,7 +647,7 @@ fn scenarios() -> Choices<Scenario> {
             ),
             (
                 "a literal for a literal, one value for a default",
-                case(Given::Literal, Given::Literal, Given::OneValue),
+                case(Given::Literal, Given::Literal, Given::Scalar),
             ),
             (
                 "a column for a column of Float64",
@@ -769,10 +769,10 @@ fn after_a_replacement_grid(name: &'static str, strict: bool) -> Verdicts<Outcom
                 .columns("first old")
                 .map(Some)
                 .and(Choices::of("first old", [("the receiver's column", None)]))
-                .one_of_each(Scale::of_run(), KIND_OF_COLUMN, |label, column| {
+                .one_of_each(Scale::of_run(), DTYPE_GROUP_OF_COLUMN, |label, column| {
                     column
                         .as_ref()
-                        .map_or_else(|| label.to_owned(), Column::kind)
+                        .map_or_else(|| label.to_owned(), Column::dtype_group)
                 }),
             |point, old| point.first_old.clone_from(old),
         )
@@ -1053,10 +1053,10 @@ fn known() -> Vec<Known<Kind>> {
                 Pattern::new()
                     .is("context", "window that joins")
                     .is("form", "a literal")
-                    .is("scenario", ONE_VALUE_FOR_A_DEFAULT),
-                "a literal given a default of one value of the group, where a window that joins \
+                    .is("scenario", SCALAR_FOR_A_DEFAULT),
+                "a literal given a default of a scalar of the group, where a window that joins \
                  evaluates it, is not as long as the rows of the group, which Polars refuses for \
-                 the length of the default, and the walk reads the default as one value that a \
+                 the length of the default, and the walk reads the default as a scalar that a \
                  literal meets (#365)",
             )
             .saying("`default` input for `replace_strict` must have the same length"),
@@ -1065,9 +1065,9 @@ fn known() -> Vec<Known<Kind>> {
                 Pattern::new()
                     .one_of("context", AN_AGGREGATE_FOLLOWS)
                     .is("form", "a literal")
-                    .is("scenario", ONE_VALUE_FOR_A_DEFAULT)
+                    .is("scenario", SCALAR_FOR_A_DEFAULT)
                     .is("then", "an aggregate"),
-                "a literal given a default of one value of the group, which an aggregation \
+                "a literal given a default of a scalar of the group, which an aggregation \
                  follows, is not as long as the rows of the group, which Polars refuses for the \
                  length of the default, where the rule literal-beside-values-in-a-group refuses \
                  the same replacement with no method after it and the walk does not read the \
@@ -1115,7 +1115,7 @@ fn known() -> Vec<Known<Kind>> {
     known
 }
 
-/// The contexts that read a key, which Polars does not evaluate where the key is one value.
+/// The contexts that read a key, which Polars does not evaluate where the key is a scalar.
 const KEYS: [&str; 7] = [
     "sort",
     "sort > over.order_by",
@@ -1126,8 +1126,8 @@ const KEYS: [&str; 7] = [
     "window",
 ];
 
-/// The scenario whose default is one value of the group beside a literal.
-const ONE_VALUE_FOR_A_DEFAULT: &str = "a literal for a literal, one value for a default";
+/// The scenario whose default is a scalar of the group beside a literal.
+const SCALAR_FOR_A_DEFAULT: &str = "a literal for a literal, one value for a default";
 
 /// The contexts where a group is evaluated, besides a window that joins: a window, `agg` with what
 /// it holds, `having` and a pivot's aggregate.
@@ -1165,17 +1165,17 @@ fn known_stricter() -> Vec<Known<Kind>> {
             "a key that an aggregation makes one value is taken whole by Polars, in a sort, an \
              order key of a window and a join's key, and is not evaluated, whatever the \
              replacement before it is given: the walk refuses a replacement of such a key by what \
-             it refuses at execution (the limit of a key that is wholly one value)",
+             it refuses at execution (the limit of a key that is wholly a scalar)",
         ),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
                 .one_of("context", KEYS)
                 .one_of("form", ["one value", "a literal"]),
-            "a key that is wholly one value, a literal or the one value of a column, is taken \
+            "a key that is wholly a scalar, a literal or the one value of a column, is taken \
              whole by Polars whatever methods it holds, as a sort key, an order key of a window or \
              of an aggregation, and is not evaluated: the walk refuses a replacement of such a key \
-             by what it refuses at execution (the limit of a key that is wholly one value)",
+             by what it refuses at execution (the limit of a key that is wholly a scalar)",
         ),
         Known::new(
             Kind::WalkRefusesOnly,
@@ -1189,22 +1189,22 @@ fn known_stricter() -> Vec<Known<Kind>> {
                         .map(str::to_owned)
                         .collect::<Vec<_>>(),
                 ),
-            "a replacement of one value, given the values to replace of a column of another dtype, \
+            "a replacement of a scalar, given the values to replace of a column of another dtype, \
              is given a row by Polars for each of them that equals the value once it is cast to \
              the dtype of what it replaces, as the check for duplicates in `old` is made before \
              the cast, so what follows it meets as many values as the data leave: the streaming \
              engine executes the default of the rows beside them where the in-memory engine \
              refuses it for the lengths once the data leave another number than the rows, and the \
-             walk reads the replacement as one value and refuses what it is not met by: stricter \
+             walk reads the replacement as a scalar and refuses what it is not met by: stricter \
              by design (#132)",
         )
         .saying("rule replacement-values-match-in-number"),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().is("form", "the first row"),
-            "the first row is one value on every table that has a row, which Polars meets with \
-             each of the rows of the others or accepts as one value, and the walk reads it as a \
-             count the data decide, which is neither one value nor the table's rows: stricter by \
+            "the first row is a scalar on every table that has a row, which Polars meets with \
+             each of the rows of the others or accepts as a scalar, and the walk reads it as a \
+             count the data decide, which is neither a scalar nor the table's rows: stricter by \
              design",
         )
         .saying_one_of(&[
@@ -1212,7 +1212,7 @@ fn known_stricter() -> Vec<Known<Kind>> {
             "neither 1 nor the height of the table, cannot end in",
         ]),
     ];
-    known.extend(known_default_beside_one_value());
+    known.extend(known_default_beside_a_scalar());
     known.extend(known_counts());
     known.extend(vec![
         Known::new(
@@ -1283,11 +1283,11 @@ fn known_stricter() -> Vec<Known<Kind>> {
     known.into_iter().map(shared).collect()
 }
 
-/// A default of the table's rows beside a receiver of one value, which Polars' streaming engine
+/// A default of the table's rows beside a receiver of a scalar, which Polars' streaming engine
 /// executes and its in-memory engine refuses, where the axes give a default of the receiver's
 /// column: the shapes, the scenarios, the first replacement of the chained grids and the column of
 /// another class given as the default or beside it.
-fn known_default_beside_one_value() -> Vec<Known<Kind>> {
+fn known_default_beside_a_scalar() -> Vec<Known<Kind>> {
     let beside_one_value = || Pattern::new().one_of("form", ["one value", "a literal"]);
     [
         beside_one_value().is("default", "a column"),
@@ -1309,7 +1309,7 @@ fn known_default_beside_one_value() -> Vec<Known<Kind>> {
     .collect()
 }
 
-/// A count of values the data decide beside one value, which the walk does not read as the one
+/// A count of values the data decide beside a scalar, which the walk does not read as the one
 /// value or the rows that Polars accepts it as: a count given as the default in the shapes, and the
 /// scenarios that give one.
 fn known_counts() -> Vec<Known<Kind>> {
@@ -1322,8 +1322,8 @@ fn known_counts() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             pattern,
-            "a count of values that the data or the arguments decide is neither one value nor the \
-             table's rows to the tables, which refuse it beside one value or beside the rows, \
+            "a count of values that the data or the arguments decide is neither a scalar nor the \
+             table's rows to the tables, which refuse it beside a scalar or beside the rows, \
              where Polars accepts it where the data give it one value or the rows: stricter by \
              design",
         )

@@ -4,7 +4,7 @@ import { DecodeError } from './decode';
 import { decodeNode, decodeRows } from './decode-node';
 import nodeFixture from '../fixtures/node-inputs.json';
 import rowsFixture from '../fixtures/step-rows.json';
-import { replaced, withField, without } from '../test-support/tamper';
+import { replaced, withProperty, without } from '../test-support/tamper';
 
 // The fixtures are written from Rust by the host's snapshot test. They are read as `unknown`,
 // as the host's answer is, and the decoder is what says what they are.
@@ -87,7 +87,7 @@ describe('the inputs of the document-timing node', () => {
       '$.source.columns[0].dtype: must be a string, not a number',
     );
     // A list has a dtype, not columns.
-    expect(refusal(decodeNode, withField(node, ['inputs', 1], 'columns', [])).message).toBe(
+    expect(refusal(decodeNode, withProperty(node, ['inputs', 1], 'columns', [])).message).toBe(
       '$.inputs[1]: has the key "columns", which the contract lacks',
     );
     expect(refusal(decodeNode, null).message).toBe('$: must be an object, not null');
@@ -156,12 +156,12 @@ describe('what supplies an input and the values it holds', () => {
       refusal(decodeNode, replaced(handWritten, ['inputs', 2, 'values', 'shown', 0], 3)).message,
     ).toBe('$.inputs[2].values.shown[0]: must be a string, not a number');
     // A list has its values, and a table its columns: neither has the other's.
-    expect(refusal(decodeNode, withField(handWritten, ['inputs', 2], 'value', '1')).message).toBe(
-      '$.inputs[2]: has the key "value", which the contract lacks',
-    );
-    expect(refusal(decodeNode, withField(handWritten, ['inputs', 3], 'values', {})).message).toBe(
-      '$.inputs[3]: has the key "values", which the contract lacks',
-    );
+    expect(
+      refusal(decodeNode, withProperty(handWritten, ['inputs', 2], 'value', '1')).message,
+    ).toBe('$.inputs[2]: has the key "value", which the contract lacks');
+    expect(
+      refusal(decodeNode, withProperty(handWritten, ['inputs', 3], 'values', {})).message,
+    ).toBe('$.inputs[3]: has the key "values", which the contract lacks');
   });
 });
 

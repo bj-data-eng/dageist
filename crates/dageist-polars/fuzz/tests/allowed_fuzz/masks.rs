@@ -1,13 +1,13 @@
-//! The part that Polars does not evaluate, and a refusal that it does.
+//! The subexpression that Polars does not evaluate, and a refusal that it does.
 //!
-//! The tables refuse a part, and Polars allows the step because it never evaluates
-//! the part: the target asks Polars about the part with a probe, and counts the case
+//! The tables refuse a subexpression, and Polars allows the step because it never evaluates
+//! the subexpression: the target asks Polars about the subexpression with a probe, and counts the case
 //! as refused where Polars does not evaluate it. That is so only with the cause that
-//! makes Polars skip the part. The same part without the cause is evaluated, and
-//! Polars refuses it for the tables' reason, which is agreement, not a part Polars
+//! makes Polars skip the subexpression. The same subexpression without the cause is evaluated, and
+//! Polars refuses it for the tables' reason, which is agreement, not a subexpression Polars
 //! does not evaluate. Each cause is shown here by a case that has it and one that
-//! differs from it in that alone, both run in Polars. A literal in the part hides
-//! the cause from a probe, so the part is also shown beside a literal that is the
+//! differs from it in that alone, both run in Polars. A literal in the subexpression hides
+//! the cause from a probe, so the subexpression is also shown beside a literal that is the
 //! cause instead: the limit for a literal excuses it, and no probe settles it.
 
 use dageist_fuzz::{CaseTarget, OutcomeKind};
@@ -32,7 +32,7 @@ const LEN_IN_WITH_COLUMNS: &str = r#"{"a":"Date","b":"Int64","revision":5}
 const LEN_IN_A_FILTER: &str = r#"{"a":"Date","b":"Int64","revision":5}
 {"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.filter","arguments":{"predicates":{"list":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"methods":[{"entry":"Expr.cum_sum","arguments":{}},{"entry":"Expr.len","arguments":{}},{"entry":"Expr.gt","arguments":{"other":{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"integer":1},"dtype":{"dtype":"UInt32"}}},"methods":[]}}}}]}}]}}}}]}"#;
 
-/// A sort key that is one value, whose condition's predicate (a `Date`) Polars never meets: it drops the key.
+/// A sort key that is a scalar, whose condition's predicate (a `Date`) Polars never meets: it drops the key.
 const SORT_KEY_OF_ONE_VALUE: &str = r#"{"a":"Date","b":"Date","revision":5}
 {"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.sort","arguments":{"by":{"list":[{"expression":{"root":{"entry":"polars.when","arguments":{"predicates":{"list":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["b"]}}},"methods":[]}}]}}},"methods":[{"entry":"When.then","arguments":{"statement":{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["g"]}}},"methods":[]}}}},{"entry":"Expr.min","arguments":{}}]}}]}}}}]}"#;
 
@@ -74,7 +74,7 @@ const LITERAL_IN_A_THEN_NO_ROW_TAKES: &str = r#"{"a":"Date","b":"Date","revision
 const LITERAL_IN_A_THEN_SOME_ROW_TAKES: &str = r#"{"a":"Date","b":"Date","revision":5}
 {"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"list":[{"expression":{"root":{"entry":"polars.when","arguments":{"predicates":{"list":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["f"]}}},"methods":[]}}]}}},"methods":[{"entry":"When.then","arguments":{"statement":{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["f"]}}},"methods":[{"entry":"Expr.lt","arguments":{"other":{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"boolean":null},"dtype":{"dtype":"List(String)"}}},"methods":[]}}}}]}}}}]}}]}}}}]}"#;
 
-/// A comparison with a null literal in a sort key that is one value (a `max`), which Polars drops.
+/// A comparison with a null literal in a sort key that is a scalar (a `max`), which Polars drops.
 const LITERAL_IN_A_SORT_KEY_OF_ONE_VALUE: &str = r#"{"a":"Date","b":"Date","revision":5}
 {"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.sort","arguments":{"by":{"list":[{"expression":{"root":{"entry":"polars.when","arguments":{"predicates":{"list":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["h"]}}},"methods":[{"entry":"Expr.le","arguments":{"other":{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"boolean":null},"dtype":{"dtype":"UInt8"}}},"methods":[]}}}}]}}]}}},"methods":[{"entry":"When.then","arguments":{"statement":{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"methods":[]}}}},{"entry":"Expr.max","arguments":{}}]}}]}}}}]}"#;
 
@@ -83,7 +83,7 @@ const LITERAL_IN_A_SORT_KEY_OF_ONE_VALUE: &str = r#"{"a":"Date","b":"Date","revi
 const LITERAL_IN_A_SORT_KEY_OF_A_CONDITION: &str = r#"{"a":"Date","b":"Date","revision":5}
 {"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.sort","arguments":{"by":{"list":[{"expression":{"root":{"entry":"polars.when","arguments":{"predicates":{"list":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["h"]}}},"methods":[{"entry":"Expr.le","arguments":{"other":{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"boolean":null},"dtype":{"dtype":"UInt8"}}},"methods":[]}}}}]}}]}}},"methods":[{"entry":"When.then","arguments":{"statement":{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"methods":[]}}}}]}}]}}}}]}"#;
 
-/// A non-Boolean predicate in a sort key that is one value (`has_nulls`), which Polars drops: it
+/// A non-Boolean predicate in a sort key that is a scalar (`has_nulls`), which Polars drops: it
 /// never meets the predicate, which on its own it refuses for the comparison of a string with a
 /// number.
 const A_SORT_KEY_OF_ONE_VALUE_WITH_A_NON_BOOLEAN_PREDICATE: &str = r#"{"a":"Date","b":"List(Int64)","revision":5}
@@ -125,14 +125,14 @@ fn outcome_of(text: &'static str) -> (OutcomeKind, String) {
     )
 }
 
-/// The tables refuse a part and Polars allows the step because it skips the part.
+/// The tables refuse a subexpression and Polars allows the step because it skips the subexpression.
 fn assert_skipped(text: &'static str) {
     let (kind, said) = outcome_of(text);
     assert_eq!(kind, OutcomeKind::ExpectedRejection, "{text}: {said}");
     assert!(said.starts_with(STRICTER_WHERE_UNEVALUATED), "{said}");
 }
 
-/// The tables refuse a part and Polars allows the step because a literal in it is one value, which
+/// The tables refuse a subexpression and Polars allows the step because a literal in it is a scalar, which
 /// Polars broadcasts and casts as it does not a column of its dtype.
 fn assert_excused_by_the_literal(text: &'static str) {
     let (kind, said) = outcome_of(text);
@@ -140,14 +140,14 @@ fn assert_excused_by_the_literal(text: &'static str) {
     assert_eq!(said, Limit::ALiteral.statement(), "{text}");
 }
 
-/// The tables refuse a part and Polars refuses it too, for the same reason.
+/// The tables refuse a subexpression and Polars refuses it too, for the same reason.
 fn assert_refused_by_polars(text: &'static str) {
     let (kind, said) = outcome_of(text);
     assert_eq!(kind, OutcomeKind::Evaluated, "{text}: {said}");
 }
 
-/// The tables refuse a part by a rule and Polars refuses it too, in words that are not the rule's:
-/// it evaluates the part, and meets a refusal inside it first.
+/// The tables refuse a subexpression by a rule and Polars refuses it too, in words that are not the rule's:
+/// it evaluates the subexpression, and meets a refusal inside it first.
 fn assert_refused_by_polars_for_another_reason(text: &'static str) {
     let (kind, said) = outcome_of(text);
     assert_eq!(kind, OutcomeKind::ExpectedRejection, "{text}: {said}");

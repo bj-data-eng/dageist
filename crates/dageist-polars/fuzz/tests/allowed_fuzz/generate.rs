@@ -13,12 +13,15 @@
 //! is [`super::predict`]'s, and Polars' is [`super::observe`]'s.
 
 use dageist_catalog::allowed::table::is_of_nested_dtypes;
-use dageist_catalog::allowed::{Context, Inner, Position as Slot, Representative, Shape};
+use dageist_catalog::allowed::{
+    Context, ContextPosition as Slot, Inner, Representative, ResultLength,
+};
 use dageist_catalog::{
     Applies, Counting, Decay, Entry, Kind, ParameterDefault, Shape as ParamShape, ValueType,
 };
 use dageist_editor::allowed::{
-    self, After, Chosen, ConditionState, Fields, Input, InsertionPoint, Verdict as OfferVerdict,
+    self, After, Chosen, ConditionState, Fields, InsertionPoint, StructArgument,
+    Verdict as OfferVerdict,
 };
 use dageist_editor::document::{Document, Step};
 use dageist_editor::document::{checked_call, checked_expression};
@@ -30,7 +33,7 @@ use dageist_polars_fuzz::with_questions;
 
 use super::case::{Case, STEP};
 use super::frames::{ON_COLUMNS, OTHER, key_column};
-use super::structs::{Field, Fieldset, Kind as FieldKind, Structs};
+use super::structs::{Field, FieldDtype, Fieldset, Structs};
 
 /// Fewest bytes of entropy a case is made from. A shorter input is discarded,
 /// for what it lacks would be read as zeros, the same choice every time.
@@ -99,7 +102,7 @@ impl<'a> Draw<'a> {
 
 /// Where the expression under test stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Host {
+enum DrawnContext {
     Select,
     WithColumns,
     Filter,
@@ -242,12 +245,12 @@ impl Plain {
     }
 }
 
-/// The weight of each step that is drawn for itself, beside the hundred and eight that the hosts of
+/// The weight of each step that is drawn for itself, beside the hundred and eight that the drawn_contexts of
 /// an expression weigh together.
 const PLAIN_WEIGHT: usize = 2;
 
-impl Host {
-    /// The hosts a case is drawn for where no focus names a step: the grouping is drawn only where
+impl DrawnContext {
+    /// The drawn_contexts a case is drawn for where no focus names a step: the grouping is drawn only where
     /// `DAGEIST_FUZZ_FOCUS` names `LazyFrame.group_by`, for a campaign without a focus finds
     /// disagreements that the grids and the limits of the grouping do not settle.
     const ALL: [(usize, Self); 43] = [
@@ -358,7 +361,7 @@ enum Goal {
 
 /// What an expression has after a call the tables allowed: its dtype class and shape; `None` where
 /// they refused the call.
-type Next = Option<(Option<Representative>, Shape)>;
+type Next = Option<(Option<Representative>, ResultLength)>;
 
 /// The dtype class of each expression a call was given, by its parameter.
 type Operands = Vec<(String, Option<Representative>)>;
@@ -377,7 +380,7 @@ struct Gen<'a> {
     argument: Representative,
     /// The fields of the struct columns `a` and `b` where the case names them.
     structs: Structs,
-    host: Host,
+    context: DrawnContext,
     /// How many more calls may be added.
     budget: usize,
     /// Whether a numeric literal without an explicit dtype may be drawn. It is not among the values
@@ -386,7 +389,7 @@ struct Gen<'a> {
     numeric_literals_without_dtype: bool,
     /// What the tables said of the function that makes a temporal value that an expression just
     /// began with: how many values it gives, or `None` where they refused it.
-    root_shape: Option<Option<Shape>>,
+    root_shape: Option<Option<ResultLength>>,
     /// The fields of the struct the call just judged gives, where they are known.
     next_fields: Option<Fields>,
     /// What the function that makes a struct, which an expression just began with, was made of.
@@ -452,7 +455,7 @@ fn dtype_value(class: Representative) -> Option<Value> {
 /// The integers at the edges of a numeric dtype that the document can write as an integer literal:
 /// its lowest and highest value, zero, and for the floats the numbers around the limit below which
 /// an integer casts to them exactly, 2^24 and 2^53.
-fn edge_numbers(class: Representative) -> Vec<i64> {
+fn edge_integers(class: Representative) -> Vec<i64> {
     match class {
         Representative::Int8 => vec![i64::from(i8::MIN), i64::from(i8::MAX), 0, -1],
         Representative::Int16 => vec![i64::from(i16::MIN), i64::from(i16::MAX), 0, -1],
@@ -474,7 +477,7 @@ fn edge_numbers(class: Representative) -> Vec<i64> {
 /// The integers one past the edges of a numeric dtype, which no value of the dtype is: the step
 /// engine casts a literal's value to its dtype strictly, so a document that writes one is refused
 /// when the step is built.
-fn past_the_edges(class: Representative) -> Vec<i64> {
+fn out_of_bounds_integers(class: Representative) -> Vec<i64> {
     match class {
         Representative::Int8 => vec![i64::from(i8::MIN) - 1, i64::from(i8::MAX) + 1],
         Representative::Int16 => vec![i64::from(i16::MIN) - 1, i64::from(i16::MAX) + 1],
@@ -577,7 +580,7 @@ fn makes_or_reads_structs(entry: &Entry) -> bool {
 }
 
 /// The classes a column under test may have: the measured ones, and where the focus holds a method of
-/// lists or arrays, the lists and arrays of every element dtype too. Where it holds a method that reads,
+/// lists or arrays, the lists and arrays of every inner dtype too. Where it holds a method that reads,
 /// names or makes a struct, the struct is among them often: twice as often as every other class
 /// together where the method reads one, and twice as often as another class where it does not.
 fn receivers(focus: Option<&Focus>) -> Vec<Representative> {
@@ -665,12 +668,12 @@ fn plains() -> Vec<Plain> {
         .collect()
 }
 
-/// The hosts a case is drawn for, of the steps the catalogue holds, as [`plains`] keeps them.
-fn hosts() -> Vec<(usize, Host)> {
-    Host::ALL
+/// The drawn_contexts a case is drawn for, of the steps the catalogue holds, as [`plains`] keeps them.
+fn drawn_contexts() -> Vec<(usize, DrawnContext)> {
+    DrawnContext::ALL
         .into_iter()
-        .filter(|(_, host)| match host {
-            Host::Plain(plain) => dageist_catalog::entry(plain.id()).is_some(),
+        .filter(|(_, context)| match context {
+            DrawnContext::Plain(plain) => dageist_catalog::entry(plain.id()).is_some(),
             _ => true,
         })
         .collect()
@@ -684,7 +687,10 @@ fn focus_steps() -> Vec<&'static Entry> {
     plains()
         .iter()
         .map(|plain| entry(plain.id()))
-        .chain([entry(Host::Pivot.step()), entry(Host::GroupKey.step())])
+        .chain([
+            entry(DrawnContext::Pivot.step()),
+            entry(DrawnContext::GroupKey.step()),
+        ])
         .collect()
 }
 
@@ -748,7 +754,7 @@ impl Focus {
             named.extend(steps.iter().copied().filter(|entry| {
                 let id = entry.id().as_str();
                 if name == "LazyFrame." {
-                    id != Host::Pivot.step() && id != Host::GroupKey.step()
+                    id != DrawnContext::Pivot.step() && id != DrawnContext::GroupKey.step()
                 } else {
                     id == name
                 }
@@ -756,7 +762,7 @@ impl Focus {
             if named.is_empty() {
                 return Err(format!(
                     "DAGEIST_FUZZ_FOCUS names `{name}`, which is no method of an expression, no \
-                     function that makes a moment and no step in the catalogue: name a method as \
+                     function that makes a datetime and no step in the catalogue: name a method as \
                      `dt.replace`, the methods of a namespace as `dt.`, a function as \
                      `date_range` and a step as `LazyFrame.head`"
                 ));
@@ -869,40 +875,40 @@ pub fn generate(bytes: &[u8], focus: Option<&Focus>) -> Option<Case> {
             structs.argument = Some(draw_fieldset(&mut draw, 0));
         }
     }
-    let host = draw.weighted(&hosts());
+    let context = draw.weighted(&drawn_contexts());
     // A campaign focused on steps draws one of them for most cases, and nothing more is drawn
     // for one that is focused on methods only.
-    let host = match focus.filter(|focus| !focus.steps.is_empty()) {
+    let context = match focus.filter(|focus| !focus.steps.is_empty()) {
         Some(focus) if draw.chance(FOCUS_STEP_PERCENT) => {
             let step = draw.pick(&focus.steps);
-            if step.id().as_str() == Host::Pivot.step() {
-                Host::Pivot
-            } else if step.id().as_str() == Host::GroupKey.step() {
+            if step.id().as_str() == DrawnContext::Pivot.step() {
+                DrawnContext::Pivot
+            } else if step.id().as_str() == DrawnContext::GroupKey.step() {
                 draw.pick(&[
-                    Host::GroupKey,
-                    Host::Aggregate,
-                    Host::Having,
-                    Host::Shortcut,
+                    DrawnContext::GroupKey,
+                    DrawnContext::Aggregate,
+                    DrawnContext::Having,
+                    DrawnContext::Shortcut,
                 ])
             } else {
                 plains()
                     .into_iter()
                     .find(|plain| plain.id() == step.id().as_str())
-                    .map_or(host, Host::Plain)
+                    .map_or(context, DrawnContext::Plain)
             }
         }
-        _ => host,
+        _ => context,
     };
     // An explode takes a list or an array. Polars refuses any other column only where the table has a
     // row, and the walk refuses it for every table, as stricter than Polars by design, so the case is
     // drawn for a list or an array and is a select where the column is another dtype. An unnest of a
     // column that is no struct is refused by Polars as the walk refuses it, whatever the rows, and is
     // drawn as it is.
-    let host = match host {
-        Host::Plain(Plain::Explode)
+    let context = match context {
+        DrawnContext::Plain(Plain::Explode)
             if !matches!(receiver, Representative::List(_) | Representative::Array(_)) =>
         {
-            Host::Select
+            DrawnContext::Select
         }
         other => other,
     };
@@ -912,7 +918,7 @@ pub fn generate(bytes: &[u8], focus: Option<&Focus>) -> Option<Case> {
         receiver,
         argument,
         structs: structs.clone(),
-        host,
+        context,
         budget: 18,
         numeric_literals_without_dtype: true,
         root_shape: None,
@@ -971,10 +977,10 @@ fn draw_fieldset(draw: &mut Draw<'_>, depth: usize) -> Fieldset {
     for _ in 0..count {
         let name = pool.remove(draw.below(pool.len()));
         let kind = match draw.below(100) {
-            0..=69 => FieldKind::Scalar(draw_scalar(draw)),
-            70..=87 => FieldKind::List(draw_scalar(draw)),
-            _ if depth < 2 => FieldKind::Struct(draw_fieldset(draw, depth + 1)),
-            _ => FieldKind::Scalar(draw_scalar(draw)),
+            0..=69 => FieldDtype::Scalar(draw_scalar(draw)),
+            70..=87 => FieldDtype::List(draw_scalar(draw)),
+            _ if depth < 2 => FieldDtype::Struct(draw_fieldset(draw, depth + 1)),
+            _ => FieldDtype::Scalar(draw_scalar(draw)),
         };
         fields.push(Field::new(name, kind));
     }
@@ -983,18 +989,22 @@ fn draw_fieldset(draw: &mut Draw<'_>, depth: usize) -> Fieldset {
 
 impl Gen<'_> {
     fn document(&mut self) -> Document {
-        if let Host::Plain(plain) = self.host {
+        if let DrawnContext::Plain(plain) = self.context {
             return self.plain_document(plain);
         }
-        if self.host == Host::Shortcut {
+        if self.context == DrawnContext::Shortcut {
             return self.shortcut_document();
         }
-        let host = self.host;
-        let step_id = host.step();
+        let context = self.context;
+        let step_id = context.step();
         let mut slots = vec![
-            Slot::of_parameter(step_id, host.parameter()).expect("a host holds a named position"),
+            Slot::of_parameter(step_id, context.parameter())
+                .expect("a context holds a named position"),
         ];
-        let goal = if matches!(host, Host::Filter | Host::Remove | Host::Having) {
+        let goal = if matches!(
+            context,
+            DrawnContext::Filter | DrawnContext::Remove | DrawnContext::Having
+        ) {
             Goal::Boolean
         } else {
             Goal::Anything
@@ -1004,13 +1014,18 @@ impl Gen<'_> {
         let many = |expressions: Vec<Expression>| {
             Value::List(expressions.into_iter().map(Value::Expression).collect())
         };
-        let (held, others) = match host {
-            Host::JoinLeft | Host::JoinRight | Host::JoinOn => {
-                self.join_keys(first, &mut slots, host == Host::JoinOn)
+        let (held, others) = match context {
+            DrawnContext::JoinLeft | DrawnContext::JoinRight | DrawnContext::JoinOn => {
+                self.join_keys(first, &mut slots, context == DrawnContext::JoinOn)
             }
             // A filter, and a having, may hold a predicate beside another, which Polars judges as
             // it does not judge one alone. A grouping may be by more than one key.
-            Host::Filter | Host::Remove | Host::Having | Host::GroupKey if self.draw.chance(30) => {
+            DrawnContext::Filter
+            | DrawnContext::Remove
+            | DrawnContext::Having
+            | DrawnContext::GroupKey
+                if self.draw.chance(30) =>
+            {
                 self.budget = 6;
                 let second = self.expression_from(&mut slots, 0, goal).expression;
                 (vec![first.expression, second], Vec::new())
@@ -1028,27 +1043,30 @@ impl Gen<'_> {
                     .collect(),
             )
         };
-        let mut given: Vec<(&str, Value)> = match host {
-            Host::Select | Host::WithColumns | Host::SelectSeq | Host::WithColumnsSeq => {
+        let mut given: Vec<(&str, Value)> = match context {
+            DrawnContext::Select
+            | DrawnContext::WithColumns
+            | DrawnContext::SelectSeq
+            | DrawnContext::WithColumnsSeq => {
                 vec![("exprs", many(held.clone()))]
             }
-            Host::Filter | Host::Remove => vec![("predicates", many(held.clone()))],
-            Host::Sort => vec![("by", as_list(held_one()))],
-            Host::JoinLeft => vec![
+            DrawnContext::Filter | DrawnContext::Remove => vec![("predicates", many(held.clone()))],
+            DrawnContext::Sort => vec![("by", as_list(held_one()))],
+            DrawnContext::JoinLeft => vec![
                 ("other", Value::Table(OTHER.to_owned())),
                 ("left_on", many(held.clone())),
                 ("right_on", others()),
             ],
-            Host::JoinRight => vec![
+            DrawnContext::JoinRight => vec![
                 ("other", Value::Table(OTHER.to_owned())),
                 ("left_on", others()),
                 ("right_on", many(held.clone())),
             ],
-            Host::JoinOn => vec![
+            DrawnContext::JoinOn => vec![
                 ("other", Value::Table(OTHER.to_owned())),
                 ("on", many(held.clone())),
             ],
-            Host::Pivot => vec![
+            DrawnContext::Pivot => vec![
                 ("on", Value::Columns(vec!["h".to_owned()])),
                 ("on_columns", Value::Table(ON_COLUMNS.to_owned())),
                 ("index", Value::Columns(vec!["k".to_owned()])),
@@ -1056,10 +1074,10 @@ impl Gen<'_> {
                 ("aggregate_function", Value::Expression(held_one())),
             ],
             // The calls of a group by, which `grouped_document` makes of what they hold.
-            Host::GroupKey | Host::Aggregate | Host::Having => {
-                return self.grouped_document(host, held);
+            DrawnContext::GroupKey | DrawnContext::Aggregate | DrawnContext::Having => {
+                return self.grouped_document(context, held);
             }
-            Host::Shortcut | Host::Plain(_) => {
+            DrawnContext::Shortcut | DrawnContext::Plain(_) => {
                 unreachable!("a step without a chain is drawn apart")
             }
         };
@@ -1075,19 +1093,19 @@ impl Gen<'_> {
     // -----------------------------------------------------------------------
     // A step that groups
 
-    /// The document of a grouping whose expressions are `held`, in the position `host` names: its
+    /// The document of a grouping whose expressions are `held`, in the position `context` names: its
     /// keys, or its aggregates, or its predicates, in a grouping that is by `k` and finished by an
     /// `agg` that holds no expression where the expressions are not the aggregates.
-    fn grouped_document(&mut self, host: Host, held: Vec<Expression>) -> Document {
+    fn grouped_document(&mut self, context: DrawnContext, held: Vec<Expression>) -> Document {
         let many = |expressions: Vec<Expression>| {
             Value::List(expressions.into_iter().map(Value::Expression).collect())
         };
         let key = |name: &str| {
             checked_expression(Root::Call(column(name)), Vec::new()).expect("a column")
         };
-        let (keys, methods) = match host {
-            Host::GroupKey => (many(held), vec![call("LazyGroupBy.agg", Vec::new())]),
-            Host::Aggregate => (
+        let (keys, methods) = match context {
+            DrawnContext::GroupKey => (many(held), vec![call("LazyGroupBy.agg", Vec::new())]),
+            DrawnContext::Aggregate => (
                 many(vec![key("k")]),
                 vec![call("LazyGroupBy.agg", vec![("aggs", many(held))])],
             ),
@@ -1100,10 +1118,10 @@ impl Gen<'_> {
             ),
         };
         let mut given: Vec<(&str, Value)> = vec![("by", keys)];
-        given.extend(self.options(entry(Host::GroupKey.step())));
+        given.extend(self.options(entry(DrawnContext::GroupKey.step())));
         let step = Step::with_methods(
             StepId::new(STEP).expect("an identifier"),
-            call(Host::GroupKey.step(), given),
+            call(DrawnContext::GroupKey.step(), given),
             methods,
         )
         .expect("a step that groups");
@@ -1128,7 +1146,7 @@ impl Gen<'_> {
             keys.push(key(second));
         }
         let mut given: Vec<(&str, Value)> = vec![("by", Value::List(keys))];
-        given.extend(self.options(entry(Host::GroupKey.step())));
+        given.extend(self.options(entry(DrawnContext::GroupKey.step())));
         let shortcuts = [
             "LazyGroupBy.len",
             "LazyGroupBy.sum",
@@ -1177,7 +1195,7 @@ impl Gen<'_> {
         }
         let step = Step::with_methods(
             StepId::new(STEP).expect("an identifier"),
-            call(Host::GroupKey.step(), given),
+            call(DrawnContext::GroupKey.step(), given),
             vec![call(id, finishing)],
         )
         .expect("a step that groups");
@@ -1458,7 +1476,7 @@ impl Gen<'_> {
         (held, if on { Vec::new() } else { others })
     }
 
-    /// A key beside `first`: a copy of it, the column it begins with taken as one value, or its
+    /// A key beside `first`: a copy of it, the column it begins with taken as a scalar, or its
     /// test for a null, which are named as it is; or an expression of its own. Whether it has the
     /// dtype `first` has, where the tables say so.
     fn sibling(&mut self, first: &Built, slots: &mut Vec<Slot>) -> (Expression, bool) {
@@ -1479,7 +1497,7 @@ impl Gen<'_> {
                 };
                 let expression =
                     checked_expression(Root::Call(root), vec![call(method, Vec::new())])
-                        .expect("a column taken as one value");
+                        .expect("a column taken as a scalar");
                 (expression, same_class)
             }
             (6, Some(start)) => {
@@ -1693,9 +1711,9 @@ impl Gen<'_> {
             return Value::String(self.draw.pick(wide).to_owned());
         }
         let number = if self.draw.chance(8) {
-            self.draw.pick(&past_the_edges(class))
+            self.draw.pick(&out_of_bounds_integers(class))
         } else {
-            self.draw.pick(&edge_numbers(class))
+            self.draw.pick(&edge_integers(class))
         };
         match self.draw.below(10) {
             // A float that is the integer, which the cast to an integer dtype takes, where it is
@@ -1794,9 +1812,9 @@ impl Gen<'_> {
         super::frames::column_class(name, self.receiver, self.argument)
     }
 
-    /// A column the host can read, with its class.
+    /// A column the context can read, with its class.
     fn column(&mut self) -> (Call, Option<Representative>) {
-        let names = self.host.columns();
+        let names = self.context.columns();
         if names.is_empty() {
             return (call("polars.element", Vec::new()), Some(self.receiver));
         }
@@ -1811,7 +1829,7 @@ impl Gen<'_> {
             expression: checked_expression(Root::Call(root.0), Vec::new()).expect("a start"),
             class: root.1,
         };
-        if self.host == Host::Pivot || self.host.columns().is_empty() {
+        if self.context == DrawnContext::Pivot || self.context.columns().is_empty() {
             let literal = self.literal();
             return single(literal);
         }
@@ -1907,7 +1925,7 @@ impl Gen<'_> {
     /// What `parameter` of `method` that slices a column is given: a count or an offset, as a
     /// numeric literal without an explicit dtype or with one. An offset may be counted from the
     /// end, which a signed dtype takes.
-    fn cut(&mut self, method: &str, parameter: &str) -> Built {
+    fn slice_argument(&mut self, method: &str, parameter: &str) -> Built {
         let from_the_end = method == "Expr.slice" && parameter == "offset";
         let number = if from_the_end && self.draw.chance(25) {
             -1
@@ -2075,7 +2093,8 @@ impl Gen<'_> {
         } else {
             self.method_call(entry, slots, depth, None)?
         };
-        let context = Context::from_positions(slots).expect("a position of a step comes first");
+        let context =
+            Context::from_context_positions(slots).expect("a position of a step comes first");
         let given: Vec<(&str, Representative)> = operands
             .iter()
             .filter_map(|(name, class)| class.map(|class| (name.as_str(), class)))
@@ -2105,17 +2124,19 @@ impl Gen<'_> {
             _ => true,
         });
         let made = std::mem::take(&mut self.made_of);
-        let inputs: Vec<Input<'_>> = made
+        let inputs: Vec<StructArgument<'_>> = made
             .iter()
-            .map(|input| Input::new(input.name.as_deref(), input.class, input.fields.as_ref()))
+            .map(|input| {
+                StructArgument::new(input.name.as_deref(), input.class, input.fields.as_ref())
+            })
             .collect();
         let chosen = Chosen::default()
             .with_arguments(&given)
             .with_options(&words)
             .with_time_zones(&zones)
-            .with_inputs(&inputs);
+            .with_struct_arguments(&inputs);
         let chosen = if counted_by_arguments {
-            chosen.giving_shape(Shape::Counted)
+            chosen.giving_result_length(ResultLength::Counted)
         } else if one {
             chosen.giving_one()
         } else {
@@ -2131,7 +2152,7 @@ impl Gen<'_> {
         })
         .expect("the in-process offer");
         self.root_shape = Some(match &verdict {
-            OfferVerdict::Allowed(allowance) => Some(allowance.shape()),
+            OfferVerdict::Allowed(allowance) => Some(allowance.result_length()),
             OfferVerdict::Refused(_) => None,
         });
         self.next_fields = None;
@@ -2158,8 +2179,8 @@ impl Gen<'_> {
 
     /// A function that makes a `Date`, a `Datetime` or a `Time` of numeric literals: the values a
     /// range is counted from.
-    fn made_of(id: &str, parts: &[(&'static str, i64)]) -> Expression {
-        let given = parts
+    fn made_of(id: &str, subexpressions: &[(&'static str, i64)]) -> Expression {
+        let given = subexpressions
             .iter()
             .map(|(name, number)| (*name, Value::Expression(Self::integer_literal(*number))))
             .collect();
@@ -2401,9 +2422,10 @@ impl Gen<'_> {
 
     /// An expression in the position `slots` end in, `depth` levels inside others.
     fn expression_from(&mut self, slots: &mut Vec<Slot>, depth: usize, goal: Goal) -> Built {
-        let context = Context::from_positions(slots).expect("a position of a step comes first");
+        let context =
+            Context::from_context_positions(slots).expect("a position of a step comes first");
         self.budget = self.budget.saturating_sub(1);
-        let group = self.host == Host::Pivot;
+        let group = self.context == DrawnContext::Pivot;
         let (root, class, is_condition) = if self.budget == 0 {
             let (call, class) = if group {
                 (call("polars.element", Vec::new()), Some(self.receiver))
@@ -2431,7 +2453,7 @@ impl Gen<'_> {
         } else {
             output_name_of_root(&root)
         };
-        let mut shape = Shape::Many;
+        let mut shape = ResultLength::FrameLength;
         let mut alive = true;
         let mut values: Vec<Option<Representative>> = Vec::new();
         let mut root = root;
@@ -2459,7 +2481,7 @@ impl Gen<'_> {
             })
             .expect("the in-process offer")
             {
-                OfferVerdict::Allowed(allowance) => shape = allowance.shape(),
+                OfferVerdict::Allowed(allowance) => shape = allowance.result_length(),
                 OfferVerdict::Refused(_) => alive = false,
             }
         }
@@ -2517,7 +2539,7 @@ impl Gen<'_> {
                     Vec::new(),
                 ));
                 cur_class = Some(Representative::Boolean);
-                shape = Shape::Many;
+                shape = ResultLength::FrameLength;
             }
         }
         if goal == Goal::Boolean
@@ -2628,7 +2650,7 @@ impl Gen<'_> {
         depth: usize,
         context: Context,
         class: Representative,
-        shape: Shape,
+        shape: ResultLength,
         held: (Option<&Fields>, Option<&str>),
     ) -> Option<(Call, Next)> {
         let (fields, output_name) = held;
@@ -2669,7 +2691,7 @@ impl Gen<'_> {
                 .map(|(name, word)| (name.as_str(), word.as_str()))
                 .collect();
             let names = names_of(&call);
-            let numbers = numbers_of(&call);
+            let numbers = integers_of(&call);
             let verdict = with_questions(|questions| {
                 allowed::offer(
                     chosen,
@@ -2677,7 +2699,7 @@ impl Gen<'_> {
                         context,
                         After::Value {
                             dtype: class,
-                            shape,
+                            result_length: shape,
                         },
                     ),
                     &Chosen::default()
@@ -2685,7 +2707,7 @@ impl Gen<'_> {
                         .with_options(&words)
                         .following_fields(fields)
                         .with_names(&names)
-                        .with_numbers(&numbers)
+                        .with_integers(&numbers)
                         .named(output_name),
                     questions,
                 )
@@ -2697,7 +2719,7 @@ impl Gen<'_> {
                         .result()
                         .and_then(dageist_catalog::allowed::ResultDtype::class);
                     self.next_fields = allowance.fields().cloned();
-                    return Some((call, Some((next, allowance.shape()))));
+                    return Some((call, Some((next, allowance.result_length()))));
                 }
                 OfferVerdict::Refused(_) if attempt == 5 || self.draw.chance(15) => {
                     self.next_fields = None;
@@ -2717,7 +2739,7 @@ impl Gen<'_> {
         depth: usize,
         context: Context,
         class: Representative,
-        shape: Shape,
+        shape: ResultLength,
     ) -> Option<(Call, Next)> {
         let ids = [
             "Expr.is_null",
@@ -2747,7 +2769,7 @@ impl Gen<'_> {
                     context,
                     After::Value {
                         dtype: class,
-                        shape,
+                        result_length: shape,
                     },
                 ),
                 &Chosen::default()
@@ -2764,7 +2786,7 @@ impl Gen<'_> {
                     allowance
                         .result()
                         .and_then(dageist_catalog::allowed::ResultDtype::class),
-                    allowance.shape(),
+                    allowance.result_length(),
                 )),
             )),
             OfferVerdict::Refused(_) => Some((call, None)),
@@ -2803,9 +2825,9 @@ impl Gen<'_> {
         // its own.
         let sample_by_fraction =
             matches!(id, "Expr.sample" | "Expr.list.sample") && self.draw.chance(45);
-        // Whether what a replacement replaces is a literal, which is one value, so what it is
+        // Whether what a replacement replaces is a literal, which is a scalar, so what it is
         // replaced by must be one value too: Polars refuses values of two other lengths.
-        let mut replaces_a_literal = self.host == Host::Pivot;
+        let mut replaces_a_literal = self.context == DrawnContext::Pivot;
         for parameter in entry.parameters() {
             if !matches!(parameter.kind(), Kind::Expression(_)) {
                 continue;
@@ -2859,7 +2881,7 @@ impl Gen<'_> {
                     "Expr.head" | "Expr.limit" | "Expr.tail" | "Expr.top_k" | "Expr.bottom_k"
                     | "Expr.slice",
                     _,
-                ) => vec![self.cut(id, name)],
+                ) => vec![self.slice_argument(id, name)],
                 // How many values a sample draws, or what share of them: a number literal that is
                 // small whether or not it draws with replacement, which Polars draws at once and
                 // refuses no size of first. The cuts of the other methods give counts far larger.
@@ -2896,11 +2918,11 @@ impl Gen<'_> {
                     // The durations are strings of the table's: `b`, whose rows are durations where
                     // it is a string column, as the tables measured it.
                     let (literal, class) = if self.draw.chance(70)
-                        || matches!(self.host, Host::Pivot | Host::JoinOn)
+                        || matches!(self.context, DrawnContext::Pivot | DrawnContext::JoinOn)
                     {
                         self.string_literal_without_dtype()
                     } else {
-                        let name = if self.host == Host::JoinRight {
+                        let name = if self.context == DrawnContext::JoinRight {
                             "rb"
                         } else {
                             "b"
@@ -2941,9 +2963,9 @@ impl Gen<'_> {
                 // other columns are no duration, which Polars refuses at execution, and is no
                 // mistake of the tables but of what a duration is given.
                 _ if parameter.duration_string().is_some() => {
-                    let argument = match self.host {
-                        Host::JoinRight => Some("rb"),
-                        Host::Pivot | Host::JoinOn => None,
+                    let argument = match self.context {
+                        DrawnContext::JoinRight => Some("rb"),
+                        DrawnContext::Pivot | DrawnContext::JoinOn => None,
                         _ => Some("b"),
                     };
                     match argument {
@@ -3082,7 +3104,7 @@ impl Gen<'_> {
             // The option table measures `over`'s options with something to
             // order by.
             if optioned && !ordered {
-                let key = if self.host == Host::Pivot {
+                let key = if self.context == DrawnContext::Pivot {
                     call(
                         "polars.lit",
                         vec![
@@ -3090,9 +3112,9 @@ impl Gen<'_> {
                             ("dtype", dtype_value(Representative::Int64).expect("Int64")),
                         ],
                     )
-                } else if self.host == Host::JoinRight {
+                } else if self.context == DrawnContext::JoinRight {
                     column("rk")
-                } else if self.host == Host::JoinOn {
+                } else if self.context == DrawnContext::JoinOn {
                     column("u")
                 } else {
                     column("k")
@@ -3176,7 +3198,7 @@ impl Gen<'_> {
                 "offset" if entry.id().as_str() == "Expr.gather_every" => {
                     Value::Integer(self.draw.pick(&[0, 0, 1, 2, 4]))
                 }
-                // How many parts a string is split into: zero, some, and many, which Polars refuses
+                // How many subexpressions a string is split into: zero, some, and many, which Polars refuses
                 // below zero as a number of parts.
                 "n" if matches!(
                     entry.id().as_str(),
@@ -3271,7 +3293,7 @@ impl Gen<'_> {
                 "delimiter" | "separator" => self.draw.pick(&["", "-", ", ", "é", "ab"]),
                 "fill_char" => self.draw.pick(&["*", "0", " ", "é", "-"]),
                 // How a `Datetime` is formatted: ISO in its two forms, and the formats of the
-                // calendar and of the clock, some of which a `Date` or a `Time` has no part for.
+                // calendar and of the clock, some of which a `Date` or a `Time` has no subexpression for.
                 "format" => self.draw.pick(&FORMATS),
                 // The path of a JSON match: paths Polars reads, and some it cannot compile, which
                 // it refuses whatever the string.
@@ -3362,10 +3384,10 @@ impl Gen<'_> {
     /// the only kind of column Polars accepts as what is replaced, or a literal. A literal is one
     /// value. A column that holds a value twice is refused at execution, which depends on the rows.
     fn replaced(&mut self) -> Built {
-        let names: &[&str] = match self.host {
-            Host::JoinRight => &["ra", "rb"],
-            Host::JoinOn => &["u", "a"],
-            Host::Pivot => &[],
+        let names: &[&str] = match self.context {
+            DrawnContext::JoinRight => &["ra", "rb"],
+            DrawnContext::JoinOn => &["u", "a"],
+            DrawnContext::Pivot => &[],
             _ => &["a", "b", "u"],
         };
         if names.is_empty() || self.draw.chance(40) {
@@ -3436,7 +3458,7 @@ impl Gen<'_> {
             let Some(Value::Field(name)) = method.argument("name") else {
                 return None;
             };
-            let FieldKind::Struct(inner) = set.iter().find(|field| field.name() == name)?.kind()
+            let FieldDtype::Struct(inner) = set.iter().find(|field| field.name() == name)?.dtype()
             else {
                 return None;
             };
@@ -3509,9 +3531,10 @@ impl Gen<'_> {
     /// An expression a struct is made of: a column, a literal, an expression, or a field of a
     /// struct that is read, which gives a field its own name.
     fn struct_input(&mut self, slots: &mut Vec<Slot>, depth: usize) -> Built {
-        let in_group = self.host == Host::Pivot && self.receiver == Representative::Struct;
+        let in_group =
+            self.context == DrawnContext::Pivot && self.receiver == Representative::Struct;
         let columns: Vec<&str> = self
-            .host
+            .context
             .columns()
             .iter()
             .copied()
@@ -3541,10 +3564,10 @@ impl Gen<'_> {
             let class =
                 set.iter()
                     .find(|field| field.name() == name)
-                    .map(|field| match field.kind() {
-                        FieldKind::Scalar(inner) => inner.class(),
-                        FieldKind::List(inner) => Representative::List(*inner),
-                        FieldKind::Struct(_) => Representative::Struct,
+                    .map(|field| match field.dtype() {
+                        FieldDtype::Scalar(inner) => inner.class(),
+                        FieldDtype::List(inner) => Representative::List(*inner),
+                        FieldDtype::Struct(_) => Representative::Struct,
                     });
             Built {
                 expression: checked_expression(
@@ -3678,8 +3701,8 @@ const NAMED_VALUES: [&str; 7] = ["a", "b", "x", "literal", "n", "total", "k"];
 /// has where a case names no others.
 fn measured_fields() -> Fieldset {
     Fieldset::new(vec![
-        Field::new("x", FieldKind::Scalar(Inner::Int64)),
-        Field::new("y", FieldKind::Scalar(Inner::String)),
+        Field::new("x", FieldDtype::Scalar(Inner::Int64)),
+        Field::new("y", FieldDtype::Scalar(Inner::String)),
     ])
     .expect("two names")
 }
@@ -3785,7 +3808,7 @@ fn names_of(call: &Call) -> Vec<(&'static str, &str)> {
 }
 
 /// The integers a call is given, each by its parameter.
-fn numbers_of(call: &Call) -> Vec<(&'static str, i64)> {
+fn integers_of(call: &Call) -> Vec<(&'static str, i64)> {
     entry_of(call)
         .parameters()
         .iter()
@@ -4924,20 +4947,20 @@ mod tests {
     }
 
     /// What every call's allowed rows say, whatever parameter they are keyed by. A call with no row,
-    /// as a step of a frame and a part of a condition are, makes nothing and gives nothing up.
+    /// as a step of a frame and a subexpression of a condition are, makes nothing and gives nothing up.
     fn collections_of(id: &str) -> Collections {
         static COLLECTIONS: std::sync::LazyLock<
             std::collections::HashMap<&'static str, Collections>,
         > = std::sync::LazyLock::new(|| {
             let mut found = std::collections::HashMap::<&str, Collections>::new();
             for line in dageist_catalog::allowed::table::DTYPES.lines() {
-                let mut parts = line.splitn(5, " | ");
+                let mut subexpressions = line.splitn(5, " | ");
                 let (Some(id), Some(_parameter), Some(receiver), Some(argument), Some(outcome)) = (
-                    parts.next(),
-                    parts.next(),
-                    parts.next(),
-                    parts.next(),
-                    parts.next(),
+                    subexpressions.next(),
+                    subexpressions.next(),
+                    subexpressions.next(),
+                    subexpressions.next(),
+                    subexpressions.next(),
                 ) else {
                     continue;
                 };
@@ -4982,7 +5005,7 @@ mod tests {
         assert!(makes_a_collection(&["Expr.implode"]));
         // `col(text).str.extract_all(p).add(x)`: an `add` of a list keeps a list.
         assert!(makes_a_collection(&["Expr.str.extract_all", "Expr.add"]));
-        // `col(text).str.split(by).otherwise`: a part of a condition has no row and keeps it.
+        // `col(text).str.split(by).otherwise`: a subexpression of a condition has no row and keeps it.
         assert!(makes_a_collection(&["Expr.str.split", "Then.otherwise"]));
         // A call that gives up a list after a maker: a Boolean, and the values of the lists.
         assert!(!makes_a_collection(&[
@@ -5321,11 +5344,11 @@ mod tests {
     #[test]
     fn a_focus_on_the_splits_into_fields_draws_every_small_number_of_parts_from_nought() {
         for method in ["Expr.str.split_exact", "Expr.str.splitn"] {
-            let mut parts = std::collections::BTreeSet::new();
+            let mut subexpressions = std::collections::BTreeSet::new();
             let mut inclusive = 0;
             for case in focused_cases("str.split_exact,str.splitn", 2000) {
                 for arguments in arguments_of(&case, method) {
-                    parts.insert(
+                    subexpressions.insert(
                         arguments["n"]["integer"]
                             .as_i64()
                             .expect("a number of parts"),
@@ -5334,8 +5357,8 @@ mod tests {
                 }
             }
             assert!(
-                [0, 1, 2, 3].iter().all(|n| parts.contains(n)),
-                "{method} splits into {parts:?} parts"
+                [0, 1, 2, 3].iter().all(|n| subexpressions.contains(n)),
+                "{method} splits into {subexpressions:?} subexpressions"
             );
             assert!(method.ends_with("splitn") || inclusive > 10, "{inclusive}");
         }
@@ -5378,7 +5401,7 @@ mod tests {
         assert!(unnamed > 20, "{unnamed} arrays are named by their indices");
         // Polars' plan makes one field of a name given twice and its rows two of one name, which
         // no column can hold: the editor refuses it, and a campaign does not draw it.
-        assert_eq!(repeated, 0, "{repeated} conversions are given a name twice");
+        assert_eq!(repeated, 0, "{repeated} casts are given a name twice");
     }
 
     #[test]

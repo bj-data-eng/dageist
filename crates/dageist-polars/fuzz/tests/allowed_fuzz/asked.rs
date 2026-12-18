@@ -13,7 +13,7 @@
 //! unable to end.
 //!
 //! A step is asked this way only when the walk refuses it, and not for a rule that is there
-//! because Polars panics on what it refuses: a method that depends on the element dtype of a list
+//! because Polars panics on what it refuses: a method that depends on the inner dtype of a list
 //! or an array is not asked of an element the tables do not measure, nor one Polars has no
 //! implementation of. Every other step is asked of the step engine, whose answer is Polars' and
 //! the engine's own checks together.
@@ -104,7 +104,7 @@ pub fn ask(document: &Document, frames: &Frames) -> Option<Observed> {
     let rows_tables = |name: &str| frames.table(name, false);
     let connected = Connected::tables(&rows_tables);
     let planned = catch_unwind(AssertUnwindSafe(|| {
-        ask_polars::plan(step, 0, &frames.rows, connected)
+        ask_polars::resolve_schema(step, 0, &frames.rows, connected)
     }));
     let planned = match planned {
         Err(payload) => {
@@ -172,7 +172,7 @@ pub fn ask(document: &Document, frames: &Frames) -> Option<Observed> {
 }
 
 /// The first rows of the table the step of `document` gives on the sample, as Polars gives them
-/// whatever the tables say of the step, or `None` where it does not: the part of a step that a
+/// whatever the tables say of the step, or `None` where it does not: the subexpression of a step that a
 /// limit asks about on its own.
 pub fn first_rows(document: &Document, frames: &Frames) -> Option<DataFrame> {
     let rows_tables = |name: &str| frames.table(name, false);

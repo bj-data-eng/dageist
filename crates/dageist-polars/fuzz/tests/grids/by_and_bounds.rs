@@ -51,7 +51,7 @@
 //! - the Boolean parameters are crossed in a select only, for the same reason;
 //! - the bound of a numeric literal is crossed with the methods that come between, the literal
 //!   given a dtype or not, in a select only: the grids of the open numbers hold it in every
-//!   context, and a quick run keeps one number of each sign and class;
+//!   context, and a quick run keeps one literal of each sign and class;
 //! - the classes of `other` of `dot` and the classes of receiver of `index_of` are crossed with a
 //!   column alone, and the forms of each with a receiver of a few classes: the class decides which
 //!   pairs Polars multiplies and which values it looks up, and the form decides how many.
@@ -169,7 +169,7 @@ fn methods(name: &'static str, keep: impl Fn(Which) -> bool) -> Choices<Which> {
 enum Given {
     Operand(Operand),
     /// A literal of the class of the receiver where the editor writes one, else a null given its
-    /// dtype, else the first value of the receiver, which is one value of its own dtype.
+    /// dtype, else the first value of the receiver, which is a scalar of its own dtype.
     OfReceiver,
 }
 
@@ -223,7 +223,7 @@ fn operand_expression(spec: &Spec, given_as: &Given) -> Result<Value, String> {
                 None => {
                     let (root, methods) = given(
                         &spec.receiver,
-                        Form::OneValue,
+                        Form::Scalar,
                         spec.expression_context,
                         "as the element",
                     )?;
@@ -300,7 +300,7 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
 
 fn question() -> Question {
     Question::any_refusal()
-        .at(Depth::Rows)
+        .at(Depth::Execution)
         .with_the_empty_table()
         .with_dtypes_beyond_the_rows()
         .cannot_tell(|_| true)
@@ -449,10 +449,10 @@ fn contexts_grid() -> Verdicts<Outcome> {
 enum Between {
     Nothing,
     Absolute,
-    Running,
-    RunningThenAbsolute,
-    RunningProduct,
-    RunningGreatest,
+    CumSum,
+    CumSumThenAbsolute,
+    CumProd,
+    CumMax,
     AddIntegerWithoutDtype,
     FillNullIntegerWithoutDtype,
     FilledForward,
@@ -467,12 +467,12 @@ impl Between {
         match self {
             Self::Nothing => Vec::new(),
             Self::Absolute => vec![call("Expr.abs", json!({}))],
-            Self::Running => vec![call("Expr.cum_sum", json!({}))],
-            Self::RunningThenAbsolute => {
+            Self::CumSum => vec![call("Expr.cum_sum", json!({}))],
+            Self::CumSumThenAbsolute => {
                 vec![call("Expr.cum_sum", json!({})), call("Expr.abs", json!({}))]
             }
-            Self::RunningProduct => vec![call("Expr.cum_prod", json!({}))],
-            Self::RunningGreatest => vec![call("Expr.cum_max", json!({}))],
+            Self::CumProd => vec![call("Expr.cum_prod", json!({}))],
+            Self::CumMax => vec![call("Expr.cum_max", json!({}))],
             Self::AddIntegerWithoutDtype => vec![call(
                 "Expr.add",
                 json!({ "other": Written::Integer(1).expression(None) }),
@@ -507,19 +507,16 @@ fn betweens() -> Choices<Between> {
         [
             ("nothing", Between::Nothing),
             ("its absolute value", Between::Absolute),
-            ("a running sum", Between::Running),
+            ("a cumulative sum", Between::CumSum),
             (
-                "a running sum, then its absolute value",
-                Between::RunningThenAbsolute,
+                "a cumulative sum, then its absolute value",
+                Between::CumSumThenAbsolute,
             ),
-            ("a running product", Between::RunningProduct),
-            ("a running greatest", Between::RunningGreatest),
+            ("a running product", Between::CumProd),
+            ("a running greatest", Between::CumMax),
+            ("a sum with a literal", Between::AddIntegerWithoutDtype),
             (
-                "a sum with a number typed in",
-                Between::AddIntegerWithoutDtype,
-            ),
-            (
-                "a fill with a number typed in",
+                "a fill with a literal",
                 Between::FillNullIntegerWithoutDtype,
             ),
             ("a fill from the row before", Between::FilledForward),
@@ -550,14 +547,14 @@ fn betweens_of_a_bound() -> Choices<Between> {
 #[derive(Default)]
 struct LiteralPoint {
     which: Option<Which>,
-    number: Option<Written>,
+    literal: Option<Written>,
     with_dtype: bool,
     between: Option<Between>,
     expression_context: Option<ExpressionContext>,
 }
 
 /// Why the grid of the bound of a numeric literal stands in a select only.
-const SELECT_ONLY_NUMBERS: &str = "a numeric literal is crossed in a select only: the grids of the \
+const SELECT_ONLY_LITERALS: &str = "a numeric literal is crossed in a select only: the grids of the \
      open numbers hold the bound of such a literal in every context, and a context does not read a \
      bound differently";
 
@@ -565,31 +562,31 @@ const SELECT_ONLY_NUMBERS: &str = "a numeric literal is crossed in a select only
 /// between it and the bound.
 fn literals_grid() -> Verdicts<Outcome> {
     let question = question();
-    // At a quick run, one number of each class the walk and Polars tell apart: an integer by its
+    // At a quick run, one literal of each class the walk and Polars tell apart: an integer by its
     // sign and the smallest integer dtype that holds it, and a float by its sign and by whether it
     // has a fraction or is zero.
     let numbers = literals::edge_integers()
         .and(literals::edge_floats())
-        .named("number")
+        .named("literal")
         .one_of_each(
             Scale::of_run(),
-            "the sign and class of a whole number, and the sign, fraction and zero of a float",
+            "the sign and class of an integer, and the sign, fraction and zero of a float",
             |_, written| match written {
-                Written::Integer(number) => {
-                    format!("{:?}", literals::sign_and_dtype_of_integer(*number))
+                Written::Integer(literal) => {
+                    format!("{:?}", literals::sign_and_dtype_of_integer(*literal))
                 }
-                Written::Float(number) => format!(
+                Written::Float(literal) => format!(
                     "float {} {} {}",
-                    number.is_sign_negative(),
-                    number.fract() != 0.0,
-                    *number == 0.0
+                    literal.is_sign_negative(),
+                    literal.fract() != 0.0,
+                    *literal == 0.0
                 ),
                 other => other.label(),
             },
         );
     Grid::<LiteralPoint>::new("by-and-bounds-literals")
         .axis(
-            ExpressionContext::select_only(SELECT_ONLY_NUMBERS),
+            ExpressionContext::select_only(SELECT_ONLY_LITERALS),
             |point, expression_context| {
                 point.expression_context = Some(*expression_context);
             },
@@ -600,7 +597,9 @@ fn literals_grid() -> Verdicts<Outcome> {
             }),
             |point, which| point.which = Some(*which),
         )
-        .axis(numbers, |point, number| point.number = Some(number.clone()))
+        .axis(numbers, |point, literal| {
+            point.literal = Some(literal.clone())
+        })
         .axis(
             Choices::of(
                 "dtype",
@@ -612,25 +611,25 @@ fn literals_grid() -> Verdicts<Outcome> {
         .judge(|point| {
             let (
                 Some(which),
-                Some(number),
+                Some(literal),
                 Some(between),
                 Some(ExpressionContext::Context(context)),
             ) = (
                 point.which,
-                &point.number,
+                &point.literal,
                 point.between,
                 point.expression_context,
             )
             else {
                 return Judged::new(Outcome::Unbuildable("a cell holds no choice".to_owned()));
             };
-            let word = point.with_dtype.then_some(match number {
+            let word = point.with_dtype.then_some(match literal {
                 Written::Float(_) => "Float64",
                 _ => "Int64",
             });
             let mut methods = between.methods();
             methods.push(call(which.id(), json!({})));
-            let held = expression_from(number.call(word), methods);
+            let held = expression_from(literal.call(word), methods);
             let case = contexts::at(context, held, World::get().of(&["Int64"]));
             let in_a_select = context == Context::step(Outer::Select);
             let held_to_polars = case
@@ -967,7 +966,7 @@ pub(super) fn known_in_the_grids_of_every_method(axis: &'static str) -> Vec<Know
             Pattern::new().contains_one_of(axis, ["Expr.bottom_k_by", "Expr.top_k_by"]),
             "a literal, one value or an aggregate that the values of a group rank is as long as one \
              value, which Polars refuses in a group as of another length than the values it ranks, \
-             and takes in a select: the walk does not follow the length a call of one value gives \
+             and takes in a select: the walk does not follow the length a call of a scalar gives \
              where it meets the values of a group (#252)",
         )
         .saying("should have the same length as the source column length"),
@@ -1003,24 +1002,24 @@ fn known() -> Vec<Known<Kind>> {
                 Kind::WalkRefusesOnly,
                 Pattern::new().is("form", "the first row"),
                 "the first row is one row on every table that has one, which Polars meets with each of \
-                 the rows of the others or takes as one value, and the walk reads it as a count the \
-                 data decide, which is neither one value nor the table's rows, and refuses it \
+                 the rows of the others or takes as a scalar, and the walk reads it as a count the \
+                 data decide, which is neither a scalar nor the table's rows, and refuses it \
                  beside other values: stricter by design (#232)",
             )
             .saying_one_of(&[
                 "rule values-meet-in-count",
                 "neither 1 nor the height of the table, cannot end in",
             ]),
-            // A key that is wholly one value is taken whole by Polars and not evaluated.
+            // A key that is wholly a scalar is taken whole by Polars and not evaluated.
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new()
                     .one_of("context", KEYS)
                     .one_of("form", ["one value", "a literal"]),
-                "a key that is wholly one value, a literal or the one value of a column, is taken \
+                "a key that is wholly a scalar, a literal or the one value of a column, is taken \
                  whole by Polars whatever calls it holds, as a sort key or an order key of a \
                  window, and is not evaluated: the walk refuses a call of such a key by what it \
-                 refuses when it is run (the limit of a key that is wholly one value)",
+                 refuses when it is run (the limit of a key that is wholly a scalar)",
             ),
         ]
         .map(Known::shared),
@@ -1081,9 +1080,9 @@ fn known() -> Vec<Known<Kind>> {
                     .one_of("method", ["Expr.bottom_k_by", "Expr.top_k_by"])
                     .one_of("context", ["aggregate", "window that joins"])
                     .one_of("form", ["a literal", "one value"]),
-                "a literal or one value that a group's values rank is as long as one value, which \
+                "a literal or one value that a group's values rank is as long as a scalar, which \
                  Polars refuses in a group as of another length than the values it ranks, and takes \
-                 in a select: the walk does not follow the length a call of one value gives where it \
+                 in a select: the walk does not follow the length a call of a scalar gives where it \
                  meets the values of a group (#252)",
             )
             .saying("should have the same length as the source column length"),
@@ -1150,7 +1149,7 @@ fn known() -> Vec<Known<Kind>> {
                     .is("method", "Expr.dot")
                     .one_of("context", KEYS)
                     .is("receiver", "Date"),
-                "a key that is one value, as the dot product is, is taken whole by Polars and not \
+                "a key that is a scalar, as the dot product is, is taken whole by Polars and not \
                  evaluated in what orders the rows, so what it multiplies is not met, where the \
                  walk refuses the product of a date by an integer as it does where it is \
                  evaluated: stricter by design",
@@ -1160,7 +1159,7 @@ fn known() -> Vec<Known<Kind>> {
                 Kind::CannotTellPolarsAllows,
                 Pattern::new()
                     .is("dtype", "without a dtype")
-                    .is("between", "a fill with a number typed in"),
+                    .is("between", "a fill with a literal"),
                 "a numeric literal without an explicit dtype that is filled with another numeric \
                  literal is the supertype of the two, which Polars gives a dtype and the walk \
                  leaves not known, as it leaves the dtype of such a literal beside another operand \

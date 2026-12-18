@@ -27,7 +27,7 @@ use crate::wire::MAX_BLOCK_BYTES;
 
 /// The most keys a working window may hold. A window lives in memory, so it has to stay a
 /// sample.
-pub const MAX_WINDOW_KEYS: u32 = 50_000;
+pub const MAX_WORKING_WINDOW_KEYS: u32 = 50_000;
 /// The most rows one block may hold. A block is what is near the screen.
 pub const MAX_BLOCK_ROWS: usize = 10_000;
 /// The most rows one collection of working rows may ask for.
@@ -66,14 +66,14 @@ pub const MAX_LIVE_LEASES: usize = 16_384;
 /// The most working windows the engine holds for its caller at a time. A window is
 /// the largest lease: it holds its rows, and the count is the only bound on it that is known
 /// before it is loaded.
-pub const MAX_LIVE_WINDOWS: usize = 8;
+pub const MAX_LIVE_WORKING_WINDOWS: usize = 8;
 
 /// What a request asked for more of than the engine allows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Limit {
     /// The keys of a working window.
-    WindowKeys,
+    WorkingWindowKeys,
     /// The rows of one block.
     BlockRows,
     /// The bytes of one block.
@@ -91,7 +91,7 @@ pub enum Limit {
     /// The live leases of all kinds.
     LiveLeases,
     /// The live working windows.
-    LiveWindows,
+    LiveWorkingWindows,
     /// The estimated bytes of all live working rows.
     LiveWorkingBytes,
     /// The characters a string is padded with zeros to by one call of `str.zfill`.
@@ -103,7 +103,7 @@ impl Limit {
     #[must_use]
     pub const fn maximum(self) -> u64 {
         match self {
-            Self::WindowKeys => MAX_WINDOW_KEYS as u64,
+            Self::WorkingWindowKeys => MAX_WORKING_WINDOW_KEYS as u64,
             Self::BlockRows => MAX_BLOCK_ROWS as u64,
             Self::BlockBytes => MAX_BLOCK_BYTES,
             Self::WorkingRows => MAX_WORKING_ROWS as u64,
@@ -112,7 +112,7 @@ impl Limit {
             Self::SampleKeys => MAX_SAMPLE_KEYS as u64,
             Self::SampleFillerColumns => MAX_SAMPLE_FILLER_COLUMNS as u64,
             Self::LiveLeases => MAX_LIVE_LEASES as u64,
-            Self::LiveWindows => MAX_LIVE_WINDOWS as u64,
+            Self::LiveWorkingWindows => MAX_LIVE_WORKING_WINDOWS as u64,
             Self::LiveWorkingBytes => MAX_LIVE_WORKING_BYTES as u64,
             Self::ZfillCharacters => MAX_ZFILL_CHARACTERS,
         }
@@ -144,7 +144,7 @@ impl fmt::Display for Limit {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let maximum = self.maximum();
         match self {
-            Self::WindowKeys => write!(f, "a working window holds at most {maximum} keys"),
+            Self::WorkingWindowKeys => write!(f, "a working window holds at most {maximum} keys"),
             Self::BlockRows => write!(f, "a block holds at most {maximum} rows"),
             Self::BlockBytes => write!(f, "a block holds at most {maximum} bytes"),
             Self::WorkingRows => write!(f, "working rows hold at most {maximum} rows"),
@@ -155,7 +155,7 @@ impl fmt::Display for Limit {
                 write!(f, "a sample holds at most {maximum} filler columns")
             }
             Self::LiveLeases => write!(f, "the engine keeps at most {maximum} leases at a time"),
-            Self::LiveWindows => write!(
+            Self::LiveWorkingWindows => write!(
                 f,
                 "the engine keeps at most {maximum} working windows at a time"
             ),
@@ -216,9 +216,9 @@ impl std::error::Error for LimitExceeded {}
 ///
 /// # Errors
 ///
-/// A [`LimitExceeded`] error for [`Limit::WindowKeys`].
-pub fn check_window_keys(keys: u32) -> Result<(), EngineError> {
-    Limit::WindowKeys.check(u64::from(keys))
+/// A [`LimitExceeded`] error for [`Limit::WorkingWindowKeys`].
+pub fn check_working_window_keys(keys: u32) -> Result<(), EngineError> {
+    Limit::WorkingWindowKeys.check(u64::from(keys))
 }
 
 /// Refuses a block of `rows` rows when it is more than a block may hold.
@@ -275,13 +275,13 @@ mod tests {
 
     #[test]
     fn a_request_at_a_limit_is_taken_and_one_past_it_is_refused_in_the_limit_s_words() {
-        assert!(check_window_keys(MAX_WINDOW_KEYS).is_ok());
-        let error = check_window_keys(MAX_WINDOW_KEYS + 1).unwrap_err();
+        assert!(check_working_window_keys(MAX_WORKING_WINDOW_KEYS).is_ok());
+        let error = check_working_window_keys(MAX_WORKING_WINDOW_KEYS + 1).unwrap_err();
         assert_eq!(
             error.limit(),
             Some(LimitExceeded::new(
-                Limit::WindowKeys,
-                u64::from(MAX_WINDOW_KEYS) + 1
+                Limit::WorkingWindowKeys,
+                u64::from(MAX_WORKING_WINDOW_KEYS) + 1
             ))
         );
         assert_eq!(

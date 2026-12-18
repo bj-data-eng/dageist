@@ -51,14 +51,14 @@ fn arguments_for(entry: &dageist_catalog::Entry) -> Arguments {
             .filter(|parameter| matches!(parameter.name(), "statement" | "predicates"))
             .map(|parameter| (parameter.name(), argument(parameter.name()))),
     )
-    .expect("arguments for the link")
+    .expect("arguments for the method")
 }
 
 #[test]
 fn the_table_of_methods_matches_what_the_catalogue_builds() {
     let mut methods = 0;
     for entry in entries() {
-        let (Build::ConditionStep(_) | Build::ConditionEnd(_)) =
+        let (Build::ConditionMethod(_) | Build::ConditionEnd(_)) =
             builder(&entry.id()).expect("catalogue entry has a builder")
         else {
             continue;
@@ -68,7 +68,7 @@ fn the_table_of_methods_matches_what_the_catalogue_builds() {
         let arguments = arguments_for(entry);
         for state in STATES {
             let built = match builder(&entry.id()).expect("catalogue entry has a builder") {
-                Build::ConditionStep(build) => {
+                Build::ConditionMethod(build) => {
                     build(condition_in(state), &arguments).map(|next| stage_of(&next))
                 }
                 Build::ConditionEnd(build) => {

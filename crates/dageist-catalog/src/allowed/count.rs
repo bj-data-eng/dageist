@@ -3,7 +3,7 @@
 use std::fmt;
 
 /// What is known of how many values an expression of the shape
-/// [`Shape::Counted`](super::Shape::Counted) gives.
+/// [`ResultLength::Counted`](super::ResultLength::Counted) gives.
 ///
 /// The count is for the data and the arguments to say, and the walk states it only where the
 /// arguments fix it: `head(2)` of a column gives two values or fewer, a range from its bounds
@@ -24,7 +24,7 @@ impl Count {
     /// the same, which two counts that are fixed and differ are not, nor a count and a bound that
     /// it exceeds.
     #[must_use]
-    pub const fn meeting(self, other: Self) -> Option<Self> {
+    pub const fn intersect(self, other: Self) -> Option<Self> {
         match (self, other) {
             (Self::Exactly(first), Self::Exactly(second)) => {
                 if first == second {
@@ -80,7 +80,7 @@ impl fmt::Display for Count {
         match self {
             Self::Exactly(count) => write!(formatter, "{count}"),
             Self::AtMost(count) => write!(formatter, "at most {count}"),
-            Self::NotKnown => formatter.write_str("a number the data decide"),
+            Self::NotKnown => formatter.write_str("a count the data decide"),
         }
     }
 }
@@ -108,7 +108,7 @@ mod tests {
     }
 
     #[test]
-    fn two_counts_that_meet_are_the_number_they_both_fix() {
+    fn two_counts_that_intersect_are_the_number_they_both_fix() {
         use Count::{AtMost, Exactly, NotKnown};
         let cases = [
             (Exactly(2), Exactly(2), Some(Exactly(2))),
@@ -120,9 +120,17 @@ mod tests {
             (AtMost(4), NotKnown, Some(AtMost(4))),
             (NotKnown, NotKnown, Some(NotKnown)),
         ];
-        for (first, second, met) in cases {
-            assert_eq!(first.meeting(second), met, "{first:?} with {second:?}");
-            assert_eq!(second.meeting(first), met, "{second:?} with {first:?}");
+        for (first, second, intersection) in cases {
+            assert_eq!(
+                first.intersect(second),
+                intersection,
+                "{first:?} with {second:?}"
+            );
+            assert_eq!(
+                second.intersect(first),
+                intersection,
+                "{second:?} with {first:?}"
+            );
         }
     }
 }

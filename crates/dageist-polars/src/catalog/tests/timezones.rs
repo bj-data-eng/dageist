@@ -5,7 +5,7 @@ use crate::catalog::check_time_zone;
 
 #[test]
 fn a_time_zone_is_a_name_of_the_database_or_an_offset_and_is_refused_in_the_words_polars_gives() {
-    for (text, zone) in [
+    for (time_zone, zone) in [
         ("UTC", "UTC"),
         ("Europe/Berlin", "Europe/Berlin"),
         ("America/New_York", "America/New_York"),
@@ -13,22 +13,24 @@ fn a_time_zone_is_a_name_of_the_database_or_an_offset_and_is_refused_in_the_word
         // Polars reads a fixed offset as the zone of the database that has it.
         ("+01:00", "Etc/GMT-1"),
     ] {
-        let read = check_time_zone(text).expect(text).expect("a zone");
-        assert_eq!(read.to_string(), zone, "{text}");
+        let read = check_time_zone(time_zone)
+            .expect(time_zone)
+            .expect("a zone");
+        assert_eq!(read.to_string(), zone, "{time_zone}");
     }
     // The empty string is no zone, which Polars parses so.
     assert_eq!(check_time_zone(""), Ok(None));
     // What Polars says up to its first blank line, and not the hint and the advice that follow.
-    for text in ["Not/AZone", "europe/berlin", "Z", "America/New_York "] {
-        let error = check_time_zone(text).expect_err(text);
+    for time_zone in ["Not/AZone", "europe/berlin", "Z", "America/New_York "] {
+        let error = check_time_zone(time_zone).expect_err(time_zone);
         assert_eq!(
             error.reason(),
             format!(
-                "unable to parse time zone: '{text}'. Please check the Time Zone Database for a list of available time zones."
+                "unable to parse time zone: '{time_zone}'. Please check the Time Zone Database for a list of available time zones."
             ),
-            "{text}"
+            "{time_zone}"
         );
-        assert_eq!(error.to_string(), error.reason(), "{text}");
+        assert_eq!(error.to_string(), error.reason(), "{time_zone}");
     }
 }
 

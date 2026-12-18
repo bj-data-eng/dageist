@@ -56,8 +56,8 @@ fn lengths() -> Choices<Every> {
             ("a column of 1ns", Every::Column("e_nanosecond")),
             ("a column of 1d", Every::Column("e_day")),
             ("a column of 0d", Every::Column("e_nothing")),
-            ("a text of 1NS lowercased", Every::Made("1NS")),
-            ("a text of 1D lowercased", Every::Made("1D")),
+            ("a string of 1NS lowercased", Every::Made("1NS")),
+            ("a string of 1D lowercased", Every::Made("1D")),
         ],
     )
 }
@@ -98,7 +98,7 @@ fn case(point: &Point) -> Result<Case, String> {
 }
 
 fn verdicts() -> Verdicts<Outcome> {
-    let question = Question::any_refusal().at(Depth::Rows);
+    let question = Question::any_refusal().at(Depth::Execution);
     super::panic_support::grid_in_a_process_of_its_own::<Point>("round-every")
         .axis(receivers(), |point, receiver| {
             point.receiver = Some(receiver.clone());
@@ -116,8 +116,8 @@ fn known() -> Vec<Known<Kind>> {
                 [
                     "a column of 1ns",
                     "a column of 1d",
-                    "a text of 1NS lowercased",
-                    "a text of 1D lowercased",
+                    "a string of 1NS lowercased",
+                    "a string of 1D lowercased",
                 ],
             ),
             "the duration of a round that is not a string literal is read at execution, and Polars \

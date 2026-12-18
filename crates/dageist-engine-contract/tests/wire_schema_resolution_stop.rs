@@ -6,26 +6,30 @@ use serde_json::{Value, json};
 
 const EPOCH: Epoch = Epoch::new(3).unwrap();
 const PARENT: RequestId = RequestId::new(7).unwrap();
-const STOP_PLAN: &[u8] = br#"{"epoch":3,"id":7,"body":{"stop":{"call":"plan"}}}"#;
-const SETTLE_PLAN: &[u8] = br#"{"epoch":3,"id":7,"body":{"settle":{"call":"plan"}}}"#;
+const STOP_SCHEMA_RESOLUTION: &[u8] =
+    br#"{"epoch":3,"id":7,"body":{"stop":{"call":"schema_resolution"}}}"#;
+const SETTLE_SCHEMA_RESOLUTION: &[u8] =
+    br#"{"epoch":3,"id":7,"body":{"settle":{"call":"schema_resolution"}}}"#;
 
 #[test]
-fn cooperative_plan_stop_addresses_the_exact_parent_without_a_turn() {
-    assert_parent_control(STOP_PLAN, "stop");
+fn cooperative_schema_resolution_stop_addresses_the_exact_parent_without_a_turn() {
+    assert_parent_control(STOP_SCHEMA_RESOLUTION, "stop");
 }
 
 #[test]
-fn cooperative_plan_settlement_addresses_the_same_parent_without_a_turn() {
-    assert_parent_control(SETTLE_PLAN, "settle");
+fn cooperative_schema_resolution_settlement_addresses_the_same_parent_without_a_turn() {
+    assert_parent_control(SETTLE_SCHEMA_RESOLUTION, "settle");
 }
 
 fn assert_parent_control(authored: &[u8], tag: &str) {
     let limit = FrameKind::Control.payload_limit();
     let control = WireControl::decode_payload(authored, limit)
-        .expect("the scoped Plan control must be readable");
+        .expect("the scoped schema resolution control must be readable");
     assert_eq!(control.epoch(), EPOCH);
     assert_eq!(control.request_id(), Some(PARENT));
-    let frame = control.encode().expect("a single direct Plan control");
+    let frame = control
+        .encode()
+        .expect("a single direct schema resolution control");
     assert_eq!(frame.header().kind(), FrameKind::Control);
     assert_eq!(frame.payload(), authored);
 
@@ -50,7 +54,7 @@ fn editor_stop_addresses_its_turn_and_keeps_the_ordinary_report_shape() {
             if continuation.ordinal == 2 && matches!(continuation.decision, WireDecision::Stop {})
     ));
 
-    let report = decode(br#"{"epoch":3,"id":7,"body":{"reply":{"document":{"value":{"kind":"report","source":{"fields":[]},"steps":[],"output":null}}}}}"#);
+    let report = decode(br#"{"epoch":3,"id":7,"body":{"reply":{"document":{"value":{"kind":"report","source":{"columns":[]},"steps":[],"output":null}}}}}"#);
     assert!(matches!(
         report.into_body(),
         ControlBody::Reply(WireReply::Document(WireResult::Value(Some(
@@ -60,7 +64,7 @@ fn editor_stop_addresses_its_turn_and_keeps_the_ordinary_report_shape() {
 }
 
 #[test]
-fn cooperative_none_and_hard_engine_termination_are_distinct_plan_replies() {
+fn cooperative_none_and_hard_engine_termination_are_distinct_schema_resolution_replies() {
     let success = decode(br#"{"epoch":3,"id":7,"body":{"reply":{"document":{"value":null}}}}"#);
     assert!(matches!(
         success.into_body(),
@@ -79,7 +83,7 @@ fn cooperative_none_and_hard_engine_termination_are_distinct_plan_replies() {
         let hard = decode(&serde_json::to_vec(&authored).unwrap());
         let ControlBody::Reply(WireReply::Document(WireResult::Engine(error))) = hard.into_body()
         else {
-            panic!("a hard Plan end remains a typed Engine outcome");
+            panic!("a hard schema resolution end remains a typed Engine outcome");
         };
         let error = error.into_model();
         assert_eq!(error.is_cancelled(), cancelled);

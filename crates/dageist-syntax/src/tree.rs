@@ -1,4 +1,4 @@
-//! The tree that source text parses to: expressions, the [`Chain`]s of attributes and calls that
+//! The tree that source text parses to: expressions, the [`Trailed`]s of attributes and calls that
 //! follow them, and the arguments of a call, each with its span.
 
 use crate::span::Span;
@@ -9,7 +9,7 @@ pub struct SyntaxTree {
     /// The expression the source text holds.
     pub expression: Expr,
     /// The comments that stand before something other than an attribute's dot, in the order
-    /// they stand. A comment before a dot is the attribute's, in [`Link::Attribute`].
+    /// they stand. A comment before a dot is the attribute's, in [`Trailer::Attribute`].
     pub comments: Vec<Comment>,
 }
 
@@ -56,7 +56,7 @@ pub enum ExprKind {
     /// `{key: value}`, each entry in the order written.
     Dict(Vec<(Expr, Expr)>),
     /// An expression followed by attributes and calls.
-    Chain(Chain),
+    Trailed(Trailed),
 }
 
 /// A literal, as written and as what it stands for.
@@ -88,20 +88,20 @@ pub enum LiteralValue {
     None,
 }
 
-/// An expression and the attributes and calls that follow it, such as `pl.col("a").abs()`: the
-/// head `pl`, then `.col`, `("a")`, `.abs` and `()`.
+/// An expression and the trailers that follow it, as Python's grammar calls an attribute or a call,
+/// such as `pl.col("a").abs()`: the head `pl`, then `.col`, `("a")`, `.abs` and `()`.
 #[derive(Debug, Clone, PartialEq)]
-pub struct Chain {
-    /// The expression the `Chain` begins with. It is never a `Chain` itself: a `Chain` in brackets
-    /// that is followed by more attributes or calls is parsed as one `Chain`.
+pub struct Trailed {
+    /// The expression the `Trailed` begins with. It is never a `Trailed` itself: a `Trailed` in
+    /// brackets that is followed by more attributes or calls is parsed as one `Trailed`.
     pub head: Box<Expr>,
     /// What follows the head, in order. There is at least one.
-    pub links: Vec<Link>,
+    pub trailers: Vec<Trailer>,
 }
 
-/// One attribute or call of a [`Chain`].
+/// One attribute or call of a [`Trailed`].
 #[derive(Debug, Clone, PartialEq)]
-pub enum Link {
+pub enum Trailer {
     /// `.name`.
     Attribute {
         /// Where the dot stands.
@@ -122,7 +122,7 @@ pub enum Link {
     },
 }
 
-impl Link {
+impl Trailer {
     /// An attribute `.name`, made in code.
     #[must_use]
     pub fn attribute(name: impl Into<String>) -> Self {
@@ -200,21 +200,21 @@ impl Expr {
         Self::new(ExprKind::Name(name.into()))
     }
 
-    /// `head` followed by `links`, made in code. A head that is a `Chain` is continued, and an
-    /// empty `links` leaves the head as it is.
+    /// `head` followed by `trailers`, made in code. A head that is a `Trailed` is continued, and an
+    /// empty `trailers` leaves the head as it is.
     #[must_use]
-    pub fn chain(head: Self, links: Vec<Link>) -> Self {
-        if links.is_empty() {
+    pub fn trailed(head: Self, trailers: Vec<Trailer>) -> Self {
+        if trailers.is_empty() {
             return head;
         }
         match head.kind {
-            ExprKind::Chain(mut chain) => {
-                chain.links.extend(links);
-                Self::new(ExprKind::Chain(chain))
+            ExprKind::Trailed(mut trailed) => {
+                trailed.trailers.extend(trailers);
+                Self::new(ExprKind::Trailed(trailed))
             }
-            kind => Self::new(ExprKind::Chain(Chain {
+            kind => Self::new(ExprKind::Trailed(Trailed {
                 head: Box::new(Self::new(kind)),
-                links,
+                trailers,
             })),
         }
     }

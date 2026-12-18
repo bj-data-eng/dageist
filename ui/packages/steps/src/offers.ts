@@ -4,14 +4,14 @@
 
 import type { Offer, OfferGroup, Tone } from '@dageist/design';
 
-import type { Dtype, Frame } from './model/frame';
-import { findColumn } from './model/frame';
-import { fieldsInOrder } from './model/ordering';
+import type { Dtype, Schema } from './model/schema';
+import { findColumn } from './model/schema';
+import { columnsInOrder } from './model/ordering';
 
-/** Reports whether what was typed is found in any of `texts`. Nothing typed finds everything. */
-export function matches(typed: string, ...texts: readonly string[]): boolean {
+/** Reports whether what was typed is found in any of `candidates`. Nothing typed finds everything. */
+export function matches(typed: string, ...candidates: readonly string[]): boolean {
   const sought = typed.trim().toLowerCase();
-  return sought === '' || texts.some((text) => text.toLowerCase().includes(sought));
+  return sought === '' || candidates.some((candidate) => candidate.toLowerCase().includes(sought));
 }
 
 /** Returns a row that shows `label` as a plain block in `tone`, changed by whatever is in `more`. */
@@ -48,7 +48,7 @@ export function titled(title: string | null, offers: readonly Offer[]): OfferGro
 }
 
 /** How the columns of a frame are offered. */
-export interface FieldOffering {
+export interface ColumnOffering {
   /** Returns why a column of `dtype` cannot be picked, or `null` when it can. */
   readonly reasonFor: (dtype: Dtype) => string | null;
   /** The columns that are ticked, in a list that takes several. `null` in one that takes one. */
@@ -68,7 +68,7 @@ export interface FieldOffering {
  * takes several, the ticked columns come first, in the order the document holds them, and the rest
  * follow in the order of the rows.
  */
-export function fieldOffers(frame: Frame, typed: string, offering: FieldOffering): Offer[] {
+export function columnOffers(schema: Schema, typed: string, offering: ColumnOffering): Offer[] {
   const { reasonFor, chosen, renderExtra, onPick } = offering;
   const pick = (name: string): (() => void) => {
     return () => {
@@ -76,7 +76,7 @@ export function fieldOffers(frame: Frame, typed: string, offering: FieldOffering
     };
   };
   const rowOf = (name: string, ticked: boolean | null): Offer => {
-    const column = findColumn(frame, name);
+    const column = findColumn(schema, name);
     // A ticked column that is no longer in the rows is still listed, so that it can be unticked.
     return column === null
       ? offer(name, 'column', 'not in the table', pick(name), {
@@ -92,14 +92,14 @@ export function fieldOffers(frame: Frame, typed: string, offering: FieldOffering
   };
   const wanted = (name: string): boolean => matches(typed, name);
   if (chosen === null) {
-    return frame.filter((column) => wanted(column.name)).map((column) => rowOf(column.name, null));
+    return schema.filter((column) => wanted(column.name)).map((column) => rowOf(column.name, null));
   }
   const held = new Set(chosen);
   if (offering.rows !== undefined) {
     return offering.rows.map((name) => rowOf(name, held.has(name)));
   }
-  const { ticked, others } = fieldsInOrder(
-    frame.map((column) => column.name),
+  const { ticked, others } = columnsInOrder(
+    schema.map((column) => column.name),
     chosen,
     wanted,
   );
@@ -107,6 +107,6 @@ export function fieldOffers(frame: Frame, typed: string, offering: FieldOffering
 }
 
 /** Offers every column, one to pick, with nothing ruled out. */
-export function anyField(onPick: (name: string) => void): FieldOffering {
+export function anyColumn(onPick: (name: string) => void): ColumnOffering {
   return { reasonFor: () => null, chosen: null, renderExtra: () => null, onPick };
 }

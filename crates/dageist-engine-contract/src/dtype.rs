@@ -63,7 +63,7 @@ impl std::error::Error for TimeZoneDiagnostic {}
 impl fmt::Display for DtypeError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Unknown(text) => write!(formatter, "{text:?} is not a dtype"),
+            Self::Unknown(string) => write!(formatter, "{string:?} is not a dtype"),
             Self::TimeZone { zone, source } => {
                 write!(formatter, "{zone:?} is not a time zone: {source}")
             }
@@ -93,7 +93,7 @@ impl DocumentDtype {
     /// When the document cannot hold it, or when it would not read back as
     /// itself under `policy`.
     pub fn new(dtype: Dtype, policy: TimeZonePolicy) -> Result<Self, DtypeError> {
-        match text(&dtype, 0).and_then(|written| Self::parse(&written, policy).ok()) {
+        match string(&dtype, 0).and_then(|written| Self::parse(&written, policy).ok()) {
             Some(read) if read.dtype == dtype => Ok(Self { dtype, ..read }),
             _ => Err(DtypeError::Unsupported(dtype)),
         }
@@ -151,7 +151,7 @@ impl DocumentDtype {
 impl fmt::Display for DocumentDtype {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         // `new` and `parse` only make dtypes that have a spelling.
-        formatter.write_str(&text(&self.dtype, 0).unwrap_or_default())
+        formatter.write_str(&string(&self.dtype, 0).unwrap_or_default())
     }
 }
 
@@ -196,7 +196,7 @@ fn simple_name(dtype: &Dtype) -> Option<&'static str> {
 
 /// The spelling of `dtype`, if the document can hold it. `lists` is how many
 /// `List` are open around it.
-fn text(dtype: &Dtype, lists: usize) -> Option<String> {
+fn string(dtype: &Dtype, lists: usize) -> Option<String> {
     if let Some(name) = simple_name(dtype) {
         return Some(name.to_owned());
     }
@@ -209,7 +209,7 @@ fn text(dtype: &Dtype, lists: usize) -> Option<String> {
         )),
         Dtype::Duration(unit) => Some(format!("Duration(time_unit='{}')", unit.to_ascii())),
         Dtype::List(inner) if lists < MAX_LIST_NESTING => {
-            text(inner, lists + 1).map(|inner| format!("List({inner})"))
+            string(inner, lists + 1).map(|inner| format!("List({inner})"))
         }
         _ => None,
     }

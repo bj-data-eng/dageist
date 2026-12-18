@@ -211,7 +211,7 @@ fn a_document_reads_and_is_made_exactly_when_it_nests_within_the_limit() {
             if deepest <= MAX_NESTING {
                 let made = made.expect("a document within the limit");
                 let read = read.expect("text within the limit");
-                assert_eq!(made, read, "{methods} links, {conditions} conditions");
+                assert_eq!(made, read, "{methods} methods, {conditions} conditions");
                 // What can be written reads back: written is the JSON, and it is within the limit.
                 assert_eq!(made.write(), text);
                 accepted.push(deepest);

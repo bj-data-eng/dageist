@@ -29,11 +29,11 @@ pub const COUNTS: &str = include_str!("../../../../api/catalogue/counts.txt");
 /// How many values an expression gives for the values of one group, or of the whole
 /// table: measured on three rows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Shape {
-    /// One value: the expression is an aggregation.
-    One,
+pub enum ResultLength {
+    /// A scalar: the expression is an aggregation.
+    Scalar,
     /// A value for every row: as many values as the table, or the group, has rows.
-    Many,
+    FrameLength,
     /// Another number of values, which the data or the arguments decide: the rows that pass a
     /// filter, the first `n` of them, the values of a range. It is neither one value nor the
     /// table's rows, so a context that takes only those refuses it. [`Count`](super::Count) says
@@ -41,24 +41,26 @@ pub enum Shape {
     Counted,
 }
 
-impl Shape {
-    /// Every shape.
-    pub const ALL: [Self; 3] = [Self::One, Self::Many, Self::Counted];
+impl ResultLength {
+    /// Every result length.
+    pub const ALL: [Self; 3] = [Self::Scalar, Self::FrameLength, Self::Counted];
 
     /// The word the tables use.
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
-            Self::One => "one",
-            Self::Many => "many",
+            Self::Scalar => "one",
+            Self::FrameLength => "many",
             Self::Counted => "counted",
         }
     }
 
-    /// The shape the tables write as `word`.
+    /// The result length the tables write as `word`.
     #[must_use]
     pub fn from_name(word: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|shape| shape.name() == word)
+        Self::ALL
+            .into_iter()
+            .find(|result_length| result_length.name() == word)
     }
 }
 
@@ -68,7 +70,7 @@ pub struct Produces {
     /// The dtype of the value.
     pub result: ResultDtype,
     /// How many values it is.
-    pub shape: Shape,
+    pub result_length: ResultLength,
 }
 
 /// What stands between a rule's name and its clause in the reason of a line of the tables, as in
@@ -106,7 +108,7 @@ impl fmt::Display for Outcome {
                 formatter,
                 "allowed {} {}",
                 produces.result,
-                produces.shape.name()
+                produces.result_length.name()
             ),
             Self::Refused(reason) => {
                 write!(
@@ -126,18 +128,21 @@ impl Outcome {
             if rest == "-" {
                 return Ok(Self::Allowed(None));
             }
-            let (result, shape) = rest
+            let (result, result_length) = rest
                 .rsplit_once(' ')
                 .ok_or_else(|| format!("{text:?} gives no shape"))?;
-            let shape =
-                Shape::from_name(shape).ok_or_else(|| format!("{shape:?} is not a shape"))?;
+            let result_length = ResultLength::from_name(result_length)
+                .ok_or_else(|| format!("{result_length:?} is not a shape"))?;
             let result = if result == STRUCT_OF_UNKNOWN_FIELDS {
                 Some(ResultDtype::struct_of_unknown_fields())
             } else {
                 read_dtype(result).map(ResultDtype::of_dtype)
             }
             .ok_or_else(|| format!("{result:?} is not a dtype the tables write"))?;
-            return Ok(Self::Allowed(Some(Produces { result, shape })));
+            return Ok(Self::Allowed(Some(Produces {
+                result,
+                result_length,
+            })));
         }
         let rest = text
             .strip_prefix("refused ")
@@ -146,9 +151,9 @@ impl Outcome {
             .split_once(": ")
             .ok_or_else(|| format!("{text:?} gives no reason"))?;
         let stage = match stage {
-            "schema" => Stage::Schema,
-            "rows" => Stage::Rows,
-            "empty" => Stage::Empty,
+            "schema" => Stage::SchemaResolution,
+            "rows" => Stage::Execution,
+            "empty" => Stage::EmptyExecution,
             other => return Err(format!("{other:?} is not a stage")),
         };
         Ok(Self::Refused(Reason {
@@ -261,7 +266,7 @@ fn fields(line: &str, count: usize) -> Result<Vec<&str>, String> {
 
 /// One line of the dtype table: an expression entry with an expression
 /// parameter given an argument of one dtype (or none), on a receiver of one
-/// dtype. A function an expression begins with has no receiver, and the line
+/// dtype. A root function has no receiver, and the line
 /// writes none.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DtypeLine {
@@ -450,7 +455,7 @@ impl OptionLine {
     }
 }
 
-/// One line of the table of counts: an expression of a [`Shape`] standing in a context, with the
+/// One line of the table of counts: an expression of a [`ResultLength`] standing in a context, with the
 /// expression ending there.
 ///
 /// The context table measures each entry as the entry gives it. How many values an expression
@@ -461,7 +466,7 @@ impl OptionLine {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CountLine {
     pub context: Context,
-    pub shape: Shape,
+    pub result_length: ResultLength,
     pub outcome: Outcome,
 }
 
@@ -470,7 +475,7 @@ impl CountLine {
         format!(
             "{} | {} | {}",
             self.context,
-            self.shape.name(),
+            self.result_length.name(),
             self.outcome
         )
     }
@@ -480,7 +485,7 @@ impl CountLine {
         Ok(Self {
             context: Context::from_name(fields[0])
                 .ok_or_else(|| format!("{:?} is not a context", fields[0]))?,
-            shape: Shape::from_name(fields[1])
+            result_length: ResultLength::from_name(fields[1])
                 .ok_or_else(|| format!("{:?} is not a shape", fields[1]))?,
             outcome: Outcome::parse(fields[2])?,
         })
@@ -689,7 +694,7 @@ pub struct Tables {
     pub dtypes: HashMap<DtypeKey, Outcome>,
     pub contexts: HashMap<ContextKey, ContextCell>,
     pub options: OptionTable,
-    pub counts: HashMap<(Context, Shape), Outcome>,
+    pub counts: HashMap<(Context, ResultLength), Outcome>,
 }
 
 impl Tables {
@@ -721,7 +726,7 @@ impl Tables {
         let counts = lines(counts, CountLine::parse)
             .map_err(named("counts.txt"))?
             .into_iter()
-            .map(|line| ((line.context, line.shape), line.outcome))
+            .map(|line| ((line.context, line.result_length), line.outcome))
             .collect();
         Ok(Self {
             dtypes,
@@ -752,17 +757,17 @@ pub fn is_method(entry: &catalog::Entry) -> bool {
 }
 
 /// Whether the entry is measured on a dtype that its call is given: a method, on the value it
-/// follows, and a function an expression begins with that takes expressions, on the first of
+/// follows, and a root function that takes expressions, on the first of
 /// them, which is its subject. The options of such an entry are measured on each dtype.
 pub fn has_a_subject(entry: &catalog::Entry) -> bool {
     is_method(entry) || subject_of(entry).is_some()
 }
 
-/// The methods whose answer depends on the inner dtype of a list or an array, where Polars meets it
+/// The methods whose answer depends on the inner dtype of a list or an array, where Polars coerces it
 /// with another operand or fills, orders or compares by it: arithmetic finds the supertype of the
 /// inner dtype and the other operand, a comparison of lists compares elements that may have no
-/// common supertype, and a fill, a replacement, a search and a shift meet the elements with the
-/// value they are given. `to_physical` gives the elements of a list or an array the dtype Polars
+/// common supertype, and a fill, a replacement, a search and a shift broadcast the value they are given
+/// to the elements. `to_physical` gives the elements of a list or an array the dtype Polars
 /// stores them as, which is another for a `Date` or a `Datetime` than for an integer. The
 /// business-day calls are here too: their holidays are a list of dates, and Polars refuses a list
 /// of any other inner dtype. A test that runs Polars on every class holds this list to the methods
@@ -819,16 +824,16 @@ pub const SENSITIVE: [&str; 48] = [
     "polars.sum_horizontal",
 ];
 
-/// The functions that begin an expression from several expressions that Polars meets in one dtype
+/// The root functions from several expressions that Polars coerces in one dtype
 /// before it combines them: the values of a row of a table are compared, summed, joined, filled
 /// from one another, gathered into a list or an array, or summed up to each, and what comes of a
 /// pair of dtypes is not what each gives alone, as an integer beside a float is a float and a
 /// string beside an integer is refused by a sum. The tables hold their lines for the first
 /// expression alone, with no receiver, and for each pair of dtypes, the dtype of the first as the
 /// receiver and that of the second as the argument. A call of more than two is judged only of
-/// expressions of one class, as a pair of it: Polars meets three or more by the supertype of one
+/// expressions of one class, as a pair of it: Polars coerces three or more by the supertype of one
 /// after another, to which it casts each, which the pairs do not say.
-pub const MEETING: [&str; 16] = [
+pub const COERCING: [&str; 16] = [
     "polars.all_horizontal",
     "polars.any_horizontal",
     "polars.arctan2",
@@ -847,13 +852,13 @@ pub const MEETING: [&str; 16] = [
     "polars.sum_horizontal",
 ];
 
-/// Whether the function `entry` meets the expressions it is given in one dtype, as [`MEETING`] says.
+/// Whether the function `entry` coerces the expressions it is given in one dtype, as [`COERCING`] says.
 #[must_use]
-pub fn meets(entry: &str) -> bool {
-    MEETING.contains(&entry)
+pub fn coerces(entry: &str) -> bool {
+    COERCING.contains(&entry)
 }
 
-/// Whether the function `entry` that [meets](MEETING) its expressions finds no supertype of
+/// Whether the function `entry` that [coerces](COERCING) its expressions finds no supertype of
 /// `Datetime`s in two time zones: `min_horizontal`, `max_horizontal`, `sum_horizontal`,
 /// `mean_horizontal`, `coalesce` and `concat_list`, which Polars casts to the supertype of their
 /// dtypes, `rolling_corr` and `rolling_cov`, which it casts to a supertype before it slides the
@@ -861,7 +866,7 @@ pub fn meets(entry: &str) -> bool {
 /// `any_horizontal` cast to `Boolean` and `concat_str` to `String`, and `Datetime`s of any time
 /// zones are cast to either as they are.
 #[must_use]
-pub fn meets_by_supertype(entry: &str) -> bool {
+pub fn coerces_to_supertype(entry: &str) -> bool {
     matches!(
         entry,
         "polars.coalesce"
@@ -876,12 +881,12 @@ pub fn meets_by_supertype(entry: &str) -> bool {
     )
 }
 
-/// The parameter that holds the expressions after the first of a function that [meets](MEETING)
+/// The parameter that holds the expressions after the first of a function that [coerces](COERCING)
 /// them: the second expression parameter where Python gives the first a parameter of its own, as
 /// `coalesce` and `concat_str` do, and the only one where all of them are Python's `*exprs`.
 #[must_use]
 pub fn later_expressions_of(entry: &catalog::Entry) -> Option<&'static str> {
-    if !meets(entry.id().as_str()) {
+    if !coerces(entry.id().as_str()) {
         return None;
     }
     let mut expressions = entry
@@ -945,7 +950,7 @@ pub fn measured_classes(entry: &str) -> &'static [Representative] {
 /// An entry has lines for the classes it is measured on. A list or an array of another inner
 /// dtype is judged as the class that stands for it, [`Representative::sibling`], where the method
 /// does not tell them apart, and is not judged where it does.
-pub fn read_as(entry: &str, class: Representative) -> Option<Representative> {
+pub fn measured_as(entry: &str, class: Representative) -> Option<Representative> {
     if measured_classes(entry).contains(&class) {
         Some(class)
     } else if SENSITIVE.contains(&entry) {
@@ -1007,7 +1012,7 @@ pub fn restored(
         if *dtype == read_dtype {
             return Outcome::Allowed(Some(Produces {
                 result: ResultDtype::of_class(*asked),
-                shape: produces.shape,
+                result_length: produces.result_length,
             }));
         }
         // A struct that holds the class read, as the counts of values do, holds the one asked.
@@ -1016,7 +1021,7 @@ pub fn restored(
             if held != *dtype {
                 return Outcome::Allowed(Some(Produces {
                     result: ResultDtype::of_dtype(held),
-                    shape: produces.shape,
+                    result_length: produces.result_length,
                 }));
             }
         }
@@ -1067,7 +1072,7 @@ impl Tables {
     ) -> Looked {
         let read = |class: Option<Representative>| match class {
             None => Some(None),
-            Some(class) => read_as(entry, class).map(Some),
+            Some(class) => measured_as(entry, class).map(Some),
         };
         let (Some(read_receiver), Some(read_argument)) = (read(receiver), read(argument)) else {
             return Looked::NotJudged;
@@ -1086,7 +1091,7 @@ impl Tables {
     }
 }
 
-/// The first expression parameter of a function an expression begins with, which what the
+/// The first expression parameter of a root function, which what the
 /// options of the function are measured on, if it has one.
 pub fn subject_of(entry: &catalog::Entry) -> Option<&'static str> {
     (entry.applies() == Applies::Function)
@@ -1112,7 +1117,7 @@ pub fn subject_of(entry: &catalog::Entry) -> Option<&'static str> {
 /// is refused or is a null, which the strings of the rows decide: the tables measure those methods
 /// with it unset, as they measure the strings of the sample, which parse as none of them. `method`
 /// and `propagate_nans` of `corr` are read with the pair it is given: the tables measure an option
-/// of a function that meets its expressions beside the first's own dtype, which says nothing of a
+/// of a function that coerces its expressions beside the first's own dtype, which says nothing of a
 /// first beside another, so the walk reads the pairs, and for `spearman`, which ranks each
 /// expression, lifts what only a pair of `pearson` refuses. `week_mask` of the business-day calls
 /// is a list of seven Booleans, not one Boolean: it is no option of the table, and the walk reads
@@ -1777,7 +1782,7 @@ mod tests {
         ] {
             let outcome = Outcome::Allowed(Some(Produces {
                 result,
-                shape: Shape::Counted,
+                result_length: ResultLength::Counted,
             }));
             let written = outcome.to_string();
             assert_eq!(Outcome::parse(&written).as_ref(), Ok(&outcome), "{written}");
@@ -1856,7 +1861,7 @@ mod tests {
     fn allowed(dtype: Dtype) -> Outcome {
         Outcome::Allowed(Some(Produces {
             result: ResultDtype::of_dtype(dtype),
-            shape: Shape::Many,
+            result_length: ResultLength::FrameLength,
         }))
     }
 
@@ -1896,8 +1901,8 @@ mod tests {
     #[test]
     fn the_words_of_a_refusal_name_the_class_asked_by_both_its_spellings() {
         let refused = Outcome::Refused(Reason {
-            stage: Stage::Schema,
-            text: "cannot add i64 and String: Int64 is no number here".to_owned(),
+            stage: Stage::SchemaResolution,
+            text: "cannot add i64 and String: Int64 is not accepted here".to_owned(),
         });
         let Outcome::Refused(reason) = restored(
             &refused,
@@ -1908,7 +1913,7 @@ mod tests {
         };
         assert_eq!(
             reason.text,
-            "cannot add u8 and String: UInt8 is no number here"
+            "cannot add u8 and String: UInt8 is not accepted here"
         );
     }
 }

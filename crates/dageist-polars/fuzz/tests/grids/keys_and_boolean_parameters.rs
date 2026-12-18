@@ -595,7 +595,7 @@ fn key_classes(name: &'static str) -> Choices<Operand> {
 
 /// The classes a key is crossed with where a grid crosses two or three of them, one of each kind
 /// the code tells apart.
-const KINDS: [&str; 9] = [
+const KEY_DTYPES: [&str; 9] = [
     "Int64",
     "Float64",
     "String",
@@ -609,7 +609,7 @@ const KINDS: [&str; 9] = [
 
 fn kinds(name: &'static str) -> Choices<Operand> {
     let mut axis = Choices::new(name);
-    for label in KINDS {
+    for label in KEY_DTYPES {
         axis = axis.with(
             label,
             Operand::Column(World::get().column(label).clone(), Form::Column),
@@ -737,7 +737,7 @@ fn known() -> Vec<Known<Kind>> {
                 Pattern::new().contains_one_of(axis, ["the first row"]),
                 "the first row is one row on every table that has one, which Polars meets with each \
                  of the rows of a key beside it, and the walk reads it as a count the data decide, \
-                 which is neither one value nor the table's rows, and refuses it beside other \
+                 which is neither a scalar nor the table's rows, and refuses it beside other \
                  values: stricter by design (#232)",
             )
             .saying_one_of(&["rule values-meet-in-count", "cannot end in"])
@@ -1156,8 +1156,9 @@ fn receivers_of_every_unit() -> Choices<Receiver> {
          and in UTC, a duration of every time unit and a decimal of two precisions, and a list or \
          an array of each stored; and a datetime of every time unit in time zones other than UTC, \
          as a column: the time zones of the world are no time zone and UTC alone, so a datetime in \
-         another time zone is made by converting one in UTC; a list or an array of datetimes in a \
-         time zone other than UTC is left out, for the walk gives the class alone of a list or an \
+         another time zone is made by converting one in UTC to it with `dt.convert_time_zone`; a \
+         list or an array of datetimes in a time zone other than UTC is left out, for the walk \
+         gives the class alone of a list or an \
          array of datetimes, which the lists and arrays of datetimes in UTC and in no time zone \
          hold; the grid of the receivers crosses every class, one of each time unit",
     )
@@ -1380,7 +1381,7 @@ fn engines() -> Choices<Engine> {
 /// of no rows, and panics on them elsewhere.
 fn no_keys_verdicts() -> Verdicts<Outcome> {
     let question = question();
-    Grid::<Point>::new("keys-none")
+    Grid::<Point>::new("keys-empty")
         .axis(
             ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
             |point, expression_context| {

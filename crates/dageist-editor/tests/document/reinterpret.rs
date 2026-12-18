@@ -149,7 +149,7 @@ fn a_numeric_literal_without_an_explicit_dtype_is_refused_by_the_rule_of_the_ope
             assert_eq!(the_rule_of(&walk).0, OPEN_NUMBER, "{arguments}");
         }
     }
-    // What keeps the number open keeps it so.
+    // What keeps the literal dynamic keeps it so.
     let walk = reinterpreted(
         number(json!({ "integer": 1 }), None),
         vec![call("Expr.abs", json!({}))],
@@ -218,7 +218,7 @@ fn a_column_that_is_no_number_is_refused_by_the_tables_and_no_rule() {
         )]),
         schema([("s", Dtype::String)]),
     );
-    let refusal = walk.refusal().expect("a text is no number");
+    let refusal = walk.refusal().expect("a string is no number");
     assert!(!matches!(
         refusal.refusal().source(),
         RefusalSource::Rule(_)

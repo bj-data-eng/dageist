@@ -119,7 +119,7 @@ pub(super) fn picked(root: &Call, schema: Option<&Schema>, in_a_pivot: bool) -> 
     let mut columns = Vec::with_capacity(indices.len());
     for index in indices {
         match at(index, schema.len()) {
-            Some(found) => columns.push(schema.fields()[found].name().to_owned()),
+            Some(found) => columns.push(schema.columns()[found].name().to_owned()),
             None if strict => {
                 return Some(Picked::Refused(format!(
                     "cannot get the {index}-th column when schema has {} columns",
@@ -144,7 +144,7 @@ mod tests {
     use dageist_engine_contract::{Dtype, Field, NamedArgument};
 
     fn table() -> Schema {
-        Schema::try_from_fields(
+        Schema::try_from_columns(
             ["a", "b", "c"]
                 .map(|name| Field::new(name, Dtype::Int64))
                 .to_vec(),

@@ -219,7 +219,7 @@ fn judge(trial: &Trial) -> Judged<Outcome> {
         working: trial.source.clone(),
         connections: Connections::new().table("other", other()),
     };
-    parity::second_judge(&case, Depth::Rows, false).apply(judged, Outcome::from)
+    parity::second_judge(&case, Depth::Execution, false).apply(judged, Outcome::from)
 }
 
 fn judge_named(
@@ -529,7 +529,7 @@ fn replacement_cases() -> Vec<Trial> {
             methods.push(replace_booleans());
         }
         cases.push(select(
-            format!("{method} broadcasts a text literal beside a column"),
+            format!("{method} broadcasts a string literal beside a column"),
             expression_from(
                 call("polars.lit", json!({ "value": { "string": "abc" } })),
                 methods,

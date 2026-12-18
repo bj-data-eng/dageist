@@ -130,11 +130,11 @@ pub trait InputReads {
     ) -> Result<ConnectedColumn, QueryError<InputError>>;
 
     /// Reads a parameter's string as a value of the specified dtype.
-    fn read_parameter(
+    fn parse_parameter(
         &self,
         request: &RequestContext,
         dtype: &str,
-        text: &str,
+        string: &str,
     ) -> Result<Scalar, QueryError<InputError>>;
 
     /// Describes the named bindings, including first values for connected lists.

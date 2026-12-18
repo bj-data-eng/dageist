@@ -69,5 +69,5 @@ pub use settings::{
 pub use timezone::{
     ResolvedTimeZone, TimeZoneError, TimeZonePolicy, resolve_time_zone, time_zone_policy,
 };
-pub use types::{Dtype, DuplicateField, Field, Schema, TimeUnit};
+pub use types::{Dtype, DuplicateColumn, Field, Schema, TimeUnit};
 pub use values::{FIRST_VALUES, FirstValues};

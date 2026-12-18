@@ -61,7 +61,7 @@ pub(crate) fn read_column(
     Ok(engine.connected_column_from_native(values))
 }
 
-pub(crate) fn read_parameter(dtype: &str, text: &str) -> Result<Scalar, InputError> {
+pub(crate) fn parse_parameter(dtype: &str, text: &str) -> Result<Scalar, InputError> {
     let value = parameter_value(dtype, text)
         .map_err(|reason| InputError::Unreadable(EngineError::request("", reason)))?;
     from_polars_scalar(&value).map_err(|error| InputError::Unreadable(EngineError::backend(error)))

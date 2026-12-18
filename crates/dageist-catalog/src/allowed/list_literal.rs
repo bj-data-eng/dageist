@@ -26,7 +26,7 @@ pub enum ListElement {
 /// An element that is not a null, which is what every rule below compares: a null is taken as a
 /// value of any dtype and is never an element that is refused or that types a list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Solid {
+enum NonNullElement {
     Integer,
     Float,
     String,
@@ -35,26 +35,26 @@ enum Solid {
 
 impl ListElement {
     /// What the element is, or `None` where it is a null.
-    const fn solid(self) -> Option<Solid> {
+    const fn non_null(self) -> Option<NonNullElement> {
         match self {
-            Self::Integer => Some(Solid::Integer),
-            Self::Float => Some(Solid::Float),
-            Self::String => Some(Solid::String),
-            Self::Boolean => Some(Solid::Boolean),
+            Self::Integer => Some(NonNullElement::Integer),
+            Self::Float => Some(NonNullElement::Float),
+            Self::String => Some(NonNullElement::String),
+            Self::Boolean => Some(NonNullElement::Boolean),
             Self::Null => None,
         }
     }
 }
 
 /// The elements that are not null, by what they are.
-fn solids(elements: &[ListElement]) -> Vec<Solid> {
+fn non_null_elements(elements: &[ListElement]) -> Vec<NonNullElement> {
     elements
         .iter()
-        .filter_map(|element| element.solid())
+        .filter_map(|element| element.non_null())
         .collect()
 }
 
-impl Solid {
+impl NonNullElement {
     /// The dtype Python infers for the element.
     const fn dtype(self) -> Dtype {
         match self {
@@ -133,13 +133,13 @@ impl Solid {
     }
 }
 
-/// The dtype of the elements, where Python's constructor infers it without one given: the first
+/// The inner dtype of the list, where Python's constructor infers it without one given: the first
 /// element that is not null types the list, and a later integer or Boolean is accepted as a float,
 /// a Boolean as an integer; a null beside elements of other dtypes makes the dtype the widest of
 /// them and refuses what is not it.
 fn dtype_inferred_from_elements(elements: &[ListElement]) -> Result<Dtype, String> {
-    use Solid::{Boolean, Float, Integer, String};
-    let kinds = solids(elements);
+    use NonNullElement::{Boolean, Float, Integer, String};
+    let kinds = non_null_elements(elements);
     let Some(first) = kinds.first().copied() else {
         return Ok(Dtype::Null);
     };
@@ -157,7 +157,7 @@ fn dtype_inferred_from_elements(elements: &[ListElement]) -> Result<Dtype, Strin
     } else {
         first
     };
-    let reads = |kind: Solid| match widest {
+    let reads = |kind: NonNullElement| match widest {
         Float => matches!(kind, Float | Integer | Boolean),
         Integer => matches!(kind, Integer | Boolean),
         Boolean => kind == Boolean,
@@ -181,26 +181,26 @@ fn dtype_inferred_from_elements(elements: &[ListElement]) -> Result<Dtype, Strin
 /// The first element that Python's constructor refuses beside the others where the dtype is `Date`,
 /// `Datetime` or `Time`: it takes the elements as the strings it parses or as the integers it
 /// counts, never as both.
-fn mixed_temporal_elements(elements: &[ListElement], dtype: &Dtype) -> Option<Solid> {
+fn mixed_temporal_elements(elements: &[ListElement], dtype: &Dtype) -> Option<NonNullElement> {
     if !matches!(dtype, Dtype::Date | Dtype::Datetime(..) | Dtype::Time) {
         return None;
     }
-    let kinds = solids(elements);
-    let is_string = *kinds.first()? == Solid::String;
+    let kinds = non_null_elements(elements);
+    let is_string = *kinds.first()? == NonNullElement::String;
     kinds
         .into_iter()
-        .find(|kind| (*kind == Solid::String) != is_string)
+        .find(|kind| (*kind == NonNullElement::String) != is_string)
 }
 
 /// The refusal of an element no value of which a list of `inner` accepts, in Python's words where
 /// it says them and in the engine's own where it does not: `Date`, `Datetime`, `Time` or `Duration`
 /// is refused a float or a mix of strings and integers in other words, and Python takes a string
 /// given for a `Duration` as a null, which the engine refuses.
-fn unfit(inner: &Dtype, kind: Solid) -> String {
-    if matches!(inner, Dtype::Duration(_)) && kind == Solid::String {
+fn unfit(inner: &Dtype, kind: NonNullElement) -> String {
+    if matches!(inner, Dtype::Duration(_)) && kind == NonNullElement::String {
         return format!(
             "{} given as an element of `List(Duration)`",
-            Solid::String.name()
+            NonNullElement::String.name()
         );
     }
     if matches!(
@@ -239,7 +239,7 @@ pub fn list_literal_dtype(
     match given {
         // A list given the dtype `Null` is the null of it, which Python makes.
         Dtype::Null => Ok(Dtype::Null),
-        Dtype::List(inner) => match solids(elements)
+        Dtype::List(inner) => match non_null_elements(elements)
             .into_iter()
             .find(|kind| !kind.fits(inner))
             .or_else(|| mixed_temporal_elements(elements, inner))

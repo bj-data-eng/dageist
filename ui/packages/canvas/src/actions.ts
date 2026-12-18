@@ -5,7 +5,7 @@
 
 import { createContext, useContext } from 'react';
 
-import type { FieldView, FilePurpose, BoundsView, NodeKind, SlotView } from '@dageist/host';
+import type { NamedDtypeView, FilePurpose, BoundsView, NodeKind, SlotView } from '@dageist/host';
 
 /** What a box can ask for. */
 export interface GraphActions {
@@ -15,7 +15,7 @@ export interface GraphActions {
   readonly editSteps: (node: string) => void;
   /** Adds a node of `kind` that reads the table of `node`. */
   readonly addFollowing: (node: string, kind: NodeKind) => void;
-  readonly setParameter: (node: string, name: string, dtype: string, text: string) => void;
+  readonly setParameter: (node: string, name: string, dtype: string, entered: string) => void;
   readonly removeParameter: (node: string, name: string) => void;
   /** Fills a list slot of `node` from the column `column` of the table `from` gives. */
   readonly connectColumn: (node: string, slot: SlotView, from: string, column: string) => void;
@@ -26,7 +26,7 @@ export interface GraphActions {
   /** The dtypes a parameter may have. */
   readonly parameterDtypes: readonly string[];
   /** The columns the node `node` gives, when they are known. */
-  readonly columnsOf: (node: string) => readonly FieldView[] | null;
+  readonly columnsOf: (node: string) => readonly NamedDtypeView[] | null;
   /** The name the node `node` shows. */
   readonly nameOf: (node: string) => string;
 }

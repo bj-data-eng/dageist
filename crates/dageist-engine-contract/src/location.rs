@@ -20,17 +20,17 @@ impl fmt::Display for EmptyStepId {
 impl std::error::Error for EmptyStepId {}
 
 impl StepId {
-    /// The identifier `text`.
+    /// The identifier `string`.
     ///
     /// # Errors
     ///
-    /// When `text` is empty.
-    pub fn new(text: impl Into<String>) -> Result<Self, EmptyStepId> {
-        let text = text.into();
-        if text.is_empty() {
+    /// When `string` is empty.
+    pub fn new(string: impl Into<String>) -> Result<Self, EmptyStepId> {
+        let string = string.into();
+        if string.is_empty() {
             Err(EmptyStepId)
         } else {
-            Ok(Self(text))
+            Ok(Self(string))
         }
     }
 
@@ -156,9 +156,9 @@ impl fmt::Display for Location {
                 Segment::Value(entry) => {
                     write!(formatter, " entry {} value", entry.saturating_add(1))?
                 }
-                Segment::Root => formatter.write_str(", the start")?,
+                Segment::Root => formatter.write_str(", the root")?,
                 Segment::Method(method) => {
-                    write!(formatter, ", link {}", method.saturating_add(1))?
+                    write!(formatter, ", method {}", method.saturating_add(1))?
                 }
             }
         }

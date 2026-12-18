@@ -8,7 +8,8 @@ use dageist_engine_contract::{Dtype, Inputs, RefusalSource, TimeZonePolicy};
 use serde_json::{Value, json};
 
 use crate::support::{
-    FixtureEngine, RequestContext, call, col_then, document, field, integer_literal, schema, step,
+    FixtureEngine, RequestContext, call, col_then, column_argument, document, integer_literal,
+    schema, step,
 };
 
 const RULE: &str = "zfill-width-fits";
@@ -83,7 +84,7 @@ fn a_string_padded_with_zeros_to_the_width_polars_writes_or_less_is_taken() {
 
 #[test]
 fn a_width_the_rows_decide_is_left_to_the_run_where_the_call_is_built() {
-    let walk = zero_padded(field("n"));
+    let walk = zero_padded(column_argument("n"));
     assert!(
         walk.refusal().is_none(),
         "the walk cannot tell a width the rows hold: {:?}",

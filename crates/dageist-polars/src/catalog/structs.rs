@@ -90,9 +90,8 @@ pub(super) fn struct_unnest(expr: Expr, _arguments: &Arguments) -> Built {
 pub(super) fn polars_struct(arguments: &Arguments) -> Built {
     if arguments.get("schema").is_some() {
         return Err(backend_error(PolarsError::InvalidOperation(
-            "`schema` makes Python Polars cast the `Struct` that `polars.struct` gives to \
-             `Struct(schema)`, which a step does not do; remove `schema` and cast each of `exprs` \
-             and `named_exprs` instead"
+            "`polars.struct` takes no `schema`, as a step does not cast its `Struct` to a schema. \
+             Remove `schema` and cast each of `exprs` and `named_exprs` instead."
                 .into(),
         )));
     }

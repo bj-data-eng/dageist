@@ -21,8 +21,8 @@ import { formOf } from './forms';
 import { GAPS } from './limits';
 
 /** Reads a file of the corpus as the host wrote it. */
-function part(text: string): CorpusPart {
-  const value: unknown = JSON.parse(text);
+function part(json: string): CorpusPart {
+  const value: unknown = JSON.parse(json);
   return decodeCorpusPart(value);
 }
 

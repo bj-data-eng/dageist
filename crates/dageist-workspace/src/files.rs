@@ -23,7 +23,7 @@ pub(crate) const VERSION: u32 = 1;
 
 /// The file that says which version of the format the workspace is written in.
 pub(crate) const WORKSPACE: &str = "workspace.json";
-/// The file that holds the boxes of every node.
+/// The file that holds the node bounds of every node.
 pub(crate) const LAYOUT: &str = "layout.json";
 /// The file that keeps git from the workspace's local folder.
 pub(crate) const IGNORE: &str = ".gitignore";
@@ -50,7 +50,7 @@ pub(crate) fn written_by_the_system(name: &str) -> bool {
         || name.eq_ignore_ascii_case("desktop.ini")
 }
 
-/// The text of the `.gitignore` a workspace holds.
+/// The contents of the `.gitignore` a workspace holds.
 pub(crate) fn ignore_text() -> String {
     format!("{LOCAL}/\n{DATA}/\n")
 }
@@ -151,7 +151,7 @@ struct InputFile {
 #[serde(deny_unknown_fields)]
 struct ParameterFile {
     dtype: String,
-    text: String,
+    value: String,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -195,13 +195,13 @@ struct BoundsFile {
 }
 
 /// `value` as the file holds it: JSON laid out two spaces deep, ending with a new line.
-fn text_of(value: &impl Serialize) -> Result<Vec<u8>, WorkspaceError> {
-    let mut text = serde_json::to_vec_pretty(value).map_err(|error| WorkspaceError::Format {
+fn bytes_of(value: &impl Serialize) -> Result<Vec<u8>, WorkspaceError> {
+    let mut string = serde_json::to_vec_pretty(value).map_err(|error| WorkspaceError::Format {
         path: String::new(),
         message: error.to_string(),
     })?;
-    text.push(b'\n');
-    Ok(text)
+    string.push(b'\n');
+    Ok(string)
 }
 
 fn read<'a, T: Deserialize<'a>>(path: &str, bytes: &'a [u8]) -> Result<T, WorkspaceError> {
@@ -278,7 +278,7 @@ fn ordinary_windows_path(path: &Path) -> std::borrow::Cow<'_, Path> {
 
     if let Some(unc) = path
         .to_str()
-        .and_then(|text| text.strip_prefix(r"\\?\UNC\"))
+        .and_then(|string| string.strip_prefix(r"\\?\UNC\"))
     {
         // Dunce checks the legacy Win32 name rules only for verbatim drive paths. Apply
         // the same checks to the UNC tail before converting its server and share prefix.
@@ -387,12 +387,12 @@ fn node_file(
             name,
             values: values
                 .iter()
-                .map(|(value, Parameter { dtype, text })| {
+                .map(|(name, Parameter { dtype, value })| {
                     (
-                        value.to_string(),
+                        name.to_string(),
                         ParameterFile {
                             dtype: dtype.clone(),
-                            text: text.clone(),
+                            value: value.clone(),
                         },
                     )
                 })
@@ -413,7 +413,7 @@ pub(crate) fn files_of(saved: &Saved, root: &Path) -> Result<Files, WorkspaceErr
     files.insert(IGNORE.to_owned(), ignore_text().into_bytes());
     files.insert(
         WORKSPACE.to_owned(),
-        text_of(&WorkspaceFile { version: VERSION })?,
+        bytes_of(&WorkspaceFile { version: VERSION })?,
     );
     let bounds: BTreeMap<String, BoundsFile> = saved
         .layout
@@ -430,12 +430,12 @@ pub(crate) fn files_of(saved: &Saved, root: &Path) -> Result<Files, WorkspaceErr
             )
         })
         .collect();
-    files.insert(LAYOUT.to_owned(), text_of(&bounds)?);
+    files.insert(LAYOUT.to_owned(), bytes_of(&bounds)?);
     for (id, node) in saved.graph.nodes() {
         let folder = node_folder(id);
         files.insert(
             format!("{folder}/{NODE}"),
-            text_of(&node_file(root, id, node.name(), node.body())?)?,
+            bytes_of(&node_file(root, id, node.name(), node.body())?)?,
         );
     }
     for (id, document) in &saved.documents {
@@ -452,8 +452,8 @@ pub(crate) fn files_of(saved: &Saved, root: &Path) -> Result<Files, WorkspaceErr
 
 // -- Reading -----------------------------------------------------------------------------------
 
-fn node_id(path: &str, text: &str) -> Result<NodeId, WorkspaceError> {
-    NodeId::new(text).map_err(|error| refused(path, error))
+fn node_id(path: &str, string: &str) -> Result<NodeId, WorkspaceError> {
+    NodeId::new(string).map_err(|error| refused(path, error))
 }
 
 fn reference(path: &str, file: ReferenceFile) -> Result<Reference, WorkspaceError> {
@@ -513,13 +513,13 @@ const fn input_kind(takes: TakesFile) -> InputKind {
 /// The edits that build a graph, in the order they are made: every node is added before any
 /// node is set or connected, so that every reference names a node the graph has.
 #[derive(Default)]
-struct Plan {
+struct BuildOrder {
     adds: Vec<(String, Edit)>,
     sets: Vec<(String, Edit)>,
     connects: Vec<(String, Edit)>,
 }
 
-impl Plan {
+impl BuildOrder {
     fn node(
         &mut self,
         root: &Path,
@@ -605,14 +605,14 @@ impl Plan {
                 }
             }
             NodeFile::Parameters { values, .. } => {
-                for (value, ParameterFile { dtype, text }) in values {
+                for (parameter_name, ParameterFile { dtype, value }) in values {
                     self.sets.push((
                         at(),
                         Edit::SetParameter {
                             node: id.clone(),
-                            name: ParameterName::new(value)
+                            name: ParameterName::new(parameter_name)
                                 .map_err(|error| refused(path, error))?,
-                            parameter: Parameter { dtype, text },
+                            parameter: Parameter { dtype, value },
                         },
                     ));
                 }
@@ -658,7 +658,7 @@ fn layout(graph: &Graph, bytes: &[u8]) -> Result<Layout, WorkspaceError> {
             _ => {
                 return Err(refused(
                     LAYOUT,
-                    format!("the box of {node} has one of its width and height"),
+                    format!("the node bounds of {node} hold only one of a width and a height"),
                 ));
             }
         };
@@ -690,7 +690,7 @@ pub(crate) fn saved_of(files: &Files, root: &Path) -> Result<Saved, WorkspaceErr
     if version.version != VERSION {
         return Err(WorkspaceError::Version(version.version));
     }
-    let mut plan = Plan::default();
+    let mut order = BuildOrder::default();
     let mut steps = BTreeMap::new();
     let mut folders = BTreeMap::<NodeId, bool>::new();
     for (path, bytes) in files {
@@ -705,13 +705,13 @@ pub(crate) fn saved_of(files: &Files, root: &Path) -> Result<Saved, WorkspaceErr
         match *leaf {
             NODE => {
                 let node: NodeFile = read(path, bytes)?;
-                plan.node(root, path, &id, node)?;
+                order.node(root, path, &id, node)?;
                 folders.insert(id, true);
             }
             STEPS => {
-                let text = String::from_utf8(bytes.clone())
+                let string = String::from_utf8(bytes.clone())
                     .map_err(|_| refused(path, "the steps are not UTF-8 text"))?;
-                steps.insert(id.clone(), (path.clone(), text));
+                steps.insert(id.clone(), (path.clone(), string));
                 folders.entry(id).or_insert(false);
             }
             _ => return Err(refused(path, "the format has no such file")),
@@ -723,13 +723,13 @@ pub(crate) fn saved_of(files: &Files, root: &Path) -> Result<Saved, WorkspaceErr
             "the file is missing",
         ));
     }
-    let graph = plan.graph()?;
+    let graph = order.graph()?;
     let mut documents = BTreeMap::new();
-    for (id, (path, text)) in steps {
+    for (id, (path, string)) in steps {
         if graph.node(&id).map(dageist_graph::Node::kind) != Some(Kind::Transform) {
             return Err(refused(&path, "only a transform has steps"));
         }
-        documents.insert(id, text);
+        documents.insert(id, string);
     }
     let layout = layout(
         &graph,
@@ -760,20 +760,20 @@ mod tests {
     const SOURCE: &str = "0197a3c2-5e10-7d4b-9c1e-2b6f0a8d4e31";
     const TRANSFORM: &str = "0197a3c2-7a44-7f02-8b3d-91c5e7f2a610";
 
-    fn id(text: &str) -> NodeId {
-        NodeId::new(text).unwrap()
+    fn id(string: &str) -> NodeId {
+        NodeId::new(string).unwrap()
     }
 
     /// The files of a source and a transform that starts from it, with the transform's steps.
     fn files() -> Files {
         let mut graph = Graph::new();
-        for (text, kind, name) in [
+        for (string, kind, name) in [
             (SOURCE, Kind::Source, "Documents"),
             (TRANSFORM, Kind::Transform, "Timing"),
         ] {
             graph = graph
                 .edit(&Edit::Add {
-                    id: id(text),
+                    id: id(string),
                     kind,
                     follows: None,
                     name: Some(Name::new(name).unwrap()),
@@ -793,9 +793,9 @@ mod tests {
         format!("nodes/{of}/node.json")
     }
 
-    fn with(path: &str, text: &str) -> Files {
+    fn with(path: &str, string: &str) -> Files {
         let mut files = files();
-        files.insert(path.to_owned(), text.as_bytes().to_vec());
+        files.insert(path.to_owned(), string.as_bytes().to_vec());
         files
     }
 
@@ -1056,8 +1056,8 @@ mod tests {
         let values = with(
             &node(SOURCE),
             r#"{ "kind": "parameters", "name": "Documents", "values": {
-                "x": { "dtype": "Int64", "text": "1" },
-                "x": { "dtype": "Int64", "text": "2" } } }"#,
+                "x": { "dtype": "Int64", "value": "1" },
+                "x": { "dtype": "Int64", "value": "2" } } }"#,
         );
         assert!(refusal(&values).1.contains("\"x\" is written twice"));
         let layout = with(
@@ -1080,7 +1080,10 @@ mod tests {
         );
         let (path, message) = refusal(&layout);
         assert_eq!(path, "layout.json");
-        assert!(message.contains("one of its width and height"), "{message}");
+        assert!(
+            message.contains("only one of a width and a height"),
+            "{message}"
+        );
         let unknown = with(
             "layout.json",
             r#"{ "0197a3c3-0b19-7c88-a4e2-5d7f3b9c1e02": { "x": 0, "y": 0, "width": null, "height": null } }"#,

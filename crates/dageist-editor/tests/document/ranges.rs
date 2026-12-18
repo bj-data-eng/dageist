@@ -12,8 +12,8 @@ use dageist_engine_contract::{Dtype, Inputs, LiteralValue, TimeUnit, TimeZonePol
 use serde_json::{Value, json};
 
 use crate::support::{
-    FixtureEngine, RequestContext, call, document, expression_from, field, integer_literal, schema,
-    step,
+    FixtureEngine, RequestContext, call, column_argument, document, expression_from,
+    integer_literal, schema, step,
 };
 
 /// The requests the walk of `select(expression)` asks of an engine that counts every range as
@@ -136,7 +136,7 @@ fn an_integer_range_asks_a_bound_the_call_leaves_out_as_omitted_and_one_a_column
     );
     let by_a_column = expression_of(
         "polars.int_range",
-        json!({ "start": integer_literal(0), "end": field("a") }),
+        json!({ "start": integer_literal(0), "end": column_argument("a") }),
     );
     assert_eq!(
         asked(by_a_column),
@@ -193,7 +193,7 @@ fn a_linear_space_asks_its_number_of_samples_and_a_repeat_its_count_and_so_do_on
     );
     let by_the_rows = expression_of(
         "polars.linear_space",
-        json!({ "start": integer_literal(0), "end": integer_literal(1), "num_samples": field("a") }),
+        json!({ "start": integer_literal(0), "end": integer_literal(1), "num_samples": column_argument("a") }),
     );
     assert_eq!(
         asked(by_the_rows),
@@ -214,7 +214,7 @@ fn a_linear_space_asks_its_number_of_samples_and_a_repeat_its_count_and_so_do_on
             [RangeRequest::Repeat { count: constant(4) }],
             "{entry}"
         );
-        let by_the_rows = expression_of(entry, json!({ "n": field("a") }));
+        let by_the_rows = expression_of(entry, json!({ "n": column_argument("a") }));
         assert_eq!(
             asked(by_the_rows),
             [RangeRequest::Repeat {
@@ -282,7 +282,7 @@ fn a_time_range_asks_its_times_and_one_bound_of_a_column_is_dynamic() {
     let time = |hour| expression_of("polars.time", json!({ "hour": integer_literal(hour) }));
     let range = expression_of(
         "polars.time_range",
-        json!({ "start": time(8), "end": field("a"), "interval": { "duration": "30m" } }),
+        json!({ "start": time(8), "end": column_argument("a"), "interval": { "duration": "30m" } }),
     );
     assert_eq!(
         asked(range),

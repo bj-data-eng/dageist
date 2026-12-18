@@ -8,7 +8,7 @@
 //! from the document where the test says Polars allows it.
 
 use crate::support::{
-    RequestContext, call, col_then, document, engine_context, expression_from, field,
+    RequestContext, call, col_then, column_argument, document, engine_context, expression_from,
     fixture_engine, many, step, working_rows,
 };
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -28,7 +28,7 @@ fn side(names: [&str; 6], a: Series) -> DataFrame {
             a.with_name(a_name.into()).into(),
             Series::new(b.into(), [Some(1_i32), None, Some(3)])
                 .cast(&DataType::Date)
-                .expect("whole numbers cast to dates")
+                .expect("integers cast to dates")
                 .into(),
             Series::new(f.into(), [Some(true), Some(false), Some(true)]).into(),
             Series::new(k.into(), [1_i64, 1, 2]).into(),
@@ -54,7 +54,7 @@ fn lists_of_booleans() -> Series {
     .into_series()
 }
 
-fn arrays_of_big_numbers() -> Series {
+fn arrays_of_uint128() -> Series {
     ListChunked::from_iter([
         Some(Series::new("".into(), [1_i64, 2])),
         None,
@@ -170,15 +170,15 @@ fn assert_refused_and_not_collected(step: Value, working: &DataFrame) -> WalkRef
 }
 
 /// The sort key `when(b).then(g).min()`: the predicate is a date, which the rule of a condition's
-/// predicate refuses, and Polars drops a sort key of one value without looking at it.
+/// predicate refuses, and Polars drops a sort key of a scalar without looking at it.
 fn a_date_as_the_predicate_of_a_sort_key() -> Value {
     let key = expression_from(
         call(
             "polars.when",
-            json!({ "predicates": many(vec![field("b")]) }),
+            json!({ "predicates": many(vec![column_argument("b")]) }),
         ),
         vec![
-            call("When.then", json!({ "statement": field("g") })),
+            call("When.then", json!({ "statement": column_argument("g") })),
             call("Expr.min", json!({})),
         ],
     );
@@ -215,13 +215,13 @@ fn a_boolean_compared_with_a_date_in_a_sort_key() -> Value {
 fn dates() -> Series {
     Series::new("a".into(), [Some(1_i32), None, Some(3)])
         .cast(&DataType::Date)
-        .expect("whole numbers cast to dates")
+        .expect("integers cast to dates")
 }
 
 #[test]
 fn a_step_refused_by_a_rule_that_polars_resolves_is_refused_and_not_collected() {
     let working = working(integers());
-    // Polars resolves its schema: the sort key is one value, which it drops.
+    // Polars resolves its schema: the sort key is a scalar, which it drops.
     let asked = working
         .clone()
         .lazy()
@@ -284,12 +284,12 @@ fn a_bitwise_and_of_integers_and_strings_in_a_join_key_is_not_run_into_a_panic()
         "rk",
         vec![call(
             "Expr.and_",
-            json!({ "others": many(vec![field("rh")]) }),
+            json!({ "others": many(vec![column_argument("rh")]) }),
         )],
     );
     let walked = assert_refused_and_not_collected(
         a_join(
-            vec![field("key")],
+            vec![column_argument("key")],
             vec![key],
             json!({ "how": { "choice": "right" }, "force_parallel": { "boolean": true } }),
         ),
@@ -309,7 +309,10 @@ fn a_bitwise_and_of_a_count_and_a_string_in_a_sort_key_is_not_run_into_a_panic()
         "f",
         vec![
             call("Expr.arg_max", json!({})),
-            call("Expr.and_", json!({ "others": many(vec![field("g")]) })),
+            call(
+                "Expr.and_",
+                json!({ "others": many(vec![column_argument("g")]) }),
+            ),
         ],
     );
     assert_refused_and_not_collected(
@@ -325,11 +328,11 @@ fn a_datetime_made_of_a_quotient_in_a_join_key_is_not_run_into_a_panic() {
         call(
             "polars.datetime",
             json!({
-                "year": field("u"),
-                "month": field("u"),
+                "year": column_argument("u"),
+                "month": column_argument("u"),
                 "day": col_then(
                     "u",
-                    vec![call("Expr.truediv", json!({ "other": field("u") }))],
+                    vec![call("Expr.truediv", json!({ "other": column_argument("u") }))],
                 ),
                 "time_unit": { "choice": "ns" },
                 "ambiguous": { "choice": "raise" },
@@ -365,7 +368,7 @@ fn a_comparison_with_the_sum_of_a_null_and_a_list_is_not_run_into_a_panic() {
                 "Expr.ne",
                 json!({ "other": expression_from(
                     call("polars.lit", json!({ "value": { "boolean": null } })),
-                    vec![call("Expr.add", json!({ "other": field("a") }))],
+                    vec![call("Expr.add", json!({ "other": column_argument("a") }))],
                 ) }),
             ),
         ],
@@ -403,7 +406,7 @@ fn a_running_sum_of_the_first_of_an_array_in_a_pivot_is_not_run_into_a_panic() {
                 "aggregate_function": aggregate,
             }),
         ),
-        &working(arrays_of_big_numbers()),
+        &working(arrays_of_uint128()),
     );
 }
 

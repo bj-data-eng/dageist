@@ -9,7 +9,8 @@ use dageist_engine_contract::{Dtype, Field, Inputs, Schema, Segment, TimeZonePol
 use serde_json::{Value, json};
 
 use crate::support::{
-    RequestContext, call, col_call, document, engine_context, expression_from, field, many, step,
+    RequestContext, call, col_call, column_argument, document, engine_context, expression_from,
+    many, step,
 };
 
 /// The name of the column that holds lists or arrays of `class`.
@@ -29,7 +30,7 @@ fn the_walk_names_the_classes_of_the_columns_by_the_tables() {
         ("deep_struct", Dtype::List(Box::new(record))),
     ];
     // The schema has a column of every measured list or array class and three deeper columns.
-    let schema = Schema::try_from_fields(
+    let schema = Schema::try_from_columns(
         Representative::ALL
             .into_iter()
             .filter(|class| class.is_nested())
@@ -89,7 +90,7 @@ fn walked_class(schema: &Schema, expression: Value) -> Option<Representative> {
 fn the_walk_claims_an_array_only_when_the_arrays_have_the_same_width() {
     let two = column_of(Representative::Array(Inner::Int64));
     let three = "arr_wide";
-    let schema = Schema::try_from_fields(vec![
+    let schema = Schema::try_from_columns(vec![
         Field::new(&two, Dtype::Array(Box::new(Dtype::Int64), 2)),
         Field::new(three, Dtype::Array(Box::new(Dtype::Int64), 3)),
     ])
@@ -108,8 +109,11 @@ fn the_walk_claims_an_array_only_when_the_arrays_have_the_same_width() {
                 json!({ "predicates": many(vec![true_literal()]) }),
             ),
             vec![
-                call("When.then", json!({ "statement": field(then) })),
-                call("Then.otherwise", json!({ "statement": field(otherwise) })),
+                call("When.then", json!({ "statement": column_argument(then) })),
+                call(
+                    "Then.otherwise",
+                    json!({ "statement": column_argument(otherwise) }),
+                ),
             ],
         )
     };
@@ -118,21 +122,27 @@ fn the_walk_claims_an_array_only_when_the_arrays_have_the_same_width() {
             "an array of two plus an array of three",
             on(
                 &two,
-                vec![call("Expr.add", json!({ "other": field(three) }))],
+                vec![call("Expr.add", json!({ "other": column_argument(three) }))],
             ),
         ),
         (
             "an array of two filled with an array of three",
             on(
                 &two,
-                vec![call("Expr.fill_null", json!({ "value": field(three) }))],
+                vec![call(
+                    "Expr.fill_null",
+                    json!({ "value": column_argument(three) }),
+                )],
             ),
         ),
         (
             "an array of three filled with an array of two",
             on(
                 three,
-                vec![call("Expr.fill_null", json!({ "value": field(&two) }))],
+                vec![call(
+                    "Expr.fill_null",
+                    json!({ "value": column_argument(&two) }),
+                )],
             ),
         ),
         (
@@ -149,7 +159,10 @@ fn the_walk_claims_an_array_only_when_the_arrays_have_the_same_width() {
             "an array of two filled with an array of two",
             on(
                 &two,
-                vec![call("Expr.fill_null", json!({ "value": field(&two) }))],
+                vec![call(
+                    "Expr.fill_null",
+                    json!({ "value": column_argument(&two) }),
+                )],
             ),
         ),
         ("a condition of two arrays of two", condition(&two, &two)),
@@ -157,7 +170,7 @@ fn the_walk_claims_an_array_only_when_the_arrays_have_the_same_width() {
             "an array of three plus an array of three",
             on(
                 three,
-                vec![call("Expr.add", json!({ "other": field(three) }))],
+                vec![call("Expr.add", json!({ "other": column_argument(three) }))],
             ),
         ),
     ];

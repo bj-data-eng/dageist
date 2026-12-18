@@ -140,7 +140,7 @@ impl StringArgument {
             Self::StartOfName => "the start of the name",
             Self::EndOfName => "the end of the name",
             Self::WholeName => "the whole name",
-            Self::NotInName => "a text the name does not hold",
+            Self::NotInName => "a string the name does not hold",
             Self::NonAscii => "a letter that is no ASCII",
             Self::Dollar => "a dollar sign and a digit",
             Self::Dot => "a dot and a star",
@@ -314,7 +314,7 @@ impl Naming {
     }
 }
 
-/// The methods of `name`, each with the strings `texts`, and `alias` with them.
+/// The methods of `name`, each with the strings `strings`, and `alias` with them.
 fn namings(strings: &[StringArgument], with_replace: bool) -> Vec<Naming> {
     let mut calls = vec![Naming::Keep, Naming::ToLowercase, Naming::ToUppercase];
     for string_argument in strings {
@@ -401,7 +401,7 @@ enum Receiver {
     /// A pattern that selects the column of the cell and the helper `k`.
     PatternOfSeveral,
     /// A pattern that selects no column.
-    PatternOfNone,
+    PatternOfNoColumn,
     /// A numeric literal.
     Literal,
     /// A string literal.
@@ -432,7 +432,7 @@ enum Receiver {
     /// `when(f, n=1).then(1).otherwise(2)`: a Boolean beside a constraint.
     PredicateAndConstraint,
     /// `lit(1).filter(true, m=1)`: the key of a constraint is the only column read.
-    NumberFilteredByConstraint,
+    LiteralFilteredByConstraint,
     /// `lit(1).filter(f, m=1)`: a Boolean beside a constraint.
     LiteralFilteredByPredicateAndConstraint,
     /// `column.filter(true, m=1)`: the column filtered.
@@ -440,7 +440,7 @@ enum Receiver {
     /// `m + column`: the left side is read first.
     ColumnAddedToAnother,
     /// `1 + column`: a number on the left reads no column.
-    ColumnAddedToANumber,
+    ColumnAddedToALiteral,
     /// `coalesce(m, column)` with its arguments written the other way round.
     CoalesceOutOfOrder,
     /// `max_horizontal(m, column)`.
@@ -570,9 +570,9 @@ impl Receiver {
             "a pattern that picks several columns",
             Self::PatternOfSeveral,
         ),
-        ("a pattern that picks no column", Self::PatternOfNone),
-        ("a number typed in", Self::Literal),
-        ("a text typed in", Self::LiteralString),
+        ("a pattern that picks no column", Self::PatternOfNoColumn),
+        ("a numeric literal", Self::Literal),
+        ("a string literal", Self::LiteralString),
         ("the count of the rows", Self::Len),
         ("a range", Self::Range),
         ("a struct of two columns", Self::Struct),
@@ -599,7 +599,7 @@ impl Receiver {
         ),
         (
             "a number filtered by a constraint",
-            Self::NumberFilteredByConstraint,
+            Self::LiteralFilteredByConstraint,
         ),
         (
             "a number filtered by a flag and a constraint",
@@ -610,7 +610,7 @@ impl Receiver {
             Self::ColumnFilteredByConstraint,
         ),
         ("a column added to the column", Self::ColumnAddedToAnother),
-        ("a number added to the column", Self::ColumnAddedToANumber),
+        ("a number added to the column", Self::ColumnAddedToALiteral),
         ("a coalesce written out of order", Self::CoalesceOutOfOrder),
         ("a maximum of two columns", Self::MaxOfTwo),
         ("a duration written out of order", Self::DurationOutOfOrder),
@@ -641,7 +641,10 @@ impl Receiver {
             Self::Nested(Nest::CumSumHorizontal),
         ),
         ("a coalesce of two names", Self::Nested(Nest::Coalesce)),
-        ("a text joined of two names", Self::Nested(Nest::ConcatStr)),
+        (
+            "a string joined of two names",
+            Self::Nested(Nest::ConcatStr),
+        ),
         ("a list joined of two names", Self::Nested(Nest::ConcatList)),
         (
             "an array joined of two names",
@@ -684,7 +687,7 @@ impl Receiver {
                 ),
                 Vec::new(),
             ),
-            Self::PatternOfNone => (
+            Self::PatternOfNoColumn => (
                 call("polars.col", json!({ "name": columns(&["^zzz$"]) })),
                 Vec::new(),
             ),
@@ -767,7 +770,7 @@ impl Receiver {
                 when_by(vec![column("f")], vec![("n", int64_literal(1))]),
                 vec![then_of(int64_literal(1)), otherwise_of(int64_literal(2))],
             ),
-            Self::NumberFilteredByConstraint => (
+            Self::LiteralFilteredByConstraint => (
                 int64_literal_call(1),
                 vec![filter_by(
                     vec![true_literal()],
@@ -789,7 +792,7 @@ impl Receiver {
                 column_call("m"),
                 vec![call("Expr.add", json!({ "other": column(name) }))],
             ),
-            Self::ColumnAddedToANumber => (
+            Self::ColumnAddedToALiteral => (
                 int64_literal_call(1),
                 vec![call("Expr.add", json!({ "other": column(name) }))],
             ),
@@ -1033,7 +1036,7 @@ fn case(point: &Point) -> Result<Case, String> {
 
 fn question() -> Question {
     Question::any_refusal()
-        .at(Depth::Rows)
+        .at(Depth::Execution)
         .with_dtypes()
         .with_names()
         .cannot_tell(|_| true)
@@ -1121,7 +1124,7 @@ fn is_a_struct(held: &Column) -> bool {
 }
 
 /// The column of integers and the struct of the world.
-fn numbers_and_a_struct(name: &'static str, reason: &'static str) -> Choices<Column> {
+fn integers_and_a_struct(name: &'static str, reason: &'static str) -> Choices<Column> {
     World::get().columns(name).keep_unless(|label, held| {
         (label != "Int64" && !is_a_struct(held)).then(|| reason.to_owned())
     })
@@ -1435,7 +1438,7 @@ fn expression_verdicts() -> Verdicts<Outcome> {
     );
     Grid::<Point>::new("output-names-expressions")
         .axis(
-            numbers_and_a_struct(
+            integers_and_a_struct(
                 "column",
                 "the expression reads the name and the dtype of a column of integers, and the fields of a struct",
             ),
@@ -1461,7 +1464,7 @@ fn context_verdicts() -> Verdicts<Outcome> {
     let calls = namings(&[StringArgument::StartOfName], false);
     Grid::<Point>::new("output-names-contexts")
         .axis(
-            numbers_and_a_struct(
+            integers_and_a_struct(
                 "column",
                 "the context an expression stands in is decided by its dtype and the calls, and a column of integers and a struct hold both",
             ),
@@ -1674,7 +1677,7 @@ fn duplicate_verdicts() -> Verdicts<Outcome> {
     ];
     Grid::<Pair>::new("output-names-duplicates")
         .axis(
-            Choices::of("column", [("a column of whole numbers", ())]),
+            Choices::of("column", [("a column of integers", ())]),
             |pair, ()| {
                 let held = World::get().column("Int64").clone();
                 set_column(&mut pair.point, &held);
@@ -1986,7 +1989,7 @@ fn join_pair_verdicts() -> Verdicts<Outcome> {
         )
         .axis(
             receivers().keep_unless(|label, _| {
-                (label == "a text typed in").then(|| {
+                (label == "a string literal").then(|| {
                     "its key is a string where the key it is paired with is an integer, which \
                      Polars refuses as a join of two dtypes whatever the names, and this grid \
                      holds the names of the keys"
@@ -2136,7 +2139,7 @@ fn known_several_columns() -> Vec<Known<Kind>> {
                     "a struct of two names",
                     "a sum across two names",
                     "a text formatted of two names",
-                    "a text joined of two names",
+                    "a string joined of two names",
                     "an angle of two names",
                     "a minimum across two names",
                     "a maximum across two names",
@@ -2263,7 +2266,7 @@ fn known_concat_calls() -> Vec<Known<Kind>> {
              cannot tell whether the expression may end there, where Polars makes the \
              concatenation once, of all the columns the value names (#419)",
         )
-        .saying("the dtype of the function the expression starts with is not known"),
+        .saying("the dtype of the root of the expression is not known"),
     );
     known
 }

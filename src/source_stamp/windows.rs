@@ -24,8 +24,8 @@ pub(super) fn is_canonical(path: &Path) -> Option<()> {
     let Component::Prefix(prefix) = path.components().next()? else {
         return None;
     };
-    let text = path.to_str()?;
-    let ordinary = text.strip_prefix(r"\\?\").unwrap_or(text);
+    let string = path.to_str()?;
+    let ordinary = string.strip_prefix(r"\\?\").unwrap_or(string);
     if !path.is_absolute()
         || ordinary.contains(['*', '?', '[', ']', '{', '}'])
         || path.components().any(|component| {
@@ -41,7 +41,7 @@ pub(super) fn is_canonical(path: &Path) -> Option<()> {
     match prefix.kind() {
         Prefix::Disk(_) => {
             let canonical = path.canonicalize().ok()?;
-            (canonical.to_str()?.strip_prefix(r"\\?\")? == text).then_some(())
+            (canonical.to_str()?.strip_prefix(r"\\?\")? == string).then_some(())
         }
         Prefix::VerbatimDisk(_) => {
             let scan_path = ordinary.replace('\\', "/");

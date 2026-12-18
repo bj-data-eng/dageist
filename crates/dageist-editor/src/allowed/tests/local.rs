@@ -6,7 +6,7 @@ use crate::allowed::{
 };
 use dageist_catalog::Entry;
 use dageist_engine_contract::polars::{
-    DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, PatternError,
+    DateParseError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, PatternError,
     PolarsQuestions, QueryError, QuestionContext, RangeCount, RangeError, RangeRequest,
     TemporalDtype,
 };
@@ -67,14 +67,14 @@ impl LocalPolarsQuestions for FixtureQuestions {
         panic!("unexpected cast literal question: {value:?}, {dtype:?}")
     }
 
-    fn read_date(
+    fn parse_date(
         &self,
         request: &RequestContext,
         text: &str,
-    ) -> Result<String, QueryError<DateReadError>> {
+    ) -> Result<String, QueryError<DateParseError>> {
         request.check()?;
         assert_eq!(text, "2026-02-30", "unexpected date question");
-        Err(QueryError::Rejected(DateReadError::new(
+        Err(QueryError::Rejected(DateParseError::new(
             "invalid date".to_owned(),
         )))
     }

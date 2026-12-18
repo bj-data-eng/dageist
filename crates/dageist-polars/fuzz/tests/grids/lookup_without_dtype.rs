@@ -34,11 +34,11 @@ struct Point {
     rows: Option<usize>,
 }
 
-fn literal_with_dtype(number: i64, word: &str) -> Value {
+fn literal_with_dtype(literal: i64, word: &str) -> Value {
     expression_from(
         call(
             "polars.lit",
-            json!({ "value": { "integer": number }, "dtype": dtype(word) }),
+            json!({ "value": { "integer": literal }, "dtype": dtype(word) }),
         ),
         vec![],
     )
@@ -121,30 +121,30 @@ fn values() -> Choices<Value> {
     let mut axis = Choices::of(
         "value",
         [
-            ("a whole number typed in", integer_literal(1)),
-            ("a whole number given Int64", literal_with_dtype(1, "Int64")),
+            ("an integer literal", integer_literal(1)),
+            ("an integer given Int64", literal_with_dtype(1, "Int64")),
             (
-                "a whole number typed in, cast to Int32",
+                "an integer literal, cast to Int32",
                 then(
                     integer_literal(1),
                     [call("Expr.cast", json!({ "dtype": dtype("Int32") }))],
                 ),
             ),
-            ("a fraction typed in", float_literal(1.5)),
+            ("a float literal", float_literal(1.5)),
             (
-                "a sum of two whole numbers typed in",
+                "a sum of two integers literals",
                 then(integer_literal(1), [add(integer_literal(1))]),
             ),
             (
-                "the absolute value of a whole number typed in",
+                "the absolute value of an integer literal",
                 then(integer_literal(1), [call("Expr.abs", json!({}))]),
             ),
             (
-                "the sum of a whole number typed in",
+                "the sum of an integer literal",
                 then(integer_literal(1), [call("Expr.sum", json!({}))]),
             ),
             (
-                "a whole number typed in, cast twice",
+                "an integer literal, cast twice",
                 then(
                     integer_literal(1),
                     [
@@ -154,16 +154,16 @@ fn values() -> Choices<Value> {
                 ),
             ),
             (
-                "a sum of three whole numbers typed in",
+                "a sum of three integers literals",
                 then(
                     integer_literal(1),
                     [add(integer_literal(1)), add(integer_literal(1))],
                 ),
             ),
-            ("a text typed in", string_literal("a")),
-            ("a column of whole numbers", column("n")),
+            ("a string literal", string_literal("a")),
+            ("a column of integers", column("n")),
             (
-                "a column of whole numbers, cast to Int32",
+                "a column of integers, cast to Int32",
                 column_then(
                     "n",
                     vec![call("Expr.cast", json!({ "dtype": dtype("Int32") }))],
@@ -174,29 +174,25 @@ fn values() -> Choices<Value> {
     let mut forms = Forms::default();
     let kept = kept();
     for (label, called, entry) in &kept.calls {
-        let label = format!("a whole number typed in, then {label}");
-        forms.add(&label, "a number typed in, then", entry);
+        let label = format!("an integer literal, then {label}");
+        forms.add(&label, "a numeric literal, then", entry);
         axis = axis.with(label, then(integer_literal(1), [called.clone()]));
     }
-    axis = kept.leave_out(axis, |label| {
-        format!("a whole number typed in, then {label}")
-    });
+    axis = kept.leave_out(axis, |label| format!("an integer literal, then {label}"));
     let aggregates = aggregates();
     for (label, called, entry) in &aggregates.calls {
-        let label = format!("a column of whole numbers, then {label}");
+        let label = format!("a column of integers, then {label}");
         forms.add(&label, "a column, then", entry);
         axis = axis.with(label, column_then("n", vec![called.clone()]));
     }
-    forms.of_run(aggregates.leave_out(axis, |label| {
-        format!("a column of whole numbers, then {label}")
-    }))
+    forms.of_run(aggregates.leave_out(axis, |label| format!("a column of integers, then {label}")))
 }
 
 /// The calls that aggregate a column of integers to one numeric value: what the column is
 /// aggregated to, which a lookup in a list may be asked for in a group by. The others, which give
 /// another number of values or a dtype that is not numeric, are left out with what they do.
 fn aggregates() -> Called {
-    let is_a_number = |class: Representative| {
+    let is_numeric = |class: Representative| {
         matches!(
             class,
             Representative::Int8
@@ -219,7 +215,7 @@ fn aggregates() -> Called {
             |_, (entry, effect)| match effect {
                 Effect::Aggregates => None,
                 Effect::ChangesToOne => match axes::gives_after(entry, Representative::Int64) {
-                    Some(class) if is_a_number(class) => None,
+                    Some(class) if is_numeric(class) => None,
                     given => Some(format!(
                         "after a column of integers it gives one value of {given:?}, not numeric"
                     )),
@@ -251,29 +247,29 @@ fn lists() -> Choices<Value> {
         "list",
         [
             (
-                "a whole number repeated, gathered",
+                "an integer repeated, gathered",
                 gathered(repeat(integer_literal(1), None)),
             ),
             (
-                "a whole number repeated as Int64, gathered",
+                "an integer repeated as Int64, gathered",
                 gathered(repeat(integer_literal(1), Some("Int64"))),
             ),
             (
-                "the first 2 of a whole number repeated, gathered",
+                "the first 2 of an integer repeated, gathered",
                 gathered(then(
                     repeat(integer_literal(1), None),
                     [call("Expr.head", json!({ "n": integer_literal(2) }))],
                 )),
             ),
             (
-                "a whole number repeated, added to another, gathered",
+                "an integer repeated, added to another, gathered",
                 gathered(then(
                     repeat(integer_literal(1), None),
                     [add(integer_literal(1))],
                 )),
             ),
             (
-                "the sum of a whole number repeated, gathered",
+                "the sum of an integer repeated, gathered",
                 gathered(then(
                     repeat(integer_literal(1), None),
                     [call("Expr.sum", json!({}))],
@@ -284,7 +280,7 @@ fn lists() -> Choices<Value> {
                 gathered(repeat(float_literal(1.5), None)),
             ),
             (
-                "a text repeated, gathered",
+                "a string repeated, gathered",
                 gathered(repeat(string_literal("a"), None)),
             ),
             (
@@ -294,28 +290,25 @@ fn lists() -> Choices<Value> {
                     None,
                 )),
             ),
+            ("an integer literal, gathered", gathered(integer_literal(1))),
             (
-                "a whole number typed in, gathered",
-                gathered(integer_literal(1)),
-            ),
-            (
-                "a whole number typed in, added to another, gathered",
+                "an integer literal, added to another, gathered",
                 gathered(then(integer_literal(1), [add(integer_literal(1))])),
             ),
             (
-                "the absolute value of a whole number typed in, gathered",
+                "the absolute value of an integer literal, gathered",
                 gathered(then(integer_literal(1), [call("Expr.abs", json!({}))])),
             ),
-            ("a column of whole numbers, gathered", gathered(column("n"))),
+            ("a column of integers, gathered", gathered(column("n"))),
         ],
     );
     let mut forms = Forms::default();
     let kept = kept();
     for (label, called, entry) in &kept.calls {
-        let repeated = format!("a whole number repeated, then {label}, gathered");
-        let without_dtype_label = format!("a whole number typed in, then {label}, gathered");
+        let repeated = format!("an integer repeated, then {label}, gathered");
+        let without_dtype_label = format!("an integer literal, then {label}, gathered");
         forms.add(&repeated, "repeated, then, gathered", entry);
-        forms.add(&without_dtype_label, "typed in, then, gathered", entry);
+        forms.add(&without_dtype_label, "a literal, then, gathered", entry);
         axis = axis
             .with(
                 repeated,
@@ -327,19 +320,19 @@ fn lists() -> Choices<Value> {
             );
     }
     axis = kept.leave_out(axis, |label| {
-        format!("a whole number repeated, then {label}, gathered")
+        format!("an integer repeated, then {label}, gathered")
     });
     axis = kept.leave_out(axis, |label| {
-        format!("a whole number typed in, then {label}, gathered")
+        format!("an integer literal, then {label}, gathered")
     });
     let after = after_a_list();
     for (label, called, entry) in &after.calls {
-        let repeated = format!("a whole number repeated, gathered, then {label}");
-        let without_dtype_label = format!("a whole number typed in, gathered, then {label}");
+        let repeated = format!("an integer repeated, gathered, then {label}");
+        let without_dtype_label = format!("an integer literal, gathered, then {label}");
         let repeated_with_dtype_label =
-            format!("a whole number repeated as Int64, gathered, then {label}");
+            format!("an integer repeated as Int64, gathered, then {label}");
         forms.add(&repeated, "repeated, gathered, then", entry);
-        forms.add(&without_dtype_label, "typed in, gathered, then", entry);
+        forms.add(&without_dtype_label, "a literal, gathered, then", entry);
         forms.add(
             &repeated_with_dtype_label,
             "repeated as Int64, gathered, then",
@@ -363,9 +356,9 @@ fn lists() -> Choices<Value> {
             );
     }
     for root in [
-        "a whole number repeated, gathered",
-        "a whole number typed in, gathered",
-        "a whole number repeated as Int64, gathered",
+        "an integer repeated, gathered",
+        "an integer literal, gathered",
+        "an integer repeated as Int64, gathered",
     ] {
         axis = after.leave_out(axis, |label| format!("{root}, then {label}"));
     }
@@ -500,9 +493,9 @@ fn lists_after(calls: &[&str], only_without_dtype: bool) -> Vec<String> {
 /// literals without an explicit dtype.
 fn lookup_known() -> Known<Kind> {
     const ALWAYS_FOLDED: [&str; 3] = [
-        "a whole number typed in",
-        "a whole number given Int64",
-        "a whole number typed in, cast to Int32",
+        "an integer literal",
+        "an integer given Int64",
+        "an integer literal, cast to Int32",
     ];
     Known::new(
         Kind::Stricter,
@@ -533,7 +526,7 @@ fn another_integer() -> Vec<String> {
     values()
         .iter()
         .map(|(label, _)| label.to_owned())
-        .filter(|label| label.starts_with("a column of whole numbers"))
+        .filter(|label| label.starts_with("a column of integers"))
         .filter(|label| !label.contains("Int32"))
         .collect()
 }
@@ -668,7 +661,7 @@ fn column_known() -> Vec<Known<Kind>> {
                 .one_of("list", lists_without_dtype())
                 .one_of("context", ordering_contexts())
                 .is("table", "3 rows"),
-            "the value a column is aggregated to is one value, which as the key a table is sorted \
+            "the value a column is aggregated to is a scalar, which as the key a table is sorted \
              by or as the order of a window orders no row, so that Polars accepts it without \
              making the set to look in: the walk refuses an integer other than an Int32 beside \
              such a list in every context, stricter by design where Polars skips a part",
@@ -691,10 +684,10 @@ fn known_two_gathers_fail() -> Known<Kind> {
     Known::new(
         Kind::WorkerDiffers,
         Pattern::new()
-            .is("value", "a column of whole numbers, then Expr.gather")
+            .is("value", "a column of integers, then Expr.gather")
             .is(
                 "list",
-                "a whole number repeated as Int64, gathered, then Expr.gather",
+                "an integer repeated as Int64, gathered, then Expr.gather",
             )
             .is("table", "3 rows"),
         "the value and the list are both gathered by an index out of bounds of the three rows, so \
@@ -843,7 +836,7 @@ fn known_elsewhere() -> Vec<Known<Kind>> {
                     "list",
                     lists_after(&["Expr.drop_nans", "Expr.drop_nulls", "Expr.gather"], true),
                 )
-                .is("value", "a whole number typed in, cast to Int32")
+                .is("value", "an integer literal, cast to Int32")
                 .one_of(
                     "context",
                     [
@@ -876,11 +869,8 @@ fn known_elsewhere() -> Vec<Known<Kind>> {
         Known::new(
             Kind::Stricter,
             Pattern::new()
-                .is("value", "a column of whole numbers, cast to Int32")
-                .is(
-                    "list",
-                    "a whole number typed in, added to another, gathered",
-                )
+                .is("value", "a column of integers, cast to Int32")
+                .is("list", "an integer literal, added to another, gathered")
                 .one_of(
                     "context",
                     [
@@ -900,7 +890,7 @@ fn known_elsewhere() -> Vec<Known<Kind>> {
         Known::new(
             Kind::Stricter,
             Pattern::new()
-                .is("value", "a column of whole numbers, then Expr.gather")
+                .is("value", "a column of integers, then Expr.gather")
                 .one_of(
                     "context",
                     [

@@ -12,7 +12,7 @@ import type {
   EntryView,
   InsertionPointView,
   ParameterView,
-  PositionView,
+  ContextPositionView,
 } from '@dageist/host';
 
 import type { Catalogue } from '../src/model/catalogue';
@@ -21,7 +21,7 @@ import { isStep } from '../src/model/steps';
 import type { ParameterControl } from '../src/model/controls';
 import { settingOf } from '../src/model/controls';
 import {
-  FIELD_ID,
+  COLUMN_ID,
   FURTHER_THEN,
   FURTHER_WHENS,
   LITERAL_ID,
@@ -60,7 +60,7 @@ export function isDrawn(control: ParameterControl): boolean {
  */
 function outerIsDrawn(catalogue: Catalogue, context: ContextView): boolean {
   const stands = (parameter: ParameterView): boolean =>
-    parameter.position?.kind === 'outer' && parameter.position.name === context.outer;
+    parameter.contextPosition?.kind === 'outer' && parameter.contextPosition.name === context.outer;
   return (
     VERBS.some((verb) =>
       (catalogue.entries.get(verbId(verb))?.parameters ?? []).some(
@@ -84,8 +84,8 @@ function nestedIsDrawn(catalogue: Catalogue, nested: string): boolean {
   return [...catalogue.entries.values()].some((entry) =>
     entry.parameters.some(
       (parameter) =>
-        parameter.position?.kind === 'nested' &&
-        parameter.position.name === nested &&
+        parameter.contextPosition?.kind === 'nested' &&
+        parameter.contextPosition.name === nested &&
         ['argument', 'option', 'entry'].includes(settingOf(entry, parameter).by),
     ),
   );
@@ -97,15 +97,15 @@ function nestedIsDrawn(catalogue: Catalogue, nested: string): boolean {
  * name, or the step's first parameter, as `settingOf` says.
  */
 function argumentHolds(catalogue: Catalogue, context: ContextView): boolean {
-  const innermost: PositionView =
+  const innermost: ContextPositionView =
     context.nested === null
       ? { kind: 'outer', name: context.outer }
       : { kind: 'nested', name: context.nested };
   return [...catalogue.entries.values()].some((entry) =>
     entry.parameters.some(
       (parameter) =>
-        parameter.position?.kind === innermost.kind &&
-        parameter.position.name === innermost.name &&
+        parameter.contextPosition?.kind === innermost.kind &&
+        parameter.contextPosition.name === innermost.name &&
         settingOf(entry, parameter).by === 'argument',
     ),
   );
@@ -187,8 +187,8 @@ const MADE_WITH_WHEN: ReadonlySet<string> = new Set([
 
 /** Returns how the editor picks or makes `entry`. */
 export function routeOf(entry: EntryView): Route {
-  // A column is one `fields` picks and a literal one `values` does.
-  if (entry.id === FIELD_ID) return { route: 'group', group: 'fields' };
+  // A column is one `columns` picks and a literal one `values` does.
+  if (entry.id === COLUMN_ID) return { route: 'group', group: 'columns' };
   if (entry.id === LITERAL_ID) return { route: 'group', group: 'values' };
   // Every other function begins an expression from the list of functions, and `when` is one of
   // them.

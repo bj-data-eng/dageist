@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 
 use crate::doc;
 
-/// A value a literal is written as, which is one value type of the document's: an integer, a float,
+/// A value a literal is written as, which is a scalar type of the document's: an integer, a float,
 /// a string, a Boolean or a null.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Written {
@@ -366,10 +366,7 @@ pub fn edge_floats() -> Choices<Written> {
         f64::from(f32::MIN_POSITIVE),
     ];
     for edge in integer_edges() {
-        numbers.push(
-            edge.parse::<f64>()
-                .expect("a whole number reads as a float"),
-        );
+        numbers.push(edge.parse::<f64>().expect("an integer reads as a float"));
     }
     for limit in exact_limits() {
         numbers.push(limit as f64);
@@ -486,9 +483,9 @@ pub fn of_run(values: Choices<Written>, every: usize) -> Choices<Written> {
         &format!("one value in every {every} of each kind"),
         |_, written| {
             let kind = match written {
-                Written::Integer(_) => "a whole number",
+                Written::Integer(_) => "an integer",
                 Written::Float(_) => "a number with a fraction",
-                Written::String(_) => "a text",
+                Written::String(_) => "a string",
                 Written::Boolean(_) => "a flag",
                 Written::Null => "a null",
             };
@@ -509,13 +506,13 @@ pub fn dtype_words_of_run() -> Choices<Option<String>> {
 }
 
 /// The dtype words of `words` at the run's [`Scale`]: a quick run keeps `none` and one of each
-/// dtype group, as [`kind_of_run`](crate::axes::kind_of_run) says.
+/// dtype group, as [`dtype_group_of_run`](crate::axes::dtype_group_of_run) says.
 #[must_use]
 pub fn words_of_run(words: Choices<Option<String>>) -> Choices<Option<String>> {
     words.one_of_each(
         Scale::of_run(),
-        "kind of class, each class of moment its own",
-        |label, _| Representative::from_name(label).map_or("none", crate::axes::kind_of_run),
+        "dtype group of class, each Datetime class its own",
+        |label, _| Representative::from_name(label).map_or("none", crate::axes::dtype_group_of_run),
     )
 }
 

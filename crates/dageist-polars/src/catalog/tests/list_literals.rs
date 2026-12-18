@@ -37,7 +37,7 @@ fn integer_literal(value: i64) -> Argument {
     Argument::Integer(value)
 }
 
-fn nothing() -> Argument {
+fn null_boolean() -> Argument {
     Argument::Boolean(None)
 }
 
@@ -63,14 +63,14 @@ fn a_list_of_floats_is_a_list_of_floats_of_64_bits() {
 
 #[test]
 fn the_first_element_that_is_no_null_types_the_list_and_a_null_is_kept() {
-    let (dtype, value) = selected(&listed(vec![nothing(), integer_literal(1)], None));
+    let (dtype, value) = selected(&listed(vec![null_boolean(), integer_literal(1)], None));
     assert_eq!(dtype, DataType::List(Box::new(DataType::Int64)));
     assert_eq!(value, "[null, 1]");
     let (dtype, value) = selected(&listed(vec![string("a"), string("b")], None));
     assert_eq!(dtype, DataType::List(Box::new(DataType::String)));
     assert_eq!(value, "[\"a\", \"b\"]");
     let (dtype, value) = selected(&listed(
-        vec![Argument::Boolean(Some(true)), nothing()],
+        vec![Argument::Boolean(Some(true)), null_boolean()],
         None,
     ));
     assert_eq!(dtype, DataType::List(Box::new(DataType::Boolean)));
@@ -133,7 +133,7 @@ fn a_dtype_that_is_not_of_a_list_is_refused_and_so_is_a_value_it_cannot_hold() {
 }
 
 #[test]
-fn a_list_literal_stays_one_value_beside_the_rows() {
+fn a_list_literal_stays_a_scalar_beside_the_rows() {
     let frame = df!("x" => [10_i64, 20, 30]).expect("a table").lazy();
     let built = function(
         "polars.lit",
@@ -233,7 +233,7 @@ fn a_date_a_datetime_and_a_time_are_integers_or_the_strings_they_are_parsed_from
         DataType::Datetime(TimeUnit::Microseconds, None),
     );
     assert_eq!(
-        format!("{}", datetime.get(0).expect("a moment")),
+        format!("{}", datetime.get(0).expect("a `Datetime`")),
         "1970-01-01 00:00:00.000001"
     );
     let offset = elements(
@@ -244,11 +244,11 @@ fn a_date_a_datetime_and_a_time_are_integers_or_the_strings_they_are_parsed_from
         DataType::Datetime(TimeUnit::Microseconds, None),
     );
     assert_eq!(
-        format!("{}", offset.get(0).expect("a moment")),
+        format!("{}", offset.get(0).expect("a `Datetime`")),
         "2020-01-05 23:02:03"
     );
     assert_eq!(
-        format!("{}", offset.get(1).expect("a moment")),
+        format!("{}", offset.get(1).expect("a `Datetime`")),
         "2020-01-06 01:02:03"
     );
     // A `Datetime` of a zone, of a time unit other than nanoseconds: a string is parsed in the
@@ -266,7 +266,7 @@ fn a_date_a_datetime_and_a_time_are_integers_or_the_strings_they_are_parsed_from
                 TimeZone::opt_try_new(Some("Europe/Berlin")).expect("a zone"),
             ),
         );
-        assert_eq!(format!("{}", berlin.get(0).expect("a moment")), said);
+        assert_eq!(format!("{}", berlin.get(0).expect("a `Datetime`")), said);
     }
     let named = elements(vec![string("2020-01-06")], DataType::Date);
     assert_eq!(format!("{}", named.get(0).expect("a day")), "2020-01-06");
@@ -333,11 +333,11 @@ fn a_string_that_follows_another_pattern_than_the_first_is_refused_not_made_a_nu
         naive.clone(),
     );
     assert_eq!(
-        format!("{}", both.get(0).expect("a moment")),
+        format!("{}", both.get(0).expect("a `Datetime`")),
         "2020-01-06 00:00:00"
     );
     assert_eq!(
-        format!("{}", both.get(1).expect("a moment")),
+        format!("{}", both.get(1).expect("a `Datetime`")),
         "2020-01-06 01:02:03"
     );
     let spaced = elements(
@@ -347,7 +347,7 @@ fn a_string_that_follows_another_pattern_than_the_first_is_refused_not_made_a_nu
     assert_eq!(spaced.null_count(), 0);
     let times = elements(vec![string("01:02:03"), string("1:2:3")], DataType::Time);
     assert_eq!(times.null_count(), 0);
-    let kept = elements(vec![string("2020-01-06"), nothing()], DataType::Date);
+    let kept = elements(vec![string("2020-01-06"), null_boolean()], DataType::Date);
     assert_eq!(kept.null_count(), 1);
     assert_eq!(format!("{}", kept.get(0).expect("a day")), "2020-01-06");
 }
@@ -387,17 +387,17 @@ fn a_string_in_a_list_literal_of_durations_is_refused_by_what_the_literal_takes(
         ),
     ] {
         let given = listed(
-            vec![string("x"), nothing()],
+            vec![string("x"), null_boolean()],
             Some(DataType::List(Box::new(DataType::Duration(unit)))),
         );
-        let refused = function("polars.lit", &given).expect_err("a string as a length of time");
+        let refused = function("polars.lit", &given).expect_err("a string as a `Duration`");
         assert_eq!(refused.to_string(), said);
     }
 }
 
 #[test]
 fn booleans_and_strings_are_held_only_by_their_own_dtype() {
-    let booleans = elements(vec![boolean(true), nothing()], DataType::Boolean);
+    let booleans = elements(vec![boolean(true), null_boolean()], DataType::Boolean);
     assert_eq!(
         booleans.get(1).expect("a null"),
         polars::prelude::AnyValue::Null
@@ -406,7 +406,7 @@ fn booleans_and_strings_are_held_only_by_their_own_dtype() {
     assert!(refused(vec![integer_literal(1)], DataType::String));
     assert!(refused(vec![boolean(true)], DataType::String));
     let strings = elements(vec![string("a")], DataType::String);
-    assert_eq!(strings.str().expect("text").get(0), Some("a"));
+    assert_eq!(strings.str().expect("a string").get(0), Some("a"));
 }
 
 #[test]
@@ -470,33 +470,37 @@ fn an_element_python_cannot_read_is_named_by_the_type_found() {
 fn a_null_beside_elements_of_more_than_one_dtype_is_refused_as_polars_refuses_it() {
     // Python names the dtype it gives the list, the first of `String`, `Float64` and `Int64` that
     // one of the elements has, and the first element of another dtype. Polars raises it as a
-    // mismatch of the schema; the text is Polars' message for the list, without the context
+    // mismatch of the schema; the message is Polars' own for the list, without the context
     // Polars attaches to an error it raises while it builds a `Series`.
     for (items, said) in [
         (
-            vec![Argument::Boolean(Some(true)), integer_literal(1), nothing()],
+            vec![
+                Argument::Boolean(Some(true)),
+                integer_literal(1),
+                null_boolean(),
+            ],
             "unexpected value while building Series of type Int64; found value of type Boolean: true",
         ),
         (
-            vec![nothing(), integer_literal(1), Argument::Float(1.5)],
+            vec![null_boolean(), integer_literal(1), Argument::Float(1.5)],
             "unexpected value while building Series of type Float64; found value of type Int64: 1",
         ),
         (
-            vec![integer_literal(1), nothing(), string("a")],
+            vec![integer_literal(1), null_boolean(), string("a")],
             "unexpected value while building Series of type String; found value of type Int64: 1",
         ),
         (
-            vec![string("a"), nothing(), Argument::Float(1.5)],
+            vec![string("a"), null_boolean(), Argument::Float(1.5)],
             "unexpected value while building Series of type String; found value of type Float64: 1.5",
         ),
         (
-            vec![string("a"), nothing(), Argument::Boolean(Some(true))],
+            vec![string("a"), null_boolean(), Argument::Boolean(Some(true))],
             "unexpected value while building Series of type String; found value of type Boolean: true",
         ),
         (
             vec![
                 Argument::Float(1.5),
-                nothing(),
+                null_boolean(),
                 Argument::Boolean(Some(true)),
             ],
             "unexpected value while building Series of type Float64; found value of type Boolean: true",
@@ -505,7 +509,7 @@ fn a_null_beside_elements_of_more_than_one_dtype_is_refused_as_polars_refuses_it
             vec![
                 integer_literal(1),
                 Argument::Float(1.5),
-                nothing(),
+                null_boolean(),
                 string("a"),
             ],
             "unexpected value while building Series of type String; found value of type Int64: 1",

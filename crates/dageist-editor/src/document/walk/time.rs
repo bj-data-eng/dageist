@@ -14,7 +14,7 @@ use std::borrow::Cow;
 /// What a function that finds the supertype of its expressions gives: the class of their supertype,
 /// and the unit, the zone and the width that class has where the expressions that are of it agree
 /// on one, which the pairs of the dtype table do not say, as they hold one example of a class.
-pub(super) struct Met {
+pub(super) struct Supertype {
     /// The class of their supertype.
     pub(super) class: Representative,
     /// The unit of a `Datetime` or a `Duration`: the coarsest of the expressions that are of the
@@ -60,7 +60,7 @@ enum Wrapped {
     InAnArray,
 }
 
-impl Met {
+impl Supertype {
     /// The supertype of `arguments`, where the table says it as `result`.
     pub(super) fn of(
         function: &str,
@@ -333,7 +333,7 @@ pub(super) fn made_dtype(root: &Call, policy: TimeZonePolicy) -> Option<Dtype> {
         // otherwise.
         "polars.datetime_range" => {
             let interval = match root.argument("interval") {
-                Some(Value::Duration(text)) => text.as_str(),
+                Some(Value::Duration(duration)) => duration.as_str(),
                 _ => "1d",
             };
             let unit = match time_unit_word(root, "time_unit") {
@@ -369,7 +369,7 @@ pub(super) const DATETIME_PARTS: [&str; 7] = [
 
 /// The parts a `Duration` is made of, which `polars.duration` folds into a literal where all
 /// are.
-pub(super) const PARTS_OF_A_LENGTH: [&str; 8] = [
+pub(super) const DURATION_PARTS: [&str; 8] = [
     "weeks",
     "days",
     "hours",
@@ -380,7 +380,7 @@ pub(super) const PARTS_OF_A_LENGTH: [&str; 8] = [
     "nanoseconds",
 ];
 
-/// Checks the typed-in parts in order, stopping where any is a value Polars cannot fold.
+/// Checks the parts given as literals in order, stopping where any is a value Polars cannot fold.
 pub(super) fn all_parts_fold(
     root: &Call,
     parts: &[&str],
@@ -416,7 +416,7 @@ pub(super) fn is_folded_into_a_literal(
             &DATETIME_PARTS,
             matches!(root.argument("time_zone"), Some(Value::TimeZone(Some(_)))),
         ),
-        "polars.duration" => (&PARTS_OF_A_LENGTH, false),
+        "polars.duration" => (&DURATION_PARTS, false),
         _ => return Ok(false),
     };
     if zoned {
@@ -622,7 +622,7 @@ impl Walker<'_> {
     /// The names of the zones of two of the `Datetime` values that a function casts to their
     /// supertype, where both are known and they differ: Polars finds no supertype of the `Datetime`
     /// values of two zones.
-    pub(super) fn meeting_clash(
+    pub(super) fn supertype_zone_clash(
         &self,
         arguments: &[(String, Operand)],
     ) -> Option<(String, String)> {
@@ -641,7 +641,7 @@ impl Walker<'_> {
     /// The names of the two zones of the bounds `start` and `end` of a range, where both are
     /// `Datetime` values, their zones are known and they differ.
     pub(super) fn bounds_clash(&self, arguments: &[(String, Operand)]) -> Option<(String, String)> {
-        const NONE: &str = "no time zone";
+        const NAIVE: &str = "no time zone";
         let zone_of = |name: &str| {
             arguments
                 .iter()
@@ -653,8 +653,8 @@ impl Walker<'_> {
             (Zone::Named(first), Zone::Named(second)) if first != second => {
                 Some((named(first), named(second)))
             }
-            (Zone::Named(first), Zone::Naive) => Some((named(first), NONE.to_owned())),
-            (Zone::Naive, Zone::Named(second)) => Some((NONE.to_owned(), named(second))),
+            (Zone::Named(first), Zone::Naive) => Some((named(first), NAIVE.to_owned())),
+            (Zone::Naive, Zone::Named(second)) => Some((NAIVE.to_owned(), named(second))),
             _ => None,
         }
     }

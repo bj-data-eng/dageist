@@ -7,9 +7,9 @@
  * an argument may have, is the engine's to say, through its offers.
  */
 
-import type { CatalogueView, EntryView, ParameterView, PositionView } from '@dageist/host';
+import type { CatalogueView, EntryView, ParameterView, ContextPositionView } from '@dageist/host';
 
-import { assertNever } from './frame';
+import { assertNever } from './schema';
 
 /** The catalogue as the editor reads it. */
 export interface Catalogue {
@@ -108,8 +108,11 @@ export function argumentOf(entry: EntryView): ArgumentParameter | null {
 }
 
 /** Returns the position that holds the expression the parameter `name` of `entry` takes, or `null` when no named position does. */
-export function positionOfParameter(entry: EntryView | null, name: string): PositionView | null {
-  return entry?.parameters.find((parameter) => parameter.name === name)?.position ?? null;
+export function contextPositionOfParameter(
+  entry: EntryView | null,
+  name: string,
+): ContextPositionView | null {
+  return entry?.parameters.find((parameter) => parameter.name === name)?.contextPosition ?? null;
 }
 
 /** The words of a condition that the catalogue gives entries to. */
@@ -276,7 +279,7 @@ export function stepOptionParameters(
  * `agg` are. The other parameters of such a call are drawn as the options of its name.
  */
 export function groupedHeadOf(entry: EntryView): readonly ParameterView[] {
-  return entry.parameters.filter((parameter) => parameter.position !== null);
+  return entry.parameters.filter((parameter) => parameter.contextPosition !== null);
 }
 
 /** What a call on a group by is there, as the catalogue says: the predicate of the groups it keeps, or the call that finishes the grouping. */

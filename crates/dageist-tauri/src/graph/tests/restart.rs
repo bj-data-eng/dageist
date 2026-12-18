@@ -21,7 +21,7 @@ use std::time::{Duration, Instant};
 
 use dageist_engine_client::{EngineClient, WorkerLaunch};
 use dageist_engine_contract::polars::{
-    DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, PatternError,
+    DateParseError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, PatternError,
     QueryError, RangeCount, RangeError, RangeRequest, TemporalDtype,
 };
 use dageist_engine_contract::wire::{
@@ -61,7 +61,7 @@ const IDLE_EXIT: &str = "idle-exit";
 
 /// The number the file `name` of `root` holds, or 0 where there is none.
 fn count_in(root: &Path, name: &str) -> usize {
-    fs::read_to_string(root.join(name)).map_or(0, |text| text.parse().unwrap())
+    fs::read_to_string(root.join(name)).map_or(0, |contents| contents.parse().unwrap())
 }
 
 fn read_control(input: &mut impl Read) -> Option<WireControl> {
@@ -171,12 +171,12 @@ fn a_controlled_graph_worker() {
                 .unwrap()
                 .encode()
                 .unwrap();
-            let text = String::from_utf8(written.payload().to_vec()).unwrap();
-            assert!(text.contains(r#""kind":"request""#));
-            let text = text.replace(r#""kind":"request""#, r#""kind":"stopped""#);
+            let payload = String::from_utf8(written.payload().to_vec()).unwrap();
+            assert!(payload.contains(r#""kind":"request""#));
+            let payload = payload.replace(r#""kind":"request""#, r#""kind":"stopped""#);
             frame_out(
                 &mut output,
-                &WireFrame::new(FrameKind::Control, text.into_bytes()).unwrap(),
+                &WireFrame::new(FrameKind::Control, payload.into_bytes()).unwrap(),
             );
             continue;
         }
@@ -493,11 +493,11 @@ impl LocalPolarsQuestions for AfterAnIdleEnd {
             -> Result<Option<Dtype>, QueryError<LiteralError>>;
         fn cast_literal(request: &RequestContext, value: &LiteralValue, dtype: &DocumentDtype)
             -> Result<Scalar, QueryError<LiteralError>>;
-        fn read_date(request: &RequestContext, text: &str) -> Result<String, QueryError<DateReadError>>;
-        fn check_pattern(request: &RequestContext, text: &str) -> Result<(), QueryError<PatternError>>;
-        fn check_json_path(request: &RequestContext, text: &str) -> Result<(), QueryError<PatternError>>;
-        fn pattern_groups(request: &RequestContext, text: &str) -> Result<Vec<String>, QueryError<PatternError>>;
-        fn check_duration(request: &RequestContext, text: &str, using: DurationUse, on: &TemporalDtype)
+        fn parse_date(request: &RequestContext, date: &str) -> Result<String, QueryError<DateParseError>>;
+        fn check_pattern(request: &RequestContext, pattern: &str) -> Result<(), QueryError<PatternError>>;
+        fn check_json_path(request: &RequestContext, path: &str) -> Result<(), QueryError<PatternError>>;
+        fn pattern_groups(request: &RequestContext, pattern: &str) -> Result<Vec<String>, QueryError<PatternError>>;
+        fn check_duration(request: &RequestContext, duration: &str, using: DurationUse, on: &TemporalDtype)
             -> Result<(), QueryError<DurationError>>;
         fn range_count(request: &RequestContext, range: &RangeRequest)
             -> Result<RangeCount, QueryError<RangeError>>;
@@ -576,7 +576,7 @@ impl InputReads for AfterAnIdleEnd {
     delegate! {
         fn read_column(request: &RequestContext, frame: &Frame, column: &str)
             -> Result<ConnectedColumn, QueryError<InputError>>;
-        fn read_parameter(request: &RequestContext, dtype: &str, text: &str) -> Result<Scalar, QueryError<InputError>>;
+        fn parse_parameter(request: &RequestContext, dtype: &str, string: &str) -> Result<Scalar, QueryError<InputError>>;
         fn describe_inputs(request: &RequestContext, inputs: &Inputs) -> Result<Vec<InputDescription>, QueryError<InputError>>;
     }
 }

@@ -6,7 +6,7 @@
       "verdict": {
         "kind": "allowed",
         "result": "Boolean",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
@@ -18,7 +18,7 @@
       "verdict": {
         "kind": "allowed",
         "result": "Int64",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "refused",
           "refusal": {
@@ -40,7 +40,7 @@
       "verdict": {
         "kind": "allowed",
         "result": "Boolean",
-        "shape": "one",
+        "resultLength": "scalar",
         "ending": {
           "kind": "allowed"
         }
@@ -52,7 +52,7 @@
       "verdict": {
         "kind": "allowed",
         "result": "Date",
-        "shape": "counted",
+        "resultLength": "counted",
         "ending": {
           "kind": "refused",
           "refusal": {

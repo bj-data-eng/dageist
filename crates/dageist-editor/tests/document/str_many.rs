@@ -12,7 +12,7 @@ use crate::support::{
 };
 
 fn schema() -> Schema {
-    Schema::try_from_fields(vec![
+    Schema::try_from_columns(vec![
         Field::new("t", Dtype::String),
         Field::new("n", Dtype::Int64),
     ])
@@ -164,7 +164,7 @@ fn lists_of_the_table() -> [Value; 7] {
 }
 
 #[test]
-fn two_list_literals_are_refused_where_polars_refuses_them_and_for_what_it_meets_first() {
+fn two_list_literals_are_refused_where_polars_refuses_them_and_for_what_it_coerces_first() {
     let lists = lists_of_the_table();
     for (patterns, (patterns_name, row)) in lists.iter().zip(POLARS) {
         for ((replacements, (replacements_name, _)), said) in lists.iter().zip(POLARS).zip(row) {
@@ -341,7 +341,7 @@ fn the_other_methods_take_a_null_among_their_patterns() {
 fn a_sliced_list_literal_is_no_list_literal_whose_length_is_read() {
     // Three strings truncated to two of them are as many as the two that replace them, which the
     // rule would refuse if it read the three.
-    let cut = expression_from(
+    let sliced = expression_from(
         call(
             "polars.lit",
             json!({ "value": { "list": [{ "string": "a" }, { "string": "b" }, { "string": "c" }] } }),
@@ -349,7 +349,7 @@ fn a_sliced_list_literal_is_no_list_literal_whose_length_is_read() {
         vec![call("Expr.list.head", json!({ "n": integer_literal(2) }))],
     );
     assert_ne!(
-        refused_by(replacing(cut, words(&["1", "2"]))).as_deref(),
+        refused_by(replacing(sliced, words(&["1", "2"]))).as_deref(),
         Some("replacement-list-meets-the-patterns")
     );
 }

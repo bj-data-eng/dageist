@@ -8,16 +8,17 @@
 
 import { createContext, useContext, useState } from 'react';
 
-import type { PositionView } from '@dageist/host';
+import type { ContextPositionView } from '@dageist/host';
 
-import { NO_POSITIONS } from './model/insertionPoint';
+import { NO_CONTEXT_POSITIONS } from './model/insertionPoint';
 
 /** The positions that hold the expression being drawn, outermost first. Empty where none is known. */
-export const PositionsContext = createContext<readonly PositionView[]>(NO_POSITIONS);
+export const ContextPositionsContext =
+  createContext<readonly ContextPositionView[]>(NO_CONTEXT_POSITIONS);
 
 /** Returns the positions that hold the expression being drawn. */
-export function usePositions(): readonly PositionView[] {
-  return useContext(PositionsContext);
+export function useContextPositions(): readonly ContextPositionView[] {
+  return useContext(ContextPositionsContext);
 }
 
 /** What a list reports of itself, for the caller that asks the engine only while it is open. */

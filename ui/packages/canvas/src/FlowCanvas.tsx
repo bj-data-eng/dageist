@@ -241,8 +241,8 @@ function Flow({
           followingPosition(latest.current, node),
         );
       },
-      setParameter: (node, name, dtype, text) => {
-        send({ edit: 'setParameter', node, name, dtype, text });
+      setParameter: (node, name, dtype, entered) => {
+        send({ edit: 'setParameter', node, name, dtype, value: entered });
       },
       removeParameter: (node, name) => {
         send({ edit: 'removeParameter', node, name });

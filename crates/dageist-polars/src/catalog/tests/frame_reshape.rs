@@ -18,7 +18,7 @@ use crate::catalog::{Argument, Arguments};
 use dageist_engine_contract::BuildError;
 
 use super::build::{
-    boolean, columns, floats, integers, many, none, pairs, run, schema, step, string,
+    boolean, columns, floats, integers, many, no_arguments, pairs, run, schema, step, string,
 };
 
 fn scalars() -> LazyFrame {
@@ -133,7 +133,7 @@ fn strings(frame: &DataFrame, name: &str) -> Vec<Option<String>> {
         .collect()
 }
 
-fn small(frame: &DataFrame, name: &str) -> Vec<Option<i8>> {
+fn int8_values(frame: &DataFrame, name: &str) -> Vec<Option<i8>> {
     frame.column(name).unwrap().i8().unwrap().iter().collect()
 }
 
@@ -191,7 +191,7 @@ fn cast_gives_each_pair_its_column_the_dtype_and_leaves_the_other_columns() {
         [Some("1".into()), Some("x".into()), None]
     );
     // 0.5 and 2.5 cast to an integer by truncating, as Python's does.
-    assert_eq!(small(&frame, "f"), [Some(0), None, Some(2)]);
+    assert_eq!(int8_values(&frame, "f"), [Some(0), None, Some(2)]);
 }
 
 /// Python's `cast(pl.String)`: one dtype casts every column.
@@ -229,7 +229,7 @@ fn cast_of_no_pair_leaves_every_column_as_it_was() {
     assert_eq!(integers(&frame, "i"), [Some(1), None, Some(3)]);
 }
 
-/// Python's `cast({"s": pl.Int64})` and the same with `strict=False`: a string that is no number
+/// Python's `cast({"s": pl.Int64})` and the same with `strict=False`: a string that is not an integer
 /// refuses the cast where it is strict, which it is where `strict` is not given, and gives a null
 /// where it is not.
 #[test]
@@ -249,7 +249,7 @@ fn cast_is_strict_unless_told_otherwise() {
 
 /// Python's `cast(pl.Int64)` and the same with `strict=True` and `strict=False`, of a column of the
 /// strings "1" and "x" and a null: the cast of every column is as strict as the pairs' is, so a
-/// string that is no number refuses it unless `strict` is false, which gives it a null.
+/// string that is not an integer refuses it unless `strict` is false, which gives it a null.
 #[test]
 fn cast_of_one_dtype_is_strict_unless_told_otherwise() {
     let given = |strict: Option<bool>| {
@@ -270,7 +270,7 @@ fn cast_of_one_dtype_is_strict_unless_told_otherwise() {
     assert_eq!(integers(&lenient, "s"), [Some(1), None, None]);
 }
 
-/// Python's `cast({"f": pl.Int8})` of 300.5: a number past the edges of the dtype is refused
+/// Python's `cast({"f": pl.Int8})` of 300.5: a float past the edges of the dtype is refused
 /// where the cast is strict and is a null where it is not.
 #[test]
 fn cast_of_a_number_past_the_edges_of_the_dtype_is_refused_where_strict_and_null_where_not() {
@@ -289,7 +289,7 @@ fn cast_of_a_number_past_the_edges_of_the_dtype_is_refused_where_strict_and_null
             .with("strict", boolean(false)),
     )
     .unwrap();
-    assert_eq!(small(&run(lenient), "f"), [Some(0), None, None]);
+    assert_eq!(int8_values(&run(lenient), "f"), [Some(0), None, None]);
 }
 
 /// The values of a column as the integers a `Datetime` or a `Duration` counts.
@@ -442,7 +442,7 @@ fn cast_of_a_column_that_is_not_there_is_refused_by_polars() {
 #[test]
 fn cast_without_dtypes_or_with_another_kind_is_refused() {
     assert!(matches!(
-        step("LazyFrame.cast", scalars(), &none()),
+        step("LazyFrame.cast", scalars(), &no_arguments()),
         Err(BuildError::Missing { parameter }) if parameter == "dtypes"
     ));
     assert!(matches!(
@@ -628,7 +628,7 @@ fn explode_refuses_a_column_that_is_no_list_at_execution_and_takes_it_where_the_
 #[test]
 fn explode_without_columns_is_missing() {
     assert!(matches!(
-        step("LazyFrame.explode", lists(), &none()),
+        step("LazyFrame.explode", lists(), &no_arguments()),
         Err(BuildError::Missing { parameter }) if parameter == "columns"
     ));
 }
@@ -677,7 +677,7 @@ fn unnest_names_each_column_by_the_struct_the_separator_and_the_field() {
 /// Python's `unnest()`: every struct column, and `unnest("s", "t")`: the two it names.
 #[test]
 fn unnest_of_no_column_takes_every_struct_and_of_two_takes_both() {
-    let all = run(unnested(&none()));
+    let all = run(unnested(&no_arguments()));
     assert_eq!(names_of(&all), ["k", "x", "y", "z"]);
     assert_eq!(floats(&all, "z"), [Some(1.5), Some(0.0)]);
     let two = run(unnested(
@@ -691,7 +691,7 @@ fn unnest_of_no_column_takes_every_struct_and_of_two_takes_both() {
 /// Python's `unnest()` of a table with no struct: the table as it was.
 #[test]
 fn unnest_of_no_column_of_a_table_with_no_struct_changes_nothing() {
-    let frame = run(step("LazyFrame.unnest", wide(), &none()).unwrap());
+    let frame = run(step("LazyFrame.unnest", wide(), &no_arguments()).unwrap());
     assert_eq!(names_of(&frame), ["k", "a", "b", "c"]);
 }
 
@@ -726,7 +726,7 @@ fn unpivoted(frame: LazyFrame, arguments: &Arguments) -> DataFrame {
 #[test]
 fn unpivot_gives_a_row_for_each_column_and_row_with_the_dtype_of_the_columns_together() {
     let numbers = wide().select([polars::prelude::col("a"), polars::prelude::col("b")]);
-    let frame = unpivoted(numbers, &none());
+    let frame = unpivoted(numbers, &no_arguments());
     assert_eq!(
         dtypes(&frame),
         named(
@@ -834,9 +834,9 @@ fn unpivot_refuses_a_name_that_is_a_column_or_the_name_of_the_other() {
             .with("on", columns(&["a"]))
             .with("index", columns(&["k"]))
     };
-    let meets = on_a().with("variable_name", string("k"));
+    let clashing = on_a().with("variable_name", string("k"));
     assert!(
-        refusal(step("LazyFrame.unpivot", wide(), &meets).unwrap())
+        refusal(step("LazyFrame.unpivot", wide(), &clashing).unwrap())
             .contains("duplicate column name 'k'")
     );
     let twice = on_a()

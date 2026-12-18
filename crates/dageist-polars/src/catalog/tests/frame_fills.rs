@@ -16,7 +16,8 @@ use dageist_catalog::fill::Scalar;
 use crate::catalog::{Argument, Arguments};
 
 use super::build::{
-    boolean, choice, expression_arg, floats, function, integers, many, none, run, schema, step,
+    boolean, choice, expression_arg, floats, function, integers, many, no_arguments, run, schema,
+    step,
 };
 
 fn table() -> LazyFrame {
@@ -46,7 +47,7 @@ fn booleans(frame: &DataFrame, name: &str) -> Vec<Option<bool>> {
     frame.column(name).unwrap().bool().unwrap().iter().collect()
 }
 
-fn small(frame: &DataFrame, name: &str) -> Vec<Option<u8>> {
+fn uint8_values(frame: &DataFrame, name: &str) -> Vec<Option<u8>> {
     frame.column(name).unwrap().u8().unwrap().iter().collect()
 }
 
@@ -66,7 +67,7 @@ fn integer(value: i64) -> Argument {
     Argument::Integer(value)
 }
 
-fn number(value: i64) -> Argument {
+fn integer_expression(value: i64) -> Argument {
     expression_arg(lit(value))
 }
 
@@ -83,7 +84,7 @@ fn every_dtype() -> Vec<DataType> {
 
 #[test]
 fn shift_moves_every_column_one_row_down_and_leaves_the_rows_it_left_null() {
-    let frame = stepped("LazyFrame.shift", &none());
+    let frame = stepped("LazyFrame.shift", &no_arguments());
     assert_eq!(dtypes(&frame), every_dtype());
     assert_eq!(integers(&frame, "i"), [None, Some(1), None, Some(3)]);
     assert_eq!(floats(&frame, "f"), [None, Some(0.5), None, None]);
@@ -92,16 +93,22 @@ fn shift_moves_every_column_one_row_down_and_leaves_the_rows_it_left_null() {
         [None, Some("a".into()), None, Some("c".into())]
     );
     assert_eq!(booleans(&frame, "b"), [None, Some(true), None, Some(false)]);
-    assert_eq!(small(&frame, "u"), [None, Some(1), None, Some(3)]);
+    assert_eq!(uint8_values(&frame, "u"), [None, Some(1), None, Some(3)]);
 }
 
 #[test]
 fn shift_by_a_negative_count_moves_up_and_by_more_than_the_rows_leaves_only_nulls() {
-    let up = stepped("LazyFrame.shift", &Arguments::new().with("n", number(-1)));
+    let up = stepped(
+        "LazyFrame.shift",
+        &Arguments::new().with("n", integer_expression(-1)),
+    );
     assert_eq!(integers(&up, "i"), [None, Some(3), None, None]);
     assert_eq!(floats(&up, "f"), [None, None, Some(2.5), None]);
     assert_eq!(strings(&up, "s"), [None, Some("c".into()), None, None]);
-    let past = stepped("LazyFrame.shift", &Arguments::new().with("n", number(5)));
+    let past = stepped(
+        "LazyFrame.shift",
+        &Arguments::new().with("n", integer_expression(5)),
+    );
     assert_eq!(dtypes(&past), every_dtype());
     assert_eq!(integers(&past, "i"), [None; 4]);
     assert_eq!(strings(&past, "s"), [None, None, None, None]);
@@ -113,8 +120,8 @@ fn shift_by_a_negative_count_moves_up_and_by_more_than_the_rows_leaves_only_null
 fn shift_fills_the_vacated_rows_with_the_value_in_the_dtype_of_each_column() {
     let numbers = table().select([col("i"), col("f"), col("u")]);
     let given = Arguments::new()
-        .with("n", number(2))
-        .with("fill_value", number(0));
+        .with("n", integer_expression(2))
+        .with("fill_value", integer_expression(0));
     let frame = run(step("LazyFrame.shift", numbers, &given).unwrap());
     assert_eq!(
         dtypes(&frame),
@@ -122,13 +129,13 @@ fn shift_fills_the_vacated_rows_with_the_value_in_the_dtype_of_each_column() {
     );
     assert_eq!(integers(&frame, "i"), [Some(0), Some(0), Some(1), None]);
     assert_eq!(floats(&frame, "f"), [Some(0.0), Some(0.0), Some(0.5), None]);
-    assert_eq!(small(&frame, "u"), [Some(0), Some(0), Some(1), None]);
+    assert_eq!(uint8_values(&frame, "u"), [Some(0), Some(0), Some(1), None]);
 }
 
 #[test]
 fn a_shift_of_a_table_of_no_columns_keeps_its_rows() {
     let frame = DataFrame::empty_with_height(3).lazy();
-    let frame = run(step("LazyFrame.shift", frame, &none()).unwrap());
+    let frame = run(step("LazyFrame.shift", frame, &no_arguments()).unwrap());
     assert_eq!(frame.width(), 0);
     assert_eq!(frame.height(), 3);
 }
@@ -140,7 +147,7 @@ fn a_number_fills_the_columns_of_numbers_and_leaves_the_others() {
     let frame = stepped(
         "LazyFrame.fill_null",
         &Arguments::new()
-            .with("value", number(0))
+            .with("value", integer_expression(0))
             .with_scalars_without_dtype("value", [Some(Scalar::Integer)]),
     );
     assert_eq!(dtypes(&frame), every_dtype());
@@ -149,7 +156,10 @@ fn a_number_fills_the_columns_of_numbers_and_leaves_the_others() {
         floats(&frame, "f"),
         [Some(0.5), Some(0.0), Some(0.0), Some(2.5)]
     );
-    assert_eq!(small(&frame, "u"), [Some(1), Some(0), Some(3), Some(0)]);
+    assert_eq!(
+        uint8_values(&frame, "u"),
+        [Some(1), Some(0), Some(3), Some(0)]
+    );
     assert_eq!(
         strings(&frame, "s"),
         [Some("a".into()), None, Some("c".into()), None]
@@ -162,14 +172,14 @@ fn a_number_fills_the_columns_of_numbers_and_leaves_the_others() {
 #[test]
 fn a_number_fills_only_the_columns_of_its_own_dtype_where_the_supertype_is_unset() {
     let given = Arguments::new()
-        .with("value", number(0))
+        .with("value", integer_expression(0))
         .with_scalars_without_dtype("value", [Some(Scalar::Integer)])
         .with("matches_supertype", boolean(false));
     let frame = stepped("LazyFrame.fill_null", &given);
     assert_eq!(dtypes(&frame), every_dtype());
     assert_eq!(integers(&frame, "i"), [Some(1), Some(0), Some(3), Some(0)]);
     assert_eq!(floats(&frame, "f"), [Some(0.5), None, None, Some(2.5)]);
-    assert_eq!(small(&frame, "u"), [Some(1), None, Some(3), None]);
+    assert_eq!(uint8_values(&frame, "u"), [Some(1), None, Some(3), None]);
     let given = Arguments::new()
         .with("value", expression_arg(lit(0.5_f64)))
         .with_scalars_without_dtype("value", [Some(Scalar::Float)])
@@ -225,7 +235,7 @@ fn a_boolean_fills_only_the_columns_of_booleans() {
     assert_eq!(strings(&frame, "s")[1], None);
 }
 
-/// A value that is not a number or a Boolean written alone, as the literal with a dtype, is an
+/// A value that is not numeric or a Boolean written alone, as the literal with a dtype, is an
 /// expression to Python, which fills every column with it, and Polars gives each column the
 /// supertype of the two.
 #[test]
@@ -343,7 +353,7 @@ fn a_fill_of_a_table_of_no_columns_keeps_its_rows() {
 /// all null.
 #[test]
 fn clear_keeps_the_schema_and_holds_no_rows_or_n_rows_of_nulls() {
-    let empty = stepped("LazyFrame.clear", &none());
+    let empty = stepped("LazyFrame.clear", &no_arguments());
     assert_eq!(dtypes(&empty), every_dtype());
     assert_eq!(empty.height(), 0);
     let nulls = stepped("LazyFrame.clear", &Arguments::new().with("n", integer(2)));
@@ -352,7 +362,7 @@ fn clear_keeps_the_schema_and_holds_no_rows_or_n_rows_of_nulls() {
     assert_eq!(integers(&nulls, "i"), [None, None]);
     assert_eq!(strings(&nulls, "s"), [None, None]);
     assert_eq!(booleans(&nulls, "b"), [None, None]);
-    assert_eq!(small(&nulls, "u"), [None, None]);
+    assert_eq!(uint8_values(&nulls, "u"), [None, None]);
     assert_eq!(floats(&nulls, "f"), [None, None]);
 }
 
@@ -407,11 +417,14 @@ fn a_boolean_given_a_dtype_fills_every_column_as_an_expression_does() {
         booleans(&frame, "b"),
         [Some(true), Some(true), Some(false), Some(true)]
     );
-    assert_eq!(small(&frame, "u"), [Some(1), Some(1), Some(3), Some(1)]);
+    assert_eq!(
+        uint8_values(&frame, "u"),
+        [Some(1), Some(1), Some(3), Some(1)]
+    );
 }
 
-/// A number given a dtype fills every column too, where the number written bare fills those of
-/// numbers: Python's `pl.lit(0.5, dtype=pl.Float64)` makes the numbers floats and the string
+/// A numeric literal given a dtype fills every column too, where one written without a dtype fills those of
+/// numeric dtypes: Python's `pl.lit(0.5, dtype=pl.Float64)` makes the numeric columns floats and the string
 /// column a string.
 #[test]
 fn a_number_given_a_dtype_fills_every_column_as_an_expression_does() {
@@ -459,14 +472,20 @@ fn every_strategy_fills_the_nulls_with_what_its_word_says() {
         floats(&min, "f"),
         [Some(0.5), Some(0.5), Some(0.5), Some(2.5)]
     );
-    assert_eq!(small(&min, "u"), [Some(1), Some(1), Some(3), Some(1)]);
+    assert_eq!(
+        uint8_values(&min, "u"),
+        [Some(1), Some(1), Some(3), Some(1)]
+    );
     let max = by("max");
     assert_eq!(integers(&max, "i"), [Some(1), Some(3), Some(3), Some(3)]);
     assert_eq!(
         floats(&max, "f"),
         [Some(0.5), Some(2.5), Some(2.5), Some(2.5)]
     );
-    assert_eq!(small(&max, "u"), [Some(1), Some(3), Some(3), Some(3)]);
+    assert_eq!(
+        uint8_values(&max, "u"),
+        [Some(1), Some(3), Some(3), Some(3)]
+    );
     let mean = by("mean");
     assert_eq!(
         dtypes(&mean),
@@ -477,7 +496,10 @@ fn every_strategy_fills_the_nulls_with_what_its_word_says() {
         floats(&mean, "f"),
         [Some(0.5), Some(1.5), Some(1.5), Some(2.5)]
     );
-    assert_eq!(small(&mean, "u"), [Some(1), Some(2), Some(3), Some(2)]);
+    assert_eq!(
+        uint8_values(&mean, "u"),
+        [Some(1), Some(2), Some(3), Some(2)]
+    );
     let zero = by("zero");
     assert_eq!(integers(&zero, "i"), [Some(1), Some(0), Some(3), Some(0)]);
     assert_eq!(
@@ -490,7 +512,10 @@ fn every_strategy_fills_the_nulls_with_what_its_word_says() {
         floats(&one, "f"),
         [Some(0.5), Some(1.0), Some(1.0), Some(2.5)]
     );
-    assert_eq!(small(&one, "u"), [Some(1), Some(1), Some(3), Some(1)]);
+    assert_eq!(
+        uint8_values(&one, "u"),
+        [Some(1), Some(1), Some(3), Some(1)]
+    );
     let forward = by("forward");
     assert_eq!(
         integers(&forward, "i"),
@@ -502,7 +527,10 @@ fn every_strategy_fills_the_nulls_with_what_its_word_says() {
         floats(&backward, "f"),
         [Some(0.5), Some(2.5), Some(2.5), Some(2.5)]
     );
-    assert_eq!(small(&backward, "u"), [Some(1), Some(3), Some(3), None]);
+    assert_eq!(
+        uint8_values(&backward, "u"),
+        [Some(1), Some(3), Some(3), None]
+    );
 }
 
 /// A `limit` fills at most that many nulls in a row, after a value going forward and before one going
@@ -594,7 +622,7 @@ fn unique_by_an_expression_compares_the_rows_by_its_value() {
 
 #[test]
 fn unique_gives_its_table_the_schema_it_was_given() {
-    let frame = step("LazyFrame.unique", repeated(), &none()).unwrap();
+    let frame = step("LazyFrame.unique", repeated(), &no_arguments()).unwrap();
     let schema = schema(frame);
     assert_eq!(
         schema.iter_values().cloned().collect::<Vec<_>>(),

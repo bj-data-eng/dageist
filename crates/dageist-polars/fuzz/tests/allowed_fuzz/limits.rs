@@ -21,14 +21,14 @@
 //! elsewhere in the case excuses nothing. Whether a limit applies does not depend on the order the
 //! limits are asked in, and a case that two apply to is excused by both.
 //!
-//! A limit is never for a part Polars skips. Where the tables refuse a part and
-//! Polars allows the step, the target first asks Polars about the part as it is
-//! written ([`super::probe`]): a part that Polars does not evaluate is not a limit
-//! of the tables, for the editor holds every part to its types. A limit is for what
-//! Polars evaluates and accepts, which the part alone does not show, such as a
+//! A limit is never for a subexpression Polars skips. Where the tables refuse a subexpression and
+//! Polars allows the step, the target first asks Polars about the subexpression as it is
+//! written ([`super::probe`]): a subexpression that Polars does not evaluate is not a limit
+//! of the tables, for the editor holds every subexpression to its types. A limit is for what
+//! Polars evaluates and accepts, which the subexpression alone does not show, such as a
 //! literal it broadcasts or the nulls that the sample's rows leave, and for the
 //! other direction, where the tables allow and Polars refuses. The limits are
-//! asked after the part as written and before the probes apart from the case,
+//! asked after the subexpression as written and before the probes apart from the case,
 //! which cannot tell what Polars evaluates from what it skips.
 
 use dageist_catalog::allowed::Representative;
@@ -69,7 +69,7 @@ pub enum Limit {
     /// lengths when the case is run again with each `explode` undone; the tables
     /// refusing is placed, inside an expression that holds an `explode`.
     AnExplodeChangesTheLengths,
-    /// A literal is one value, which Polars broadcasts and casts as it does not a column: it
+    /// A literal is a scalar, which Polars broadcasts and casts as it does not a column: it
     /// accepts a string compared with a numeric literal, or a window over a constant, where a
     /// column of the dtype is refused, and joins it with a column of other length. The tables
     /// measure an argument as a column of the dtype, except the values of `shift` and a pivot's
@@ -77,7 +77,7 @@ pub enum Limit {
     /// run rows, inside what a call after a literal is given, which Polars allows. The literal is
     /// why only where Polars refuses the case for the tables' reason once each literal at that
     /// location is a column of the dtype Polars gave it, and nothing else is changed: Polars
-    /// allowing the column too is a part it skips for another cause, which a probe or another limit
+    /// allowing the column too is a subexpression it skips for another cause, which a probe or another limit
     /// settles. A pivot's aggregate reads no column to stand in, so it is not this.
     ALiteral,
     /// A pivot's aggregate, and what a group by gives its aggregates and its `having`, is run on
@@ -92,7 +92,7 @@ pub enum Limit {
     /// Polars gives or is the empty table:
     /// - a table with no rows has no groups, and the values of an aggregate over none have no
     ///   dtype: Polars refusing the empty table, with no location, for an operation not supported,
-    ///   a null dtype, or a conversion to `null`. These refusals and the dtypes the kernels give
+    ///   a null dtype, or a cast to `null`. These refusals and the dtypes the kernels give
     ///   against the schema, for a null literal or a column of Null inside an aggregate, are the
     ///   issue 245's, and no grid can hold what the empty table has no rows to say;
     /// - Polars refusing the rows, with no location, of a pivot's aggregate that holds a quantile,
@@ -113,7 +113,7 @@ pub enum Limit {
     ///   evaluation, a cast, a struct field, the lengths of a window over a group, a replacement
     ///   pattern per row, duplicates in what a replacement replaces, no supertype of two dtypes, a
     ///   fill by a strategy for a dtype, or the schema saying another dtype than the rows give;
-    /// - the tables refusing a failed conversion, which Polars allows, in a pivot's aggregate, of
+    /// - the tables refusing a failed cast, which Polars allows, in a pivot's aggregate, of
     ///   the values a replacement lists, of a cast of a literal, or of a cast that follows a
     ///   comparison or an arithmetic with a null or a bitwise call of integers given a null, and of
     ///   a skew or a kurtosis in those contexts, which cast what they follow to a float as a cast
@@ -153,7 +153,7 @@ pub enum Limit {
     /// floats, of `Boolean` or of a string that is no number, and a float that does not cast
     /// exactly, are kept, and no cause. The rule refuses it where the value is a column of a dtype
     /// it knows, which is a constant repeated to the length of the column; it does not where the
-    /// value is one value, as an aggregate is, for Polars gives a plain constant that a key may be
+    /// value is a scalar, as an aggregate is, for Polars gives a plain constant that a key may be
     /// where the dtype cannot hold the number, as an unsigned count cannot, and keeps the
     /// comparison, with the aggregate beside the column that makes the key not elementwise, where
     /// it can. Polars refusing the join as not elementwise, with no location, in a case whose join
@@ -166,12 +166,12 @@ pub enum Limit {
     /// expression. A column that begins an expression holds a value in each row, and a null in the
     /// middle one for `a` and `b`. A shift moves the rows down for a positive number and up for a
     /// negative one, and the rows it empties hold its `fill_value` (a null where there is none). A
-    /// running sum or maximum, and the parts of a date, keep each row where it is and null where it
+    /// running sum or maximum, and the components of a date, keep each row where it is and null where it
     /// was; `is_null`, `is_not_null` and `cum_count` give a value in every row; a comparison, a
     /// subtraction, an `offset_by`, a condition and a window that is not an `explode` keep the rows
     /// in place and leave what they hold unknown, and give the one value that an aggregate leaves
     /// to each of the sample's rows; any other call leaves nothing known. A function that makes a
-    /// `Date`, a `Time` or a `Datetime` of parts gives a null in each row where a part that is a
+    /// `Date`, a `Time` or a `Datetime` of subexpressions gives a null in each row where a subexpression that is a
     /// column is null, and in each row of one that is a string column, which is no number, and a
     /// count since the Unix epoch keeps the nulls of what it counts. A drop of the nulls of rows
     /// that are all null leaves none, which meets nothing as a null does. The first and the last
@@ -181,7 +181,7 @@ pub enum Limit {
     /// follows an expression whose rows are all null, or is given one. A comparison of a list with
     /// a `Boolean` is refused after zero, one or two shifts of the sample and allowed after three.
     /// Nulls that Polars folds whatever the rows are, as those of a comparison with a null, are no
-    /// matter of the sample: a probe settles them. A literal that holds a value is one value, where
+    /// matter of the sample: a probe settles them. A literal that holds a value is a scalar, where
     /// the sample's columns hold three, so a shift that moves it away leaves a null.
     AShiftThatLeavesNulls,
     /// Whether values of different lengths combine, as the lists of two rows
@@ -197,7 +197,7 @@ pub enum Limit {
     /// Polars raises an integer to a power by taking the exponent as a `UInt32`, so it refuses a
     /// negative integer as the exponent of an integer at execution: the number is a value, which
     /// the tables measured as the dtype and the number 1. Polars refusing the rows with a failed
-    /// conversion to `u32`, which has no location, in a case that holds a `pow` whose exponent is
+    /// cast to `u32`, which has no location, in a case that holds a `pow` whose exponent is
     /// an integer literal below zero, or holds a subtraction, a negation, a not or a difference,
     /// which can take the values of a column below zero; the sample's rows are 1, a null and 3,
     /// which a sum or a product of them does not. An integer literal past 4294967295 fails the same
@@ -210,7 +210,7 @@ pub enum Limit {
     /// integer, with the rows it reads: the rows decide where the base is read from them, for the
     /// base of a call or a column is a value of each row, and the tables measured it with a base of
     /// 10 and a string of digits. Polars refusing the rows, with no location, in the words of an
-    /// invalid base or of a base that does not convert to a number of 32 bits, in a case that holds
+    /// invalid base or of a base that does not cast to a number of 32 bits, in a case that holds
     /// a `to_integer` given a base that reads a column, and refusing no longer where each such base
     /// is the number 10, which is the control. A base given as a literal is no value of the rows,
     /// and is not excused by this limit; nor is a string that is no number, parsed with a base of
@@ -224,7 +224,7 @@ pub enum Limit {
     /// that at execution, in some of the contexts a step puts them in and not in others, which the
     /// tables measured with the number 1. Of a plain column of a `select` it says a count below
     /// zero is an invalid value of `k` (`invalid value of 'k' in top_k: Int32(-1)`, for `bottom_k`
-    /// too) and allows one beyond; in a group or after a literal it says the conversion of either
+    /// too) and allows one beyond; in a group or after a literal it says the cast of either
     /// to `u32` failed. Polars refusing the rows, with no location, in one of those words, where
     /// the value it names is a literal count below zero or beyond 4294967295 of a `top_k`, a
     /// `bottom_k` or a list's `gather_every`, and makes no such refusal with each matching count
@@ -237,7 +237,7 @@ pub enum Limit {
     /// strictly, as Python's `lit` does, so the step is refused when it is built, before any table
     /// is asked, and the tables measured literals of a dtype that holds the number 1. The limit
     /// excuses Polars refusing the schema, in a case that holds such a literal, with a failed
-    /// conversion or a cast it does not support, where the case run again with each such literal
+    /// cast or a cast it does not support, where the case run again with each such literal
     /// made the number 1 of its dtype is not refused for either.
     ALiteralThatDoesNotCast,
     /// A value of the dtype Null, a column or a literal, given that dtype explicitly or not, or
@@ -258,7 +258,7 @@ pub enum Limit {
     /// which holds up to 38 digits, and a `UInt128` holds more. The sample's values
     /// are within the decimal, so the tables did not measure what a value beyond
     /// it meets, which a subtraction that wraps below zero makes. Polars refusing the rows with a
-    /// failed conversion of `u128` to a decimal, which has no location, in a case that holds a
+    /// failed cast of `u128` to a decimal, which has no location, in a case that holds a
     /// subtraction.
     AValueBeyondADecimal,
     /// Polars refuses to divide a `Decimal` by zero, where an integer divided by zero is null and a
@@ -301,10 +301,10 @@ pub enum Limit {
     /// that is not an integer it can hold, as the infinity and the NaN that a logarithm to the base
     /// 1 or a root of a negative number gives, or a value out of its range. The tables measured a
     /// bound and a listed value as a column of the sample's rows, whose numbers every number dtype
-    /// holds. Polars refusing the rows, with a failed conversion that has no location, in a case
+    /// holds. Polars refusing the rows, with a failed cast that has no location, in a case
     /// whose refusal is the bound's or the listed value's: the case run again with the bounds of
     /// every `clip` undone and the values of every replacement made null is not refused for a
-    /// failed conversion. A table with no rows holds no value to convert, except for a bound that
+    /// failed cast. A table with no rows holds no value to cast, except for a bound that
     /// holds an aggregate, whose value over no rows, as the NaN of an entropy, is there: the empty
     /// table is asked for a `clip` so bounded.
     ABoundTheDtypeCannotHold,
@@ -314,7 +314,7 @@ pub enum Limit {
     /// holds only nulls. The tables measured a bound or a count as a column of the sample's rows,
     /// whose strings are a duration no number parses and whose lists no dtype holds, so they refuse
     /// the cast of a dtype to another that the values of another bound pass. The tables refusing,
-    /// when they run rows, with a failed conversion or a failed cast of a dtype, at a `clip` that
+    /// when they run rows, with a failed cast or a failed cast of a dtype, at a `clip` that
     /// has a bound, or a `str` method that has a count, that is not a bare column, which Polars
     /// allows, and where the tables, asked again with the computed bounds of every clip undone and
     /// the computed counts the integer 1, no longer refuse the call. A bound or a count that is a
@@ -351,13 +351,13 @@ pub enum Limit {
     /// dtype that can hold a number holds, and a column computed from them holds what they did not,
     /// and so may a table with no rows, where the sum of no rows is a value for a root or a
     /// logarithm to give an infinity. Polars refusing the rows, the empty table's too, with a
-    /// failed conversion that has no location, in a case with a strict `cast`, a test of closeness,
-    /// a fill by a value or of NaN, a difference where the failed conversion is of an unsigned
+    /// failed cast that has no location, in a case with a strict `cast`, a test of closeness,
+    /// a fill by a value or of NaN, a difference where the failed cast is of an unsigned
     /// number to a signed one (it casts them to the dtype of its result, so a subtraction that
     /// wraps to a number beyond it is refused), a count of characters, or a strict replacement
     /// given a dtype and no default: the case run again with each cast made not strict, each test a
     /// comparison, each fill and each such difference a fill forward, each count the integer 1 and
-    /// each replacement not asked for a dtype is not refused for a failed conversion. A literal is
+    /// each replacement not asked for a dtype is not refused for a failed cast. A literal is
     /// one value that Polars casts at schema resolution, so the refusal may be the schema's, and
     /// then it names the scalar the literal is, and the strict cast it is given to where it says
     /// where. A date made of numeric literals is such a value, the first of January of the year 1
@@ -374,7 +374,7 @@ pub enum Limit {
     ADropChangesTheLengths,
     /// A window evaluates what it follows once for each group, and what a replacement lists as
     /// the values of a column is then a list for each group, which Polars refuses as a
-    /// replacement pattern per row where what it replaces is one value for each group, as an
+    /// replacement pattern per row where what it replaces is a scalar for each group, as an
     /// aggregate is, and as an output of the length of the column where what it replaces is one
     /// value, as a literal is. The tables measure a replacement in a context with the receiver's
     /// own rows, where the columns are one list. Polars refusing the rows, with a reason that
@@ -401,7 +401,7 @@ pub enum Limit {
     /// match: the case run again with the value of each made a string literal is not refused for
     /// it.
     AReplacementOfEveryMatchGivenANullValue,
-    /// Polars replaces more than the first match only of a literal string and of one value: a
+    /// Polars replaces more than the first match only of a literal string and of a scalar: a
     /// pattern that is a regular expression, or a value that is many, is refused for a count above
     /// one. The tables measured the replacement of the first match, which is the count Python gives
     /// it by default. Polars refusing the rows or the empty table with the refusal that a
@@ -416,13 +416,13 @@ pub enum Limit {
     AShareOutsideZeroToOne,
     /// A `having` casts the value it is given to a `Boolean` as it can, and a null is cast whatever
     /// its dtype, as every value of it is null. The walk follows a null that a null literal, a
-    /// `Datetime` made with a null part or one value's difference makes through the calls that keep
+    /// `Datetime` made with a null subexpression or one value's difference makes through the calls that keep
     /// it, and no more: a predicate that is a null by another way, as a comparison with a null is,
     /// is refused for its dtype by the rule. Polars allowing a `having` that the rule of the cast
     /// refuses, in a case where the predicate run in the group by of the case, with the test of
     /// whether it is no null, finds none that is.
     AHavingPredicateOfNulls,
-    /// A string literal is one value, which Polars' streaming engine broadcasts over the rows of a
+    /// A string literal is a scalar, which Polars' streaming engine broadcasts over the rows of a
     /// table only where each chunk it executes them in is no longer than that one value, and never
     /// over a table with no rows, so a replacement of it given many values is refused where the
     /// string column the tables measured it with is not: its rows and the table's agree. How long a
@@ -434,7 +434,7 @@ pub enum Limit {
     /// literal a string column is not refused for it.
     ALiteralStringBesideManyReplacementValues,
     /// Polars' streaming engine refuses, for the order key of a window and for a key inside it, a
-    /// replacement of a string of one value, a literal or an aggregate, given many values, which it
+    /// replacement of a string of a scalar, a literal or an aggregate, given many values, which it
     /// meets with each of them in a select, and does so at every thread count. The tables measured
     /// the replacement in select. Polars refusing the rows or the empty table with the refusal that
     /// the length of the value does not match that of the string, which has no location, in a case
@@ -461,19 +461,19 @@ pub enum Limit {
     /// `Known` line that cites #421, which tracks giving the walk a rule for it.
     AFormatPolarsInfersInAJoinKey,
     /// `dt.replace`, and the functions that make a `Date`, a `Datetime`, a `Time` or a `Duration`
-    /// of parts, cast each part they are given to an integer of the width of the part and refuse a
+    /// of subexpressions, cast each subexpression they are given to an integer of the width of the subexpression and refuse a
     /// value outside the calendar's range, and one that does not cast, at execution, so what they
-    /// do with a part that is no numeric literal depends on the values of the rows. The tables
+    /// do with a subexpression that is no numeric literal depends on the values of the rows. The tables
     /// measured the column that stands for an argument, whose values are 1 and 3, or true and
     /// false, of which false is a day of 0 that no date has. Polars refusing the rows or the empty
     /// table with the refusal that the components of a date or a time are invalid, or that a value
-    /// does not convert, which has no location, in a case with a call given a part: the case run
-    /// again with each part made the number 1 is not refused for it. The tables refusing a call at
-    /// the rows for invalid components that Polars allows, in a case with a call given a part: the
-    /// tables then no longer refuse it for them with each part made the number 1, and Polars
-    /// refuses it for them with each part made `false`, which shows that it evaluates the part and
+    /// does not cast, which has no location, in a case with a call given a subexpression: the case run
+    /// again with each subexpression made the number 1 is not refused for it. The tables refusing a call at
+    /// the rows for invalid components that Polars allows, in a case with a call given a subexpression: the
+    /// tables then no longer refuse it for them with each subexpression made the number 1, and Polars
+    /// refuses it for them with each subexpression made `false`, which shows that it evaluates the subexpression and
     /// does not skip it.
-    APartOfADateThatDependsOnTheRows,
+    ADateComponentThatDependsOnTheRows,
     /// `dt.cast_time_unit` to nanoseconds multiplies the count of a `Datetime`, and Polars refuses
     /// one outside the years that nanoseconds hold, such as the first of January of the year 1, at
     /// execution, so it depends on the values of the rows, which the tables measured as `Datetime`
@@ -482,7 +482,7 @@ pub enum Limit {
     /// location, in a case with a `dt.cast_time_unit` given nanoseconds: the case run again with
     /// each time unit made milliseconds, which a `Datetime` cannot overflow, is not refused for it.
     ADatetimeBeyondTheRangeOfATimeUnit,
-    /// Polars shifts a `Datetime` that is one value, which a function of literals alone or an
+    /// Polars shifts a `Datetime` that is a scalar, which a function of literals alone or an
     /// aggregate of a column makes, with the number it is filled with, whatever the time zone of
     /// the fill: it takes the number as it is. Its schema names the time zone of the receiver and
     /// so do the rows in memory; the streaming engine gives rows in the time zone of the fill for
@@ -494,9 +494,9 @@ pub enum Limit {
     /// whose receiver gives one value.
     ADatetimeOfOneValueFilledInAnotherTimeZone,
     /// Polars folds a comparison or an arithmetic with the null literal into a null before it runs
-    /// what the call followed or what an argument was made of, so a part inside it is never met:
+    /// what the call followed or what an argument was made of, so a subexpression inside it is never met:
     /// `h + null` and `null + h` are a null whatever `h` is, and what is made of it is made of a
-    /// null. The tables judge the part as written and refuse a call for the dtype of what it is
+    /// null. The tables judge the subexpression as written and refuse a call for the dtype of what it is
     /// given. Polars allowing the step, where the refused call is given an expression that holds
     /// such a call, at any depth, with another call after it (a fold that ends an expression leaves
     /// a null literal, a literal's), and Polars refusing the case run again with each such call
@@ -506,7 +506,7 @@ pub enum Limit {
     /// allows or refuses for another reason, is excused by nothing, and a call that follows a fold
     /// in its own expression is a probe's, which asks it of a value of its dtype. A panic is the
     /// panic limit's, whatever its control shows.
-    APartPolarsFoldsToANull,
+    ASubexpressionPolarsFoldsToANull,
     /// An index that a gather takes beyond what it follows is refused by Polars at execution, and
     /// every index is, where the table has no rows, where the tables measured a gather that gives a
     /// null for it. Polars refusing the rows or the empty table with the words for an index out of
@@ -515,13 +515,13 @@ pub enum Limit {
     /// refused for them: the indices the rows leave it are why. An index given as a literal beyond
     /// the width of an array is the rule `array-place-is-in-the-width`'s, which Polars refuses at
     /// schema resolution.
-    AGatherBeyondTheRows,
-    /// A count of values that the data or the arguments decide is one value, or the rows, by what
+    AGatherIndexOutOfBounds,
+    /// A count of values that the data or the arguments decide is a scalar, or the rows, by what
     /// the values are made of, as a test of a struct is, which is never null, a comparison with a
     /// null, and a column of the dtype Null: no rows the sample can give, nor ties, nor a null in
     /// every column, make it another, so it is no count that is the rows by chance. The tables
     /// refuse a count where the rows or one value are needed, or where it meets values that are
-    /// not its own count, and Polars allows it where it is one value, which it broadcasts. The
+    /// not its own count, and Polars allows it where it is a scalar, which it broadcasts. The
     /// tables refusing a count, or a rule about counts doing so, in a case that holds one count,
     /// which Polars allows on the sample's rows and on twelve rows, on four rows that tie and on
     /// rows where every column holds a null.
@@ -530,7 +530,7 @@ pub enum Limit {
     /// a pivot's aggregate then reads as a number of a group where the sample's string, a duration,
     /// is no number. The tables measured the call on the sample's strings. The tables refusing, in
     /// a pivot that holds a `struct.json_encode`, with the refusal that a string cannot be
-    /// converted to a number, which Polars allows.
+    /// cast to a number, which Polars allows.
     AJsonOfANumberInAPivot,
     /// A control makes every count of an item another at once: the rows and the numbers that decide
     /// each of them. Where the item holds a count in more than one location, Polars refusing it for
@@ -546,9 +546,9 @@ pub enum Limit {
     /// for the reason the tables gave of a key of the join, where it allows the inner join.
     AJoinKeyPolarsDoesNotRun,
     /// Polars takes a struct for a condition's predicate, where a comparison with one, or a `str`
-    /// method on one, gives a struct and not a Boolean, and runs neither branch, so a part in a
+    /// method on one, gives a struct and not a Boolean, and runs neither branch, so a subexpression in a
     /// branch is never met. The tables measured a comparison as giving a Boolean, and judged the
-    /// branches. The tables refusing a part of a branch of a condition whose predicate holds a
+    /// branches. The tables refusing a subexpression of a branch of a condition whose predicate holds a
     /// struct or a call that makes one, which Polars allows, where the case run again with each
     /// predicate a `true` literal is refused for the same reason: the predicate is then why Polars
     /// allows it.
@@ -572,7 +572,7 @@ pub enum Limit {
     ANullElementOfACount,
     /// A sample without replacement of more values than it follows is refused by Polars at
     /// execution, as a fraction of the values of lists outside 0 to 1 is whatever the rows are, and
-    /// so is the default of one value on a table of no rows, where the tables measured one drawn
+    /// so is the default of a scalar on a table of no rows, where the tables measured one drawn
     /// with replacement. Polars refusing the schema, the rows or the empty table with the words for
     /// a sample larger than the population or for a fraction outside 0 to 1, which have no
     /// location, in a case with a sample that is not told to draw with replacement, where the case
@@ -632,11 +632,11 @@ impl Limit {
         Self::AReplacementOfAnAggregateInAWindowKey,
         Self::AFormatTheDtypeCannotWrite,
         Self::AFormatPolarsInfersInAJoinKey,
-        Self::APartOfADateThatDependsOnTheRows,
+        Self::ADateComponentThatDependsOnTheRows,
         Self::ADatetimeBeyondTheRangeOfATimeUnit,
         Self::ADatetimeOfOneValueFilledInAnotherTimeZone,
-        Self::APartPolarsFoldsToANull,
-        Self::AGatherBeyondTheRows,
+        Self::ASubexpressionPolarsFoldsToANull,
+        Self::AGatherIndexOutOfBounds,
         Self::ACountNoRowsChange,
         Self::AJsonOfANumberInAPivot,
         Self::SeveralCountsInOneItem,
@@ -701,15 +701,15 @@ impl Limit {
             }
             Self::AFormatTheDtypeCannotWrite => "a-format-the-dtype-cannot-write",
             Self::AFormatPolarsInfersInAJoinKey => "a-format-polars-infers-in-a-join-key",
-            Self::APartOfADateThatDependsOnTheRows => "a-part-of-a-date-that-depends-on-the-rows",
+            Self::ADateComponentThatDependsOnTheRows => "a-date-component-that-depends-on-the-rows",
             Self::ADatetimeBeyondTheRangeOfATimeUnit => {
                 "a-datetime-beyond-the-range-of-a-time-unit"
             }
             Self::ADatetimeOfOneValueFilledInAnotherTimeZone => {
                 "a-datetime-of-one-value-filled-in-another-time-zone"
             }
-            Self::APartPolarsFoldsToANull => "a-part-polars-folds-to-a-null",
-            Self::AGatherBeyondTheRows => "a-gather-beyond-the-rows",
+            Self::ASubexpressionPolarsFoldsToANull => "a-subexpression-polars-folds-to-a-null",
+            Self::AGatherIndexOutOfBounds => "a-gather-index-out-of-bounds",
             Self::ACountNoRowsChange => "a-count-no-rows-change",
             Self::AJsonOfANumberInAPivot => "json-of-a-number-in-a-pivot",
             Self::SeveralCountsInOneItem => "several-counts-in-one-item",
@@ -727,7 +727,7 @@ impl Limit {
             Self::AnExplodeChangesTheLengths => {
                 "an explode gives other lengths, which meet those of what follows it, as the tables did not measure"
             }
-            Self::ALiteral => "a literal is one value, which the tables measured as a column",
+            Self::ALiteral => "a literal is a scalar, which the tables measured as a column",
             Self::TheLengthsOfTheRows => {
                 "whether values of different lengths combine depends on the rows, which the tables measured on one sample"
             }
@@ -738,10 +738,10 @@ impl Limit {
                 "Polars takes the exponent of an integer as a UInt32, so a negative one fails when the rows run, which the tables measured with the number 1, and so does one typed in past 4294967295, which the walk does not read (#224)"
             }
             Self::ABaseThatIsNoBase => {
-                "Polars refuses, when it reads the text of the rows, a base that is no base of a number, as 0, 1 and those above 36 are, or a text that is no whole number to be one, which a column or a call of one can give for some row, where the tables measured a base of 10"
+                "Polars refuses, when it reads the text of the rows, a base that is no base of a number, as 0, 1 and those above 36 are, or a string that is no integer to be one, which a column or a call of one can give for some row, where the tables measured a base of 10"
             }
             Self::ACountNoIndexHolds => {
-                "Polars reads the count of top_k and bottom_k, and the step and the offset of a list's gather_every, as an index of 32 bits and refuses a number below zero or beyond it where the rows are run, saying of a plain column that a count below zero is an invalid value of k and elsewhere that its conversion to u32 failed, which the tables measured with the number 1"
+                "Polars reads the count of top_k and bottom_k, and the step and the offset of a list's gather_every, as an index of 32 bits and refuses a number below zero or beyond it where the rows are run, saying of a plain column that a count below zero is an invalid value of k and elsewhere that its cast to u32 failed, which the tables measured with the number 1"
             }
             Self::ALiteralThatDoesNotCast => {
                 "the step engine casts the value of a literal to its dtype strictly when it builds the step, and refuses one that does not fit, before the tables are asked, where they were measured with literals of a dtype that holds the number 1"
@@ -765,7 +765,7 @@ impl Limit {
                 "a shift leaves nulls, which Polars does not meet with the dtype the tables refuse"
             }
             Self::ANullComparisonInAKey => {
-                "Polars decides a comparison with a null in a join key, or of one value with a number its dtype cannot hold, while it coerces the types, and leaves a constant that a key may be or not by the dtype, which the rule does not wholly model"
+                "Polars decides a comparison with a null in a join key, or of a scalar with a number its dtype cannot hold, while it coerces the types, and leaves a constant that a key may be or not by the dtype, which the rule does not wholly model"
             }
             Self::ASingleValueInAKey => {
                 "a key that is wholly a single value, an aggregate or a null, need not be elementwise in what it holds"
@@ -789,7 +789,7 @@ impl Limit {
                 "Polars does not check the dtypes of a bitwise call in a join's key as it does in select, so it accepts a call the tables refuse for them"
             }
             Self::ABoundWithValuesOfItsOwn => {
-                "Polars casts the values of a bound of clip to the dtype it clips, and a count of characters to a whole number, which the tables measured as the sample's rows, and a bound or a count with others passes"
+                "Polars casts the values of a bound of clip to the dtype it clips, and a count of characters to an integer, which the tables measured as the sample's rows, and a bound or a count with others passes"
             }
             Self::ACastOfAValueTheDtypeCannotHold => {
                 "a strict cast, which a test of closeness, a fill by a value, a count of characters and a difference of unsigned numbers make of what they meet, refuses a value its dtype cannot hold, which the tables measured only with the sample's rows, whose values every number dtype holds"
@@ -801,13 +801,13 @@ impl Limit {
                 "a strict replacement given no default refuses a value it does not list and values of a dtype a default lets pass, where the tables measured it given a default and listing every value"
             }
             Self::AReplacementOfEveryMatchGivenANullValue => {
-                "a replacement of every match refuses a value that is null where Polars reads it as one value, a literal or a piece of one row, where the tables measured the value as a column of three rows in one piece"
+                "a replacement of every match refuses a value that is null where Polars reads it as a scalar, a literal or a piece of one row, where the tables measured the value as a column of three rows in one piece"
             }
             Self::ADatetimeBeyondTheRangeOfATimeUnit => {
-                "a cast of a moment to nanoseconds refuses one outside the years nanoseconds hold, when the rows run, where the tables measured moments of 1970 and after"
+                "a cast of a datetime to nanoseconds refuses one outside the years nanoseconds hold, when the rows run, where the tables measured datetimes of 1970 and after"
             }
             Self::ADatetimeOfOneValueFilledInAnotherTimeZone => {
-                "Polars shifts a moment that is one value, of literals alone or an aggregate, with a fill in another time zone, and names the zone of the receiver in its schema, where the streaming engine panics for a column of moments, which the tables measured"
+                "Polars shifts a datetime that is a scalar, of literals alone or an aggregate, with a fill in another time zone, and names the zone of the receiver in its schema, where the streaming engine panics for a column of datetimes, which the tables measured"
             }
             Self::AJsonOfANumberInAPivot => {
                 "a number written as json text is read as the number again, where the tables measured the call on the sample's text, which is no number"
@@ -819,7 +819,7 @@ impl Limit {
                 "Polars makes an array of a width from the lists that have it and refuses a list of another length when the rows run, which the tables measured on lists of one length"
             }
             Self::ANullElementOfACount => {
-                "the tables measure the element of a count of matches with a whole number, which cannot be converted to the dtype Null that a null given as the element is, nor compared with a list of another dtype than the null is written with, where Polars takes the null as the element"
+                "the tables measure the element of a count of matches with an integer, which cannot be cast to the dtype Null that a null given as the element is, nor compared with a list of another dtype than the null is written with, where Polars takes the null as the element"
             }
             Self::ASampleBeyondWhatItFollows => {
                 "a sample without replacement larger than what it follows is refused by Polars when the rows run, as a fraction of lists outside 0 to 1 is whatever the rows are, and so is the default of one on a table of no rows, where the tables measured one drawn with replacement"
@@ -834,37 +834,37 @@ impl Limit {
                 "Polars does not run the key of the left table in an inner join whose other table holds only null keys, which no key can match, where the tables measured the keys with columns of nulls"
             }
             Self::ACountNoRowsChange => {
-                "a count of values that the data decide is one value by what they are made of, which no rows, ties or nulls in the columns change, where the tables measured counts that the rows decide"
+                "a count of values that the data decide is a scalar by what they are made of, which no rows, ties or nulls in the columns change, where the tables measured counts that the rows decide"
             }
-            Self::AGatherBeyondTheRows => {
+            Self::AGatherIndexOutOfBounds => {
                 "a gather, or a list's or an array's get, refuses an index beyond the rows it follows when they run, and every index where the table has none, where the tables measured one that gives a null for it"
             }
-            Self::APartPolarsFoldsToANull => {
-                "Polars folds a comparison or an arithmetic with a null literal into a null before it runs what that call followed, so a part inside it is never met, where the tables judged the part as written"
+            Self::ASubexpressionPolarsFoldsToANull => {
+                "Polars folds a comparison or an arithmetic with a null literal into a null before it runs what that call followed, so a subexpression inside it is never met, where the tables judged the subexpression as written"
             }
-            Self::APartOfADateThatDependsOnTheRows => {
-                "dt.replace, date, datetime and time refuse a part outside the calendar's range, or that does not convert, when the rows run, so it depends on the values of the rows, where the tables measured the values of one column"
+            Self::ADateComponentThatDependsOnTheRows => {
+                "dt.replace, date, datetime and time refuse a subexpression outside the calendar's range, or that does not cast, when the rows run, so it depends on the values of the rows, where the tables measured the values of one column"
             }
             Self::AFormatTheDtypeCannotWrite => {
                 "a format writes the fields a dtype has and Polars refuses one it has none for, where the tables measured the format iso, which every dtype takes"
             }
             Self::AFormatPolarsInfersInAJoinKey => {
-                "a conversion of text given no format reads it from the first value it meets, which is no elementwise call, so Polars refuses it in a join's key, where the tables measured the conversions given a format (#421)"
+                "a parse of a string given no format reads it from the first value it meets, which is no elementwise call, so Polars refuses it in a join's key, where the tables measured the parses given a format (#421)"
             }
             Self::AReplacementOfAnAggregateInAWindowKey => {
-                "Polars' streaming engine does not meet a text of one value with each value of a replacement in the order key of a window, which it does in a select, where the tables measured it"
+                "Polars' streaming engine does not meet a string of a scalar with each value of a replacement in the order key of a window, which it does in a select, where the tables measured it"
             }
             Self::ALiteralStringBesideManyReplacementValues => {
-                "a literal text, or a struct of literals written as text, is one value that Polars does not broadcast over a table with no rows, nor over the rows at every thread count, where the tables measured the text as a column of the table's rows"
+                "a literal text, or a struct of literals written as text, is a scalar that Polars does not broadcast over a table with no rows, nor over the rows at every thread count, where the tables measured the text as a column of the table's rows"
             }
             Self::AHavingPredicateOfNulls => {
-                "a having casts a predicate that is null in every group whatever its dtype, and the walk follows only the nulls that a null literal, a moment's null part or the difference of one value make"
+                "a having casts a predicate that is null in every group whatever its dtype, and the walk follows only the nulls that a null literal, a datetime's null subexpression or the difference of a scalar make"
             }
             Self::AShareOutsideZeroToOne => {
                 "Polars refuses a share outside 0 to 1 as it builds the step, which no table holds, as the tables measure a share inside it (tracked by #224)"
             }
             Self::AReplacementOfMoreThanTheFirstMatch => {
-                "Polars replaces more than the first match only of plain text and of one value, and refuses a pattern or many values, where the tables measured the replacement of the first match"
+                "Polars replaces more than the first match only of plain text and of a scalar, and refuses a pattern or many values, where the tables measured the replacement of the first match"
             }
             Self::AReplacementOfColumnsInAWindow => {
                 "a window gives a replacement of columns a list of values for each group, which Polars refuses as a pattern per row, where the tables measured it in select"
@@ -882,7 +882,7 @@ fn is(call: &Call, id: &str) -> bool {
     call.entry_id() == id
 }
 
-const ONE_VALUE: [&str; 40] = [
+const SCALAR_FORMS: [&str; 40] = [
     "Expr.has_nulls",
     "Expr.null_count",
     "Expr.n_unique",
@@ -926,7 +926,7 @@ const ONE_VALUE: [&str; 40] = [
 ];
 
 fn is_one_value(call: &Call) -> bool {
-    ONE_VALUE.contains(&call.entry_id())
+    SCALAR_FORMS.contains(&call.entry_id())
 }
 
 /// The expressions a call is given, by parameter.
@@ -1349,7 +1349,7 @@ fn integer_of(call: &Call) -> Option<i64> {
 /// What Polars says of a count below zero of `top_k` or `bottom_k` that follows a plain column.
 const AN_INVALID_COUNT: &str = "invalid value of 'k' in top_k: ";
 
-/// The value a refusal of a count names: in the brackets of a failed conversion to `u32`, or in
+/// The value a refusal of a count names: in the brackets of a failed cast to `u32`, or in
 /// the parentheses of an invalid value of `k`, which is below zero.
 fn count_named(reason: &str) -> Option<i64> {
     let between = |open: char, close: char| -> Option<i64> {
@@ -1407,7 +1407,7 @@ fn refused_with_valid_index_counts(case: &Case, named: i64, refusal: &Refusal) -
         if counts.is_empty() {
             return None;
         }
-        let one = the_number_one()?;
+        let one = the_integer_one()?;
         let given: Vec<(&str, Value)> = call
             .arguments()
             .iter()
@@ -1493,7 +1493,7 @@ fn refused_with_a_base_of_ten(case: &Case, refusal: &Refusal) -> Option<bool> {
 /// Whether `call` is a `pow` whose exponent holds a value that may be below zero or past 32 bits:
 /// an integer literal below zero or past them, or a call that can take the values of a column below
 /// zero, as the sample's own values are not.
-fn is_a_power_that_may_be_given_a_value_below_zero(call: &Call) -> bool {
+fn is_a_power_that_may_be_given_a_negative_value(call: &Call) -> bool {
     is(call, "Expr.pow")
         && matches!(call.argument("exponent"), Some(Value::Expression(exponent))
         if any_call(exponent, &|inner| {
@@ -1537,7 +1537,7 @@ fn reached_by_an_explode(holder: &Expression, reach: Reach) -> bool {
 
 /// Whether the first `upto` methods of `expression` give one value and nothing beside them does
 /// not: an aggregate among them with only single values after it; with `literals`, a first call
-/// made of literals too; or a condition whose parts are single.
+/// made of literals too; or a condition whose subexpressions are single.
 fn wholly_single(expression: &Expression, upto: usize, literals: bool) -> bool {
     let methods = &expression.methods()[..upto.min(expression.methods().len())];
     if let Some(last) = methods.iter().rposition(is_one_value) {
@@ -1566,7 +1566,7 @@ fn is_single(call: &Call) -> bool {
 /// a function that makes a `Date`, a `Time`, a `Datetime` or a `Duration` of literals alone makes:
 /// the expression is [`wholly_single`], or begins with such a function and gives no more values
 /// after it.
-fn gives_one_value_of_literals(expression: &Expression, upto: usize) -> bool {
+fn gives_a_scalar_of_literals(expression: &Expression, upto: usize) -> bool {
     let methods = &expression.methods()[..upto.min(expression.methods().len())];
     wholly_single(expression, upto, true)
         || (matches!(expression.root(), Root::Call(root) if is_a_value_of_literals_alone(root))
@@ -1580,8 +1580,8 @@ fn gives_one_value_of_literals(expression: &Expression, upto: usize) -> bool {
 /// the least, the greatest, the sum, the mean or whether all or any is true of values, or read two
 /// of them together, as an angle, a correlation, a covariance or their rolling forms do, or gather
 /// them into a list, an array or a string, or give the index the one row of them takes, or count
-/// the business days between two dates, which are one value where each is, or count the rows, which
-/// is one value of any table. A function is no value of literals alone until it is named here; the
+/// the business days between two dates, which are a scalar where each is, or count the rows, which
+/// is a scalar of any table. A function is no value of literals alone until it is named here; the
 /// catalogue's functions are checked against this list, so that a new one is decided when it is
 /// added and not excused for what it gives many values of.
 const FUNCTIONS_OF_LITERALS: [&str; 27] = [
@@ -1655,7 +1655,7 @@ struct Locus<'a> {
     locations: Vec<Location>,
 }
 
-enum Node<'a> {
+enum Entered<'a> {
     Call(&'a Call),
     Value(&'a Value),
     Expression(&'a Expression),
@@ -1663,8 +1663,8 @@ enum Node<'a> {
 
 /// Whether the call at `location` is one that the tables judge by its values apart, each beside a
 /// companion that stands for the others: a replacement, an interval, a test of closeness and a
-/// replacement of the parts of a date, which they judge by what it follows and by what it is
-/// given. Polars refuses the call for any of them, so what it says of the part is not the reason
+/// replacement of the components of a date, which they judge by what it follows and by what it is
+/// given. Polars refuses the call for any of them, so what it says of the subexpression is not the reason
 /// the tables gave for the first they refused.
 pub fn judges_its_values_apart(case: &Case, location: &Location) -> bool {
     locate(case, location).call.is_some_and(|call| {
@@ -1690,49 +1690,49 @@ fn locate<'a>(case: &'a Case, location: &Location) -> Locus<'a> {
         reach: Vec::new(),
         locations: Vec::new(),
     };
-    let mut node = Node::Call(case.document.steps()[0].call());
+    let mut node = Entered::Call(case.document.steps()[0].call());
     let mut here = Location::of_step(0, Some(case.document.steps()[0].id().clone()));
     for segment in location.path() {
         here = here.then(segment.clone());
         let value = match (&node, segment) {
-            (Node::Call(call), Segment::Parameter(name)) => call.argument(name),
-            (Node::Value(Value::List(items)), Segment::Item(at)) => items.get(*at),
+            (Entered::Call(call), Segment::Parameter(name)) => call.argument(name),
+            (Entered::Value(Value::List(items)), Segment::Item(at)) => items.get(*at),
             // A call that follows the step's own, as the calls after `group_by` do.
-            (Node::Call(_), Segment::Method(at))
+            (Entered::Call(_), Segment::Method(at))
                 if locus.locations.is_empty() && locus.top.is_none() =>
             {
                 node = match case.document.steps()[0].methods().get(*at) {
-                    Some(call) => Node::Call(call),
+                    Some(call) => Entered::Call(call),
                     None => return locus,
                 };
                 continue;
             }
-            (Node::Value(Value::Pairs(pairs)), Segment::Key(at)) => {
+            (Entered::Value(Value::Pairs(pairs)), Segment::Key(at)) => {
                 pairs.get(*at).map(|(key, _)| key)
             }
-            (Node::Value(Value::Pairs(pairs)), Segment::Value(at)) => {
+            (Entered::Value(Value::Pairs(pairs)), Segment::Value(at)) => {
                 pairs.get(*at).map(|(_, entry)| entry)
             }
-            (Node::Expression(expression), Segment::Root) => {
+            (Entered::Expression(expression), Segment::Root) => {
                 locus.expression = Some(expression);
                 locus.index = None;
                 if let Some(last) = locus.reach.last_mut() {
                     *last = Reach::Root;
                 }
                 node = match expression.root() {
-                    Root::Call(call) => Node::Call(call),
+                    Root::Call(call) => Entered::Call(call),
                     Root::Input(_) | Root::Hole => return locus,
                 };
                 continue;
             }
-            (Node::Expression(expression), Segment::Method(at)) => {
+            (Entered::Expression(expression), Segment::Method(at)) => {
                 locus.expression = Some(expression);
                 locus.index = Some(*at);
                 if let Some(last) = locus.reach.last_mut() {
                     *last = Reach::Operand(*at);
                 }
                 node = match expression.methods().get(*at) {
-                    Some(call) => Node::Call(call),
+                    Some(call) => Entered::Call(call),
                     None => return locus,
                 };
                 continue;
@@ -1748,22 +1748,22 @@ fn locate<'a>(case: &'a Case, location: &Location) -> Locus<'a> {
                 // Which call of this expression the location is at is not known until the way says;
                 // it is not the method of the expression that holds this one.
                 locus.index = None;
-                Node::Expression(expression)
+                Entered::Expression(expression)
             }
-            Some(other) => Node::Value(other),
+            Some(other) => Entered::Value(other),
             None => return locus,
         };
     }
     // The path ends at a call: the innermost expression is reached at it.
-    if let (Node::Call(_), Some(Reach::Operand(at)), Some(last)) =
+    if let (Entered::Call(_), Some(Reach::Operand(at)), Some(last)) =
         (&node, locus.reach.last().copied(), locus.reach.last_mut())
     {
         *last = Reach::At(at);
     }
     match node {
-        Node::Call(call) => locus.call = Some(call),
-        Node::Expression(expression) => locus.expression = Some(expression),
-        Node::Value(_) => {}
+        Entered::Call(call) => locus.call = Some(call),
+        Entered::Expression(expression) => locus.expression = Some(expression),
+        Entered::Value(_) => {}
     }
     locus
 }
@@ -1859,7 +1859,7 @@ fn integer_columns() -> [(polars::prelude::DataType, i128, i128, bool); 10] {
 
 /// Whether Polars decides a comparison of missing values with the literal `start` for a column of
 /// some integer dtype, while it coerces the types, for no value of the column is the literal: the
-/// set that the walk leaves undecided where what is compared is one value, written again from the
+/// set that the walk leaves undecided where what is compared is a scalar, written again from the
 /// coercion in Polars 2.2.0 and not from the walk.
 ///
 /// A literal given a dtype is its value cast to it, which Polars makes and the harness asks by
@@ -2025,7 +2025,7 @@ fn holds_a_null_comparison(key: &Expression, frames: &Frames) -> bool {
                         .into_iter()
                         .any(|(_, operand)| is_below_zero(operand)))
                 // Where what is compared is a value for each row, the rule decides it by the dtype
-                // of the column, so only what is one value is left here: the dtype of an aggregate
+                // of the column, so only what is a scalar is left here: the dtype of an aggregate
                 // decides whether Polars keeps the comparison, and the rule does not follow it.
                 || (matches!(id, "Expr.eq_missing" | "Expr.ne_missing")
                     && ((wholly_single(expression, at, true)
@@ -2108,7 +2108,7 @@ enum Cell {
 /// and which hold a null.
 enum Effect {
     /// Each row stays where it is, null where it was null and a value where it was one:
-    /// a running sum or maximum, and a part of a date.
+    /// a running sum or maximum, and a component of a date.
     Keeps,
     /// Each row is a value, whatever it was.
     Values,
@@ -2245,7 +2245,7 @@ fn rows_after(
     } else if let Some(made) = rows_made(frames, expression) {
         made
     } else if root_is_a_value_literal(expression) {
-        // A literal is one value, whatever the sample's rows are.
+        // A literal is a scalar, whatever the sample's rows are.
         vec![Cell::Value]
     } else {
         (0..SAMPLE_ROWS)
@@ -2422,10 +2422,10 @@ fn receiver_nulls_stay(frames: &Frames, rows: &[Cell], method: &Call) -> Vec<Cel
 }
 
 /// The rows of an expression that begins with a function that makes a `Date`, a `Time` or a
-/// `Datetime` of parts, or a `Datetime` of a count, where the rows are known: a row is null where a
-/// part is, and the string of a column is no number, so a part that is a string column is null in
+/// `Datetime` of subexpressions, or a `Datetime` of a count, where the rows are known: a row is null where a
+/// subexpression is, and the string of a column is no number, so a subexpression that is a string column is null in
 /// each row. A count since the Unix epoch keeps the nulls of the rows it counts. `None` for any
-/// other first call, or where a part is not a column or a numeric literal.
+/// other first call, or where a subexpression is not a column or a numeric literal.
 fn rows_made(frames: &Frames, expression: &Expression) -> Option<Vec<Cell>> {
     let Root::Call(root) = expression.root() else {
         return None;
@@ -2442,20 +2442,22 @@ fn rows_made(frames: &Frames, expression: &Expression) -> Option<Vec<Cell>> {
         return None;
     }
     let mut rows = vec![Cell::Value; SAMPLE_ROWS];
-    for part in PARTS_OF_A_DATE {
-        let Some(given) = root.argument(part) else {
+    for subexpression in DATETIME_COMPONENTS {
+        let Some(given) = root.argument(subexpression) else {
             continue;
         };
-        let Value::Expression(part) = given else {
+        let Value::Expression(subexpression) = given else {
             return None;
         };
-        let cells: Vec<Cell> = if part.methods().is_empty()
-            && matches!(part.root(), Root::Call(call)
+        let cells: Vec<Cell> = if subexpression.methods().is_empty()
+            && matches!(subexpression.root(), Root::Call(call)
                 if is(call, "polars.lit")
                     && matches!(call.argument("value"), Some(Value::Integer(_) | Value::Float(_))))
         {
             vec![Cell::Value; SAMPLE_ROWS]
-        } else if let Some(name) = starting_column(part).filter(|_| part.methods().is_empty()) {
+        } else if let Some(name) =
+            starting_column(subexpression).filter(|_| subexpression.methods().is_empty())
+        {
             if matches!(
                 frames.dtype_of(name),
                 Some(polars::prelude::DataType::String)
@@ -2532,8 +2534,8 @@ fn root_is_a_function_of_literals(expression: &Expression) -> bool {
 /// Whether the first `upto` methods of `expression`, executed alone in a select on the sample, are
 /// cast without a failure: Polars then makes the value and the cast where no group is, so a group's
 /// kernels are no cause. A select that Polars refuses is no proof.
-fn converts_when_selected(frames: &Frames, expression: &Expression, upto: usize) -> bool {
-    let Ok(part) = checked_expression(
+fn casts_when_selected(frames: &Frames, expression: &Expression, upto: usize) -> bool {
+    let Ok(subexpression) = checked_expression(
         expression.root().clone(),
         expression.methods()[..upto.min(expression.methods().len())].to_vec(),
     ) else {
@@ -2549,7 +2551,7 @@ fn converts_when_selected(frames: &Frames, expression: &Expression, upto: usize)
             "named_exprs",
             Value::Pairs(vec![(
                 Value::Columns(vec!["out".to_owned()]),
-                Value::Expression(part),
+                Value::Expression(subexpression),
             )]),
         )],
     ) else {
@@ -2571,14 +2573,14 @@ fn gives_only_nulls(frames: &Frames, expression: &Expression, upto: usize) -> bo
     // A null literal is one that Polars folds, whatever the rows hold, which a probe settles: the
     // nulls here are those of the sample's rows.
     // A condition that no row takes gives a null that is no value of the rows: what is in its
-    // branches is not met, which is a part that Polars skips and a probe settles.
+    // branches is not met, which is a subexpression that Polars skips and a probe settles.
     if any_call(expression, &|call| {
         (is(call, "polars.lit") && matches!(call.argument("value"), Some(Value::Boolean(None))))
             || entry_of(call).applies() == dageist_catalog::Applies::Condition
     }) {
         return false;
     }
-    let Ok(part) = checked_expression(
+    let Ok(subexpression) = checked_expression(
         expression.root().clone(),
         expression.methods()[..upto.min(expression.methods().len())].to_vec(),
     ) else {
@@ -2594,7 +2596,7 @@ fn gives_only_nulls(frames: &Frames, expression: &Expression, upto: usize) -> bo
             "named_exprs",
             Value::Pairs(vec![(
                 Value::Columns(vec!["out".to_owned()]),
-                Value::Expression(part),
+                Value::Expression(subexpression),
             )]),
         )],
     ) else {
@@ -2807,21 +2809,21 @@ pub fn case_changed(case: &Case, change: &dyn Fn(&Call) -> Option<Call>) -> Opti
     })
 }
 
-/// Whether the call is a difference, which converts unsigned numbers to the signed dtype of its
+/// Whether the call is a difference, which casts unsigned numbers to the signed dtype of its
 /// result, strictly.
 fn is_a_difference(call: &Call) -> bool {
     is(call, "Expr.diff")
 }
 
-/// Whether the reason is the failed conversion of an unsigned number to a signed dtype, as a
+/// Whether the reason is the failed cast of an unsigned number to a signed dtype, as a
 /// difference makes where a subtraction wrapped to a number beyond it.
-fn is_an_unsigned_conversion_to_a_signed_one(reason: &str) -> bool {
+fn is_an_unsigned_cast_to_a_signed_one(reason: &str) -> bool {
     reason.starts_with("conversion from `u") && reason.contains("` to `i")
 }
 
-/// Whether the call converts strictly, so that it refuses a value its dtype cannot hold: a `cast`
+/// Whether the call casts strictly, so that it refuses a value its dtype cannot hold: a `cast`
 /// that is neither told to wrap numbers that overflow nor to give a null where a value does not
-/// convert, a test of closeness and a fill by a value or of NaN, which convert what they meet to
+/// cast, a test of closeness and a fill by a value or of NaN, which cast what they meet to
 /// the one dtype that holds both as a strict cast does, and a strict replacement asked for a dtype
 /// and given no default.
 fn is_a_strict_cast(call: &Call) -> bool {
@@ -2829,8 +2831,8 @@ fn is_a_strict_cast(call: &Call) -> bool {
         || is(call, "Expr.is_close")
         || (is(call, "Expr.fill_null") && call.argument("value").is_some())
         || is(call, "Expr.fill_nan")
-        // Given no default it converts what replaces to the dtype strictly, and given one it
-        // converts as a cast that gives a null does, which refuses no value.
+        // Given no default it casts what replaces to the dtype strictly, and given one it
+        // casts as a cast that gives a null does, which refuses no value.
         || (is(call, "Expr.replace_strict")
             && call.argument("return_dtype").is_some()
             && call.argument("default").is_none())
@@ -2882,7 +2884,7 @@ fn an_integer(number: i64) -> Option<Expression> {
 }
 
 /// The integer 1 as a literal, which every count casts without a failure.
-fn the_number_one() -> Option<Expression> {
+fn the_integer_one() -> Option<Expression> {
     an_integer(1)
 }
 
@@ -2890,7 +2892,7 @@ fn the_number_one() -> Option<Expression> {
 /// without a failure.
 fn without_counts(call: &Call) -> Option<Call> {
     let counts = counts_of(call);
-    let one = the_number_one()?;
+    let one = the_integer_one()?;
     let given: Vec<(&str, Value)> = call
         .arguments()
         .iter()
@@ -2941,17 +2943,14 @@ fn case_without_strict_casts(case: &Case, differences: bool) -> Option<Case> {
     })
 }
 
-/// Whether Polars refuses the case for a failed conversion still when no cast is strict: the cast
+/// Whether Polars refuses the case for a failed cast still when no cast is strict: the cast
 /// is then no cause of it. Which of two failures of a query plan Polars names depends on which
 /// thread gets there first, so the case is run again.
-fn refused_for_a_failed_conversion_without_strict_casts(
-    case: &Case,
-    differences: bool,
-) -> Option<bool> {
+fn refused_for_a_failed_cast_without_strict_casts(case: &Case, differences: bool) -> Option<bool> {
     changed(case_without_strict_casts(case, differences), case).map(|control| {
         (0..RUNS).any(|_| {
             observe(&control).refusal.is_some_and(|refusal| {
-                has_no_location(&refusal) && is_a_failed_conversion(&refusal.reason)
+                has_no_location(&refusal) && is_a_failed_cast(&refusal.reason)
             })
         })
     })
@@ -3011,8 +3010,8 @@ fn replaces_every_match(call: &Call) -> bool {
 const A_NULL_VALUE_OF_A_REPLACEMENT: &str = "value cannot be 'null' in 'replace' expression";
 
 /// Whether the reason is that a `Datetime` could not be cast to one counted in nanoseconds.
-fn is_a_failed_conversion_to_nanoseconds(reason: &str) -> bool {
-    is_a_failed_conversion(reason) && reason.contains("` to `datetime[ns")
+fn is_a_failed_cast_to_nanoseconds(reason: &str) -> bool {
+    is_a_failed_cast(reason) && reason.contains("` to `datetime[ns")
 }
 
 /// Whether the call changes the time unit of a `Datetime` to nanoseconds.
@@ -3035,21 +3034,21 @@ fn case_with_milliseconds(case: &Case) -> Option<Case> {
     })
 }
 
-/// Whether Polars refuses the case for a conversion to nanoseconds still when each cast is to
+/// Whether Polars refuses the case for a cast to nanoseconds still when each cast is to
 /// milliseconds: the unit is then no cause. `None` where no cast is to nanoseconds.
 fn refused_for_nanoseconds_with_milliseconds(case: &Case) -> Option<bool> {
     changed(case_with_milliseconds(case), case).map(|control| {
         (0..RUNS).any(|_| {
             observe(&control)
                 .refusal
-                .is_some_and(|refusal| is_a_failed_conversion_to_nanoseconds(&refusal.reason))
+                .is_some_and(|refusal| is_a_failed_cast_to_nanoseconds(&refusal.reason))
         })
     })
 }
 
-/// The parts `dt.replace` and the functions that make a `Date`, a `Datetime` or a `Time` are given,
+/// The components `dt.replace` and the functions that make a `Date`, a `Datetime` or a `Time` are given,
 /// which they cast to the integers of the calendar.
-const PARTS_OF_A_DATE: [&str; 7] = [
+const DATETIME_COMPONENTS: [&str; 7] = [
     "year",
     "month",
     "day",
@@ -3059,8 +3058,8 @@ const PARTS_OF_A_DATE: [&str; 7] = [
     "microsecond",
 ];
 
-/// The parts `duration` is given, which it casts to integers as the calendar's are.
-const PARTS_OF_A_LENGTH_OF_TIME: [&str; 8] = [
+/// The subexpressions `duration` is given, which it casts to integers as the calendar's are.
+const DURATION_COMPONENTS: [&str; 8] = [
     "weeks",
     "days",
     "hours",
@@ -3071,18 +3070,18 @@ const PARTS_OF_A_LENGTH_OF_TIME: [&str; 8] = [
     "nanoseconds",
 ];
 
-/// The parts that the call is given to cast: a `Duration`'s, or a date's.
-fn parts_of(call: &Call) -> &'static [&'static str] {
+/// The subexpressions that the call is given to cast: a `Duration`'s, or a date's.
+fn components_of(call: &Call) -> &'static [&'static str] {
     if is(call, "polars.duration") {
-        &PARTS_OF_A_LENGTH_OF_TIME
+        &DURATION_COMPONENTS
     } else {
-        &PARTS_OF_A_DATE
+        &DATETIME_COMPONENTS
     }
 }
 
-/// Whether the parameter of the call holds a part that it converts.
-fn is_a_part_of(call: &Call, parameter: &str) -> bool {
-    parts_of(call).contains(&parameter)
+/// Whether the parameter of the call holds a subexpression that it casts.
+fn is_a_component_of(call: &Call, parameter: &str) -> bool {
+    components_of(call).contains(&parameter)
 }
 
 /// Whether the reason is that the components of a date or of a time are invalid, as a day of 0 or
@@ -3091,28 +3090,28 @@ fn is_a_refusal_of_the_components_of_a_date(reason: &str) -> bool {
     reason.contains("Invalid date components") || reason.contains("Invalid time components")
 }
 
-/// Whether the reason is one that Polars refuses a part of a date with: invalid components, or a
-/// value that does not cast to the integer of the part, as the NaN of an arc is not.
-fn is_a_refusal_of_a_part_of_a_date(reason: &str) -> bool {
-    is_a_refusal_of_the_components_of_a_date(reason) || is_a_failed_conversion(reason)
+/// Whether the reason is one that Polars refuses a component of a date with: invalid components, or a
+/// value that does not cast to the integer of the subexpression, as the NaN of an arc is not.
+fn is_a_refusal_of_a_date_component(reason: &str) -> bool {
+    is_a_refusal_of_the_components_of_a_date(reason) || is_a_failed_cast(reason)
 }
 
-/// Whether the call is given a part of a date or a time to cast: a `dt.replace`, or one of the
-/// functions that make a `Date`, a `Datetime`, a `Time` or a `Duration` of parts, which cast each
+/// Whether the call is given a component of a date or a time to cast: a `dt.replace`, or one of the
+/// functions that make a `Date`, a `Datetime`, a `Time` or a `Duration` of subexpressions, which cast each
 /// as it does.
-fn is_given_a_part_of_a_date(call: &Call) -> bool {
+fn is_given_a_date_component(call: &Call) -> bool {
     (is(call, "Expr.dt.replace")
         || is(call, "polars.date")
         || is(call, "polars.datetime")
         || is(call, "polars.time")
         || is(call, "polars.duration"))
-        && parts_of(call)
+        && components_of(call)
             .iter()
-            .any(|part| call.argument(part).is_some())
+            .any(|subexpression| call.argument(subexpression).is_some())
 }
 
-/// The case with each part that a call is given made the number 1.
-fn case_with_ones_as_the_parts(case: &Case) -> Option<Case> {
+/// The case with each subexpression that a call is given made the number 1.
+fn case_with_ones_as_the_components(case: &Case) -> Option<Case> {
     let one = checked_expression(
         Root::Call(
             checked_call(
@@ -3125,14 +3124,14 @@ fn case_with_ones_as_the_parts(case: &Case) -> Option<Case> {
     )
     .ok()?;
     case_changed(case, &|call| {
-        if !is_given_a_part_of_a_date(call) {
+        if !is_given_a_date_component(call) {
             return None;
         }
         let given: Vec<(&str, Value)> = call
             .arguments()
             .iter()
             .map(|given| {
-                let value = if is_a_part_of(call, given.parameter()) {
+                let value = if is_a_component_of(call, given.parameter()) {
                     Value::Expression(one.clone())
                 } else {
                     given.value().clone()
@@ -3144,12 +3143,12 @@ fn case_with_ones_as_the_parts(case: &Case) -> Option<Case> {
     })
 }
 
-/// Whether Polars refuses the case for what `reason` says still when each part is the number 1: the
-/// values of the part are then no cause. The reason is the case's own kind, for a case refused for
-/// the components of a date is not shown to be refused for a part by being refused for the cast
-/// of the date that the ones make. `None` where no call is given a part.
-fn refused_for_a_part_of_a_date_with_ones(case: &Case, reason: fn(&str) -> bool) -> Option<bool> {
-    changed(case_with_ones_as_the_parts(case), case).map(|control| {
+/// Whether Polars refuses the case for what `reason` says still when each subexpression is the number 1: the
+/// values of the subexpression are then no cause. The reason is the case's own kind, for a case refused for
+/// the components of a date is not shown to be refused for a subexpression by being refused for the cast
+/// of the date that the ones make. `None` where no call is given a subexpression.
+fn refused_for_a_date_component_with_ones(case: &Case, reason: fn(&str) -> bool) -> Option<bool> {
+    changed(case_with_ones_as_the_components(case), case).map(|control| {
         (0..RUNS).any(|_| {
             observe(&control)
                 .refusal
@@ -3158,10 +3157,10 @@ fn refused_for_a_part_of_a_date_with_ones(case: &Case, reason: fn(&str) -> bool)
     })
 }
 
-/// Whether the reason is that a string could not be cast to the integer of a part, as the string of
+/// Whether the reason is that a string could not be cast to the integer of a subexpression, as the string of
 /// a column of durations is not.
 fn is_a_failed_cast_of_a_string(reason: &str) -> bool {
-    is_a_failed_conversion(reason) && reason.starts_with("conversion from `str` to `")
+    is_a_failed_cast(reason) && reason.starts_with("conversion from `str` to `")
 }
 
 /// Whether the expression is a string literal, as `"1"` is, and nothing more.
@@ -3173,10 +3172,10 @@ fn is_a_string_literal(expression: &Expression) -> bool {
                     || matches!(root.argument("dtype"), Some(Value::Dtype(dtype)) if dtype.to_string() == "String")))
 }
 
-/// Whether the call is given parts that are each a literal, one of them a string literal, as `"1"`
-/// is, which Polars casts to the number at schema resolution, whether or not it evaluates the part,
-/// where the tables, which measured a string column that is no number, refuse it. A part that is a
-/// column or an expression is not one: Polars casts it when it evaluates the part, which it may
+/// Whether the call is given subexpressions that are each a literal, one of them a string literal, as `"1"`
+/// is, which Polars casts to the number at schema resolution, whether or not it evaluates the subexpression,
+/// where the tables, which measured a string column that is no number, refuse it. A subexpression that is a
+/// column or an expression is not one: Polars casts it when it evaluates the subexpression, which it may
 /// not.
 fn is_given_only_literals_one_a_string(call: &Call) -> bool {
     let literal = |expression: &Expression| {
@@ -3185,10 +3184,10 @@ fn is_given_only_literals_one_a_string(call: &Call) -> bool {
                 && matches!(expression.root(), Root::Call(root) if is(root, "polars.lit")))
     };
     let mut string_given = false;
-    is_given_a_part_of_a_date(call)
-        && PARTS_OF_A_DATE
+    is_given_a_date_component(call)
+        && DATETIME_COMPONENTS
             .iter()
-            .all(|part| match call.argument(part) {
+            .all(|subexpression| match call.argument(subexpression) {
                 Some(Value::Expression(expression)) => {
                     string_given |= is_a_string_literal(expression);
                     literal(expression)
@@ -3199,8 +3198,8 @@ fn is_given_only_literals_one_a_string(call: &Call) -> bool {
         && string_given
 }
 
-/// The case with each part that a call is given that is a string literal made the literal `value`,
-/// and the other parts as they are.
+/// The case with each subexpression that a call is given that is a string literal made the literal `value`,
+/// and the other subexpressions as they are.
 fn case_with_the_string_components_as(case: &Case, value: Value) -> Option<Case> {
     let literal = checked_expression(
         Root::Call(
@@ -3214,7 +3213,7 @@ fn case_with_the_string_components_as(case: &Case, value: Value) -> Option<Case>
     )
     .ok()?;
     case_changed(case, &|call| {
-        if !is_given_a_part_of_a_date(call) {
+        if !is_given_a_date_component(call) {
             return None;
         }
         let given: Vec<(&str, Value)> = call
@@ -3222,8 +3221,9 @@ fn case_with_the_string_components_as(case: &Case, value: Value) -> Option<Case>
             .iter()
             .map(|given| {
                 let value = match given.value() {
-                    Value::Expression(part)
-                        if is_a_part_of(call, given.parameter()) && is_a_string_literal(part) =>
+                    Value::Expression(subexpression)
+                        if is_a_component_of(call, given.parameter())
+                            && is_a_string_literal(subexpression) =>
                     {
                         Value::Expression(literal.clone())
                     }
@@ -3236,9 +3236,9 @@ fn case_with_the_string_components_as(case: &Case, value: Value) -> Option<Case>
     })
 }
 
-/// Whether Polars refuses the case for what `reason` says with each string literal that a part is
-/// made the string `x`, which no part parses as a number: it then evaluates the part, and what it
-/// refuses is a cause. `None` where no call is given a part.
+/// Whether Polars refuses the case for what `reason` says with each string literal that a subexpression is
+/// made the string `x`, which no subexpression parses as a number: it then evaluates the subexpression, and what it
+/// refuses is a cause. `None` where no call is given a subexpression.
 fn refused_for_a_string_component_as_x(case: &Case, reason: fn(&str) -> bool) -> Option<bool> {
     changed(
         case_with_the_string_components_as(case, Value::String("x".to_owned())),
@@ -3253,8 +3253,8 @@ fn refused_for_a_string_component_as_x(case: &Case, reason: fn(&str) -> bool) ->
     })
 }
 
-/// The case with each part that a call is given made the literal `value`.
-fn case_with_the_parts_as(case: &Case, value: Value) -> Option<Case> {
+/// The case with each subexpression that a call is given made the literal `value`.
+fn case_with_the_components_as(case: &Case, value: Value) -> Option<Case> {
     let literal = checked_expression(
         Root::Call(
             checked_call(
@@ -3267,14 +3267,14 @@ fn case_with_the_parts_as(case: &Case, value: Value) -> Option<Case> {
     )
     .ok()?;
     case_changed(case, &|call| {
-        if !is_given_a_part_of_a_date(call) {
+        if !is_given_a_date_component(call) {
             return None;
         }
         let given: Vec<(&str, Value)> = call
             .arguments()
             .iter()
             .map(|given| {
-                let value = if is_a_part_of(call, given.parameter()) {
+                let value = if is_a_component_of(call, given.parameter()) {
                     Value::Expression(literal.clone())
                 } else {
                     given.value().clone()
@@ -3286,11 +3286,15 @@ fn case_with_the_parts_as(case: &Case, value: Value) -> Option<Case> {
     })
 }
 
-/// Whether Polars refuses the case for what `reason` says with each part the literal `value`: it
-/// then evaluates the part, and what it refuses is a cause. Polars that never evaluates a part
-/// allows the case. `None` where no call is given a part.
-fn refused_for_a_part_with(case: &Case, value: Value, reason: fn(&str) -> bool) -> Option<bool> {
-    changed(case_with_the_parts_as(case, value), case).map(|control| {
+/// Whether Polars refuses the case for what `reason` says with each subexpression the literal `value`: it
+/// then evaluates the subexpression, and what it refuses is a cause. Polars that never evaluates a subexpression
+/// allows the case. `None` where no call is given a subexpression.
+fn refused_for_a_component_with(
+    case: &Case,
+    value: Value,
+    reason: fn(&str) -> bool,
+) -> Option<bool> {
+    changed(case_with_the_components_as(case, value), case).map(|control| {
         (0..RUNS).any(|_| {
             observe(&control)
                 .refusal
@@ -3299,11 +3303,11 @@ fn refused_for_a_part_with(case: &Case, value: Value, reason: fn(&str) -> bool) 
     })
 }
 
-/// Whether the tables stop refusing the case for what `reason` says once each part is the number 1,
+/// Whether the tables stop refusing the case for what `reason` says once each subexpression is the number 1,
 /// which they then judge as the integer column they measured. The case may be refused for another
 /// reason still, as a pivot's aggregate is by its rule.
-fn the_tables_stop_refusing_the_parts_as_ones(case: &Case, reason: fn(&str) -> bool) -> bool {
-    changed(case_with_the_parts_as(case, Value::Integer(1)), case).is_some_and(|control| {
+fn the_tables_stop_refusing_the_components_as_ones(case: &Case, reason: fn(&str) -> bool) -> bool {
+    changed(case_with_the_components_as(case, Value::Integer(1)), case).is_some_and(|control| {
         !matches!(
             predict(&control).verdict,
             Verdict::Refuses(refused) if reason(&refused.reason)
@@ -3442,7 +3446,7 @@ fn call_with_columns_for(
 
 /// As [`call_with_columns_for`], with the column each expression is made `column_of` says of it,
 /// cast to the dtype `cast_to` says of it, if it does, and each expression made so is truncated
-/// after its first call that `cut_after` accepts: what follows is no part of what the column stands
+/// after its first call that `cut_after` accepts: what follows is no subexpression of what the column stands
 /// in for. The first methods of each expression made so, as many as `skipped` says of it, are left
 /// out, for the column stands in for what they made.
 fn call_with_columns_cut_for(
@@ -3560,7 +3564,7 @@ fn string_made_of_literals(expression: &Expression) -> usize {
             .methods()
             .iter()
             .position(|method| is(method, "Expr.struct.json_encode"))
-            .filter(|at| gives_one_value_of_literals(expression, *at))
+            .filter(|at| gives_a_scalar_of_literals(expression, *at))
             .map_or(0, |at| at + 1),
         _ => 0,
     }
@@ -3886,7 +3890,7 @@ fn case_without_computed_bounds(case: &Case) -> Option<Case> {
             return None;
         }
         let clipped = is(call, "Expr.clip");
-        let one = the_number_one()?;
+        let one = the_integer_one()?;
         let given: Vec<(&str, Value)> = call
             .arguments()
             .iter()
@@ -3909,8 +3913,8 @@ fn case_without_computed_bounds(case: &Case) -> Option<Case> {
 fn the_bare_bounds_alone_are_refused(case: &Case) -> bool {
     case_without_computed_bounds(case).is_some_and(|control| match predict(&control).verdict {
         Verdict::Refuses(refused) => {
-            refused.stage == Some(TableStage::Rows)
-                && is_a_failed_cast(&refused.reason)
+            refused.stage == Some(TableStage::Execution)
+                && is_a_failed_cast_of_a_dtype(&refused.reason)
                 && locate(&control, &refused.location)
                     .call
                     .is_some_and(|call| is(call, "Expr.clip") || is_a_count_of_characters(call))
@@ -3965,46 +3969,45 @@ fn case_with_casting_literals(case: &Case) -> Option<Case> {
     })
 }
 
-/// Whether Polars refuses the case for a failed conversion or a cast it does not support still
+/// Whether Polars refuses the case for a failed cast or a cast it does not support still
 /// when every literal casts to its dtype: the literal that did not is then no cause of it.
-fn refused_for_a_failed_conversion_with_casting_literals(case: &Case) -> Option<bool> {
+fn refused_for_a_failed_cast_with_casting_literals(case: &Case) -> Option<bool> {
     changed(case_with_casting_literals(case), case).map(|control| {
         (0..RUNS).any(|_| {
             observe(&control).refusal.is_some_and(|refusal| {
-                is_a_failed_conversion(&refusal.reason)
-                    || refusal.reason.starts_with("casting from ")
+                is_a_failed_cast(&refusal.reason) || refusal.reason.starts_with("casting from ")
             })
         })
     })
 }
 
 /// Whether the reason is that a dtype could not be cast to another, in Polars' words for a
-/// failed conversion of values or of a list's type.
-fn is_a_failed_cast(reason: &str) -> bool {
-    is_a_failed_conversion(reason) || reason.starts_with("cannot cast ")
+/// failed cast of values or of a list's type.
+fn is_a_failed_cast_of_a_dtype(reason: &str) -> bool {
+    is_a_failed_cast(reason) || reason.starts_with("cannot cast ")
 }
 
 /// Whether Polars refused a literal that it casts at schema resolution, as it does one value that
 /// it can fold, not a column that it casts at execution: it names the scalar the literal is, and
 /// says it of the schema.
-fn is_a_literal_that_failed_to_convert(refusal: &Refusal) -> bool {
+fn is_a_literal_that_failed_to_cast(refusal: &Refusal) -> bool {
     refusal.stage == Stage::Schema && refusal.reason.contains("failed in column 'scalar'")
 }
 
 /// Whether the reason is that of a value that could not be cast: Polars' words for it, which
 /// name the dtypes.
-fn is_a_failed_conversion(reason: &str) -> bool {
+fn is_a_failed_cast(reason: &str) -> bool {
     reason.starts_with("conversion from `") && reason.contains("` failed")
 }
 
-/// Whether Polars refuses the case for a failed conversion still when no `clip` has a bound: the
+/// Whether Polars refuses the case for a failed cast still when no `clip` has a bound: the
 /// bound is then no cause of it. Which of two failures of a query plan Polars names depends on
 /// which thread gets there first, so the case is run again.
-fn refused_for_a_failed_conversion_without_bounds(case: &Case) -> Option<bool> {
+fn refused_for_a_failed_cast_without_bounds(case: &Case) -> Option<bool> {
     changed(case_without_bounds(case), case).map(|control| {
         (0..RUNS).any(|_| {
             observe(&control).refusal.is_some_and(|refusal| {
-                has_no_location(&refusal) && is_a_failed_conversion(&refusal.reason)
+                has_no_location(&refusal) && is_a_failed_cast(&refusal.reason)
             })
         })
     })
@@ -4012,7 +4015,7 @@ fn refused_for_a_failed_conversion_without_bounds(case: &Case) -> Option<bool> {
 
 /// Whether the reason is how Polars refuses a replacement that lists the values of a column where
 /// it meets the values of a group: as a pattern for each row, as a call whose output is the
-/// length of the column and not of what it follows, or as the scalar that a window of one value
+/// length of the column and not of what it follows, or as the scalar that a window of a scalar
 /// expected.
 fn says_a_replacement_of_a_group_is_refused(reason: &str) -> bool {
     reason.contains("replacement pattern per row")
@@ -4181,7 +4184,7 @@ fn case_without_folds(case: &Case) -> Option<Case> {
 
 /// Whether Polars refuses the case, with every call that it folds into a null left out, for the
 /// reason the tables gave: where it has a location, it lies inside the expression that holds the
-/// refused part. `None` where nothing is folded, which the case itself is.
+/// refused subexpression. `None` where nothing is folded, which the case itself is.
 fn refused_without_folds(case: &Case, refused: &Refused) -> Option<bool> {
     let locus = locate(case, &refused.location);
     let within = locus.locations.first()?;
@@ -4228,7 +4231,7 @@ fn literal_causes<'a>(case: &'a Case, refused: &Refused, pivot: bool) -> Vec<Lit
             .into_iter()
             .for_each(&mut add);
     }
-    if refused.stage == Some(TableStage::Rows) {
+    if refused.stage == Some(TableStage::Execution) {
         for ((holder, reach), location) in
             locus.inside.iter().zip(&locus.reach).zip(&locus.locations)
         {
@@ -4263,7 +4266,7 @@ enum Matching {
 /// a column of its dtype and nothing else is changed. Polars allows the case as it
 /// is, so a refusal is of what the literals were; the tables are then right about a
 /// column, and the literal is why Polars differs. A case run again that Polars
-/// allows still, or refuses for another reason, shows no such thing: the part is
+/// allows still, or refuses for another reason, shows no such thing: the subexpression is
 /// skipped or the tables are wrong about the column as well, which no literal
 /// explains. `false` where a literal has no class to stand in with.
 ///
@@ -4598,49 +4601,49 @@ fn applies(
                 && refused_for_another_length_without_windows(case) == Some(false)
         }
         (Limit::ADatetimeBeyondTheRangeOfATimeUnit, Disagreement::PolarsRefuses(refusal)) => {
-            // The unit is the cause where Polars stops refusing the conversion once each cast is to
+            // The unit is the cause where Polars stops refusing the cast once each cast is to
             // milliseconds.
             has_no_location(refusal)
                 && matches!(refusal.stage, Stage::Rows | Stage::Empty)
-                && is_a_failed_conversion_to_nanoseconds(&refusal.reason)
+                && is_a_failed_cast_to_nanoseconds(&refusal.reason)
                 && held
                     .iter()
                     .any(|(_, held)| any_call(held, &is_a_cast_to_nanoseconds))
                 && refused_for_nanoseconds_with_milliseconds(case) == Some(false)
         }
-        (Limit::APartOfADateThatDependsOnTheRows, Disagreement::PolarsRefuses(refusal)) => {
-            // The part is the cause where Polars stops refusing the components once each part is
-            // the number 1, which every part takes.
+        (Limit::ADateComponentThatDependsOnTheRows, Disagreement::PolarsRefuses(refusal)) => {
+            // The subexpression is the cause where Polars stops refusing the components once each subexpression is
+            // the number 1, which every subexpression takes.
             has_no_location(refusal)
                 && matches!(refusal.stage, Stage::Rows | Stage::Empty)
-                && is_a_refusal_of_a_part_of_a_date(&refusal.reason)
+                && is_a_refusal_of_a_date_component(&refusal.reason)
                 && held
                     .iter()
-                    .any(|(_, held)| any_call(held, &is_given_a_part_of_a_date))
-                && refused_for_a_part_of_a_date_with_ones(
+                    .any(|(_, held)| any_call(held, &is_given_a_date_component))
+                && refused_for_a_date_component_with_ones(
                     case,
                     if is_a_refusal_of_the_components_of_a_date(&refusal.reason) {
                         is_a_refusal_of_the_components_of_a_date
                     } else {
-                        is_a_failed_conversion
+                        is_a_failed_cast
                     },
                 ) == Some(false)
         }
-        (Limit::APartOfADateThatDependsOnTheRows, Disagreement::PolarsAllows(refused)) => {
+        (Limit::ADateComponentThatDependsOnTheRows, Disagreement::PolarsAllows(refused)) => {
             // The values of the column the tables measured are the cause where the tables stop
-            // refusing the case once each part is the number 1, and where Polars refuses it, with
-            // each part made a value that no part takes, for the reason the tables gave, which
-            // shows that it evaluates the part and does not skip it: day 0 for the invalid
-            // components, and a string that is no number for a failed conversion of a string.
-            refused.stage == Some(TableStage::Rows)
+            // refusing the case once each subexpression is the number 1, and where Polars refuses it, with
+            // each subexpression made a value that no subexpression takes, for the reason the tables gave, which
+            // shows that it evaluates the subexpression and does not skip it: day 0 for the invalid
+            // components, and a string that is no number for a failed cast of a string.
+            refused.stage == Some(TableStage::Execution)
                 && locate(case, &refused.location)
                     .call
-                    .is_some_and(is_given_a_part_of_a_date)
+                    .is_some_and(is_given_a_date_component)
                 && if is_a_refusal_of_the_components_of_a_date(&refused.reason) {
-                    the_tables_stop_refusing_the_parts_as_ones(
+                    the_tables_stop_refusing_the_components_as_ones(
                         case,
                         is_a_refusal_of_the_components_of_a_date,
-                    ) && refused_for_a_part_with(
+                    ) && refused_for_a_component_with(
                         case,
                         Value::Boolean(Some(false)),
                         is_a_refusal_of_the_components_of_a_date,
@@ -4650,16 +4653,18 @@ fn applies(
                         .call
                         .is_some_and(is_given_only_literals_one_a_string)
                 {
-                    the_tables_stop_refusing_the_parts_as_ones(case, is_a_failed_cast_of_a_string)
-                        && refused_for_a_string_component_as_x(case, is_a_failed_cast_of_a_string)
-                            == Some(true)
+                    the_tables_stop_refusing_the_components_as_ones(
+                        case,
+                        is_a_failed_cast_of_a_string,
+                    ) && refused_for_a_string_component_as_x(case, is_a_failed_cast_of_a_string)
+                        == Some(true)
                 } else {
                     false
                 }
         }
         (Limit::AFormatPolarsInfersInAJoinKey, Disagreement::PolarsRefuses(refusal)) => {
             // The inferred format is the cause where Polars stops refusing the key once each
-            // conversion is given one.
+            // cast is given one.
             is(step, "LazyFrame.join")
                 && has_no_location(refusal)
                 && refusal.stage == Stage::Schema
@@ -4840,7 +4845,7 @@ fn applies(
             let by_the_kernels = refusal.stage != Stage::Schema
                 && (refusal.reason.contains("not yet implemented")
                     && refusal.reason.contains("replacement pattern per row")
-                    || (has_no_location(refusal) && is_a_failed_conversion(&refusal.reason))
+                    || (has_no_location(refusal) && is_a_failed_cast(&refusal.reason))
                     || refusal.reason.contains("multivalue replacement")
                     || refusal.reason.contains("replacement value length")
                     || refusal.reason.contains("output length of `map`")
@@ -4870,7 +4875,7 @@ fn applies(
                     "cannot perform",
                     "could not evaluate",
                     "casting from",
-                    // A function that makes a `Duration` reads the dtype of each part where a
+                    // A function that makes a `Duration` reads the dtype of each subexpression where a
                     // select resolves its schema.
                     "expected integer or float dtype",
                     "lengths don't match",
@@ -4893,7 +4898,7 @@ fn applies(
                 // casts a literal that it follows, and a string that parses as the number casts
                 // where the sample's string, which the tables measured, does not.
                 || (pivot
-                    && is_a_failed_conversion(&refused.reason)
+                    && is_a_failed_cast(&refused.reason)
                     && {
                         let locus = locate(case, &refused.location);
                         locus.call.is_some_and(|call| {
@@ -4901,7 +4906,7 @@ fn applies(
                                 call.entry_id(),
                                 "Expr.replace" | "Expr.replace_strict"
                             ) || ((is(call, "Expr.cast")
-                                // A skew and a kurtosis convert what they follow to a float, as
+                                // A skew and a kurtosis cast what they follow to a float, as
                                 // a cast does.
                                 || is(call, "Expr.skew")
                                 || is(call, "Expr.kurtosis"))
@@ -4914,7 +4919,7 @@ fn applies(
                                             )
                                         })
                                         || (root_is_a_function_of_literals(expression)
-                                            && converts_when_selected(&frames, expression, at + 1))
+                                            && casts_when_selected(&frames, expression, at + 1))
                                         // The string of a count or an index, which parses as it.
                                         || (is_a_failed_cast_of_a_string(&refused.reason)
                                             && (makes_a_string_of_a_count(&expression.methods()[..at])
@@ -4937,7 +4942,7 @@ fn applies(
                 && {
                     // Another key may be why Polars refuses the join: one that
                     // holds a running value, an aggregate or a window beside what
-                    // is not one value. A key that is wholly one value is one
+                    // is not one value. A key that is wholly a scalar is one
                     // Polars allows beside any other key that is elementwise.
                     let keys = keys(case, true);
                     let other_cause = |key: &Expression| {
@@ -4973,7 +4978,7 @@ fn applies(
                 refused.location.path().first(),
                 Some(Segment::Parameter(name)) if name == "right_on" || name == "aggregate_function"
             );
-            refused.stage == Some(TableStage::Rows)
+            refused.stage == Some(TableStage::Execution)
                 && (locus
                     .expression
                     .zip(locus.index)
@@ -4990,7 +4995,7 @@ fn applies(
                     }))
         }
         (Limit::ASingleValueInAKey, Disagreement::PolarsAllows(refused)) => {
-            // The key the tables refused is wholly one value.
+            // The key the tables refused is wholly a scalar.
             refused.reason.contains("elementwise")
                 && locate(case, &refused.location).top.is_some_and(|top| {
                     keys(case, true)
@@ -5004,18 +5009,18 @@ fn applies(
             has_no_location(refusal) && refusal.reason.contains("with overflow")
         }
         (Limit::ANegativeExponent, Disagreement::PolarsRefuses(refusal)) => {
-            // The rows hold the number; a table with no rows holds none to convert.
+            // The rows hold the number; a table with no rows holds none to cast.
             has_no_location(refusal)
                 && refusal.stage == Stage::Rows
                 && refusal.reason.starts_with("conversion from `")
                 && refusal.reason.contains("` to `u32` failed")
-                && held.iter().any(|(_, held)| {
-                    any_call(held, &is_a_power_that_may_be_given_a_value_below_zero)
-                })
+                && held
+                    .iter()
+                    .any(|(_, held)| any_call(held, &is_a_power_that_may_be_given_a_negative_value))
         }
         (Limit::ABaseThatIsNoBase, Disagreement::PolarsRefuses(refusal)) => {
             // The rows hold the string and the base; a table with no rows reads none. The refusal
-            // is of the base, an invalid base or a base that does not convert to a number of 32
+            // is of the base, an invalid base or a base that does not cast to a number of 32
             // bits, and not of the string that is parsed, which a strict parse of a string that is
             // no number refuses whatever the base is: where the base is 10 Polars no longer refuses
             // it so.
@@ -5043,14 +5048,14 @@ fn applies(
         }
         (Limit::ALiteralThatDoesNotCast, Disagreement::PolarsRefuses(refusal)) => {
             // The refusal is of the schema, for the step is refused when it is built, and is a
-            // failed conversion or a cast that Polars does not support.
+            // failed cast or a cast that Polars does not support.
             refusal.stage == Stage::Schema
-                && (is_a_failed_conversion(&refusal.reason)
+                && (is_a_failed_cast(&refusal.reason)
                     || refusal.reason.starts_with("casting from "))
                 && held
                     .iter()
                     .any(|(_, held)| any_call(held, &is_a_literal_that_does_not_cast))
-                && refused_for_a_failed_conversion_with_casting_literals(case) == Some(false)
+                && refused_for_a_failed_cast_with_casting_literals(case) == Some(false)
         }
         (Limit::ABitwiseCallOnANull, Disagreement::PolarsRefuses(refusal)) => {
             let reason = refusal.reason.as_str();
@@ -5175,7 +5180,7 @@ fn applies(
         (Limit::ABoundTheDtypeCannotHold, Disagreement::PolarsRefuses(refusal)) => {
             // The rows hold the value, and so may a table with no rows, where an aggregate over no
             // rows, as the entropy, is a value of its own for the bound to be cast from. The bound
-            // is the cause where Polars stops refusing for a failed conversion when no `clip` has
+            // is the cause where Polars stops refusing for a failed cast when no `clip` has
             // one.
             has_no_location(refusal)
                 && (refusal.stage == Stage::Rows
@@ -5183,16 +5188,16 @@ fn applies(
                         && held
                             .iter()
                             .any(|(_, held)| any_call(held, &is_a_clip_bounded_by_an_aggregate))))
-                && is_a_failed_conversion(&refusal.reason)
+                && is_a_failed_cast(&refusal.reason)
                 && held.iter().any(|(_, held)| any_call(held, &has_a_bound))
-                && refused_for_a_failed_conversion_without_bounds(case) == Some(false)
+                && refused_for_a_failed_cast_without_bounds(case) == Some(false)
         }
         (Limit::ABoundWithValuesOfItsOwn, Disagreement::PolarsAllows(refused)) => {
             // A clip casts nothing but its bounds, and a `str` method its counts, so a failed cast
             // of the rows at the call is a bound's or a count's, and it is the one with values of
             // its own where it is no bare column and the tables do not refuse the call without it.
-            refused.stage == Some(TableStage::Rows)
-                && is_a_failed_cast(&refused.reason)
+            refused.stage == Some(TableStage::Execution)
+                && is_a_failed_cast_of_a_dtype(&refused.reason)
                 && locate(case, &refused.location)
                     .call
                     .is_some_and(has_a_bound_of_its_own)
@@ -5205,7 +5210,7 @@ fn applies(
             // target's own comparison of a schema with rows is not shown for a call that follows
             // one in its expression.
             let locus = locate(case, &refused.location);
-            refused.stage == Some(TableStage::Rows)
+            refused.stage == Some(TableStage::Execution)
                 && refused.reason.starts_with(SCHEMA_SAYS)
                 && locus
                     .expression
@@ -5225,26 +5230,26 @@ fn applies(
             // The rows hold the value, and so may a table with no rows, where an aggregate over no
             // rows, as the sum, is a value of its own for the cast to meet. A literal is cast at
             // schema resolution, so the refusal is the schema's, naming the scalar. The cast is the
-            // cause where Polars stops refusing for a failed conversion once no cast is strict. The
+            // cause where Polars stops refusing for a failed cast once no cast is strict. The
             // schema names the call that casts the literal where it resolves the literal, so a
             // refusal of that kind at a strict cast is the cast's as one with no location is.
             (has_no_location(refusal)
                 && (matches!(refusal.stage, Stage::Rows | Stage::Empty)
-                    || is_a_literal_that_failed_to_convert(refusal))
-                || (is_a_literal_that_failed_to_convert(refusal)
+                    || is_a_literal_that_failed_to_cast(refusal))
+                || (is_a_literal_that_failed_to_cast(refusal)
                     && refusal.location.as_ref().is_some_and(|location| {
                         locate(case, location).call.is_some_and(is_a_strict_cast)
                     })))
-                && is_a_failed_conversion(&refusal.reason)
+                && is_a_failed_cast(&refusal.reason)
                 && {
-                    // A difference converts an unsigned number to a signed one, which the other
+                    // A difference casts an unsigned number to a signed one, which the other
                     // casts of the limit do not make of the failure.
-                    let differences = is_an_unsigned_conversion_to_a_signed_one(&refusal.reason);
+                    let differences = is_an_unsigned_cast_to_a_signed_one(&refusal.reason);
                     held.iter().any(|(_, held)| {
                         any_call(held, &|call| {
                             is_a_strict_cast(call) || (differences && is_a_difference(call))
                         })
-                    }) && refused_for_a_failed_conversion_without_strict_casts(case, differences)
+                    }) && refused_for_a_failed_cast_without_strict_casts(case, differences)
                         == Some(false)
                 }
         }
@@ -5255,16 +5260,16 @@ fn applies(
         }
         (Limit::ADatetimeOfOneValueFilledInAnotherTimeZone, Disagreement::RuleRefuses(refused)) => {
             // The rule that `Datetime` values share a time zone refuses the fill of a shift, and
-            // what the shift follows is one value, which Polars shifts as it does not a column.
+            // what the shift follows is a scalar, which Polars shifts as it does not a column.
             let locus = locate(case, &refused.location);
             matches!(refused.source, Source::Rule(rule) if rule == "moments-share-a-zone")
                 && locus.call.is_some_and(|call| is(call, "Expr.shift"))
                 && locus
                     .expression
                     .zip(locus.index)
-                    .is_some_and(|(expression, at)| gives_one_value_of_literals(expression, at))
+                    .is_some_and(|(expression, at)| gives_a_scalar_of_literals(expression, at))
         }
-        (Limit::APartPolarsFoldsToANull, Disagreement::PolarsAllows(refused)) => {
+        (Limit::ASubexpressionPolarsFoldsToANull, Disagreement::PolarsAllows(refused)) => {
             // The refused call is given an expression that holds a call that Polars folds, which a
             // call follows, and Polars refuses the case, with every such call left out, for the
             // tables' reason. A call that follows a fold in its own expression is asked of a value
@@ -5278,7 +5283,7 @@ fn applies(
                 })
                 && refused_without_folds(case, refused) == Some(true)
         }
-        (Limit::AGatherBeyondTheRows, Disagreement::PolarsRefuses(refusal)) => {
+        (Limit::AGatherIndexOutOfBounds, Disagreement::PolarsRefuses(refusal)) => {
             // The rows hold the indices a gather is given, and a table with no rows has none that
             // is within them. The gather is the cause where Polars stops refusing for an index out
             // of bounds once each gather is told to give a null for one, as the tables measured it.
@@ -5522,7 +5527,7 @@ fn refused_when_the_predicates_are_true(case: &Case, refused: &Refused) -> Optio
         (0..RUNS).any(|_| {
             observe(&control).refusal.is_some_and(|refusal| {
                 same_reason(&refused.source, &refused.reason, &refusal.reason)
-                    || is_refused_for_what_it_met_alike(&refused.reason, &refusal.reason)
+                    || is_refused_for_the_same_supertype(&refused.reason, &refusal.reason)
             })
         })
     })
@@ -5553,7 +5558,7 @@ fn case_with_a_left_join(case: &Case) -> Option<Case> {
 /// Whether two refusals say the same of a call and differ in the dtype they name of what it met,
 /// which the tables measured on the sample's column and the control runs on the case's own: the
 /// words before the dtype met are the same.
-fn is_refused_for_what_it_met_alike(tables: &str, control: &str) -> bool {
+fn is_refused_for_the_same_supertype(tables: &str, control: &str) -> bool {
     const MARKERS: [&str; 2] = [", got ", " for dtype "];
     let objection = |reason: &str| {
         MARKERS
@@ -5572,7 +5577,7 @@ fn refused_when_the_join_keeps_the_left_rows(case: &Case, refused: &Refused) -> 
         (0..RUNS).any(|_| {
             observe(&control).refusal.is_some_and(|refusal| {
                 same_reason(&refused.source, &refused.reason, &refusal.reason)
-                    || is_refused_for_what_it_met_alike(&refused.reason, &refusal.reason)
+                    || is_refused_for_the_same_supertype(&refused.reason, &refusal.reason)
             })
         })
     })
@@ -5596,7 +5601,7 @@ fn methods_that_write_a_json(expression: &Expression) -> usize {
         .map_or(0, |at| at + 1)
 }
 
-/// The case with the expression that writes a JSON made a string of one value that is no number,
+/// The case with the expression that writes a JSON made a string of a scalar that is no number,
 /// which the methods after the JSON read as they read it.
 fn case_with_a_string_for_the_json(case: &Case) -> Option<Case> {
     let step = &case.document.steps()[0];
@@ -5791,7 +5796,7 @@ fn case_with_null_elements_with_dtype(case: &Case) -> Option<Case> {
     })
 }
 
-/// Whether the tables stop refusing a conversion to Null, or a comparison with the null's dtype,
+/// Whether the tables stop refusing a cast to Null, or a comparison with the null's dtype,
 /// once each null element is given the dtype of the values the list holds. `None` where none is.
 fn the_tables_stop_refusing_a_cast_to_null_for_elements_with_dtype(case: &Case) -> Option<bool> {
     changed(case_with_null_elements_with_dtype(case), case).map(|control| {
@@ -6396,7 +6401,7 @@ mod tests {
         excuses(case, &prediction, &observed)
     }
 
-    const ROWS: Option<TableStage> = Some(TableStage::Rows);
+    const ROWS: Option<TableStage> = Some(TableStage::Execution);
 
     // ----- Literal, aggregate
 
@@ -6546,7 +6551,7 @@ mod tests {
 
     #[test]
     fn what_the_tables_refuse_in_a_group_is_excused_for_the_group_only_where_a_select_refuses_it() {
-        // A null literal that the tables measured as a column, and a part that Polars does not
+        // A null literal that the tables measured as a column, and a subexpression that Polars does not
         // evaluate, are excused by the limit for a literal and by a probe, not by the kernels of a
         // group: a select of the same expression does not refuse them for what the tables say.
         for name in [
@@ -6626,8 +6631,8 @@ mod tests {
     #[test]
     fn a_literal_is_no_cause_where_polars_allows_the_column_of_its_dtype_too() {
         // Each holds a literal at the location the tables refused, as a first call or an argument,
-        // and Polars allows the part for another cause: a branch no row takes, a sort key of one
-        // value, a key that is wholly one value, a panic. The literal replaced by a column of its
+        // and Polars allows the subexpression for another cause: a branch no row takes, a sort key of one
+        // value, a key that is wholly a scalar, a panic. The literal replaced by a column of its
         // dtype is allowed all the same, so it is not why, and a case of the other causes is
         // excused by theirs alone.
         for name in [
@@ -6667,7 +6672,7 @@ mod tests {
     #[test]
     fn a_literal_nested_in_an_operand_is_no_cause_where_polars_allows_the_column_of_its_dtype_too()
     {
-        // `sort(by=(a <= b / lit(null, Int64)).len())`: the key is one value, which Polars
+        // `sort(by=(a <= b / lit(null, Int64)).len())`: the key is a scalar, which Polars
         // drops whatever the comparison holds, so the column in the literal's place is allowed
         // as well and the literal is not why. A probe of the comparison settles it.
         assert_eq!(
@@ -6683,7 +6688,7 @@ mod tests {
         // `a.min() <= 1.len().over(order_by=[true])` then `.total_days()`: Polars
         // takes the length of a literal over a window for a constant, and does not
         // evaluate what follows the comparison of a value with it, where the tables
-        // refuse a `Boolean`. That is a part Polars skips, which a probe settles
+        // refuse a `Boolean`. That is a subexpression Polars skips, which a probe settles
         // and no limit excuses, however the expression is made.
         let window = |length: &str, order_by: Expression| {
             expression_of(
@@ -6749,7 +6754,7 @@ mod tests {
         ]);
         // What the tables refuse when they built the step is refused.
         assert_eq!(
-            tables_refuse(&case, inside, Some(TableStage::Schema), "no"),
+            tables_refuse(&case, inside, Some(TableStage::SchemaResolution), "no"),
             vec![]
         );
         // No expression begins with a literal.
@@ -6798,11 +6803,11 @@ mod tests {
         );
         let text = "conversion from `str` to `i32` failed in column 'a' for 2 out of 3 values: [\"1d\", \"2d\"]";
         let at_the_cast = || at(&[parameter("aggregate_function"), Segment::Method(0)]);
-        let made_of = |part: Expression| {
+        let made_of = |subexpression: Expression| {
             pivot(expression_of(
                 call(
                     "polars.from_epoch",
-                    vec![("column", Value::Expression(part))],
+                    vec![("column", Value::Expression(subexpression))],
                 ),
                 vec![cast_to(Representative::Int32, Vec::new())],
             ))
@@ -6910,7 +6915,7 @@ mod tests {
             refused_by_the_tables_at(&summed, at_the_skew, text),
             vec![Limit::AGroupAggregate]
         );
-        // A call that does not convert what it follows is refused for it by no kernel of a group.
+        // A call that does not cast what it follows is refused for it by no kernel of a group.
         let running = pivot(expression_of(one(), vec![call("Expr.cum_sum", Vec::new())]));
         assert_eq!(
             refused_by_the_tables_at(&running, at_the_call(), text),
@@ -7067,7 +7072,7 @@ mod tests {
             ),
             vec![]
         );
-        // Only a failed conversion of a string is this: a count is no cause of another refusal.
+        // Only a failed cast of a string is this: a count is no cause of another refusal.
         let other = "conversion from `bool` to `f64` failed in column 'a' for 2 out of 3 values: [true, false]";
         let counted = pivot(expression_of(
             call("polars.element", Vec::new()),
@@ -7117,7 +7122,7 @@ mod tests {
                 )],
             )
         };
-        // The call that gives no null is no cause of the failed conversion: another call of
+        // The call that gives no null is no cause of the failed cast: another call of
         // integers is not asked.
         assert!(!cast(vec![call("Expr.sum", Vec::new())]).contains(&Limit::AGroupAggregate));
         // A bitwise call after the count that is given another value is not a null.
@@ -7269,7 +7274,7 @@ mod tests {
             }
         }
         // Calls that keep the strings of the numbers, and take none away, may stand between the
-        // cast and the conversion: a fill forward, a reverse, one of them picked.
+        // cast and the cast: a fill forward, a reverse, one of them picked.
         assert_eq!(
             excused_by_kept(
                 "uncovered-a-group-aggregate--text-made-of-the-numbers-of-a-group--kept-by-a-fill.case"
@@ -7391,8 +7396,8 @@ mod tests {
     fn the_strings_of_numbers_in_a_pivot_are_excused_for_a_failed_conversion_of_a_string_and_no_other_reason()
      {
         // The gates for the string of a count and of the numbers of a group excuse the failed
-        // conversion of a string, which parses as the numbers. The same expressions refused for a
-        // conversion of another dtype, or for another objection, are no such string's.
+        // cast of a string, which parses as the numbers. The same expressions refused for a
+        // cast of another dtype, or for another objection, are no such string's.
         let fill = || {
             call(
                 "Expr.fill_null",
@@ -7513,7 +7518,7 @@ mod tests {
             )
         };
         // A shift by zero leaves the value, and the call after it meets it, which another limit,
-        // for the parts of a date, may excuse as it does the number 0.
+        // for the components of a date, may excuse as it does the number 0.
         for (n, leaves_a_null) in [(1, true), (-1, true), (2, true), (0, false)] {
             let case = pivot(expression_of(
                 counted(),
@@ -7545,7 +7550,7 @@ mod tests {
     #[test]
     fn a_pivot_aggregate_is_excused_for_a_cast_of_what_a_column_of_nulls_is_compared_with() {
         // The values of a group of a column of the dtype Null are nulls, which a comparison leaves
-        // null and a cast converts, where the tables measured the comparison of a column that holds
+        // null and a cast casts, where the tables measured the comparison of a column that holds
         // values, whose booleans cannot become nulls.
         assert_eq!(
             excused_by_kept("uncovered-a-group-aggregate--a-cast-of-a-comparison-of-nulls.case"),
@@ -7625,7 +7630,7 @@ mod tests {
                 "{id}"
             );
         }
-        // A cast of the nulls is a column of nulls of the dtype it casts to, which a conversion
+        // A cast of the nulls is a column of nulls of the dtype it casts to, which a cast
         // that follows meets as nulls.
         assert_eq!(
             excused_by_kept("uncovered-a-group-aggregate--text-made-of-a-column-of-nulls.case"),
@@ -7702,7 +7707,7 @@ mod tests {
     #[test]
     fn the_functions_that_make_one_value_of_literals_are_the_ones_the_catalogue_holds_and_named() {
         // A function that gives many values of literals, as a range of dates would, must not be
-        // excused as one value: a new function of the catalogue fails here until it is decided.
+        // excused as a scalar: a new function of the catalogue fails here until it is decided.
         // The functions that count their values from their arguments make many values, so none of
         // them is a function of literals.
         let mut counted: Vec<&str> = dageist_catalog::entries()
@@ -7748,19 +7753,22 @@ mod tests {
         functions.sort_unstable();
         assert_eq!(functions, FUNCTIONS_OF_LITERALS);
         // The value is of literals alone where no column is given to the function.
-        let part = |root: Call| Value::Expression(expression_of(root, Vec::new()));
+        let subexpression = |root: Call| Value::Expression(expression_of(root, Vec::new()));
         let one = || call("polars.lit", vec![("value", Value::Integer(1))]);
-        let of_literals = call("polars.datetime", vec![("year", part(one()))]);
-        let of_a_column = call("polars.datetime", vec![("year", part(column("a")))]);
+        let of_literals = call("polars.datetime", vec![("year", subexpression(one()))]);
+        let of_a_column = call(
+            "polars.datetime",
+            vec![("year", subexpression(column("a")))],
+        );
         assert!(is_a_value_of_literals_alone(&of_literals));
         assert!(!is_a_value_of_literals_alone(&of_a_column));
         // A column and a condition are no function of literals.
         assert!(!is_a_value_of_literals_alone(&column("a")));
     }
 
-    /// `datetime(2000, 1, 1, time_zone=zone)`, a `Datetime` of one value.
+    /// `datetime(2000, 1, 1, time_zone=zone)`, a `Datetime` of a scalar.
     fn a_datetime_in(zone: &str) -> Call {
-        let part = |number: i64| {
+        let subexpression = |number: i64| {
             Value::Expression(expression_of(
                 call("polars.lit", vec![("value", Value::Integer(number))]),
                 Vec::new(),
@@ -7769,9 +7777,9 @@ mod tests {
         call(
             "polars.datetime",
             vec![
-                ("year", part(2000)),
-                ("month", part(1)),
-                ("day", part(1)),
+                ("year", subexpression(2000)),
+                ("month", subexpression(1)),
+                ("day", subexpression(1)),
                 ("time_zone", Value::TimeZone(Some(zone.to_owned()))),
             ],
         )
@@ -7812,7 +7820,7 @@ mod tests {
     fn a_shift_of_one_datetime_filled_in_another_time_zone_is_excused_and_a_shift_of_rows_is_not() {
         // Polars shifts one `Datetime` value with the number it is filled with, whatever time zone
         // the fill is in, where it panics for a `Datetime` column, so the rule that the time zones
-        // be one is stricter than it for a receiver of one value.
+        // be one is stricter than it for a receiver of a scalar.
         const SLUG: &str = "a-datetime-of-one-value-filled-in-another-time-zone";
         let reason = "Etc/GMT-1 and UTC";
         for kept in [
@@ -7913,13 +7921,13 @@ mod tests {
      {
         // `datetime(..).dt.replace(month=lit("1"), minute=lit(true))` in a pivot's aggregate:
         // Polars casts the string literal at schema resolution, and the tables refused the strings
-        // of the sample's column. With each part made `x` it refuses the string, so it evaluates
+        // of the sample's column. With each subexpression made `x` it refuses the string, so it evaluates
         // it.
         assert_eq!(
             excused_by_kept(
-                "uncovered-a-part-of-a-date-that-depends-on-the-rows--a-text-literal-beside-another-literal-in-a-pivot.case"
+                "uncovered-a-date-component-that-depends-on-the-rows--a-text-literal-beside-another-literal-in-a-pivot.case"
             ),
-            vec![Limit::APartOfADateThatDependsOnTheRows]
+            vec![Limit::ADateComponentThatDependsOnTheRows]
         );
         let text = "conversion from `str` to `i8` failed in column 'b' for 2 out of 3 values: [\"1d\", \"2d\"]";
         let at_the_replace = || at(&[parameter("aggregate_function"), Segment::Method(0)]);
@@ -7941,9 +7949,9 @@ mod tests {
         };
         assert_eq!(
             refused_by_the_tables_at(&replacing(integer_literal(1)), at_the_replace(), text),
-            vec![Limit::APartOfADateThatDependsOnTheRows]
+            vec![Limit::ADateComponentThatDependsOnTheRows]
         );
-        // A part that is a column is cast where Polars evaluates it, which the control for a string
+        // A subexpression that is a column is cast where Polars evaluates it, which the control for a string
         // literal does not show.
         assert_eq!(
             refused_by_the_tables_at(
@@ -7977,7 +7985,7 @@ mod tests {
             tables_refuse(
                 &selected,
                 at(&[parameter("exprs"), Segment::Item(0), Segment::Root]),
-                Some(TableStage::Schema),
+                Some(TableStage::SchemaResolution),
                 reason
             ),
             vec![]
@@ -7993,7 +8001,7 @@ mod tests {
             tables_refuse(
                 &case,
                 at_the_call,
-                Some(TableStage::Rows),
+                Some(TableStage::Execution),
                 "fill null strategy not yet supported for dtype: list[i64]"
             ),
             vec![Limit::AGroupAggregate]
@@ -8002,7 +8010,7 @@ mod tests {
             tables_refuse(
                 &case,
                 at(&[parameter("aggregate_function"), Segment::Method(0)]),
-                Some(TableStage::Rows),
+                Some(TableStage::Execution),
                 "fill-null strategy Mean is not supported"
             ),
             vec![Limit::AGroupAggregate]
@@ -8012,7 +8020,7 @@ mod tests {
             tables_refuse(
                 &case,
                 at(&[parameter("aggregate_function"), Segment::Method(0)]),
-                Some(TableStage::Rows),
+                Some(TableStage::Execution),
                 "the schema says Float16 and the rows give Struct(x: Float16, y: Float16)"
             ),
             vec![Limit::AGroupAggregate]
@@ -8027,12 +8035,12 @@ mod tests {
             tables_refuse(
                 &literal,
                 at(&[parameter("aggregate_function"), Segment::Method(0)]),
-                Some(TableStage::Rows),
+                Some(TableStage::Execution),
                 "conversion from `str` to `u16` failed in column 'a' for 2 out of 3 values: [\"1d\", \"2d\"]"
             ),
             vec![Limit::AGroupAggregate]
         );
-        // A cast of a comparison, or an arithmetic, with a null converts the nulls it is.
+        // A cast of a comparison, or an arithmetic, with a null casts the nulls it is.
         let compared = pivot(expression_of(
             call("polars.element", Vec::new()),
             vec![
@@ -8044,7 +8052,7 @@ mod tests {
             tables_refuse(
                 &compared,
                 at(&[parameter("aggregate_function"), Segment::Method(1)]),
-                Some(TableStage::Rows),
+                Some(TableStage::Execution),
                 "conversion from `bool` to `null` failed in column 'a' for 2 out of 3 values: [true, false]"
             ),
             vec![Limit::AGroupAggregate]
@@ -8060,7 +8068,7 @@ mod tests {
             tables_refuse(
                 &divided,
                 at(&[parameter("aggregate_function"), Segment::Method(1)]),
-                Some(TableStage::Rows),
+                Some(TableStage::Execution),
                 "conversion from `f64` to `null` failed in column 'a' for 2 out of 3 values: [1.0, 3.0]"
             ),
             vec![Limit::AGroupAggregate]
@@ -8074,13 +8082,13 @@ mod tests {
             tables_refuse(
                 &group,
                 at(&[parameter("aggregate_function"), Segment::Method(0)]),
-                Some(TableStage::Rows),
+                Some(TableStage::Execution),
                 "conversion from `str` to `u16` failed in column 'a' for 2 out of 3 values: [\"1d\", \"2d\"]"
             ),
             vec![]
         );
         // A table with no rows has no groups, so what an aggregate of none replaces is a null
-        // that no number converts to.
+        // that no number casts to.
         let reason =
             "conversion from `i32` to `null` failed in column 'literal' for 1 out of 1 values: [1]";
         assert_eq!(
@@ -8139,14 +8147,14 @@ mod tests {
         }
     }
     /// A join key that is a null literal of `Null` with a running count: Polars allows the key because it is
-    /// wholly one value, and a column of `Null` as the key is not elementwise.
+    /// wholly a scalar, and a column of `Null` as the key is not elementwise.
     const A_KEY_OF_ONE_LITERAL: &str = r#"{"a":"Int16","b":"Datetime(us)","revision":5}
 {"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.join","arguments":{"other":{"table":"other"},"on":{"list":[{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"boolean":null},"dtype":{"dtype":"Null"}}},"methods":[{"entry":"Expr.cum_count","arguments":{"reverse":{"boolean":true}}}]}}]},"nulls_equal":{"boolean":false},"build_side":{"choice":"prefer_left"}}}}]}"#;
 
     #[test]
     fn a_case_that_two_limits_explain_is_excused_by_both() {
         // The literal is why Polars allows the key: a column of its dtype is refused as
-        // the tables say. So is the key being wholly one value, which has a limit of
+        // the tables say. So is the key being wholly a scalar, which has a limit of
         // its own, and nothing is gated on the other not applying.
         let case = Case::decode(A_KEY_OF_ONE_LITERAL.as_bytes()).expect("a case");
         assert_eq!(
@@ -8442,9 +8450,9 @@ mod tests {
     #[test]
     fn a_count_of_top_k_excuses_only_the_refusal_of_its_own_value() {
         // What Polars 2.2.0 says of a count below zero: of a plain column, that the value of `k`
-        // is invalid; in a group or after a literal, that its conversion to `u32` failed.
+        // is invalid; in a group or after a literal, that its cast to `u32` failed.
         const INVALID: &str = "invalid value of 'k' in top_k: Int32(-1)";
-        const CONVERTED: &str =
+        const CAST_FAILED: &str =
             "conversion from `i32` to `u32` failed in column '' for 1 out of 1 values: [-1]";
         const ANOTHER: &str = "conversion from `i64` to `u32` failed in column 'literal' for 1 out of 1 values: [4294967296]";
         let top_k = |count: i64, method: &str| {
@@ -8457,7 +8465,7 @@ mod tests {
             )])
         };
         for method in ["Expr.top_k", "Expr.bottom_k"] {
-            for reason in [INVALID, CONVERTED] {
+            for reason in [INVALID, CAST_FAILED] {
                 assert_eq!(
                     polars_refuses(&top_k(-1, method), None, Stage::Rows, reason, Vec::new()),
                     vec![Limit::ACountNoIndexHolds],
@@ -8465,7 +8473,7 @@ mod tests {
                 );
             }
             // The refusal of another value than the count, or of another count, is not its own.
-            for (count, reason) in [(-1, ANOTHER), (-2, INVALID), (-2, CONVERTED)] {
+            for (count, reason) in [(-1, ANOTHER), (-2, INVALID), (-2, CAST_FAILED)] {
                 assert_eq!(
                     polars_refuses(&top_k(count, method), None, Stage::Rows, reason, Vec::new()),
                     Vec::<Limit>::new(),
@@ -8608,7 +8616,7 @@ mod tests {
                 Vec::new(),
             )
         };
-        let conversion =
+        let failed_cast =
             "conversion from `i64` to `i8` failed in column 'literal' for 1 out of 1 values: [300]";
         // An integer past the dtype's edge, a float that is one and a string that is no number of
         // the dtype do not cast.
@@ -8619,7 +8627,7 @@ mod tests {
         ] {
             let said = format!("{:?}", literal.argument("value"));
             assert_eq!(
-                refused(literal, conversion),
+                refused(literal, failed_cast),
                 vec![Limit::ALiteralThatDoesNotCast],
                 "{said}"
             );
@@ -8631,15 +8639,15 @@ mod tests {
             ),
             vec![Limit::ALiteralThatDoesNotCast]
         );
-        // A literal that casts is no cause of the failed conversion, and a float with a fractional
-        // part casts to integers by truncating it.
+        // A literal that casts is no cause of the failed cast, and a float with a fractional
+        // subexpression casts to integers by truncating it.
         for literal in [
             literal_of(Value::Integer(100), D::Int8),
             literal_of(Value::Float(100.0), D::Int8),
             literal_of(Value::Float(1.5), D::Int8),
             literal_of(Value::String("100".to_owned()), D::Int8),
         ] {
-            assert_eq!(refused(literal, conversion), Vec::<Limit>::new());
+            assert_eq!(refused(literal, failed_cast), Vec::<Limit>::new());
         }
         // Nor is one where the refusal is of the rows.
         assert_eq!(
@@ -8650,7 +8658,7 @@ mod tests {
                 )]),
                 None,
                 Stage::Rows,
-                conversion,
+                failed_cast,
                 Vec::new()
             ),
             Vec::<Limit>::new()
@@ -8697,7 +8705,7 @@ mod tests {
             )]);
             polars_refuses(&case, None, Stage::Rows, NEGATIVE_EXPONENT, Vec::new())
         };
-        // The largest number of 32 bits is no failed conversion, and the one after it is.
+        // The largest number of 32 bits is no failed cast, and the one after it is.
         assert_eq!(
             refused(i64::from(u32::MAX) + 1),
             vec![Limit::ANegativeExponent]
@@ -8805,7 +8813,7 @@ mod tests {
             vec![to_integer(integer_literal(10), false)],
         )]);
         assert_eq!(observe(&lenient).refusal, None);
-        // The same words from a cast the base has no part in are the cast's, and the control still
+        // The same words from a cast the base has no subexpression in are the cast's, and the control still
         // refuses them where the base is 10: no refusal is excused.
         let elsewhere = select(vec![
             expression_of(
@@ -8906,7 +8914,7 @@ mod tests {
     #[test]
     fn a_failed_conversion_to_a_u32_is_not_excused_by_a_sum_or_a_product_of_columns() {
         // The sample's rows are 1, a null and 3, so a sum or a product of columns and of numbers
-        // above zero never goes below it: something else made the number fail to convert.
+        // above zero never goes below it: something else made the number fail to cast.
         for exponent in [
             expression_of(
                 column("k"),
@@ -9026,7 +9034,7 @@ mod tests {
     #[test]
     fn a_failed_conversion_is_excused_where_a_bound_of_a_clip_is_why() {
         // A bound given to a clip, whatever it holds, a first call or a method, is the cause where
-        // Polars stops refusing for a failed conversion once the clip has none.
+        // Polars stops refusing for a failed cast once the clip has none.
         for clip in [
             clip_with(Some(expression_from(column("b"), &["Expr.sqrt"])), None),
             clip_with(None, Some(integer_literal(300))),
@@ -9062,7 +9070,7 @@ mod tests {
     fn a_failed_conversion_is_excused_in_the_empty_table_where_an_aggregate_is_a_bound() {
         // `lit(1, Datetime).clip(lower_bound=k.entropy())`: the entropy of no rows is a NaN, a
         // value of its own that the bound is cast to the dtype from, where a column of no rows has
-        // none to convert.
+        // none to cast.
         assert_eq!(
             excused_by_kept(
                 "uncovered-a-bound-the-dtype-cannot-hold--an-aggregate-in-the-empty-table.case"
@@ -9081,7 +9089,7 @@ mod tests {
             refused_for_a_bound(&case, None, Stage::Empty, held),
             vec![Limit::ABoundTheDtypeCannotHold]
         );
-        // A clip with no bound is no cause of a failed conversion.
+        // A clip with no bound is no cause of a failed cast.
         let unbounded = select(vec![expression_of(
             column("a"),
             vec![clip_with(None, None)],
@@ -9112,7 +9120,7 @@ mod tests {
     #[test]
     fn a_failed_conversion_is_not_excused_by_a_bound_without_a_clip_or_without_a_bound_given() {
         let nothing = [
-            // No clip at all, and a number that fails to convert elsewhere.
+            // No clip at all, and a number that fails to cast elsewhere.
             select(vec![expression_of(
                 column("a"),
                 vec![compared_with(
@@ -9154,7 +9162,7 @@ mod tests {
             );
         }
         // A refusal that Polars locates at a call is the call's, and a table with no rows holds no
-        // value to convert.
+        // value to cast.
         assert_eq!(
             refused_for_a_bound(
                 &case,
@@ -9290,7 +9298,7 @@ mod tests {
             tables_refuse(
                 &case,
                 method_location_of("exprs", 0, 0),
-                Some(TableStage::Schema),
+                Some(TableStage::SchemaResolution),
                 STRING_CAST
             ),
             vec![]
@@ -9347,7 +9355,7 @@ mod tests {
             tables_refuse(&case, at_the_call.clone(), ROWS, STRING_COUNT),
             vec![]
         );
-        // A `str` method given no count converts nothing, and a refusal of another call is not the
+        // A `str` method given no count casts nothing, and a refusal of another call is not the
         // count's.
         let counted = call(
             "Expr.str.pad_end",
@@ -9930,7 +9938,7 @@ mod tests {
             std::thread::Builder::new()
                 .stack_size(256 << 20)
                 .spawn_scoped(scope, || {
-                    tables_refuse(case, location, Some(TableStage::Schema), reason)
+                    tables_refuse(case, location, Some(TableStage::SchemaResolution), reason)
                 })
                 .expect("a thread")
                 .join()
@@ -10238,7 +10246,7 @@ mod tests {
     #[test]
     fn a_failed_conversion_of_a_value_beyond_a_decimal_without_a_subtraction_is_not_excused() {
         // The sample's own values are within a decimal: only a call that makes a
-        // value beyond it explains the conversion failing.
+        // value beyond it explains the cast failing.
         let case = select(vec![expression_of(
             column("a"),
             vec![compared_with("Expr.eq", expression_from(column("b"), &[]))],
@@ -10518,7 +10526,7 @@ mod tests {
                     vec![],
                     "{entry} of {value} and a column"
                 );
-                // Where it is one value, the dtype of the value decides whether Polars keeps the
+                // Where it is a scalar, the dtype of the value decides whether Polars keeps the
                 // comparison, which the walk does not follow, so the limit stays.
                 assert_eq!(
                     refused_for(expression_of(
@@ -10764,7 +10772,12 @@ mod tests {
             vec![]
         );
         assert_eq!(
-            tables_refuse(&three, at_the_comparison(3), Some(TableStage::Schema), "no"),
+            tables_refuse(
+                &three,
+                at_the_comparison(3),
+                Some(TableStage::SchemaResolution),
+                "no"
+            ),
             vec![]
         );
         assert_eq!(
@@ -10807,12 +10820,12 @@ mod tests {
         assert_eq!(excused(vec![shift(), call("Expr.max", Vec::new())]), vec![]);
     }
 
-    /// `select(polars.from_epoch(polars.time(microsecond=part)).<method>)`, which meets a `Datetime`
-    /// that Polars makes null in each row where a part is.
-    fn counting_a_time_of(part: Expression) -> Case {
+    /// `select(polars.from_epoch(polars.time(microsecond=subexpression)).<method>)`, which meets a `Datetime`
+    /// that Polars makes null in each row where a subexpression is.
+    fn counting_a_time_of(subexpression: Expression) -> Case {
         let time = call(
             "polars.time",
-            vec![("microsecond", Value::Expression(part))],
+            vec![("microsecond", Value::Expression(subexpression))],
         );
         counting(expression_of(time, Vec::new()))
     }
@@ -10875,13 +10888,13 @@ mod tests {
         );
         let at_the_root = || at(&[parameter("exprs"), Segment::Item(0), Segment::Root]);
         let said = "casting from Time to Datetime('μs') not supported; consider using `dt.combine`";
-        let dropped = |part: &str| {
+        let dropped = |subexpression: &str| {
             counting(expression_of(
                 call(
                     "polars.time",
                     vec![(
                         "microsecond",
-                        Value::Expression(expression_from(column(part), &[])),
+                        Value::Expression(expression_from(column(subexpression), &[])),
                     )],
                 ),
                 vec![call("Expr.drop_nulls", Vec::new())],
@@ -10970,7 +10983,7 @@ mod tests {
                 "{root}"
             );
         }
-        // After an aggregate there is one value, which a shift moves away.
+        // After an aggregate there is a scalar, which a shift moves away.
         assert_eq!(
             excused("k", vec![call("Expr.max", Vec::new()), shift(), last()]),
             vec![Limit::AShiftThatLeavesNulls]
@@ -10981,7 +10994,7 @@ mod tests {
     fn a_running_sum_of_a_comparison_with_a_null_is_no_limit_of_the_sample() {
         // `f > null` then `cum_sum` then `== b`: Polars folds the comparison with
         // a null into a null whatever the rows are, so what follows the running
-        // sum meets a column of nulls however many rows there are. That is a part
+        // sum meets a column of nulls however many rows there are. That is a subexpression
         // Polars skips, which a probe settles and no limit excuses.
         let item = |methods: Vec<Call>| {
             let mut all = methods;
@@ -11215,7 +11228,7 @@ mod tests {
             );
         }
         // A call whose effect on the rows is not known leaves nothing known of them, and Polars,
-        // asked of the part alone, gives the last of them as a value and not as a null.
+        // asked of the subexpression alone, gives the last of them as a value and not as a null.
         assert_eq!(excused_after("b", vec![over("k", None), last()]), vec![]);
         // Shifts that empty the rows leave only nulls whatever came before them, as
         // long as the rows are the sample's.
@@ -11371,7 +11384,7 @@ mod tests {
             ),
             vec![]
         );
-        // So does a literal, which is one value, and a column the sample has none of.
+        // So does a literal, which is a scalar, and a column the sample has none of.
         let literal = compared_with("Expr.mul", integer_expression(2));
         assert_eq!(
             excused_after("b", vec![binary("Expr.sub", "k"), shift_by(1), literal]),
@@ -11531,7 +11544,7 @@ mod tests {
             );
         }
         // With the other key plain it is excused, and so it is beside a key that is
-        // wholly one value, which Polars allows beside an elementwise key.
+        // wholly a scalar, which Polars allows beside an elementwise key.
         let case = join(compared.clone(), expression_from(column("key"), &[]));
         assert_eq!(
             polars_refuses(
@@ -11579,7 +11592,7 @@ mod tests {
             tables_refuse(
                 case,
                 method_location_of(parameter, 0, 0),
-                Some(TableStage::Schema),
+                Some(TableStage::SchemaResolution),
                 reason,
             )
         };
@@ -11609,7 +11622,7 @@ mod tests {
             tables_refuse(
                 &case,
                 method_location_of("left_on", 0, 0),
-                Some(TableStage::Schema),
+                Some(TableStage::SchemaResolution),
                 reason
             ),
             vec![]
@@ -11769,7 +11782,7 @@ mod tests {
     #[test]
     fn an_unrelated_failed_conversion_is_not_excused_in_a_pivots_aggregate() {
         // The pivot's limit is for what a group runs with kernels of its own, not for any
-        // conversion that fails: a struct that cannot become a struct, or a schema that cannot
+        // cast that fails: a struct that cannot become a struct, or a schema that cannot
         // be cast to the dtype Null, is no kernel of a group.
         let aggregate = expression_of(
             column("a"),
@@ -11778,15 +11791,15 @@ mod tests {
         let at_the_call = at(&[parameter("aggregate_function"), Segment::Method(0)]);
         for (stage, reason) in [
             (
-                Some(TableStage::Rows),
+                Some(TableStage::Execution),
                 "conversion from `struct[2]` to `struct[2]` failed in column 'b' for 2 out of 3 values: [{1,\"a\"}, {3,\"c\"}]",
             ),
             (
-                Some(TableStage::Schema),
+                Some(TableStage::SchemaResolution),
                 "conversion from `i64` to `null` failed in column 'b'",
             ),
             (
-                Some(TableStage::Rows),
+                Some(TableStage::Execution),
                 "conversion from `str` to `i32` failed in column 'b' for 2 out of 3 values: [\"1d\", \"2d\"]",
             ),
         ] {
@@ -11854,13 +11867,13 @@ mod tests {
             tables_refuse(
                 &case,
                 at_the_call.clone(),
-                Some(TableStage::Rows),
+                Some(TableStage::Execution),
                 "cannot compare string with numeric type (f64)"
             ),
             vec![Limit::AGroupAggregate]
         );
         assert_eq!(
-            tables_refuse(&case, at_the_call, Some(TableStage::Rows), "no"),
+            tables_refuse(&case, at_the_call, Some(TableStage::Execution), "no"),
             vec![]
         );
         assert_eq!(
@@ -12012,7 +12025,7 @@ mod tests {
     #[test]
     fn a_failed_conversion_is_not_excused_by_a_cast_that_gives_a_null_or_wraps_or_by_no_cast() {
         let nothing = [
-            // A cast told to give a null where a value does not convert, and one told to wrap.
+            // A cast told to give a null where a value does not cast, and one told to wrap.
             select(vec![expression_of(
                 column("a"),
                 vec![cast_to(
@@ -12071,7 +12084,7 @@ mod tests {
             vec![]
         );
         // A refusal that Polars locates at a call is the call's, and one of the schema is no value
-        // that fails to convert.
+        // that fails to cast.
         assert_eq!(
             refused_for_a_bound(
                 &case,
@@ -12096,8 +12109,8 @@ mod tests {
 
     #[test]
     fn a_failed_conversion_is_excused_where_a_test_of_closeness_is_why() {
-        // The test of closeness converts what it compares to the dtype that holds both, strictly,
-        // and Polars stops refusing once the comparison is one that converts nothing.
+        // The test of closeness casts what it compares to the dtype that holds both, strictly,
+        // and Polars stops refusing once the comparison is one that casts nothing.
         let close =
             |other: Expression| call("Expr.is_close", vec![("other", Value::Expression(other))]);
         let case = select(vec![expression_of(
@@ -12126,7 +12139,7 @@ mod tests {
 
     #[test]
     fn a_failed_conversion_is_excused_where_a_difference_of_unsigned_numbers_is_why() {
-        // `diff` converts what it follows to the signed dtype of its result, strictly, so the
+        // `diff` casts what it follows to the signed dtype of its result, strictly, so the
         // number that a subtraction of unsigned numbers wraps to is refused where the sample's
         // is not, and Polars stops refusing once nothing is a difference.
         assert_eq!(
@@ -12186,7 +12199,7 @@ mod tests {
                 "{id}"
             );
         }
-        // The length of a slice is converted too, beside an offset that is not the cause.
+        // The length of a slice is cast too, beside an offset that is not the cause.
         let slice = call(
             "Expr.str.slice",
             vec![
@@ -12203,7 +12216,7 @@ mod tests {
 
     #[test]
     fn a_failed_conversion_is_not_excused_by_a_str_method_that_counts_nothing() {
-        // A string that is not asked to count converts nothing, so the failed conversion is not its
+        // A string that is not asked to count casts nothing, so the failed cast is not its
         // count's, and the control is the case itself.
         let case = select(vec![expression_of(
             column("g"),
@@ -12230,7 +12243,7 @@ mod tests {
 
     #[test]
     fn a_failed_conversion_of_a_literal_count_is_excused_at_the_schema_where_a_count_is_why() {
-        // A literal is one value that Polars casts at schema resolution, where a column is cast at
+        // A literal is a scalar that Polars casts at schema resolution, where a column is cast at
         // execution, so the refusal is of the schema and names the scalar.
         for (id, parameter) in [
             ("Expr.str.pad_start", "length"),
@@ -12257,7 +12270,7 @@ mod tests {
             vec![("length", Value::Expression(integer_literal(-1)))],
         );
         let case = select(vec![expression_of(column("g"), vec![counted])]);
-        // A column that a conversion fails for is the rows', and Polars names it when it runs them.
+        // A column that a cast fails for is the rows', and Polars names it when it runs them.
         let of_a_column =
             "conversion from `i128` to `u64` failed in column 'k' for 1 out of 1 values: [-1]";
         assert_eq!(
@@ -12422,7 +12435,7 @@ mod tests {
 
     #[test]
     fn a_null_value_is_excused_for_a_replacement_of_every_match_given_a_null_literal_or_a_column() {
-        // A literal is one value, and a null of it is refused as Polars refuses it. A column is
+        // A literal is a scalar, and a null of it is refused as Polars refuses it. A column is
         // refused where Polars executes its rows in chunks of one, which the control cannot show:
         // the control is that the value made a string is not refused, which holds for both.
         for value in [null(), column("b")] {
@@ -12491,7 +12504,7 @@ mod tests {
     #[test]
     fn a_null_value_is_excused_for_a_replacement_with_a_count_below_zero_which_is_every_match() {
         // Polars replaces every match where the count is below zero, as `str.replace_all` does, and
-        // reads the value of it as one value just the same.
+        // reads the value of it as a scalar just the same.
         let every = |count: i64| {
             let replace = call(
                 "Expr.str.replace",
@@ -12529,11 +12542,11 @@ mod tests {
         // the sum with a null into a null literal and never meets the list of strings the month
         // would be, which the tables refuse to cast to an integer. Without the sum Polars refuses
         // it for the same reason.
-        const SLUG: &str = "a-part-polars-folds-to-a-null";
+        const SLUG: &str = "a-subexpression-polars-folds-to-a-null";
         let reason = "cannot cast List type (inner: 'String', to: 'Int8')";
         assert_eq!(
             slugs(excused_by_kept(
-                "uncovered-a-part-polars-folds-to-a-null.case"
+                "uncovered-a-subexpression-polars-folds-to-a-null.case"
             )),
             vec![SLUG]
         );
@@ -12576,7 +12589,7 @@ mod tests {
                 reason,
             ))
         };
-        // The fold, then the part: excused.
+        // The fold, then the subexpression: excused.
         assert_eq!(
             asked(
                 vec![datetime(expression_of(
@@ -12591,7 +12604,7 @@ mod tests {
         // puts the other operand in the null's place.
         assert_eq!(
             slugs(excused_by_kept(
-                "uncovered-a-part-polars-folds-to-a-null--a-null-receiver.case"
+                "uncovered-a-subexpression-polars-folds-to-a-null--a-null-receiver.case"
             )),
             vec![SLUG]
         );
@@ -12807,7 +12820,7 @@ mod tests {
     }
 
     /// The integer 1 as a literal of `Time`.
-    fn time_of_day() -> Call {
+    fn time_literal() -> Call {
         let dtype = DocumentDtype::new(
             Representative::Time.example_dtype(),
             TimeZonePolicy::Validate,
@@ -12834,7 +12847,7 @@ mod tests {
                 for stage in [Stage::Rows, Stage::Empty] {
                     assert_eq!(
                         refused_for_a_bound(
-                            &written_with(id, time_of_day(), format),
+                            &written_with(id, time_literal(), format),
                             None,
                             stage,
                             said
@@ -12851,13 +12864,13 @@ mod tests {
     fn a_format_is_not_excused_where_iso_is_refused_too_nor_at_a_location_nor_for_another_reason() {
         // `iso` is the control, and Polars formats a `Time` by it: the case itself shows nothing,
         // so the limit does not apply.
-        let case = written_with("Expr.dt.to_string", time_of_day(), "iso");
+        let case = written_with("Expr.dt.to_string", time_literal(), "iso");
         assert_eq!(
             refused_for_a_bound(&case, None, Stage::Rows, A_YEAR_OF_A_TIME),
             vec![]
         );
         // A refusal at a location, in the schema, or for another reason is not this one.
-        let case = written_with("Expr.dt.to_string", time_of_day(), "%Y");
+        let case = written_with("Expr.dt.to_string", time_literal(), "%Y");
         assert_eq!(
             refused_for_a_bound(
                 &case,
@@ -12883,38 +12896,38 @@ mod tests {
         );
     }
 
-    // ----- A part of a date that depends on the rows
+    // ----- A component of a date that depends on the rows
 
     const INVALID_TIME: &str = "Invalid time components (0, -2, 0, 1000) supplied";
-    const NOT_A_NUMBER: &str =
+    const NAN_CAST: &str =
         "conversion from `f64` to `i8` failed in column 'k' for 1 out of 1 values: [NaN]";
 
-    fn replacing(part: &str, value: Expression) -> Case {
+    fn replacing(subexpression: &str, value: Expression) -> Case {
         let replace = call(
             "Expr.dt.replace",
-            vec![(part_name(part), Value::Expression(value))],
+            vec![(component_name(subexpression), Value::Expression(value))],
         );
         select(vec![expression_of(column("a"), vec![replace])])
     }
 
-    /// The parts of a date by name, as the call is given them.
-    fn part_name(part: &str) -> &'static str {
-        PARTS_OF_A_DATE
+    /// The components of a date by name, as the call is given them.
+    fn component_name(subexpression: &str) -> &'static str {
+        DATETIME_COMPONENTS
             .into_iter()
-            .find(|known| *known == part)
-            .expect("a part of a date")
+            .find(|known| *known == subexpression)
+            .expect("a component of a date")
     }
 
     #[test]
     fn a_part_that_the_rows_decide_is_excused_whether_polars_refuses_it_or_the_tables_do() {
         for name in [
-            "uncovered-a-part-of-a-date-that-depends-on-the-rows.case",
-            "uncovered-a-part-of-a-date-that-depends-on-the-rows--a-value-that-does-not-convert.case",
-            "uncovered-a-part-of-a-date-that-depends-on-the-rows--the-tables-refuse-a-part-polars-runs.case",
+            "uncovered-a-date-component-that-depends-on-the-rows.case",
+            "uncovered-a-date-component-that-depends-on-the-rows--a-value-that-does-not-convert.case",
+            "uncovered-a-date-component-that-depends-on-the-rows--the-tables-refuse-a-part-polars-runs.case",
         ] {
             assert_eq!(
                 excused_by_kept(name),
-                vec![Limit::APartOfADateThatDependsOnTheRows],
+                vec![Limit::ADateComponentThatDependsOnTheRows],
                 "{name}"
             );
         }
@@ -12922,11 +12935,11 @@ mod tests {
         for (said, stage) in [
             (INVALID_TIME, Stage::Rows),
             (INVALID_TIME, Stage::Empty),
-            (NOT_A_NUMBER, Stage::Rows),
+            (NAN_CAST, Stage::Rows),
         ] {
             assert_eq!(
                 refused_for_a_bound(&case, None, stage, said),
-                vec![Limit::APartOfADateThatDependsOnTheRows],
+                vec![Limit::ADateComponentThatDependsOnTheRows],
                 "{said}"
             );
         }
@@ -12934,15 +12947,15 @@ mod tests {
 
     #[test]
     fn a_part_of_a_duration_that_the_rows_decide_is_excused_like_a_part_of_a_date() {
-        // `duration(days=a.not_())` of an unsigned `a`: the part is the bitwise complement of the
+        // `duration(days=a.not_())` of an unsigned `a`: the subexpression is the bitwise complement of the
         // rows, a number beyond the signed dtype that the `Duration` casts it to, where the tables
         // measured values every dtype holds.
         let not_held = "conversion from `u64` to `i64` failed in column 'a' for 1 out of 1 values: [18446744073709551614]";
         assert_eq!(
             excused_by_kept(
-                "uncovered-a-part-of-a-date-that-depends-on-the-rows--a-length-of-time.case"
+                "uncovered-a-date-component-that-depends-on-the-rows--a-length-of-time.case"
             ),
-            vec![Limit::APartOfADateThatDependsOnTheRows]
+            vec![Limit::ADateComponentThatDependsOnTheRows]
         );
         let lasting = |days: Expression| {
             select(vec![expression_of(
@@ -12957,14 +12970,14 @@ mod tests {
                 Stage::Rows,
                 not_held
             ),
-            vec![Limit::APartOfADateThatDependsOnTheRows]
+            vec![Limit::ADateComponentThatDependsOnTheRows]
         );
-        // A part that is the number 1 already: the control is the case itself.
+        // A subexpression that is the number 1 already: the control is the case itself.
         assert_eq!(
             refused_for_a_bound(&lasting(integer_literal(1)), None, Stage::Rows, not_held),
             vec![]
         );
-        // A `Duration` given no part has none to convert.
+        // A `Duration` given no subexpression has none to cast.
         assert_eq!(
             refused_for_a_bound(
                 &select(vec![expression_of(
@@ -12982,7 +12995,7 @@ mod tests {
     #[test]
     fn a_part_is_not_excused_where_the_number_1_is_refused_too_nor_at_a_location_nor_for_another_reason()
      {
-        // Each part is already the number 1: the control is the case itself, which shows nothing.
+        // Each subexpression is already the number 1: the control is the case itself, which shows nothing.
         let case = replacing("minute", integer_literal(1));
         assert_eq!(
             refused_for_a_bound(&case, None, Stage::Rows, INVALID_TIME),
@@ -13007,7 +13020,7 @@ mod tests {
             refused_for_a_bound(&case, None, Stage::Rows, "invalid series dtype"),
             vec![]
         );
-        // A case with no `dt.replace` given a part has no part to blame.
+        // A case with no `dt.replace` given a subexpression has no subexpression to blame.
         let other = select(vec![expression_from(column("a"), &["Expr.cum_sum"])]);
         assert_eq!(
             refused_for_a_bound(&other, None, Stage::Rows, INVALID_TIME),
@@ -13026,37 +13039,37 @@ mod tests {
         // The pivot's day is `true`, which the tables meet as a column of true and false: with the
         // number 1 they stop refusing it for the components.
         let pivot = kept(
-            "uncovered-a-part-of-a-date-that-depends-on-the-rows--the-tables-refuse-a-part-polars-runs.case",
+            "uncovered-a-date-component-that-depends-on-the-rows--the-tables-refuse-a-part-polars-runs.case",
         );
-        assert!(the_tables_stop_refusing_the_parts_as_ones(
+        assert!(the_tables_stop_refusing_the_components_as_ones(
             &pivot,
             is_a_refusal_of_the_components_of_a_date
         ));
-        // Where each part is the number 1 already, the control is the case itself, which shows
-        // nothing, and where no call is given a part there is no control.
+        // Where each subexpression is the number 1 already, the control is the case itself, which shows
+        // nothing, and where no call is given a subexpression there is no control.
         let ones = replacing("day", integer_literal(1));
-        assert!(!the_tables_stop_refusing_the_parts_as_ones(
+        assert!(!the_tables_stop_refusing_the_components_as_ones(
             &ones,
             is_a_refusal_of_the_components_of_a_date
         ));
         assert_eq!(
-            refused_for_a_part_of_a_date_with_ones(&ones, is_a_refusal_of_a_part_of_a_date),
+            refused_for_a_date_component_with_ones(&ones, is_a_refusal_of_a_date_component),
             None
         );
         let none = select(vec![expression_from(column("a"), &["Expr.cum_sum"])]);
-        assert!(!the_tables_stop_refusing_the_parts_as_ones(
+        assert!(!the_tables_stop_refusing_the_components_as_ones(
             &none,
             is_a_refusal_of_the_components_of_a_date
         ));
         assert_eq!(
-            refused_for_a_part_of_a_date_with_ones(&none, is_a_refusal_of_a_part_of_a_date),
+            refused_for_a_date_component_with_ones(&none, is_a_refusal_of_a_date_component),
             None
         );
     }
 
     const INVALID_DATE: &str = "Invalid date components (1, 1, 0) supplied";
 
-    /// `select(polars.date(year=1, month=1, day=day))`, the parts of a date that a function makes
+    /// `select(polars.date(year=1, month=1, day=day))`, the components of a date that a function makes
     /// of them.
     fn making_a_date(day: Expression) -> Case {
         let date = call(
@@ -13085,7 +13098,7 @@ mod tests {
         ] {
             assert_eq!(
                 refused_for_a_bound(&case, None, Stage::Rows, said),
-                vec![Limit::APartOfADateThatDependsOnTheRows],
+                vec![Limit::ADateComponentThatDependsOnTheRows],
                 "{said}"
             );
         }
@@ -13095,27 +13108,27 @@ mod tests {
     fn a_date_given_numbers_no_calendar_has_is_excused_though_the_dates_with_ones_are_refused_for_a_cast()
      {
         // `pivot(aggregate=date(300, 1, -1).cast(UInt8))`: a day of -1 is no day, which Polars
-        // refuses at execution, and the tables measured days that are. With each part made the
+        // refuses at execution, and the tables measured days that are. With each subexpression made the
         // number 1 the date is the first of January of the year 1, which the cast to eight bits
-        // cannot hold: that is another refusal, and not the components', so the parts are why.
+        // cannot hold: that is another refusal, and not the components', so the subexpressions are why.
         assert_eq!(
             excused_by_kept(
-                "uncovered-a-part-of-a-date-that-depends-on-the-rows--a-date-given-numbers-no-calendar-has.case"
+                "uncovered-a-date-component-that-depends-on-the-rows--a-date-given-numbers-no-calendar-has.case"
             ),
-            vec![Limit::APartOfADateThatDependsOnTheRows]
+            vec![Limit::ADateComponentThatDependsOnTheRows]
         );
     }
 
     #[test]
     fn a_part_a_function_makes_a_date_of_is_not_excused_where_the_number_1_is_refused_too() {
-        // Each part is already the number 1: the control is the case itself, which shows nothing.
+        // Each subexpression is already the number 1: the control is the case itself, which shows nothing.
         let ones = making_a_date(integer_literal(1));
         assert_eq!(
             refused_for_a_bound(&ones, None, Stage::Rows, INVALID_DATE),
             vec![]
         );
         assert_eq!(
-            refused_for_a_part_of_a_date_with_ones(&ones, is_a_refusal_of_a_part_of_a_date),
+            refused_for_a_date_component_with_ones(&ones, is_a_refusal_of_a_date_component),
             None
         );
         // A refusal at a location, in the schema or for another reason is not this one.
@@ -13140,8 +13153,8 @@ mod tests {
     }
 
     /// `sort(by=[when(a.is_null()).then(a.dt.replace(day = lit(false))), len()])` over dates: a sort key
-    /// of one value, whose part Polars never evaluates.
-    fn a_part_that_a_sort_key_of_one_value_skips() -> Case {
+    /// of a scalar, whose subexpression Polars never evaluates.
+    fn a_component_that_a_sort_key_of_one_value_skips() -> Case {
         let replace = call(
             "Expr.dt.replace",
             vec![(
@@ -13181,9 +13194,9 @@ mod tests {
     #[test]
     fn a_part_that_polars_never_evaluates_is_no_part_that_depends_on_the_rows() {
         // The tables refuse the day 0 that `false` is, and Polars allows the case because the key
-        // is one value that it never evaluates the part of: the limit must not excuse it, for the
+        // is a scalar that it never evaluates the subexpression of: the limit must not excuse it, for the
         // case run with the day `false` where Polars does evaluate it is allowed too.
-        let case = a_part_that_a_sort_key_of_one_value_skips();
+        let case = a_component_that_a_sort_key_of_one_value_skips();
         let prediction = predict(&case);
         assert!(
             matches!(&prediction.verdict, Verdict::Refuses(refused)
@@ -13196,7 +13209,7 @@ mod tests {
             assert!(seen.is_none(), "{seen:?}");
             assert_eq!(excused_by(&case), vec![]);
         } else {
-            // On few threads Polars does not drop the key of one value, and refuses the part as
+            // On few threads Polars does not drop the key of a scalar, and refuses the subexpression as
             // the tables do, so the tables and Polars agree and nothing is excused.
             assert!(
                 seen.is_some_and(|seen| is_a_refusal_of_the_components_of_a_date(&seen.reason)),
@@ -13206,7 +13219,7 @@ mod tests {
     }
 
     /// `sort(by=[when(a.is_null()).then(a.dt.replace(day = b)), len()])` over dates and strings: a
-    /// sort key of one value, whose string part, a column, Polars never evaluates.
+    /// sort key of a scalar, whose string subexpression, a column, Polars never evaluates.
     fn a_string_component_that_a_sort_key_of_one_value_skips() -> Case {
         let replace = call(
             "Expr.dt.replace",
@@ -13244,18 +13257,18 @@ mod tests {
     fn a_string_part_is_excused_where_the_tables_refuse_its_conversion_and_polars_evaluates_it() {
         assert_eq!(
             excused_by_kept(
-                "uncovered-a-part-of-a-date-that-depends-on-the-rows--a-text-part-the-tables-refuse.case"
+                "uncovered-a-date-component-that-depends-on-the-rows--a-text-part-the-tables-refuse.case"
             ),
-            vec![Limit::APartOfADateThatDependsOnTheRows]
+            vec![Limit::ADateComponentThatDependsOnTheRows]
         );
     }
 
     #[test]
     fn a_string_part_that_polars_never_evaluates_is_no_part_that_depends_on_the_rows() {
-        // The tables refuse the conversion of the column of durations they measured, and Polars
-        // allows the case because the key is one value that it never evaluates the column of: the
-        // part is no literal that writes a number, which is what the limit blames, so it does not
-        // excuse it, though the case executed with the part a string that is no number is refused,
+        // The tables refuse the cast of the column of durations they measured, and Polars
+        // allows the case because the key is a scalar that it never evaluates the column of: the
+        // subexpression is no literal that writes a number, which is what the limit blames, so it does not
+        // excuse it, though the case executed with the subexpression a string that is no number is refused,
         // as a literal is cast at schema resolution.
         let case = a_string_component_that_a_sort_key_of_one_value_skips();
         let prediction = predict(&case);
@@ -13270,7 +13283,7 @@ mod tests {
             assert!(seen.is_none(), "{seen:?}");
             assert_eq!(excused_by(&case), vec![]);
         } else {
-            // On few threads Polars does not drop the key of one value, and refuses the part as
+            // On few threads Polars does not drop the key of a scalar, and refuses the subexpression as
             // the tables do, so the tables and Polars agree and nothing is excused.
             assert!(
                 seen.is_some_and(|seen| is_a_failed_cast_of_a_string(&seen.reason)),
@@ -13285,10 +13298,10 @@ mod tests {
 
     #[test]
     fn a_string_conversion_is_a_part_the_tables_blame_only_where_number_1_ends_the_refusal() {
-        // Where each part is the number 1 already, or none is given, the control is the case itself,
+        // Where each subexpression is the number 1 already, or none is given, the control is the case itself,
         // which shows nothing.
         let ones = replacing("day", integer_literal(1));
-        assert!(!the_tables_stop_refusing_the_parts_as_ones(
+        assert!(!the_tables_stop_refusing_the_components_as_ones(
             &ones,
             is_a_failed_cast_of_a_string
         ));
@@ -13317,7 +13330,7 @@ mod tests {
         }
         let none = select(vec![expression_from(column("a"), &["Expr.cum_sum"])]);
         assert_eq!(
-            refused_for_a_part_with(
+            refused_for_a_component_with(
                 &none,
                 Value::String("x".to_owned()),
                 is_a_failed_cast_of_a_string
@@ -13378,7 +13391,7 @@ mod tests {
             refused_for_a_bound(&case, None, Stage::Schema, BEYOND_NANOSECONDS),
             vec![]
         );
-        // A conversion to another dtype is not the unit's.
+        // A cast to another dtype is not the unit's.
         assert_eq!(
             refused_for_a_bound(
                 &case,
@@ -13735,7 +13748,7 @@ mod tests {
             refused_for_a_bound(&replace(false), None, Stage::Rows, CAST_NOT_HELD)
                 .contains(&Limit::ACastOfAValueTheDtypeCannotHold)
         );
-        // Given a default it converts leniently, and refuses no value for a cast.
+        // Given a default it casts leniently, and refuses no value for a cast.
         assert!(
             !refused_for_a_bound(&replace(true), None, Stage::Rows, CAST_NOT_HELD)
                 .contains(&Limit::ACastOfAValueTheDtypeCannotHold)
@@ -13765,7 +13778,7 @@ mod tests {
             refused_for_a_bound(&nan, None, Stage::Rows, CLOSE_NOT_HELD),
             vec![Limit::ACastOfAValueTheDtypeCannotHold]
         );
-        // A fill by a strategy meets no value, so it converts nothing.
+        // A fill by a strategy meets no value, so it casts nothing.
         let by_a_strategy = select(vec![expression_of(
             column("a"),
             vec![call(
@@ -13784,14 +13797,14 @@ mod tests {
         // so it is no evidence that the call is not the cause, which is not a refusal either.
         let plain = select(vec![expression_from(column("a"), &["Expr.sqrt"])]);
         assert_eq!(
-            refused_for_a_failed_conversion_without_strict_casts(&plain, false),
+            refused_for_a_failed_cast_without_strict_casts(&plain, false),
             None
         );
         assert_eq!(refused_for_lengths_without_drops(&plain), None);
         assert_eq!(refused_for_lengths_without_explodes(&plain), None);
         assert_eq!(refused_for_a_test_of_nan_without_drops(&plain), None);
         assert_eq!(refused_for_a_pattern_per_row_without_columns(&plain), None);
-        assert_eq!(refused_for_a_failed_conversion_without_bounds(&plain), None);
+        assert_eq!(refused_for_a_failed_cast_without_bounds(&plain), None);
     }
 
     // ----- An interval of null bounds
@@ -14127,15 +14140,15 @@ mod tests {
     fn an_index_out_of_bounds_is_excused_where_each_gather_is_why_in_a_select_a_filter_and_a_pivot()
     {
         for name in [
-            "uncovered-a-gather-beyond-the-rows.case",
-            "uncovered-a-gather-beyond-the-rows--in-a-filter.case",
-            "uncovered-a-gather-beyond-the-rows--in-a-pivot-aggregate.case",
-            "uncovered-a-gather-beyond-the-rows--in-a-list-get.case",
-            "uncovered-a-gather-beyond-the-rows--in-an-arr-get.case",
+            "uncovered-a-gather-index-out-of-bounds.case",
+            "uncovered-a-gather-index-out-of-bounds--in-a-filter.case",
+            "uncovered-a-gather-index-out-of-bounds--in-a-pivot-aggregate.case",
+            "uncovered-a-gather-index-out-of-bounds--in-a-list-get.case",
+            "uncovered-a-gather-index-out-of-bounds--in-an-arr-get.case",
         ] {
             assert_eq!(
                 excused_by_kept(name),
-                vec![Limit::AGatherBeyondTheRows],
+                vec![Limit::AGatherIndexOutOfBounds],
                 "{name}"
             );
         }
@@ -14480,7 +14493,12 @@ mod tests {
             &["Expr.is_null", "Expr.value_counts", "Expr.is_null"],
         ));
         assert_eq!(
-            tables_refuse(&constant, location.clone(), Some(TableStage::Rows), reason),
+            tables_refuse(
+                &constant,
+                location.clone(),
+                Some(TableStage::Execution),
+                reason
+            ),
             vec![Limit::ACountNoRowsChange]
         );
         // The values that differ of a column that holds some are two on rows with a null in them,
@@ -14490,7 +14508,7 @@ mod tests {
             &["Expr.is_not_null", "Expr.value_counts", "Expr.is_not_null"],
         ));
         assert_eq!(
-            tables_refuse(&decided, location, Some(TableStage::Rows), reason),
+            tables_refuse(&decided, location, Some(TableStage::Execution), reason),
             vec![]
         );
     }
@@ -14516,7 +14534,7 @@ mod tests {
             ],
         ));
         assert_eq!(
-            tables_refuse(&two, location, Some(TableStage::Rows), reason),
+            tables_refuse(&two, location, Some(TableStage::Execution), reason),
             vec![Limit::ACountNoRowsChange]
         );
     }
@@ -14567,13 +14585,13 @@ mod tests {
             tables_refuse(
                 &pivot(json),
                 location.clone(),
-                Some(TableStage::Schema),
+                Some(TableStage::SchemaResolution),
                 reason
             ),
             vec![Limit::AJsonOfANumberInAPivot]
         );
         // Where the string is no cause of the refusal, as the length of it asks none, the JSON is
-        // not why Polars allows: a string of one value given in its place is allowed as well.
+        // not why Polars allows: a string of a scalar given in its place is allowed as well.
         let length = expression_from(
             call("polars.element", Vec::new()),
             &[
@@ -14589,7 +14607,7 @@ mod tests {
                     Segment::Parameter("aggregate_function".to_owned()),
                     Segment::Method(2)
                 ]),
-                Some(TableStage::Schema),
+                Some(TableStage::SchemaResolution),
                 reason
             ),
             vec![]
@@ -14600,7 +14618,12 @@ mod tests {
             &["Expr.count", "Expr.kurtosis"],
         );
         assert_eq!(
-            tables_refuse(&pivot(without), location, Some(TableStage::Schema), reason),
+            tables_refuse(
+                &pivot(without),
+                location,
+                Some(TableStage::SchemaResolution),
+                reason
+            ),
             vec![]
         );
     }

@@ -112,7 +112,7 @@ impl fmt::Display for SyntaxProblem {
             }
             Self::BadNumber(written) => write!(
                 formatter,
-                "`{written}` is not a number the text reads; write it in decimal digits"
+                "`{written}` is not an integer or a float the notation reads; write it in decimal digits"
             ),
             Self::Keyword(word) => match word.as_str() {
                 "lambda" => formatter.write_str("a lambda is not read; a step takes no function"),

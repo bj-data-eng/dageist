@@ -68,25 +68,29 @@ impl std::error::Error for Refusal {}
 #[serde(rename_all = "snake_case")]
 pub enum Stage {
     /// At schema resolution, when it built the query plan, before any data.
-    Schema,
+    SchemaResolution,
     /// At execution on a few rows, though schema resolution accepted
     /// it. This is an error the schema alone does not show.
-    Rows,
+    Execution,
     /// At execution on a table with no rows, though execution on rows succeeded.
-    Empty,
+    EmptyExecution,
 }
 
 impl Stage {
     /// Every stage, in the order Polars meets them.
-    pub const ALL: [Self; 3] = [Self::Schema, Self::Rows, Self::Empty];
+    pub const ALL: [Self; 3] = [
+        Self::SchemaResolution,
+        Self::Execution,
+        Self::EmptyExecution,
+    ];
 
     /// The word the tables use.
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
-            Self::Schema => "schema",
-            Self::Rows => "rows",
-            Self::Empty => "empty",
+            Self::SchemaResolution => "schema",
+            Self::Execution => "rows",
+            Self::EmptyExecution => "empty",
         }
     }
 }
@@ -104,7 +108,7 @@ pub enum Rule {
     /// cast to a `Boolean` at execution.
     HavingGivesOneValue,
     /// A `having`'s predicate is a value Polars casts to a `Boolean` to keep a group or not where
-    /// it stands alone: a `Boolean`, a numeric value, or null. A `String`, a `Date`, a `List`, a
+    /// it is the whole predicate: a `Boolean`, a numeric value, or null. A `String`, a `Date`, a `List`, a
     /// `Struct` and the other dtypes it refuses at execution, and beside another predicate, which
     /// Polars combines it with as it combines a filter's predicates, it must be a `Boolean`.
     HavingCastsToBoolean,
@@ -124,7 +128,7 @@ pub enum Rule {
     /// The predicate of a `filter` is a `Boolean`, and so is what a condition
     /// in it gives.
     FilterPredicateIsBoolean,
-    /// `polars.element` stands only in a pivot's aggregate.
+    /// `polars.element` is valid only in a pivot's aggregate.
     ElementOnlyInPivotAggregate,
     /// An exponentially weighted method over the rows is given exactly one of `com`, `span`,
     /// `half_life` and `alpha`, in its range: Python refuses zero given, more than one and a value
@@ -174,7 +178,7 @@ pub enum Rule {
     /// `Duration` is refused too, which is stricter than Python, where it is cast to a null,
     /// silently.
     TypedListElementsFitTheirDtype,
-    /// The elements of a list literal without an explicit dtype meet in one dtype: Python infers
+    /// The elements of a list literal without an explicit dtype have one dtype: Python infers
     /// the list's dtype from its first element that is not null and refuses a later one it cannot
     /// cast to that dtype, a string beside numeric values, a float before an integer that follows a
     /// null, any other dtype beside a null, whatever the values, whether the table has rows or not.
@@ -220,7 +224,7 @@ pub enum Rule {
     /// where one applies another operator, as a sum or a product of literals does, or is a
     /// difference beyond the integer range.
     ArrayCutIsOfAConstant,
-    /// An integer literal index that `arr.get` reads of each array, without `null_on_oob`, is
+    /// An integer literal index that `arr.get` reads of the `Array` in each row, without `null_on_oob`, is
     /// within the width of the `Array`: Polars refuses an index out of bounds, as `get(3)` and
     /// `get(-4)` of arrays of width 3, at schema resolution.
     ArrayPlaceIsInTheWidth,
@@ -260,7 +264,7 @@ pub enum Rule {
     /// key Polars cannot resolve is not one value, so the refusal is the engine's, given before
     /// Polars is asked, and the walk guesses nothing of it.
     GroupKeysDependOnTheTable,
-    /// A window function stands in the keys or the aggregations of a group by whose keys and
+    /// A window function is in the keys or the aggregations of a group by whose keys and
     /// aggregations read no column of the table. Polars' streaming engine plans such a group by
     /// from a table it has pruned to no column, and a window it plans there is given the rows of no
     /// column to size it by: where an aggregation holds the window and the keys make more groups
@@ -300,7 +304,7 @@ pub enum Rule {
     /// literals a dtype, or cast the column to `Int32`. A list kept dynamic by `list.head`,
     /// `explode` or `concat_list` is not handled yet, for the catalogue holds none of them.
     LookupListIsTyped,
-    /// A parameter that Polars reads as one value is given one: not the rows, not a number of
+    /// A parameter that Polars reads as one value is given one: not the rows, not a count of
     /// values that the data or the arguments decide, and, for the `n` of `shift` and `diff` and the
     /// `fill_value` of `shift`, not one value that a method took of one value.
     ParameterTakesOneValue,
@@ -570,7 +574,7 @@ pub enum Rule {
     /// Polars as well (#258).
     ReplacementListsHoldNoNull,
     /// `alias` is no part of a join's key, nor are `row_index`, `ones` and `zeros`, which Python
-    /// makes with an alias: Polars refuses it wherever it stands in the key, whatever the rows, and
+    /// makes with an alias: Polars refuses it wherever it is in the key, whatever the rows, and
     /// says of an `alias` `'alias' is not allowed in a join key, use 'with_columns' first`. The
     /// name methods are no alias, and a key may hold them after a column it reads.
     AliasIsNoJoinKey,

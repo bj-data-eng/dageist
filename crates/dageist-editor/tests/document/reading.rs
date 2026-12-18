@@ -9,7 +9,8 @@ use dageist_engine_contract::{BuildError, DtypeError, Expression, Segment, TimeZ
 use serde_json::{Value as Json, json};
 
 use crate::support::{
-    call, col_call, col_then, document, expression_from, field, many, named, step, string_literal,
+    call, col_call, col_then, column_argument, document, expression_from, many, named, step,
+    string_literal,
 };
 
 fn refused(text: &str) -> DocumentRefusal {
@@ -348,7 +349,7 @@ fn a_function_in_a_wrong_position_says_what_it_applies_to() {
 fn when_then(methods: Vec<Json>) -> Json {
     let root = call(
         "polars.when",
-        json!({ "predicates": many(vec![field("a")]) }),
+        json!({ "predicates": many(vec![column_argument("a")]) }),
     );
     sort_by(many(vec![expression_from(root, methods)]))
 }
@@ -363,7 +364,12 @@ fn condition_methods_out_of_order_are_refused_at_the_method() {
     let at = |method: usize| [by.to_vec(), vec![Segment::Method(method)]].concat();
     let then = || call("When.then", statement(string_literal("x")));
     let otherwise = || call("Then.otherwise", statement(string_literal("y")));
-    let again = || call("Then.when", json!({ "predicates": many(vec![field("b")]) }));
+    let again = || {
+        call(
+            "Then.when",
+            json!({ "predicates": many(vec![column_argument("b")]) }),
+        )
+    };
 
     // otherwise before its then
     let refusal = refused_steps(vec![when_then(vec![otherwise()])]);
@@ -481,7 +487,10 @@ fn a_condition_that_ends_without_its_then_is_refused() {
 
     let methods = vec![
         call("When.then", statement(string_literal("x"))),
-        call("Then.when", json!({ "predicates": many(vec![field("b")]) })),
+        call(
+            "Then.when",
+            json!({ "predicates": many(vec![column_argument("b")]) }),
+        ),
     ];
     let refusal = refused_steps(vec![when_then(methods)]);
     assert!(
@@ -528,7 +537,7 @@ fn arguments_the_catalogue_refuses_are_refused_at_the_parameter() {
     let refusal = refused_steps(vec![step(
         "s",
         "LazyFrame.sort",
-        json!({ "by": field("a") }),
+        json!({ "by": column_argument("a") }),
     )]);
     assert!(matches!(
         refusal.cause(),
@@ -554,7 +563,11 @@ fn arguments_the_catalogue_refuses_are_refused_at_the_parameter() {
 
 #[test]
 fn a_wrong_item_of_a_list_is_found_by_its_index() {
-    let by = many(vec![field("a"), field("b"), json!({ "string": "c" })]);
+    let by = many(vec![
+        column_argument("a"),
+        column_argument("b"),
+        json!({ "string": "c" }),
+    ]);
     let refusal = refused_steps(vec![sort_by(by)]);
     assert!(matches!(
         refusal.cause(),
@@ -570,7 +583,7 @@ fn a_wrong_item_of_a_list_is_found_by_its_index() {
 fn a_wrong_key_or_value_of_pairs_is_found_by_its_entry() {
     // The value of the second entry is a string where an expression is wanted.
     let pairs = json!({ "pairs": [
-        [{ "columns": ["a"] }, field("a")],
+        [{ "columns": ["a"] }, column_argument("a")],
         [{ "columns": ["b"] }, { "string": "x" }],
     ] });
     let refusal = refused_steps(vec![step(
@@ -593,7 +606,7 @@ fn a_wrong_key_or_value_of_pairs_is_found_by_its_entry() {
     );
 
     // The key of the first is an expression where a column name is wanted.
-    let pairs = json!({ "pairs": [[field("a"), field("a")]] });
+    let pairs = json!({ "pairs": [[column_argument("a"), column_argument("a")]] });
     let refusal = refused_steps(vec![step(
         "s",
         "LazyFrame.with_columns",
@@ -632,7 +645,7 @@ fn an_argument_wrong_inside_an_expression_is_found_through_the_methods() {
             call("Expr.shift", json!({ "n": { "integer": 1 } })),
         ],
     );
-    let by = many(vec![field("a"), field("b"), wrong]);
+    let by = many(vec![column_argument("a"), column_argument("b"), wrong]);
     let refusal = refused_steps(vec![sort_by(by)]);
     assert!(
         matches!(
@@ -653,7 +666,7 @@ fn an_argument_wrong_inside_an_expression_is_found_through_the_methods() {
         ],
     );
 
-    // And through the first call of an expression inside a pair's value.
+    // And through the root of an expression inside a pair's value.
     let root = call("polars.col", json!({ "name": { "string": "a" } }));
     let refusal = refused_steps(vec![add_x(expression_from(root, vec![]))]);
     assert_location(
@@ -761,7 +774,8 @@ fn a_pair_is_a_key_and_a_value() {
         &[parameter("named_exprs"), Segment::Item(0)],
     );
 
-    let three = json!({ "pairs": [[{ "columns": ["a"] }, field("a"), field("a")]] });
+    let three =
+        json!({ "pairs": [[{ "columns": ["a"] }, column_argument("a"), column_argument("a")]] });
     let refusal = refused_steps(vec![step(
         "s",
         "LazyFrame.with_columns",
@@ -948,7 +962,11 @@ fn a_step_identifier_used_twice_is_refused_at_the_second() {
 fn a_refusal_says_where_and_why_in_words() {
     let refusal = refused_steps(vec![
         step("first", "LazyFrame.select", json!({})),
-        sort_by(many(vec![field("a"), field("b"), json!({ "string": "c" })])),
+        sort_by(many(vec![
+            column_argument("a"),
+            column_argument("b"),
+            json!({ "string": "c" }),
+        ])),
     ]);
     let words = refusal.to_string();
     assert!(words.contains("step \"s\""), "{words}");

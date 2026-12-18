@@ -2,7 +2,7 @@
 //! method, a parameter or a call by hand: what a grid leaves out of one is named on the axis, with
 //! why.
 
-use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
+use dageist_catalog::allowed::{Context, Outer, Representative, ResultLength};
 use dageist_catalog::{Applies, Entry, Kind, Parameter, Role, ValueType};
 use dageist_editor::allowed::{self, After, Chosen, InsertionPoint};
 use dageist_engine_contract::DocumentDtype;
@@ -130,34 +130,34 @@ pub fn takes_only_nested(entry: &Entry) -> bool {
             .all(|dtypes| matches!(dtypes, Dtypes::List | Dtypes::Array))
 }
 
-/// The dtype group of a class a quick run keeps one of: [`kind_of_class`], with each temporal class
+/// The dtype group of a class a quick run keeps one of: [`dtype_group_of_class`], with each temporal class
 /// a group of its own, since a `Date`, a `Time`, a naive `Datetime`, a time-zone-aware `Datetime`
 /// and a `Duration` are not one family to Polars.
 #[must_use]
-pub fn kind_of_run(class: Representative) -> &'static str {
+pub fn dtype_group_of_run(class: Representative) -> &'static str {
     use Representative as R;
     match class {
-        R::Date => "date",
-        R::Time => "time of day",
-        R::Datetime => "moment",
-        R::DatetimeZoned => "moment in a time zone",
-        R::Duration => "length of time",
-        other => kind_of_class(other),
+        R::Date => "Date",
+        R::Time => "Time",
+        R::Datetime => "naive Datetime",
+        R::DatetimeZoned => "time-zone-aware Datetime",
+        R::Duration => "Duration",
+        other => dtype_group_of_class(other),
     }
 }
 
 /// The dtype group of a class: signed and unsigned integers, floats, Booleans, strings, temporal
 /// dtypes and the rest, `Date`, `Time` and `Duration` among the temporal dtypes.
 #[must_use]
-pub fn kind_of_class(class: Representative) -> &'static str {
+pub fn dtype_group_of_class(class: Representative) -> &'static str {
     use Representative as R;
     match class {
-        R::Int8 | R::Int16 | R::Int32 | R::Int64 | R::Int128 => "signed whole number",
-        R::UInt8 | R::UInt16 | R::UInt32 | R::UInt64 | R::UInt128 => "unsigned whole number",
+        R::Int8 | R::Int16 | R::Int32 | R::Int64 | R::Int128 => "signed integer",
+        R::UInt8 | R::UInt16 | R::UInt32 | R::UInt64 | R::UInt128 => "unsigned integer",
         R::Float16 | R::Float32 | R::Float64 => "float",
-        R::Boolean => "flag",
-        R::String => "text",
-        R::Date | R::Datetime | R::DatetimeZoned | R::Time | R::Duration => "moment",
+        R::Boolean => "Boolean",
+        R::String => "string",
+        R::Date | R::Datetime | R::DatetimeZoned | R::Time | R::Duration => "temporal",
         R::Decimal => "decimal",
         R::Null => "null",
         R::Struct | R::List(_) | R::Array(_) => "nested",
@@ -325,7 +325,7 @@ pub fn method_given(
         && param.entry.family() == dageist_catalog::Family::Strings
         && literal.written().is_at_least(f64::from(1_u32 << 24))
     {
-        return Err("Polars never ends: it pads a text to the length it is given".to_owned());
+        return Err("Polars never ends: it pads a string to the length it is given".to_owned());
     }
     Ok(if literal_first {
         doc::expression_from(
@@ -413,7 +413,7 @@ pub fn gives_after(entry: &'static Entry, class: Representative) -> Option<Repre
         Context::step(Outer::Select),
         After::Value {
             dtype: class,
-            shape: Shape::Many,
+            result_length: ResultLength::FrameLength,
         },
     );
     match with_questions(|questions| {
@@ -464,7 +464,7 @@ pub fn effect(entry: &'static Entry, class: Representative) -> Effect {
         Context::step(Outer::Select),
         After::Value {
             dtype: class,
-            shape: Shape::Many,
+            result_length: ResultLength::FrameLength,
         },
     );
     match with_questions(|questions| {
@@ -476,13 +476,13 @@ pub fn effect(entry: &'static Entry, class: Representative) -> Effect {
             let given = allowance
                 .result()
                 .and_then(dageist_catalog::allowed::ResultDtype::class);
-            match (given, allowance.shape()) {
+            match (given, allowance.result_length()) {
                 (None, _) => Effect::NotKnown,
-                (Some(given), Shape::Many) if given == class => Effect::Keeps,
-                (Some(given), Shape::One) if given == class => Effect::Aggregates,
-                (Some(_), Shape::Many) => Effect::Changes,
-                (Some(_), Shape::One) => Effect::ChangesToOne,
-                (Some(_), Shape::Counted) => Effect::Counts,
+                (Some(given), ResultLength::FrameLength) if given == class => Effect::Keeps,
+                (Some(given), ResultLength::Scalar) if given == class => Effect::Aggregates,
+                (Some(_), ResultLength::FrameLength) => Effect::Changes,
+                (Some(_), ResultLength::Scalar) => Effect::ChangesToOne,
+                (Some(_), ResultLength::Counted) => Effect::Counts,
             }
         }
         allowed::Verdict::Refused(_) => Effect::Refused,
@@ -556,7 +556,7 @@ pub enum Does {
 
 /// Whether `class` is a signed integer or a float, which a call that keeps the class it follows can
 /// follow in turn.
-const fn is_a_signed_number(class: Representative) -> bool {
+const fn is_signed_numeric(class: Representative) -> bool {
     matches!(
         class,
         Representative::Int8
@@ -584,7 +584,7 @@ pub fn does(entry: &'static Entry, classes: &[Representative]) -> Result<Does, S
             Context::step(Outer::Select),
             After::Value {
                 dtype: *class,
-                shape: Shape::Many,
+                result_length: ResultLength::FrameLength,
             },
         );
         match with_questions(|questions| {
@@ -598,8 +598,8 @@ pub fn does(entry: &'static Entry, classes: &[Representative]) -> Result<Does, S
                     .and_then(dageist_catalog::allowed::ResultDtype::class);
                 seen.push((
                     given == Some(*class),
-                    allowance.shape() == Shape::One,
-                    given.is_some_and(is_a_signed_number),
+                    allowance.result_length() == ResultLength::Scalar,
+                    given.is_some_and(is_signed_numeric),
                 ));
             }
             allowed::Verdict::Refused(_) => {

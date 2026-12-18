@@ -50,7 +50,7 @@
 //! - [`Segment::Item`](dageist_engine_contract::Segment::Item): an item of a list;
 //! - [`Segment::Key`](dageist_engine_contract::Segment::Key) and [`Segment::Value`](dageist_engine_contract::Segment::Value): the key or the value of an entry
 //!   of pairs;
-//! - [`Segment::Root`](dageist_engine_contract::Segment::Root) and [`Segment::Method`](dageist_engine_contract::Segment::Method): the call an expression begins
+//! - [`Segment::Root`](dageist_engine_contract::Segment::Root) and [`Segment::Method`](dageist_engine_contract::Segment::Method): the root an expression has
 //!   with, and one of the methods after it; and, first in the way into a step that
 //!   groups, [`Segment::Method`](dageist_engine_contract::Segment::Method) is one of the calls after `group_by`, counted from
 //!   the first, and the way after it goes into that call's arguments.
@@ -70,7 +70,7 @@
 //!   against the step's number alone.
 //! - **A way that leads somewhere else.** The way down through the arguments is
 //!   followed as it stands. It is refused where it leads nowhere
-//!   ([`EditProblem::Nothing`], [`EditProblem::DoesNotFit`]), but not where
+//!   ([`EditProblem::Absent`], [`EditProblem::DoesNotFit`]), but not where
 //!   what it leads to is another item, argument or method than the one it was
 //!   made for.
 //!
@@ -104,7 +104,7 @@
 //! What the engine decides a new part is added with, a step, a method, an option
 //! or a test, comes from the catalogue's initial settings and the tables of allowed
 //! combinations, so no host or view repeats it. [`Expression::hole`](dageist_engine_contract::Expression::hole),
-//! [`field_expression`], [`literal_expression`] and [`Expression::input`](dageist_engine_contract::Expression::input)
+//! [`column_expression`], [`literal_expression`] and [`Expression::input`](dageist_engine_contract::Expression::input)
 //! make the expressions of one word that an edit puts where an expression goes.
 //! [`value_from_literal`] makes a literal the argument of a parameter.
 //!
@@ -136,7 +136,7 @@ pub use error::{Cause, DocumentRefusal, ReadError};
 pub(crate) use json::{NotWritten, WrittenNumber, read_number};
 pub use json::{SyntaxError, SyntaxProblem};
 pub use model::{
-    Document, Step, checked_call, checked_expression, column_root, field_expression,
+    Document, Step, checked_call, checked_expression, column_expression, column_root,
     literal_expression, value_from_literal,
 };
 pub use run::{Outcome, Report, RowsError, RunError, StepReport};

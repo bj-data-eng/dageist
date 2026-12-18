@@ -179,7 +179,7 @@
           "refusal": {
             "source": {
               "by": "polars",
-              "stage": "empty"
+              "stage": "emptyExecution"
             },
             "reason": "the reason",
             "statement": null,
@@ -398,7 +398,7 @@
           "refusal": {
             "source": {
               "by": "polars",
-              "stage": "rows"
+              "stage": "execution"
             },
             "reason": "the reason",
             "statement": null,

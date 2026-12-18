@@ -1,13 +1,13 @@
 //! Source records owned by the wire and engine contract.
 //!
-//! The digest hashes the raw text of each listed source file, bytes as written, so an edit that
+//! The digest hashes the raw contents of each listed source file, bytes as written, so an edit that
 //! changes only a comment or the formatting changes the digest too. A file of this crate's `src`
 //! tree is either listed in [`WIRE`] or [`CONTRACT`] or excluded by name, with its reason, in the
 //! tests beside this module, which fail on a file that is neither.
 
 use super::{CompatibilityDomain, CompatibilityEntry};
 
-/// The wire's source files, named by their path under `src`; the raw text of each is hashed.
+/// The wire's source files, named by their path under `src`; the raw contents of each is hashed.
 const WIRE: &[(&str, &[u8])] = &[
     ("wire/calls.rs", include_bytes!("calls.rs")),
     ("wire/chunks.rs", include_bytes!("chunks.rs")),
@@ -30,7 +30,7 @@ const WIRE: &[(&str, &[u8])] = &[
     ("wire/transfers.rs", include_bytes!("transfers.rs")),
 ];
 
-/// The engine contract's source files, named by their path under `src`; the raw text of each is
+/// The engine contract's source files, named by their path under `src`; the raw contents of each is
 /// hashed.
 ///
 /// `sample.rs` is listed because it fixes the layout of the generated documents table that the

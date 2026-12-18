@@ -115,7 +115,7 @@ fn seeds() -> Choices<Seed> {
          default is the cell `not set`",
     )
     .leave_out(
-        "a whole number given a dtype",
+        "an integer given a dtype",
         "a seed is an integer of the document, which takes no dtype",
     )
 }
@@ -292,7 +292,7 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
 
 fn question() -> Question {
     Question::any_refusal()
-        .at(Depth::Rows)
+        .at(Depth::Execution)
         .with_the_empty_table()
         .with_dtypes_beyond_the_rows()
         .cannot_tell(|_| true)

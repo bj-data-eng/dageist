@@ -2,7 +2,7 @@
 //! engine fuzz test package. Keep this frame's distinct four-, two-, and one-row groups.
 
 use crate::support::{
-    RequestContext, call, col_then, document, engine_context, expression_from, field,
+    RequestContext, call, col_then, column_argument, document, engine_context, expression_from,
     fixture_engine, integer_literal, many, step, working_rows,
 };
 use dageist_catalog::Applies;
@@ -18,7 +18,7 @@ fn frame() -> DataFrame {
     let cast = |name: &str, dtype: DataType| {
         ints(name)
             .cast(&dtype)
-            .unwrap_or_else(|error| panic!("whole numbers cast to {dtype}: {error}"))
+            .unwrap_or_else(|error| panic!("integers cast to {dtype}: {error}"))
     };
     // A list of one integer in each row, and an array of two.
     let lists = Series::new(
@@ -184,7 +184,7 @@ fn lit(arguments: Value) -> Value {
     expression_from(call("polars.lit", arguments), vec![])
 }
 
-fn parts_of(text: &str) -> Vec<(&'static str, i64)> {
+fn components_of(text: &str) -> Vec<(&'static str, i64)> {
     let (day, clock) = text.split_once(' ').unwrap_or((text, ""));
     let mut parts = Vec::new();
     let mut numbers = day
@@ -213,7 +213,7 @@ fn parts_of(text: &str) -> Vec<(&'static str, i64)> {
 }
 
 fn made_of(id: &str, text: &str, only: &[&str]) -> Value {
-    let arguments: Vec<(&str, Value)> = parts_of(text)
+    let arguments: Vec<(&str, Value)> = components_of(text)
         .into_iter()
         .filter(|(name, _)| only.contains(name))
         .map(|(name, number)| (name, integer_literal(number)))
@@ -241,7 +241,7 @@ fn datetime(text: &str) -> Value {
     )
 }
 
-fn time_of_day(text: &str) -> Value {
+fn time(text: &str) -> Value {
     made_of(
         "polars.time",
         text,
@@ -308,7 +308,7 @@ fn refused_by(report: &Report, rule: &str) -> bool {
 #[test]
 fn a_count_of_exactly_one_beside_the_rows_is_refused_though_the_engine_that_runs_steps_takes_it() {
     // Exception, stricter by design: the streaming engine, which the steps run on, broadcasts a
-    // range or a repeat of one value to the rows, where Python Polars 2.2.0's in-memory engine
+    // range or a repeat of a scalar to the rows, where Python Polars 2.2.0's in-memory engine
     // refuses it with "Series literal, length 1 doesn't match the DataFrame height of 7". A count
     // is not one value, and the editor refuses it as the in-memory engine does.
     let ones = [
@@ -347,7 +347,7 @@ fn a_count_of_exactly_one_beside_the_rows_is_refused_though_the_engine_that_runs
     ];
     let mut found = Vec::new();
     for ((name, start), expression) in ones.into_iter().zip(native) {
-        let report = select_of(vec![field("k"), start]);
+        let report = select_of(vec![column_argument("k"), start]);
         if !polars_says(polars_rows([col("k"), expression])).accepts() {
             found.push(format!(
                 "{name}: the engine of steps refuses it too, which would end this exception"
@@ -362,7 +362,7 @@ fn a_count_of_exactly_one_beside_the_rows_is_refused_though_the_engine_that_runs
 
 #[test]
 fn a_range_whose_arguments_are_not_literals_has_a_count_that_is_not_known() {
-    // A column's first value is one value, whose number is the data's: `n` holds the number 3.
+    // A column's first value is a scalar, whose number is the data's: `n` holds the number 3.
     let first = |name: &str| col_then(name, vec![call("Expr.first", json!({}))]);
     let cases: Vec<(&str, Value)> = vec![
         (
@@ -560,7 +560,7 @@ fn a_join_pairs_the_output_names_of_two_ranges_as_polars_names_them() {
     // Python Polars 2.2.0 names what a range gives by the first expression it is given, `literal`
     // where that is a numeric literal or none is given, and what `repeat` gives by its value. A
     // join refuses a pair of names made twice: "joining with repeated key names". A key of a count
-    // is not elementwise, so each key goes on to an aggregate of the values, which is one value.
+    // is not elementwise, so each key goes on to an aggregate of the values, which is a scalar.
     let minimum = |start: &Value| on_root(start, vec![call("Expr.arg_min", json!({}))]);
     let first = |name: &str| col_then(name, vec![call("Expr.first", json!({}))]);
     let cases = [
@@ -606,7 +606,7 @@ fn a_join_pairs_the_output_names_of_two_ranges_as_polars_names_them() {
             json!({
                 "other": { "table": "other" },
                 "left_on": many(vec![key.clone(), key]),
-                "right_on": many(vec![field("rk"), field("rk")]),
+                "right_on": many(vec![column_argument("rk"), column_argument("rk")]),
             }),
         );
         let key = expression.arg_min();
@@ -698,8 +698,9 @@ fn a_range_is_always_lazy_and_never_offers_eager() {
         };
         // The refusal is the builder's, which says why, and no other.
         assert!(
-            format!("{:?}", refusal.cause())
-                .contains("`eager=True` makes a Python Polars `Series`"),
+            format!("{:?}", refusal.cause()).contains(
+                "`eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`."
+            ),
             "{id}: {:?}",
             refusal.cause()
         );
@@ -738,10 +739,7 @@ fn a_zero_interval_is_refused_where_polars_gives_no_values_for_the_end_before_th
         (
             "time_range below nothing",
             time_range(with(
-                vec![
-                    ("start", time_of_day("05:00:00")),
-                    ("end", time_of_day("00:00:00")),
-                ],
+                vec![("start", time("05:00:00")), ("end", time("00:00:00"))],
                 "-1h",
             )),
         ),
@@ -874,7 +872,7 @@ fn a_condition_of_identical_branches_drops_its_predicate_only_where_they_are_one
     };
     let sum = || on_column("a", vec![call("Expr.sum", json!({}))]);
     let cases = [
-        ("a count in both", when(field("f"), four()), false),
+        ("a count in both", when(column_argument("f"), four()), false),
         (
             "a count as the predicate",
             when(
@@ -882,27 +880,31 @@ fn a_condition_of_identical_branches_drops_its_predicate_only_where_they_are_one
                     &four(),
                     vec![call("Expr.gt", json!({ "other": integer_literal(1) }))],
                 ),
-                field("a"),
+                column_argument("a"),
             ),
             false,
         ),
         (
             "the first four values in both",
-            when(field("f"), on_column("a", vec![head(4)])),
+            when(column_argument("f"), on_column("a", vec![head(4)])),
             false,
         ),
         (
             "the first two flags as the predicate",
-            when(on_column("f", vec![head(2)]), field("a")),
+            when(on_column("f", vec![head(2)]), column_argument("a")),
             false,
         ),
-        ("the rows in both", when(field("f"), field("a")), true),
         (
-            "a number in both",
-            when(field("f"), integer_literal(1)),
+            "the rows in both",
+            when(column_argument("f"), column_argument("a")),
             true,
         ),
-        ("a sum in both", when(field("f"), sum()), true),
+        (
+            "a number in both",
+            when(column_argument("f"), integer_literal(1)),
+            true,
+        ),
+        ("a sum in both", when(column_argument("f"), sum()), true),
     ];
     let choose = |predicate: Expr, branch: Expr| {
         native::when(predicate)

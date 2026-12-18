@@ -191,17 +191,17 @@ describe('a side picked on an entry that waits, as its control draws it', () => 
   });
 
   it('is the string of a duration, pattern, path or time zone that was typed', () => {
-    expect(waitingArgument({ kind: 'duration', text: '1d' })).toEqual({
+    expect(waitingArgument({ kind: 'duration', value: '1d' })).toEqual({
       kind: 'duration',
-      text: '1d',
+      value: '1d',
     });
-    expect(waitingArgument({ kind: 'pattern', text: '^a' })).toEqual({
+    expect(waitingArgument({ kind: 'pattern', value: '^a' })).toEqual({
       kind: 'pattern',
-      text: '^a',
+      value: '^a',
     });
-    expect(waitingArgument({ kind: 'path', text: 'x.csv' })).toEqual({
+    expect(waitingArgument({ kind: 'path', value: 'x.csv' })).toEqual({
       kind: 'path',
-      text: 'x.csv',
+      value: 'x.csv',
     });
     expect(waitingArgument({ kind: 'timeZone', zone: 'UTC' })).toEqual({
       kind: 'timeZone',

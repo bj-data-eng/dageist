@@ -44,7 +44,7 @@ impl<'a, E: LocalPolarsQuestions + 'a> EngineContext<'a, E> {
 /// The source and execution mode of one transaction.
 pub enum DocumentMode<'a> {
     /// Resolve the schema of the document over a frame.
-    Plan {
+    SchemaResolution {
         /// The source of the first step.
         source: &'a Frame,
         /// A cooperative stop between steps, which discards the transaction.

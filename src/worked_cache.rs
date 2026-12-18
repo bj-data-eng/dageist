@@ -222,7 +222,7 @@ impl<'a> CacheWalk<'a> {
     }
 
     /// Observes each contributing path immediately before this node can read it.
-    pub(crate) fn observe_read(&self, key: &Key) -> Option<ReadWindow> {
+    pub(crate) fn observe_read(&self, key: &Key) -> Option<ReadVersions> {
         let mut pending = vec![key];
         let mut visited = BTreeSet::new();
         let mut paths = BTreeSet::new();
@@ -252,7 +252,7 @@ impl<'a> CacheWalk<'a> {
                 (current.identity() == expected).then(|| (path.clone(), current))
             })
             .collect::<Option<_>>()?;
-        Some(ReadWindow(files))
+        Some(ReadVersions(files))
     }
 
     pub(crate) fn into_stage(self) -> WorkedCacheStage {
@@ -356,15 +356,15 @@ impl<'a> CacheWalk<'a> {
                 let Body::Parameters { values } = session.graph().node(node)?.body() else {
                     return None;
                 };
-                let value = values.get(name)?;
-                let weight = value.dtype.len().checked_add(value.text.len())?;
+                let parameter = values.get(name)?;
+                let weight = parameter.dtype.len().checked_add(parameter.value.len())?;
                 (weight <= ENTRY_WEIGHT).then(|| {
                     (
                         NamedDependency::Parameter {
                             node: node.clone(),
                             name: name.clone(),
-                            dtype: value.dtype.clone(),
-                            text: value.text.clone(),
+                            dtype: parameter.dtype.clone(),
+                            value: parameter.value.clone(),
                         },
                         weight,
                     )
@@ -548,7 +548,7 @@ pub(crate) enum NamedDependency {
         node: NodeId,
         name: ParameterName,
         dtype: String,
-        text: String,
+        value: String,
     },
 }
 
@@ -621,8 +621,8 @@ fn debug_weight(value: &impl fmt::Debug, bound: usize) -> Option<usize> {
         bytes: usize,
     }
     impl fmt::Write for Weight {
-        fn write_str(&mut self, text: &str) -> fmt::Result {
-            self.bytes = self.bytes.saturating_add(text.len());
+        fn write_str(&mut self, string: &str) -> fmt::Result {
+            self.bytes = self.bytes.saturating_add(string.len());
             if self.bytes > self.bound {
                 Err(fmt::Error)
             } else {
@@ -637,9 +637,9 @@ fn debug_weight(value: &impl fmt::Debug, bound: usize) -> Option<usize> {
 
 /// Versions are strict during a native read. Once the read is complete, later
 /// reuse and publication compare file and directory identities instead.
-pub(crate) struct ReadWindow(Vec<(PathBuf, SourceVersion)>);
+pub(crate) struct ReadVersions(Vec<(PathBuf, SourceVersion)>);
 
-impl ReadWindow {
+impl ReadVersions {
     pub(crate) fn is_current(&self) -> bool {
         self.0
             .iter()

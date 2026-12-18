@@ -173,7 +173,7 @@ fn known() -> Vec<Known<Kind>> {
         Known::new(
             Kind::Stricter,
             Pattern::new(),
-            "the tables record Polars refusing a count of values that is neither one value nor the \
+            "the tables record Polars refusing a count of values that is neither a scalar nor the \
              table's rows where it ends an expression of the context, with the words of lengths \
              that do not match, and the walk refuses it whatever the count is: stricter by design, \
              for Polars accepts the count that is as many as the rows, and skips a part it has no \

@@ -321,8 +321,8 @@ fn an_argument_the_catalogue_refuses_is_refused_at_the_argument() {
     refused(
         "lf.head(99999999999999999999)",
         (1, 9, 29),
-        |problem| matches!(problem, Problem::NumberOutOfRange(_)),
-        "64 bits",
+        |problem| matches!(problem, Problem::IntegerOutOfRange(_)),
+        "`Int64`",
     );
     refused(
         "lf.with_columns(pl.col(\"a\").cast(pl.Decimal))",
@@ -580,7 +580,7 @@ fn what_lit_cannot_hold_is_refused_with_the_dtypes_it_takes_a_list_of_them_among
     .expect_err("the text is refused");
     let reason = error.to_string();
     assert!(
-        reason.contains("a number, text, a flag or a list of them"),
+        reason.contains("an integer, a float, a string, a Boolean or a list literal"),
         "{reason}"
     );
 }

@@ -2,7 +2,7 @@
 //! time unit.
 //!
 //! Polars computes from the parts a count of the unit with chrono, and in nanoseconds unwraps a
-//! conversion that fails for a datetime outside the 1677 to 2262 that an `i64` of nanoseconds
+//! cast that fails for a datetime outside the 1677 to 2262 that an `i64` of nanoseconds
 //! holds, so it panics in every build. The constants are at and past both edges of the nanoseconds
 //! and of the dates chrono holds, in the finest steps the parts give, and Polars, asked to execute
 //! the step, is the oracle. A year read from a column cannot be told apart before execution.
@@ -152,7 +152,7 @@ fn datetimes() -> Choices<DatetimeArguments> {
             .chain([
                 ("a year from a column", DatetimeArguments::YearFromAColumn),
                 (
-                    "a year from a text column",
+                    "a year from a string column",
                     DatetimeArguments::YearFromAStringColumn,
                 ),
             ]),
@@ -194,7 +194,7 @@ fn made_datetime(point: &Point) -> Value {
         Num::Integer(number) => integer_literal(number),
         Num::Float(number) => float_literal(number),
     };
-    let (year, rest) = match point.datetime.expect("a moment") {
+    let (year, rest) = match point.datetime.expect("a datetime") {
         DatetimeArguments::Constants(parts) => (part(parts[0]), parts),
         DatetimeArguments::YearFromAColumn => (column("y"), integer_parts([0, 1, 1, 0, 0, 0, 0])),
         DatetimeArguments::YearFromAStringColumn => {
@@ -252,7 +252,7 @@ fn case(point: &Point) -> Result<Case, String> {
 }
 
 fn verdicts() -> Verdicts<Outcome> {
-    let question = Question::any_refusal().at(Depth::Rows);
+    let question = Question::any_refusal().at(Depth::Execution);
     super::panic_support::grid_in_a_process_of_its_own::<Point>("datetime-constants")
         .axis(datetimes(), |point, datetime| {
             point.datetime = Some(*datetime)
@@ -347,7 +347,7 @@ fn polars_panics(parts: Parts) -> bool {
             time_zone: None,
             ambiguous: lit("raise"),
         });
-        // A column is worked on by the conversion that panics, where constants may be folded.
+        // A column is worked on by the cast that panics, where constants may be folded.
         DataFrame::new(1, vec![Series::new("row".into(), [0_i64]).into()])
             .expect("a table")
             .lazy()
@@ -448,7 +448,7 @@ fn nanosecond_range(parts: Parts) -> RangeRequest {
 }
 
 fn judge_edge(edge: &Edge) -> Judged<Edged> {
-    let parts = edge.datetime.expect("a moment");
+    let parts = edge.datetime.expect("a datetime");
     let panics = polars_panics(parts);
     let answer = fixture_engine().range_count(
         &RequestContext::within(std::time::Duration::from_secs(3600)),

@@ -1,6 +1,6 @@
 //! Order and count facts from the walk over a known schema.
 
-use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
+use dageist_catalog::allowed::{Context, Outer, Representative, ResultLength};
 use dageist_editor::allowed::{After, InsertionPoint};
 use dageist_editor::document::{Document, Walk};
 use dageist_engine_contract::{
@@ -9,8 +9,8 @@ use dageist_engine_contract::{
 use serde_json::{Value, json};
 
 use crate::support::{
-    RequestContext, call, col_then, document, engine_context, field, fixture_engine, many, schema,
-    step,
+    RequestContext, call, col_then, column_argument, document, engine_context, fixture_engine,
+    many, schema, step,
 };
 
 /// The column `name` followed by the one method `entry` given `arguments`.
@@ -72,10 +72,16 @@ pub(crate) fn gives(walk: &Walk) -> Option<InsertionPoint> {
         .and_then(|expression| expression.insertion_points().last().copied().flatten())
 }
 
-pub(crate) fn select_after(dtype: Representative, shape: Shape) -> Option<InsertionPoint> {
+pub(crate) fn select_after(
+    dtype: Representative,
+    result_length: ResultLength,
+) -> Option<InsertionPoint> {
     Some(InsertionPoint::new(
         Context::step(Outer::Select),
-        After::Value { dtype, shape },
+        After::Value {
+            dtype,
+            result_length,
+        },
     ))
 }
 
@@ -84,7 +90,7 @@ fn the_walk_gives_a_value_for_each_row_after_a_method_that_keeps_the_rows_and_on
     let each = |entry: &str, arguments: Value, dtype: Representative| {
         assert_eq!(
             gives(&select_walk(method("a", entry, arguments))),
-            select_after(dtype, Shape::Many),
+            select_after(dtype, ResultLength::FrameLength),
             "{entry}"
         );
     };
@@ -114,32 +120,35 @@ fn the_walk_gives_a_value_for_each_row_after_a_method_that_keeps_the_rows_and_on
     each("Expr.rle_id", json!({}), Representative::UInt32);
     each(
         "Expr.sort_by",
-        json!({ "by": many(vec![field("k")]) }),
+        json!({ "by": many(vec![column_argument("k")]) }),
         Representative::Int64,
     );
     for entry in ["Expr.n_unique", "Expr.count"] {
         assert_eq!(
             gives(&select_walk(method("a", entry, json!({})))),
-            select_after(Representative::UInt32, Shape::One),
+            select_after(Representative::UInt32, ResultLength::Scalar),
             "{entry}"
         );
     }
 }
 
 #[test]
-fn a_sort_by_of_one_value_by_a_column_is_a_value_for_each_row_as_polars_gives() {
-    // The sum of `a` sorted by `k` is the sum met by each of the rows of `k`, and a column sorted
+fn a_sort_by_of_a_scalar_by_a_column_is_a_value_for_each_row_as_polars_gives() {
+    // The sum of `a` sorted by `k` is the sum broadcast to each of the rows of `k`, and a column sorted
     // by the sum is the column.
     let summed = after(
-        &field("a"),
+        &column_argument("a"),
         vec![
             call("Expr.sum", json!({})),
-            call("Expr.sort_by", json!({ "by": many(vec![field("k")]) })),
+            call(
+                "Expr.sort_by",
+                json!({ "by": many(vec![column_argument("k")]) }),
+            ),
         ],
     );
     assert_eq!(
         gives(&select_walk(summed)),
-        select_after(Representative::Int64, Shape::Many)
+        select_after(Representative::Int64, ResultLength::FrameLength)
     );
     let by_the_sum = method(
         "a",
@@ -148,10 +157,10 @@ fn a_sort_by_of_one_value_by_a_column_is_a_value_for_each_row_as_polars_gives() 
     );
     assert_eq!(
         gives(&select_walk(by_the_sum)),
-        select_after(Representative::Int64, Shape::Many)
+        select_after(Representative::Int64, ResultLength::FrameLength)
     );
     let both_one = after(
-        &field("a"),
+        &column_argument("a"),
         vec![
             call("Expr.sum", json!({})),
             call(
@@ -162,7 +171,7 @@ fn a_sort_by_of_one_value_by_a_column_is_a_value_for_each_row_as_polars_gives() 
     );
     assert_eq!(
         gives(&select_walk(both_one)),
-        select_after(Representative::Int64, Shape::One)
+        select_after(Representative::Int64, ResultLength::Scalar)
     );
 }
 
@@ -184,7 +193,7 @@ pub(crate) fn join_walk(key: Value) -> Walk {
         json!({
             "other": { "table": "other" },
             "left_on": many(vec![key]),
-            "right_on": many(vec![field("ra")]),
+            "right_on": many(vec![column_argument("ra")]),
         }),
     )]);
     Document::read(&written, TimeZonePolicy::Validate)
@@ -232,7 +241,7 @@ fn a_count_beside_a_column_is_refused_in_a_join_key_as_any_aggregate_is() {
             "a",
             vec![
                 call(entry, json!({})),
-                call("Expr.gt", json!({ "other": field("k") })),
+                call("Expr.gt", json!({ "other": column_argument("k") })),
             ],
         );
         let walk = join_walk(key);

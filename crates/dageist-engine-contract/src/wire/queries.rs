@@ -12,7 +12,7 @@ use super::control::encode_control_payload;
 use super::model::{Postorder, check_depth, required_option};
 use super::numbers::decode_decimal;
 use super::{
-    ControlError, ModelError, WireDateReadError, WireDocumentDtype, WireDtype, WireDurationError,
+    ControlError, ModelError, WireDateParseError, WireDocumentDtype, WireDtype, WireDurationError,
     WireEngineError, WireLiteralError, WireLiteralValue, WirePatternError, WireRangeError,
     WireResult, WireScalar, WireTimeUnit,
 };
@@ -34,7 +34,7 @@ pub enum WireQuery {
         dtype: WireDocumentDtype,
     },
     /// Parses a date into its canonical display string.
-    ReadDate {
+    ParseDate {
         /// The authored date.
         date: String,
     },
@@ -75,7 +75,7 @@ pub enum WireQueryAnswer {
     /// The checked cast value.
     CastLiteral(WireResult<WireScalar, WireLiteralError>),
     /// Canonical date string.
-    ReadDate(WireResult<String, WireDateReadError>),
+    ParseDate(WireResult<String, WireDateParseError>),
     /// The regular-expression validation.
     CheckPattern(WireResult<(), WirePatternError>),
     /// The JSONPath validation.
@@ -127,10 +127,10 @@ impl WireQuery {
                     |error| Ok(WireLiteralError::from_model(&error)),
                 )?)
             }
-            Self::ReadDate { date } => WireQueryAnswer::ReadDate(WireResult::from_query(
-                questions.read_date(context, &date),
+            Self::ParseDate { date } => WireQueryAnswer::ParseDate(WireResult::from_query(
+                questions.parse_date(context, &date),
                 Ok,
-                |error| Ok(WireDateReadError::from_model(&error)),
+                |error| Ok(WireDateParseError::from_model(&error)),
             )?),
             Self::CheckPattern { pattern } => WireQueryAnswer::CheckPattern(
                 WireResult::from_query(questions.check_pattern(context, &pattern), Ok, |error| {
@@ -176,7 +176,7 @@ impl WireQuery {
         match self {
             Self::LiteralDtype { .. } => WireQueryAnswer::LiteralDtype(WireResult::Engine(error)),
             Self::CastLiteral { .. } => WireQueryAnswer::CastLiteral(WireResult::Engine(error)),
-            Self::ReadDate { .. } => WireQueryAnswer::ReadDate(WireResult::Engine(error)),
+            Self::ParseDate { .. } => WireQueryAnswer::ParseDate(WireResult::Engine(error)),
             Self::CheckPattern { .. } => WireQueryAnswer::CheckPattern(WireResult::Engine(error)),
             Self::CheckJsonPath { .. } => WireQueryAnswer::CheckJsonPath(WireResult::Engine(error)),
             Self::PatternGroups { .. } => WireQueryAnswer::PatternGroups(WireResult::Engine(error)),
@@ -221,7 +221,7 @@ impl WireQueryAnswer {
         match (question, self) {
             (WireQuery::LiteralDtype { .. }, Self::LiteralDtype(_))
             | (WireQuery::CastLiteral { .. }, Self::CastLiteral(_))
-            | (WireQuery::ReadDate { .. }, Self::ReadDate(_))
+            | (WireQuery::ParseDate { .. }, Self::ParseDate(_))
             | (WireQuery::CheckPattern { .. }, Self::CheckPattern(_))
             | (WireQuery::CheckJsonPath { .. }, Self::CheckJsonPath(_))
             | (WireQuery::PatternGroups { .. }, Self::PatternGroups(_))
@@ -242,7 +242,7 @@ pub enum WireDurationUse {
     /// The offset a `Date` or `Datetime` is shifted by.
     Offset,
     /// The periods a `Date` or `Datetime` is truncated to.
-    Cut,
+    Truncate,
     /// The periods a `Date` or `Datetime` is rounded to.
     Round,
     /// The length of the window of a rolling method over a time-based window.
@@ -255,7 +255,7 @@ impl From<DurationUse> for WireDurationUse {
     fn from(using: DurationUse) -> Self {
         match using {
             DurationUse::Offset => Self::Offset,
-            DurationUse::Cut => Self::Cut,
+            DurationUse::Truncate => Self::Truncate,
             DurationUse::Round => Self::Round,
             DurationUse::Window => Self::Window,
             DurationUse::HalfLife => Self::HalfLife,
@@ -267,7 +267,7 @@ impl From<WireDurationUse> for DurationUse {
     fn from(using: WireDurationUse) -> Self {
         match using {
             WireDurationUse::Offset => Self::Offset,
-            WireDurationUse::Cut => Self::Cut,
+            WireDurationUse::Truncate => Self::Truncate,
             WireDurationUse::Round => Self::Round,
             WireDurationUse::Window => Self::Window,
             WireDurationUse::HalfLife => Self::HalfLife,
@@ -550,7 +550,7 @@ impl WireRangeRequest {
     /// When a numeric argument is noncanonical, the dtype violates its wire model,
     /// or a temporal value's postorder representation is malformed.
     pub fn into_model(self) -> Result<RangeRequest, ModelError> {
-        let integer = |text: String| decode_decimal("range integer", &text);
+        let integer = |string: String| decode_decimal("range integer", &string);
         Ok(match self {
             Self::Integer {
                 start,
@@ -629,7 +629,7 @@ enum TemporalNode {
     },
     Date {},
     Datetime {
-        clock: ClockSlots,
+        time: WireTimeParts,
         #[serde(deserialize_with = "required_option")]
         time_unit: Option<WireTimeUnit>,
         #[serde(deserialize_with = "required_option")]
@@ -638,21 +638,21 @@ enum TemporalNode {
         ambiguous: Option<Ambiguity>,
     },
     Time {
-        clock: ClockSlots,
+        time: WireTimeParts,
     },
 }
 
 /// The four optional children of a time constructor, in argument order.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct ClockSlots {
+struct WireTimeParts {
     hour: bool,
     minute: bool,
     second: bool,
     microsecond: bool,
 }
 
-impl ClockSlots {
+impl WireTimeParts {
     fn count(&self) -> usize {
         [self.hour, self.minute, self.second, self.microsecond]
             .into_iter()
@@ -717,16 +717,16 @@ fn push_constant(
             ambiguous,
         } => {
             push_date(date, depth + 1, nodes)?;
-            let clock = push_clock(time, depth + 1, nodes)?;
+            let clock = push_time(time, depth + 1, nodes)?;
             TemporalNode::Datetime {
-                clock,
+                time: clock,
                 time_unit: time_unit.map(WireTimeUnit::from),
                 time_zone: time_zone.clone(),
                 ambiguous: ambiguous.map(Ambiguity::from),
             }
         }
         TemporalConstant::Time(time) => TemporalNode::Time {
-            clock: push_clock(time, depth + 1, nodes)?,
+            time: push_time(time, depth + 1, nodes)?,
         },
     };
     nodes.push(node);
@@ -744,18 +744,18 @@ fn push_date(
     Ok(())
 }
 
-fn push_clock(
+fn push_time(
     time: &TimeParts,
     depth: usize,
     nodes: &mut Vec<TemporalNode>,
-) -> Result<ClockSlots, ModelError> {
+) -> Result<WireTimeParts, ModelError> {
     for part in [&time.hour, &time.minute, &time.second, &time.microsecond]
         .into_iter()
         .flatten()
     {
         push_constant(part, depth, nodes)?;
     }
-    Ok(ClockSlots {
+    Ok(WireTimeParts {
         hour: time.hour.is_some(),
         minute: time.minute.is_some(),
         second: time.second.is_some(),
@@ -768,8 +768,8 @@ impl TemporalNode {
         match self {
             Self::Literal { .. } => 0,
             Self::Date {} => 3,
-            Self::Time { clock } => clock.count(),
-            Self::Datetime { clock, .. } => 3 + clock.count(),
+            Self::Time { time: clock } => clock.count(),
+            Self::Datetime { time: clock, .. } => 3 + clock.count(),
         }
     }
 
@@ -790,7 +790,7 @@ impl TemporalNode {
             },
             Self::Date {} => TemporalConstant::Date(read_date_parts(&mut children)),
             Self::Datetime {
-                clock,
+                time: clock,
                 time_unit,
                 time_zone,
                 ambiguous,
@@ -801,7 +801,7 @@ impl TemporalNode {
                 time_zone,
                 ambiguous: ambiguous.map(RangeAmbiguity::from),
             },
-            Self::Time { clock } => TemporalConstant::Time(clock.into_time(&mut children)),
+            Self::Time { time: clock } => TemporalConstant::Time(clock.into_time(&mut children)),
         })
     }
 }

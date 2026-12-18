@@ -41,7 +41,7 @@ pub struct Change {
     pub commit: String,
     /// What the commit says it did: the first line of its message.
     pub message: String,
-    /// When it was made, in seconds since 1970 began, in UTC.
+    /// When it was made, in seconds since the Unix epoch.
     pub seconds: i64,
 }
 
@@ -497,8 +497,8 @@ impl Workspace {
     /// `MERGE_HEAD`, and the lines of every reflog name.
     fn pseudo_and_logged(&self) -> Result<BTreeSet<ObjectId>, WorkspaceError> {
         let mut ids = BTreeSet::new();
-        let mut take = |text: &str| {
-            for word in text.split_whitespace() {
+        let mut take = |string: &str| {
+            for word in string.split_whitespace() {
                 if word.len() == 40
                     && let Ok(id) = ObjectId::from_hex(word.as_bytes())
                     && !id.is_null()
@@ -515,8 +515,8 @@ impl Workspace {
                     .file_name()
                     .and_then(|name| name.to_str())
                     .is_some_and(|name| name.ends_with("_HEAD"));
-            if is_pseudo && let Ok(text) = std::fs::read_to_string(&path) {
-                take(&text);
+            if is_pseudo && let Ok(string) = std::fs::read_to_string(&path) {
+                take(&string);
             }
         }
         let mut logs = vec![folder.join("logs")];
@@ -525,9 +525,9 @@ impl Workspace {
                 for entry in std::fs::read_dir(&at).map_err(io(&at))? {
                     logs.push(entry.map_err(io(&at))?.path());
                 }
-            } else if let Ok(text) = std::fs::read_to_string(&at) {
+            } else if let Ok(string) = std::fs::read_to_string(&at) {
                 // Each line starts with the old id and the new one.
-                for line in text.lines() {
+                for line in string.lines() {
                     take(
                         &line
                             .split_whitespace()

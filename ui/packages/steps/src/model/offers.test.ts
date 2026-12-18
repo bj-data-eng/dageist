@@ -43,7 +43,7 @@ import {
   wrapOffers,
 } from './offers';
 import {
-  NO_POSITIONS,
+  NO_CONTEXT_POSITIONS,
   insertionPointRequest,
   positionsOf,
   rootRequest,
@@ -55,7 +55,7 @@ const catalogue = indexCatalogue(decodeCatalogue(catalogueFixture));
 const afterDatetime = decodeOffers(offersValueFixture);
 const atRoot = decodeOffers(offersRootFixture);
 const afterThen = decodeOffers(offersConditionFixture);
-const wrapsAfterNumbers = decodeWraps(wrapsValueFixture);
+const wrapsAfterIntegers = decodeWraps(wrapsValueFixture);
 const wrapsAtRoot = decodeWraps(wrapsRootFixture);
 
 describe('the methods the engine offers after a timestamp', () => {
@@ -248,7 +248,7 @@ describe('the calls the engine offers at the beginning of an expression', () => 
     expect(root.find((offer) => offer.name === 'col')).toMatchObject({ reason: null });
   });
 
-  it('are every function an expression begins with, `when` first and the others by the words the catalogue gives them', () => {
+  it('are every root function of an expression, `when` first and the others by the words the catalogue gives them', () => {
     const rows = rootOffers(catalogue, atRoot);
     const names = rows.map((row) => row.name);
     // `when` begins most expressions that are more than a value, and the rest follow in the
@@ -309,7 +309,7 @@ describe('the calls the engine offers at the beginning of an expression', () => 
 });
 
 describe('the functions the engine says may hold an expression of integers', () => {
-  const rows = wrapOffers(catalogue, wrapsAfterNumbers);
+  const rows = wrapOffers(catalogue, wrapsAfterIntegers);
   const named = (name: string) => rows.find((row) => row.name === name);
 
   it('are the functions an expression begins with, ordered as the list where an expression begins orders them', () => {
@@ -366,20 +366,20 @@ describe('the functions the engine says may hold an expression of integers', () 
   });
 });
 
-const field = (dtype: string): CandidateRequest => ({ kind: 'column', dtype });
+const columnCandidate = (dtype: string): CandidateRequest => ({ kind: 'column', dtype });
 const input = (dtype: string, list = false): CandidateRequest => ({ kind: 'input', dtype, list });
 
 describe('the candidates that fit a slot', () => {
   it('are each given the dtype the engine gave them, and whether an expression may end at them', () => {
     // The candidates are the ones the host's snapshot of the fits of a predicate was asked about.
-    const boolean = field('Boolean');
-    const number = field('Int64');
+    const boolean = columnCandidate('Boolean');
+    const number = columnCandidate('Int64');
     const candidates: CandidateRequest[] = [
       boolean,
       number,
       input('Boolean'),
       input('Date', true),
-      field('Categorical'),
+      columnCandidate('Categorical'),
     ];
     const fits = prepareFits(candidates, decodeFits(fitsRootFixture), true);
     const fit = (candidate: CandidateRequest) => fits.get(candidateKey(candidate));
@@ -389,24 +389,28 @@ describe('the candidates that fit a slot', () => {
     expect(fit(boolean)).toEqual({ dtype: 'Boolean', reason: null, ends: { kind: 'allowed' } });
     expect(fit(number)).toMatchObject({ dtype: 'Int64', reason: null, ends: { kind: 'refused' } });
     // What the tables cover no class of is not refused: it is left to the run.
-    expect(fit(field('Categorical'))).toEqual({ dtype: null, reason: null, ends: null });
+    expect(fit(columnCandidate('Categorical'))).toEqual({ dtype: null, reason: null, ends: null });
   });
 
   it('are refused with the engine’s reason as the argument of a method, with no end to speak of', () => {
-    const stringField = field('String');
-    const candidates: CandidateRequest[] = [stringField, field('Int64'), input('String')];
+    const stringColumn = columnCandidate('String');
+    const candidates: CandidateRequest[] = [
+      stringColumn,
+      columnCandidate('Int64'),
+      input('String'),
+    ];
     const fits = prepareFits(candidates, decodeFits(fitsArgumentFixture), false);
     const reasons = candidates.map((candidate) => fits.get(candidateKey(candidate))?.reason);
 
     // `offset_by` takes a string: a column of integers is no duration.
     expect(reasons.map((reason) => reason === null)).toEqual([true, false, true]);
     expect(reasons[1]).toContain('expected `String`');
-    expect(fits.get(candidateKey(stringField))?.ends).toBeNull();
+    expect(fits.get(candidateKey(stringColumn))?.ends).toBeNull();
   });
 
   it('are left out where the engine answered for fewer candidates than were asked', () => {
     const none: FitsView = { fits: [] };
-    expect(prepareFits([field('Int64')], none, true).size).toBe(0);
+    expect(prepareFits([columnCandidate('Int64')], none, true).size).toBe(0);
   });
 });
 
@@ -488,25 +492,25 @@ describe('the options of an entry', () => {
 describe('where a slot stands', () => {
   const insertionPoint: InsertionPointView = {
     context: { outer: 'select', nested: 'condition.value' },
-    after: { kind: 'value', dtype: 'Int64', shape: 'one' },
+    after: { kind: 'value', dtype: 'Int64', resultLength: 'scalar' },
   };
 
-  it('is the positions that hold the expression, which the engine reads as a context', () => {
+  it('is the context positions that hold the expression, which the engine reads as a context', () => {
     expect(positionsOf(insertionPoint.context)).toEqual([
       { kind: 'outer', name: 'select' },
       { kind: 'nested', name: 'condition.value' },
     ]);
     expect(positionsOf({ outer: 'sort', nested: null })).toEqual([{ kind: 'outer', name: 'sort' }]);
     expect(insertionPointRequest(insertionPoint)).toEqual({
-      positions: [
+      contextPositions: [
         { kind: 'outer', name: 'select' },
         { kind: 'nested', name: 'condition.value' },
       ],
-      after: { kind: 'value', dtype: 'Int64', shape: 'one' },
+      after: { kind: 'value', dtype: 'Int64', resultLength: 'scalar' },
     });
   });
 
-  it('goes one position deeper by a parameter inside the expression', () => {
+  it('goes one context position deeper by a parameter inside the expression', () => {
     const outer = [{ kind: 'outer', name: 'filter' }] as const;
     expect(within(outer, { kind: 'nested', name: 'over.partition_by' })).toEqual([
       { kind: 'outer', name: 'filter' },
@@ -514,12 +518,12 @@ describe('where a slot stands', () => {
     ]);
     // A parameter that no named position holds leaves it where it is.
     expect(within(outer, null)).toBe(outer);
-    expect(within(NO_POSITIONS, null)).toEqual([]);
+    expect(within(NO_CONTEXT_POSITIONS, null)).toEqual([]);
   });
 
   it('begins an expression with a call that follows no value', () => {
     expect(rootRequest([{ kind: 'outer', name: 'sort' }])).toEqual({
-      positions: [{ kind: 'outer', name: 'sort' }],
+      contextPositions: [{ kind: 'outer', name: 'sort' }],
       after: { kind: 'root' },
     });
   });

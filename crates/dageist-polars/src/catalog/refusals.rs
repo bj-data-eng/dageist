@@ -169,7 +169,7 @@ pub(super) fn repeat_count(count: Expr) -> Expr {
 }
 
 /// Wraps `count`, the number of values `extend_constant` adds, in a check that ends the execution
-/// where the first value of the count is one that Polars does not read as a number of values, which
+/// where the first value of the count is one that Polars does not cast to a count of values, which
 /// its streaming engine unwraps and panics on and its in-memory engine refuses with an error, and
 /// passes the count on unchanged otherwise. A count given as a literal is left as it is: the walk
 /// refuses the ones Polars cannot read, whatever the values are.
@@ -265,7 +265,7 @@ pub(crate) fn key_that_panics_a_count_of_groups(keys: &[Expr], schema: &Schema) 
     if keys.is_empty() || !keys.iter().all(is_input_independent) {
         return None;
     }
-    keys.iter().position(|key| !is_one_value(key, schema))
+    keys.iter().position(|key| !is_scalar(key, schema))
 }
 
 /// Whether `key` depends on the input as Polars' streaming engine takes it to: a column, a selector
@@ -311,7 +311,7 @@ fn reads_no_column(expression: &Expr, windows_read_nothing: bool) -> bool {
         })
 }
 
-/// Whether a window stands in `expression`.
+/// Whether a window is in `expression`.
 fn holds_a_window(expression: &Expr) -> bool {
     expression
         .into_iter()
@@ -324,16 +324,16 @@ fn holds_a_window(expression: &Expr) -> bool {
 /// the rest of the rows. The window of a literal, and of what is made of it value by value, is
 /// sized by its own height and written whole, and so is a window that explodes the groups it
 /// aggregates, which gives each key the value of its group once.
-fn aggregates_what_is_not_one_value(key: &Expr, schema: &Schema) -> bool {
+fn aggregates_a_non_scalar(key: &Expr, schema: &Schema) -> bool {
     key.into_iter().any(|part| {
         matches!(part, Expr::Over { function, mapping, .. }
             if *mapping != WindowMapping::Explode
-                && is_one_value(function, schema)
-                && function.into_iter().any(|inner| !is_one_value(inner, schema)))
+                && is_scalar(function, schema)
+                && function.into_iter().any(|inner| !is_scalar(inner, schema)))
     })
 }
 
-/// Where a window stands in a group by that Polars plans without a column of the table.
+/// Where a window is in a group by that Polars plans without a column of the table.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum WindowIn {
     /// The key of this position among the keys, those given by position first.
@@ -357,7 +357,7 @@ pub(crate) enum WindowIn {
 /// one group, give the query plan a table to size the rows from. The rows the table has are not
 /// known where the group by is built, so the group by is refused whatever they are. Where Polars
 /// cannot say that a key is one value, it is not.
-pub(crate) fn window_planned_without_a_column(
+pub(crate) fn window_resolved_without_a_column(
     keys: &[Expr],
     conditions: &[Expr],
     aggregates: &[Expr],
@@ -368,13 +368,13 @@ pub(crate) fn window_planned_without_a_column(
         || !keys.iter().all(reads_none)
         || !conditions.iter().all(reads_none)
         || !aggregates.iter().all(reads_none)
-        || keys.iter().all(|key| is_one_value(key, schema))
+        || keys.iter().all(|key| is_scalar(key, schema))
     {
         return None;
     }
     let first = |expressions: &[Expr]| expressions.iter().position(holds_a_window);
     keys.iter()
-        .position(|key| aggregates_what_is_not_one_value(key, schema))
+        .position(|key| aggregates_a_non_scalar(key, schema))
         .map(WindowIn::Key)
         .or_else(|| first(conditions).map(WindowIn::Condition))
         .or_else(|| first(aggregates).map(WindowIn::Aggregate))
@@ -382,7 +382,7 @@ pub(crate) fn window_planned_without_a_column(
 
 /// Whether `key` is one value to Polars against the table `schema`, which it may fail to say of an
 /// expression it cannot resolve: that is not one value.
-fn is_one_value(key: &Expr, schema: &Schema) -> bool {
+fn is_scalar(key: &Expr, schema: &Schema) -> bool {
     key.clone().meta().is_scalar(Some(schema)).unwrap_or(false)
 }
 
@@ -659,7 +659,7 @@ mod tests {
     }
 
     #[test]
-    fn the_key_that_makes_polars_panic_a_count_of_groups_is_the_one_that_is_no_one_value() {
+    fn the_key_that_makes_polars_panic_a_count_of_groups_is_the_one_that_is_no_scalar() {
         for (shapes, panics) in [
             (vec!["lit"], false),
             (vec!["a sum of literals"], false),
@@ -833,7 +833,7 @@ mod tests {
             for number in [3_i64, 0] {
                 let series = Series::new("literal".into(), [number])
                     .strict_cast(&dtype)
-                    .expect("a number of the dtype");
+                    .expect("an integer of the dtype");
                 let scalar = Scalar::new(
                     series.dtype().clone(),
                     series.get(0).expect("a value").into_static(),
@@ -845,7 +845,7 @@ mod tests {
             // The guard reads an `n` of 16 and a `fraction` of 3 at the most.
             let series = Series::new("literal".into(), [16_i64])
                 .strict_cast(&dtype)
-                .expect("a number of the dtype");
+                .expect("an integer of the dtype");
             let scalar = Scalar::new(
                 series.dtype().clone(),
                 series.get(0).expect("a value").into_static(),

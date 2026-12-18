@@ -13,11 +13,11 @@ use super::dtype::Representative;
 
 /// A numeric literal without an explicit dtype.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct LiteralWithoutDtype(Number);
+pub struct LiteralWithoutDtype(Numeric);
 
 /// What a numeric literal without an explicit dtype is, apart from its dtype.
 #[derive(Debug, Clone, Copy, PartialEq)]
-enum Number {
+enum Numeric {
     /// An integer, by its value.
     Integer(i64),
     /// A float.
@@ -28,23 +28,23 @@ impl LiteralWithoutDtype {
     /// An integer literal without an explicit dtype.
     #[must_use]
     pub const fn integer(value: i64) -> Self {
-        Self(Number::Integer(value))
+        Self(Numeric::Integer(value))
     }
 
     /// A float literal without an explicit dtype.
     #[must_use]
     pub const fn float() -> Self {
-        Self(Number::Float)
+        Self(Numeric::Float)
     }
 
     /// Whether it is an integer.
     pub const fn is_integer(self) -> bool {
-        matches!(self.0, Number::Integer(_))
+        matches!(self.0, Numeric::Integer(_))
     }
 
     /// Whether it is a negative integer.
-    pub const fn is_below_zero(self) -> bool {
-        matches!(self.0, Number::Integer(value) if value < 0)
+    pub const fn is_negative(self) -> bool {
+        matches!(self.0, Numeric::Integer(value) if value < 0)
     }
 
     /// Whether the literal fits `class`, as Polars adapts a literal without an explicit
@@ -52,8 +52,8 @@ impl LiteralWithoutDtype {
     /// and a float to a float.
     pub fn fits(self, class: Representative) -> bool {
         match self.0 {
-            Number::Integer(value) => integer_fits(value, class),
-            Number::Float => is_float(class),
+            Numeric::Integer(value) => integer_fits(value, class),
+            Numeric::Float => is_float(class),
         }
     }
 
@@ -68,7 +68,7 @@ impl LiteralWithoutDtype {
             return Some(other);
         }
         match self.0 {
-            Number::Float if is_integer(other) => Some(Representative::Float64),
+            Numeric::Float if is_integer(other) => Some(Representative::Float64),
             _ => None,
         }
     }
@@ -78,9 +78,9 @@ impl LiteralWithoutDtype {
     /// truncates to an integer, that class too. An integer the class cannot hold is refused at
     /// execution, where an operand's would widen the dtype, so the tables cannot say what it
     /// gives, and neither can they beside a non-numeric value.
-    pub fn cut_to(self, other: Representative) -> Option<Representative> {
-        let cut = matches!(self.0, Number::Float) && is_integer(other);
-        (self.fits(other) || cut).then_some(other)
+    pub fn as_bound_of(self, other: Representative) -> Option<Representative> {
+        let truncates = matches!(self.0, Numeric::Float) && is_integer(other);
+        (self.fits(other) || truncates).then_some(other)
     }
 }
 
@@ -129,7 +129,7 @@ const fn is_integer(class: Representative) -> bool {
 
 /// Whether a numeric literal without an explicit dtype could be a column of this class: an
 /// integer or float dtype, or a `Decimal`, which it adapts to.
-pub const fn could_be_taken_by_a_number(class: Representative) -> bool {
+pub const fn is_numeric(class: Representative) -> bool {
     is_integer(class) || is_float(class) || matches!(class, Representative::Decimal)
 }
 
@@ -147,15 +147,15 @@ fn role(entry: &Entry, name: &str) -> Option<Role> {
 /// adapts only to the dtype of a numeric expression that the method follows: beside another
 /// dtype Polars refuses it as ambiguous, which the tables, measured with numeric columns of a
 /// dtype, do not say.
-pub fn adapts_numbers_only(entry: &Entry, name: &str) -> bool {
+pub fn adapts_to_numeric_only(entry: &Entry, name: &str) -> bool {
     entry
         .parameters()
         .iter()
         .find(|parameter| parameter.name() == name)
-        .is_some_and(Parameter::adapts_numbers_only)
+        .is_some_and(Parameter::adapts_to_numeric_only)
 }
 
-/// Whether Polars meets a receiver of one value with each of the many values of the parameter
+/// Whether Polars broadcasts a receiver of one value to the many values of the parameter
 /// `name` of `entry`, so that the call gives as many: a fact about the method, whatever the role
 /// of the parameter says of how a numeric literal without an explicit dtype adapts.
 pub fn broadcasts(entry: &Entry, name: &str) -> bool {
@@ -184,7 +184,7 @@ pub fn keeps_its_dtype(entry: &Entry, name: &str) -> bool {
 /// negative value is refused at schema resolution, which the tables, measured with the sample's
 /// columns, do not say.
 pub fn is_refused_as_a_count(entry: &Entry, name: &str, number: LiteralWithoutDtype) -> bool {
-    role(entry, name) == Some(Role::Length) && number.is_below_zero()
+    role(entry, name) == Some(Role::Length) && number.is_negative()
 }
 
 /// Whether Polars adapts a numeric literal without an explicit dtype that is the parameter
@@ -246,7 +246,7 @@ pub fn adapted_dtype(
         return Some(Representative::Boolean);
     }
     if role(entry, name) == Some(Role::Bound) {
-        return number.cut_to(receiver);
+        return number.as_bound_of(receiver);
     }
     // The element counted in a `List` or an `Array` is a literal beside the inner dtype.
     if role(entry, name) == Some(Role::Element) {

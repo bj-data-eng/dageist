@@ -84,12 +84,12 @@ impl WireDtype {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WireSchema {
-    fields: Vec<WireField>,
+    columns: Vec<WireColumn>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct WireField {
+struct WireColumn {
     name: String,
     dtype: WireDtype,
 }
@@ -100,17 +100,17 @@ impl WireSchema {
     /// # Errors
     /// Returns an error if a column's dtype exceeds its wire limits.
     pub fn from_model(schema: &Schema) -> Result<Self, ModelError> {
-        let fields = schema
-            .fields()
+        let columns = schema
+            .columns()
             .iter()
-            .map(|field| {
-                Ok(WireField {
-                    name: field.name().to_owned(),
-                    dtype: WireDtype::from_model(field.dtype())?,
+            .map(|column| {
+                Ok(WireColumn {
+                    name: column.name().to_owned(),
+                    dtype: WireDtype::from_model(column.dtype())?,
                 })
             })
             .collect::<Result<_, ModelError>>()?;
-        Ok(Self { fields })
+        Ok(Self { columns })
     }
 
     /// Reconstructs the ordered columns and checks that each name occurs once.
@@ -118,12 +118,12 @@ impl WireSchema {
     /// # Errors
     /// Returns an error if a dtype is invalid or a column name is repeated.
     pub fn into_model(self) -> Result<Schema, ModelError> {
-        let fields = self
-            .fields
+        let columns = self
+            .columns
             .into_iter()
-            .map(|field| Ok(Field::new(field.name, field.dtype.into_model()?)))
+            .map(|column| Ok(Field::new(column.name, column.dtype.into_model()?)))
             .collect::<Result<_, ModelError>>()?;
-        Schema::try_from_fields(fields).map_err(ModelError::Schema)
+        Schema::try_from_columns(columns).map_err(ModelError::Schema)
     }
 }
 
@@ -250,12 +250,12 @@ impl DtypeNode {
                 precision: wire_dimension(*precision, "precision")?,
                 scale: wire_dimension(*scale, "scale")?,
             },
-            Dtype::List(element) => {
-                Self::encode(element, depth + 1, nodes)?;
+            Dtype::List(inner) => {
+                Self::encode(inner, depth + 1, nodes)?;
                 Self::List {}
             }
-            Dtype::Array(element, width) => {
-                Self::encode(element, depth + 1, nodes)?;
+            Dtype::Array(inner, width) => {
+                Self::encode(inner, depth + 1, nodes)?;
                 Self::Array {
                     width: wire_dimension(*width, "width")?,
                 }
@@ -312,9 +312,9 @@ impl DtypeNode {
                 model_dimension(precision, "precision")?,
                 model_dimension(scale, "scale")?,
             ),
-            Self::List {} => Dtype::List(element(&mut children)?),
+            Self::List {} => Dtype::List(inner(&mut children)?),
             Self::Array { width } => {
-                Dtype::Array(element(&mut children)?, model_dimension(width, "width")?)
+                Dtype::Array(inner(&mut children)?, model_dimension(width, "width")?)
             }
             Self::Struct { field_names } => Dtype::Struct(
                 field_names
@@ -329,11 +329,11 @@ impl DtypeNode {
     }
 }
 
-fn element(children: &mut impl Iterator<Item = Dtype>) -> Result<Box<Dtype>, ModelError> {
+fn inner(children: &mut impl Iterator<Item = Dtype>) -> Result<Box<Dtype>, ModelError> {
     children
         .next()
         .map(Box::new)
-        .ok_or_else(|| ModelError::shape("dtype", "one element dtype"))
+        .ok_or_else(|| ModelError::shape("dtype", "one inner dtype"))
 }
 
 fn wire_dimension(value: usize, field: &'static str) -> Result<u64, ModelError> {

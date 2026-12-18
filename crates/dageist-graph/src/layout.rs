@@ -1,12 +1,12 @@
 //! The bounds of each node on the canvas, kept apart from the graph so that
-//! moving a box is not a change to what the pipeline does.
+//! moving a node is not a change to what the pipeline does.
 
 use std::collections::BTreeMap;
 
 use crate::graph::Graph;
 use crate::names::NodeId;
 
-/// Where a box's top-left corner is on the canvas, in canvas units.
+/// A node's canvas position: where its top-left corner is on the canvas, in canvas units.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct CanvasPosition {
     /// Rightwards.
@@ -15,7 +15,7 @@ pub struct CanvasPosition {
     pub y: i32,
 }
 
-/// A box's size, in canvas units.
+/// A node's width and height, in canvas units.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Size {
     /// Across.
@@ -40,7 +40,7 @@ pub struct Layout {
     bounds: BTreeMap<NodeId, NodeBounds>,
 }
 
-/// The graph has no node with this id, so it has no box to set the bounds of.
+/// The graph has no node with this id, so it has no node bounds to set.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NotInGraph(pub NodeId);
 

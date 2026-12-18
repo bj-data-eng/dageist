@@ -4,14 +4,14 @@
 use super::super::fields::Fields;
 use dageist_catalog::Entry;
 use dageist_catalog::allowed::ResultDtype;
-use dageist_catalog::allowed::table::Shape;
+use dageist_catalog::allowed::table::ResultLength;
 use dageist_engine_contract::Refusal;
 use std::fmt;
 
 /// Why whether an expression may end is not known.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Unknown {
-    /// A function that begins an expression takes the dtype of a column or of
+    /// A root function takes the dtype of a column or of
     /// a literal, which its arguments decide, and the table measured it with one
     /// argument. The dtype of what it gives was not told to [`offer`].
     TheFunctionsDtype,
@@ -41,7 +41,7 @@ pub enum Unknown {
     ArithmeticOnAStruct,
     /// Structs whose fields differ are combined, which Polars casts field by field and refuses or
     /// not by what the fields are.
-    StructsOfOtherFieldsMeet,
+    SupertypeOfStructsWithOtherFields,
 }
 
 impl Unknown {
@@ -56,7 +56,7 @@ impl Unknown {
         Self::SeveralColumnsOfAFieldRead,
         Self::AnUnnestAmongPredicates,
         Self::ArithmeticOnAStruct,
-        Self::StructsOfOtherFieldsMeet,
+        Self::SupertypeOfStructsWithOtherFields,
     ];
 
     /// The name of the reason.
@@ -72,7 +72,7 @@ impl Unknown {
             Self::SeveralColumnsOfAFieldRead => "several-columns-of-a-field-read",
             Self::AnUnnestAmongPredicates => "an-unnest-among-predicates",
             Self::ArithmeticOnAStruct => "arithmetic-on-a-struct",
-            Self::StructsOfOtherFieldsMeet => "structs-of-other-fields-meet",
+            Self::SupertypeOfStructsWithOtherFields => "supertype-of-structs-with-other-fields",
         }
     }
 }
@@ -80,7 +80,7 @@ impl Unknown {
 impl fmt::Display for Unknown {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
-            Self::TheFunctionsDtype => "the dtype of the function the expression starts with is not known",
+            Self::TheFunctionsDtype => "the dtype of the root of the expression is not known",
             Self::TheResultsDtype => "the dtype the arguments decide is not known",
             Self::TheFieldsOfAStruct => "the fields of the `Struct` are not known, so whether the method reads, drops or renames fields of it is not known",
             Self::AnUnnestAsAKey => "`struct.unnest` in a join key gives a key for each field, and the number of keys of the other table is not known",
@@ -89,7 +89,7 @@ impl fmt::Display for Unknown {
             Self::SeveralColumnsOfAFieldRead => "`struct.field` of several names gives several columns, which are one expression only in `select` or `sort`",
             Self::AnUnnestAmongPredicates => "`struct.unnest` among the predicates of `filter` gives a predicate for each field, or no predicate",
             Self::ArithmeticOnAStruct => "arithmetic on a `Struct` is applied field by field, so its dtype depends on the dtype of each field",
-            Self::StructsOfOtherFieldsMeet => "`Struct`s with different fields are cast field by field to a supertype, which depends on the dtype of each field",
+            Self::SupertypeOfStructsWithOtherFields => "`Struct`s with different fields are cast field by field to a supertype, which depends on the dtype of each field",
         })
     }
 }
@@ -126,7 +126,7 @@ impl Ending {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Allowance {
     pub(super) result: Option<ResultDtype>,
-    pub(super) shape: Shape,
+    pub(super) result_length: ResultLength,
     pub(super) ending: Ending,
     pub(super) fields: Option<Fields>,
     pub(super) columns: Option<Fields>,
@@ -144,9 +144,13 @@ impl Allowance {
 
     /// The same allowance with the dtype and the shape a call gives for every number the
     /// argument could be, as [`same_for_any_literal_without_dtype`] finds them.
-    pub(in crate::allowed) fn with_result(mut self, result: ResultDtype, shape: Shape) -> Self {
+    pub(in crate::allowed) fn with_result(
+        mut self,
+        result: ResultDtype,
+        result_length: ResultLength,
+    ) -> Self {
         self.result = Some(result);
-        self.shape = shape;
+        self.result_length = result_length;
         self
     }
 
@@ -166,7 +170,7 @@ impl Allowance {
     }
 
     /// The dtype the expression has after the entry. `None` where it is not
-    /// known from the entry: a function that begins an expression takes the
+    /// known from the entry: a root function takes the
     /// dtype of a column or of a group, and a method that takes an argument
     /// gives a dtype the argument decides.
     #[must_use]
@@ -197,8 +201,8 @@ impl Allowance {
 
     /// Whether the expression gives one value after the entry.
     #[must_use]
-    pub const fn shape(&self) -> Shape {
-        self.shape
+    pub const fn result_length(&self) -> ResultLength {
+        self.result_length
     }
 
     /// Whether the expression may end after the entry, in the context it

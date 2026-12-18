@@ -91,7 +91,7 @@ fn as_string(frame: &DataFrame) -> DataFrame {
             Column::new(column.name().clone(), cells)
         })
         .collect();
-    DataFrame::new_infer_height(columns).expect("a frame of text")
+    DataFrame::new_infer_height(columns).expect("a frame of strings")
 }
 
 #[test]

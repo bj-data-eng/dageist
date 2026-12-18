@@ -142,11 +142,11 @@ mod tests {
 
     #[test]
     fn a_port_that_is_not_a_number_in_range_is_refused_with_the_argument_given() {
-        for text in ["http", "65536", "-1", "", "8 080"] {
+        for port in ["http", "65536", "-1", "", "8 080"] {
             assert_eq!(
-                parse(arguments(&["bridge", "--port", text])),
-                Err(UsageError::InvalidPort(text.to_owned())),
-                "port {text:?}"
+                parse(arguments(&["bridge", "--port", port])),
+                Err(UsageError::InvalidPort(port.to_owned())),
+                "port {port:?}"
             );
         }
     }

@@ -5,10 +5,10 @@ use std::sync::Arc;
 
 use dageist_engine_contract::limits::{Limit, LimitExceeded};
 use dageist_engine_contract::polars::{
-    DateReadError, DurationError, LiteralError, PatternError, RangeEndpoint, RangeError,
+    DateParseError, DurationError, LiteralError, PatternError, RangeEndpoint, RangeError,
 };
 use dageist_engine_contract::wire::{
-    ModelError, WireBuildError, WireDateReadError, WireDurationError, WireEngineError,
+    ModelError, WireBuildError, WireDateParseError, WireDurationError, WireEngineError,
     WireInputError, WireLiteralError, WirePatternError, WireRangeError, WireRefusal, WireRunCause,
     WireTimeZoneError,
 };
@@ -56,11 +56,11 @@ fn engine_diagnostics_preserve_context_message_and_control_classification() {
             [false, true, false],
         ),
     ];
-    for (original, text, classification) in cases {
+    for (original, string, classification) in cases {
         let wire = WireEngineError::from_model(&original);
         let restored = json_roundtrip(&wire).into_model();
-        assert_eq!(original.to_string(), text);
-        assert_eq!(restored.to_string(), text);
+        assert_eq!(original.to_string(), string);
+        assert_eq!(restored.to_string(), string);
         assert_eq!(
             restored.source().map(ToString::to_string),
             original.source().map(ToString::to_string)
@@ -268,11 +268,11 @@ fn all_build_variants_keep_fields_and_display_and_remote_strings_are_owned() {
             "failed to build",
         ),
     ];
-    for (original, text) in cases {
+    for (original, string) in cases {
         let wire = WireBuildError::from_model(&original);
         let restored = json_roundtrip(&wire).into_model();
-        assert_eq!(original.to_string(), text);
-        assert_eq!(restored.to_string(), text);
+        assert_eq!(original.to_string(), string);
+        assert_eq!(restored.to_string(), string);
         assert_eq!(
             restored.source().map(ToString::to_string),
             original.source().map(ToString::to_string)
@@ -303,11 +303,12 @@ fn refusals_keep_stable_rule_names_stage_and_reason() {
         assert_eq!(json["source"]["rule"], rule.name());
         assert_eq!(json_roundtrip(&wire).into_model(), refusal);
     }
-    for stage in Stage::ALL {
+    let wire_stages = ["schema_resolution", "execution", "empty_execution"];
+    for (stage, word) in Stage::ALL.into_iter().zip(wire_stages) {
         let refusal = Refusal::backend(stage, "the backend said no".to_owned());
         let wire = WireRefusal::from_model(&refusal);
         let json = serde_json::to_value(&wire).unwrap();
-        assert_eq!(json["source"]["stage"], stage.name());
+        assert_eq!(json["source"]["stage"], word);
         assert_eq!(json_roundtrip(&wire).into_model(), refusal);
     }
 }
@@ -320,8 +321,8 @@ fn run_and_input_causes_preserve_classification_and_original_words() {
         RunCause::Build(BuildError::Missing {
             parameter: "value".into(),
         }),
-        RunCause::NotAllowed(Refusal::structure("a link needs a start")),
-        RunCause::Planning(Arc::new(EngineError::request("", "backend details"))),
+        RunCause::NotAllowed(Refusal::structure("a method needs a root")),
+        RunCause::SchemaResolution(Arc::new(EngineError::request("", "backend details"))),
     ];
     for cause in run {
         let wire = WireRunCause::from_model(&cause);
@@ -344,7 +345,7 @@ fn run_and_input_causes_preserve_classification_and_original_words() {
 #[test]
 fn literal_date_pattern_duration_and_timezone_reasons_keep_their_words() {
     let literal = LiteralError::new("literal backend\ndetail".to_owned());
-    let date = DateReadError::new("bad date".to_owned());
+    let date = DateParseError::new("bad date".to_owned());
     let pattern = PatternError::new("bad pattern".to_owned());
     let duration = DurationError::new("bad duration".to_owned());
     let zone = TimeZoneError::from_diagnostic("short reason\n\nfull hint");
@@ -355,7 +356,7 @@ fn literal_date_pattern_duration_and_timezone_reasons_keep_their_words() {
         literal.reason()
     );
     assert_eq!(
-        json_roundtrip(&WireDateReadError::from_model(&date))
+        json_roundtrip(&WireDateParseError::from_model(&date))
             .into_model()
             .reason(),
         date.reason()
@@ -405,7 +406,7 @@ fn range_failures_keep_their_numeric_dtype_and_calendar_details() {
             interval: "2ns".to_owned(),
             unit: TimeUnit::Milliseconds,
         },
-        RangeError::NanosecondDatetime("a moment nanoseconds do not hold".to_owned()),
+        RangeError::NanosecondDatetime("a `Datetime` that nanoseconds do not hold".to_owned()),
         RangeError::Polars("native diagnostic".to_owned()),
     ];
     for case in cases {
@@ -513,7 +514,7 @@ fn a_client_conclusion_held_by_a_worker_stops_a_build_with_debug_assertions() {
     }
 }
 
-/// Any other build reports the fault as the backend failure it is, with the error's text.
+/// Any other build reports the fault as the backend failure it is, with the error's message.
 #[cfg(not(debug_assertions))]
 #[test]
 fn a_client_conclusion_held_by_a_worker_is_reported_as_a_backend_failure() {
@@ -588,8 +589,8 @@ fn a_worker_cannot_send_the_clients_own_conclusions() {
         r#"{"context":"engine subprocess","cause":{"kind":"unavailable","message":"incompatible"}}"#,
         r#"{"context":"engine handle","cause":{"kind":"stale_handle","handle":"frame"}}"#,
     ];
-    for text in own {
-        let refused = serde_json::from_str::<WireEngineError>(text).expect_err(text);
+    for string in own {
+        let refused = serde_json::from_str::<WireEngineError>(string).expect_err(string);
         assert!(
             refused.to_string().contains("the client's own conclusion"),
             "{refused}"

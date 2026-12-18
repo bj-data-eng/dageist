@@ -21,7 +21,7 @@
 //!   and nulls alone, in each form (the column, one value of it, its first row and a literal of the
 //!   class), with each method's Boolean parameters left to their defaults, in a select;
 //! - the Boolean parameters: `empty_as_null` and `keep_nulls`, each not set, true and false, beside
-//!   every one of those receivers, as the column and as one value of it, in a select;
+//!   every one of those receivers, as the column and as a scalar of it, in a select;
 //! - the contexts: every context, those of the tables, a window that does not join and one that
 //!   does, and a pivot's aggregate, over the receivers `own_receivers` names, as the column and as
 //!   one value of it, with four settings of the Boolean parameters;
@@ -34,7 +34,7 @@
 //!   added to a column, as the key of `sort_by`, `top_k_by`, `min_by` and `max_by`, and as the key
 //!   of a group by whose aggregate reads a column, where the count the data decide meets the
 //!   table's rows, with no method after the explode, an aggregate and a call that keeps the values,
-//!   as the column and as one value of it, over the same receivers with four settings of the
+//!   as the column and as a scalar of it, over the same receivers with four settings of the
 //!   Boolean parameters.
 //!
 //! Every grid asks each engine of Polars, the one it picks, the in-memory engine and the streaming
@@ -58,7 +58,7 @@
 //!   `own_receivers` names, which hold an integer, a string, a date, a datetime in a time zone,
 //!   lists and arrays of integers, strings, dates and datetimes, a struct, and the tables of
 //!   integers in `OWN_TABLES`, and no float, each other column standing as the named column of its
-//!   kind (`Column::kind`); the grid of the receivers crosses every column;
+//!   dtype group (`Column::dtype_group`); the grid of the receivers crosses every column;
 //! - the calls after a method that the framework's axes leave out, which the axis names one by one:
 //!   those that need a parameter, the methods of the output's names, the bounds of a dtype, and
 //!   every call that gives another class or a count of integers;
@@ -406,7 +406,7 @@ fn receivers() -> Choices<Receiver> {
 /// beside: one integer, string, date, datetime in a time zone, list of integers, of strings and of
 /// datetimes, array of integers and of dates, and a struct, so that the dtypes the methods read
 /// differently are each met; no float. Every other column of the world is left out by name, with
-/// the column of its kind (`Column::kind`) that stands for it where there is one; the grid of the
+/// the column of its dtype group (`Column::dtype_group`) that stands for it where there is one; the grid of the
 /// receivers crosses every column.
 const OWN_RECEIVERS: [&str; 10] = [
     "Int64",
@@ -442,19 +442,19 @@ fn own_receivers() -> Choices<Receiver> {
             axis = axis.with(label, receiver.clone());
             continue;
         }
-        let kind = receiver.column.kind();
+        let dtype_group = receiver.column.dtype_group();
         let standing = OWN_RECEIVERS
             .iter()
-            .find(|kept| World::get().column(kept).kind() == kind);
+            .find(|kept| World::get().column(kept).dtype_group() == dtype_group);
         axis = axis.leave_out(
             label,
             match standing {
                 Some(kept) => {
                     format!(
-                        "`{kept}` stands for the kind {kind}; the grid of the receivers crosses it"
+                        "`{kept}` stands for the dtype group {dtype_group}; the grid of the receivers crosses it"
                     )
                 }
-                None => format!("the grid of the receivers alone crosses the kind {kind}"),
+                None => format!("the grid of the receivers alone crosses the dtype group {dtype_group}"),
             },
         );
     }
@@ -807,7 +807,7 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
 
 fn question() -> Question {
     Question::any_refusal()
-        .at(Depth::Rows)
+        .at(Depth::Execution)
         .with_the_empty_table()
         .with_dtypes_beyond_the_rows()
         .cannot_tell(|_| true)
@@ -842,11 +842,11 @@ impl Point {
 
 /// The dtype Polars resolves at schema resolution for what the first expression of a select gives,
 /// as the tables write it.
-pub(super) fn planned_dtype(case: &Case) -> Option<String> {
+pub(super) fn schema_dtype(case: &Case) -> Option<String> {
     let step = &case.document.steps()[0];
     let no_tables = |_: &str| None;
     let planned = dageist_polars_fuzz::panics::watch(|| {
-        dageist_polars_fuzz::ask::plan(
+        dageist_polars_fuzz::ask::resolve_schema(
             step,
             0,
             &case.working,
@@ -863,8 +863,8 @@ pub(super) fn planned_dtype(case: &Case) -> Option<String> {
 /// Where the dtype of the first column that execution of the select gives, on the table of three
 /// rows and on the empty table, in the engine the cell asks, is not the dtype Polars resolves for
 /// it at schema resolution: the words of how.
-pub(super) fn rows_dtype_differ_from_the_plan(case: &Case, engine: Engine) -> Option<String> {
-    let planned = planned_dtype(case)?;
+pub(super) fn execution_dtype_differs_from_schema(case: &Case, engine: Engine) -> Option<String> {
+    let planned = schema_dtype(case)?;
     let step = &case.document.steps()[0];
     let no_tables = |_: &str| None;
     for (label, working) in [
@@ -889,7 +889,7 @@ pub(super) fn rows_dtype_differ_from_the_plan(case: &Case, engine: Engine) -> Op
         );
         if given != planned {
             return Some(format!(
-                "{label} give {given} in {engine:?}, Polars plans {planned}"
+                "{label} give {given} in {engine:?}, Polars resolves {planned}"
             ));
         }
     }
@@ -922,7 +922,7 @@ fn judged(point: &Point, question: &Question) -> Judged<Outcome> {
                     spec.form.methods().len(),
                 )
                 .or_else(|| dageist_polars_fuzz::judge::exact_end_dtype_difference(&case))
-                .or_else(|| rows_dtype_differ_from_the_plan(&case, question.engine))
+                .or_else(|| execution_dtype_differs_from_schema(&case, question.engine))
             })
             .map_or(judged, |difference| {
                 Judged::new(Outcome::DtypeDiffers(difference))
@@ -981,7 +981,7 @@ fn boolean_parameters_grid() -> Verdicts<Outcome> {
         .axis(
             Choices::of(
                 "form",
-                [("a column", Form::Column), ("one value", Form::OneValue)],
+                [("a column", Form::Column), ("one value", Form::Scalar)],
             )
             .leave_out(
                 "every other form",
@@ -995,7 +995,7 @@ fn boolean_parameters_grid() -> Verdicts<Outcome> {
 }
 
 /// The grid of every context, for each method, over the receivers `own_receivers` names, as a
-/// column and as one value of it, with the four settings of the Boolean parameters `boolean_parameter_pairs`
+/// column and as a scalar of it, with the four settings of the Boolean parameters `boolean_parameter_pairs`
 /// names, in each engine.
 fn contexts_grid() -> Verdicts<Outcome> {
     let question = question();
@@ -1016,7 +1016,7 @@ fn contexts_grid() -> Verdicts<Outcome> {
         .axis(
             Choices::of(
                 "form",
-                [("a column", Form::Column), ("one value", Form::OneValue)],
+                [("a column", Form::Column), ("one value", Form::Scalar)],
             )
             .leave_out(
                 "every other form",
@@ -1093,7 +1093,7 @@ fn beside_grid() -> Verdicts<Outcome> {
         .axis(
             Choices::of(
                 "form",
-                [("a column", Form::Column), ("one value", Form::OneValue)],
+                [("a column", Form::Column), ("one value", Form::Scalar)],
             )
             .leave_out(
                 "every other form",
@@ -1171,7 +1171,7 @@ const COUNT_WORDS: [&str; 3] = [
     "neither 1 nor the height of the table, cannot end in",
 ];
 
-/// What the walk says where a key that is wholly one value is refused by what refuses it when run.
+/// What the walk says where a key that is wholly a scalar is refused by what refuses it when run.
 const KEY_WORDS: [&str; 3] = [
     "expected Array datatype for array operation",
     "operation not supported for dtype",
@@ -1187,7 +1187,7 @@ const DROP_WORDS: [&str; 3] = [
 
 /// What Polars says where it refuses one value beside more rows in a select, or as a key that must
 /// be as many as they.
-const ONE_VALUE_WORDS: [&str; 5] = [
+const SCALAR_WORDS: [&str; 5] = [
     "doesn't match the DataFrame height",
     "`sort_by` produced different length",
     "`by` column's",
@@ -1195,10 +1195,10 @@ const ONE_VALUE_WORDS: [&str; 5] = [
     "column in max_by expression has incorrect length",
 ];
 
-/// The calls after a method, in the grids that cross them, that leave what they follow as one value
-/// where it is one: every call but `drop_nulls`, which takes the null of one value out and leaves
+/// The calls after a method, in the grids that cross them, that leave what they follow as a scalar
+/// where it is one: every call but `drop_nulls`, which takes the null of a scalar out and leaves
 /// no value.
-fn calls_that_keep_one_value() -> Vec<String> {
+fn calls_that_keep_a_scalar() -> Vec<String> {
     let mut labels: Vec<String> = afters()
         .labels()
         .chain(afters_beside().labels())
@@ -1239,7 +1239,7 @@ fn calls_that_keep_the_count() -> Vec<String> {
         .collect()
 }
 
-/// The calls that aggregate, as the framework says: what a key holds one of is wholly one value.
+/// The calls that aggregate, as the framework says: what a key holds one of is wholly a scalar.
 fn key_aggregates() -> Vec<String> {
     axes::aggregates("call after")
         .labels()
@@ -1310,7 +1310,7 @@ fn known_of_the_counts() -> Vec<Known<Kind>> {
              the Boolean parameters left to their defaults, which the streaming engine of Polars, \
              and the one it picks, take beside the table's rows by repeating it, in a select, in \
              `with_columns` and as the key of `sort_by` or of `top_k_by`, where the in-memory \
-             engine refuses it as a column of one value beside more rows; the walk says a count \
+             engine refuses it as a column of a scalar beside more rows; the walk says a count \
              the data decide and refuses it beside a column (#430)",
         )
         .saying_one_of(&COUNT_WORDS),
@@ -1326,7 +1326,7 @@ fn known_of_the_counts() -> Vec<Known<Kind>> {
             "the lists and the arrays of width 0 of the sample, empty and null, give one null with \
              the Boolean parameters left to their defaults, which the streaming engine of Polars, \
              and the one it picks, take as a key of the `sort` step by repeating it, where the \
-             in-memory engine refuses it as a column of one value beside more rows; the walk says \
+             in-memory engine refuses it as a column of a scalar beside more rows; the walk says \
              a count the data decide and refuses it (#430)",
         )
         .saying_one_of(&COUNT_WORDS),
@@ -1347,12 +1347,12 @@ fn known_of_the_counts() -> Vec<Known<Kind>> {
                 )
                 .one_of("engine", ["streaming", "the one Polars picks"])
                 .one_of("receiver", only_nulls_nested.clone())
-                .one_of("call after", calls_that_keep_one_value()),
+                .one_of("call after", calls_that_keep_a_scalar()),
             "the first value of a table of only null lists or arrays is a null list or array, \
              which gives one null with `keep_nulls` true or left to its default, and so one value, \
              which the streaming engine of Polars, and the one it picks, take beside the table's \
              rows by repeating it, in a select, in `with_columns` and as the key of `sort_by` or \
-             of `top_k_by`, where the in-memory engine refuses it as a column of one value beside \
+             of `top_k_by`, where the in-memory engine refuses it as a column of a scalar beside \
              more rows; the walk says a count the data decide and refuses it beside a column \
              (#430)",
         )
@@ -1390,12 +1390,12 @@ fn known_of_the_counts() -> Vec<Known<Kind>> {
                 )
                 .one_of("engine", ["streaming", "the one Polars picks"])
                 .one_of("receiver", empty_receivers.clone())
-                .one_of("call after", calls_that_keep_one_value()),
+                .one_of("call after", calls_that_keep_a_scalar()),
             "the first value of a table of empty lists or of arrays of width 0 is one empty list or \
              array, which gives one null with `empty_as_null` true, and so one value, which the \
              streaming engine of Polars, and the one it picks, take beside the table's rows by \
              repeating it, in a select, in `with_columns` and as the key of `sort_by` or of \
-             `top_k_by`, where the in-memory engine refuses it as a column of one value beside \
+             `top_k_by`, where the in-memory engine refuses it as a column of a scalar beside \
              more rows; the walk says a count the data decide and refuses it beside a column \
              (#430)",
         )
@@ -1412,7 +1412,7 @@ fn known_of_the_counts() -> Vec<Known<Kind>> {
             "the first value of a table of empty lists or of arrays of width 0 is one empty list or \
              array, which gives one null with `empty_as_null` true, and so one value, which the \
              streaming engine of Polars, and the one it picks, take as a key of the `sort` step by \
-             repeating it, where the in-memory engine refuses it as a column of one value beside \
+             repeating it, where the in-memory engine refuses it as a column of a scalar beside \
              more rows; the walk says a count the data decide and refuses it (#430)",
         )
         .saying_one_of(&COUNT_WORDS),
@@ -1506,12 +1506,12 @@ fn known_of_the_counts() -> Vec<Known<Kind>> {
                 .one_of("method", methods)
                 .one_of("context", ["sort", "sort > over.order_by"])
                 .one_of("call after", key_aggregates()),
-            "a key that is wholly one value, as an aggregate of the elements is, is taken whole by \
+            "a key that is wholly a scalar, as an aggregate of the elements is, is taken whole by \
              Polars as the key of the `sort` step and as the key that orders a window inside it, \
              whatever calls it holds, and is not evaluated, so that Polars takes a call there that \
              it refuses in a select, as the sum of a date or `arr.explode` of a column that is no \
              array: the walk refuses a call of such a key by what it refuses when it is run (the \
-             limit of a key that is wholly one value)",
+             limit of a key that is wholly a scalar)",
         )
         .saying_one_of(&KEY_WORDS),
         Known::new(
@@ -1520,7 +1520,7 @@ fn known_of_the_counts() -> Vec<Known<Kind>> {
                 .one_of("method", methods)
                 .is("beside", "the key of sort_by")
                 .one_of("call after", key_aggregates()),
-            "a key of `sort_by` in a select that is wholly one value, as an aggregate of the \
+            "a key of `sort_by` in a select that is wholly a scalar, as an aggregate of the \
              elements is, is taken whole by Polars, in each engine, whatever calls it holds, and is \
              not evaluated, so that Polars takes a call there that it refuses in a select, as the \
              sum of a date or `arr.explode` of a column that is no array: the walk refuses a call \
@@ -1579,15 +1579,15 @@ fn known_of_the_counts() -> Vec<Known<Kind>> {
                 .one_of("method", COLUMN_EXPLODES)
                 .one_of("receiver", flat.clone())
                 .is("form", "one value")
-                .one_of("call after", calls_that_keep_one_value())
+                .one_of("call after", calls_that_keep_a_scalar())
                 .is("engine", "in memory"),
-            "`explode` and `list.explode` of one value of a column that is no list, or of a \
+            "`explode` and `list.explode` of a scalar of a column that is no list, or of a \
              numeric literal, gives that one value, which the walk takes beside the table's rows, \
              and which the in-memory engine of Polars refuses where the rows are more, in a \
              select, in `with_columns`, as a key that must be as many as they, as it does `unique` \
-             of one value; the streaming engine repeats it (#430)",
+             of a scalar; the streaming engine repeats it (#430)",
         )
-        .saying_one_of(&ONE_VALUE_WORDS),
+        .saying_one_of(&SCALAR_WORDS),
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new()
@@ -1596,10 +1596,10 @@ fn known_of_the_counts() -> Vec<Known<Kind>> {
                 .is("form", "one value")
                 .is("context", "sort")
                 .is("engine", "in memory"),
-            "`explode` and `list.explode` of one value of a column that is no list, or of a \
+            "`explode` and `list.explode` of a scalar of a column that is no list, or of a \
              numeric literal, gives that one value, which the walk takes as a key of the `sort` \
              step, and which the in-memory engine of Polars refuses where the rows are more, as it \
-             does `unique` of one value; the streaming engine repeats it (#430)",
+             does `unique` of a scalar; the streaming engine repeats it (#430)",
         )
         .saying("sort expressions must have same length as DataFrame"),
         Known::new(
@@ -1617,7 +1617,7 @@ fn known_of_the_counts() -> Vec<Known<Kind>> {
                         "group_key > over.order_by",
                     ],
                 ),
-            "`explode` and `list.explode` of one value of a column that is no list give that one \
+            "`explode` and `list.explode` of a scalar of a column that is no list give that one \
              value, which the walk takes as the key that orders a window, and which Polars refuses \
              there in every engine for it is fewer values than the rows, as it does `unique` of \
              one value (#430)",
@@ -1630,7 +1630,7 @@ fn known_of_the_counts() -> Vec<Known<Kind>> {
                 .one_of("receiver", flat.clone())
                 .is("form", "one value")
                 .one_of("context", ["aggregate", "aggregate > condition.value"]),
-            "`explode` and `list.explode` of one value of a column that is no list can give a \
+            "`explode` and `list.explode` of a scalar of a column that is no list can give a \
              series even where it follows one value: in the aggregates of a group by Polars gives \
              a list for each group, and the walk keeps the dtype of the value (#244)",
         )
@@ -1642,7 +1642,7 @@ fn known_of_the_counts() -> Vec<Known<Kind>> {
                 .starts("receiver", "Struct(")
                 .is("form", "one value")
                 .is("context", "aggregate > condition.value"),
-            "`explode` and `list.explode` of one value of a struct can give a series even where it \
+            "`explode` and `list.explode` of a scalar of a struct can give a series even where it \
              follows one value: the value of a condition in the aggregates of a group by is then a \
              list for each group, as many values as the group's rows are not, which `zip_with` \
              refuses, where the walk keeps one value (#244)",
@@ -1683,10 +1683,10 @@ fn known_of_the_counts() -> Vec<Known<Kind>> {
                 .is("engine", "in memory"),
             "`drop_nulls` of the first value of a column that is no list, which is no null, leaves \
              that one value, which the walk takes beside the table's rows, and which the in-memory \
-             engine of Polars refuses where the rows are more, as it does `unique` of one value; \
+             engine of Polars refuses where the rows are more, as it does `unique` of a scalar; \
              the streaming engine repeats it (#430)",
         )
-        .saying_one_of(&ONE_VALUE_WORDS),
+        .saying_one_of(&SCALAR_WORDS),
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new()
@@ -1728,7 +1728,7 @@ fn known_of_a_claim_of_an_order() -> Vec<Known<Kind>> {
         return Vec::new();
     }
     let flat = receivers_where(|receiver| receiver.column.depth() == 0);
-    by_engine(
+    by_in_memory_engine(
         || {
             Pattern::new()
                 .one_of("method", COLUMN_EXPLODES)
@@ -1794,7 +1794,7 @@ pub(super) fn streaming_line(
 /// What a build of Polars does where a claim of an order is false of the rows, as a line for the
 /// in-memory engine and one for the streaming engine, which the one Polars picks may be, each of
 /// the same cells.
-pub(super) fn by_engine(
+pub(super) fn by_in_memory_engine(
     pattern: impl Fn() -> Pattern,
     saying: &'static str,
     in_memory: &'static str,

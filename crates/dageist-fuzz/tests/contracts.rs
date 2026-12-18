@@ -115,7 +115,7 @@ fn admission_checks_all_exact_hard_limits_and_rejects_inconsistent_depth() {
     );
     assert!(
         serde_json::from_str::<InputLimits>(
-            r#"{"bytes":10,"nodes":0,"depth":1,"text_units":0,"operations":0}"#
+            r#"{"bytes":10,"nodes":0,"depth":1,"string_units":0,"operations":0}"#
         )
         .is_err()
     );

@@ -382,7 +382,7 @@ pub fn column_root(name: impl Into<String>) -> Result<Root, DocumentRefusal> {
 /// # Errors
 ///
 /// When the catalogue has no `polars.col`, or refuses its argument.
-pub fn field_expression(name: impl Into<String>) -> Result<Expression, DocumentRefusal> {
+pub fn column_expression(name: impl Into<String>) -> Result<Expression, DocumentRefusal> {
     checked_expression(column_root(name)?, Vec::new())
 }
 

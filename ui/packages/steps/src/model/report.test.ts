@@ -45,16 +45,16 @@ function named(...ids: string[]): DocumentStepView[] {
 const COLUMN: Path = [parameterSegment('named_exprs'), valueSegment(0)];
 
 /** The position a method stands at, in a select, after a value of `dtype`. */
-function selectAfter(dtype: string, shape: 'one' | 'many' | 'counted') {
+function selectAfter(dtype: string, resultLength: 'scalar' | 'frameLength' | 'counted') {
   return {
     context: { outer: 'select', nested: null },
-    after: { kind: 'value', dtype, shape },
+    after: { kind: 'value', dtype, resultLength },
   } as const;
 }
 
 /** What the editor says of a step in one line, with nothing beneath it. */
-function said(text: string): { readonly text: string; readonly parts: readonly [] } {
-  return { text, parts: [] };
+function said(message: string): { readonly text: string; readonly parts: readonly [] } {
+  return { text: message, parts: [] };
 }
 
 describe('the columns the editor shows after each step', () => {
@@ -201,9 +201,9 @@ describe('the dtype the editor shows after each method of an expression', () => 
       methods: ['UInt32', 'UInt32'],
       // After a string, then after a count, for each row, twice.
       insertionPoints: [
-        selectAfter('String', 'many'),
-        selectAfter('UInt32', 'many'),
-        selectAfter('UInt32', 'many'),
+        selectAfter('String', 'frameLength'),
+        selectAfter('UInt32', 'frameLength'),
+        selectAfter('UInt32', 'frameLength'),
       ],
       // No value there is a struct.
       fields: [null, null, null],
@@ -233,7 +233,7 @@ describe('the dtype the editor shows after each method of an expression', () => 
       root: 'Date',
       methods: ['UInt32'],
       // A list of dates is a count of values of its own; its length is one value.
-      insertionPoints: [selectAfter('Date', 'counted'), selectAfter('UInt32', 'one')],
+      insertionPoints: [selectAfter('Date', 'counted'), selectAfter('UInt32', 'scalar')],
       fields: [null, null],
     });
   });
@@ -304,7 +304,7 @@ describe('a refusal', () => {
     const refusedExpression = stepOf(run, 'total').expressionDtypes.get(pathKey(COLUMN));
 
     // The sum of a string column: the walk puts the sum after a value of dtype String.
-    expect(refusedExpression?.insertionPoints[0]).toEqual(selectAfter('String', 'many'));
+    expect(refusedExpression?.insertionPoints[0]).toEqual(selectAfter('String', 'frameLength'));
     expect(methodHint(refusedExpression, 0)).toBe('after a value of dtype String');
   });
 
@@ -312,7 +312,7 @@ describe('a refusal', () => {
     const expression: ExpressionDtypes = {
       root: null,
       methods: [],
-      insertionPoints: [selectAfter('Struct(x: Int64, y: String)', 'many')],
+      insertionPoints: [selectAfter('Struct(x: Int64, y: String)', 'frameLength')],
       fields: [
         {
           dtype: 'Struct(document_id: String, count: UInt32)',
@@ -405,7 +405,7 @@ describe('a step with a parameter that is not set', () => {
   it('keeps the positions of the expression before the hole, where the argument would stand', () => {
     // The shift stands after the timestamp, for each row.
     expect(stepOf(run, 'later').expressionDtypes.get(pathKey(COLUMN))?.insertionPoints[0]).toEqual(
-      selectAfter('Datetime(us)', 'many'),
+      selectAfter('Datetime(us)', 'frameLength'),
     );
   });
 

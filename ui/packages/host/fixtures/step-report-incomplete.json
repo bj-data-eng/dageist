@@ -110,7 +110,7 @@
                 "verdict": {
                   "kind": "allowed",
                   "result": "String",
-                  "shape": "many",
+                  "resultLength": "frameLength",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -126,7 +126,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "String",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 }
               }
             ],
@@ -243,7 +243,7 @@
                 "verdict": {
                   "kind": "allowed",
                   "result": "Datetime(us)",
-                  "shape": "many",
+                  "resultLength": "frameLength",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -253,12 +253,12 @@
                 "follows": {
                   "kind": "value",
                   "dtype": "Datetime(us)",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 },
                 "verdict": {
                   "kind": "allowed",
                   "result": "Datetime(us)",
-                  "shape": "many",
+                  "resultLength": "frameLength",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -274,7 +274,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "Datetime(us)",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 }
               },
               null
@@ -284,7 +284,7 @@
           }
         ],
         "refusal": null,
-        "notKnown": "step \"later\", named_exprs entry 1 value, link 1: the dtype of an argument of `Expr.shift` is not known"
+        "notKnown": "step \"later\", named_exprs entry 1 value, method 1: the dtype of an argument of `Expr.shift` is not known"
       },
       "atDefault": []
     },

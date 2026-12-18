@@ -85,20 +85,20 @@ fn a_date_then(then: Vec<Value>) -> Value {
 fn replaced_by_the_days_open() -> Value {
     call(
         "Expr.dt.replace",
-        json!({ "month": crate::support::field("row_days") }),
+        json!({ "month": crate::support::column_argument("row_days") }),
     )
 }
 
 fn over_the_owners() -> Value {
     call(
         "Expr.over",
-        json!({ "partition_by": crate::support::many(vec![crate::support::field("owner")]) }),
+        json!({ "partition_by": crate::support::many(vec![crate::support::column_argument("owner")]) }),
     )
 }
 
 #[test]
 fn a_date_of_one_row_that_a_part_widens_is_no_input_of_a_window() {
-    // Polars meets the one date with each of the parts where it is selected, and refuses it when a
+    // Polars broadcasts the one date to each of the parts where it is selected, and refuses it when a
     // window must map it to as many values as the table has rows.
     let widened = selecting(a_date_then(vec![
         replaced_by_the_days_open(),
@@ -117,7 +117,7 @@ fn a_date_of_one_row_that_a_part_widens_is_no_input_of_a_window() {
         "{}",
         refusal.refusal().reason()
     );
-    // Selected alone it is met with each part, and a value of many rows is no value that a part
+    // Selected alone it is broadcast to each part, and a value of many rows is no value that a part
     // widens, so a window takes it.
     let alone = selecting(a_date_then(vec![replaced_by_the_days_open()]));
     assert_eq!(walked(&alone).refusal(), None);

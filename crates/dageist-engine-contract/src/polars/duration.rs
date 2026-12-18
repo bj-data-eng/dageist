@@ -72,7 +72,7 @@ pub enum DurationUse {
     /// `dt.offset_by`: the offset a `Date` or `Datetime` is shifted by.
     Offset,
     /// `dt.truncate`: the length of the periods whose start a `Date` or `Datetime` is truncated to.
-    Cut,
+    Truncate,
     /// `dt.round`: the length of the periods a `Date` or `Datetime` is rounded to the nearest of.
     Round,
     /// A rolling method over a time-based window: the length of the window that follows a key.

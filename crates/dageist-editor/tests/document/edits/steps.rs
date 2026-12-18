@@ -1,6 +1,6 @@
 //! Adding, swapping, removing and moving steps.
 
-use crate::support::{call, expression_from, field, many, named, step};
+use crate::support::{call, column_argument, expression_from, many, named, step};
 use dageist_editor::catalog::StepFrame;
 use dageist_editor::document::{Document, EditProblem};
 use serde_json::{Value, json};
@@ -63,7 +63,7 @@ fn a_select_is_added_keeping_every_column() {
         step(
             "select",
             "LazyFrame.select",
-            json!({ "exprs": many(vec![field("a"), field("b")]) })
+            json!({ "exprs": many(vec![column_argument("a"), column_argument("b")]) })
         )
     );
 }

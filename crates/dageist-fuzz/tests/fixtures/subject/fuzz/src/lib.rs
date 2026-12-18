@@ -152,8 +152,8 @@ enum Operation {
 struct RawCase {
     node_count: u8,
     parents: [Option<u8>; 8],
-    text_count: u8,
-    text: [u16; 8],
+    string_length: u8,
+    string_units: [u16; 8],
     operation_count: u8,
     operations: [Operation; 8],
 }
@@ -177,13 +177,13 @@ impl Default for StructuredTarget {
 impl StructuredTarget {
     fn validate(&self, raw: RawCase) -> Result<StructuredCase> {
         let nodes = usize::from(raw.node_count);
-        let text = usize::from(raw.text_count);
+        let string_length = usize::from(raw.string_length);
         let operations = usize::from(raw.operation_count);
         if nodes > 8
-            || text > 8
+            || string_length > 8
             || operations > 8
             || raw.parents[nodes..].iter().any(Option::is_some)
-            || raw.text[text..].iter().any(|unit| *unit != 0)
+            || raw.string_units[string_length..].iter().any(|unit| *unit != 0)
             || raw.operations[operations..]
                 .iter()
                 .any(|op| *op != Operation::Noop)
@@ -197,8 +197,8 @@ impl StructuredTarget {
         let mut budget = Budget::new(self.descriptor.limits());
         let forest = OrderedForest::from_parents(&parents[..nodes], &mut budget)?;
         budget.credit(BudgetCharge {
-            bytes: text as u64 * 2,
-            text_units: text as u64,
+            bytes: string_length as u64 * 2,
+            string_units: string_length as u64,
             ..BudgetCharge::default()
         })?;
         let mut sequence = SequenceBuilder::new();
@@ -275,12 +275,12 @@ impl CaseTarget for StructuredTarget {
             return Err(error("entropy byte limit exceeded"));
         }
         let nodes = input.first().copied().unwrap_or(0) % 9;
-        let text_count = (input.len().saturating_sub(1) / 2).min(8) as u8;
+        let string_length = (input.len().saturating_sub(1) / 2).min(8) as u8;
         let mut raw = RawCase {
             node_count: nodes,
             parents: [None; 8],
-            text_count,
-            text: [0; 8],
+            string_length,
+            string_units: [0; 8],
             operation_count: u8::from(nodes != 0) * 3,
             operations: [Operation::Noop; 8],
         };
@@ -288,7 +288,7 @@ impl CaseTarget for StructuredTarget {
             raw.parents[index] = Some(index as u8 - 1);
         }
         for (slot, pair) in raw
-            .text
+            .string_units
             .iter_mut()
             .zip(input.get(1..).unwrap_or(&[]).chunks_exact(2).take(8))
         {
@@ -304,7 +304,7 @@ impl CaseTarget for StructuredTarget {
         self.validate(raw).map(Generation::Generated)
     }
     fn evaluate(&self, case: &Self::Case) -> Result<CaseOutcome> {
-        let units = &case.raw.text[..usize::from(case.raw.text_count)];
+        let units = &case.raw.string_units[..usize::from(case.raw.string_length)];
         if subject::reported_units(units) != units.len() {
             return CaseOutcome::failure(
                 FailureKey::new(
@@ -351,7 +351,7 @@ impl CaseTarget for StructuredTarget {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use dageist_fuzz::engine::{GeneratedEvaluation, evaluate_generated, replay};
+    use dageist_fuzz::coverage_engine::{GeneratedEvaluation, evaluate_generated, replay};
     #[test]
     fn controlled_failures_retain_distinct_keys_and_replay_equivalently() {
         let target = BytesTarget::default();
@@ -391,7 +391,7 @@ mod tests {
         let Generation::Generated(case) = target.generate(&[8, 0, 0xd8]).unwrap() else {
             panic!("finite generator rejected");
         };
-        assert_eq!(case.raw.text[0], 0xd800);
+        assert_eq!(case.raw.string_units[0], 0xd800);
         assert_eq!(case.forest.depth(FixtureId::new(7)).unwrap(), 8);
         assert!(target.evaluate(&case).unwrap().failure_key().is_some());
         let mut raw = case.raw.clone();
@@ -401,7 +401,7 @@ mod tests {
         raw.operations[1] = Operation::Use(7);
         assert!(target.validate(raw).is_err());
         let mut raw = case.raw.clone();
-        raw.text[7] = 1;
+        raw.string_units[7] = 1;
         assert!(target.validate(raw).is_err());
         let mut json = serde_json::to_value(&case.raw).unwrap();
         json["unknown"] = serde_json::json!(true);
@@ -409,8 +409,8 @@ mod tests {
     }
     #[cfg(feature = "property")]
     #[test]
-    fn real_property_engine_detects_the_controlled_subject_failure() {
-        use dageist_fuzz::engine::{PropertyConfig, run_property};
+    fn real_property_coverage_engine_detects_the_controlled_subject_failure() {
+        use dageist_fuzz::coverage_engine::{PropertyConfig, run_property};
         let report = run_property(
             &BytesTarget::default(),
             &proptest::strategy::Just(b"BUG!".to_vec()),
@@ -431,7 +431,7 @@ mod tests {
     #[test]
     fn coverage_and_replay_use_the_same_materialized_owner_case() {
         let target = StructuredTarget::default();
-        let mut driver = dageist_fuzz::engine::CoverageDriver::new(&target, None).unwrap();
+        let mut driver = dageist_fuzz::coverage_engine::CoverageDriver::new(&target, None).unwrap();
         let GeneratedEvaluation::Evaluated(evaluation) =
             driver.test_one(&[8, 0, 0xd8], &mut |_| Ok(())).unwrap()
         else {

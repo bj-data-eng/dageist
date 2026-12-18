@@ -35,7 +35,7 @@
 //!   and two it does not, and, in the grids of the indexes, not set and true;
 //! - the `index` of `get`: a column of every class in each form, a numeric literal at the edges of
 //!   the integers and of the floats given each dtype or none, a null given each dtype or none, and
-//!   the expressions that are one value before execution, which Polars accepts, and those that
+//!   the expressions that are a scalar before execution, which Polars accepts, and those that
 //!   slice one value from values, which it refuses;
 //! - a struct made of each column, and a struct made of that struct.
 //!
@@ -126,11 +126,11 @@ fn methods(name: &'static str, keep: impl Fn(Which) -> bool) -> Choices<Which> {
 enum Index {
     /// An operand of the value grids: a column in a form, or a numeric or null literal.
     Given(Operand),
-    /// An expression that is one value before execution, or that slices one value from values.
+    /// An expression that is a scalar before execution, or that slices one value from values.
     Made(Made),
 }
 
-/// An expression a document writes as the index of `get`, which is one value or is not.
+/// An expression a document writes as the index of `get`, which is a scalar or is not.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Made {
     /// The first value of the first value of a column.
@@ -148,15 +148,15 @@ enum Made {
     /// The value `get` gives of an integer literal.
     GetOfLiteral,
     /// The greatest value of a column.
-    Greatest,
+    Max,
     /// The sum of a column, which the table's rows do not hold an index of.
-    Total,
+    Sum,
     /// The sum of the first two values of a column.
     SumOfTwo,
     /// The sum of a column, sliced to its first value.
-    TotalCut,
+    SumHead,
     /// The first value of a column, sliced to its first value.
-    FirstCut,
+    FirstHead,
 }
 
 impl Made {
@@ -168,11 +168,11 @@ impl Made {
         Self::ExplicitLiteralPlusLiteral,
         Self::FirstOfLiteral,
         Self::GetOfLiteral,
-        Self::Greatest,
-        Self::Total,
+        Self::Max,
+        Self::Sum,
         Self::SumOfTwo,
-        Self::TotalCut,
-        Self::FirstCut,
+        Self::SumHead,
+        Self::FirstHead,
     ];
 
     const fn label(self) -> &'static str {
@@ -184,11 +184,11 @@ impl Made {
             Self::ExplicitLiteralPlusLiteral => "a number of Int64 and a number",
             Self::FirstOfLiteral => "the first value of a number",
             Self::GetOfLiteral => "the value get gives of a number",
-            Self::Greatest => "the greatest value",
-            Self::Total => "the sum",
+            Self::Max => "the maximum",
+            Self::Sum => "the sum",
             Self::SumOfTwo => "the sum of two values",
-            Self::TotalCut => "the sum cut to one value",
-            Self::FirstCut => "the first value cut to one value",
+            Self::SumHead => "the sum cut to one value",
+            Self::FirstHead => "the first value cut to one value",
         }
     }
 
@@ -223,11 +223,11 @@ impl Made {
                     json!({ "index": doc::integer_literal(0) }),
                 )],
             ),
-            Self::Greatest => column_then("n", vec![call("Expr.max", json!({}))]),
-            Self::Total => column_then("n", vec![call("Expr.sum", json!({}))]),
+            Self::Max => column_then("n", vec![call("Expr.max", json!({}))]),
+            Self::Sum => column_then("n", vec![call("Expr.sum", json!({}))]),
             Self::SumOfTwo => column_then("n", vec![head(2), call("Expr.sum", json!({}))]),
-            Self::TotalCut => column_then("n", vec![call("Expr.sum", json!({})), head(1)]),
-            Self::FirstCut => column_then("n", vec![first(), head(1)]),
+            Self::SumHead => column_then("n", vec![call("Expr.sum", json!({})), head(1)]),
+            Self::FirstHead => column_then("n", vec![first(), head(1)]),
         }
     }
 }
@@ -445,7 +445,7 @@ fn afters() -> Choices<After> {
 /// it, or a struct of a struct of it, whose fields the walk carries.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Wrap {
-    Nothing,
+    Unwrapped,
     Struct,
     StructOfStruct,
 }
@@ -475,7 +475,7 @@ fn expression(spec: &Spec) -> Result<Value, String> {
         "as the receiver",
     )?;
     for _ in 0..match spec.wrap {
-        Wrap::Nothing => 0,
+        Wrap::Unwrapped => 0,
         Wrap::Struct => 1,
         Wrap::StructOfStruct => 2,
     } {
@@ -540,7 +540,7 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
 
 fn question() -> Question {
     Question::any_refusal()
-        .at(Depth::Rows)
+        .at(Depth::Execution)
         .with_the_empty_table()
         .with_dtypes_beyond_the_rows()
         .cannot_tell(|_| true)
@@ -583,15 +583,15 @@ fn own_receivers() -> Choices<Column> {
             if OWN_RECEIVERS.contains(&label) {
                 return None;
             }
-            let kind = column.kind();
+            let dtype_group = column.dtype_group();
             let standing = OWN_RECEIVERS
                 .iter()
-                .find(|kept| World::get().column(kept).kind() == kind);
+                .find(|kept| World::get().column(kept).dtype_group() == dtype_group);
             Some(match standing {
                 Some(kept) => format!(
-                    "`{kept}` stands for the group {kind}; the grid of the receivers crosses it"
+                    "`{kept}` stands for the dtype group {dtype_group}; the grid of the receivers crosses it"
                 ),
-                None => format!("the grid of the receivers alone crosses the group {kind}"),
+                None => format!("the grid of the receivers alone crosses the dtype group {dtype_group}"),
             })
         })
         .leave_out("a table with equal neighbours", NO_EQUAL_NEIGHBOURS)
@@ -637,7 +637,7 @@ impl Point {
             form: self.form.ok_or("no form")?,
             index: self.index.clone(),
             after: self.after.clone(),
-            wrap: self.wrap.unwrap_or(Wrap::Nothing),
+            wrap: self.wrap.unwrap_or(Wrap::Unwrapped),
             expression_context: self.expression_context.unwrap_or_else(select),
         })
     }
@@ -660,11 +660,11 @@ impl Point {
 
 /// The dtype Polars resolves for what the first expression of a select gives, as the tables write
 /// it.
-fn planned_dtype(case: &Case) -> Option<String> {
+fn schema_dtype(case: &Case) -> Option<String> {
     let step = &case.document.steps()[0];
     let no_tables = |_: &str| None;
     let planned = dageist_polars_fuzz::panics::watch(|| {
-        dageist_polars_fuzz::ask::plan(
+        dageist_polars_fuzz::ask::resolve_schema(
             step,
             0,
             &case.working,
@@ -681,8 +681,8 @@ fn planned_dtype(case: &Case) -> Option<String> {
 /// Where the dtype of the first column the rows of the select give, on the table of three rows and
 /// on the table of zero rows, in the engine the cell asks, is not the dtype Polars resolves for it,
 /// with the fields of a struct in the order each gives them: the words of how.
-fn rows_dtype_differ_from_the_plan(case: &Case, engine: Engine) -> Option<String> {
-    let planned = planned_dtype(case)?;
+fn execution_dtype_differs_from_schema(case: &Case, engine: Engine) -> Option<String> {
+    let planned = schema_dtype(case)?;
     let step = &case.document.steps()[0];
     let no_tables = |_: &str| None;
     for (label, working) in [
@@ -707,7 +707,7 @@ fn rows_dtype_differ_from_the_plan(case: &Case, engine: Engine) -> Option<String
         );
         if given != planned {
             return Some(format!(
-                "{label} give {given} in {engine:?}, Polars plans {planned}"
+                "{label} give {given} in {engine:?}, Polars resolves {planned}"
             ));
         }
     }
@@ -739,7 +739,7 @@ fn judged(point: &Point, question: &Question) -> Judged<dageist_polars_fuzz::jud
                     spec.form.methods().len(),
                 )
                 .or_else(|| dageist_polars_fuzz::judge::exact_end_dtype_difference(&case))
-                .or_else(|| rows_dtype_differ_from_the_plan(&case, question.engine))
+                .or_else(|| execution_dtype_differs_from_schema(&case, question.engine))
             })
             .map_or(judged, |difference| {
                 Judged::new(Outcome::DtypeDiffers(difference))
@@ -857,7 +857,7 @@ fn stored_elements() -> Choices<Stored> {
                 format!("{label} then {read}"),
                 Stored {
                     receiver: world.column(label).clone(),
-                    wrap: Wrap::Nothing,
+                    wrap: Wrap::Unwrapped,
                     methods: vec![method],
                 },
             );
@@ -874,7 +874,7 @@ fn stored_elements() -> Choices<Stored> {
                 format!("{label} then {read}"),
                 Stored {
                     receiver: world.column(label).clone(),
-                    wrap: Wrap::Nothing,
+                    wrap: Wrap::Unwrapped,
                     methods: vec![method],
                 },
             );
@@ -907,7 +907,7 @@ fn stored_elements() -> Choices<Stored> {
         );
     }
     axis.leave_out(
-        "a list or an array of moments in a zone, of lengths of time, of times of day \
+        "a list or an array of datetimes in a zone, of lengths of time, of times of day \
          or of decimals",
         "`to_physical` stores their elements as Int64, or as Int128 for a decimal, which Polars \
          accepts, and the tables hold no row of them, so the walk refuses it by the rule \
@@ -915,7 +915,7 @@ fn stored_elements() -> Choices<Stored> {
          crosses each of these lists and arrays, with the line that holds the refusal citing #429",
     )
     .leave_out(
-        "a list or an array of moments in no zone in the milliseconds or the \
+        "a list or an array of datetimes in no zone in the milliseconds or the \
          nanoseconds",
         "the walk reads them as the class of naive Datetimes, as it reads those of the \
          microseconds, and `to_physical` stores them as the same Int64, a list or an array of \
@@ -923,7 +923,7 @@ fn stored_elements() -> Choices<Stored> {
          them",
     )
     .leave_out(
-        "a list or an array of whole numbers, floats, text, flags or nulls",
+        "a list or an array of integers, floats, text, flags or nulls",
         "`to_physical` gives them as they are, so a read after it is the read of the list or the \
          array itself, which the grids of the lists and arrays hold for each inner dtype; those \
          the tables do not measure, the numerics of other widths and the nulls, the walk refuses \
@@ -1138,7 +1138,7 @@ fn get_null_on_oob_grid() -> Verdicts<Outcome> {
         .axis(
             Choices::of(
                 "form",
-                [("a column", Form::Column), ("one value", Form::OneValue)],
+                [("a column", Form::Column), ("one value", Form::Scalar)],
             )
             .leave_out(
                 "every other form",
@@ -1181,7 +1181,7 @@ fn indexes_grid() -> Verdicts<Outcome> {
         .axis(
             Choices::of(
                 "form",
-                [("a column", Form::Column), ("one value", Form::OneValue)],
+                [("a column", Form::Column), ("one value", Form::Scalar)],
             )
             .leave_out(
                 "every other form",
@@ -1193,7 +1193,7 @@ fn indexes_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The grid of the expressions that are one value before execution, or slice one value from values,
+/// The grid of the expressions that are a scalar before execution, or slice one value from values,
 /// as the `index` of `get`, in every context, in each engine.
 fn made_indexes_grid() -> Verdicts<Outcome> {
     let question = question();
@@ -1262,9 +1262,9 @@ fn known_of_the_contexts() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().is("form", "the first row"),
-            "the first row is one value on every table that has a row, which Polars meets with \
-             each of the rows of the others or accepts as one value, and the walk reads it as a \
-             count the data decide, which is neither one value nor the table's rows: stricter by \
+            "the first row is a scalar on every table that has a row, which Polars meets with \
+             each of the rows of the others or accepts as a scalar, and the walk reads it as a \
+             count the data decide, which is neither a scalar nor the table's rows: stricter by \
              design",
         )
         .saying_one_of(&[
@@ -1333,8 +1333,8 @@ fn known_of_get_and_rle(axis: &'static str) -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             rle().one_of("form", ["a literal", "one value"]),
-            "the runs of one value are one run, a column of one row, which the walk counts as \
-             exactly one and not as one value, and refuses where the count must be one value or \
+            "the runs of a scalar are one run, a column of one row, which the walk counts as \
+             exactly one and not as a scalar, and refuses where the count must be one value or \
              the table's rows; Polars accepts that run as the value of a condition and as the \
              partition of a window: stricter by design",
         )
@@ -1400,10 +1400,10 @@ fn known_of_get_and_rle(axis: &'static str) -> Vec<Known<Kind>> {
                     "then mean",
                 ],
             ),
-            "a key that is wholly one value, as `get` and an aggregation give, is taken whole by \
+            "a key that is wholly a scalar, as `get` and an aggregation give, is taken whole by \
              Polars whatever methods it holds, as a sort key or an order key of a window, and is \
              not evaluated: the walk refuses a call of such a key by what it refuses at execution \
-             (the limit of a key that is wholly one value)",
+             (the limit of a key that is wholly a scalar)",
         )
         .saying_one_of(&["not allowed on", "operation not supported for dtype"]),
         Known::new(

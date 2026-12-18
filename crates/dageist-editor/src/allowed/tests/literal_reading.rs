@@ -140,7 +140,7 @@ fn a_parameter_that_takes_an_integer_reads_one_and_says_why_it_is_not() {
         ("9007199254740992", Unread::AboveMaxSafeInteger),
         ("99999999999999999999", Unread::AboveMaxSafeInteger),
         ("01", Unread::LeadingZero),
-        ("abc", Unread::NotANumber),
+        ("abc", Unread::NotNumeric),
         ("1e999", Unread::OutOfRange),
     ] {
         assert_eq!(readings(entered, integer_target), [Err(why)], "{entered}");
@@ -153,7 +153,7 @@ fn a_parameter_that_takes_a_float_reads_an_integer_as_one() {
     assert_eq!(readings("2", number), [float(2.0)]);
     assert_eq!(readings("2.5", number), [float(2.5)]);
     assert_eq!(readings("99999999999999999999", number), [float(1e20)]);
-    assert_eq!(readings("abc", number), [Err(Unread::NotANumber)]);
+    assert_eq!(readings("abc", number), [Err(Unread::NotNumeric)]);
     assert_eq!(readings("1e999", number), [Err(Unread::OutOfRange)]);
 }
 
@@ -209,7 +209,7 @@ fn a_pattern_is_read_as_entered_and_has_no_dtype_even_where_it_is_no_regular_exp
 #[test]
 fn the_words_that_say_why_a_string_is_not_read_are_those_a_person_reads() {
     for (why, words) in [
-        (Unread::NotANumber, "not an integer or a float"),
+        (Unread::NotNumeric, "not an integer or a float"),
         (
             Unread::LeadingZero,
             "an integer or float literal is written without a leading zero",
@@ -248,7 +248,7 @@ fn the_smallest_and_largest_integers_an_i64_holds_are_read_without_overflowing()
     ] {
         match nearest {
             None => {
-                let value: i64 = entered.parse().expect("a whole number");
+                let value: i64 = entered.parse().expect("an integer");
                 assert_eq!(
                     readings(entered, LiteralTarget::Expression)[0],
                     integer(value, "Int64")
@@ -336,7 +336,7 @@ fn a_word_that_python_does_not_write_as_a_boolean_is_only_a_string() {
 fn a_parameter_that_takes_one_type_of_value_reads_no_boolean() {
     assert_eq!(
         readings("True", LiteralTarget::Value(ValueType::Integer)),
-        [Err(Unread::NotANumber)]
+        [Err(Unread::NotNumeric)]
     );
     assert_eq!(
         readings("True", LiteralTarget::Value(ValueType::String)),
@@ -472,7 +472,7 @@ fn only_a_parameter_that_takes_a_list_reads_one() {
     }
     assert_eq!(
         readings(written, LiteralTarget::Value(ValueType::Integer)),
-        [Err(Unread::NotANumber)]
+        [Err(Unread::NotNumeric)]
     );
 }
 

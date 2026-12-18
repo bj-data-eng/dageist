@@ -7,7 +7,7 @@ import incompleteFixture from '../fixtures/step-report-incomplete.json';
 import refusedFixture from '../fixtures/step-report-refused.json';
 import reportFixture from '../fixtures/step-report.json';
 import variantsFixture from '../fixtures/step-report-variants.json';
-import { replaced, withField, without } from '../test-support/tamper';
+import { replaced, withProperty, without } from '../test-support/tamper';
 
 // The fixtures are what the report of the host's `node_document` command holds for the document-timing steps,
 // for a document with a step Polars refuses, and for one with a step still to be picked, written
@@ -169,12 +169,12 @@ describe('the report of running the document-timing steps', () => {
     expect(walked?.calls[1]?.follows).toEqual({
       kind: 'value',
       dtype: 'Datetime(us)',
-      shape: 'many',
+      resultLength: 'frameLength',
     });
     expect(walked?.calls[1]?.verdict).toEqual({
       kind: 'allowed',
       result: 'Date',
-      shape: 'many',
+      resultLength: 'frameLength',
       ending: { kind: 'allowed' },
     });
     expect(walked?.ending).toEqual({ kind: 'allowed' });
@@ -195,23 +195,32 @@ describe('the report of running the document-timing steps', () => {
     expect(stepNamed(run, 'holiday_count').walk.notKnown).toBeNull();
     expect(walked?.calls[0]).toEqual({
       follows: { kind: 'root' },
-      verdict: { kind: 'allowed', result: 'Date', shape: 'counted', ending: { kind: 'allowed' } },
+      verdict: {
+        kind: 'allowed',
+        result: 'Date',
+        resultLength: 'counted',
+        ending: { kind: 'allowed' },
+      },
     });
-    expect(walked?.calls[1]?.follows).toEqual({ kind: 'value', dtype: 'Date', shape: 'counted' });
+    expect(walked?.calls[1]?.follows).toEqual({
+      kind: 'value',
+      dtype: 'Date',
+      resultLength: 'counted',
+    });
     expect(walked?.calls[1]?.verdict).toEqual({
       kind: 'allowed',
       result: 'UInt32',
-      shape: 'one',
+      resultLength: 'scalar',
       ending: { kind: 'allowed' },
     });
     expect(walked?.insertionPoints).toEqual([
       {
         context: { outer: 'select', nested: null },
-        after: { kind: 'value', dtype: 'Date', shape: 'counted' },
+        after: { kind: 'value', dtype: 'Date', resultLength: 'counted' },
       },
       {
         context: { outer: 'select', nested: null },
-        after: { kind: 'value', dtype: 'UInt32', shape: 'one' },
+        after: { kind: 'value', dtype: 'UInt32', resultLength: 'scalar' },
       },
     ]);
   });
@@ -282,7 +291,7 @@ describe('the report of a document with a step the tables refuse', () => {
     if (outcome.cause.kind !== 'notAllowed') {
       throw new Error('the step was not refused by the tables');
     }
-    expect(outcome.cause.refusal.source).toEqual({ by: 'polars', stage: 'schema' });
+    expect(outcome.cause.refusal.source).toEqual({ by: 'polars', stage: 'schemaResolution' });
     expect(outcome.cause.refusal.reason).toBe('`sum` operation not supported for dtype `str`');
   });
 
@@ -317,7 +326,7 @@ describe('the report of a document with a step the tables refuse', () => {
         ],
       },
       refusal: {
-        source: { by: 'polars', stage: 'schema' },
+        source: { by: 'polars', stage: 'schemaResolution' },
         reason: '`sum` operation not supported for dtype `str`',
         statement: null,
         detail: null,
@@ -363,7 +372,7 @@ describe('the report of a document with a step that holds something still to be 
     );
     expect(value?.insertionPoints[0]).toEqual({
       context: { outer: 'select', nested: null },
-      after: { kind: 'value', dtype: 'Datetime(us)', shape: 'many' },
+      after: { kind: 'value', dtype: 'Datetime(us)', resultLength: 'frameLength' },
     });
   });
 });
@@ -428,7 +437,7 @@ describe('the report built by hand for the variants no document gives together',
       kind: 'notKnown',
       because: 'the dtype is not known',
     });
-    expect(walk.refusal?.refusal.source).toEqual({ by: 'polars', stage: 'empty' });
+    expect(walk.refusal?.refusal.source).toEqual({ by: 'polars', stage: 'emptyExecution' });
     expect(walk.refusal?.atEnd).toBe(true);
     expect(walk.notKnown).toBe('why');
     expect(stepNamed(run, 'variants').lazy).toBe(false);
@@ -451,7 +460,7 @@ describe('the report built by hand for the variants no document gives together',
     expect(refusedCause('rows_stage')).toEqual({
       kind: 'notAllowed',
       refusal: {
-        source: { by: 'polars', stage: 'rows' },
+        source: { by: 'polars', stage: 'execution' },
         reason: 'the reason',
         statement: null,
         detail: null,
@@ -532,7 +541,7 @@ describe('a report that is not what the host sends', () => {
     expect(refusal(without(report, ['steps', 2, 'walk'], 'notKnown')).message).toBe(
       '$.steps[2].walk: is missing the key "notKnown"',
     );
-    expect(refusal(withField(report, ['steps', 2, 'walk'], 'cost', 1)).message).toBe(
+    expect(refusal(withProperty(report, ['steps', 2, 'walk'], 'cost', 1)).message).toBe(
       '$.steps[2].walk: has the key "cost", which the contract lacks',
     );
     expect(refusal(without(report, [], 'source')).message).toBe('$: is missing the key "source"');
@@ -578,7 +587,7 @@ describe('a report that is not what the host sends', () => {
   });
 
   it('is refused where a field is one the contract lacks or is missing one it has', () => {
-    expect(refusal(withField(report, [], 'status', 'run')).message).toBe(
+    expect(refusal(withProperty(report, [], 'status', 'run')).message).toBe(
       '$: has the key "status", which the contract lacks',
     );
     expect(refusal(without(report, [], 'source')).message).toBe('$: is missing the key "source"');
@@ -657,7 +666,8 @@ describe('the columns a step changed and how its rows were counted', () => {
       refusal(without(runOf(COUNTED), ['steps', 0, 'count', 'first', 0, 'values'], 'more')).message,
     ).toBe('$.steps[0].count.first[0].values: is missing the key "more"');
     expect(
-      refusal(withField(runOf({ kind: 'notCounted' }), ['steps', 0, 'count'], 'kept', 1)).message,
+      refusal(withProperty(runOf({ kind: 'notCounted' }), ['steps', 0, 'count'], 'kept', 1))
+        .message,
     ).toBe('$.steps[0].count: has the key "kept", which the contract lacks');
     expect(
       refusal(

@@ -183,8 +183,8 @@ fn value(value: &Value) -> Json {
         Value::Boolean(boolean) => ("boolean", boolean.map_or(Json::Null, Json::Bool)),
         Value::Choice(word) => ("choice", Json::String(word.clone())),
         Value::Dtype(dtype) => ("dtype", Json::String(dtype.to_string())),
-        Value::Duration(text) => ("duration", Json::String(text.clone())),
-        Value::Pattern(text) => ("pattern", Json::String(text.clone())),
+        Value::Duration(duration) => ("duration", Json::String(duration.clone())),
+        Value::Pattern(pattern) => ("pattern", Json::String(pattern.clone())),
         Value::TimeZone(zone) => (
             "time_zone",
             zone.as_ref()

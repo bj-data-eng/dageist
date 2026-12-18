@@ -16,7 +16,7 @@ use dageist_engine_contract::{
     TimeZonePolicy, WalkTurn, WorkingRows,
 };
 
-use super::operations::{PlanLookup, StopSignal};
+use super::operations::{SchemaResolutionLookup, StopSignal};
 use super::resources::Resources;
 use super::transport::{FirstWriteClaim, WriteCommand, WriteExpiry};
 use super::{Event, WorkerError, input_bindings, send_event};
@@ -26,12 +26,12 @@ pub(super) struct Execution {
     bindings: Result<(Source, Inputs), EngineError>,
     named_frames: NamedFrames,
     steps: Vec<StepId>,
-    plan_stop: Option<StopSignal>,
+    schema_resolution_stop: Option<StopSignal>,
     port: Option<Port>,
 }
 
 enum Source {
-    Plan(Frame),
+    SchemaResolution(Frame),
     Counted(WorkingRows),
     Preview { rows: WorkingRows, limit: usize },
 }
@@ -63,9 +63,9 @@ impl Execution {
             })
             .collect::<Vec<_>>();
         let grants_rows = matches!(request.mode, WireDocumentMode::Preview { .. });
-        let (source, plan_stop) = match request.mode {
-            WireDocumentMode::Plan { source } => (
-                resources.frame(source)?.map(Source::Plan),
+        let (source, schema_resolution_stop) = match request.mode {
+            WireDocumentMode::SchemaResolution { source } => (
+                resources.frame(source)?.map(Source::SchemaResolution),
                 Some(StopSignal::default()),
             ),
             WireDocumentMode::Counted { source } => {
@@ -109,7 +109,7 @@ impl Execution {
             bindings,
             named_frames,
             steps,
-            plan_stop,
+            schema_resolution_stop,
             port: None,
         })
     }
@@ -118,12 +118,13 @@ impl Execution {
         self.bindings.is_ok() && !self.stopped()
     }
 
-    pub(super) fn plan_stop(&self) -> Option<&StopSignal> {
-        self.plan_stop.as_ref()
+    pub(super) fn schema_resolution_stop(&self) -> Option<&StopSignal> {
+        self.schema_resolution_stop.as_ref()
     }
 
     fn stopped(&self) -> bool {
-        self.plan_stop().is_some_and(StopSignal::requested)
+        self.schema_resolution_stop()
+            .is_some_and(StopSignal::requested)
     }
 
     pub(super) fn take_named_frames(&mut self) -> NamedFrames {
@@ -153,9 +154,13 @@ impl Execution {
             return Ok(None);
         }
         let (source, inputs) = self.bindings.map_err(QueryError::Rejected)?;
-        let stopped = || self.plan_stop.as_ref().is_some_and(StopSignal::requested);
+        let stopped = || {
+            self.schema_resolution_stop
+                .as_ref()
+                .is_some_and(StopSignal::requested)
+        };
         let mode = match &source {
-            Source::Plan(source) => DocumentMode::Plan {
+            Source::SchemaResolution(source) => DocumentMode::SchemaResolution {
                 source,
                 stop: &stopped,
             },
@@ -196,18 +201,21 @@ impl NamedFrames {
         Ok(Self(frames))
     }
 
-    pub(super) fn schema(&self, handle: WireHandle) -> Option<PlanLookup> {
-        self.0.get(&handle).cloned().map(PlanLookup::Schema)
+    pub(super) fn schema(&self, handle: WireHandle) -> Option<SchemaResolutionLookup> {
+        self.0
+            .get(&handle)
+            .cloned()
+            .map(SchemaResolutionLookup::Schema)
     }
 }
 
 pub(super) enum GateCommand {
     Decide(Decision),
-    PlanStopped,
+    SchemaResolutionStopped,
     Lookup {
         id: RequestId,
         cutoff: Instant,
-        operation: PlanLookup,
+        operation: SchemaResolutionLookup,
     },
 }
 
@@ -291,8 +299,8 @@ impl Gate<'_> {
                 })?;
             match command {
                 GateCommand::Decide(decision) => return Ok(decision),
-                // The native Plan checks the stop flag before using this decision.
-                GateCommand::PlanStopped => return Ok(Decision::Stop),
+                // The native schema resolution checks the stop flag before using this decision.
+                GateCommand::SchemaResolutionStopped => return Ok(Decision::Stop),
                 GateCommand::Lookup {
                     id,
                     cutoff,
@@ -355,17 +363,19 @@ impl Conversation {
         }
     }
 
-    pub(super) fn wake_plan_stop(&self) {
+    pub(super) fn wake_schema_resolution_stop(&self) {
         // The dispatcher waits for any admitted lookup reply. A queued decision
         // already wakes the gate, and a closed gate has finished.
-        let _ = self.decisions.try_send(GateCommand::PlanStopped);
+        let _ = self
+            .decisions
+            .try_send(GateCommand::SchemaResolutionStopped);
     }
 
     pub(super) fn send_lookup(
         &self,
         id: RequestId,
         cutoff: Instant,
-        operation: PlanLookup,
+        operation: SchemaResolutionLookup,
     ) -> Result<(), WorkerError> {
         self.decisions
             .try_send(GateCommand::Lookup {
@@ -628,7 +638,7 @@ mod tests {
         let unrelated = issue("unrelated");
         let mut plan = Execution::admit(
             WireDocumentRequest {
-                mode: WireDocumentMode::Plan { source },
+                mode: WireDocumentMode::SchemaResolution { source },
                 steps: Vec::new(),
                 inputs: WireInputs(vec![WireInput::Table {
                     name: "lookup".into(),
@@ -642,8 +652,8 @@ mod tests {
         let pins = plan.take_named_frames();
         resources.release(&[lookup]).unwrap();
         assert!(resources.frame(lookup).unwrap().is_err());
-        let Some(PlanLookup::Schema(frame)) = pins.schema(lookup) else {
-            panic!("an admitted table remains available to its own Plan");
+        let Some(SchemaResolutionLookup::Schema(frame)) = pins.schema(lookup) else {
+            panic!("an admitted table remains available to its own schema resolution");
         };
         assert_eq!(frame.payload::<&str>(&owner).unwrap(), &"lookup");
         assert!(pins.schema(source).is_none());
@@ -691,7 +701,9 @@ mod tests {
             .requires_native()
         };
         assert!(admitted(WireDocumentMode::Counted { source: rows }));
-        assert!(admitted(WireDocumentMode::Plan { source: frame }));
+        assert!(admitted(WireDocumentMode::SchemaResolution {
+            source: frame
+        }));
         assert!(!admitted(WireDocumentMode::Preview {
             source: rows,
             limit: 10
@@ -708,7 +720,7 @@ mod tests {
                 index: 0,
                 id: step,
                 ordinal: 0,
-                schema: WireSchema::from_model(&Schema::try_from_fields(Vec::new()).unwrap())
+                schema: WireSchema::from_model(&Schema::try_from_columns(Vec::new()).unwrap())
                     .unwrap(),
             })
             .unwrap();
@@ -795,7 +807,7 @@ mod tests {
                 index: 1,
                 id: WireStepId::from_model(&StepId::new("second").unwrap()),
                 ordinal: 1,
-                schema: WireSchema::from_model(&Schema::try_from_fields(Vec::new()).unwrap())
+                schema: WireSchema::from_model(&Schema::try_from_columns(Vec::new()).unwrap())
                     .unwrap(),
             })
             .unwrap();

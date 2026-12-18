@@ -13,7 +13,7 @@
 //! - Polars refuses it for another reason than the one the grid asks about, which sets it aside.
 //!
 //! Most refusals happen at schema resolution, so a cell is judged from the schema Polars resolves
-//! for its query, with no row read. A question that asks for [`Depth::Rows`] executes the query
+//! for its query, with no row read. A question that asks for [`Depth::Execution`] executes the query
 //! too, which is where a strict cast of a value, a length and a panic of Polars show. So does a
 //! cell the walk refuses by a rule, which names no stage, or by what the tables recorded at
 //! execution; a cell the walk says Polars refuses at schema resolution is held to schema
@@ -202,11 +202,11 @@ impl Case {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Depth {
     /// Only what it says at the schema resolution of the step.
-    Plan,
+    SchemaResolution,
     /// And, where the schema resolves, the execution of the step on the rows of the table. A cell
     /// is asked this far too where the walk says Polars refuses it at execution, whatever the depth
     /// is.
-    Rows,
+    Execution,
 }
 
 /// What a grid asks, which sets apart the refusals that answer it from the ones that do not.
@@ -262,7 +262,7 @@ impl Question {
         Self {
             walk_counts: |_| true,
             polars_counts: |_| true,
-            depth: Depth::Plan,
+            depth: Depth::SchemaResolution,
             dtypes: false,
             cannot_tell_counts: |_| false,
             empty_table: false,
@@ -591,7 +591,7 @@ fn panic_words(payload: &(dyn std::any::Any + Send)) -> String {
         .downcast_ref::<&str>()
         .map(|text| (*text).to_owned())
         .or_else(|| payload.downcast_ref::<String>().cloned())
-        .unwrap_or_else(|| "something that is no text".to_owned());
+        .unwrap_or_else(|| "something that is no message".to_owned());
     first_line(&said)
 }
 
@@ -624,7 +624,7 @@ fn judge_case(case: &Case, question: &Question) -> (Judged<Outcome>, bool) {
             let rows = walk.refusal().is_some_and(|refusal| {
                 !matches!(
                     refusal.refusal().source(),
-                    RefusalSource::Polars(Stage::Schema)
+                    RefusalSource::Polars(Stage::SchemaResolution)
                 )
             });
             let said = walk
@@ -662,7 +662,7 @@ fn judge_case(case: &Case, question: &Question) -> (Judged<Outcome>, bool) {
             .map(|(_, list)| polars::prelude::lit(list.clone()).implode(true))
     };
     let connected = Connected::new(&tables, &literals);
-    let rows = question.depth == Depth::Rows || walk_said_rows;
+    let rows = question.depth == Depth::Execution || walk_said_rows;
     let decided = std::cell::Cell::new(SCHEMA);
     let polars_started = Instant::now();
     // A panic of Polars is its answer, as a refusal is: one that unwinds to this thread, and one
@@ -730,10 +730,10 @@ fn judge_case(case: &Case, question: &Question) -> (Judged<Outcome>, bool) {
             .is_some_and(|words| words.contains(GIVES_NO_EXPRESSION))
     {
         panics::watch(|| {
-            let planned = ask::plan(step, 0, &case.working, connected)?;
-            plans_no_column(&walk, &planned).then(|| {
+            let resolved = ask::resolve_schema(step, 0, &case.working, connected)?;
+            resolves_no_column(&walk, &resolved).then(|| {
                 if question.names {
-                    names_difference(&walk, &planned, question.none_held)
+                    names_difference(&walk, &resolved, question.none_held)
                 } else {
                     Names::Agree
                 }
@@ -778,8 +778,8 @@ fn judge_case(case: &Case, question: &Question) -> (Judged<Outcome>, bool) {
                 .names
                 .then(|| {
                     panics::watch(|| {
-                        let planned = ask::plan(step, 0, &case.working, connected)?;
-                        Some(names_difference(&walk, &planned, question.none_held))
+                        let resolved = ask::resolve_schema(step, 0, &case.working, connected)?;
+                        Some(names_difference(&walk, &resolved, question.none_held))
                     })
                     .ok()
                     .flatten()
@@ -806,15 +806,15 @@ fn judge_case(case: &Case, question: &Question) -> (Judged<Outcome>, bool) {
                 && walk.not_known().is_none() =>
         {
             match panics::watch(|| {
-                let planned = ask::plan(step, 0, &case.working, connected)?;
+                let resolved = ask::resolve_schema(step, 0, &case.working, connected)?;
                 if question.dtypes
-                    && let Some(difference) = dtype_difference(step, &walk, &planned)
+                    && let Some(difference) = dtype_difference(step, &walk, &resolved)
                 {
                     return Some(Outcome::DtypeDiffers(difference));
                 }
                 if question.names {
                     return Some(
-                        match names_difference(&walk, &planned, question.none_held) {
+                        match names_difference(&walk, &resolved, question.none_held) {
                             Names::Agree => Outcome::BothAllow,
                             Names::Differ(words) => Outcome::NameDiffers(words),
                             Names::NotKnown(words) if (question.cannot_tell_counts)(&words) => {
@@ -851,9 +851,9 @@ fn judge_case(case: &Case, question: &Question) -> (Judged<Outcome>, bool) {
         && walk.not_known().is_none()
     {
         match panics::watch(|| {
-            let planned = ask::plan(step, 0, &case.working, connected)?;
-            planned.schema.as_ref().ok()?;
-            dtype_difference(step, &walk, &planned)
+            let resolved = ask::resolve_schema(step, 0, &case.working, connected)?;
+            resolved.schema.as_ref().ok()?;
+            dtype_difference(step, &walk, &resolved)
         }) {
             Ok(Some(difference)) => Outcome::DtypeDiffers(difference),
             Ok(None) | Err(_) => outcome,
@@ -910,16 +910,17 @@ pub fn exact_root_dtype_difference(case: &Case) -> Option<String> {
         return None;
     }
     let no_tables = |_: &str| None;
-    let planned =
-        panics::watch(|| ask::plan(step, 0, &case.working, Connected::tables(&no_tables)))
-            .ok()??;
-    let trace = planned
+    let resolved = panics::watch(|| {
+        ask::resolve_schema(step, 0, &case.working, Connected::tables(&no_tables))
+    })
+    .ok()??;
+    let trace = resolved
         .traces
         .iter()
         .find(|trace| trace.location == *expression.location())?;
     match &trace.root {
         ask::Said::Dtype(_, said, _) if *said != claimed => {
-            Some(format!("the walk gives {claimed}, Polars plans {said}"))
+            Some(format!("the walk gives {claimed}, Polars resolves {said}"))
         }
         _ => None,
     }
@@ -961,10 +962,11 @@ pub fn exact_end_dtype_difference(case: &Case) -> Option<String> {
         .dtype()?;
     let claimed = dageist_catalog::allowed::dtype_name(claimed);
     let no_tables = |_: &str| None;
-    let planned =
-        panics::watch(|| ask::plan(step, 0, &case.working, Connected::tables(&no_tables)))
-            .ok()??;
-    let trace = planned
+    let resolved = panics::watch(|| {
+        ask::resolve_schema(step, 0, &case.working, Connected::tables(&no_tables))
+    })
+    .ok()??;
+    let trace = resolved
         .traces
         .iter()
         .find(|trace| trace.location == *expression.location())?;
@@ -972,11 +974,11 @@ pub fn exact_end_dtype_difference(case: &Case) -> Option<String> {
 }
 
 /// Where the dtype `claimed` that the walk gives for the end of an expression is not the dtype
-/// Polars resolved there, as [`planned_end`] says: the words of how. No difference is reported
+/// Polars resolved there, as [`resolved_end`] says: the words of how. No difference is reported
 /// where Polars resolved no single column.
 #[must_use]
 pub fn end_dtype_difference(claimed: &str, trace: &ask::Traced) -> Option<String> {
-    match planned_end(trace) {
+    match resolved_end(trace) {
         ask::Said::Dtype(_, said, _) => exact_dtype_difference(claimed, said),
         _ => None,
     }
@@ -985,7 +987,7 @@ pub fn end_dtype_difference(claimed: &str, trace: &ask::Traced) -> Option<String
 /// What Polars resolved for the end of an expression: what it has after the last call, or after the
 /// first call where no method follows it.
 #[must_use]
-pub fn planned_end(trace: &ask::Traced) -> &ask::Said {
+pub fn resolved_end(trace: &ask::Traced) -> &ask::Said {
     trace.methods.last().unwrap_or(&trace.root)
 }
 
@@ -1023,10 +1025,11 @@ pub fn exact_method_dtype_difference(case: &Case, method: usize) -> Option<Strin
         .dtype()?;
     let claimed = dageist_catalog::allowed::dtype_name(claimed);
     let no_tables = |_: &str| None;
-    let planned =
-        panics::watch(|| ask::plan(step, 0, &case.working, Connected::tables(&no_tables)))
-            .ok()??;
-    let trace = planned
+    let resolved = panics::watch(|| {
+        ask::resolve_schema(step, 0, &case.working, Connected::tables(&no_tables))
+    })
+    .ok()??;
+    let trace = resolved
         .traces
         .iter()
         .find(|trace| trace.location == *expression.location())?;
@@ -1040,9 +1043,9 @@ pub fn exact_method_dtype_difference(case: &Case, method: usize) -> Option<Strin
 /// the tables write them, where the claim is open only at the positions where it writes `?`; `None`
 /// where they agree.
 #[must_use]
-pub fn exact_dtype_difference(claimed: &str, planned: &str) -> Option<String> {
-    (!agrees_where_open(claimed, planned))
-        .then(|| format!("the walk gives {claimed}, Polars plans {planned}"))
+pub fn exact_dtype_difference(claimed: &str, resolved: &str) -> Option<String> {
+    (!agrees_where_open(claimed, resolved))
+        .then(|| format!("the walk gives {claimed}, Polars resolves {resolved}"))
 }
 
 /// Whether the dtype Polars resolves, written as the tables write it, is what the walk claims,
@@ -1051,12 +1054,12 @@ pub fn exact_dtype_difference(claimed: &str, planned: &str) -> Option<String> {
 /// which any string there agrees with. Everything else of the claim must be the resolved dtype's,
 /// in the order it is written.
 #[must_use]
-pub fn agrees_where_open(claimed: &str, planned: &str) -> bool {
+pub fn agrees_where_open(claimed: &str, resolved: &str) -> bool {
     let mut pieces = claimed.split('?');
     let Some(first) = pieces.next() else {
-        return claimed == planned;
+        return claimed == resolved;
     };
-    let Some(mut rest) = planned.strip_prefix(first) else {
+    let Some(mut rest) = resolved.strip_prefix(first) else {
         return false;
     };
     let pieces: Vec<&str> = pieces.collect();
@@ -1077,7 +1080,7 @@ pub fn agrees_where_open(claimed: &str, planned: &str) -> bool {
 /// Whether Polars resolves no column for the item of the step the walk gives no expression, the one
 /// whose location is the shortest: it gives an empty list of names after its last call.
 #[must_use]
-pub fn plans_no_column(walk: &dageist_editor::document::Walk, planned: &ask::Planned) -> bool {
+pub fn resolves_no_column(walk: &dageist_editor::document::Walk, resolved: &ask::Resolved) -> bool {
     let Some(item) = walk
         .expressions()
         .iter()
@@ -1086,15 +1089,15 @@ pub fn plans_no_column(walk: &dageist_editor::document::Walk, planned: &ask::Pla
     else {
         return false;
     };
-    item_plans_no_column(item, planned)
+    item_resolves_no_column(item, resolved)
 }
 
 /// Whether Polars gives the expression an empty list of names after its last call.
-fn item_plans_no_column(
+fn item_resolves_no_column(
     item: &dageist_editor::document::WalkedExpression,
-    planned: &ask::Planned,
+    resolved: &ask::Resolved,
 ) -> bool {
-    planned
+    resolved
         .traces
         .iter()
         .find(|trace| trace.location == *item.location())
@@ -1126,12 +1129,12 @@ enum Names {
 /// not compared.
 fn names_difference(
     walk: &dageist_editor::document::Walk,
-    planned: &ask::Planned,
+    resolved: &ask::Resolved,
     none_held: bool,
 ) -> Names {
     let mut difference = None;
     for expression in walk.expressions() {
-        let Some(trace) = planned
+        let Some(trace) = resolved
             .traces
             .iter()
             .find(|trace| trace.location == *expression.location())
@@ -1145,9 +1148,9 @@ fn names_difference(
             };
             if walked != said && difference.is_none() {
                 let location = if at == 0 {
-                    format!("{} at the start", expression.location())
+                    format!("{} at the root", expression.location())
                 } else {
-                    format!("{} after link {at}", expression.location())
+                    format!("{} after method {at}", expression.location())
                 };
                 difference = Some(format!(
                     "{location}: the walk names {walked:?}, Polars names {said:?}"
@@ -1166,13 +1169,13 @@ fn names_difference(
         Some(expression)
             if none_held
                 && expression.gives_no_expression()
-                && item_plans_no_column(expression, planned) =>
+                && item_resolves_no_column(expression, resolved) =>
         {
             Names::None
         }
         Some(expression)
             if expression.names().last().is_some_and(Option::is_none)
-                && planned
+                && resolved
                     .traces
                     .iter()
                     .find(|trace| trace.location == *expression.location())
@@ -1200,10 +1203,10 @@ fn names_difference(
 fn dtype_difference(
     step: &dageist_editor::document::Step,
     walk: &dageist_editor::document::Walk,
-    planned: &ask::Planned,
+    resolved: &ask::Resolved,
 ) -> Option<String> {
     for expression in walk.expressions() {
-        let Some(trace) = planned
+        let Some(trace) = resolved
             .traces
             .iter()
             .find(|trace| trace.location == *expression.location())
@@ -1225,12 +1228,12 @@ fn dtype_difference(
             }
         };
         let (root, methods) = ask::claimed_classes(step, expression);
-        if let Some(difference) = differs("at the start".to_owned(), root, &trace.root) {
+        if let Some(difference) = differs("at the root".to_owned(), root, &trace.root) {
             return Some(difference);
         }
         for (at, said) in trace.methods.iter().enumerate() {
             if let Some(difference) = differs(
-                format!("after link {}", at + 1),
+                format!("after method {}", at + 1),
                 methods.get(at).copied().flatten(),
                 said,
             ) {

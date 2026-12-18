@@ -10,7 +10,7 @@ source_references = ["src/lib.rs#reported_bytes"]
 format = { identity = "dageist-fixture::bytes", revision = 1 }
 generator_identity = { identity = "dageist-fixture::bytes", revision = 1 }
 encoding = "raw-bytes"
-limits = { bytes = 4096, nodes = 0, depth = 0, text_units = 0, operations = 0 }
+limits = { bytes = 4096, nodes = 0, depth = 0, string_units = 0, operations = 0 }
 requirements = { features = [], capabilities = ["replay", "case-capture"] }
 min_evaluated = 1
 max_generation_rejections = 0
@@ -24,7 +24,7 @@ source_references = ["src/lib.rs#reported_bytes"]
 format = { identity = "dageist-fixture::streaming", revision = 1 }
 generator_identity = { identity = "dageist-fixture::streaming", revision = 1 }
 encoding = "structured"
-limits = { bytes = 4096, nodes = 0, depth = 0, text_units = 0, operations = 0 }
+limits = { bytes = 4096, nodes = 0, depth = 0, string_units = 0, operations = 0 }
 requirements = { features = [], capabilities = ["replay", "case-capture"] }
 min_evaluated = 1
 max_generation_rejections = 0
@@ -38,7 +38,7 @@ source_references = ["src/lib.rs#reported_units", "src/lib.rs#use_node"]
 format = { identity = "dageist-fixture::structured", revision = 1 }
 generator_identity = { identity = "dageist-fixture::structured", revision = 1 }
 encoding = "structured"
-limits = { bytes = 4096, nodes = 8, depth = 8, text_units = 8, operations = 8 }
+limits = { bytes = 4096, nodes = 8, depth = 8, string_units = 8, operations = 8 }
 requirements = { features = [], capabilities = ["replay", "case-capture"] }
 min_evaluated = 1
 max_generation_rejections = 0

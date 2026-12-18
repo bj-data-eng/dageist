@@ -7,7 +7,13 @@
  * in [limits.ts](./limits.ts) names.
  */
 
-import type { ChoiceView, EntryView, KindView, NoneView, ParameterView } from '@dageist/host';
+import type {
+  ChoiceView,
+  EntryView,
+  ParameterKindView,
+  NoneView,
+  ParameterView,
+} from '@dageist/host';
 
 import { CONDITION_PREDICATES, argumentOf } from './catalogue';
 
@@ -47,7 +53,7 @@ export type OneControl =
   | { readonly control: 'none'; readonly why: string };
 
 /** Returns how an argument of `kind` is drawn on its own: every kind but a pair of pairs has a drawing. */
-export function oneControlOf(kind: KindView): OneControl {
+export function oneControlOf(kind: ParameterKindView): OneControl {
   switch (kind.kind) {
     case 'expression':
       return { control: 'expression' };
@@ -153,7 +159,7 @@ export function offersFields(control: ParameterControl): boolean {
  * its first value: a Boolean and a choice are first set to the word the engine's table of options
  * gives, and every other kind is added by asking the engine for its first value.
  */
-export function startsWithEngineWord(kind: KindView): boolean {
+export function startsWithEngineWord(kind: ParameterKindView): boolean {
   return kind.kind === 'boolean' || kind.kind === 'choice';
 }
 

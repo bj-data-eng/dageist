@@ -118,8 +118,8 @@ fn native_worker_negotiates_and_matches_all_eight_questions() {
     streamed_literal(&in_process, &worker, &stream_request);
     agrees(
         "small question after streaming",
-        in_process.read_date(&stream_request, "29.02.2024"),
-        worker.read_date(&stream_request, "29.02.2024"),
+        in_process.parse_date(&stream_request, "29.02.2024"),
+        worker.parse_date(&stream_request, "29.02.2024"),
         "2024-02-29".to_owned(),
     );
     let after_stream = worker
@@ -177,28 +177,28 @@ fn native_worker_refuses_a_duration_polars_panics_on_and_keeps_answering() {
             "ms",
         ),
         (
-            "round nanoseconds by a length of nothing",
+            "round nanoseconds by a zero duration",
             "0d",
             datetime(TimeUnit::Nanoseconds, None),
             "ns",
         ),
         (
-            "round an unknown moment by a length of nothing",
+            "round an unknown `Datetime` by a zero duration",
             "0ns",
             TemporalDtype::Unknown,
             "ns",
         ),
     ];
-    for (probe, text, on, unit) in refused {
+    for (probe, duration, on, unit) in refused {
         let error = agrees_on_refusal(
             probe,
-            in_process.check_duration(&request, text, DurationUse::Round, &on),
-            worker.check_duration(&request, text, DurationUse::Round, &on),
+            in_process.check_duration(&request, duration, DurationUse::Round, &on),
+            worker.check_duration(&request, duration, DurationUse::Round, &on),
         );
         assert_eq!(
             error.reason(),
             format!(
-                "interval {text} is too small for time unit {unit} and was rounded down to zero"
+                "interval {duration} is too small for time unit {unit} and was rounded down to zero"
             ),
             "{probe}"
         );
@@ -212,9 +212,9 @@ fn native_worker_refuses_a_duration_polars_panics_on_and_keeps_answering() {
     // it is, and a round by a duration the time unit holds works.
     let microseconds = datetime(TimeUnit::Microseconds, None);
     agrees(
-        "cut microseconds by a nanosecond",
-        in_process.check_duration(&request, "1ns", DurationUse::Cut, &microseconds),
-        worker.check_duration(&request, "1ns", DurationUse::Cut, &microseconds),
+        "truncate microseconds by a nanosecond",
+        in_process.check_duration(&request, "1ns", DurationUse::Truncate, &microseconds),
+        worker.check_duration(&request, "1ns", DurationUse::Truncate, &microseconds),
         (),
     );
     agrees(
@@ -672,7 +672,7 @@ fn native_worker_refuses_a_zoned_calendar_range_at_the_edge_of_the_calendar_and_
     let in_process = InProcessEngine::new();
     let refused = [
         (
-            "the step after the end passes the last moment",
+            "the step after the end passes the last `Datetime`",
             zoned_range(
                 ([262_142, 12, 28, 0, 0], [262_142, 12, 31, 1, 0]),
                 None,
@@ -690,7 +690,7 @@ fn native_worker_refuses_a_zoned_calendar_range_at_the_edge_of_the_calendar_and_
             ),
         ),
         (
-            "UTC bounds at the last moment, cast to a zone ahead of it",
+            "UTC bounds at the last `Datetime`, cast to a zone ahead of it",
             zoned_range(
                 ([262_142, 12, 31, 23, 30], [262_142, 12, 31, 23, 45]),
                 Some("UTC"),
@@ -699,7 +699,7 @@ fn native_worker_refuses_a_zoned_calendar_range_at_the_edge_of_the_calendar_and_
             ),
         ),
         (
-            "a UTC bound at the first moment, cast to a zone behind it",
+            "a UTC bound at the first `Datetime`, cast to a zone behind it",
             zoned_range(
                 ([-262_143, 1, 1, 0, 30], [-262_143, 1, 4, 0, 0]),
                 Some("UTC"),
@@ -899,7 +899,7 @@ fn write_documents_with_missing_owner(path: &Path) {
         .column("owner")
         .expect("owners")
         .str()
-        .expect("text owners")
+        .expect("string owners")
         .iter()
         .enumerate()
         .map(|(index, value)| if index == 1 { None } else { value })
@@ -1061,10 +1061,10 @@ fn native_worker_reads_connected_inputs_and_preserves_their_descriptions() {
     let request = RequestContext::new(Instant::now() + Duration::from_secs(30));
     input_parameters(&local, &worker, &request);
     let local_cutoff = local
-        .read_parameter(&request, "Date", "2024-02-29")
+        .parse_parameter(&request, "Date", "2024-02-29")
         .expect("native date");
     let remote_cutoff = worker
-        .read_parameter(&request, "Date", "2024-02-29")
+        .parse_parameter(&request, "Date", "2024-02-29")
         .expect("remote date");
     let leap_day = Scalar::new(Dtype::Date, ScalarValue::Date(19_782)).expect("the expected date");
     assert_eq!(local_cutoff, leap_day);
@@ -1200,14 +1200,14 @@ fn input_parameters(local: &InProcessEngine, worker: &EngineClient, request: &Re
     ] {
         agrees(
             spelling,
-            local.read_parameter(request, spelling, text),
-            worker.read_parameter(request, spelling, text),
+            local.parse_parameter(request, spelling, text),
+            worker.parse_parameter(request, spelling, text),
             Scalar::new(dtype, value).expect("the expected scalar"),
         );
     }
     for (dtype, text, expected) in [
-        ("Int64", "1.5", r#""1.5" is not a whole number"#),
-        ("Float64", "NaN", r#""NaN" is not a number"#),
+        ("Int64", "1.5", r#""1.5" is not an integer"#),
+        ("Float64", "NaN", r#""NaN" is not a float"#),
         ("Boolean", "yes", r#""yes" is neither true nor false"#),
         ("Date", "not a date", r#""not a date" is not a date"#),
         (
@@ -1218,8 +1218,8 @@ fn input_parameters(local: &InProcessEngine, worker: &EngineClient, request: &Re
     ] {
         let error = input_refusal(
             dtype,
-            local.read_parameter(request, dtype, text),
-            worker.read_parameter(request, dtype, text),
+            local.parse_parameter(request, dtype, text),
+            worker.parse_parameter(request, dtype, text),
         );
         assert_eq!(error.to_string(), expected, "{dtype}");
         assert!(error.is_invalid_request(), "{dtype}");
@@ -1339,15 +1339,15 @@ fn connected_descriptions(cutoff: InputDescription) -> Vec<InputDescription> {
 }
 
 #[test]
-fn native_worker_loads_windows_and_stored_tables_with_exact_metadata() {
+fn native_worker_loads_working_windows_and_stored_tables_with_exact_metadata() {
     let spill = SpillRoot::new("table-metadata");
-    assert_window_and_stored_metadata(&spill, &spill.0);
+    assert_working_window_and_stored_metadata(&spill, &spill.0);
 }
 
 #[cfg(windows)]
 #[test]
 #[ignore = "requires DAGEIST_TEST_UNC_ROOT to name an existing writable UNC directory"]
-fn native_worker_loads_windows_and_stored_tables_from_unc_paths() {
+fn native_worker_loads_working_windows_and_stored_tables_from_unc_paths() {
     use std::path::{Component, Prefix};
 
     let root = PathBuf::from(
@@ -1361,10 +1361,10 @@ fn native_worker_loads_windows_and_stored_tables_from_unc_paths() {
     );
     let data = SpillRoot::under(&root, "unc-tables");
     let spill = SpillRoot::new("unc-spill");
-    assert_window_and_stored_metadata(&spill, &data.0);
+    assert_working_window_and_stored_metadata(&spill, &data.0);
 }
 
-fn assert_window_and_stored_metadata(spill: &SpillRoot, data: &Path) {
+fn assert_working_window_and_stored_metadata(spill: &SpillRoot, data: &Path) {
     let worker = launch_worker(spill, dageist_catalog::compatibility_digest());
     let startup = RequestContext::new(Instant::now() + Duration::from_secs(5));
     let ready = worker.readiness(&startup).expect("a verified Welcome");
@@ -1416,8 +1416,8 @@ fn assert_window_and_stored_metadata(spill: &SpillRoot, data: &Path) {
             .expect("remote window");
         agrees(
             &format!("window for {keys} keys in {}", directory.display()),
-            local.table_metadata(&request, TableRef::Window(&native)),
-            worker.table_metadata(&request, TableRef::Window(&remote)),
+            local.table_metadata(&request, TableRef::WorkingWindow(&native)),
+            worker.table_metadata(&request, TableRef::WorkingWindow(&remote)),
             key_metadata(height),
         );
     }
@@ -1470,7 +1470,7 @@ fn assert_window_and_stored_metadata(spill: &SpillRoot, data: &Path) {
 /// The limits the engine holds a request to, one request past each.
 #[test]
 fn native_worker_refuses_a_request_just_past_each_limit_and_keeps_running() {
-    const WINDOW_KEYS: u32 = 50_000;
+    const WORKING_WINDOW_KEYS: u32 = 50_000;
     const BLOCK_ROWS: usize = 10_000;
     const WORKING_ROWS: usize = 100_000;
     const COLUMN_VALUES: i64 = 1_000_000;
@@ -1503,12 +1503,12 @@ fn native_worker_refuses_a_request_just_past_each_limit_and_keeps_running() {
     // A window of more keys than a window may hold is refused, though the table has few keys.
     worker_refusal(
         "a window one key past the limit",
-        Limit::WindowKeys,
-        worker.load_keys(&request, &parts, "document_id", WINDOW_KEYS + 1),
+        Limit::WorkingWindowKeys,
+        worker.load_keys(&request, &parts, "document_id", WORKING_WINDOW_KEYS + 1),
     );
     still_running();
     let remote_window = worker
-        .load_keys(&request, &parts, "document_id", WINDOW_KEYS)
+        .load_keys(&request, &parts, "document_id", WORKING_WINDOW_KEYS)
         .expect("a window at the limit");
 
     // A block of more rows than a block may hold is refused, though the table has few rows.
@@ -1516,7 +1516,7 @@ fn native_worker_refuses_a_request_just_past_each_limit_and_keeps_running() {
         .open_parquet(&request, &parts)
         .expect("a stored table");
     for (role, remote) in [
-        ("window", TableRef::Window(&remote_window)),
+        ("window", TableRef::WorkingWindow(&remote_window)),
         ("stored", TableRef::Stored(&remote_stored)),
     ] {
         worker_refusal(
@@ -1651,9 +1651,9 @@ fn key_metadata(height: usize) -> TableMetadata {
         ("amount", "f64", true),
         ("confirmed", "bool", false),
     ]
-    .map(|(name, data_type, numeric)| ColumnInfo {
+    .map(|(name, dtype, numeric)| ColumnInfo {
         name: name.into(),
-        data_type: data_type.into(),
+        dtype: dtype.into(),
         numeric,
     })
     .to_vec();
@@ -1766,7 +1766,7 @@ fn non_utf8_table_path(
 }
 
 #[test]
-fn native_worker_streams_exact_window_and_stored_arrow_blocks() {
+fn native_worker_streams_exact_working_window_and_stored_arrow_blocks() {
     let spill = SpillRoot::new("arrow-blocks");
     let worker = launch_worker(&spill, dageist_catalog::compatibility_digest());
     let startup = RequestContext::new(Instant::now() + Duration::from_secs(5));
@@ -1805,8 +1805,8 @@ fn native_worker_streams_exact_window_and_stored_arrow_blocks() {
     for (role, native, remote, height) in [
         (
             "window",
-            TableRef::Window(&local_window),
-            TableRef::Window(&remote_window),
+            TableRef::WorkingWindow(&local_window),
+            TableRef::WorkingWindow(&remote_window),
             5,
         ),
         (
@@ -1965,7 +1965,7 @@ fn assert_multichunk_arrow_block(
         .map(|index| format!("{index:05}:{suffix}"))
         .collect();
     let mut part = df!("document_id" => vec![1_i64; ROWS], "payload" => values)
-        .expect("rows with a distinct text value per row");
+        .expect("rows with a distinct string value per row");
     let path = directory.join("part-00000.parquet");
     ParquetWriter::new(fs::File::create(path).expect("a test-owned Parquet file"))
         .finish(&mut part)
@@ -2367,7 +2367,7 @@ fn streamed_literal(
         chunk.fill(marker);
     }
     let string = String::from_utf8(bytes).expect("the stream fixture is ASCII");
-    // Both wire string values carry the full text in JSON. The ASCII contents alone exceed
+    // Both wire string values carry the full string in JSON. The ASCII contents alone exceed
     // the ordinary control-frame limit, even before adding the request or reply fields.
     let control_limit = FrameKind::Control.payload_limit();
     assert!(string.len() > control_limit);
@@ -2405,14 +2405,14 @@ fn dates_and_patterns(
     let leap_day = "29.02.2024";
     agrees(
         "canonical leap day",
-        local.read_date(request, leap_day),
-        worker.read_date(request, leap_day),
+        local.parse_date(request, leap_day),
+        worker.parse_date(request, leap_day),
         "2024-02-29".to_owned(),
     );
     agrees_on_refusal(
         "invalid date",
-        local.read_date(request, "not a date"),
-        worker.read_date(request, "not a date"),
+        local.parse_date(request, "not a date"),
+        worker.parse_date(request, "not a date"),
     );
 
     let pattern = r"(?<year>[0-9]{4})-([0-9]{2})-([0-9]{2})";
@@ -2463,16 +2463,16 @@ fn durations_and_ranges(
     let utc = TemporalDtype::Datetime(TimeUnit::Milliseconds, Some("UTC".to_owned()));
     let interval = "2d12h";
     agrees(
-        "cut UTC by days and hours",
-        local.check_duration(request, interval, DurationUse::Cut, &utc),
-        worker.check_duration(request, interval, DurationUse::Cut, &utc),
+        "truncate UTC by days and hours",
+        local.check_duration(request, interval, DurationUse::Truncate, &utc),
+        worker.check_duration(request, interval, DurationUse::Truncate, &utc),
         (),
     );
     let day = TemporalDtype::Date;
     let error = agrees_on_refusal(
-        "cut a date by days and hours",
-        local.check_duration(request, interval, DurationUse::Cut, &day),
-        worker.check_duration(request, interval, DurationUse::Cut, &day),
+        "truncate a date by days and hours",
+        local.check_duration(request, interval, DurationUse::Truncate, &day),
+        worker.check_duration(request, interval, DurationUse::Truncate, &day),
     );
     assert_eq!(
         error.reason(),
@@ -2515,12 +2515,12 @@ fn durations_and_ranges(
 fn check_interruption(questions: &dyn PolarsQuestions) {
     let request = RequestContext::new(Instant::now());
     assert!(matches!(
-        questions.read_date(&request, "not a date"),
+        questions.parse_date(&request, "not a date"),
         Err(QueryError::Engine(error)) if error.is_deadline_exceeded() && !error.is_cancelled()
     ));
     request.cancel();
     assert!(matches!(
-        questions.read_date(&request, "not a date"),
+        questions.parse_date(&request, "not a date"),
         Err(QueryError::Engine(error)) if error.is_cancelled() && !error.is_deadline_exceeded()
     ));
 }
@@ -2706,7 +2706,7 @@ fn native_worker_matches_document_modes_and_zero_row_observations() {
     }
 
     fn schema<const N: usize>(fields: [(&str, Dtype); N]) -> Schema {
-        Schema::try_from_fields(
+        Schema::try_from_columns(
             fields
                 .into_iter()
                 .map(|(name, dtype)| Field::new(name, dtype))
@@ -2945,7 +2945,7 @@ fn native_worker_matches_document_modes_and_zero_row_observations() {
             );
             for (mode, count) in [
                 (
-                    DocumentMode::Plan {
+                    DocumentMode::SchemaResolution {
                         source: &source,
                         stop: &|| false,
                     },
@@ -3000,7 +3000,7 @@ fn native_worker_matches_document_modes_and_zero_row_observations() {
                     .execute_document(
                         &request,
                         &inputs,
-                        DocumentMode::Plan {
+                        DocumentMode::SchemaResolution {
                             source: &source,
                             stop: &|| stop.get()
                         },
@@ -3084,7 +3084,7 @@ fn native_worker_reaps_a_cancelled_admitted_document_and_replaces_its_leases() {
     fs::write(&source, b"value\n1\n2\n3\n").unwrap();
     let worker = launch_worker(&spill, dageist_catalog::compatibility_digest());
     let original = worker.readiness(&with_deadline(5)).unwrap();
-    let schema = Schema::try_from_fields(vec![Field::new("value", Dtype::Int64)]).unwrap();
+    let schema = Schema::try_from_columns(vec![Field::new("value", Dtype::Int64)]).unwrap();
     let expected = Preview::new(
         vec![ColumnDescription::new(
             "value".to_owned(),
@@ -3121,7 +3121,7 @@ fn native_worker_reaps_a_cancelled_admitted_document_and_replaces_its_leases() {
     let result = worker.execute_document(
         &request,
         &Inputs::new(),
-        DocumentMode::Plan {
+        DocumentMode::SchemaResolution {
             source: &old_frame,
             stop: &|| false,
         },
@@ -3130,7 +3130,7 @@ fn native_worker_reaps_a_cancelled_admitted_document_and_replaces_its_leases() {
     );
     assert!(
         gate.admitted,
-        "the stock worker reached its exact native Plan turn"
+        "the stock worker reached its exact native schema resolution turn"
     );
     assert!(matches!(
         result,
@@ -3174,7 +3174,7 @@ fn native_worker_reaps_a_cancelled_admitted_document_and_replaces_its_leases() {
     }
     drop((old_frame, old_rows));
     assert_eq!(
-        worker.read_date(&check, "29.02.2024").unwrap(),
+        worker.parse_date(&check, "29.02.2024").unwrap(),
         "2024-02-29"
     );
     drop(collect(&check));
@@ -3187,7 +3187,7 @@ fn native_worker_reaps_a_cancelled_admitted_document_and_replaces_its_leases() {
 
 #[cfg(unix)]
 #[test]
-fn native_worker_exits_when_its_stdin_owner_is_terminated_during_a_plan() {
+fn native_worker_exits_when_its_stdin_owner_is_terminated_during_a_schema_resolution() {
     use std::io::{Read, Write};
     use std::process::{Child, Command, ExitStatus, Stdio};
     use std::sync::mpsc;
@@ -3201,7 +3201,7 @@ fn native_worker_exits_when_its_stdin_owner_is_terminated_during_a_plan() {
     use dageist_engine_contract::{Field, Schema, StepId};
 
     const WAIT: Duration = Duration::from_secs(5);
-    const PLAN_BUDGET: Duration = Duration::from_secs(30);
+    const SCHEMA_RESOLUTION_BUDGET: Duration = Duration::from_secs(30);
 
     struct OwnedChild(Child);
 
@@ -3301,7 +3301,7 @@ fn native_worker_exits_when_its_stdin_owner_is_terminated_during_a_plan() {
 
     let request = |operation| {
         ControlBody::Request(WireRequest {
-            remaining_ms: u64::try_from(PLAN_BUDGET.as_millis()).unwrap(),
+            remaining_ms: u64::try_from(SCHEMA_RESOLUTION_BUDGET.as_millis()).unwrap(),
             parent_document: None,
             operation,
         })
@@ -3318,22 +3318,22 @@ fn native_worker_exits_when_its_stdin_owner_is_terminated_during_a_plan() {
         panic!("the worker opens the fixture scan");
     };
     let step = WireStepId::from_model(&StepId::new("first").unwrap());
-    let plan_started = Instant::now();
+    let schema_resolution_started = Instant::now();
     send(
         RequestId::new(2),
         request(WireOperation::Document(WireDocumentRequest {
-            mode: WireDocumentMode::Plan { source: frame },
+            mode: WireDocumentMode::SchemaResolution { source: frame },
             steps: vec![step.clone()],
             inputs: WireInputs(vec![]),
         })),
     );
     let ControlBody::Walk(turn) = receive(RequestId::new(2)) else {
-        panic!("the native Plan is admitted and awaiting its first decision");
+        panic!("the native schema resolution is admitted and awaiting its first decision");
     };
     assert_eq!((turn.index, turn.ordinal, turn.id), (0, 0, step));
     assert_eq!(
         turn.schema.into_model().unwrap(),
-        Schema::try_from_fields(vec![Field::new("value", Dtype::Int64)]).unwrap()
+        Schema::try_from_columns(vec![Field::new("value", Dtype::Int64)]).unwrap()
     );
     // Keep the worker's stdout open, so only EOF on its stdin explains exit.
     let _worker_output = reader.join().expect("the three worker replies were read");
@@ -3345,7 +3345,7 @@ fn native_worker_exits_when_its_stdin_owner_is_terminated_during_a_plan() {
     assert!(!owner.wait_until(exit_deadline).success());
     assert!(worker.wait_until(exit_deadline).success());
     assert!(
-        plan_started.elapsed() < PLAN_BUDGET,
-        "the worker exits before the unanswered Plan can expire"
+        schema_resolution_started.elapsed() < SCHEMA_RESOLUTION_BUDGET,
+        "the worker exits before the unanswered schema resolution can expire"
     );
 }

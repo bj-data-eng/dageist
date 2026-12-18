@@ -2,7 +2,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
 use dageist_engine_contract::polars::{
-    DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, PatternError,
+    DateParseError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, PatternError,
     QueryError, QuestionContext, RangeCount, RangeError, RangeRequest, TemporalDtype,
 };
 use dageist_engine_contract::{
@@ -79,10 +79,10 @@ fn duration_document() -> Document {
         r#"{
             "version": 1,
             "steps": [{
-                "id": "truncate_moment",
+                "id": "truncate_datetime",
                 "call": {"entry": "LazyFrame.select", "arguments": {
                     "exprs": {"list": [{"expression": {
-                        "root": {"entry": "polars.col", "arguments": {"name": {"columns": ["moment"]}}},
+                        "root": {"entry": "polars.col", "arguments": {"name": {"columns": ["datetime"]}}},
                         "methods": [{"entry": "Expr.dt.truncate", "arguments": {
                             "every": {"expression": {
                                 "root": {"entry": "polars.lit", "arguments": {"value": {"string": "2d12h"}}},
@@ -98,8 +98,8 @@ fn duration_document() -> Document {
 }
 
 fn duration_schema() -> Schema {
-    Schema::try_from_fields(vec![Field::new(
-        "moment",
+    Schema::try_from_columns(vec![Field::new(
+        "datetime",
         Dtype::Datetime(TimeUnit::Microseconds, Some("UTC".to_owned())),
     )])
     .unwrap()
@@ -157,11 +157,11 @@ impl LocalPolarsQuestions for DurationProbe<'_> {
         panic!("unexpected cast literal question");
     }
 
-    fn read_date(
+    fn parse_date(
         &self,
         _request: &RequestContext,
         _text: &str,
-    ) -> Result<String, QueryError<DateReadError>> {
+    ) -> Result<String, QueryError<DateParseError>> {
         panic!("unexpected date question");
     }
 
@@ -198,7 +198,7 @@ impl LocalPolarsQuestions for DurationProbe<'_> {
     ) -> Result<(), QueryError<DurationError>> {
         assert!(std::ptr::eq(request, self.request));
         assert_eq!(text, "2d12h");
-        assert_eq!(using, DurationUse::Cut);
+        assert_eq!(using, DurationUse::Truncate);
         assert_eq!(
             on,
             &TemporalDtype::Datetime(TimeUnit::Microseconds, Some("UTC".to_owned()))

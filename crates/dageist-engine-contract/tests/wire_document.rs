@@ -28,7 +28,7 @@ where
 #[test]
 fn document_starts_and_gate_messages_have_explicit_shapes() {
     for mode in [
-        json!({"kind": "plan", "source": {"epoch": 2, "token": 3, "kind": "frame"}}),
+        json!({"kind": "schema_resolution", "source": {"epoch": 2, "token": 3, "kind": "frame"}}),
         json!({"kind": "counted", "source": {"epoch": 2, "token": 4, "kind": "working_rows"}}),
         json!({
             "kind": "preview",
@@ -42,22 +42,22 @@ fn document_starts_and_gate_messages_have_explicit_shapes() {
     }
 
     let turn: WireWalkTurn =
-        assert_shape(json!({"index": 5, "id": "first", "ordinal": 1, "schema": {"fields": []}}));
+        assert_shape(json!({"index": 5, "id": "first", "ordinal": 1, "schema": {"columns": []}}));
     turn.validate().expect("valid exact-schema turn");
     let _: WireDecision = assert_shape(json!({"kind": "stop"}));
 
     let bad_turn: WireWalkTurn =
-        assert_shape(json!({"index": 5, "id": "", "ordinal": 1, "schema": {"fields": []}}));
+        assert_shape(json!({"index": 5, "id": "", "ordinal": 1, "schema": {"columns": []}}));
     assert!(bad_turn.validate().is_err());
     assert!(
         serde_json::from_str::<WireWalkTurn>(
-            r#"{"index":5,"index":6,"id":"first","ordinal":1,"schema":{"fields":[]}}"#,
+            r#"{"index":5,"index":6,"id":"first","ordinal":1,"schema":{"columns":[]}}"#,
         )
         .is_err()
     );
     assert!(
         serde_json::from_value::<WireWalkTurn>(json!({
-            "index": 5, "id": "first", "ordinal": 1, "schema": {"fields": []}, "input_facts": {}
+            "index": 5, "id": "first", "ordinal": 1, "schema": {"columns": []}, "input_facts": {}
         }))
         .is_err()
     );
@@ -68,8 +68,8 @@ fn document_gate_allow_stop_and_engine_failure_are_distinct() {
     let id = StepId::new("middle").expect("step identifier");
     let call = Call::from_parts("select", vec![]);
     let methods = [
-        Call::from_parts("first_link", vec![]),
-        Call::from_parts("second_link", vec![]),
+        Call::from_parts("first_method", vec![]),
+        Call::from_parts("second_method", vec![]),
     ];
     let allowed = WireDecision::from_model(&Ok(StepDecision::Allow(AllowedStep {
         index: 5,
@@ -98,11 +98,11 @@ fn document_gate_allow_stop_and_engine_failure_are_distinct() {
     );
     let methods = methods
         .into_iter()
-        .map(|method| method.into_model(policy).expect("linked call"))
+        .map(|method| method.into_model(policy).expect("a call with its methods"))
         .collect::<Vec<_>>();
     assert_eq!(
         methods.iter().map(Call::entry_id).collect::<Vec<_>>(),
-        ["first_link", "second_link"],
+        ["first_method", "second_method"],
     );
 
     let stopped = WireDecision::from_model(&Ok(StepDecision::Stop)).expect("encode stop");
@@ -124,16 +124,16 @@ fn document_gate_allow_stop_and_engine_failure_are_distinct() {
 
 #[test]
 fn document_handles_require_their_operation_kind() {
-    let wrong_plan: WireDocumentRequest = assert_shape(json!({
-        "mode": {"kind": "plan", "source": {"epoch": 2, "token": 3, "kind": "working_rows"}},
+    let wrong_schema_resolution: WireDocumentRequest = assert_shape(json!({
+        "mode": {"kind": "schema_resolution", "source": {"epoch": 2, "token": 3, "kind": "working_rows"}},
         "steps": [],
         "inputs": []
     }));
-    assert!(wrong_plan.validate().is_err());
+    assert!(wrong_schema_resolution.validate().is_err());
 
     let wrong_report: WireDocumentExecution = assert_shape(json!({
         "kind": "report",
-        "source": {"fields": []},
+        "source": {"columns": []},
         "steps": [],
         "output": {"epoch": 2, "token": 3, "kind": "working_rows"}
     }));
@@ -164,7 +164,7 @@ fn native_observations_preserve_order_counts_nulls_and_refusal_causes() {
     let location = Location::of_step(3, None);
     let first = StepId::new("first").expect("step identifier");
     let next = StepId::new("next").expect("step identifier");
-    let schema = Schema::try_from_fields(vec![
+    let schema = Schema::try_from_columns(vec![
         Field::new("z", Dtype::UInt32),
         Field::new("a", Dtype::String),
     ])
@@ -205,7 +205,7 @@ fn native_observations_preserve_order_counts_nulls_and_refusal_causes() {
                 location.clone(),
                 Resolution::Dtype(Dtype::String),
                 vec![Resolution::Refused(Arc::new(EngineError::backend(
-                    std::io::Error::other("link failed"),
+                    std::io::Error::other("method failed"),
                 )))],
             )],
             outcome: NativeOutcome::Refused(StepRefusal::new(
@@ -288,7 +288,7 @@ fn native_observations_preserve_order_counts_nulls_and_refusal_causes() {
                 ));
                 assert!(matches!(
                     recovered.expressions[0].methods(),
-                    [Resolution::Refused(error)] if error.to_string() == "link failed",
+                    [Resolution::Refused(error)] if error.to_string() == "method failed",
                 ));
                 assert!(
                     matches!(&recovered.rows, StepRows::Failed(error) if error.to_string() == "count failed")

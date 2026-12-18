@@ -68,15 +68,15 @@ pub(super) fn stale_binding(
         | WireOperation::ReadColumn { frame, .. } => stale(*frame, Failure::StaleFrame),
         WireOperation::RenderPreview { rows } => stale(*rows, Failure::StaleRows),
         WireOperation::TableMetadata {
-            table: WireTableRef::Window(table) | WireTableRef::Stored(table),
+            table: WireTableRef::WorkingWindow(table) | WireTableRef::Stored(table),
         }
         | WireOperation::Block {
-            table: WireTableRef::Window(table) | WireTableRef::Stored(table),
+            table: WireTableRef::WorkingWindow(table) | WireTableRef::Stored(table),
             ..
         } => stale(*table, Failure::StaleTable),
         WireOperation::Document(document) => {
             let source = match document.mode {
-                WireDocumentMode::Plan { source } => stale(source, Failure::StaleFrame),
+                WireDocumentMode::SchemaResolution { source } => stale(source, Failure::StaleFrame),
                 WireDocumentMode::Counted { source } | WireDocumentMode::Preview { source, .. } => {
                     stale(source, Failure::StaleRows)
                 }
@@ -85,7 +85,7 @@ pub(super) fn stale_binding(
         }
         WireOperation::DescribeInputs(inputs) => stale_inputs(inputs),
         WireOperation::Scan { .. }
-        | WireOperation::ReadParameter { .. }
+        | WireOperation::ParseParameter { .. }
         | WireOperation::GenerateSample { .. }
         | WireOperation::LoadKeys { .. }
         | WireOperation::OpenParquet { .. }

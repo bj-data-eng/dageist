@@ -136,18 +136,18 @@ fn value_forms() -> Choices<Form> {
         "form",
         [
             ("a column", Form::Column),
-            ("one value", Form::OneValue),
+            ("one value", Form::Scalar),
             ("the first row", Form::FirstRow),
             ("a literal", Form::Literal),
             ("a null of the dtype", Form::NullWithDtype),
-            ("a number typed in", Form::IntegerWithoutDtype),
+            ("a numeric literal", Form::IntegerWithoutDtype),
         ],
     )
 }
 
 /// What a grid leaves out of the forms of a value: Python reads one written alone.
 const WRITTEN_ALONE: (&str, &str) = (
-    "a flag, a number or a text written alone",
+    "a flag, a number or a string written alone",
     "Python reads a value written alone apart from the expression `lit` of it (as a predicate a \
      Boolean clears the table or is skipped, and a string names a column), which a document does \
      not write: its values are `lit` of them, which the forms of the grid hold (#408)",
@@ -161,7 +161,7 @@ fn predicate_forms() -> Choices<Form> {
 
 /// What a grid of a predicate leaves out: Python reads a series or an array of Booleans as a mask.
 const MASK: (&str, &str) = (
-    "a series or an array of flags as a mask",
+    "a series or an array of Booleans as a mask",
     "Python reads a series or an array of Booleans given as a predicate as a Boolean for each row \
      of the table, and a document holds none: it writes no series and no array, its predicates are \
      expressions, and several of them are the items of the parameter",
@@ -189,14 +189,14 @@ fn index_forms() -> Choices<Form> {
         "form",
         [
             ("a column", Form::Column),
-            ("one value", Form::OneValue),
+            ("one value", Form::Scalar),
             ("the first row", Form::FirstRow),
             ("a literal", Form::Literal),
             ("a null of the dtype", Form::NullWithDtype),
         ],
     )
     .leave_out(
-        "a number typed in",
+        "a numeric literal",
         "the integers a document writes are crossed at their edges by the grid of the literal \
          indices, which also crosses lists of them",
     )
@@ -251,7 +251,7 @@ impl Point {
 
 fn question() -> Question {
     Question::any_refusal()
-        .at(Depth::Rows)
+        .at(Depth::Execution)
         .cannot_tell(|_| true)
 }
 
@@ -317,7 +317,7 @@ fn expression_of(column: &Column, form: Form) -> Result<Value, String> {
 fn native_expression_of(held: &Column, form: Form) -> Expr {
     let read = col(held.name.as_str());
     match form {
-        Form::OneValue => read.first(),
+        Form::Scalar => read.first(),
         Form::FirstRow => read.head(Some(1)),
         _ => read,
     }
@@ -325,7 +325,7 @@ fn native_expression_of(held: &Column, form: Form) -> Expr {
 
 /// Polars' own expression of a form that reads the column and no literal, where there is one.
 fn own_expression(held: &Column, form: Form) -> Option<Expr> {
-    matches!(form, Form::Column | Form::OneValue | Form::FirstRow)
+    matches!(form, Form::Column | Form::Scalar | Form::FirstRow)
         .then(|| native_expression_of(held, form))
 }
 
@@ -461,35 +461,35 @@ fn several_forms() -> Vec<Several> {
             kept: [true; 3],
         },
         Several {
-            label: "a flag column",
+            label: "a Boolean column",
             predicates: Some(vec![f()]),
             constraints: None,
             own: Some(col("f")),
             kept: [false, true, true],
         },
         Several {
-            label: "a flag column and a literal true",
+            label: "a Boolean column and a literal true",
             predicates: Some(vec![f(), boolean_literal(true)]),
             constraints: None,
             own: Some(all_of(vec![col("f"), lit(true)])),
             kept: [false, true, true],
         },
         Several {
-            label: "a literal true and a flag column",
+            label: "a literal true and a Boolean column",
             predicates: Some(vec![boolean_literal(true), f()]),
             constraints: None,
             own: Some(all_of(vec![lit(true), col("f")])),
             kept: [false, true, true],
         },
         Several {
-            label: "a flag column and a literal false",
+            label: "a Boolean column and a literal false",
             predicates: Some(vec![f(), boolean_literal(false)]),
             constraints: None,
             own: Some(all_of(vec![col("f"), lit(false)])),
             kept: [true; 3],
         },
         Several {
-            label: "a literal false and a flag column",
+            label: "a literal false and a Boolean column",
             predicates: Some(vec![boolean_literal(false), f()]),
             constraints: None,
             own: Some(all_of(vec![lit(false), col("f")])),
@@ -503,7 +503,7 @@ fn several_forms() -> Vec<Several> {
             kept: [true; 3],
         },
         Several {
-            label: "a flag column twice",
+            label: "a Boolean column twice",
             predicates: Some(vec![f(), f()]),
             constraints: None,
             own: Some(all_of(vec![col("f"), col("f")])),
@@ -517,7 +517,7 @@ fn several_forms() -> Vec<Several> {
             kept: [false, false, true],
         },
         Several {
-            label: "a flag column and a constraint",
+            label: "a Boolean column and a constraint",
             predicates: Some(vec![f()]),
             constraints: Some(vec![equals_one("n", 1)]),
             own: Some(all_of(vec![col("f"), col("n").eq(lit(1))])),
@@ -602,8 +602,8 @@ fn orders() -> Choices<bool> {
     Choices::of(
         "order",
         [
-            ("before the flag column", true),
-            ("after the flag column", false),
+            ("before the Boolean column", true),
+            ("after the Boolean column", false),
         ],
     )
 }
@@ -713,25 +713,25 @@ fn the_indices_of_a_gather_of_every_class_are_what_polars_says() {
 /// The indices a document writes: each integer at the edges, and lists of them.
 #[derive(Debug, Clone)]
 enum Indices {
-    Number(i64),
+    Integer(i64),
     List(Vec<i64>),
 }
 
 impl Indices {
     fn written(&self) -> Value {
         match self {
-            Self::Number(number) => expression_from(
-                call("polars.lit", json!({ "value": { "integer": number } })),
+            Self::Integer(index) => expression_from(
+                call("polars.lit", json!({ "value": { "integer": index } })),
                 Vec::new(),
             ),
-            Self::List(numbers) => many(numbers.iter().map(|number| integer(*number)).collect()),
+            Self::List(indices) => many(indices.iter().map(|index| integer(*index)).collect()),
         }
     }
 
-    fn numbers(&self) -> Vec<i64> {
+    fn indices(&self) -> Vec<i64> {
         match self {
-            Self::Number(number) => vec![*number],
-            Self::List(numbers) => numbers.clone(),
+            Self::Integer(index) => vec![*index],
+            Self::List(indices) => indices.clone(),
         }
     }
 }
@@ -743,9 +743,9 @@ fn indices() -> Choices<Indices> {
     let mut axis = Choices::new("indices");
     let mut every: Vec<i64> = Vec::new();
     for (_, written) in literals::edge_integers().iter() {
-        if let Written::Integer(number) = written {
-            every.push(*number);
-            axis = axis.with(format!("{number}"), Indices::Number(*number));
+        if let Written::Integer(index) = written {
+            every.push(*index);
+            axis = axis.with(format!("{index}"), Indices::Integer(*index));
         }
     }
     for number in every {
@@ -769,7 +769,7 @@ fn indices() -> Choices<Indices> {
         "a document holds no null among the integers of a list literal",
     )
     .leave_out(
-        "a list of whole numbers of another dtype than Int64",
+        "a list of whole indices of another dtype than Int64",
         "Python makes every list an Int64 series, so no list has another dtype",
     )
     .leave_out(LAZY_FRAME_OF_INDICES.0, LAZY_FRAME_OF_INDICES.1)
@@ -779,7 +779,7 @@ fn indices() -> Choices<Indices> {
 fn gather_indices_verdicts() -> Verdicts<Outcome> {
     Grid::<Point>::new("frame-gather-indices")
         .axis(
-            Choices::of("column", [("the helpers and a text", ())]).leave_out(
+            Choices::of("column", [("the helpers and a string", ())]).leave_out(
                 "a column of every class",
                 "what the indices are read as does not depend on the class of a column the table \
                  holds: the grid of the rows of every class takes the rows at indices from a table \
@@ -794,7 +794,7 @@ fn gather_indices_verdicts() -> Verdicts<Outcome> {
         .axis(indices(), |point, indices| {
             point.set("indices", indices.written());
             point.native = Some(Native::Gather {
-                by: By::Indices(indices.numbers().into_iter().map(Some).collect()),
+                by: By::Indices(indices.indices().into_iter().map(Some).collect()),
                 null_on_oob: false,
             });
         })
@@ -864,8 +864,8 @@ fn index_expressions() -> Vec<(&'static str, Value, Option<Expr>)> {
             ),
             None,
         ),
-        ("a flag column", column("f"), Some(col("f"))),
-        ("a text column", column("k"), Some(col("k"))),
+        ("a Boolean column", column("f"), Some(col("f"))),
+        ("a string column", column("k"), Some(col("k"))),
     ]
 }
 
@@ -968,7 +968,7 @@ fn rows_taken() -> Vec<Rows> {
         ),
         gathered("no index", &[], None),
         Rows {
-            label: "a flag column removed by",
+            label: "a Boolean column removed by",
             entry: REMOVE,
             arguments: vec![("predicates", many(vec![column("f")]))],
             native: Native::Remove(col("f")),
@@ -1440,7 +1440,7 @@ fn judged_with_dtypes(point: &Point, question: &Question) -> Judged<Outcome> {
 // A select after each step, on the table the step gives
 
 /// The calls a select after a step makes of a column: no call, one that every dtype takes, one that
-/// reads the value, and one that only numbers take.
+/// reads the value, and one that only indices take.
 fn selects() -> Choices<Option<&'static str>> {
     let mut axis = Choices::new("select").with("the column alone", None);
     for entry in ["Expr.is_null", "Expr.first", "Expr.max", "Expr.abs"] {
@@ -1450,7 +1450,7 @@ fn selects() -> Choices<Option<&'static str>> {
         "every other call",
         "the grids of the calls hold each on a column of every dtype; a select after a step reads \
          the dtype the step gives, which these four calls tell apart: one every dtype takes, one \
-         that reads a value, one that reads the order of the values and one that only numbers take",
+         that reads a value, one that reads the order of the values and one that only indices take",
     )
 }
 
@@ -1579,7 +1579,7 @@ fn first_row_of_a_predicate() -> Known<Kind> {
         Pattern::new().is("form", "the first row"),
         "the first row is one row on every table that has one, which Polars takes as the one value \
          it is where it is a predicate, and the walk reads it as a count the data decide, which is \
-         neither one value nor the table's rows, and refuses it as it does a filter's: stricter by \
+         neither a scalar nor the table's rows, and refuses it as it does a filter's: stricter by \
          design (#232)",
     )
     .saying_one_of(&["rule values-meet-in-count", "cannot end in `filter"])
@@ -1609,7 +1609,7 @@ fn known_remove_predicate() -> Vec<Known<Kind>> {
 }
 
 /// The classes `all_horizontal` casts to a Boolean when it combines the predicates of a remove, and
-/// that are not a Boolean: the numbers and the dtype Null, which Polars 2.2.0 casts on every table.
+/// that are not a Boolean: the indices and the dtype Null, which Polars 2.2.0 casts on every table.
 const CASTS_TO_BOOLEAN: [&str; 5] = ["Int8", "UInt8", "Float16", "Decimal(10, 2)", "Null"];
 
 /// The forms of a predicate other than a numeric literal, which is of no class of a column.
@@ -1655,7 +1655,7 @@ fn known_remove_pair() -> Vec<Known<Kind>> {
         .saying("rule filter-predicate-is-boolean"),
         Known::new(
             Kind::WalkRefusesOnly,
-            Pattern::new().is("form", "a number typed in"),
+            Pattern::new().is("form", "a numeric literal"),
             "Polars combines several predicates of a remove with `all_horizontal`, which casts a \
              numeric literal to a Boolean, whatever the class of the column of the cell, where a \
              filter refuses any predicate that is not a Boolean: the walk judges each predicate as \
@@ -1722,7 +1722,7 @@ fn known_remove_pair() -> Vec<Known<Kind>> {
              whether a predicate that is a column of one of them is a Boolean, where Polars casts \
              it to one on a table of no rows and on one of nulls (#237)",
         )
-        .saying("the dtype of the function the expression starts with is not known"),
+        .saying("the dtype of the root of the expression is not known"),
     ]);
     known
 }
@@ -1820,7 +1820,7 @@ fn known_seq_item() -> Vec<Known<Kind>> {
                 .is("form", "the first row"),
             "the first row is one row on every table that has one, which Polars broadcasts to the rows of \
              the table as it does one value, and the walk reads it as a count the data decide, which \
-             is neither one value nor the table's rows, and refuses it as a column `with_columns` adds, \
+             is neither a scalar nor the table's rows, and refuses it as a column `with_columns` adds, \
              which has as many values as the table has rows: stricter by design (#232)",
         )
         .saying("rule values-meet-in-count"),
@@ -1853,7 +1853,7 @@ fn known_seq_several() -> Vec<Known<Kind>> {
             ),
             "the first two values of a column are as many as the rows of a table of no rows, which \
              is zero, so Polars meets them with the rows there, and the walk reads two values as a \
-             count the data decide, which is neither one value nor the table's rows: the sample's \
+             count the data decide, which is neither a scalar nor the table's rows: the sample's \
              rows by chance (#232)",
         )
         .saying("rule values-meet-in-count"),

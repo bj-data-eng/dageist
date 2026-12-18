@@ -48,8 +48,8 @@ use serde_json::{Value, json};
 /// The literals a grid writes at the edges of every class, restricted to integers for the methods
 /// that only integers take. A quick run keeps one of each group present: an integer `Int32` holds,
 /// one out of its range, a float `Float32` holds and one out of its range.
-fn numbers(integers_only: bool) -> Choices<Written> {
-    let mut numbers = literals::edge_integers()
+fn numeric_literals(integers_only: bool) -> Choices<Written> {
+    let mut numeric_literals = literals::edge_integers()
         .and(literals::edge_floats())
         .named("number");
     // The original grids also asked these values between the edges and beyond Float32.
@@ -62,11 +62,11 @@ fn numbers(integers_only: bool) -> Choices<Written> {
         Written::Float(-1e40),
     ] {
         let label = control.label();
-        if !numbers.iter().any(|(held, _)| held == label) {
-            numbers = numbers.with(label, control);
+        if !numeric_literals.iter().any(|(held, _)| held == label) {
+            numeric_literals = numeric_literals.with(label, control);
         }
     }
-    numbers
+    numeric_literals
         .keep_unless(|_, written| {
             (integers_only && !matches!(written, Written::Integer(_)))
                 .then(|| "a method only integers take is crossed with integers".to_owned())
@@ -75,10 +75,8 @@ fn numbers(integers_only: bool) -> Choices<Written> {
             Scale::of_run(),
             "kind of number",
             |_, written| match written {
-                Written::Integer(value) if i32::try_from(*value).is_ok() => {
-                    "a whole number of Int32"
-                }
-                Written::Integer(_) => "a whole number past Int32",
+                Written::Integer(value) if i32::try_from(*value).is_ok() => "an integer of Int32",
+                Written::Integer(_) => "an integer past Int32",
                 Written::Float(value) if value.abs() <= f64::from(f32::MAX) => {
                     "a fraction of Float32"
                 }
@@ -94,7 +92,7 @@ enum Form {
     Alone,
     Repeated,
     BothValues,
-    OneValue,
+    Scalar,
     InAStruct,
     InAStructOfAbs,
     InAStructOfRepeat,
@@ -108,7 +106,7 @@ impl Form {
             Self::Alone => "the number",
             Self::Repeated => "repeat of the number",
             Self::BothValues => "a condition with both values open",
-            Self::OneValue => "a condition with one value open",
+            Self::Scalar => "a condition with one value open",
             Self::InAStruct => "a struct of the number",
             Self::InAStructOfAbs => "a struct of the absolute number",
             Self::InAStructOfRepeat => "a struct of repeat of the number",
@@ -395,19 +393,14 @@ fn expressions(repeated: bool, integers_only: bool) -> Choices<CellExpression> {
     if integers_only {
         // What only integers take, which a float literal makes both refuse, so it is crossed with
         // integers alone.
-        for form in [Form::Alone, Form::BothValues, Form::OneValue] {
+        for form in [Form::Alone, Form::BothValues, Form::Scalar] {
             for (label, calls) in integer_calls() {
                 add(form, &label, calls, None);
             }
         }
         return axis.map(|(expression, _)| expression);
     }
-    for form in [
-        Form::Alone,
-        Form::Repeated,
-        Form::BothValues,
-        Form::OneValue,
-    ] {
+    for form in [Form::Alone, Form::Repeated, Form::BothValues, Form::Scalar] {
         if form == Form::Repeated && !repeated {
             continue;
         }
@@ -525,7 +518,7 @@ fn expression(number: &Written, chosen: &CellExpression, explicit: bool) -> Valu
             "polars.struct",
             json!({ "exprs": many(vec![expression_from(literal(number, explicit), vec![call("Expr.abs", json!({}))])]) }),
         ),
-        Form::BothValues | Form::OneValue | Form::StructValues | Form::CountedValues => {
+        Form::BothValues | Form::Scalar | Form::StructValues | Form::CountedValues => {
             // A value of the condition, with the literal unresolved or with an explicit dtype as
             // asked.
             let value = |explicit: bool| {
@@ -539,7 +532,7 @@ fn expression(number: &Written, chosen: &CellExpression, explicit: bool) -> Valu
                     _ => number,
                 }
             };
-            let second = if chosen.form == Form::OneValue {
+            let second = if chosen.form == Form::Scalar {
                 value(true)
             } else {
                 value(explicit)
@@ -619,7 +612,7 @@ fn grid(
     contexts: Choices<LiteralContext>,
 ) -> Grid<Point> {
     Grid::<Point>::new(name)
-        .axis(numbers(integers_only), |point, written| {
+        .axis(numeric_literals(integers_only), |point, written| {
             point.number = Some(written.clone());
         })
         .axis(expressions(repeated, integers_only), |point, expression| {
@@ -664,13 +657,13 @@ fn integer_verdicts() -> Verdicts<Outcome> {
 /// The methods that are not elementwise by the tables of contexts: a key of a join refuses them
 /// after an integer, which the walk refuses in a key.
 fn not_elementwise() -> Vec<String> {
-    use dageist_catalog::allowed::{Context, Outer, Shape};
+    use dageist_catalog::allowed::{Context, Outer, ResultLength};
     use dageist_editor::allowed::{self, After, Chosen, InsertionPoint as WalkedCall};
     let context = WalkedCall::new(
         Context::step(Outer::JoinLeft),
         After::Value {
             dtype: Representative::Int64,
-            shape: Shape::Many,
+            result_length: ResultLength::FrameLength,
         },
     );
     axes::calls_on("call", Representative::Int64)
@@ -723,10 +716,10 @@ fn known_keys() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().has_one_of("chain", not_elementwise()),
-            "a key made wholly of one value, a literal or a condition of literals, is one value \
+            "a key made wholly of a scalar, a literal or a condition of literals, is a scalar \
              that Polars takes whole whatever methods it holds, and the walk refuses the methods \
              that are not elementwise, a cumulative value, a difference, a rank, a fill, a shift, \
-             a reverse and a sort (the limit of a key that is wholly one value)",
+             a reverse and a sort (the limit of a key that is wholly a scalar)",
         )
         .saying("must be elementwise"),
         Known::new(
@@ -922,16 +915,16 @@ fn missing_comparisons() -> Choices<Param> {
 
 fn missing_verdicts() -> Verdicts<Outcome> {
     let integer = World::get().classes("column").keep_unless(|_, column| {
-        let kind = axes::kind_of_class(column.class.expect("a class"));
-        (!kind.ends_with("whole number")).then(|| "no integer class".to_owned())
+        let dtype_group = axes::dtype_group_of_class(column.class.expect("a class"));
+        (!dtype_group.ends_with("integer")).then(|| "no integer class".to_owned())
     });
-    let numbers = literals::edge_integers()
+    let numeric_literals = literals::edge_integers()
         .and(literals::edge_floats())
         .named("number")
         .thin(Scale::of_run(), 2);
     let grid = Grid::<Missing>::new("missing-start")
         .axis(integer, |point, column| point.column = Some(column.clone()))
-        .axis(numbers, |point, number| {
+        .axis(numeric_literals, |point, number| {
             point.literal.value = Some(number.clone());
         })
         .axis(missing_comparisons(), |point, param| {

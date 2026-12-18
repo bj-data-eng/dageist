@@ -51,17 +51,17 @@ describe('the census the host wrote', () => {
     expect(census.optionKinds).toEqual(['boolean', 'choice']);
     // The classes of dtype the tables hold lines for and the lists and arrays of the others, in three shapes.
     expect(census.dtypeClasses).toHaveLength(67);
-    expect(census.valueShapes).toEqual(['one', 'many', 'counted']);
+    expect(census.resultLengths).toEqual(['scalar', 'frameLength', 'counted']);
     expect(census.causes).toHaveLength(5);
     expect(census.outcomes).toEqual(['valid', 'refused', 'incomplete', 'notRun']);
     expect(census.rowsStates).toEqual(['notCounted', 'notReached', 'counted', 'failed']);
     expect(census.inputKinds).toEqual(['table', 'value', 'list']);
-    expect(census.cells).toEqual(['text', 'null']);
+    expect(census.cells).toEqual(['string', 'null']);
   });
 
   it('holds a state of a step after one that was refused and after one that failed on the rows', () => {
     const after = new Set(census.states.map((state) => state.after));
-    expect(after).toEqual(new Set(['nothing', 'refused', 'incomplete', 'failed', 'notRun']));
+    expect(after).toEqual(new Set(['clear', 'refused', 'incomplete', 'failed', 'notRun']));
     expect(
       census.states.some(
         (state) =>
@@ -103,14 +103,14 @@ describe('the census the host wrote', () => {
     expect(census.defaultKinds).toHaveLength(8);
   });
 
-  it('parses the entered input of a date and of a duration where a slot takes one, and no other temporal value', () => {
-    // A date is parsed as the string of the day with the class Date, in a slot that takes a date; a
+  it('parses the entered input of a date and of a duration where a literal target takes one, and no other temporal value', () => {
+    // A date is parsed as the string of the day with the class Date, in a literal target that takes a date; a
     // duration has no class. Neither begins an expression: the literal an expression begins with is
     // an integer, a float, a string, a Boolean or a list.
-    const slots = census.literalReadings.map((reading) => reading.slot.kind);
-    expect(slots).toContain('duration');
+    const targets = census.literalReadings.map((reading) => reading.target.kind);
+    expect(targets).toContain('duration');
     expect(census.literalReadings).toContainEqual({
-      slot: { kind: 'value', type: 'date' },
+      target: { kind: 'value', type: 'date' },
       literal: 'string',
       dtype: 'Date',
     });
@@ -140,11 +140,11 @@ describe('a variant the census gains that the editor lacks', () => {
     ]);
   });
 
-  it('fails the check where it is a class of dtype, a shape or a state of a condition the grid does not hold', () => {
+  it('fails the check where it is a class of dtype, a result length or a state of a condition the grid does not hold', () => {
     expect(planFor(plus('dtypeClasses', 'Decimal(38, 9)')).unplanned).toEqual([
       'dtype class Decimal(38, 9): not in the grid',
     ]);
-    expect(planFor(plus('valueShapes', 'few')).unplanned).toEqual([
+    expect(planFor(plus('resultLengths', 'few')).unplanned).toEqual([
       'value shape few: not in the grid',
     ]);
     expect(planFor(plus('conditionStates', 'otherwise')).unplanned).toEqual([
@@ -152,7 +152,7 @@ describe('a variant the census gains that the editor lacks', () => {
     ]);
   });
 
-  it('fails the check where it is a function an expression begins with and the grid test runs none of that name', () => {
+  it('fails the check where it is a root function of an expression and the grid test runs none of that name', () => {
     expect(
       planFor(plus('roots', { kind: 'function', entry: 'polars.a_new_start' })).unplanned,
     ).toEqual(['root function polars.a_new_start']);
@@ -188,11 +188,11 @@ describe('a variant the census gains that the editor lacks', () => {
   it('fails the check where it is an outcome, a rows state or a state of a step the editor has no words for', () => {
     expect(
       planFor(
-        plus('states', { outcome: 'paused', cause: null, rows: 'notCounted', after: 'nothing' }),
+        plus('states', { outcome: 'paused', cause: null, rows: 'notCounted', after: 'clear' }),
       ).unplanned,
     ).toEqual([expect.stringContaining('state paused')]);
     expect(
-      planFor(plus('states', { outcome: 'valid', cause: null, rows: 'partly', after: 'nothing' }))
+      planFor(plus('states', { outcome: 'valid', cause: null, rows: 'partly', after: 'clear' }))
         .unplanned,
     ).toEqual([expect.stringContaining('state valid')]);
   });
@@ -211,7 +211,7 @@ describe('a family of variants the census gains that the editor lacks', () => {
   it('fails the check where it is a cause, a stage, a source or a rows state the decoders refuse', () => {
     expect(planFor(plus('causes', 'timedOut')).unplanned).toEqual(['cause timedOut']);
     expect(planFor(plus('stages', 'planning')).unplanned).toEqual([
-      'refusal by polars at planning: $.steps[0].outcome.cause.refusal.source.stage: must be one of "schema", "rows", "empty", not "planning"',
+      'refusal by polars at planning: $.steps[0].outcome.cause.refusal.source.stage: must be one of "schemaResolution", "execution", "emptyExecution", not "planning"',
     ]);
     expect(planFor(plus('refusalSources', 'network')).unplanned).toEqual([
       'refusal source network',
@@ -235,8 +235,8 @@ describe('a family of variants the census gains that the editor lacks', () => {
     expect(planFor(plus('thingKinds', 'sheet')).unplanned).toEqual([
       expect.stringContaining('thing sheet'),
     ]);
-    expect(planFor(plus('valueKinds', 'moment')).unplanned).toEqual([
-      expect.stringContaining('value kind moment'),
+    expect(planFor(plus('valueKinds', 'matrix')).unplanned).toEqual([
+      expect.stringContaining('value kind matrix'),
     ]);
     expect(planFor(plus('wanted', 'sheet')).unplanned).toEqual([
       expect.stringContaining('wanted sheet'),

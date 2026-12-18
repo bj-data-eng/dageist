@@ -236,7 +236,7 @@ impl std::error::Error for RowsError {
 #[derive(Debug)]
 pub enum RunError {
     /// The engine rejected building the plan of the document or reading an input schema.
-    Planning(EngineError),
+    SchemaResolution(EngineError),
     /// An editor question failed at the engine boundary.
     Engine(EngineError),
 }
@@ -244,7 +244,7 @@ pub enum RunError {
 impl std::fmt::Display for RunError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Planning(error) => error.fmt(formatter),
+            Self::SchemaResolution(error) => error.fmt(formatter),
             Self::Engine(error) => error.fmt(formatter),
         }
     }
@@ -253,7 +253,7 @@ impl std::fmt::Display for RunError {
 impl std::error::Error for RunError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::Planning(error) => Some(error),
+            Self::SchemaResolution(error) => Some(error),
             Self::Engine(error) => Some(error),
         }
     }
@@ -298,7 +298,11 @@ impl Document {
         stop: &dyn Fn() -> bool,
         context: EngineContext<'_, impl DocumentRuns + ?Sized>,
     ) -> Result<Option<Report>, RunError> {
-        let Some(report) = self.report(inputs, DocumentMode::Plan { source, stop }, context)?
+        let Some(report) = self.report(
+            inputs,
+            DocumentMode::SchemaResolution { source, stop },
+            context,
+        )?
         else {
             return Ok(None);
         };
@@ -337,7 +341,7 @@ impl Document {
             .engine
             .execute_document(context.request, inputs, mode, &ids, &mut gate)
             .map_err(|error| match error {
-                QueryError::Rejected(error) => RunError::Planning(error),
+                QueryError::Rejected(error) => RunError::SchemaResolution(error),
                 QueryError::Engine(error) => RunError::Engine(error),
             })?;
         let report = native.map(|native| gate.report(native)).transpose()?;

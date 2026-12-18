@@ -51,7 +51,7 @@ fn files_under(folder: &Path) -> Vec<(String, PathBuf)> {
 fn embed_sample() {
     let folder = sample_folder();
     println!("cargo:rerun-if-changed={}", folder.display());
-    let mut text = String::from(
+    let mut source = String::from(
         "/// The files of the sample workspace, by their paths in its folder.\n\
          pub(crate) const SAMPLE: &[(&str, &[u8])] = &[\n",
     );
@@ -61,14 +61,14 @@ fn embed_sample() {
             .unwrap_or_else(|error| panic!("finding {}: {error}", file.display()));
         // Writing to a `String` cannot fail.
         let _ = writeln!(
-            text,
+            source,
             "    ({path:?}, include_bytes!({:?})),",
             file.display().to_string()
         );
     }
-    text.push_str("];\n");
+    source.push_str("];\n");
     let out = PathBuf::from(std::env::var_os("OUT_DIR").expect("Cargo sets OUT_DIR"));
-    std::fs::write(out.join("sample.rs"), text).expect("writing the sample's list");
+    std::fs::write(out.join("sample.rs"), source).expect("writing the sample's list");
 }
 
 fn main() {

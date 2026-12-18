@@ -1,4 +1,4 @@
-//! The conversions of strings to dates, `Datetime`s, times, decimals and integers held to Polars
+//! The parse of strings to dates, `Datetime`s, times, decimals and integers held to Polars
 //! over grids, both ways.
 //!
 //! The methods are six entries of `Expr.str`: `to_date`, `to_datetime`, `to_time` and `strptime`,
@@ -231,7 +231,7 @@ fn kind_of_format(label: &str) -> String {
         "%Y-%m-%d" | "%d/%m/%Y" | "%y%m%d" => "a date",
         "%b %d %Y" | "%B %d %Y" => "a date with the name of a month",
         "%Y-%m-%d %H:%M:%S" | "%Y-%m-%dT%H:%M:%S" | "%Y-%m-%d %H:%M" => {
-            "a moment with no offset and no fraction"
+            "a datetime with no offset and no fraction"
         }
         "%I:%M %p" | "%Y-%m-%d %I:%M:%S %p" => "a 12-hour clock with its meridiem",
         "%H" | "%M" | "%I" | "%H:%S" | "%Y-%m-%d %H" | "%M:%p" => {
@@ -256,7 +256,7 @@ fn kind_of_format(label: &str) -> String {
 fn formats(name: &'static str) -> Choices<Format> {
     all_formats(name).one_of_each(
         Scale::of_run(),
-        "kind of format: none, a date, a moment with no offset or fraction, a clock, each way \
+        "kind of format: none, a date, a datetime with no offset or fraction, a clock, each way \
          Polars refuses a format and text that is no format, and each spelling of a fraction, of an \
          offset, of a flag and of a format Polars expands, and each format that holds no year, \
          which the code reads one way or another",
@@ -534,7 +534,7 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
 
 fn question() -> Question {
     Question::any_refusal()
-        .at(Depth::Rows)
+        .at(Depth::Execution)
         .with_the_empty_table()
         .with_dtypes_beyond_the_rows()
         .cannot_tell(|_| true)
@@ -637,7 +637,7 @@ fn judged(point: &Point, question: &Question) -> Judged<Outcome> {
     }
 }
 
-/// Where the walk and Polars give a different dtype to what a conversion of strings makes, in the
+/// Where the walk and Polars give a different dtype to what a parse of strings makes, in the
 /// words of how: the class the grid holds a dtype to does not tell a time unit or a time zone
 /// apart, so the dtype the call makes is held to the dtype Polars resolves for it, as its name says
 /// it, where both allow the step.
@@ -650,10 +650,10 @@ fn unit_and_zone_polars_gives(case: &Case) -> Option<String> {
         return None;
     };
     let made = expression.methods().last()?;
-    let claimed = dageist_catalog::call::read_as(made, dageist_polars_fuzz::entry_of(made))?;
+    let claimed = dageist_catalog::call::parsed_dtype(made, dageist_polars_fuzz::entry_of(made))?;
     let no_tables = |_: &str| None;
     let planned = dageist_polars_fuzz::panics::watch(|| {
-        dageist_polars_fuzz::ask::plan(
+        dageist_polars_fuzz::ask::resolve_schema(
             step,
             0,
             &case.working,
@@ -667,7 +667,7 @@ fn unit_and_zone_polars_gives(case: &Case) -> Option<String> {
         return None;
     };
     let claimed = dageist_catalog::allowed::dtype_name(&claimed);
-    (claimed != *said).then(|| format!("the call makes {claimed}, Polars plans {said}"))
+    (claimed != *said).then(|| format!("the call makes {claimed}, Polars resolves {said}"))
 }
 
 /// Why the grids that cross the arguments stand in a select only.
@@ -974,12 +974,12 @@ fn dtype_words(name: &'static str) -> Choices<String> {
     }
     axis.one_of_each(
         Scale::of_run(),
-        "kind of class, each moment its own",
+        "dtype group of class, each Datetime class its own",
         |label, _| {
             if label.starts_with("Datetime") || label == "Date" || label == "Time" {
                 label.to_owned()
             } else {
-                dageist_polars_fuzz::axes::kind_of_run(
+                dageist_polars_fuzz::axes::dtype_group_of_run(
                     dageist_catalog::allowed::Representative::from_name(label)
                         .unwrap_or(dageist_catalog::allowed::Representative::Null),
                 )
@@ -1239,11 +1239,11 @@ fn known() -> Vec<Known<Kind>> {
                     .one_of("context", KEYS)
                     .one_of("form", ["one value", "a literal"])
                     .is("receiver", "Int64"),
-                "a key that is wholly one value, a literal or the one value of a column, is taken \
+                "a key that is wholly a scalar, a literal or the one value of a column, is taken \
                  whole by Polars whatever methods it holds, as a sort key or an order key of a \
-                 window, and is not evaluated: the walk refuses a conversion of strings of such a \
+                 window, and is not evaluated: the walk refuses a parse of strings of such a \
                  key that is an integer by what it refuses at execution (the limit of a key that \
-                 is wholly one value)",
+                 is wholly a scalar)",
             ),
             Known::new(
                 Kind::WalkRefusesOnly,
@@ -1255,9 +1255,9 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new().is("form", "the first row"),
-                "the first row is one value on every table that has a row, which Polars meets with \
-                 each of the rows of the others or accepts as one value, and the walk reads it as \
-                 a count the data decide, which is neither one value nor the table's rows: \
+                "the first row is a scalar on every table that has a row, which Polars meets with \
+                 each of the rows of the others or accepts as a scalar, and the walk reads it as \
+                 a count the data decide, which is neither a scalar nor the table's rows: \
                  stricter by design",
             )
             .saying_one_of(&[
@@ -1291,7 +1291,7 @@ fn known_join_keys() -> Vec<Known<Kind>> {
                 .one_of("context", ["join_left", "join_left > condition.value"])
                 .is("form", "a column")
                 .is("format", "none"),
-            "a conversion of strings to a Date, a Datetime or a Time that is given no format reads \
+            "a parse of strings to a Date, a Datetime or a Time that is given no format reads \
              its format from the first value it meets of a string column, which is no elementwise \
              call, and Polars refuses it as the key of a join, or as the value of a condition in \
              one, whatever the rows, where the walk allows it: the walk has no rule for it yet \

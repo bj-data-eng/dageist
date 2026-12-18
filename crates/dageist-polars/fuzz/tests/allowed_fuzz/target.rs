@@ -26,8 +26,8 @@ use super::observe::{
 };
 use super::predict::{Prediction, Refused, Source, Verdict, predict};
 use super::probe::{
-    Part, Settled, cases_of_the_part, expression_through_the_refused_call, is_a_predicate_rule,
-    same_reason, settle, settle_apart,
+    Settled, Subexpression, cases_of_the_subexpression, expression_through_the_refused_call,
+    is_a_predicate_rule, same_reason, settle, settle_apart,
 };
 use super::reduce::candidates;
 
@@ -64,11 +64,11 @@ const STRICTER_BY_DESIGN: [(&str, &str); 10] = [
     ),
     (
         "nanosecond-moment-is-held",
-        "a moment made in nanoseconds of a part that the rows decide is not made, though Polars makes it where the rows hold only moments that nanoseconds hold",
+        "a datetime made in nanoseconds of a subexpression that the rows decide is not made, though Polars makes it where the rows hold only datetimes that nanoseconds hold",
     ),
     (
         "nanosecond-moment-has-a-year",
-        "a moment read as text in nanoseconds by a format that holds no year is not made, though Polars makes it where no text of the rows is one the format reads",
+        "a datetime read as text in nanoseconds by a format that holds no year is not made, though Polars makes it where no text of the rows is one the format reads",
     ),
     (
         "element-dtype-is-implemented",
@@ -78,11 +78,12 @@ const STRICTER_BY_DESIGN: [(&str, &str); 10] = [
 
 /// What the outcome of a case says where a named rule refuses what Polars' streaming engine
 /// runs and its in-memory engine refuses, for what the rule names.
-pub const STRICTER_THAN_ONE_ENGINE: &str = "stricter than one of Polars' engines";
+pub const STRICTER_THAN_THE_STREAMING_ENGINE: &str = "stricter than Polars' streaming engine";
 
-/// What the outcome of a case says where the tables refuse a part that Polars
-/// does not evaluate, and a probe of the part shows the tables right.
-pub const STRICTER_WHERE_UNEVALUATED: &str = "stricter where Polars does not evaluate the part";
+/// What the outcome of a case says where the tables refuse a subexpression that Polars
+/// does not evaluate, and a probe of the subexpression shows the tables right.
+pub const STRICTER_WHERE_UNEVALUATED: &str =
+    "stricter where Polars does not evaluate the subexpression";
 
 /// What the outcome of a case says where the tables and Polars both refuse it, and
 /// not for the same reason: Polars never judged what the tables did, so the case is
@@ -179,7 +180,7 @@ pub fn tally_lines(tallied: &Tally) -> Vec<String> {
         ("refused by both, for another reason", total("both refuse")),
         ("excused by a limit", total("not covered")),
         (
-            "refused where Polars does not evaluate the part",
+            "refused where Polars does not evaluate the subexpression",
             total("stricter where"),
         ),
         (
@@ -237,7 +238,7 @@ pub fn describe(case: &Case) -> String {
         },
     );
     let excused = excuses(case, &prediction, &observed);
-    // The order the case is judged in: the part as written, then the limits, then
+    // The order the case is judged in: the subexpression as written, then the limits, then
     // the refused call apart from what surrounds it.
     let probed = match (&prediction.verdict, &observed.refusal) {
         (Verdict::Refuses(refused), None) => probe_of(case, refused).or_else(|| {
@@ -262,7 +263,7 @@ pub fn describe(case: &Case) -> String {
     )
 }
 
-/// What a probe of the part the tables refuse, as it is written, shows, unless
+/// What a probe of the subexpression the tables refuse, as it is written, shows, unless
 /// the limits are held to everything.
 fn probe_of(case: &Case, refused: &Refused) -> Option<Settled> {
     if strict() {
@@ -285,8 +286,8 @@ fn probe_apart(
     settle_apart(case, refused, prediction, observed)
 }
 
-/// The outcome of a case where the tables refuse a part Polars does not
-/// evaluate, and the probe `settled` of the part shows the tables right.
+/// The outcome of a case where the tables refuse a subexpression Polars does not
+/// evaluate, and the probe `settled` of the subexpression shows the tables right.
 fn stricter(settled: Option<Settled>, what: &str) -> Option<Result<CaseOutcome>> {
     let settled = settled?;
     tally(format!("{STRICTER_WHERE_UNEVALUATED}: {what}"));
@@ -311,7 +312,7 @@ fn by_design(case: &Case, refused: &Refused, what: &str) -> Option<Result<CaseOu
 }
 
 /// The rule that is stricter than Polars' streaming engine by design: a default of many values
-/// beside one value, which the streaming engine meets with the one value and the in-memory engine
+/// beside a scalar, which the streaming engine meets with the one value and the in-memory engine
 /// refuses for the lengths the rule names.
 const REPLACEMENT_RULE: &str = "replacement-values-match-in-number";
 
@@ -340,17 +341,17 @@ fn refused_in_memory_for_lengths(case: &Case, tables: Tables) -> Option<String> 
 
 /// The outcome of a case where the rule that a replacement is given as many values as it takes
 /// refuses what Polars' streaming engine runs, which the in-memory engine, asked as a control of
-/// the part the rule refused on its own, refuses for those lengths. The in-memory and the streaming
-/// engine may both drop the part where it stands, a sort key of one value as it is, so the control
-/// asks of the part alone, not of the step; a part the in-memory engine also runs settles nothing,
-/// nor does a part whose first calls the in-memory engine refuses for the same lengths.
-fn by_engine(case: &Case, refused: &Refused, rule: &str) -> Option<Result<CaseOutcome>> {
+/// the subexpression the rule refused on its own, refuses for those lengths. The in-memory and the streaming
+/// engine may both drop the subexpression where it stands, a sort key of a scalar as it is, so the control
+/// asks of the subexpression alone, not of the step; a subexpression the in-memory engine also runs settles nothing,
+/// nor does a subexpression whose first calls the in-memory engine refuses for the same lengths.
+fn by_in_memory_engine(case: &Case, refused: &Refused, rule: &str) -> Option<Result<CaseOutcome>> {
     if strict() || rule != REPLACEMENT_RULE {
         return None;
     }
-    let reason = match cases_of_the_part(case, refused) {
-        Some(Part {
-            part,
+    let reason = match cases_of_the_subexpression(case, refused) {
+        Some(Subexpression {
+            subexpression,
             before,
             tables,
         }) => {
@@ -358,39 +359,39 @@ fn by_engine(case: &Case, refused: &Refused, rule: &str) -> Option<Result<CaseOu
             {
                 return None;
             }
-            refused_in_memory_for_lengths(&part, tables)
+            refused_in_memory_for_lengths(&subexpression, tables)
         }
         None => refused_in_memory_for_lengths(case, Tables::default()),
     }
     .or_else(|| refused_in_memory_where_the_data_leave_fewer(case, refused))?;
-    tally(format!("{STRICTER_THAN_ONE_ENGINE}: {rule}"));
+    tally(format!("{STRICTER_THAN_THE_STREAMING_ENGINE}: {rule}"));
     Some(CaseOutcome::expected_rejection(
         Vec::new(),
         one_line(&format!(
-            "{STRICTER_THAN_ONE_ENGINE}: the in-memory engine refuses the part where the streaming engine runs it: {reason}"
+            "{STRICTER_THAN_THE_STREAMING_ENGINE}: the in-memory engine refuses the subexpression where the streaming engine runs it: {reason}"
         )),
     ))
 }
 
 /// Why the in-memory engine refuses the item of the step that holds the refused location for the
-/// lengths of a replacement, on rows of which every column holds a null, where it allows the part
-/// alone. A replacement of one value by columns gives a row for each value of `old` that equals it
+/// lengths of a replacement, on rows of which every column holds a null, where it allows the subexpression
+/// alone. A replacement of a scalar by columns gives a row for each value of `old` that equals it
 /// once `old` is cast to its dtype, which the check for duplicates in `old` does not see, so what
 /// follows it is given as many values as the data leave: the sample's rows make them the rows,
 /// where a null in each column makes them fewer. The streaming engine runs what the in-memory
 /// engine refuses for the same lengths.
 ///
-/// The refusal is the refused part's only where the part is a replacement, the item holds no other
-/// replacement than those of the part, and the refusal names the call the part ends in: another
-/// replacement of the item, in its first call, its arguments or what follows the part, may be what
-/// the in-memory engine refuses, which says nothing of the part.
+/// The refusal is the refused subexpression's only where the subexpression is a replacement, the item holds no other
+/// replacement than those of the subexpression, and the refusal names the call the subexpression ends in: another
+/// replacement of the item, in its first call, its arguments or what follows the subexpression, may be what
+/// the in-memory engine refuses, which says nothing of the subexpression.
 fn refused_in_memory_where_the_data_leave_fewer(case: &Case, refused: &Refused) -> Option<String> {
-    let (part, last) = expression_through_the_refused_call(case, refused)?;
+    let (subexpression, last) = expression_through_the_refused_call(case, refused)?;
     if !matches!(last.as_str(), "Expr.replace" | "Expr.replace_strict") {
         return None;
     }
     let item = counts::only_the_item(case, refused)?;
-    if replacements_in_the_step(&item) != replacements_in(&part) {
+    if replacements_in_the_step(&item) != replacements_in(&subexpression) {
         return None;
     }
     let tables = Tables {
@@ -473,7 +474,7 @@ fn one_line(text: &str) -> String {
         .collect();
     let line = line.split_whitespace().collect::<Vec<_>>().join(" ");
     // The contract admits a trimmed line of no more than 4096 bytes: the line is truncated where
-    // either is reached, and a space it ends on is no part of it.
+    // either is reached, and a space it ends on is no subexpression of it.
     let mut cut = String::new();
     for character in line.chars().take(3000) {
         if cut.len() + character.len_utf8() > 4096 {
@@ -491,7 +492,7 @@ fn one_line(text: &str) -> String {
 /// Polars may refuse one of those calls where the tables say nothing.
 fn is_a_later_method_of_the_expression(why: &str, refused: &str) -> bool {
     let method_of = |location: &str| -> Option<(String, usize)> {
-        let (base, number) = location.rsplit_once(", link ")?;
+        let (base, number) = location.rsplit_once(", method ")?;
         Some((base.to_owned(), number.parse().ok()?))
     };
     let Some((location, _)) = why.split_once(": ") else {
@@ -521,7 +522,7 @@ fn is_inside_an_expression_that_may_not_end_for_all_the_tables_know(
             .is_some_and(|inside| inside.starts_with(", "))
 }
 
-/// How the difference of a dtype says that the tables allow a part and Polars refuses it, which
+/// How the difference of a dtype says that the tables allow a subexpression and Polars refuses it, which
 /// the limits excuse where they are the cause, as they do the refusal of the whole case.
 const A_PREFIX_POLARS_REFUSES: &str = "the tables allow it, Polars refuses it";
 
@@ -581,11 +582,12 @@ fn dtype_difference(case: &Case, prediction: &Prediction, observed: &Observed) -
                 _ => None,
             }
         };
-        if let Some(difference) = compare("at the start".to_owned(), expected.root, &seen.root) {
+        if let Some(difference) = compare("at the root".to_owned(), expected.root, &seen.root) {
             return Some(difference);
         }
         for (at, (predicted, found)) in expected.methods.iter().zip(&seen.methods).enumerate() {
-            if let Some(difference) = compare(format!("after link {}", at + 1), *predicted, found) {
+            if let Some(difference) = compare(format!("after method {}", at + 1), *predicted, found)
+            {
                 return Some(difference);
             }
         }
@@ -642,7 +644,7 @@ fn polars_words(rule: &str) -> &'static [&'static str] {
             "failed to determine supertype",
             "is incompatible with expected type",
         ],
-        // Polars refuses a window the value that a part widened with the length of its output.
+        // Polars refuses a window the value that a subexpression widened with the length of its output.
         "window-input-is-not-widened" => &["output length of `map`"],
         _ => &[],
     }
@@ -945,8 +947,8 @@ impl CaseTarget for AllowedTarget {
             Verdict::Refuses(refused) => match (refused.source.clone(), allowed_by_polars) {
                 (Source::Polars, true) => {
                     let why = reason_slug(&refused.reason);
-                    // What Polars refuses of the part as written shows the tables
-                    // right where it skips the part; the limits then say what it
+                    // What Polars refuses of the subexpression as written shows the tables
+                    // right where it skips the subexpression; the limits then say what it
                     // evaluates and accepts; what is left is asked of the refused
                     // call apart from what surrounds it.
                     if let Some(outcome) = stricter(probe_of(case, &refused), &why) {
@@ -1004,12 +1006,12 @@ impl CaseTarget for AllowedTarget {
                     // disagreement.
                     let Some((_, why)) = STRICTER_BY_DESIGN.iter().find(|(name, _)| *name == rule)
                     else {
-                        // Polars does not evaluate everything: a probe of the part
+                        // Polars does not evaluate everything: a probe of the subexpression
                         // says whether the rule is right where it does.
                         if let Some(outcome) = stricter(probe_of(case, &refused), rule) {
                             return outcome;
                         }
-                        // What Polars does with the part that the tables did not measure, which a
+                        // What Polars does with the subexpression that the tables did not measure, which a
                         // limit names, as a rule is the tables' own.
                         if let Some(outcome) = excused("refused by a rule, Polars allows") {
                             return outcome;
@@ -1077,8 +1079,8 @@ impl CaseTarget for AllowedTarget {
                         if let Some(outcome) = by_design(case, &refused, rule) {
                             return outcome;
                         }
-                        // What one of Polars' engines runs and the other refuses.
-                        if let Some(outcome) = by_engine(case, &refused, rule) {
+                        // What Polars' streaming engine runs and its in-memory engine refuses.
+                        if let Some(outcome) = by_in_memory_engine(case, &refused, rule) {
                             return outcome;
                         }
                         return failure(
@@ -1213,11 +1215,11 @@ mod tests {
         }
     }
 
-    /// The kept case of a replacement of one value that the data leave a number of values of, and
-    /// the same with a replacement after the refused part, which the in-memory engine may refuse
+    /// The kept case of a replacement of a scalar that the data leave a number of values of, and
+    /// the same with a replacement after the refused subexpression, which the in-memory engine may refuse
     /// for itself.
     fn a_replacement_the_data_leave_fewer_values_of(more_after: bool) -> Case {
-        let name = "by-engine-a-replacement-of-one-value-met-by-the-values-a-cast-leaves.case";
+        let name = "by-in-memory-engine-a-replacement-of-one-value-broadcast-by-the-values-a-cast-leaves.case";
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("tests/allowed_fuzz/regressions")
             .join(name);
@@ -1244,8 +1246,8 @@ mod tests {
 
     #[test]
     fn a_replacement_elsewhere_in_the_item_settles_nothing_of_the_refused_part() {
-        // The refused part is the same; a replacement follows it, which the in-memory engine
-        // refuses for its own lengths on the same rows, and which excuses nothing of the part.
+        // The refused subexpression is the same; a replacement follows it, which the in-memory engine
+        // refuses for its own lengths on the same rows, and which excuses nothing of the subexpression.
         let case = a_replacement_the_data_leave_fewer_values_of(true);
         let Verdict::Refuses(refused) = predict(&case).verdict else {
             panic!("the tables refuse the case");
@@ -1400,10 +1402,10 @@ mod tests {
             .and_then(|line| line.split_whitespace().next()?.parse().ok())
     }
 
-    /// `f.dt.date()` as a filter: the tables refuse the date part of a `Boolean`,
+    /// `f.dt.date()` as a filter: the tables refuse the date component of a `Boolean`,
     /// and Polars refuses the filter, for a predicate that is a `Date`: it never
     /// judged what the tables did.
-    const FILTER_OF_A_DATE_PART_OF_A_BOOLEAN: &str = r#"{"a":"String","b":"Int32","revision":5}
+    const FILTER_OF_DT_DATE_OF_A_BOOLEAN: &str = r#"{"a":"String","b":"Int32","revision":5}
 {"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.filter","arguments":{"predicates":{"list":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["f"]}}},"methods":[{"entry":"Expr.dt.date","arguments":{}}]}}]}}}}]}"#;
 
     /// A running sum of a null: refused by the tables and by Polars for it.
@@ -1412,7 +1414,7 @@ mod tests {
 
     /// A filter of the integer 1: the rule that a predicate be a `Boolean` refuses it, and Polars
     /// does for the same reason.
-    const FILTER_OF_A_NUMBER: &str = r#"{"a":"Date","b":"Int8","revision":5}
+    const FILTER_OF_AN_INTEGER: &str = r#"{"a":"Date","b":"Int8","revision":5}
 {"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.filter","arguments":{"predicates":{"list":[{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"integer":1}}},"methods":[]}}]}}}}]}"#;
 
     /// A join on `k == true.min()`: the rule that a key be elementwise refuses it,
@@ -1422,11 +1424,11 @@ mod tests {
 
     #[test]
     fn a_refusal_by_both_for_different_reasons_is_counted_apart_from_agreement() {
-        // The tables refuse the date part of a `Boolean` and Polars refuses the
+        // The tables refuse the date component of a `Boolean` and Polars refuses the
         // filter for its predicate: both refuse, but Polars never judged what the
         // tables did, so the case is no agreement about that refusal.
         for text in [
-            FILTER_OF_A_DATE_PART_OF_A_BOOLEAN,
+            FILTER_OF_DT_DATE_OF_A_BOOLEAN,
             JOIN_KEY_OF_A_COLUMN_THE_OTHER_TABLE_LACKS,
         ] {
             let (outcome, tally) = evaluated_and_tallied(text);
@@ -1475,11 +1477,11 @@ mod tests {
 
     #[test]
     fn a_refusal_is_taken_for_the_calls_after_the_one_the_tables_cannot_be_asked_of() {
-        let blind = "step \"s\", exprs item 1, the start, predicates item 1, link 1: the dtype of an argument is not known";
+        let blind = "step \"s\", exprs item 1, the root, predicates item 1, method 1: the dtype of an argument is not known";
         // The call itself and the ones after it in the expression that holds it.
         for refused in [
-            "step \"s\", exprs item 1, the start, predicates item 1, link 1",
-            "step \"s\", exprs item 1, the start, predicates item 1, link 2",
+            "step \"s\", exprs item 1, the root, predicates item 1, method 1",
+            "step \"s\", exprs item 1, the root, predicates item 1, method 2",
         ] {
             assert!(
                 is_a_later_method_of_the_expression(blind, refused),
@@ -1488,9 +1490,9 @@ mod tests {
         }
         // One before it, one of another expression, and a first call have none to be taken for.
         for refused in [
-            "step \"s\", exprs item 1, the start, predicates item 1, link 0",
-            "step \"s\", exprs item 2, the start, predicates item 1, link 2",
-            "step \"s\", exprs item 1, the start, predicates item 1, the start",
+            "step \"s\", exprs item 1, the root, predicates item 1, method 0",
+            "step \"s\", exprs item 2, the root, predicates item 1, method 2",
+            "step \"s\", exprs item 1, the root, predicates item 1, the root",
         ] {
             assert!(
                 !is_a_later_method_of_the_expression(blind, refused),
@@ -1565,7 +1567,7 @@ mod tests {
     fn a_refusal_by_both_for_the_same_reason_agrees() {
         // The tables and Polars refuse for the objection and the call that they
         // name, or for the rule's own words, whatever the dtypes and names quoted.
-        for text in [RUNNING_SUM_OF_A_NULL, FILTER_OF_A_NUMBER] {
+        for text in [RUNNING_SUM_OF_A_NULL, FILTER_OF_AN_INTEGER] {
             let (outcome, tally) = evaluated_and_tallied(text);
             assert_eq!(
                 outcome.kind(),
@@ -1607,8 +1609,8 @@ mod tests {
     fn a_predicate_that_polars_drops_is_a_part_it_does_not_evaluate_and_no_limit() {
         // `when(f.clip(..)).then(a).when(..).then(a).otherwise(a)`: the values are one expression,
         // so Polars drops the predicates and never evaluates the clip of a `Boolean`, which the
-        // tables refuse. The editor holds every part to its types, so the tables are stricter
-        // where Polars does not evaluate the part, which is shown by the case with the values
+        // tables refuse. The editor holds every subexpression to its types, so the tables are stricter
+        // where Polars does not evaluate the subexpression, which is shown by the case with the values
         // made to differ, and no limit says Polars accepts it.
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("tests/allowed_fuzz/regressions/stricter-a-predicate-that-is-dropped.case");
@@ -1644,7 +1646,7 @@ mod tests {
         // one: the prefix is refused where the tables gave it a dtype.
         let mut elsewhere = observed.clone();
         let refusal = elsewhere.refusal.as_mut().expect("Polars refuses the case");
-        refusal.at = "step \"s\", exprs item 1, link 1".to_owned();
+        refusal.at = "step \"s\", exprs item 1, method 1".to_owned();
         let difference = dtype_difference(&case, &prediction, &elsewhere).expect("a difference");
         assert!(difference.contains("Polars refuses it"), "{difference}");
         // And a refusal of the rows is no refusal of the schema the tables were asked about.
@@ -1781,7 +1783,7 @@ mod tests {
 
     #[test]
     fn a_count_that_is_one_value_by_chance_is_stricter_by_design() {
-        // `filter(b.drop_nulls().diff(drop) < 1)`: the count is one value on the sample's rows,
+        // `filter(b.drop_nulls().diff(drop) < 1)`: the count is a scalar on the sample's rows,
         // which a filter's predicate takes, and Polars refuses it for lengths on more rows.
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("tests/allowed_fuzz/regressions/by-design-a-count-of-one-by-chance-as-a-filter-predicate.case");
@@ -1826,7 +1828,7 @@ mod tests {
         // the rows, and Polars refuses the index that the rows of a table give it at execution. The
         // case is excused, and no disagreement.
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("tests/allowed_fuzz/regressions/uncovered-a-gather-beyond-the-rows.case");
+            .join("tests/allowed_fuzz/regressions/uncovered-a-gather-index-out-of-bounds.case");
         let text: &'static str = Box::leak(
             std::fs::read_to_string(path)
                 .expect("a kept case")
@@ -1977,19 +1979,19 @@ mod tests {
         assert!(
             is_inside_an_expression_that_may_not_end_for_all_the_tables_know(
                 why,
-                "step \"s\", exprs item 1, the start"
+                "step \"s\", exprs item 1, the root"
             )
         );
         assert!(
             is_inside_an_expression_that_may_not_end_for_all_the_tables_know(
                 why,
-                "step \"s\", exprs item 1, link 3"
+                "step \"s\", exprs item 1, method 3"
             )
         );
         // Another item, another location of the same one, and another reason are no explanation.
         for refused in [
-            "step \"s\", exprs item 2, the start",
-            "step \"s\", exprs item 12, the start",
+            "step \"s\", exprs item 2, the root",
+            "step \"s\", exprs item 12, the root",
             "step \"s\", exprs item 1",
         ] {
             assert!(
@@ -2000,7 +2002,7 @@ mod tests {
         assert!(
             !is_inside_an_expression_that_may_not_end_for_all_the_tables_know(
                 "step \"s\", exprs item 1: a count that may not end",
-                "step \"s\", exprs item 1, the start"
+                "step \"s\", exprs item 1, the root"
             )
         );
     }

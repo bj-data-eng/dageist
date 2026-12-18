@@ -21,8 +21,8 @@ import type {
   CallView,
   ChoiceView,
   EntryView,
-  FieldView,
-  KindView,
+  NamedDtypeView,
+  ParameterKindView,
   LiteralView,
   NoneView,
   InsertionPointView,
@@ -32,18 +32,18 @@ import type {
 } from '@dageist/host';
 import type { Entry, Offer, OfferGroup } from '@dageist/design';
 import {
-  Block,
+  Token,
   entriesInView,
   FreshContext,
   GivenSelect,
   Hint,
   Line,
   Lines,
-  ManySlot,
-  PartName,
-  PartValue,
+  MultiPicker,
+  ParameterName,
+  ArgumentCell,
   SyntaxUnit,
-  Slot,
+  Picker,
   Word,
 } from '@dageist/design';
 
@@ -53,7 +53,7 @@ import { useDrafts, draftKey } from './drafts';
 import { useStepAt, useStepEdits } from './editor';
 import type { Sent } from './editSession';
 import {
-  DraggableField,
+  DraggableColumn,
   DraggableRow,
   DraggableRowsContext,
   DraggableThing,
@@ -63,9 +63,9 @@ import {
 import { useCatalogue, useNode } from './EngineProvider';
 import { ValueSlot } from './Values';
 import { readingRows } from './engineLists';
-import { anyField, counted, fieldOffers, matches, offer, titled } from './offers';
-import { useFieldHint } from './origins';
-import { useListState, usePositions } from './positions';
+import { anyColumn, counted, columnOffers, matches, offer, titled } from './offers';
+import { useColumnHint } from './origins';
+import { useListState, useContextPositions } from './contextPositions';
 import { usePreparedStep } from './engine';
 import type { LiteralType } from './model/controls';
 import {
@@ -88,8 +88,8 @@ import {
 import { parameterSegment } from './model/doc';
 import { handlingOf } from './model/edits';
 import { formChoices, formName, formOf, takesBothForms } from './model/forms';
-import { findColumn } from './model/frame';
-import type { Dtype, Frame } from './model/frame';
+import { findColumn } from './model/schema';
+import type { Dtype, Schema } from './model/schema';
 import { findInput } from './model/inputs';
 import type { Layout } from './model/ordering';
 import {
@@ -134,7 +134,7 @@ export function describe(parameter: ParameterView): string {
 /** What a drawing is drawn against. */
 export interface Surroundings {
   /** The rows the parameter's columns are picked from. */
-  readonly frame: Frame;
+  readonly schema: Schema;
   /** Returns the items of the parameter named `of`, for a parameter that holds one value for each. */
   readonly items: (of: string) => readonly string[];
   /**
@@ -146,7 +146,7 @@ export interface Surroundings {
         readonly entry: string;
         readonly insertionPoint: InsertionPointView | null;
         /** The fields of the struct the method follows, where the engine knows them. */
-        readonly fields: readonly FieldView[] | null;
+        readonly fields: readonly NamedDtypeView[] | null;
       }
     | undefined;
 }
@@ -206,7 +206,7 @@ export function BooleanDrawing({
     };
   };
   return (
-    <Slot
+    <Picker
       label={value === null ? 'Boolean' : String(value)}
       tone="value"
       look={value === null ? 'none' : 'plain'}
@@ -240,11 +240,11 @@ export function FieldDrawing({
   value,
   onChange,
 }: DrawingProps<string | null> & {
-  readonly fields: readonly FieldView[] | null;
+  readonly fields: readonly NamedDtypeView[] | null;
 }): React.JSX.Element {
   const known = fields ?? [];
   return (
-    <Slot
+    <Picker
       label={value ?? 'field'}
       tone="column"
       look={value === null ? 'none' : 'plain'}
@@ -286,7 +286,7 @@ export function ChoiceDrawing({
 }: DrawingProps<string | null> & { readonly words: readonly ChoiceView[] }): React.JSX.Element {
   const picked = words.find((choice) => choice.word === value);
   return (
-    <Slot
+    <Picker
       label={value === null ? 'choice' : (picked?.shown ?? value)}
       tone="value"
       look={value === null ? 'none' : 'plain'}
@@ -319,23 +319,23 @@ export function ChoiceDrawing({
 
 /** Draws one column of the rows. */
 export function ColumnDrawing({
-  frame,
+  schema,
   describedAs,
   names,
   openId,
   value,
   onChange,
 }: DrawingProps<string | null> & {
-  readonly frame: Frame;
+  readonly schema: Schema;
 }): React.JSX.Element {
-  const fieldHint = useFieldHint();
-  const column = value === null ? null : findColumn(frame, value);
+  const columnHint = useColumnHint();
+  const column = value === null ? null : findColumn(schema, value);
   const fields = (typed: string): OfferGroup => {
-    return counted('Columns', fieldOffers(frame, typed, anyField(onChange)));
+    return counted('Columns', columnOffers(schema, typed, anyColumn(onChange)));
   };
   return (
-    <Hint lines={fieldHint(column)} code={false}>
-      <Slot
+    <Hint lines={columnHint(column)} code={false}>
+      <Picker
         label={value === null || value === '' ? 'column' : value}
         tone={value === null || value === '' ? 'value' : 'column'}
         look={value === null || value === '' ? 'none' : 'plain'}
@@ -353,7 +353,7 @@ export function ColumnDrawing({
 /** What a list of columns shows and reports. */
 interface ColumnsDrawingProps {
   /** The rows the columns are picked from. */
-  readonly frame: Frame;
+  readonly schema: Schema;
   readonly names: readonly string[];
   /** What the slot says while it is empty. */
   readonly empty: string;
@@ -380,7 +380,7 @@ function noReason(): null {
  * the room on the line with a count of the rest.
  */
 function ColumnsDrawing({
-  frame,
+  schema,
   names,
   empty,
   describedAs,
@@ -393,17 +393,17 @@ function ColumnsDrawing({
 }: ColumnsDrawingProps): React.JSX.Element {
   const entries: Entry[] = names.map((name) => ({
     id: name,
-    wrong: findColumn(frame, name) === null,
+    wrong: findColumn(schema, name) === null,
     blocks: [{ label: name, tone: 'column', look: 'plain' }],
   }));
   // What is typed into the list narrows the rows it shows, which a drop among them is counted in.
   const [narrowed, setNarrowed] = useState('');
   // The rows stand as they did when the list opened, however they are ticked while it is open.
-  const fields = frame.map((column) => column.name);
+  const columnNames = schema.map((column) => column.name);
   const [kept, setKept] = useState<Layout | null>(null);
-  const layout = kept ?? openingLayout(fields, names);
+  const layout = kept ?? openingLayout(columnNames, names);
   const rowsFor = (typed: string): readonly string[] =>
-    shownRows(layout, fields, names, (name) => matches(typed, name));
+    shownRows(layout, columnNames, names, (name) => matches(typed, name));
   return (
     <Ordered
       list={list}
@@ -430,16 +430,16 @@ function ColumnsDrawing({
       }}
     >
       <DraggableRowsContext.Provider value={draggableRows(layout, names)}>
-        <ManySlot
+        <MultiPicker
           entries={entries}
-          entryWrap={DraggableField}
+          entryWrap={DraggableColumn}
           empty={empty}
           describedAs={describedAs}
           placeholder="Search the columns"
           wide={wide}
           openNow={useIsFresh(openId)}
           onOpenChange={(open) => {
-            setKept(open ? openingLayout(fields, names) : null);
+            setKept(open ? openingLayout(columnNames, names) : null);
             if (!open) setNarrowed('');
           }}
           onType={setNarrowed}
@@ -447,7 +447,7 @@ function ColumnsDrawing({
             {
               ...counted(
                 'Columns',
-                fieldOffers(frame, typed, {
+                columnOffers(schema, typed, {
                   reasonFor,
                   chosen: names,
                   rows: rowsFor(typed),
@@ -486,7 +486,7 @@ export function TableDrawing({
         ];
   return (
     <Hint lines={lines} code>
-      <Slot
+      <Picker
         label={value ?? 'table'}
         tone={value === null ? 'value' : 'table'}
         look={value === null ? 'none' : 'plain'}
@@ -524,7 +524,7 @@ export function DtypeDrawing({
   // The dtypes a document names by one word, which the engine lists.
   const { listedDtypes } = useCatalogue().view;
   return (
-    <Slot
+    <Picker
       label={value ?? 'dtype'}
       tone="value"
       look={value === null ? 'none' : 'plain'}
@@ -640,7 +640,7 @@ export function LiteralDrawing({
       ? { label: waiting, look: 'none' }
       : { label: value.shown, look: value.isString ? 'quoted' : 'plain' };
   return (
-    <Slot
+    <Picker
       label={shown.label}
       tone="value"
       look={shown.look}
@@ -687,7 +687,7 @@ function TimeZoneDrawing({
   else if (value === null) shown = { label: LITERAL_WAITING.timeZone, look: 'none' };
   else shown = { label: value.shown, look: 'quoted' };
   return (
-    <Slot
+    <Picker
       label={shown.label}
       tone="value"
       look={shown.look}
@@ -722,7 +722,7 @@ function TimeZoneDrawing({
 
 /** What drawing an argument of one kind needs to know. */
 interface OneProps {
-  readonly kind: KindView;
+  readonly kind: ParameterKindView;
   /** The parameter that holds the argument, which says where an expression it holds stands. */
   readonly parameter: ParameterView;
   /** What the document holds there, or `undefined` where it holds no argument yet. */
@@ -753,10 +753,10 @@ function OneDrawing({
   onSet,
 }: OneProps): React.JSX.Element {
   const common = { describedAs, names, openId };
-  const outer = usePositions();
+  const outer = useContextPositions();
   // An expression a parameter holds stands where its position says, or else where the expression
   // that holds the parameter stands, and is the argument of the method the parameter is of.
-  const positionsOfParameter = within(outer, parameter.position);
+  const contextPositionsOfParameter = within(outer, parameter.contextPosition);
   const asked: ArgumentRequest | null =
     around.method?.insertionPoint == null
       ? null
@@ -773,9 +773,11 @@ function OneDrawing({
           expression={expressionOf(argument)}
           listed={listedOf(argument)}
           path={path}
-          frame={around.frame}
+          schema={around.schema}
           label={describedAs}
-          positions={positionsOfParameter.length === 0 ? null : positionsOfParameter}
+          contextPositions={
+            contextPositionsOfParameter.length === 0 ? null : contextPositionsOfParameter
+          }
           argument={asked}
           openId={openId}
           onRemove={onRemove}
@@ -786,7 +788,7 @@ function OneDrawing({
       return (
         <ColumnDrawing
           {...common}
-          frame={around.frame}
+          schema={around.schema}
           value={wordOf(argument)}
           onChange={(name) => {
             onSet(wordArgument(kind, name));
@@ -894,7 +896,7 @@ function ManyDrawing({ parameter, argument, path, around }: ListProps): React.JS
     });
     return (
       <ColumnsDrawing
-        frame={around.frame}
+        schema={around.schema}
         names={names}
         empty="column"
         describedAs={describe(parameter)}
@@ -973,7 +975,7 @@ function ManyDrawing({ parameter, argument, path, around }: ListProps): React.JS
           />
         </span>
       )}
-      <Block
+      <Token
         label="+"
         tone="ink"
         look="plain"
@@ -1012,7 +1014,7 @@ function FormSlot({
   const { listedDtypes } = useCatalogue().view;
   const choices = formChoices(argument, listedDtypes);
   return (
-    <Slot
+    <Picker
       label={formName(formOf(argument))}
       tone="ink"
       look="plain"
@@ -1233,7 +1235,7 @@ function PairsDrawing({ parameter, argument, path, around }: ListProps): React.J
           />
         </SyntaxUnit>
       ))}
-      <Block
+      <Token
         label="+"
         tone="ink"
         look="plain"
@@ -1372,7 +1374,7 @@ function EachDrawing({ parameter, argument, path, around }: ListProps): React.JS
           )
         : [];
   return (
-    <ManySlot
+    <MultiPicker
       entries={entries}
       empty={`no items of ${of}`}
       describedAs={describe(parameter)}
@@ -1691,8 +1693,8 @@ function Row({
   if (layout === 'cells') {
     return (
       <>
-        <PartName>{label}</PartName>
-        <PartValue>{children}</PartValue>
+        <ParameterName>{label}</ParameterName>
+        <ArgumentCell>{children}</ArgumentCell>
       </>
     );
   }

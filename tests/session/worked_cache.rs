@@ -11,7 +11,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use dageist::WorkedCache;
 use dageist_editor::document::Outcome;
 use dageist_engine_contract::polars::{
-    DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, PatternError,
+    DateParseError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, PatternError,
     QueryError, QuestionContext, RangeCount, RangeError, RangeRequest, TemporalDtype,
 };
 use dageist_engine_contract::{
@@ -28,7 +28,7 @@ use super::{WorkingRows, edit, set_steps};
 #[derive(Debug, PartialEq, Eq)]
 enum Observed {
     Scan(usize, PathBuf),
-    Plan(usize),
+    SchemaResolution(usize),
     Literal(usize, LiteralValue),
     DirectoryExchange(Vec<String>),
 }
@@ -40,7 +40,7 @@ struct TestEngine {
     cache_frames: bool,
     retire_on_restore: AtomicBool,
     retired_on_restore: AtomicBool,
-    refuse_plan: AtomicBool,
+    refuse_schema_resolution: AtomicBool,
     exchange: Mutex<Option<(ReadBoundary, DirectoryExchange)>>,
     scan_exchange: Mutex<Option<DisplacedDirectory>>,
 }
@@ -54,7 +54,7 @@ impl TestEngine {
             cache_frames: true,
             retire_on_restore: AtomicBool::new(false),
             retired_on_restore: AtomicBool::new(false),
-            refuse_plan: AtomicBool::new(false),
+            refuse_schema_resolution: AtomicBool::new(false),
             exchange: Mutex::default(),
             scan_exchange: Mutex::default(),
         }
@@ -97,7 +97,7 @@ impl TestEngine {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum ReadBoundary {
     Scan,
-    Plan,
+    SchemaResolution,
 }
 
 struct DirectoryExchange {
@@ -167,11 +167,11 @@ impl LocalPolarsQuestions for TestEngine {
     delegate! {
         fn cast_literal(request: &RequestContext, value: &LiteralValue, dtype: &DocumentDtype)
             -> Result<Scalar, QueryError<LiteralError>>;
-        fn read_date(request: &RequestContext, text: &str) -> Result<String, QueryError<DateReadError>>;
-        fn check_pattern(request: &RequestContext, text: &str) -> Result<(), QueryError<PatternError>>;
-        fn check_json_path(request: &RequestContext, text: &str) -> Result<(), QueryError<PatternError>>;
-        fn pattern_groups(request: &RequestContext, text: &str) -> Result<Vec<String>, QueryError<PatternError>>;
-        fn check_duration(request: &RequestContext, text: &str, using: DurationUse, on: &TemporalDtype)
+        fn parse_date(request: &RequestContext, string: &str) -> Result<String, QueryError<DateParseError>>;
+        fn check_pattern(request: &RequestContext, string: &str) -> Result<(), QueryError<PatternError>>;
+        fn check_json_path(request: &RequestContext, string: &str) -> Result<(), QueryError<PatternError>>;
+        fn pattern_groups(request: &RequestContext, string: &str) -> Result<Vec<String>, QueryError<PatternError>>;
+        fn check_duration(request: &RequestContext, string: &str, using: DurationUse, on: &TemporalDtype)
             -> Result<(), QueryError<DurationError>>;
         fn range_count(request: &RequestContext, range: &RangeRequest)
             -> Result<RangeCount, QueryError<RangeError>>;
@@ -254,14 +254,14 @@ impl DocumentRuns for TestEngine {
         gate: &mut dyn DocumentGate<'doc>,
     ) -> OperationResult<Option<DocumentExecution>> {
         let generation = self.generation();
-        if let DocumentMode::Plan { stop, .. } = &mode {
-            self.observe(Observed::Plan(generation));
-            if self.refuse_plan.swap(false, Ordering::AcqRel) {
+        if let DocumentMode::SchemaResolution { stop, .. } = &mode {
+            self.observe(Observed::SchemaResolution(generation));
+            if self.refuse_schema_resolution.swap(false, Ordering::AcqRel) {
                 return Err(QueryError::Engine(EngineError::cancelled(
                     "building the changed plan",
                 )));
             }
-            if let Some(exchange) = self.displace_on(ReadBoundary::Plan) {
+            if let Some(exchange) = self.displace_on(ReadBoundary::SchemaResolution) {
                 // Resolve this lazy plan from the configured path during the
                 // exchange, independent of the warmed frame's schema arena.
                 let source = self
@@ -270,7 +270,7 @@ impl DocumentRuns for TestEngine {
                 let planned = self.native().execute_document(
                     request,
                     inputs,
-                    DocumentMode::Plan {
+                    DocumentMode::SchemaResolution {
                         source: &source,
                         stop: *stop,
                     },
@@ -282,9 +282,9 @@ impl DocumentRuns for TestEngine {
                 };
                 self.observe(Observed::DirectoryExchange(
                     source
-                        .fields()
+                        .columns()
                         .iter()
-                        .map(|field| field.name().to_owned())
+                        .map(|column| column.name().to_owned())
                         .collect(),
                 ));
                 return Ok(planned);
@@ -310,7 +310,7 @@ impl InputReads for TestEngine {
     delegate! {
         fn read_column(request: &RequestContext, frame: &EngineFrame, column: &str)
             -> Result<ConnectedColumn, QueryError<InputError>>;
-        fn read_parameter(request: &RequestContext, dtype: &str, text: &str) -> Result<Scalar, QueryError<InputError>>;
+        fn parse_parameter(request: &RequestContext, dtype: &str, string: &str) -> Result<Scalar, QueryError<InputError>>;
         fn describe_inputs(request: &RequestContext, inputs: &Inputs) -> Result<Vec<InputDescription>, QueryError<InputError>>;
     }
 }
@@ -592,7 +592,7 @@ fn plans(observed: &[Observed]) -> Vec<usize> {
     observed
         .iter()
         .filter_map(|event| match event {
-            Observed::Plan(generation) => Some(*generation),
+            Observed::SchemaResolution(generation) => Some(*generation),
             _ => None,
         })
         .collect()
@@ -849,8 +849,8 @@ fn a_transient_directory_exchange_cannot_publish_substituted_scan_columns() {
 }
 
 #[test]
-fn a_transient_directory_exchange_cannot_publish_a_plan_over_a_warm_source() {
-    assert_transient_directory_exchange(ReadBoundary::Plan);
+fn a_transient_directory_exchange_cannot_publish_a_schema_resolution_over_a_warm_source() {
+    assert_transient_directory_exchange(ReadBoundary::SchemaResolution);
 }
 
 fn assert_transient_directory_exchange(boundary: ReadBoundary) {
@@ -900,7 +900,7 @@ fn assert_transient_directory_exchange(boundary: ReadBoundary) {
     let engine = TestEngine::new();
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let context = EngineContext::<dyn dageist_engine_contract::GraphEngine>::new(&engine, &request);
-    if boundary == ReadBoundary::Plan {
+    if boundary == ReadBoundary::SchemaResolution {
         set_head(&mut session, 1);
         let (_, mut stage) = session.work_out_cached(context, &cache).unwrap();
         assert!(stage.revalidate_files());
@@ -936,9 +936,9 @@ fn assert_transient_directory_exchange(boundary: ReadBoundary) {
         assert_eq!(
             report
                 .source()
-                .fields()
+                .columns()
                 .iter()
-                .map(|field| field.name())
+                .map(|column| column.name())
                 .collect::<Vec<_>>(),
             ["amount"]
         );
@@ -1055,7 +1055,9 @@ fn a_changed_consumer_keeps_operational_failure_and_rule_refusal_distinct() {
     set_filter_column(&mut fixture.session, &fixture.changed, "missing", 15);
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let context = EngineContext::<dyn dageist_engine_contract::GraphEngine>::new(&engine, &request);
-    engine.refuse_plan.store(true, Ordering::Release);
+    engine
+        .refuse_schema_resolution
+        .store(true, Ordering::Release);
     let Err(failure) = fixture.session.work_out_cached(context, &fixture.cache) else {
         panic!("the changed consumer attempted the injected fresh plan");
     };
@@ -1180,7 +1182,7 @@ fn rewiring_a_named_table_or_editing_a_named_parameter_replans_only_their_consum
                 name: parameter.clone(),
                 parameter: Parameter {
                     dtype: "Int64".into(),
-                    text: value.into(),
+                    value: value.into(),
                 },
             },
         );

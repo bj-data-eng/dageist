@@ -72,7 +72,7 @@ fn inline_request(epoch: Epoch, id: u64, remaining_ms: u64) -> WireControl {
 }
 
 fn question() -> WireQuery {
-    WireQuery::ReadDate {
+    WireQuery::ParseDate {
         date: "2026-03-03".to_owned(),
     }
 }
@@ -205,7 +205,7 @@ fn admission_checks_epoch_increasing_ids_and_parent() {
     assert_eq!(pending.deadline, now + Duration::from_secs(1));
     assert!(matches!(
         pending.operation,
-        Operation::Ask(WireQuery::ReadDate { .. })
+        Operation::Ask(WireQuery::ParseDate { .. })
     ));
 }
 
@@ -387,7 +387,7 @@ fn assert_deadline_reply(bytes: &[u8]) {
     let ControlBody::Reply(WireReply::Ask(answer)) = reply.into_body() else {
         panic!("expected a question reply");
     };
-    let WireQueryAnswer::ReadDate(WireResult::Engine(error)) = &answer else {
+    let WireQueryAnswer::ParseDate(WireResult::Engine(error)) = &answer else {
         panic!("expected a typed deadline for the request");
     };
     assert!(error.clone().into_model().is_deadline_exceeded());
@@ -825,7 +825,7 @@ mod streams {
         assert!(matches!(
             reply.into_body(),
             ControlBody::Reply(WireReply::Ask(
-                WireQueryAnswer::ReadDate(WireResult::Value(value))
+                WireQueryAnswer::ParseDate(WireResult::Value(value))
             )) if value == "2026-03-03"
         ));
 
@@ -848,27 +848,27 @@ mod streams {
     }
 
     #[test]
-    fn native_plan_emits_its_first_walk_after_a_real_scan() {
+    fn native_schema_resolution_emits_its_first_walk_after_a_real_scan() {
         use dageist_engine_contract::wire::{
             WireContinuation, WireDecision, WireDocumentExecution, WireDocumentMode,
             WireDocumentRequest, WireStepId,
         };
         use dageist_engine_contract::{Field, Schema, StepId};
 
-        const TEST: &str =
-            "engine_worker::tests::streams::native_plan_emits_its_first_walk_after_a_real_scan";
+        const TEST: &str = "engine_worker::tests::streams::native_schema_resolution_emits_its_first_walk_after_a_real_scan";
         let live = epoch(57);
         if child_is(TEST) {
             begin_body();
             exit_worker(connection_with_observers(
                 live,
                 None,
-                operations::NativePool::enable_document_plans,
+                operations::NativePool::enable_document_schema_resolutions,
             ));
         }
 
-        let source = three_plan_rows();
-        let expected_schema = Schema::try_from_fields(vec![Field::new("a", Dtype::Int64)]).unwrap();
+        let source = three_row_source();
+        let expected_schema =
+            Schema::try_from_columns(vec![Field::new("a", Dtype::Int64)]).unwrap();
 
         let mut peer = Peer::spawn(TEST);
         let frame = scan_checkpoint_source(&mut peer, live, &source);
@@ -879,7 +879,7 @@ mod streams {
             live,
             plan,
             WireOperation::Document(WireDocumentRequest {
-                mode: WireDocumentMode::Plan { source: frame },
+                mode: WireDocumentMode::SchemaResolution { source: frame },
                 steps: vec![WireStepId::from_model(&first_step)],
                 inputs: WireInputs(Vec::new()),
             }),
@@ -887,13 +887,15 @@ mod streams {
         let first = peer
             .messages
             .recv_timeout(Duration::from_secs(5))
-            .expect("the native Plan reaches the first Walk before the fixture timeout")
-            .expect("the native Plan emits its first Walk before EOF");
+            .expect(
+                "the native schema resolution reaches the first Walk before the fixture timeout",
+            )
+            .expect("the native schema resolution emits its first Walk before EOF");
         let first = WireControl::decode(&first).unwrap();
         assert_eq!(first.epoch(), live);
         assert_eq!(first.request_id(), RequestId::new(plan));
         let ControlBody::Walk(first) = first.into_body() else {
-            panic!("expected the first actual native Plan Walk");
+            panic!("expected the first actual native schema resolution Walk");
         };
         assert_eq!((first.index, first.ordinal), (0, 0));
         assert_eq!(first.id.into_model().unwrap(), first_step);
@@ -922,7 +924,7 @@ mod streams {
             },
         )))) = result.into_body()
         else {
-            panic!("editor Stop must return the ordinary Plan report");
+            panic!("editor Stop must return the ordinary schema resolution report");
         };
         assert_eq!(source.into_model().unwrap(), expected_schema);
         assert!(steps.is_empty());
@@ -932,7 +934,7 @@ mod streams {
     }
 
     #[test]
-    fn native_plan_sends_the_ordered_large_schema_as_a_walk_packet() {
+    fn native_schema_resolution_sends_the_ordered_large_schema_as_a_walk_packet() {
         use crate::InProcessEngine;
         use dageist_engine_contract::wire::{
             TransferRole, WireCall, WireContinuation, WireDecision, WireDocumentExecution,
@@ -943,14 +945,14 @@ mod streams {
             NamedArgument, RequestContext, Schema, StepDecision, StepId, Value, WalkTurn,
         };
 
-        const TEST: &str = "engine_worker::tests::streams::native_plan_sends_the_ordered_large_schema_as_a_walk_packet";
+        const TEST: &str = "engine_worker::tests::streams::native_schema_resolution_sends_the_ordered_large_schema_as_a_walk_packet";
         let live = epoch(60);
         if child_is(TEST) {
             begin_body();
             exit_worker(connection_with_observers(
                 live,
                 None,
-                operations::NativePool::enable_document_plans,
+                operations::NativePool::enable_document_schema_resolutions,
             ));
         }
 
@@ -984,7 +986,7 @@ mod streams {
             }
         }
 
-        let (source, expected) = wide_plan_source();
+        let (source, expected) = wide_schema_resolution_source();
 
         let parent = RequestId::new(2).unwrap();
         let step = StepId::new("wide-schema").unwrap();
@@ -1009,7 +1011,7 @@ mod streams {
                 .execute_document(
                     &request,
                     &Inputs::default(),
-                    DocumentMode::Plan {
+                    DocumentMode::SchemaResolution {
                         source: &scanned,
                         stop: &|| false,
                     },
@@ -1018,7 +1020,7 @@ mod streams {
                 )
                 .unwrap()
             else {
-                panic!("expected the stopped in-process Plan report");
+                panic!("expected the stopped in-process schema resolution report");
             };
             assert!(gate.saw_walk);
             assert_eq!(source, expected);
@@ -1037,7 +1039,7 @@ mod streams {
                     remaining_ms: 30_000,
                     parent_document: None,
                     operation: WireOperation::Document(WireDocumentRequest {
-                        mode: WireDocumentMode::Plan { source: frame },
+                        mode: WireDocumentMode::SchemaResolution { source: frame },
                         steps: [&step, &next]
                             .into_iter()
                             .map(WireStepId::from_model)
@@ -1053,14 +1055,14 @@ mod streams {
             let read = || {
                 peer.messages
                     .recv_timeout(Duration::from_secs(15))
-                    .expect("the native Plan packet frame arrives before the fixture deadline")
-                    .expect("the native Plan emits the packet before EOF")
+                    .expect("the native schema resolution packet frame arrives before the fixture deadline")
+                    .expect("the native schema resolution emits the packet before EOF")
             };
             let announced = WireControl::decode(&read()).unwrap();
             assert_eq!(announced.epoch(), live);
             assert_eq!(announced.request_id(), Some(parent));
             let ControlBody::Transfer(metadata) = announced.into_body() else {
-                panic!("expected a multipart Plan control");
+                panic!("expected a multipart schema resolution control");
             };
             assert_eq!(metadata.role, role);
             assert!(metadata.length > FrameKind::Control.payload_limit() as u64);
@@ -1080,7 +1082,7 @@ mod streams {
             let (stream, walk) = receive_packet(&peer, TransferRole::Walk { ordinal });
             streams.push(stream);
             let ControlBody::Walk(walk) = walk.into_body() else {
-                panic!("expected the reassembled native Plan Walk");
+                panic!("expected the reassembled native schema resolution Walk");
             };
             assert_eq!((walk.index, walk.ordinal), (ordinal, ordinal));
             assert_eq!(&walk.id.into_model().unwrap(), step);
@@ -1130,7 +1132,7 @@ mod streams {
             },
         )))) = report.into_body()
         else {
-            panic!("expected the stopped worker Plan report");
+            panic!("expected the stopped worker schema resolution report");
         };
         assert_eq!(source.into_model().unwrap(), expected);
         assert_eq!(steps.len(), 1);
@@ -1142,7 +1144,7 @@ mod streams {
         assert!(peer.finish().status.success());
     }
 
-    fn wide_plan_source() -> (SourceCopy, dageist_engine_contract::Schema) {
+    fn wide_schema_resolution_source() -> (SourceCopy, dageist_engine_contract::Schema) {
         use dageist_engine_contract::{Field, Schema};
         use polars::prelude::{DataFrame, IntoColumn, NamedFrom, ParquetWriter, Series};
 
@@ -1151,7 +1153,7 @@ mod streams {
         let names: Vec<_> = (0..32)
             .map(|index| format!("f{index:02}-{padding}"))
             .collect();
-        let expected = Schema::try_from_fields(
+        let expected = Schema::try_from_columns(
             std::iter::once(Field::new("n", Dtype::Int64))
                 .chain(
                     names
@@ -1195,7 +1197,7 @@ mod streams {
             exit_worker(connection_with_writer(
                 live,
                 None,
-                operations::NativePool::enable_document_plans,
+                operations::NativePool::enable_document_schema_resolutions,
                 move |writer, stdout, command, lifecycle| {
                     if command.scope() == transport::WriteScope::Walk(turn) {
                         writer.handle(
@@ -1213,7 +1215,7 @@ mod streams {
             ));
         }
 
-        let (source, _) = wide_plan_source();
+        let (source, _) = wide_schema_resolution_source();
         let mut peer = Peer::spawn(TEST);
         let frame = scan_checkpoint_source(&mut peer, live, &source);
         peer.control(
@@ -1224,7 +1226,7 @@ mod streams {
                     remaining_ms: 4_000,
                     parent_document: None,
                     operation: WireOperation::Document(WireDocumentRequest {
-                        mode: WireDocumentMode::Plan { source: frame },
+                        mode: WireDocumentMode::SchemaResolution { source: frame },
                         steps: vec![WireStepId::from_model(&StepId::new("held-walk").unwrap())],
                         inputs: WireInputs(Vec::new()),
                     }),
@@ -1243,7 +1245,7 @@ mod streams {
         assert!(
             peer.messages
                 .recv_timeout(Duration::from_secs(6))
-                .expect("the worker enforces the Plan cutoff with a held writer")
+                .expect("the worker enforces the schema resolution cutoff with a held writer")
                 .is_none()
         );
         // The peer keeps stdin open; neither EOF nor a portable-client timer
@@ -1252,7 +1254,7 @@ mod streams {
     }
 
     #[test]
-    fn native_plan_consumes_the_large_utf8_decision_before_planning_it() {
+    fn native_schema_resolution_consumes_the_large_utf8_decision_before_resolving_the_schema() {
         use crate::InProcessEngine;
         use dageist_engine_contract::wire::{
             TransferRole, WireCall, WireContinuation, WireDecision, WireDocumentExecution,
@@ -1264,14 +1266,14 @@ mod streams {
             StepDecision, StepId, Value, WalkTurn,
         };
 
-        const TEST: &str = "engine_worker::tests::streams::native_plan_consumes_the_large_utf8_decision_before_planning_it";
+        const TEST: &str = "engine_worker::tests::streams::native_schema_resolution_consumes_the_large_utf8_decision_before_resolving_the_schema";
         let live = epoch(62);
         if child_is(TEST) {
             begin_body();
             exit_worker(connection_with_observers(
                 live,
                 None,
-                operations::NativePool::enable_document_plans,
+                operations::NativePool::enable_document_schema_resolutions,
             ));
         }
 
@@ -1340,7 +1342,7 @@ mod streams {
             vec![NamedArgument::new("exprs", Value::List(vec![comparison]))],
         );
         let step = StepId::new("literal-equality").unwrap();
-        let schema = Schema::try_from_fields(vec![Field::new("text", Dtype::String)]).unwrap();
+        let schema = Schema::try_from_columns(vec![Field::new("text", Dtype::String)]).unwrap();
         {
             let engine = InProcessEngine::new();
             let request = RequestContext::within(std::time::Duration::from_secs(60));
@@ -1361,7 +1363,7 @@ mod streams {
                 .execute_document(
                     &request,
                     &Inputs::default(),
-                    DocumentMode::Plan {
+                    DocumentMode::SchemaResolution {
                         source: &scanned,
                         stop: &|| false,
                     },
@@ -1370,7 +1372,7 @@ mod streams {
                 )
                 .unwrap()
             else {
-                panic!("expected an ordinary native Plan with the equality output");
+                panic!("expected an ordinary native schema resolution with the equality output");
             };
             assert!(gate.saw_walk);
             assert_eq!(source, schema);
@@ -1395,7 +1397,7 @@ mod streams {
                     remaining_ms: 30_000,
                     parent_document: None,
                     operation: WireOperation::Document(WireDocumentRequest {
-                        mode: WireDocumentMode::Plan { source: frame },
+                        mode: WireDocumentMode::SchemaResolution { source: frame },
                         steps: vec![WireStepId::from_model(&step)],
                         inputs: WireInputs(Vec::new()),
                     }),
@@ -1407,7 +1409,7 @@ mod streams {
         assert_eq!(first.epoch(), live);
         assert_eq!(first.request_id(), Some(parent));
         let ControlBody::Walk(walk) = first.into_body() else {
-            panic!("expected the small, direct native Plan Walk");
+            panic!("expected the small, direct native schema resolution Walk");
         };
         assert_eq!((walk.index, walk.ordinal), (0, 0));
         assert_eq!(walk.id.into_model().unwrap(), step);
@@ -1449,7 +1451,7 @@ mod streams {
             stdin
                 .write_all(&chunk.header().encode())
                 .and_then(|()| stdin.write_all(chunk.payload()))
-                .expect("the admitted native Plan accepts each large Decide chunk");
+                .expect("the admitted native schema resolution accepts each large Decide chunk");
         }
 
         let terminal = peer.receive();
@@ -1463,7 +1465,9 @@ mod streams {
             },
         )))) = terminal.into_body()
         else {
-            panic!("expected the same native Plan to return its literal-equality frame");
+            panic!(
+                "expected the same native schema resolution to return its literal-equality frame"
+            );
         };
         assert_eq!(source.into_model().unwrap(), schema);
         assert_eq!(steps.len(), 1);
@@ -1485,7 +1489,7 @@ mod streams {
         let ControlBody::Reply(WireReply::WorkingRows(WireResult::Value(Some(rows)))) =
             materialized.into_body()
         else {
-            panic!("expected the worker to collect the literal-equality Plan");
+            panic!("expected the worker to collect the literal-equality schema resolution");
         };
         peer.control(&settle(live, 3));
         peer.control(&operation_request(
@@ -1498,7 +1502,7 @@ mod streams {
         let ControlBody::Reply(WireReply::RenderPreview(WireResult::Value(preview))) =
             preview.into_body()
         else {
-            panic!("expected the boolean Plan preview");
+            panic!("expected the boolean schema resolution preview");
         };
         let preview = preview.into_model().unwrap();
         assert_eq!(preview.columns()[0].name(), "text");
@@ -1514,19 +1518,19 @@ mod streams {
     }
 
     #[test]
-    fn cooperative_plan_stop_preserves_an_active_sibling_and_a_frame_lease() {
+    fn cooperative_schema_resolution_stop_preserves_an_active_sibling_and_a_frame_lease() {
         use dageist_engine_contract::StepId;
         use dageist_engine_contract::wire::{WireDocumentMode, WireDocumentRequest, WireStepId};
 
-        const TEST: &str = "engine_worker::tests::streams::cooperative_plan_stop_preserves_an_active_sibling_and_a_frame_lease";
-        const PLAN: u64 = 3;
+        const TEST: &str = "engine_worker::tests::streams::cooperative_schema_resolution_stop_preserves_an_active_sibling_and_a_frame_lease";
+        const WALK_REQUEST: u64 = 3;
         const SIBLING: u64 = 4;
         const SIBLING_ENTERED: &str = "the sibling collection reached its native checkpoint";
         let live = epoch(71);
         if child_is(TEST) {
             begin_body();
             exit_worker(connection_with_observers(live, None, |native| {
-                native.enable_document_plans();
+                native.enable_document_schema_resolutions();
                 native.observe_working_rows(|id, _| {
                     if id.get() == SIBLING {
                         let gate = CheckpointLocks::open_in_child(id);
@@ -1538,7 +1542,7 @@ mod streams {
             }));
         }
 
-        let source = three_plan_rows();
+        let source = three_row_source();
         let gates = CheckpointLocks::new(&source);
         let sibling_gate = gates.hold(SIBLING);
         let mut peer = Peer::spawn_with_checkpoints(TEST, &gates);
@@ -1557,18 +1561,18 @@ mod streams {
         let step = StepId::new("first").unwrap();
         peer.control(&operation_request(
             live,
-            PLAN,
+            WALK_REQUEST,
             WireOperation::Document(WireDocumentRequest {
-                mode: WireDocumentMode::Plan { source: frame },
+                mode: WireDocumentMode::SchemaResolution { source: frame },
                 steps: vec![WireStepId::from_model(&step)],
                 inputs: WireInputs(Vec::new()),
             }),
         ));
         let walk = peer.receive();
         assert_eq!(walk.epoch(), live);
-        assert_eq!(walk.request_id(), RequestId::new(PLAN));
+        assert_eq!(walk.request_id(), RequestId::new(WALK_REQUEST));
         let ControlBody::Walk(walk) = walk.into_body() else {
-            panic!("the real Plan must reach its first Walk");
+            panic!("the real schema resolution must reach its first Walk");
         };
         assert_eq!((walk.index, walk.ordinal), (0, 0));
         assert_eq!(walk.id.into_model().unwrap(), step);
@@ -1582,9 +1586,9 @@ mod streams {
         peer.control(
             &WireControl::new(
                 live,
-                RequestId::new(PLAN),
+                RequestId::new(WALK_REQUEST),
                 ControlBody::Stop {
-                    call: StoppableCall::Plan,
+                    call: StoppableCall::SchemaResolution,
                 },
             )
             .unwrap(),
@@ -1592,11 +1596,11 @@ mod streams {
         let stopped = peer
             .messages
             .recv_timeout(Duration::from_secs(5))
-            .expect("a cooperative Plan stop can complete while the sibling is held")
-            .expect("the stopped Plan emits its successful None before EOF");
+            .expect("a cooperative schema resolution stop can complete while the sibling is held")
+            .expect("the stopped schema resolution emits its successful None before EOF");
         let stopped = WireControl::decode(&stopped).unwrap();
         assert_eq!(stopped.epoch(), live);
-        assert_eq!(stopped.request_id(), RequestId::new(PLAN));
+        assert_eq!(stopped.request_id(), RequestId::new(WALK_REQUEST));
         assert!(matches!(
             stopped.into_body(),
             ControlBody::Reply(WireReply::Document(WireResult::Value(None)))
@@ -1604,16 +1608,16 @@ mod streams {
         peer.control(
             &WireControl::new(
                 live,
-                RequestId::new(PLAN),
+                RequestId::new(WALK_REQUEST),
                 ControlBody::Settle {
-                    call: StoppableCall::Plan,
+                    call: StoppableCall::SchemaResolution,
                 },
             )
             .unwrap(),
         );
 
         drop(sibling_gate);
-        assert_native_window_and_settle(&mut peer, live, SIBLING);
+        assert_native_working_window_and_settle(&mut peer, live, SIBLING);
         peer.control(&operation_request(
             live,
             5,
@@ -1632,14 +1636,14 @@ mod streams {
     }
 
     #[test]
-    fn native_plan_runs_two_exact_walks_and_publishes_nonempty_rows() {
+    fn native_schema_resolution_runs_two_exact_walks_and_publishes_nonempty_rows() {
         use dageist_engine_contract::wire::{
             WireCall, WireContinuation, WireDecision, WireDocumentExecution, WireDocumentMode,
             WireDocumentRequest, WireDocumentTurn, WireNativeOutcome, WireStepId,
         };
         use dageist_engine_contract::{Call, NamedArgument, StepId, Value};
 
-        const TEST: &str = "engine_worker::tests::streams::native_plan_runs_two_exact_walks_and_publishes_nonempty_rows";
+        const TEST: &str = "engine_worker::tests::streams::native_schema_resolution_runs_two_exact_walks_and_publishes_nonempty_rows";
         let live = epoch(58);
         let parent = RequestId::new(2).unwrap();
         if child_is(TEST) {
@@ -1654,11 +1658,11 @@ mod streams {
             exit_worker(connection_with_observers(
                 live,
                 Some(held),
-                operations::NativePool::enable_document_plans,
+                operations::NativePool::enable_document_schema_resolutions,
             ));
         }
 
-        let source = three_plan_rows();
+        let source = three_row_source();
         let mut peer = Peer::spawn(TEST);
         let frame = scan_checkpoint_source(&mut peer, live, &source);
         let steps = [
@@ -1669,7 +1673,7 @@ mod streams {
             live,
             parent.get(),
             WireOperation::Document(WireDocumentRequest {
-                mode: WireDocumentMode::Plan { source: frame },
+                mode: WireDocumentMode::SchemaResolution { source: frame },
                 steps: steps.iter().map(WireStepId::from_model).collect(),
                 inputs: WireInputs(Vec::new()),
             }),
@@ -1688,7 +1692,7 @@ mod streams {
             assert_eq!(observed.epoch(), live);
             assert_eq!(observed.request_id(), Some(parent));
             let ControlBody::Walk(turn) = observed.into_body() else {
-                panic!("expected the next exact native Plan Walk");
+                panic!("expected the next exact native schema resolution Walk");
             };
             assert_eq!((turn.index, turn.ordinal), (ordinal, ordinal));
             assert_eq!(&turn.id.into_model().unwrap(), step);
@@ -1728,7 +1732,7 @@ mod streams {
             },
         )))) = result.into_body()
         else {
-            panic!("expected the native Plan report and Frame lease");
+            panic!("expected the native schema resolution report and Frame lease");
         };
         assert_eq!(source.into_model().unwrap().get("a"), Some(&Dtype::Int64));
         assert_eq!(observed.len(), 2);
@@ -1753,7 +1757,7 @@ mod streams {
         let ControlBody::Reply(WireReply::WorkingRows(WireResult::Value(Some(rows)))) =
             materialized.into_body()
         else {
-            panic!("expected collected rows from the granted Plan frame");
+            panic!("expected collected rows from the granted schema resolution frame");
         };
         peer.control(&settle(live, 3));
         peer.control(&operation_request(
@@ -1766,7 +1770,7 @@ mod streams {
         let ControlBody::Reply(WireReply::RenderPreview(WireResult::Value(preview))) =
             preview.into_body()
         else {
-            panic!("expected a preview of the native Plan output");
+            panic!("expected a preview of the native schema resolution output");
         };
         assert_eq!(
             preview.into_model().unwrap().rows(),
@@ -1911,18 +1915,18 @@ mod streams {
                 exit_worker(connection_with_observers(
                     live,
                     None,
-                    operations::NativePool::enable_document_plans,
+                    operations::NativePool::enable_document_schema_resolutions,
                 ));
             }
-            let source = three_plan_rows();
+            let source = three_row_source();
             let mut peer = Peer::spawn(test);
             let frame = scan_checkpoint_source(&mut peer, live, &source);
             (source, peer, frame)
         }
 
         fn copy_column() -> (StepId, Call, Schema, Schema) {
-            let before = Schema::try_from_fields(vec![Field::new("a", Dtype::Int64)]).unwrap();
-            let after = Schema::try_from_fields(vec![
+            let before = Schema::try_from_columns(vec![Field::new("a", Dtype::Int64)]).unwrap();
+            let after = Schema::try_from_columns(vec![
                 Field::new("a", Dtype::Int64),
                 Field::new("b", Dtype::Int64),
             ])
@@ -2067,7 +2071,7 @@ mod streams {
         }
     }
 
-    fn three_plan_rows() -> SourceCopy {
+    fn three_row_source() -> SourceCopy {
         let source = SourceCopy::new();
         let mut rows = polars::df!["a" => [1_i64, 2, 3]].unwrap();
         let file = std::fs::File::create(&source.0).unwrap();
@@ -2078,15 +2082,14 @@ mod streams {
     }
 
     #[test]
-    fn a_multipart_plan_reserves_its_actual_opening_stream() {
+    fn a_multipart_schema_resolution_reserves_its_actual_opening_stream() {
         use dageist_engine_contract::StepId;
         use dageist_engine_contract::wire::{
             TransferRole, WireContinuation, WireDecision, WireDocumentExecution, WireDocumentMode,
             WireDocumentRequest, WireStepId,
         };
 
-        const TEST: &str =
-            "engine_worker::tests::streams::a_multipart_plan_reserves_its_actual_opening_stream";
+        const TEST: &str = "engine_worker::tests::streams::a_multipart_schema_resolution_reserves_its_actual_opening_stream";
         let live = epoch(65);
         let parent = RequestId::new(2).unwrap();
         let opening_stream = StreamId::new(44).unwrap();
@@ -2095,7 +2098,7 @@ mod streams {
             exit_worker(connection_with_observers(
                 live,
                 None,
-                operations::NativePool::enable_document_plans,
+                operations::NativePool::enable_document_schema_resolutions,
             ));
         }
 
@@ -2120,7 +2123,7 @@ mod streams {
             (declaration, body)
         };
 
-        let source = three_plan_rows();
+        let source = three_row_source();
         let step = StepId::new("opening-stream").unwrap();
         let fresh_stream = StreamId::new(17).unwrap();
         for stream in [fresh_stream, opening_stream] {
@@ -2130,7 +2133,7 @@ mod streams {
                 live,
                 parent.get(),
                 WireOperation::Document(WireDocumentRequest {
-                    mode: WireDocumentMode::Plan { source: frame },
+                    mode: WireDocumentMode::SchemaResolution { source: frame },
                     steps: vec![WireStepId::from_model(&step)],
                     inputs: WireInputs(Vec::new()),
                 }),
@@ -2142,7 +2145,7 @@ mod streams {
             assert_eq!(walk.epoch(), live);
             assert_eq!(walk.request_id(), Some(parent));
             let ControlBody::Walk(walk) = walk.into_body() else {
-                panic!("the multipart Plan must reach its real native Walk");
+                panic!("the multipart schema resolution must reach its real native Walk");
             };
             assert_eq!(walk.ordinal, 0);
             assert_eq!(walk.id.into_model().unwrap(), step);
@@ -2191,7 +2194,7 @@ mod streams {
     }
 
     #[test]
-    fn native_plan_streams_the_complete_admitted_named_schema() {
+    fn native_schema_resolution_streams_the_complete_admitted_named_schema() {
         use crate::{InProcessEngine, PolarsSession};
         use dageist_engine_contract::wire::{
             TransferRole, WireCall, WireContinuation, WireDecision, WireDocumentExecution,
@@ -2203,13 +2206,12 @@ mod streams {
             WalkTurn,
         };
 
-        const TEST: &str =
-            "engine_worker::tests::streams::native_plan_streams_the_complete_admitted_named_schema";
-        const PLAN: u64 = 3;
+        const TEST: &str = "engine_worker::tests::streams::native_schema_resolution_streams_the_complete_admitted_named_schema";
+        const WALK_REQUEST: u64 = 3;
         const SCHEMA_CHILD: u64 = 4;
         let live = epoch(63);
         let parent = WireDocumentTurn {
-            request: RequestId::new(PLAN).unwrap(),
+            request: RequestId::new(WALK_REQUEST).unwrap(),
             ordinal: 0,
         };
         let child = RequestId::new(SCHEMA_CHILD).unwrap();
@@ -2223,7 +2225,7 @@ mod streams {
                 release_on: |event| {
                     matches!(event, Event::Received(control, ..)
                         if control.epoch() == epoch(63)
-                        && control.request_id() == RequestId::new(PLAN)
+                        && control.request_id() == RequestId::new(WALK_REQUEST)
                         && matches!(control.body(), ControlBody::Decide(decision)
                             if decision.ordinal == 0))
                 },
@@ -2231,7 +2233,7 @@ mod streams {
             exit_worker(connection_with_observers(
                 live,
                 Some(held),
-                operations::NativePool::enable_document_plans,
+                operations::NativePool::enable_document_schema_resolutions,
             ));
         }
 
@@ -2265,9 +2267,10 @@ mod streams {
             }
         }
 
-        let main_source = three_plan_rows();
-        let (lookup_source, expected_named) = wide_plan_source();
-        let expected_source = Schema::try_from_fields(vec![Field::new("a", Dtype::Int64)]).unwrap();
+        let main_source = three_row_source();
+        let (lookup_source, expected_named) = wide_schema_resolution_source();
+        let expected_source =
+            Schema::try_from_columns(vec![Field::new("a", Dtype::Int64)]).unwrap();
         let step = StepId::new("lookup-head").unwrap();
         let call = Call::from_parts(
             "LazyFrame.head",
@@ -2275,7 +2278,7 @@ mod streams {
         );
         let expected_rows = [vec![Some("1".to_owned())], vec![Some("2".to_owned())]];
 
-        // Establish the local result through the same name and ordinary Plan gate.
+        // Establish the local result through the same name and ordinary schema resolution gate.
         // Both local handles belong to the one adapter in this Polars session.
         {
             let _session = PolarsSession::start();
@@ -2304,7 +2307,7 @@ mod streams {
                 .execute_document(
                     &request,
                     &inputs,
-                    DocumentMode::Plan {
+                    DocumentMode::SchemaResolution {
                         source: &source,
                         stop: &|| false,
                     },
@@ -2313,7 +2316,7 @@ mod streams {
                 )
                 .unwrap()
             else {
-                panic!("expected the in-process Plan to finish normally");
+                panic!("expected the in-process schema resolution to finish normally");
             };
             assert!(gate.saw_turn);
             assert_eq!(source, expected_source);
@@ -2344,7 +2347,7 @@ mod streams {
                 remaining_ms: 30_000,
                 parent_document: None,
                 operation: WireOperation::Document(WireDocumentRequest {
-                    mode: WireDocumentMode::Plan { source },
+                    mode: WireDocumentMode::SchemaResolution { source },
                     steps: vec![WireStepId::from_model(&step)],
                     inputs: WireInputs(vec![WireInput::Table {
                         name: "lookup".to_owned(),
@@ -2360,12 +2363,12 @@ mod streams {
         assert_eq!(walk.epoch(), live);
         assert_eq!(walk.request_id(), Some(parent.request));
         let ControlBody::Walk(walk) = walk.into_body() else {
-            panic!("expected the real Plan's small direct Walk");
+            panic!("expected the real schema resolution's small direct Walk");
         };
         assert_eq!((walk.index, walk.ordinal), (0, parent.ordinal));
         assert_eq!(walk.id.into_model().unwrap(), step);
         assert_eq!(walk.schema.into_model().unwrap(), expected_source);
-        // The Plan has admitted the named input. The child uses its private pin.
+        // The schema resolution has admitted the named input. The child uses its private pin.
         peer.control(&release(live, vec![lookup]));
 
         let request = WireControl::new(
@@ -2402,7 +2405,7 @@ mod streams {
         assert_eq!(schema.into_model().unwrap(), expected_named);
 
         // This exact Decide releases the held local lookup receipt. It follows the
-        // complete physical answer and must continue the already admitted Plan.
+        // complete physical answer and must continue the already admitted schema resolution.
         let decision = WireControl::new(
             live,
             Some(parent.request),
@@ -2432,7 +2435,7 @@ mod streams {
             },
         )))) = report.into_body()
         else {
-            panic!("expected normal Plan completion in the same worker");
+            panic!("expected normal schema resolution completion in the same worker");
         };
         assert_eq!(source.into_model().unwrap(), expected_source);
         assert_eq!(steps.len(), 1);
@@ -2468,7 +2471,7 @@ mod streams {
         let ControlBody::Reply(WireReply::RenderPreview(WireResult::Value(preview))) =
             preview.into_body()
         else {
-            panic!("expected the normal native Plan preview");
+            panic!("expected the normal native schema resolution preview");
         };
         assert_eq!(preview.into_model().unwrap().rows(), &expected_rows);
         drop(peer.stdin.take());
@@ -2476,7 +2479,7 @@ mod streams {
     }
 
     #[test]
-    fn native_plan_streams_a_large_cast_literal_lookup_in_both_directions() {
+    fn native_schema_resolution_streams_a_large_cast_literal_lookup_in_both_directions() {
         use crate::{InProcessEngine, PolarsSession};
         use dageist_engine_contract::wire::{
             TransferRole, WireCall, WireContinuation, WireDecision, WireDocumentDtype,
@@ -2489,13 +2492,13 @@ mod streams {
             StepDecision, StepId, Value, WalkTurn,
         };
 
-        const TEST: &str = "engine_worker::tests::streams::native_plan_streams_a_large_cast_literal_lookup_in_both_directions";
-        const PLAN: u64 = 2;
+        const TEST: &str = "engine_worker::tests::streams::native_schema_resolution_streams_a_large_cast_literal_lookup_in_both_directions";
+        const WALK_REQUEST: u64 = 2;
         const ASK_CHILD: u64 = 3;
         const SUFFIX: &str = "é:checked-end";
         let live = epoch(64);
         let parent = WireDocumentTurn {
-            request: RequestId::new(PLAN).unwrap(),
+            request: RequestId::new(WALK_REQUEST).unwrap(),
             ordinal: 0,
         };
         let child = RequestId::new(ASK_CHILD).unwrap();
@@ -2509,7 +2512,7 @@ mod streams {
                     && control.request_id() == RequestId::new(ASK_CHILD)
                     && matches!(control.body(), ControlBody::Transfer(metadata)
                         if metadata.role == TransferRole::ChildRequest { parent: WireDocumentTurn {
-                            request: RequestId::new(PLAN).unwrap(),
+                            request: RequestId::new(WALK_REQUEST).unwrap(),
                             ordinal: 0,
                         }}))
                 },
@@ -2517,7 +2520,7 @@ mod streams {
             exit_worker(connection_with_observers(
                 live,
                 Some(held),
-                operations::NativePool::enable_document_plans,
+                operations::NativePool::enable_document_schema_resolutions,
             ));
         }
 
@@ -2559,8 +2562,8 @@ mod streams {
             }
         }
 
-        let source = three_plan_rows();
-        let schema = Schema::try_from_fields(vec![Field::new("a", Dtype::Int64)]).unwrap();
+        let source = three_row_source();
+        let schema = Schema::try_from_columns(vec![Field::new("a", Dtype::Int64)]).unwrap();
         let step = StepId::new("literal-head").unwrap();
         let call = Call::from_parts(
             "LazyFrame.head",
@@ -2597,7 +2600,7 @@ mod streams {
                 .execute_document(
                     &request,
                     &Inputs::default(),
-                    DocumentMode::Plan {
+                    DocumentMode::SchemaResolution {
                         source: &frame,
                         stop: &|| false,
                     },
@@ -2606,7 +2609,9 @@ mod streams {
                 )
                 .unwrap()
             else {
-                panic!("expected the native Plan to finish after its literal question");
+                panic!(
+                    "expected the native schema resolution to finish after its literal question"
+                );
             };
             assert!(gate.asked);
             assert_eq!(source, schema);
@@ -2630,7 +2635,7 @@ mod streams {
                 remaining_ms: 30_000,
                 parent_document: None,
                 operation: WireOperation::Document(WireDocumentRequest {
-                    mode: WireDocumentMode::Plan { source: frame },
+                    mode: WireDocumentMode::SchemaResolution { source: frame },
                     steps: vec![WireStepId::from_model(&step)],
                     inputs: WireInputs(Vec::new()),
                 }),
@@ -2642,7 +2647,7 @@ mod streams {
         assert_eq!(observation.epoch(), live);
         assert_eq!(observation.request_id(), Some(parent.request));
         let ControlBody::Walk(walk) = observation.into_body() else {
-            panic!("expected an ordinary small Plan Walk");
+            panic!("expected an ordinary small schema resolution Walk");
         };
         assert_eq!((walk.index, walk.ordinal), (0, parent.ordinal));
         assert_eq!(walk.id.into_model().unwrap(), step);
@@ -2681,7 +2686,7 @@ mod streams {
             stdin
                 .write_all(&chunk.header().encode())
                 .and_then(|()| stdin.write_all(chunk.payload()))
-                .expect("the native Plan accepts each oversized ChildRequest chunk");
+                .expect("the native schema resolution accepts each oversized ChildRequest chunk");
         }
 
         let answered = peer.receive();
@@ -2746,7 +2751,7 @@ mod streams {
             },
         )))) = report.into_body()
         else {
-            panic!("expected the same Plan to finish normally after its large lookup");
+            panic!("expected the same schema resolution to finish normally after its large lookup");
         };
         assert_eq!(source.into_model().unwrap(), schema);
         assert_eq!(steps.len(), 1);
@@ -2768,7 +2773,7 @@ mod streams {
         let ControlBody::Reply(WireReply::WorkingRows(WireResult::Value(Some(rows)))) =
             materialized.into_body()
         else {
-            panic!("expected actual native Plan output rows");
+            panic!("expected actual native schema resolution output rows");
         };
         peer.control(&settle(live, 4));
         peer.control(&operation_request(
@@ -2781,7 +2786,7 @@ mod streams {
         let ControlBody::Reply(WireReply::RenderPreview(WireResult::Value(preview))) =
             preview.into_body()
         else {
-            panic!("expected the usual Plan preview");
+            panic!("expected the usual schema resolution preview");
         };
         assert_eq!(preview.into_model().unwrap().rows(), &expected_rows);
         drop(peer.stdin.take());
@@ -2797,12 +2802,12 @@ mod streams {
         use dageist_engine_contract::{Field, Schema, StepId};
 
         const TEST: &str = "engine_worker::tests::streams::native_document_schema_pins_the_lookup_and_accepts_the_next_child";
-        const PLAN: u64 = 3;
+        const WALK_REQUEST: u64 = 3;
         const SCHEMA_CHILD: u64 = 4;
         const ASK_CHILD: u64 = 5;
         let live = epoch(59);
         let parent = WireDocumentTurn {
-            request: RequestId::new(PLAN).unwrap(),
+            request: RequestId::new(WALK_REQUEST).unwrap(),
             ordinal: 0,
         };
         if child_is(TEST) {
@@ -2818,7 +2823,7 @@ mod streams {
                         && control.request_id() == RequestId::new(ASK_CHILD)
                         && matches!(control.body(), ControlBody::Request(request)
                             if request.parent_document == Some(WireDocumentTurn {
-                                request: RequestId::new(PLAN).unwrap(),
+                                request: RequestId::new(WALK_REQUEST).unwrap(),
                                 ordinal: 0,
                             })
                             && matches!(&request.operation, WireOperation::Ask(_))))
@@ -2827,18 +2832,18 @@ mod streams {
             exit_worker(connection_with_observers(
                 live,
                 Some(held),
-                operations::NativePool::enable_document_plans,
+                operations::NativePool::enable_document_schema_resolutions,
             ));
         }
 
-        let main_source = three_plan_rows();
+        let main_source = three_row_source();
         let lookup_source = SourceCopy::new();
         let file = std::fs::File::create(&lookup_source.0).unwrap();
         let mut rows = polars::df!["lookup_id" => [1_i64, 2], "label" => ["red", "blue"]].unwrap();
         polars::prelude::ParquetWriter::new(file)
             .finish(&mut rows)
             .unwrap();
-        let expected_lookup = Schema::try_from_fields(vec![
+        let expected_lookup = Schema::try_from_columns(vec![
             Field::new("lookup_id", Dtype::Int64),
             Field::new("label", Dtype::String),
         ])
@@ -2858,9 +2863,9 @@ mod streams {
         let step = StepId::new("lookup-check").unwrap();
         peer.control(&operation_request(
             live,
-            PLAN,
+            WALK_REQUEST,
             WireOperation::Document(WireDocumentRequest {
-                mode: WireDocumentMode::Plan { source },
+                mode: WireDocumentMode::SchemaResolution { source },
                 steps: vec![WireStepId::from_model(&step)],
                 inputs: WireInputs(vec![WireInput::Table {
                     name: "lookup".to_owned(),
@@ -2873,7 +2878,7 @@ mod streams {
         assert_eq!(walk.epoch(), live);
         assert_eq!(walk.request_id(), Some(parent.request));
         let ControlBody::Walk(walk) = walk.into_body() else {
-            panic!("the admitted Plan must already have produced a real Walk");
+            panic!("the admitted schema resolution must already have produced a real Walk");
         };
         assert_eq!((walk.index, walk.ordinal), (0, parent.ordinal));
         assert_eq!(walk.id.into_model().unwrap(), step);
@@ -3236,7 +3241,7 @@ mod streams {
         peer.control(&operation_request(
             live,
             6,
-            WireOperation::ReadParameter {
+            WireOperation::ParseParameter {
                 dtype: "Int64".into(),
                 text: "17".into(),
             },
@@ -3244,7 +3249,7 @@ mod streams {
         let reply = peer.receive();
         assert_eq!(reply.epoch(), live);
         assert_eq!(reply.request_id(), RequestId::new(6));
-        let ControlBody::Reply(WireReply::ReadParameter(WireResult::Value(value))) =
+        let ControlBody::Reply(WireReply::ParseParameter(WireResult::Value(value))) =
             reply.into_body()
         else {
             panic!("expected a parameter value on the same epoch");
@@ -3274,12 +3279,16 @@ mod streams {
 
         let directory = TableFixture::new();
         let path = NativePath::from_path(&directory.0).expect("the local table path");
-        for window in [true, false] {
+        for as_working_window in [true, false] {
             let mut peer = Peer::spawn(TEST);
-            peer.control(&operation_request(live, 1, table_open(&path, window)));
-            let table = opened_table(peer.receive(), live, 1, window);
-            let table_ref: fn(WireHandle) -> WireTableRef = if window {
-                WireTableRef::Window
+            peer.control(&operation_request(
+                live,
+                1,
+                table_open(&path, as_working_window),
+            ));
+            let table = opened_table(peer.receive(), live, 1, as_working_window);
+            let table_ref: fn(WireHandle) -> WireTableRef = if as_working_window {
+                WireTableRef::WorkingWindow
             } else {
                 WireTableRef::Stored
             };
@@ -3330,7 +3339,7 @@ mod streams {
             else {
                 panic!("a raw released table token must receive a scoped rejection");
             };
-            let name = if window {
+            let name = if as_working_window {
                 "window table"
             } else {
                 "stored table"
@@ -3343,8 +3352,12 @@ mod streams {
             );
 
             // The other table variant remains available on this same connection.
-            peer.control(&operation_request(live, 4, table_open(&path, !window)));
-            let other = opened_table(peer.receive(), live, 4, !window);
+            peer.control(&operation_request(
+                live,
+                4,
+                table_open(&path, !as_working_window),
+            ));
+            let other = opened_table(peer.receive(), live, 4, !as_working_window);
             assert!(other.token() > table.token());
 
             // The declared kind fits the wire role but disagrees with the live token.
@@ -3400,12 +3413,12 @@ mod streams {
             };
             (block, error.to_string())
         };
-        for window in [true, false] {
-            let (expected, expected_refusal) = if window {
+        for as_working_window in [true, false] {
+            let (expected, expected_refusal) = if as_working_window {
                 let table = engine
                     .load_keys(&context, &directory.0, "document_id", 99)
                     .unwrap();
-                native(TableRef::Window(&table))
+                native(TableRef::WorkingWindow(&table))
             } else {
                 let table = engine.open_parquet(&context, &directory.0).unwrap();
                 native(TableRef::Stored(&table))
@@ -3413,10 +3426,14 @@ mod streams {
             assert_eq!((expected.rows(), expected.columns()), (3, 2));
 
             let mut peer = Peer::spawn(TEST);
-            peer.control(&operation_request(live, 1, table_open(&path, window)));
-            let handle = opened_table(peer.receive(), live, 1, window);
-            let table = if window {
-                WireTableRef::Window(handle)
+            peer.control(&operation_request(
+                live,
+                1,
+                table_open(&path, as_working_window),
+            ));
+            let handle = opened_table(peer.receive(), live, 1, as_working_window);
+            let table = if as_working_window {
+                WireTableRef::WorkingWindow(handle)
             } else {
                 WireTableRef::Stored(handle)
             };
@@ -3447,10 +3464,14 @@ mod streams {
                     .to_string()
                     .contains("unknown or released")
             );
-            peer.control(&operation_request(live, 4, table_open(&path, window)));
-            let handle = opened_table(peer.receive(), live, 4, window);
-            let table = if window {
-                WireTableRef::Window(handle)
+            peer.control(&operation_request(
+                live,
+                4,
+                table_open(&path, as_working_window),
+            ));
+            let handle = opened_table(peer.receive(), live, 4, as_working_window);
+            let table = if as_working_window {
+                WireTableRef::WorkingWindow(handle)
             } else {
                 WireTableRef::Stored(handle)
             };
@@ -4318,8 +4339,8 @@ mod streams {
         }
     }
 
-    fn table_open(path: &NativePath, window: bool) -> WireOperation {
-        if window {
+    fn table_open(path: &NativePath, as_working_window: bool) -> WireOperation {
+        if as_working_window {
             WireOperation::LoadKeys {
                 directory: path.clone(),
                 key_column: "document_id".into(),
@@ -4332,10 +4353,15 @@ mod streams {
         }
     }
 
-    fn opened_table(control: WireControl, epoch: Epoch, id: u64, window: bool) -> WireHandle {
+    fn opened_table(
+        control: WireControl,
+        epoch: Epoch,
+        id: u64,
+        as_working_window: bool,
+    ) -> WireHandle {
         assert_eq!(control.epoch(), epoch);
         assert_eq!(control.request_id(), RequestId::new(id));
-        let handle = match (window, control.into_body()) {
+        let handle = match (as_working_window, control.into_body()) {
             (true, ControlBody::Reply(WireReply::LoadKeys(WireResult::Value(handle))))
             | (false, ControlBody::Reply(WireReply::OpenParquet(WireResult::Value(handle)))) => {
                 handle
@@ -4345,7 +4371,7 @@ mod streams {
         assert_eq!(handle.epoch(), epoch);
         assert_eq!(
             handle.kind(),
-            if window {
+            if as_working_window {
                 HandleKind::Table
             } else {
                 HandleKind::ParquetTable
@@ -4504,7 +4530,7 @@ mod streams {
         assert!(matches!(
             followup.into_body(),
             ControlBody::Reply(WireReply::Ask(
-                WireQueryAnswer::ReadDate(WireResult::Value(value))
+                WireQueryAnswer::ParseDate(WireResult::Value(value))
             )) if value == "2026-03-03"
         ));
         drop(peer.stdin.take());
@@ -4730,7 +4756,7 @@ mod streams {
         assert_eq!(rows.handle.kind(), HandleKind::WorkingRows);
         assert!(
             rows.estimated_bytes > 0,
-            "collect a nonempty Parquet window"
+            "collect a nonempty Parquet working window"
         );
         peer.control(&settle(live, ROWS));
         assert!(!destination.try_exists().expect("inspect the destination"));
@@ -4882,10 +4908,10 @@ mod streams {
         peer.control(&checkpoint_collection(live, FIRST, frame));
         await_stderr(&mut peer, FIRST_ENTERED);
         peer.control(&checkpoint_collection(live, LATER, frame));
-        assert_native_window_and_settle(&mut peer, live, LATER);
+        assert_native_working_window_and_settle(&mut peer, live, LATER);
 
         drop(first_gate);
-        assert_native_window_and_settle(&mut peer, live, FIRST);
+        assert_native_working_window_and_settle(&mut peer, live, FIRST);
         drop(peer.stdin.take());
         assert!(peer.finish().status.success());
     }
@@ -4985,18 +5011,18 @@ mod streams {
         .expect("an addressed collection request")
     }
 
-    fn assert_native_window_and_settle(peer: &mut Peer, live: Epoch, id: u64) {
+    fn assert_native_working_window_and_settle(peer: &mut Peer, live: Epoch, id: u64) {
         let reply = peer.receive();
         assert_eq!(reply.epoch(), live);
         assert_eq!(reply.request_id(), RequestId::new(id));
         let ControlBody::Reply(WireReply::WorkingRows(WireResult::Value(Some(rows)))) =
             reply.into_body()
         else {
-            panic!("expected a successfully collected native window");
+            panic!("expected a successfully collected native working window");
         };
         assert!(
             rows.estimated_bytes > 0,
-            "collect a nonempty Parquet window"
+            "collect a nonempty Parquet working window"
         );
         peer.control(&settle(live, id));
     }

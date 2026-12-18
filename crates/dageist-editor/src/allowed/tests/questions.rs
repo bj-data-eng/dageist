@@ -7,9 +7,9 @@ use crate::allowed::{
     self, After, Candidate, Chosen, InsertionPoint, Literal, LiteralTarget, Slot, Unread,
 };
 use dageist_catalog::ValueType;
-use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
+use dageist_catalog::allowed::{Context, Outer, Representative, ResultLength};
 use dageist_engine_contract::polars::{
-    DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, PatternError,
+    DateParseError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, PatternError,
     QueryError, QuestionContext, RangeCount, RangeError, RangeRequest, TemporalDtype,
 };
 use dageist_engine_contract::{
@@ -69,13 +69,13 @@ impl LocalPolarsQuestions for FailingQuestion {
         fixture_engine().cast_literal(context, value, dtype)
     }
 
-    fn read_date(
+    fn parse_date(
         &self,
         context: &RequestContext,
         text: &str,
-    ) -> Result<String, QueryError<DateReadError>> {
+    ) -> Result<String, QueryError<DateParseError>> {
         self.check(FailAt::Date)?;
-        fixture_engine().read_date(context, text)
+        fixture_engine().parse_date(context, text)
     }
 
     fn check_pattern(
@@ -191,7 +191,7 @@ fn engine_failure_reaches_a_queried_default_without_affecting_a_method_with_none
         Context::step(Outer::Select),
         After::Value {
             dtype: Representative::Int64,
-            shape: Shape::Many,
+            result_length: ResultLength::FrameLength,
         },
     );
     let shift = dageist_catalog::entry("Expr.shift").unwrap();
@@ -246,7 +246,7 @@ fn offers_keep_pattern_and_duration_refusals_separate_from_engine_failure() {
             Context::step(Outer::Select),
             After::Value {
                 dtype,
-                shape: Shape::Many,
+                result_length: ResultLength::FrameLength,
             },
         )
     };

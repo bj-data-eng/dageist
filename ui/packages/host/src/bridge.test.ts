@@ -11,11 +11,11 @@ import documentFixture from '../fixtures/node-document.json';
 import editedFixture from '../fixtures/edit-edited.json';
 import stepEntriesFixture from '../fixtures/step-entries.json';
 import rowsFixture from '../fixtures/step-rows.json';
-import blockFixture from '../fixtures/table-block-window.json';
-import windowFixture from '../fixtures/table-window.json';
+import blockFixture from '../fixtures/table-block-working-window.json';
+import workingWindowFixture from '../fixtures/table-working-window.json';
 import wrapsFixture from '../fixtures/wraps-value.json';
 import { readBlockFixture } from '../test-support/block-fixture';
-import { withField } from '../test-support/tamper';
+import { withProperty } from '../test-support/tamper';
 
 /** What the page sent to `fetch`: where, and with what. */
 interface Sent {
@@ -144,14 +144,14 @@ describe('the host that calls the bridge', () => {
 
   it('names the arguments of the offers commands as the host does', async () => {
     const insertionPoint = {
-      positions: [{ kind: 'outer', name: 'select' }],
-      after: { kind: 'value', dtype: 'Datetime(us)', shape: 'many' },
+      contextPositions: [{ kind: 'outer', name: 'select' }],
+      after: { kind: 'value', dtype: 'Datetime(us)', resultLength: 'frameLength' },
     } as const;
     bridgeAnswers(() => jsonResponse(offersFixture));
     const offers = await bridgeHost().offersAt(insertionPoint);
     bridgeAnswers(() => jsonResponse(fitsFixture));
     const request = {
-      start: null,
+      rootContextPositions: null,
       argument: { entry: 'Expr.dt.offset_by', parameter: 'by', insertionPoint },
       candidates: [{ kind: 'column', dtype: 'String' }],
     } as const;
@@ -174,11 +174,11 @@ describe('the host that calls the bridge', () => {
     });
   });
 
-  it('sends the position of the expression so far to ask which functions may hold it', async () => {
+  it('sends the context position of the expression so far to ask which functions may hold it', async () => {
     bridgeAnswers(() => jsonResponse(wrapsFixture));
     const insertionPoint = {
-      positions: [{ kind: 'outer', name: 'select' }],
-      after: { kind: 'value', dtype: 'Int64', shape: 'many' },
+      contextPositions: [{ kind: 'outer', name: 'select' }],
+      after: { kind: 'value', dtype: 'Int64', resultLength: 'frameLength' },
     } as const;
 
     const wraps = await bridgeHost().wrapsAt(insertionPoint);
@@ -202,13 +202,13 @@ describe('the host that calls the bridge', () => {
     const request = {
       text: '1.5',
       target: { kind: 'expression' },
-      start: null,
+      rootContextPositions: null,
       argument: {
         entry: 'Expr.dt.offset_by',
         parameter: 'by',
         insertionPoint: {
-          positions: [{ kind: 'outer', name: 'select' }],
-          after: { kind: 'value', dtype: 'Datetime(us)', shape: 'many' },
+          contextPositions: [{ kind: 'outer', name: 'select' }],
+          after: { kind: 'value', dtype: 'Datetime(us)', resultLength: 'frameLength' },
         },
       },
     } as const;
@@ -219,10 +219,10 @@ describe('the host that calls the bridge', () => {
     expect(sent[0]).toMatchObject({ path: '/bridge/read_literal', body: request });
   });
 
-  it('sends the position of the offers as the named positions and what the expression has', async () => {
+  it('sends the context position of the offers as the named context positions and what the expression has', async () => {
     bridgeAnswers(() => jsonResponse(offersFixture));
     const insertionPoint = {
-      positions: [{ kind: 'outer', name: 'select' }],
+      contextPositions: [{ kind: 'outer', name: 'select' }],
       after: { kind: 'root' },
     } as const;
     await bridgeHost().offersAt(insertionPoint);
@@ -233,10 +233,10 @@ describe('the host that calls the bridge', () => {
   it('names the arguments of the rows and the sample commands as the host does', async () => {
     bridgeAnswers(() => jsonResponse(rowsFixture));
     await bridgeHost().rowsAfterStep('00000000-0000-7000-8000-000000000006', 1, 'days_open', 7);
-    bridgeAnswers(() => jsonResponse(windowFixture));
+    bridgeAnswers(() => jsonResponse(workingWindowFixture));
     const table = await bridgeHost().openSampleWindow(10);
 
-    expect(table).toEqual(windowFixture);
+    expect(table).toEqual(workingWindowFixture);
     expect(sent[0]).toMatchObject({ path: '/bridge/open_sample_window', body: { keys: 10 } });
   });
 
@@ -293,7 +293,7 @@ describe('the host that calls the bridge', () => {
   });
 
   it('refuses an answer of a shape the contract lacks, with its path', async () => {
-    bridgeAnswers(() => jsonResponse(withField(nodeFixture, [], 'unexpected', 1)));
+    bridgeAnswers(() => jsonResponse(withProperty(nodeFixture, [], 'unexpected', 1)));
 
     await expect(bridgeHost().nodeInputs('00000000-0000-7000-8000-000000000006')).rejects.toThrow(
       /node_inputs: \$/u,

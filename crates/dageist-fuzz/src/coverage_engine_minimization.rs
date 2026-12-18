@@ -22,7 +22,7 @@ pub struct ProposalLimits {
     input_bytes: u64,
     total_bytes: u64,
     case_timeout: std::time::Duration,
-    engine_memory_bytes: u64,
+    coverage_engine_memory_bytes: u64,
 }
 impl ProposalLimits {
     pub fn new(attempts: u64, files: u64, input_bytes: u64, total_bytes: u64) -> Result<Self> {
@@ -41,29 +41,29 @@ impl ProposalLimits {
             input_bytes,
             total_bytes,
             case_timeout: std::time::Duration::from_secs(1),
-            engine_memory_bytes: 0,
+            coverage_engine_memory_bytes: 0,
         })
     }
-    /// Select the engine's coarse RSS guard. This is not an OS memory limit.
+    /// Select the coverage engine's coarse RSS guard. This is not an OS memory limit.
     /// The default zero disables this guard; the caller's worker policy remains explicit.
-    pub fn with_engine_memory_bytes(mut self, bytes: u64) -> Result<Self> {
+    pub fn with_coverage_engine_memory_bytes(mut self, bytes: u64) -> Result<Self> {
         if bytes == 0 {
-            return Err(error("engine memory guard must be positive"));
+            return Err(error("coverage engine memory guard must be positive"));
         }
-        self.engine_memory_bytes = bytes;
+        self.coverage_engine_memory_bytes = bytes;
         Ok(self)
     }
     pub fn with_case_timeout(mut self, timeout: std::time::Duration) -> Result<Self> {
         if timeout.is_zero() || timeout.subsec_nanos() != 0 || timeout.as_secs() > 600 {
             return Err(error(
-                "engine case timeout must be 1 through 600 whole seconds",
+                "coverage engine case timeout must be 1 through 600 whole seconds",
             ));
         }
         self.case_timeout = timeout;
         Ok(self)
     }
 }
-/// One byte-preserving engine input, distinct from a structured canonical case.
+/// One byte-preserving coverage engine input, distinct from a structured canonical case.
 #[derive(Clone, Debug)]
 pub struct EntropyInput {
     bytes: Vec<u8>,
@@ -83,16 +83,16 @@ impl EntropyInput {
         &self.digest
     }
 }
-/// Engine exit and cleanup remain visible when no valid proposal was produced.
+/// Coverage engine exit and cleanup remain visible when no valid proposal was produced.
 #[derive(Debug)]
-pub struct EngineProposal {
+pub struct CoverageEngineProposal {
     directory: PathBuf,
     originals: Vec<EntropyInput>,
     proposed: Vec<EntropyInput>,
     process: ProcessOutcome,
     readback_error: Option<String>,
 }
-impl EngineProposal {
+impl CoverageEngineProposal {
     pub fn directory(&self) -> &Path {
         &self.directory
     }
@@ -110,31 +110,35 @@ impl EngineProposal {
     }
 }
 /// Consumes a prepared instrumented executable; never builds or installs tools.
-pub struct EngineMinimizer {
+pub struct CoverageEngineMinimizer {
     executable: PathBuf,
-    workspace: PathBuf,
+    work_directory: PathBuf,
     worker: WorkerLimits,
     limits: ProposalLimits,
 }
-impl EngineMinimizer {
+impl CoverageEngineMinimizer {
     pub fn new(
         executable: PathBuf,
-        workspace: PathBuf,
+        work_directory: PathBuf,
         worker: WorkerLimits,
         limits: ProposalLimits,
     ) -> Result<Self> {
         regular_path(&executable, false)?;
-        regular_path(&workspace, true)?;
+        regular_path(&work_directory, true)?;
         Ok(Self {
             executable,
-            workspace,
+            work_directory,
             worker,
             limits,
         })
     }
     /// The returned bytes require repeated ordinary owner replay against the
     /// selected failure key. A smaller input can trigger a different failure.
-    pub fn failure_proposal(&self, entropy: &[u8], cancel: &AtomicBool) -> Result<EngineProposal> {
+    pub fn failure_proposal(
+        &self,
+        entropy: &[u8],
+        cancel: &AtomicBool,
+    ) -> Result<CoverageEngineProposal> {
         if entropy.len() as u64 > self.limits.input_bytes {
             return Err(error("original entropy exceeds input ceiling"));
         }
@@ -149,7 +153,9 @@ impl EngineMinimizer {
             format!("-runs={}", self.limits.attempts).into(),
             format!(
                 "-rss_limit_mb={}",
-                self.limits.engine_memory_bytes.div_ceil(1024 * 1024)
+                self.limits
+                    .coverage_engine_memory_bytes
+                    .div_ceil(1024 * 1024)
             )
             .into(),
             // The pinned minimizer sets its own maximum from the admitted
@@ -178,7 +184,7 @@ impl EngineMinimizer {
         &self,
         source: &Path,
         cancel: &AtomicBool,
-    ) -> Result<EngineProposal> {
+    ) -> Result<CoverageEngineProposal> {
         regular_path(source, true)?;
         let originals = self.read_directory(source)?;
         if originals.is_empty() {
@@ -186,7 +192,7 @@ impl EngineMinimizer {
         }
         if originals.len() as u64 >= self.limits.attempts {
             return Err(error(
-                "engine attempt budget must admit every original input and startup input",
+                "coverage engine attempt budget must admit every original input and startup input",
             ));
         }
         let directory = self.directory()?;
@@ -202,7 +208,9 @@ impl EngineMinimizer {
             format!("-runs={}", self.limits.attempts).into(),
             format!(
                 "-rss_limit_mb={}",
-                self.limits.engine_memory_bytes.div_ceil(1024 * 1024)
+                self.limits
+                    .coverage_engine_memory_bytes
+                    .div_ceil(1024 * 1024)
             )
             .into(),
             format!("-max_len={}", self.limits.input_bytes).into(),
@@ -221,12 +229,12 @@ impl EngineMinimizer {
         originals: Vec<EntropyInput>,
         process: ProcessOutcome,
         readback: Result<Vec<EntropyInput>>,
-    ) -> EngineProposal {
+    ) -> CoverageEngineProposal {
         let (proposed, readback_error) = match readback {
             Ok(inputs) => (inputs, None),
             Err(error) => (Vec::new(), Some(error.to_string())),
         };
-        EngineProposal {
+        CoverageEngineProposal {
             directory,
             originals,
             proposed,
@@ -235,8 +243,8 @@ impl EngineMinimizer {
         }
     }
     fn directory(&self) -> Result<PathBuf> {
-        let directory = self.workspace.join(format!(
-            "engine-proposal-{}-{}",
+        let directory = self.work_directory.join(format!(
+            "coverage-engine-proposal-{}-{}",
             std::process::id(),
             NEXT.fetch_add(1, Ordering::Relaxed)
         ));
@@ -269,14 +277,14 @@ impl EngineMinimizer {
         .map_err(|error| {
             crate::FuzzError::new(
                 FuzzErrorKind::Process,
-                "engine proposal invocation",
+                "coverage engine proposal invocation",
                 error.to_string(),
             )
         })?;
         execution::execute(&spec, cancel).map_err(|error| {
             crate::FuzzError::new(
                 FuzzErrorKind::Process,
-                "engine proposal execution",
+                "coverage engine proposal execution",
                 error.to_string(),
             )
         })
@@ -379,8 +387,13 @@ fn write_new(path: &Path, bytes: &[u8]) -> Result<()> {
     file.sync_all().map_err(io_error)
 }
 fn error(detail: &str) -> FuzzError {
-    FuzzError::new(FuzzErrorKind::Resource, "engine proposal", detail)
+    FuzzError::new(FuzzErrorKind::Resource, "coverage engine proposal", detail)
 }
 fn io_error(source: std::io::Error) -> FuzzError {
-    FuzzError::with_source(FuzzErrorKind::Io, "engine proposal", "I/O failure", source)
+    FuzzError::with_source(
+        FuzzErrorKind::Io,
+        "coverage engine proposal",
+        "I/O failure",
+        source,
+    )
 }

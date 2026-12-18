@@ -1,5 +1,5 @@
 use crate::{
-    ArgumentKind, Comment, Expr, ExprKind, Link, LiteralValue, Position, Span, SyntaxProblem,
+    ArgumentKind, Comment, Expr, ExprKind, LiteralValue, Position, Span, SyntaxProblem, Trailer,
     parse, print, print_line,
 };
 
@@ -13,10 +13,10 @@ fn refused(text: &str) -> (SyntaxProblem, (usize, usize), (usize, usize)) {
     )
 }
 
-fn chain(text: &str) -> crate::Chain {
+fn trailed(text: &str) -> crate::Trailed {
     match parse(text).expect("the text reads").expression.kind {
-        ExprKind::Chain(chain) => chain,
-        other => panic!("not a chain: {other:?}"),
+        ExprKind::Trailed(trailed) => trailed,
+        other => panic!("not an expression with trailers: {other:?}"),
     }
 }
 
@@ -29,18 +29,18 @@ fn literal(text: &str) -> LiteralValue {
 
 #[test]
 fn an_expression_parses_as_its_head_then_attributes_and_calls() {
-    let read = chain("pl.col(\"a\").str.contains(r\"\\d+\", literal=True)");
+    let read = trailed("pl.col(\"a\").str.contains(r\"\\d+\", literal=True)");
     assert_eq!(read.head.kind, ExprKind::Name("pl".to_owned()));
     let names: Vec<String> = read
-        .links
+        .trailers
         .iter()
-        .map(|link| match link {
-            Link::Attribute { name, .. } => format!(".{name}"),
-            Link::Call { arguments, .. } => format!("({})", arguments.len()),
+        .map(|trailer| match trailer {
+            Trailer::Attribute { name, .. } => format!(".{name}"),
+            Trailer::Call { arguments, .. } => format!("({})", arguments.len()),
         })
         .collect();
     assert_eq!(names, [".col", "(1)", ".str", ".contains", "(2)"]);
-    let Link::Call { arguments, .. } = &read.links[4] else {
+    let Trailer::Call { arguments, .. } = &read.trailers[4] else {
         panic!("a call");
     };
     let ArgumentKind::Positional(pattern) = &arguments[0].kind else {
@@ -66,8 +66,8 @@ fn an_expression_parses_as_its_head_then_attributes_and_calls() {
 
 #[test]
 fn each_node_names_its_line_and_columns() {
-    let read = chain("lf.sort(\n    \"a\",\n)");
-    let Link::Attribute { dot, name_span, .. } = &read.links[0] else {
+    let read = trailed("lf.sort(\n    \"a\",\n)");
+    let Trailer::Attribute { dot, name_span, .. } = &read.trailers[0] else {
         panic!("an attribute");
     };
     assert_eq!(
@@ -76,7 +76,7 @@ fn each_node_names_its_line_and_columns() {
     );
     assert_eq!(name_span.start().column(), 4);
     assert_eq!(name_span.end().column(), 8);
-    let Link::Call { span, arguments } = &read.links[1] else {
+    let Trailer::Call { span, arguments } = &read.trailers[1] else {
         panic!("a call");
     };
     assert_eq!((span.start().line(), span.start().column()), (1, 8));
@@ -300,14 +300,14 @@ fn brackets_nested_past_the_limit_are_refused_and_up_to_it_read() {
 #[test]
 fn many_attributes_and_calls_parse_without_nesting_the_tree() {
     let text = format!("x{}", ".abs()".repeat(50_000));
-    assert_eq!(chain(&text).links.len(), 100_000);
+    assert_eq!(trailed(&text).trailers.len(), 100_000);
 }
 
 #[test]
 fn lines_inside_brackets_or_after_a_backslash_do_not_end_the_expression() {
-    let read = chain("(\n    lf\n    .sort(\"a\")\n    .head(\n        5,\n    )\n)\n\n");
-    assert_eq!(read.links.len(), 4);
-    assert_eq!(chain("lf \\\n.sort()").links.len(), 2);
+    let read = trailed("(\n    lf\n    .sort(\"a\")\n    .head(\n        5,\n    )\n)\n\n");
+    assert_eq!(read.trailers.len(), 4);
+    assert_eq!(trailed("lf \\\n.sort()").trailers.len(), 2);
 }
 
 #[test]
@@ -315,10 +315,10 @@ fn a_comment_before_a_dot_is_the_attributes_and_any_other_is_loose() {
     let source =
         parse("# about\n(\n    lf  # the frame\n    # step: first\n    .sort(\"a\")  # sorted\n)")
             .expect("reads");
-    let ExprKind::Chain(read) = source.expression.kind else {
-        panic!("a chain");
+    let ExprKind::Trailed(read) = source.expression.kind else {
+        panic!("an expression with trailers");
     };
-    let Link::Attribute { comments, .. } = &read.links[0] else {
+    let Trailer::Attribute { comments, .. } = &read.trailers[0] else {
         panic!("an attribute");
     };
     let texts: Vec<&str> = comments
@@ -381,9 +381,9 @@ fn an_expression_of_any_length_prints_on_one_line_where_a_line_is_asked_for() {
 
 #[test]
 fn an_expression_with_a_comment_has_no_line() {
-    let made = Expr::chain(
+    let made = Expr::trailed(
         Expr::name("lf"),
-        vec![Link::Attribute {
+        vec![Trailer::Attribute {
             dot: Span::default(),
             name: "sort".to_owned(),
             name_span: Span::default(),
@@ -395,16 +395,16 @@ fn an_expression_with_a_comment_has_no_line() {
 
 #[test]
 fn an_attributes_comment_prints_on_its_own_line_before_the_dot() {
-    let made = Expr::chain(
+    let made = Expr::trailed(
         Expr::name("lf"),
         vec![
-            Link::Attribute {
+            Trailer::Attribute {
                 dot: Span::default(),
                 name: "sort".to_owned(),
                 name_span: Span::default(),
                 comments: vec![Comment::new(" step: sort_2")],
             },
-            Link::call(Vec::new()),
+            Trailer::call(Vec::new()),
         ],
     );
     let text = print(&made);
@@ -428,8 +428,8 @@ fn an_ellipsis_followed_by_a_method_prints_as_it_reads() {
     let source = parse("....abs()").expect("reads");
     let text = print(&source.expression);
     assert_eq!(text, "....abs()\n");
-    let ExprKind::Chain(read) = parse(&text).expect("reads").expression.kind else {
-        panic!("a chain");
+    let ExprKind::Trailed(read) = parse(&text).expect("reads").expression.kind else {
+        panic!("an expression with trailers");
     };
     assert_eq!(read.head.kind, ExprKind::Ellipsis);
 }

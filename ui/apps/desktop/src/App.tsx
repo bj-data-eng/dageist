@@ -45,7 +45,7 @@ function startingWorkspace(): Workspace {
 
 /** What the status badge says about the host. */
 interface HostStatus {
-  readonly text: string;
+  readonly message: string;
   readonly tone: 'pending' | 'ready' | 'failed';
 }
 
@@ -131,7 +131,7 @@ function readEditing(message: unknown): Editing | null | undefined {
 export function App(): React.JSX.Element {
   const [host, setHost] = useState<Host | null>(null);
   const [status, setStatus] = useState<HostStatus>({
-    text: 'Connecting to the host…',
+    message: 'Connecting to the host…',
     tone: 'pending',
   });
   const [workspace, setWorkspace] = useState<Workspace>(startingWorkspace);
@@ -181,11 +181,11 @@ export function App(): React.JSX.Element {
         if (live) setHost(found);
         const identity = await found.coreIdentity();
         if (!live) return;
-        setStatus({ text: `${identity.name} ${identity.version}`, tone: 'ready' });
+        setStatus({ message: `${identity.name} ${identity.version}`, tone: 'ready' });
       } catch (error) {
         if (live) {
           const reason = error instanceof Error ? error.message : String(error);
-          setStatus({ text: `Host unavailable: ${reason}`, tone: 'failed' });
+          setStatus({ message: `Host unavailable: ${reason}`, tone: 'failed' });
         }
       }
     };
@@ -263,7 +263,7 @@ export function App(): React.JSX.Element {
             mark="ƒx"
             title={host === null ? 'Host not connected' : 'Waiting for the main window'}
             details={[
-              host === null ? status.text : 'The main window chooses the transform to edit.',
+              host === null ? status.message : 'The main window chooses the transform to edit.',
             ]}
           >
             {null}
@@ -293,7 +293,7 @@ export function App(): React.JSX.Element {
             status.tone === 'pending' && 'bg-muted',
           )}
         />
-        {status.text}
+        {status.message}
       </output>
       <MemoryStatus host={host} shown={sidebarOpen} />
     </div>
@@ -366,7 +366,7 @@ export function App(): React.JSX.Element {
                   title={host === null ? 'Host not connected' : 'No transform in the graph'}
                   details={[
                     host === null
-                      ? status.text
+                      ? status.message
                       : 'Add a transform node on the canvas to edit its steps.',
                   ]}
                 >
@@ -386,7 +386,7 @@ export function App(): React.JSX.Element {
           {visited.includes('table') && (
             <div className={frame('table')} inert={workspace !== 'table'}>
               {host === null || status.tone !== 'ready' ? (
-                <Panel mark="▦" title="Host not connected" details={[status.text]}>
+                <Panel mark="▦" title="Host not connected" details={[status.message]}>
                   {null}
                 </Panel>
               ) : (

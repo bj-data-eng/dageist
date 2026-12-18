@@ -10,7 +10,7 @@ import { useMemo, useState } from 'react';
 
 import type { DocumentStepView, FrameRequest } from '@dageist/host';
 import type { Fresh } from '@dageist/design';
-import { FreshContext, Ground, Slot } from '@dageist/design';
+import { FreshContext, Ground, Picker } from '@dageist/design';
 
 import { useStepEntries } from './ask';
 import {
@@ -24,11 +24,11 @@ import { ExpressionDrawingContext } from './expressionDrawing';
 import { useListEdits } from './editor';
 import { useCatalogue, useNode } from './EngineProvider';
 import { listedGroups } from './engineLists';
-import { useListState } from './positions';
+import { useListState } from './contextPositions';
 import { freshKey } from './Parameters';
 import { STEP_GROUP, StepRow, frameRequest, stepOffers } from './StepRow';
 import { PreparedStepProvider } from './engine';
-import type { Frame } from './model/frame';
+import type { Schema } from './model/schema';
 import { HEAD } from './model/catalogue';
 import { parameterSegment, itemSegment } from './model/doc';
 import { tablesOf } from './model/inputs';
@@ -48,7 +48,7 @@ export interface StepListProps {
   /** What each step produced, in the same order. */
   readonly results: readonly PreparedStep[];
   /** The columns of the table the steps begin from. */
-  readonly source: Frame;
+  readonly source: Schema;
   readonly selectedId: string | null;
   /**
    * The nonce the page's content security policy accepts for injected styles,
@@ -77,15 +77,15 @@ export function StepList({
 
   const dragSettings = useMemo(() => dragSettingsFor(styleNonce), [styleNonce]);
 
-  const frameBefore = (index: number): Frame => results[index]?.before ?? source;
+  const schemaBefore = (index: number): Schema => results[index]?.before ?? source;
   // Where each step's columns come from, for the hints that say so.
   const origins = originsBefore(results);
   // The entries of the steps that can be added at the end of the list, asked of the engine while
   // its list is open.
   const endList = useListState();
   const endEntries = useStepEntries(endList.open, results.at(-1)?.after ?? source, node);
-  const addStep = (at: number, entry: string, frame: FrameRequest): void => {
-    void listEdits.addStep(at, entry, frame).then((sent) => {
+  const addStep = (at: number, entry: string, schema: FrameRequest): void => {
+    void listEdits.addStep(at, entry, schema).then((sent) => {
       if (sent.status !== 'edited') return;
       const added = sent.state.document.steps[at];
       if (added === undefined) return;
@@ -134,7 +134,7 @@ export function StepList({
                         <StepRow
                           step={step}
                           index={index}
-                          frame={frameBefore(index)}
+                          schema={schemaBefore(index)}
                           result={result}
                           selected={step.id === selectedId}
                           onSelect={() => {
@@ -150,7 +150,7 @@ export function StepList({
             </DragDropProvider>
             {/* A faint step waits after the last one. */}
             <Ground code className="mt-1 pl-[44px] [text-indent:0]">
-              <Slot
+              <Picker
                 label="step"
                 tone="ink"
                 look="plain"

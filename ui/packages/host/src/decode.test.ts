@@ -5,7 +5,7 @@ import {
   ROOT,
   readBoolean,
   readCount,
-  readFields,
+  readProperties,
   readInteger,
   readList,
   readNullable,
@@ -87,9 +87,9 @@ describe('the reader of one of some words', () => {
 });
 
 describe('the reader of an object', () => {
-  const point = readRecord(['x', 'y'], (fields, path) => ({
-    x: readNumber(fields.x, `${path}.x`),
-    y: readNumber(fields.y, `${path}.y`),
+  const point = readRecord(['x', 'y'], (properties, path) => ({
+    x: readNumber(properties.x, `${path}.x`),
+    y: readNumber(properties.y, `${path}.y`),
   }));
 
   it('reads the fields it is given, in any order', () => {
@@ -110,7 +110,7 @@ describe('the reader of an object', () => {
   });
 
   it('does not take a field of the prototype for one the object has', () => {
-    expect(() => readFields({}, ROOT, ['toString'])).toThrow('is missing the key "toString"');
+    expect(() => readProperties({}, ROOT, ['toString'])).toThrow('is missing the key "toString"');
   });
 });
 
@@ -118,13 +118,13 @@ describe('the reader of an object tagged with a word', () => {
   type Shape = { kind: 'circle'; radius: number } | { kind: 'point' };
   const shape = readTagged<Shape>('kind', {
     circle: {
-      fields: ['radius'],
-      read: (fields, path) => ({
+      properties: ['radius'],
+      read: (properties, path) => ({
         kind: 'circle',
-        radius: readNumber(fields.radius, `${path}.radius`),
+        radius: readNumber(properties.radius, `${path}.radius`),
       }),
     },
-    point: { fields: [], read: () => ({ kind: 'point' }) },
+    point: { properties: [], read: () => ({ kind: 'point' }) },
   });
 
   it('reads each variant with its own fields', () => {

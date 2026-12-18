@@ -404,7 +404,7 @@ struct Point {
     engine: Option<Engine>,
     context: Option<Context>,
     /// A step that holds what gives no expression, where the holder is a step.
-    whole_step: Option<StepOfNone>,
+    whole_step: Option<StepOfEmptySelection>,
     /// What the grid of what gives no expression crosses.
     holds: Option<Holder>,
     given: Option<Given>,
@@ -462,13 +462,13 @@ fn expression_of(point: &Point) -> Result<Value, String> {
 fn case(point: &Point) -> Result<Case, String> {
     if let Some(step) = &point.whole_step {
         return match step {
-            StepOfNone::Step(entry, arguments) => Case::of_step(
+            StepOfEmptySelection::Step(entry, arguments) => Case::of_step(
                 entry,
                 arguments.clone(),
                 working_of(point),
                 dageist_polars_fuzz::judge::Connections::new(),
             ),
-            StepOfNone::Having(predicates) => Case::of_grouping(
+            StepOfEmptySelection::Having(predicates) => Case::of_grouping(
                 json!({ "by": many(vec![column("k")]) }),
                 vec![
                     call("LazyGroupBy.having", json!({ "predicates": predicates })),
@@ -575,7 +575,7 @@ fn prefixed(frame: &DataFrame) -> DataFrame {
 
 fn question() -> Question {
     Question::any_refusal()
-        .at(Depth::Rows)
+        .at(Depth::Execution)
         .with_dtypes()
         .with_names()
         .cannot_tell(|_| true)
@@ -773,17 +773,17 @@ fn made_dtypes() -> Choices<Option<String>> {
 
 /// The group of dtypes a quick run keeps one of: the group of its class, as the run says it, a list
 /// or an array by the group of its inner dtype, and each extra of its own.
-fn kind_of_dtype(label: &str, _: &Option<String>) -> String {
+fn dtype_group_of(label: &str, _: &Option<String>) -> String {
     match Representative::from_name(label) {
         Some(Representative::List(inner)) => format!(
             "a list of {}",
-            dageist_polars_fuzz::axes::kind_of_run(inner.class())
+            dageist_polars_fuzz::axes::dtype_group_of_run(inner.class())
         ),
         Some(Representative::Array(inner)) => format!(
             "an array of {}",
-            dageist_polars_fuzz::axes::kind_of_run(inner.class())
+            dageist_polars_fuzz::axes::dtype_group_of_run(inner.class())
         ),
-        Some(class) => dageist_polars_fuzz::axes::kind_of_run(class).to_owned(),
+        Some(class) => dageist_polars_fuzz::axes::dtype_group_of_run(class).to_owned(),
         None => label.to_owned(),
     }
 }
@@ -791,8 +791,8 @@ fn kind_of_dtype(label: &str, _: &Option<String>) -> String {
 fn made_dtypes_of_run() -> Choices<Option<String>> {
     made_dtypes().one_of_each(
         Scale::of_run(),
-        "kind of class, each class of moment its own, of the elements of a list or an array, and each list of lists",
-        kind_of_dtype,
+        "dtype group of class, each Datetime class its own, of the elements of a list or an array, and each list of lists",
+        dtype_group_of,
     )
 }
 
@@ -859,7 +859,7 @@ fn counts() -> Choices<Value> {
     .with("typed 2 as a float", literal_with_dtype(2, "Float64"))
     .with("typed -1 as a signed byte", literal_with_dtype(-1, "Int8"))
     .with(
-        "a null of whole numbers",
+        "a null of integers",
         expression_from(
             call(
                 "polars.lit",
@@ -869,7 +869,7 @@ fn counts() -> Choices<Value> {
         ),
     )
     .with(
-        "a null typed in",
+        "a null literal",
         expression_from(
             call("polars.lit", json!({ "value": { "boolean": null } })),
             Vec::new(),
@@ -879,7 +879,7 @@ fn counts() -> Choices<Value> {
         "a number with a fraction",
         dageist_polars_fuzz::doc::float_literal(2.5),
     )
-    .with("a text", dageist_polars_fuzz::doc::string_literal("2"))
+    .with("a string", dageist_polars_fuzz::doc::string_literal("2"))
     .with(
         "a flag",
         expression_from(
@@ -892,13 +892,13 @@ fn counts() -> Choices<Value> {
         expression_from(call("polars.len", json!({})), Vec::new()),
     )
     .with(
-        "the first row of a column of whole numbers",
+        "the first row of a column of integers",
         expression_from(
             dageist_polars_fuzz::doc::column_call("n"),
             vec![call("Expr.first", json!({}))],
         ),
     )
-    .with("a column of whole numbers", column("n"))
+    .with("a column of integers", column("n"))
     .with("a column of text", column("k"))
 }
 
@@ -910,7 +910,7 @@ fn counts_verdicts() -> Verdicts<Outcome> {
                 "dtype",
                 [
                     ("none, so Float64", None),
-                    ("whole numbers", Some("Int8".to_owned())),
+                    ("integers", Some("Int8".to_owned())),
                     ("text", Some("String".to_owned())),
                 ],
             ),
@@ -935,9 +935,9 @@ fn after_verdicts() -> Verdicts<Outcome> {
                 "dtype",
                 [
                     ("none, so Float64", None),
-                    ("whole numbers", Some("Int8".to_owned())),
+                    ("integers", Some("Int8".to_owned())),
                     ("text", Some("String".to_owned())),
-                    ("a list of whole numbers", Some("List(Int64)".to_owned())),
+                    ("a list of integers", Some("List(Int64)".to_owned())),
                 ],
             ),
             |point, word| point.word = word.clone(),
@@ -1127,9 +1127,9 @@ enum At {
     /// The first index of the table, counted from the end.
     FirstFromTheEnd,
     /// The index one after the last: out of bounds at the end.
-    PastTheEnd,
+    OutOfBoundsAfterLast,
     /// The index one before the first, counted from the end: out of bounds at the front.
-    PastTheStart,
+    OutOfBoundsBeforeFirst,
     /// An integer the table's width does not decide, from the edges of the integer dtypes.
     Far(i64),
 }
@@ -1142,8 +1142,8 @@ impl At {
             Self::Last => width - 1,
             Self::Back(index) => -index,
             Self::FirstFromTheEnd => -width,
-            Self::PastTheEnd => width,
-            Self::PastTheStart => -width - 1,
+            Self::OutOfBoundsAfterLast => width,
+            Self::OutOfBoundsBeforeFirst => -width - 1,
         }
     }
 }
@@ -1167,8 +1167,8 @@ fn indices_given() -> Choices<Vec<At>> {
                 vec![At::Front(2), At::Front(3)],
             ),
             ("the two ends", vec![At::Front(0), At::Back(1)]),
-            ("one past the end", vec![At::PastTheEnd]),
-            ("one past the start", vec![At::PastTheStart]),
+            ("one past the end", vec![At::OutOfBoundsAfterLast]),
+            ("one past the start", vec![At::OutOfBoundsBeforeFirst]),
             ("the second index twice", vec![At::Front(1), At::Front(1)]),
             (
                 "the first index and the first from the end",
@@ -1189,15 +1189,15 @@ fn indices_given() -> Choices<Vec<At>> {
             ),
             (
                 "the first index and one past the end",
-                vec![At::Front(0), At::PastTheEnd],
+                vec![At::Front(0), At::OutOfBoundsAfterLast],
             ),
             (
                 "one past the end and the first index",
-                vec![At::PastTheEnd, At::Front(0)],
+                vec![At::OutOfBoundsAfterLast, At::Front(0)],
             ),
             (
                 "the first index and one past the start",
-                vec![At::Front(0), At::PastTheStart],
+                vec![At::Front(0), At::OutOfBoundsBeforeFirst],
             ),
         ],
     );
@@ -1207,7 +1207,7 @@ fn indices_given() -> Choices<Vec<At>> {
     });
     relative.and(far).one_of_each(
         Scale::of_run(),
-        "sign and smallest class of whole numbers for the far indices, each index counted from the width of its own",
+        "sign and smallest class of integers for the far indices, each index counted from the width of its own",
         |label, indices| match indices.as_slice() {
             [At::Far(index)] => format!("{:?}", literals::sign_and_dtype_of_integer(*index)),
             _ => label.to_owned(),
@@ -1755,7 +1755,7 @@ fn a_function_in_a_parameter_of_a_step_of_the_list_is_what_polars_says() {
 /// A step that holds what gives no expression: a filter or a remove, which take predicates and
 /// constraints, and a having, which takes predicates alone.
 #[derive(Clone)]
-enum StepOfNone {
+enum StepOfEmptySelection {
     Step(&'static str, Value),
     Having(Value),
 }
@@ -1763,7 +1763,7 @@ enum StepOfNone {
 /// What an input of a column is: numeric, Boolean or a list, which the method it is given to asks.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Of {
-    Number,
+    Numeric,
     Boolean,
     List,
 }
@@ -1811,7 +1811,7 @@ impl Holder {
             | Self::Having
             | Self::Flattens("polars.all_horizontal" | "polars.any_horizontal") => Of::Boolean,
             Self::ListConcatReceiver | Self::ListConcatArgument => Of::List,
-            _ => Of::Number,
+            _ => Of::Numeric,
         }
     }
 
@@ -1914,16 +1914,16 @@ fn holders() -> Choices<Holder> {
 /// What the holder is given.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Given {
-    NoneAlone,
-    NoneStrictFalse,
-    NoneThenColumn,
-    ColumnThenNone,
-    TwoNone,
-    NoneBesideConstraint,
-    NoneBesideSeveral,
+    EmptyAlone,
+    EmptyStrictFalse,
+    EmptyThenColumn,
+    ColumnThenEmpty,
+    TwoEmpty,
+    EmptyBesideConstraint,
+    EmptyBesideSeveral,
     ColumnAlone,
     /// A method that keeps the dtype of its receiver, given what selects no column, then a column.
-    CallGivenNoneThenColumn,
+    CallGivenEmptyThenColumn,
     /// An unnest of a struct of zero fields, alone and before a column.
     UnnestAlone,
     UnnestThenColumn,
@@ -1931,23 +1931,23 @@ enum Given {
 
 impl Given {
     const ALL: [(&'static str, Self); 11] = [
-        ("one that picks none, nth()", Self::NoneAlone),
+        ("one that picks none, nth()", Self::EmptyAlone),
         (
             "one that picks none, nth(9, strict=False)",
-            Self::NoneStrictFalse,
+            Self::EmptyStrictFalse,
         ),
-        ("none then a column", Self::NoneThenColumn),
-        ("a column then none", Self::ColumnThenNone),
-        ("two that pick none", Self::TwoNone),
-        ("none beside a constraint", Self::NoneBesideConstraint),
+        ("none then a column", Self::EmptyThenColumn),
+        ("a column then none", Self::ColumnThenEmpty),
+        ("two that pick none", Self::TwoEmpty),
+        ("none beside a constraint", Self::EmptyBesideConstraint),
         (
             "none beside a start of several columns",
-            Self::NoneBesideSeveral,
+            Self::EmptyBesideSeveral,
         ),
         ("a column alone, the control", Self::ColumnAlone),
         (
             "a call given none, then a column",
-            Self::CallGivenNoneThenColumn,
+            Self::CallGivenEmptyThenColumn,
         ),
         ("an unnest of a struct of no field", Self::UnnestAlone),
         (
@@ -1957,13 +1957,13 @@ impl Given {
     ];
 
     /// Whether every input gives no expression.
-    fn only_none(self) -> bool {
+    fn only_empty(self) -> bool {
         matches!(
             self,
-            Self::NoneAlone
-                | Self::NoneStrictFalse
-                | Self::TwoNone
-                | Self::NoneBesideConstraint
+            Self::EmptyAlone
+                | Self::EmptyStrictFalse
+                | Self::TwoEmpty
+                | Self::EmptyBesideConstraint
                 | Self::UnnestAlone
         )
     }
@@ -1975,7 +1975,7 @@ impl Given {
 
     fn inputs(self, of: Of) -> Vec<Value> {
         let column = || match of {
-            Of::Number => column("n"),
+            Of::Numeric => column("n"),
             Of::Boolean => column("f"),
             Of::List => expression_from(
                 dageist_polars_fuzz::doc::column_call("n"),
@@ -1986,7 +1986,7 @@ impl Given {
         // A column of another name than the one the holder reads, so that the name of what is left
         // tells which input it comes from.
         let other = || match of {
-            Of::Number => dageist_polars_fuzz::doc::column("m"),
+            Of::Numeric => dageist_polars_fuzz::doc::column("m"),
             Of::Boolean => expression_from(
                 dageist_polars_fuzz::doc::column_call("m"),
                 vec![call("Expr.is_null", json!({}))],
@@ -2012,12 +2012,12 @@ impl Given {
             )
         };
         match self {
-            Self::NoneAlone | Self::NoneBesideConstraint => vec![none()],
-            Self::NoneStrictFalse => vec![expression_from(nth(&[9], Some(false)), Vec::new())],
-            Self::NoneThenColumn => vec![none(), column()],
-            Self::ColumnThenNone => vec![column(), none()],
-            Self::TwoNone => vec![none(), expression_from(nth(&[9], Some(false)), Vec::new())],
-            Self::NoneBesideSeveral => vec![
+            Self::EmptyAlone | Self::EmptyBesideConstraint => vec![none()],
+            Self::EmptyStrictFalse => vec![expression_from(nth(&[9], Some(false)), Vec::new())],
+            Self::EmptyThenColumn => vec![none(), column()],
+            Self::ColumnThenEmpty => vec![column(), none()],
+            Self::TwoEmpty => vec![none(), expression_from(nth(&[9], Some(false)), Vec::new())],
+            Self::EmptyBesideSeveral => vec![
                 expression_from(
                     call("polars.col", json!({ "name": columns(&["n", "m"]) })),
                     Vec::new(),
@@ -2025,7 +2025,7 @@ impl Given {
                 none(),
             ],
             Self::ColumnAlone => vec![column()],
-            Self::CallGivenNoneThenColumn => {
+            Self::CallGivenEmptyThenColumn => {
                 let mut receiver = column();
                 receiver = with_method(
                     &receiver,
@@ -2090,9 +2090,12 @@ fn flattened_arguments(entry: &str, inputs: Vec<Value>) -> Value {
 /// What holds the inputs, as an expression, or a step. A step and a having take no context and
 /// stand nowhere, so the axes `nesting` and `index` do not change their cells, and each is asked
 /// once for every choice of them.
-fn held(holder: Holder, given: Given) -> Result<(Option<Value>, Option<StepOfNone>), String> {
+fn held(
+    holder: Holder,
+    given: Given,
+) -> Result<(Option<Value>, Option<StepOfEmptySelection>), String> {
     let inputs = given.inputs(holder.of());
-    let constraints = if given == Given::NoneBesideConstraint {
+    let constraints = if given == Given::EmptyBesideConstraint {
         if !holder.takes_constraints() {
             return Err("the holder takes no constraint".to_owned());
         }
@@ -2103,7 +2106,7 @@ fn held(holder: Holder, given: Given) -> Result<(Option<Value>, Option<StepOfNon
     } else {
         None
     };
-    if holder.flattens() && given.only_none() {
+    if holder.flattens() && given.only_empty() {
         return Err(
             "Polars answers it function by function, with a literal for `all_horizontal` and `any_horizontal` and with \"expected at least 1 input\" for the others, which the walk does not model (#419)"
                 .to_owned(),
@@ -2154,8 +2157,11 @@ fn held(holder: Holder, given: Given) -> Result<(Option<Value>, Option<StepOfNon
             )),
             None,
         ),
-        Holder::StepFilter(entry) => (None, Some(StepOfNone::Step(entry, joined(inputs)))),
-        Holder::Having => (None, Some(StepOfNone::Having(many(inputs)))),
+        Holder::StepFilter(entry) => (
+            None,
+            Some(StepOfEmptySelection::Step(entry, joined(inputs))),
+        ),
+        Holder::Having => (None, Some(StepOfEmptySelection::Having(many(inputs)))),
         Holder::Flattens(entry) => (
             Some(expression_from(
                 call(entry, flattened_arguments(entry, inputs)),
@@ -2379,7 +2385,7 @@ fn contexts_of_empty_selections() -> Choices<(&'static str, Context)> {
     )
 }
 
-fn what_gives_none_verdicts() -> Verdicts<Outcome> {
+fn empty_selection_verdicts() -> Verdicts<Outcome> {
     Grid::<Point>::new("named-and-indexed-what-gives-none")
         .axis(holders(), |point, holder| point.holds = Some(*holder))
         .axis(
@@ -2454,7 +2460,7 @@ fn what_gives_none_verdicts() -> Verdicts<Outcome> {
 
 #[test]
 fn what_gives_no_expression_is_what_polars_resolves_to_no_column() {
-    what_gives_none_verdicts().assert_agree(&known_what_gives_none(), 500);
+    empty_selection_verdicts().assert_agree(&known_empty_selections(), 500);
 }
 
 /// The cells no grid can build.
@@ -2482,7 +2488,7 @@ fn known_with_classes() -> Vec<Known<Kind>> {
 /// The words the walk says where a function gives several columns, or none, and so no dtype.
 const NO_DTYPE: [&str; 4] = [
     "the dtype of the expression before",
-    "the dtype of the function the expression starts with is not known",
+    "the dtype of the root of the expression is not known",
     "the names the expression gives are not known",
     "gives no expression",
 ];
@@ -2570,7 +2576,7 @@ fn known_counts() -> Vec<Known<Kind>> {
         .saying("could not parse value '-1' as a size"),
         Known::new(
             Kind::PolarsRefusesOnly,
-            Pattern::new().is("count", "a null of whole numbers"),
+            Pattern::new().is("count", "a null of integers"),
             "the walk judges a null with an explicit dtype as the value of that dtype, where \
              Polars reads it as a count that is no number of values and refuses it, whatever the \
              rows (#228)",
@@ -2579,7 +2585,7 @@ fn known_counts() -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new()
-                .is("count", "the first row of a column of whole numbers")
+                .is("count", "the first row of a column of integers")
                 .one_of("table", ["every column all null", "no rows"]),
             "the first row of a column is a number the rows decide, and it is a null where every \
              row is null or where there is no row, which Polars refuses as a count and the walk \
@@ -2729,12 +2735,12 @@ const REFUSED_BY_THE_ROWS: [&str; 5] = [
     "rule having-gives-one-value",
     "rule having-casts-to-boolean",
     "rule values-meet-in-count",
-    "tables of Polars at Rows",
+    "tables of Polars at Execution",
 ];
 
 /// A part of an expression that Polars does not evaluate where the table holds no row, which the
 /// walk refuses as it does where the table holds rows.
-fn a_part_no_row_evaluates(pattern: Pattern) -> Known<Kind> {
+fn a_subexpression_no_row_evaluates(pattern: Pattern) -> Known<Kind> {
     Known::new(
         Kind::WalkRefusesOnly,
         pattern,
@@ -2759,7 +2765,7 @@ fn a_count_as_the_key_of_a_sort_on_no_column(pattern: Pattern) -> Known<Kind> {
          of zero columns, as the in-memory and the streaming engine do on a table of zero rows, \
          and its streaming engine accepts it there (a Polars bug candidate, #292)",
     )
-    .saying("tables of Polars at Rows")
+    .saying("tables of Polars at Execution")
 }
 
 /// A string column that is all null, or of zero rows, has no value to cast to a Boolean that is not
@@ -2787,7 +2793,7 @@ fn a_value_no_row_takes(pattern: Pattern) -> Known<Kind> {
          count as its value and Polars's in-memory engine does not meet its length: decided by \
          data, which the walk does not read",
     )
-    .saying_one_of(&["rule values-meet-in-count", "tables of Polars at Rows"])
+    .saying_one_of(&["rule values-meet-in-count", "tables of Polars at Execution"])
 }
 
 /// A key of the group by that is a count of values, which the table's rows decide the fit of.
@@ -2852,7 +2858,7 @@ fn known_contexts(no_column: bool) -> Vec<Known<Kind>> {
             ["three rows, a null among them", "every column all null"],
         ),
     ));
-    known.push(a_part_no_row_evaluates(
+    known.push(a_subexpression_no_row_evaluates(
         Pattern::new().is("table", "no rows"),
     ));
     known.push(a_string_of_nulls_as_a_having(
@@ -2879,7 +2885,7 @@ fn known_contexts(no_column: bool) -> Vec<Known<Kind>> {
              function, where `first` makes the key one value, which Polars accepts at the order \
              key (#426)",
         )
-        .saying("tables of Polars at Rows"),
+        .saying("tables of Polars at Execution"),
     );
     known.push(
         Known::new(
@@ -3022,7 +3028,7 @@ fn labels_of_columns_of_another_dtype(kind: fn(&DataType) -> bool) -> Vec<String
 
 /// A column read by a function or by `col`, followed by a method that keeps its dtype, which the
 /// walk gives as the example of the dtype's class.
-fn the_dtype_of_a_kind_after_a_call(
+fn the_dtype_of_a_dtype_group_after_a_call(
     columns: Vec<String>,
     what: &'static str,
     reason: &'static str,
@@ -3045,34 +3051,34 @@ fn known_units_after_a_call() -> Vec<Known<Kind>> {
     let decimal = |dtype: &DataType| matches!(dtype, DataType::Decimal(..));
     let list = |dtype: &DataType| matches!(dtype, DataType::List(_));
     let array = |dtype: &DataType| matches!(dtype, DataType::Array(..));
-    known.push(the_dtype_of_a_kind_after_a_call(
+    known.push(the_dtype_of_a_dtype_group_after_a_call(
         labels_of_columns_of_another_dtype(datetime),
-        "moments",
+        "datetimes",
         "the walk gives a Datetime after `alias` or `first` as the example of the class, \
          `Datetime(us)` naive or time-zone-aware, where the column is of the time unit \
          milliseconds or nanoseconds, which Polars keeps (#425)",
     ));
-    known.push(the_dtype_of_a_kind_after_a_call(
+    known.push(the_dtype_of_a_dtype_group_after_a_call(
         labels_of_columns_of_another_dtype(length),
         "lengths of time",
         "the walk gives a Duration after `alias` or `first` as the example of the class, \
          `Duration(us)`, where the column is of the time unit milliseconds or nanoseconds, which \
          Polars keeps (#425)",
     ));
-    known.push(the_dtype_of_a_kind_after_a_call(
+    known.push(the_dtype_of_a_dtype_group_after_a_call(
         labels_of_columns_of_another_dtype(decimal),
         "decimals",
         "the walk gives a decimal after `alias` or `first` as the example of the class, \
          `Decimal(10, 2)`, where the column is of another precision or scale, which Polars keeps (#425)",
     ));
-    known.push(the_dtype_of_a_kind_after_a_call(
+    known.push(the_dtype_of_a_dtype_group_after_a_call(
         labels_of_columns_of_another_dtype(list),
         "lists",
         "the walk gives a list of a Datetime, a Duration or a decimal after `alias` or `first` as \
          the list of the example of the inner dtype's class, where the inner dtype is of another \
          time unit, time zone, precision or scale, which Polars keeps (#425)",
     ));
-    known.push(the_dtype_of_a_kind_after_a_call(
+    known.push(the_dtype_of_a_dtype_group_after_a_call(
         labels_of_columns_of_another_dtype(array),
         "arrays",
         "the walk gives an array of a Datetime, a Duration or a decimal after `alias` or `first` \
@@ -3300,7 +3306,7 @@ const BESIDE_A_COLUMN: [&str; 5] = [
 /// the walk does not model, each with the issue that tracks it, what the rows decide, and what is
 /// stricter or a limit by design. The cells where the walk gives an item no expression and Polars
 /// resolves no column for it agree, and are no line's.
-fn known_what_gives_none() -> Vec<Known<Kind>> {
+fn known_empty_selections() -> Vec<Known<Kind>> {
     let mut known = known();
     // The cells that cannot be built: the words are the leave-out of the axis.
     known.push(
@@ -3544,7 +3550,7 @@ fn known_what_gives_none() -> Vec<Known<Kind>> {
                 .one_of("given", BESIDE_A_COLUMN),
             "the walk does not know how many values `filter` keeps, which the rows decide, so it \
              refuses them beside the other values of the context by the rule values-meet-in-count; \
-             on this table Polars accepts what the predicate keeps, which is one value, as many as \
+             on this table Polars accepts what the predicate keeps, which is a scalar, as many as \
              stand beside them, or none: none beside the one value of a group, and none as the \
              value of a condition that is null in every row, which the in-memory engine accepts: \
              decided by data",

@@ -9,7 +9,7 @@ pub struct NameError {
     /// What was being named: `node id`, `name`, `input name` or `parameter name`.
     pub what: &'static str,
     /// The string that was refused.
-    pub text: String,
+    pub string: String,
     /// Why, in a few words.
     pub reason: &'static str,
 }
@@ -19,7 +19,7 @@ impl fmt::Display for NameError {
         write!(
             formatter,
             "{:?} is not a {}: {}",
-            self.text, self.what, self.reason
+            self.string, self.what, self.reason
         )
     }
 }
@@ -42,19 +42,19 @@ impl NodeId {
         Self(uuid::Uuid::now_v7().hyphenated().to_string())
     }
 
-    /// Parses `text` as a node id.
+    /// Parses `string` as a node id.
     ///
     /// # Errors
     ///
-    /// When `text` is not a UUID written as 36 lowercase characters with
+    /// When `string` is not a UUID written as 36 lowercase characters with
     /// hyphens, the one way an id is written.
-    pub fn new(text: impl Into<String>) -> Result<Self, NameError> {
-        let text = text.into();
-        match uuid::Uuid::try_parse(&text) {
-            Ok(id) if id.hyphenated().to_string() == text => Ok(Self(text)),
+    pub fn new(string: impl Into<String>) -> Result<Self, NameError> {
+        let string = string.into();
+        match uuid::Uuid::try_parse(&string) {
+            Ok(id) if id.hyphenated().to_string() == string => Ok(Self(string)),
             _ => Err(NameError {
                 what: "node id",
-                text,
+                string,
                 reason: "it must be a UUID written in lowercase with hyphens",
             }),
         }
@@ -82,18 +82,18 @@ const NAME_LIMIT: usize = 80;
 pub struct Name(String);
 
 impl Name {
-    /// Parses `text` as a node's name, without the spaces around it.
+    /// Parses `string` as a node's name, without the spaces around it.
     ///
     /// # Errors
     ///
     /// When it is empty once trimmed, when it is longer than 80 characters,
     /// or when it holds a control character.
-    pub fn new(text: &str) -> Result<Self, NameError> {
-        let trimmed = text.trim();
+    pub fn new(string: &str) -> Result<Self, NameError> {
+        let trimmed = string.trim();
         let refuse = |reason| {
             Err(NameError {
                 what: "name",
-                text: text.to_owned(),
+                string: string.to_owned(),
                 reason,
             })
         };
@@ -127,31 +127,31 @@ impl fmt::Display for Name {
     }
 }
 
-/// Checks `text` as an identifier: a letter or an underscore, then letters,
+/// Checks `string` as an identifier: a letter or an underscore, then letters,
 /// digits and underscores, all ASCII.
-fn identifier(what: &'static str, text: String) -> Result<String, NameError> {
-    let mut characters = text.chars();
+fn identifier(what: &'static str, string: String) -> Result<String, NameError> {
+    let mut characters = string.chars();
     let first = characters.next();
     let valid = first.is_some_and(|first| first.is_ascii_alphabetic() || first == '_')
         && characters.all(|character| character.is_ascii_alphanumeric() || character == '_');
     if valid {
-        Ok(text)
+        Ok(string)
     } else {
         Err(NameError {
             what,
-            text,
+            string,
             reason: "it must start with a letter or an underscore and hold only letters, digits and underscores",
         })
     }
 }
 
-/// Makes an identifier of `text`: its ASCII letters and digits, with an
+/// Makes an identifier of `string`: its ASCII letters and digits, with an
 /// underscore for each run of anything else, an underscore before a leading
 /// digit, and `fallback` when the result is empty.
-fn identifier_of(text: &str, fallback: &str) -> String {
+fn identifier_of(string: &str, fallback: &str) -> String {
     let mut made = String::new();
     let mut gap = false;
-    for character in text.chars() {
+    for character in string.chars() {
         if character.is_ascii_alphanumeric() {
             if gap && !made.is_empty() {
                 made.push('_');
@@ -177,14 +177,14 @@ fn identifier_of(text: &str, fallback: &str) -> String {
 pub struct InputName(String);
 
 impl InputName {
-    /// Parses `text` as an input name.
+    /// Parses `string` as an input name.
     ///
     /// # Errors
     ///
-    /// When `text` is not an identifier: a letter or an underscore, then
+    /// When `string` is not an identifier: a letter or an underscore, then
     /// letters, digits and underscores.
-    pub fn new(text: impl Into<String>) -> Result<Self, NameError> {
-        identifier("input name", text.into()).map(Self)
+    pub fn new(string: impl Into<String>) -> Result<Self, NameError> {
+        identifier("input name", string.into()).map(Self)
     }
 
     /// The input name as a string.
@@ -193,9 +193,9 @@ impl InputName {
         &self.0
     }
 
-    /// An input name made from `text`.
-    pub fn made_from(text: &str) -> Self {
-        Self(identifier_of(text, "input"))
+    /// An input name made from `string`.
+    pub fn made_from(string: &str) -> Self {
+        Self(identifier_of(string, "input"))
     }
 
     /// This name with `_` and `number` after it.
@@ -215,14 +215,14 @@ impl fmt::Display for InputName {
 pub struct ParameterName(String);
 
 impl ParameterName {
-    /// Parses `text` as a parameter name.
+    /// Parses `string` as a parameter name.
     ///
     /// # Errors
     ///
-    /// When `text` is not an identifier: a letter or an underscore, then
+    /// When `string` is not an identifier: a letter or an underscore, then
     /// letters, digits and underscores.
-    pub fn new(text: impl Into<String>) -> Result<Self, NameError> {
-        identifier("parameter name", text.into()).map(Self)
+    pub fn new(string: impl Into<String>) -> Result<Self, NameError> {
+        identifier("parameter name", string.into()).map(Self)
     }
 
     /// The parameter name as a string.
@@ -244,8 +244,8 @@ mod tests {
 
     #[test]
     fn a_node_id_is_a_uuid_written_in_lowercase_with_hyphens() {
-        let text = "0197a3c2-5e10-7d4b-9c1e-2b6f0a8d4e31";
-        assert_eq!(NodeId::new(text).unwrap().as_str(), text);
+        let string = "0197a3c2-5e10-7d4b-9c1e-2b6f0a8d4e31";
+        assert_eq!(NodeId::new(string).unwrap().as_str(), string);
         for refused in [
             "",
             "documents",
@@ -311,8 +311,8 @@ mod tests {
             "_2026_holidays"
         );
         assert_eq!(InputName::made_from("→").as_str(), "input");
-        for text in ["SLA by step", "2026 holidays", "→"] {
-            let made = InputName::made_from(text);
+        for string in ["SLA by step", "2026 holidays", "→"] {
+            let made = InputName::made_from(string);
             assert!(InputName::new(made.as_str()).is_ok());
         }
     }

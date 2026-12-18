@@ -11,9 +11,9 @@ use super::dtype::{Representative, ResultDtype};
 use super::measuring_frame::without_the_measuring_frame;
 use super::rules;
 use super::table::{
-    Looked, NOT_MEASURED, OptionValue, Outcome, Produces, Reason, SENSITIVE, Shape,
-    TABLE_NAME_BEFORE_CLAUSE, Tables, dtype_name, has_a_subject, is_of_nested_dtypes,
-    measured_classes, meets, read_as,
+    Looked, NOT_MEASURED, OptionValue, Outcome, Produces, Reason, ResultLength, SENSITIVE,
+    TABLE_NAME_BEFORE_CLAUSE, Tables, coerces, dtype_name, has_a_subject, is_of_nested_dtypes,
+    measured_as, measured_classes,
 };
 
 /// How the statement of the refusal of a count of values begins; [`count_statement`] adds the context
@@ -227,11 +227,12 @@ fn polars_reason_parts(listed: Option<&str>, rest: &str) -> ReasonParts {
 /// The refusal of an expression that gives a count of values other than one or the table's rows
 /// where `context` takes only those, in the words of the table of counts: what Polars says of
 /// such an expression there, after the count it is.
-pub fn count_refusal(context: Context, shape: Shape) -> Option<Refusal> {
-    if shape != Shape::Counted {
+pub fn count_refusal(context: Context, result_length: ResultLength) -> Option<Refusal> {
+    if result_length != ResultLength::Counted {
         return None;
     }
-    let Some(Outcome::Refused(reason)) = Tables::committed().counts.get(&(context, shape)) else {
+    let Some(Outcome::Refused(reason)) = Tables::committed().counts.get(&(context, result_length))
+    else {
         return None;
     };
     Some(Refusal::backend(
@@ -246,10 +247,10 @@ pub fn count_refusal(context: Context, shape: Shape) -> Option<Refusal> {
 
 /// The class whose lines of the tables are read for `class` in the entry `id`: `None` for a call
 /// that follows no value, and the outer `None` where the tables do not judge the class.
-pub fn read_as_of(id: &str, class: Option<Representative>) -> Option<Option<Representative>> {
+pub fn measured_as_of(id: &str, class: Option<Representative>) -> Option<Option<Representative>> {
     match class {
         None => Some(None),
-        Some(class) => read_as(id, class).map(Some),
+        Some(class) => measured_as(id, class).map(Some),
     }
 }
 
@@ -303,7 +304,7 @@ pub fn refuse_a_receiver_not_judged(
             Ok(())
         };
     };
-    if read_as(id, class).is_none() {
+    if measured_as(id, class).is_none() {
         return Err(not_measured());
     }
     Ok(())
@@ -330,7 +331,7 @@ pub fn refuse_an_argument_not_judged(
     }
     let unjudged = match Representative::of(argument) {
         None => matches!(argument, Dtype::List(_) | Dtype::Array(..)),
-        Some(class) => read_as(id, class).is_none(),
+        Some(class) => measured_as(id, class).is_none(),
     };
     if unjudged {
         Err(rule_refusal_because(
@@ -480,7 +481,7 @@ pub fn rule_forbids_a_dtype_with_no_one_or_zero(entry: &str, dtype: &Dtype) -> R
 /// # Errors
 ///
 /// The rule, as a refusal that says it in its words and which index is refused.
-pub fn rule_forbids_a_column_place_the_table_lacks(said: &str) -> Result<(), Refusal> {
+pub fn rule_forbids_a_column_index_the_table_lacks(said: &str) -> Result<(), Refusal> {
     Err(rule_refusal_because(Rule::ColumnPlaceIsInTheTable, &said))
 }
 
@@ -523,7 +524,7 @@ fn is_about_counts(refusal: &Refusal) -> bool {
     }
 }
 
-/// `refusal` of an expression that is or meets a connected list, as it is said of such an
+/// `refusal` of an expression that is or coerces a connected list, as it is said of such an
 /// expression: where it is about how many values the expression gives, the list is the values of
 /// another table, a count of its own and not the rows of this one. A refusal of anything else, a
 /// dtype for one, is as it was.
@@ -546,7 +547,7 @@ pub fn refusal_of_a_connected_list(refusal: &Refusal) -> Refusal {
 ///
 /// The refusal, in the words of the table of counts.
 pub fn refuse_a_count_that_may_not_end(context: Context) -> Result<(), Refusal> {
-    count_refusal(context, Shape::Counted).map_or(Ok(()), Err)
+    count_refusal(context, ResultLength::Counted).map_or(Ok(()), Err)
 }
 
 /// The refusal of a key that the caller has already found repeats a pair of
@@ -667,7 +668,7 @@ pub fn options(entry: &Entry, chosen: &[(&str, &str)]) -> Result<(), Refusal> {
 /// # Errors
 ///
 /// When the measured cast for the selected dtype refuses.
-pub fn check_conversions(
+pub fn check_casts(
     entry: &Entry,
     arguments: &[(&str, Representative)],
     unclassed: &[&str],
@@ -677,14 +678,14 @@ pub fn check_conversions(
     for parameter in entry.parameters() {
         let Some((_, word)) = options
             .iter()
-            .find(|(name, _)| !parameter.converts().is_empty() && *name == parameter.name())
+            .find(|(name, _)| !parameter.casts().is_empty() && *name == parameter.name())
         else {
             continue;
         };
         // Values of two dtypes meet in a supertype before they are cast, which the tables
         // do not give, so what is cast is judged only where they have one dtype.
         let classes: Vec<Representative> = parameter
-            .converts()
+            .casts()
             .iter()
             .filter_map(|converted| {
                 arguments
@@ -698,7 +699,7 @@ pub fn check_conversions(
         }
         // Beside the parameter that makes the cast non-strict, a value that does not cast
         // is a null, as a cast that is not strict gives one.
-        let lenient = parameter.lenient_beside().is_some_and(|other| {
+        let lenient = parameter.non_strict_beside().is_some_and(|other| {
             arguments.iter().any(|(name, _)| *name == other) || unclassed.contains(&other)
         });
         for class in &classes {
@@ -706,7 +707,7 @@ pub fn check_conversions(
             if lenient {
                 options.push(("strict", "false".to_owned()));
             }
-            let Some(read_class) = read_as("Expr.cast", *class) else {
+            let Some(read_class) = measured_as("Expr.cast", *class) else {
                 continue;
             };
             let key = ("Expr.cast", Some(read_class), options);
@@ -729,7 +730,7 @@ fn alone_in_a_pair(
 ) -> Result<(), Refusal> {
     let tables = Tables::committed();
     let id = entry.id().as_str();
-    let Some(receiver) = read_as_of(id, receiver) else {
+    let Some(receiver) = measured_as_of(id, receiver) else {
         return Ok(());
     };
     let at_default = |(other, set): &(&str, String)| {
@@ -787,7 +788,7 @@ pub fn check_options(
 ) -> Result<(), Refusal> {
     let tables = Tables::committed();
     let id = entry.id().as_str();
-    let Some(receiver) = read_as_of(id, receiver) else {
+    let Some(receiver) = measured_as_of(id, receiver) else {
         return Ok(());
     };
     let named: Vec<(&'static str, String)> = {
@@ -888,14 +889,15 @@ pub struct ReceiverFit {
     /// The output dtype, where the measured arguments agree.
     pub result: Option<ResultDtype>,
     /// How many values the call gives.
-    pub shape: Shape,
+    pub result_length: ResultLength,
 }
 
 impl ReceiverFit {
     fn of(produces: Option<&Produces>) -> Self {
         Self {
             result: produces.map(|produces| produces.result.clone()),
-            shape: produces.map_or(Shape::Many, |produces| produces.shape),
+            result_length: produces
+                .map_or(ResultLength::FrameLength, |produces| produces.result_length),
         }
     }
 }
@@ -922,14 +924,14 @@ pub fn on_receiver(
     // whether it is given an expression or an option in place of one, which no line of the dtype
     // table says.
     if let Some(class) = receiver
-        && read_as(id, class).is_none()
+        && measured_as(id, class).is_none()
     {
         return Err(rule_refusal(Rule::ElementDtypeIsMeasured));
     }
-    // What two expressions meet in is what the pair says: the lines of one alone say nothing of a
+    // The supertype of two expressions is what the pair says: the lines of one alone say nothing of a
     // pair, which Polars may refuse where each runs alone.
-    if receiver.is_none() && meets(id) && (arguments.len() > 1 || !unclassed.is_empty()) {
-        return meet(entry, arguments, unclassed, options);
+    if receiver.is_none() && coerces(id) && (arguments.len() > 1 || !unclassed.is_empty()) {
+        return coerce_pairs(entry, arguments, unclassed, options);
     }
     let stood_in_for = stood_in_for(entry, options);
     // The refusal where the tables hold no line for the call: it names the dtype the method
@@ -960,8 +962,8 @@ pub fn on_receiver(
             // case's, so the rule is raised alone.
             Looked::NotJudged => match (parameter, argument) {
                 (Some(parameter), Some(argument))
-                    if receiver.is_none_or(|receiver| read_as(id, receiver).is_some())
-                        && read_as(id, argument).is_none() =>
+                    if receiver.is_none_or(|receiver| measured_as(id, receiver).is_some())
+                        && measured_as(id, argument).is_none() =>
                 {
                     Err(rule_refusal_because(
                         Rule::ElementDtypeIsMeasured,
@@ -983,14 +985,14 @@ pub fn on_receiver(
         // What `is_in` is given and has no class is not judged by the tables, which say nothing of
         // it: Polars judges it as it builds.
         .filter(|parameter| !(id == "Expr.is_in" && unclassed.contains(parameter)))
-        // The expression after the first of a function that meets them is measured beside the
+        // The expression after the first of a function that coerces them is measured beside the
         // first, as a pair, and not alone: the first alone is judged beside one of its own dtype.
-        .filter(|parameter| !is_met_after_the_first(entry, receiver, parameter))
+        .filter(|parameter| !is_coerced_after_the_first(entry, receiver, parameter))
         .collect();
     // What the method is refused for with none of its arguments, which it is measured with where
     // it needs none. Where arguments are given, the lines of the calls that have them say what
-    // Polars does of the call, and which of two failures it meets first, as it casts an argument
-    // it is given before it meets the value it follows, so the refusal of an argument is the one
+    // Polars does of the call, and which of two failures it coerces first, as it casts an argument
+    // it is given before it coerces the value it follows, so the refusal of an argument is the one
     // told.
     // What `is_in` is given and the tables say nothing of is left to Polars, which no line of the
     // call with none of its arguments says.
@@ -1007,9 +1009,9 @@ pub fn on_receiver(
             .map(catalog::Parameter::name)
             .find(|parameter| parameter == name)
             .ok_or_else(|| Refusal::structure(format!("`{id}` has no parameter `{name}`")))?;
-        // What stands after the first of a function that meets its expressions is judged with the
+        // What stands after the first of a function that coerces its expressions is judged with the
         // first, as a pair, where both are given.
-        if is_met_after_the_first(entry, receiver, parameter) {
+        if is_coerced_after_the_first(entry, receiver, parameter) {
             continue;
         }
         given_fits.push(line(Some(parameter), Some(*dtype))?);
@@ -1019,14 +1021,20 @@ pub fn on_receiver(
     }
     if let Some(first) = given_fits.first() {
         let same_result = given_fits.iter().all(|found| found.result == first.result);
-        let same_shape = given_fits.iter().all(|found| found.shape == first.shape);
+        let same_result_length = given_fits
+            .iter()
+            .all(|found| found.result_length == first.result_length);
         fit = Some(ReceiverFit {
             result: if same_result {
                 first.result.clone()
             } else {
                 None
             },
-            shape: if same_shape { first.shape } else { Shape::Many },
+            result_length: if same_result_length {
+                first.result_length
+            } else {
+                ResultLength::FrameLength
+            },
         });
     }
     for parameter in required {
@@ -1069,14 +1077,20 @@ pub fn on_receiver(
         // What the argument decides is known when every dtype that fits
         // gives the same.
         let same_result = fitting.iter().all(|found| found.result == first.result);
-        let same_shape = fitting.iter().all(|found| found.shape == first.shape);
+        let same_result_length = fitting
+            .iter()
+            .all(|found| found.result_length == first.result_length);
         fit.get_or_insert(ReceiverFit {
             result: if same_result {
                 first.result.clone()
             } else {
                 None
             },
-            shape: if same_shape { first.shape } else { Shape::Many },
+            result_length: if same_result_length {
+                first.result_length
+            } else {
+                ResultLength::FrameLength
+            },
         });
     }
     match fit {
@@ -1090,9 +1104,9 @@ pub fn on_receiver(
 }
 
 /// Whether `parameter` holds the expression after the first of a function that
-/// [meets](super::table::MEETING) its expressions and gives the first a parameter of its own,
+/// [coerces](super::table::COERCING) its expressions and gives the first a parameter of its own,
 /// which has no line of its own where the first is not given beside it.
-fn is_met_after_the_first(
+fn is_coerced_after_the_first(
     entry: &Entry,
     receiver: Option<Representative>,
     parameter: &str,
@@ -1102,17 +1116,17 @@ fn is_met_after_the_first(
         && super::table::subject_of(entry) != Some(parameter)
 }
 
-/// What a function that [meets](super::table::MEETING) the expressions it is given says of them, the
+/// What a function that [coerces](super::table::COERCING) the expressions it is given says of them, the
 /// dtypes of two or more by the names of the parameters that hold them, in the order they are
-/// written: what the first and the second meet in, as the pairs of the dtype table say. Of more than
-/// two, only those of one class are judged, as a pair of it; of more classes, what they meet in is
+/// written: the supertype of the first and the second, as the pairs of the dtype table say. Of more than
+/// two, only those of one class are judged, as a pair of it; of more classes, their supertype is
 /// not said. Where an expression's dtype is not known, no pair is judged and what the call gives is
 /// not known.
 ///
 /// # Errors
 ///
 /// The first refusal of a pair, in the order they are written.
-fn meet(
+fn coerce_pairs(
     entry: &'static Entry,
     arguments: &[(&str, Representative)],
     unclassed: &[&str],
@@ -1127,7 +1141,7 @@ fn meet(
     if !unclassed.is_empty() || (arguments.len() > 2 && !alike) {
         return Ok(ReceiverFit::of(None));
     }
-    let met = arguments[0].1;
+    let first_class = arguments[0].1;
     let (name, class) = arguments[1];
     let parameter = entry
         .parameters()
@@ -1135,11 +1149,11 @@ fn meet(
         .map(catalog::Parameter::name)
         .find(|parameter| *parameter == name)
         .ok_or_else(|| Refusal::structure(format!("`{id}` has no parameter `{name}`")))?;
-    match tables.dtype(id, Some(parameter), Some(met), Some(class)) {
+    match tables.dtype(id, Some(parameter), Some(first_class), Some(class)) {
         Looked::NotJudged => {
-            let unmeasured = [(arguments[0].0, met), (name, class)]
+            let unmeasured = [(arguments[0].0, first_class), (name, class)]
                 .into_iter()
-                .find(|(_, class)| read_as(id, *class).is_none());
+                .find(|(_, class)| measured_as(id, *class).is_none());
             Err(match unmeasured {
                 Some((name, class)) => rule_refusal_because(
                     Rule::ElementDtypeIsMeasured,
@@ -1149,7 +1163,7 @@ fn meet(
             })
         }
         Looked::Missing => Err(Refusal::structure(format!(
-            "`{id}` is not supported on `{met}` with `{class}`"
+            "`{id}` is not supported on `{first_class}` with `{class}`"
         ))),
         // The correlation of ranks, which `spearman` takes of each expression, is of any dtype that
         // ranks: the dtype `pearson` does not take is not refused, and what it gives of it is not
@@ -1158,11 +1172,11 @@ fn meet(
         // rows, one, nulls, ties, lists of other lengths, and the edges of their values.
         Looked::Line(Outcome::Refused(reason))
             if id == "polars.corr"
-                && reason.stage == Stage::Rows
+                && reason.stage == Stage::Execution
                 && reason
                     .text
                     .starts_with("`corr` operation not supported for dtype")
-                && !the_ranks_are_of_a_cast_that_fails(met, class)
+                && !the_ranks_are_of_a_cast_that_fails(first_class, class)
                 && options.contains(&("method", "spearman")) =>
         {
             Ok(ReceiverFit::of(None))
@@ -1172,12 +1186,12 @@ fn meet(
     }
 }
 
-/// Whether the correlation of ranks of two expressions of the classes `met` and `class` casts one
+/// Whether the correlation of ranks of two expressions of the classes `first_class` and `class` casts one
 /// to the supertype of both, which Polars 2.2.0 cannot: a list, an array, a struct or a `Duration`
 /// to `String`, a `Duration` to `Date` or `Datetime`, and a numeric value to `Struct`. A numeric
 /// value is cast to a struct of one field alone, which the class does not tell, so a struct
 /// beside one is refused.
-fn the_ranks_are_of_a_cast_that_fails(met: Representative, class: Representative) -> bool {
+fn the_ranks_are_of_a_cast_that_fails(first_class: Representative, class: Representative) -> bool {
     let a_cast_to_string_fails = |held: Representative| {
         held.is_nested() || matches!(held, Representative::Struct | Representative::Duration)
     };
@@ -1187,7 +1201,7 @@ fn the_ranks_are_of_a_cast_that_fails(met: Representative, class: Representative
             Representative::Date | Representative::Datetime | Representative::DatetimeZoned
         )
     };
-    [(met, class), (class, met)]
+    [(first_class, class), (class, first_class)]
         .into_iter()
         .any(|(held, beside)| {
             (held == Representative::String && a_cast_to_string_fails(beside))
@@ -1201,7 +1215,7 @@ fn the_ranks_are_of_a_cast_that_fails(met: Representative, class: Representative
 fn is_in_gives() -> ReceiverFit {
     ReceiverFit {
         result: Some(ResultDtype::of_class(Representative::Boolean)),
-        shape: Shape::Many,
+        result_length: ResultLength::FrameLength,
     }
 }
 
@@ -1282,7 +1296,7 @@ mod tests {
 
     fn refused(text: &str) -> Outcome {
         Outcome::Refused(Reason {
-            stage: Stage::Schema,
+            stage: Stage::SchemaResolution,
             text: text.to_owned(),
         })
     }
@@ -1454,12 +1468,12 @@ mod tests {
     #[test]
     fn a_count_refusal_splits_into_the_count_and_its_context_and_polars_line_of_the_counts() {
         let mut seen = 0;
-        for ((context, shape), outcome) in &Tables::committed().counts {
-            let (Shape::Counted, Outcome::Refused(reason)) = (shape, outcome) else {
+        for ((context, result_length), outcome) in &Tables::committed().counts {
+            let (ResultLength::Counted, Outcome::Refused(reason)) = (result_length, outcome) else {
                 continue;
             };
             seen += 1;
-            let refusal = count_refusal(*context, Shape::Counted).expect("a refusal");
+            let refusal = count_refusal(*context, ResultLength::Counted).expect("a refusal");
             let statement = format!(
                 "An expression whose length the data or the arguments decide, neither 1 nor the \
                  height of the table, cannot end in `{context}`"
@@ -1503,7 +1517,7 @@ mod tests {
     }
 
     #[test]
-    fn a_refusal_of_the_shape_of_an_expression_has_no_parts() {
+    fn a_refusal_of_the_result_length_of_an_expression_has_no_parts() {
         assert_eq!(
             parts_of(&Refusal::structure("a method needs a value before it")),
             (None, None, None)
@@ -1514,7 +1528,7 @@ mod tests {
     fn a_refusal_read_from_a_line_a_rule_wrote_is_the_rules_and_one_of_polars_is_polars() {
         // The tables never run what a rule refuses, and write its name and what is the matter.
         let written = Reason {
-            stage: Stage::Rows,
+            stage: Stage::Execution,
             text: "is-in-takes-a-list: `other` `Int64`".to_owned(),
         };
         let refusal = recorded_refusal(&written);
@@ -1531,12 +1545,12 @@ mod tests {
             "not-a-rule: Int64 is looked up in Int64",
         ] {
             let said = recorded_refusal(&Reason {
-                stage: Stage::Schema,
+                stage: Stage::SchemaResolution,
                 text: text.to_owned(),
             });
             assert_eq!(
                 said.source(),
-                RefusalSource::Polars(Stage::Schema),
+                RefusalSource::Polars(Stage::SchemaResolution),
                 "{text}"
             );
             assert_eq!(said.reason(), text);
@@ -1601,14 +1615,14 @@ mod tests {
     #[test]
     fn a_line_of_the_tables_that_is_a_rules_name_alone_is_the_rule_raised_alone() {
         let refusal = recorded_refusal(&Reason {
-            stage: Stage::Rows,
+            stage: Stage::Execution,
             text: "place-is-not-a-struct".to_owned(),
         });
         assert_eq!(refusal, rule_refusal(Rule::PlaceIsNotAStruct));
         // A rule's name and its clause are a rule's reason with that clause, and a name that is
         // no rule's is Polars'.
         let refusal = recorded_refusal(&Reason {
-            stage: Stage::Rows,
+            stage: Stage::Execution,
             text: "place-is-not-a-struct: `index` `Struct`".to_owned(),
         });
         assert_eq!(

@@ -46,7 +46,7 @@ impl Decay {
     /// Whether a step that gives no decay is given this one: the centre of mass, which is the way
     /// Python's own documentation begins with.
     #[must_use]
-    pub const fn is_given_where_none_is(self) -> bool {
+    pub const fn is_the_default(self) -> bool {
         matches!(self, Self::Com)
     }
 
@@ -109,7 +109,7 @@ pub fn python_repr(number: f64) -> String {
     let (mantissa, exponent) = scientific
         .split_once('e')
         .expect("a number in scientific notation has an exponent");
-    let exponent: i32 = exponent.parse().expect("an exponent is a whole number");
+    let exponent: i32 = exponent.parse().expect("an exponent is an integer");
     let digits: String = mantissa.chars().filter(char::is_ascii_digit).collect();
     let sign = if number.is_sign_negative() { "-" } else { "" };
     let mut written = String::from(sign);

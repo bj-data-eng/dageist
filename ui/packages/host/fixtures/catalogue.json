@@ -172,7 +172,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": {
+          "contextPosition": {
             "kind": "nested",
             "name": "condition.value"
           },
@@ -204,7 +204,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": {
+          "contextPosition": {
             "kind": "nested",
             "name": "condition.predicate"
           },
@@ -231,7 +231,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -260,7 +260,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": {
+          "contextPosition": {
             "kind": "nested",
             "name": "condition.value"
           },
@@ -303,7 +303,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -333,7 +333,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -366,7 +366,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -395,7 +395,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -428,7 +428,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -457,7 +457,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -478,7 +478,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -518,7 +518,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -561,7 +561,7 @@
             "kind": "word",
             "value": "auto"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -584,7 +584,7 @@
             "value": 0.001,
             "shown": "0.001"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -615,7 +615,7 @@
             "kind": "word",
             "value": "empirical"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -736,7 +736,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -757,7 +757,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -812,7 +812,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -845,7 +845,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -896,7 +896,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -917,7 +917,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -946,7 +946,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -975,7 +975,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -1008,7 +1008,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -1029,7 +1029,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -1069,7 +1069,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -1090,7 +1090,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -1124,7 +1124,7 @@
             "value": 5,
             "shown": "5"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -1145,7 +1145,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -1174,7 +1174,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -1195,7 +1195,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -1317,7 +1317,7 @@
             "value": 1,
             "shown": "1"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -1346,7 +1346,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -1360,10 +1360,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -1384,7 +1384,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -1417,7 +1417,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -1438,7 +1438,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -1473,7 +1473,7 @@
             "value": 1,
             "shown": "1"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -1518,7 +1518,7 @@
             "value": 5,
             "shown": "5"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -1539,7 +1539,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -1577,10 +1577,10 @@
             "shape": "many"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -1613,7 +1613,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -1648,7 +1648,7 @@
             "value": 1,
             "shown": "1"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -1675,10 +1675,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -1811,7 +1811,7 @@
             "value": 5,
             "shown": "5"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -1840,7 +1840,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -1862,7 +1862,7 @@
             "value": 5,
             "shown": "5"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -1884,7 +1884,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -1913,7 +1913,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -1934,7 +1934,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -1955,7 +1955,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -2003,10 +2003,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -2020,10 +2020,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -2100,7 +2100,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -2133,7 +2133,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -2166,7 +2166,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -2199,7 +2199,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -2232,7 +2232,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -2277,7 +2277,7 @@
             "value": 1,
             "shown": "1"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -2308,7 +2308,7 @@
             "kind": "word",
             "value": "ignore"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -2337,7 +2337,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -2388,7 +2388,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -2405,7 +2405,7 @@
             "kind": "other"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -2422,7 +2422,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -2457,7 +2457,7 @@
             "kind": "word",
             "value": "raise"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -2511,7 +2511,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -2551,7 +2551,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -2586,7 +2586,7 @@
             "kind": "word",
             "value": "us"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -2616,7 +2616,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -2715,7 +2715,7 @@
             "kind": "word",
             "value": "us"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -2755,7 +2755,7 @@
             "kind": "other"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -2772,7 +2772,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -2911,7 +2911,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -2959,10 +2959,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -2976,10 +2976,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -2993,10 +2993,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -3010,10 +3010,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -3027,10 +3027,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -3044,10 +3044,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -3061,10 +3061,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -3103,7 +3103,7 @@
             "kind": "word",
             "value": "raise"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -3136,7 +3136,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -3175,7 +3175,7 @@
             "kind": "word",
             "value": "raise"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -3206,7 +3206,7 @@
             "kind": "word",
             "value": "raise"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -3235,7 +3235,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -3268,7 +3268,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -3298,7 +3298,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -3356,7 +3356,7 @@
             "kind": "word",
             "value": "us"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -3383,10 +3383,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -3419,7 +3419,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -3452,7 +3452,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -3485,7 +3485,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -3518,7 +3518,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -3551,7 +3551,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -3584,7 +3584,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -3617,7 +3617,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -3646,7 +3646,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -3714,7 +3714,7 @@
             "value": 2.718281828459045,
             "shown": "2.718281828459045"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -3735,7 +3735,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -3764,7 +3764,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -3793,7 +3793,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -3842,10 +3842,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -3860,10 +3860,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -3878,10 +3878,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -3896,10 +3896,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -3920,7 +3920,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -3943,7 +3943,7 @@
             "value": 1,
             "shown": "1"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -3964,7 +3964,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -3993,7 +3993,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -4010,7 +4010,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -4037,10 +4037,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -4055,10 +4055,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -4073,10 +4073,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -4091,10 +4091,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -4115,7 +4115,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -4136,7 +4136,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -4159,7 +4159,7 @@
             "value": 1,
             "shown": "1"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -4180,7 +4180,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -4207,10 +4207,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -4225,10 +4225,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -4243,10 +4243,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -4261,10 +4261,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -4287,7 +4287,7 @@
             "value": 1,
             "shown": "1"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -4308,7 +4308,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -4337,7 +4337,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -4354,7 +4354,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -4381,10 +4381,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -4399,10 +4399,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -4417,10 +4417,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -4435,10 +4435,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -4459,7 +4459,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -4480,7 +4480,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -4503,7 +4503,7 @@
             "value": 1,
             "shown": "1"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -4524,7 +4524,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -4568,7 +4568,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -4589,7 +4589,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -4618,7 +4618,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -4635,7 +4635,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -4664,7 +4664,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -4690,10 +4690,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -4737,10 +4737,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -4755,10 +4755,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -4787,7 +4787,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -4811,7 +4811,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -4844,7 +4844,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -4884,7 +4884,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -4911,10 +4911,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -4943,7 +4943,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -4964,7 +4964,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -4994,7 +4994,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -5017,7 +5017,7 @@
             "value": 0,
             "shown": "0"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -5046,7 +5046,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -5075,7 +5075,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -5096,7 +5096,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -5125,7 +5125,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -5171,7 +5171,7 @@
             "value": 0,
             "shown": "0"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -5205,7 +5205,7 @@
             "value": 10,
             "shown": "10"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -5238,7 +5238,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -5267,7 +5267,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -5296,7 +5296,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -5313,7 +5313,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -5352,7 +5352,7 @@
             "kind": "word",
             "value": "both"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -5381,7 +5381,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -5404,7 +5404,7 @@
             "value": 0.0,
             "shown": "0.0"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -5427,7 +5427,7 @@
             "value": 1e-9,
             "shown": "1e-09"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -5448,7 +5448,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -5492,7 +5492,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -5543,7 +5543,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -5564,7 +5564,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -5663,7 +5663,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -5684,7 +5684,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -5728,7 +5728,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -5749,7 +5749,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -5782,7 +5782,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -5811,7 +5811,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -5856,7 +5856,7 @@
             "value": 10,
             "shown": "10"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -5889,7 +5889,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -5922,7 +5922,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -5973,7 +5973,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -6002,7 +6002,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -6023,7 +6023,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -6052,7 +6052,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -6087,7 +6087,7 @@
             "value": 1,
             "shown": "1"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -6118,7 +6118,7 @@
             "kind": "word",
             "value": "ignore"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -6162,7 +6162,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -6183,7 +6183,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -6223,7 +6223,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -6244,7 +6244,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -6273,7 +6273,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -6295,7 +6295,7 @@
             "value": 0,
             "shown": "0"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -6324,7 +6324,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -6345,7 +6345,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -6379,7 +6379,7 @@
             "value": 5,
             "shown": "5"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -6408,7 +6408,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -6429,7 +6429,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -6543,10 +6543,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -6560,10 +6560,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -6584,7 +6584,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -6598,10 +6598,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -6616,10 +6616,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -6648,7 +6648,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -6677,7 +6677,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -6706,7 +6706,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -6735,7 +6735,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -6769,7 +6769,7 @@
             "value": 1,
             "shown": "1"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -6798,7 +6798,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -6812,10 +6812,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -6848,7 +6848,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -6869,7 +6869,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -6904,7 +6904,7 @@
             "value": 1,
             "shown": "1"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -6949,7 +6949,7 @@
             "value": 5,
             "shown": "5"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -6979,7 +6979,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -7009,7 +7009,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -7042,7 +7042,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -7077,7 +7077,7 @@
             "value": 1,
             "shown": "1"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -7111,7 +7111,7 @@
             "value": 2.718281828459045,
             "shown": "2.718281828459045"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -7173,7 +7173,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -7213,7 +7213,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -7275,7 +7275,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -7304,7 +7304,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -7337,7 +7337,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -7366,7 +7366,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -7418,7 +7418,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -7448,7 +7448,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -7478,7 +7478,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -7496,7 +7496,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -7517,7 +7517,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -7547,7 +7547,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -7577,7 +7577,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -7607,7 +7607,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -7637,7 +7637,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -7710,7 +7710,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -7739,7 +7739,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -7801,7 +7801,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -7827,10 +7827,10 @@
             "shape": "many"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": {
+          "contextPosition": {
             "kind": "nested",
             "name": "over.partition_by"
           },
@@ -7850,7 +7850,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": {
+          "contextPosition": {
             "kind": "nested",
             "name": "over.partition_by"
           },
@@ -7867,10 +7867,10 @@
             "shape": "many"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": {
+          "contextPosition": {
             "kind": "nested",
             "name": "over.order_by"
           },
@@ -7894,7 +7894,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -7915,7 +7915,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -7950,7 +7950,7 @@
             "kind": "word",
             "value": "group_to_rows"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -7984,7 +7984,7 @@
             "value": 1,
             "shown": "1"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -8035,7 +8035,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -8075,7 +8075,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -8122,7 +8122,7 @@
             "kind": "word",
             "value": "nearest"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -8192,7 +8192,7 @@
             "kind": "word",
             "value": "average"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -8213,7 +8213,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -8228,10 +8228,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -8257,10 +8257,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -8274,10 +8274,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -8306,7 +8306,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -8320,10 +8320,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -8352,7 +8352,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -8366,10 +8366,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -8383,10 +8383,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -8400,10 +8400,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -8466,7 +8466,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -8487,7 +8487,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -8508,7 +8508,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -8523,10 +8523,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -8547,7 +8547,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -8577,7 +8577,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -8592,10 +8592,10 @@
             "shape": "many"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": false
         },
         {
@@ -8610,10 +8610,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -8634,7 +8634,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -8663,7 +8663,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -8680,7 +8680,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -8703,7 +8703,7 @@
             "value": 1,
             "shown": "1"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -8742,7 +8742,7 @@
             "kind": "word",
             "value": "right"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -8772,7 +8772,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -8787,10 +8787,10 @@
             "shape": "many"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": false
         },
         {
@@ -8805,10 +8805,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -8829,7 +8829,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -8858,7 +8858,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -8875,7 +8875,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -8898,7 +8898,7 @@
             "value": 1,
             "shown": "1"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -8937,7 +8937,7 @@
             "kind": "word",
             "value": "right"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -8967,7 +8967,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -8982,10 +8982,10 @@
             "shape": "many"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": false
         },
         {
@@ -9000,10 +9000,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -9024,7 +9024,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -9053,7 +9053,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -9070,7 +9070,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -9093,7 +9093,7 @@
             "value": 1,
             "shown": "1"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -9132,7 +9132,7 @@
             "kind": "word",
             "value": "right"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -9162,7 +9162,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -9177,10 +9177,10 @@
             "shape": "many"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": false
         },
         {
@@ -9195,10 +9195,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -9219,7 +9219,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -9248,7 +9248,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -9265,7 +9265,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -9288,7 +9288,7 @@
             "value": 1,
             "shown": "1"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -9327,7 +9327,7 @@
             "kind": "word",
             "value": "right"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -9357,7 +9357,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -9404,7 +9404,7 @@
             "kind": "word",
             "value": "nearest"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -9427,7 +9427,7 @@
             "value": 2,
             "shown": "2"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -9442,10 +9442,10 @@
             "shape": "many"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": false
         },
         {
@@ -9460,10 +9460,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -9484,7 +9484,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -9513,7 +9513,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -9530,7 +9530,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -9548,7 +9548,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -9595,7 +9595,7 @@
             "kind": "word",
             "value": "nearest"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -9618,7 +9618,7 @@
             "value": 1,
             "shown": "1"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -9657,7 +9657,7 @@
             "kind": "word",
             "value": "right"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -9687,7 +9687,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -9730,7 +9730,7 @@
             "kind": "word",
             "value": "average"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -9745,10 +9745,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -9763,10 +9763,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -9787,7 +9787,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -9816,7 +9816,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -9833,7 +9833,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -9876,7 +9876,7 @@
             "kind": "word",
             "value": "average"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -9891,10 +9891,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -9917,7 +9917,7 @@
             "value": 1,
             "shown": "1"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -9956,7 +9956,7 @@
             "kind": "word",
             "value": "right"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -9986,7 +9986,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -10007,7 +10007,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -10022,10 +10022,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -10046,7 +10046,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -10076,7 +10076,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -10091,10 +10091,10 @@
             "shape": "many"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": false
         },
         {
@@ -10109,10 +10109,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -10133,7 +10133,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -10156,7 +10156,7 @@
             "value": 1,
             "shown": "1"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -10185,7 +10185,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -10202,7 +10202,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -10225,7 +10225,7 @@
             "value": 1,
             "shown": "1"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -10264,7 +10264,7 @@
             "kind": "word",
             "value": "right"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -10287,7 +10287,7 @@
             "value": 1,
             "shown": "1"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -10317,7 +10317,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -10332,10 +10332,10 @@
             "shape": "many"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": false
         },
         {
@@ -10350,10 +10350,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -10374,7 +10374,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -10403,7 +10403,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -10420,7 +10420,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -10443,7 +10443,7 @@
             "value": 0,
             "shown": "0"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -10482,7 +10482,7 @@
             "kind": "word",
             "value": "right"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -10512,7 +10512,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -10527,10 +10527,10 @@
             "shape": "many"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": false
         },
         {
@@ -10545,10 +10545,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -10569,7 +10569,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -10592,7 +10592,7 @@
             "value": 1,
             "shown": "1"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -10621,7 +10621,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -10638,7 +10638,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -10661,7 +10661,7 @@
             "value": 1,
             "shown": "1"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -10700,7 +10700,7 @@
             "kind": "word",
             "value": "right"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -10723,7 +10723,7 @@
             "value": 1,
             "shown": "1"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -10758,7 +10758,7 @@
             "value": 0,
             "shown": "0"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -10789,7 +10789,7 @@
             "kind": "word",
             "value": "half_to_even"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -10819,7 +10819,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -10845,10 +10845,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -10862,10 +10862,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -10886,7 +10886,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -10900,10 +10900,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -10918,10 +10918,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -10950,7 +10950,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -10985,7 +10985,7 @@
             "kind": "word",
             "value": "any"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -11006,7 +11006,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -11039,7 +11039,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -11060,7 +11060,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -11094,7 +11094,7 @@
             "value": 1,
             "shown": "1"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -11108,10 +11108,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -11138,10 +11138,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -11207,7 +11207,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -11236,7 +11236,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -11250,10 +11250,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -11286,7 +11286,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -11307,7 +11307,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -11336,7 +11336,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -11353,7 +11353,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -11375,7 +11375,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -11397,7 +11397,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -11418,7 +11418,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -11439,7 +11439,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -11485,7 +11485,7 @@
             "value": 1,
             "shown": "1"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -11515,7 +11515,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -11536,7 +11536,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -11557,7 +11557,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": false
         }
       ]
@@ -11586,7 +11586,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -11607,7 +11607,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -11637,7 +11637,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -11658,7 +11658,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -11697,7 +11697,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -11726,7 +11726,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -11767,7 +11767,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -11790,7 +11790,7 @@
             "value": 1,
             "shown": "1"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -11820,7 +11820,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -11850,7 +11850,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -11879,7 +11879,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -11900,7 +11900,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -11921,7 +11921,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -11942,7 +11942,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -11972,7 +11972,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -11993,7 +11993,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -12014,7 +12014,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": false
         }
       ]
@@ -12043,7 +12043,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -12064,7 +12064,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -12085,7 +12085,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -12106,7 +12106,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -12146,7 +12146,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -12181,7 +12181,7 @@
             "value": "",
             "shown": ""
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -12202,7 +12202,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -12232,7 +12232,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -12305,7 +12305,7 @@
             "kind": "word",
             "value": "NFC"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -12334,7 +12334,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -12357,7 +12357,7 @@
             "value": " ",
             "shown": " "
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -12386,7 +12386,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -12409,7 +12409,7 @@
             "value": " ",
             "shown": " "
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -12439,7 +12439,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -12456,7 +12456,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -12477,7 +12477,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -12500,7 +12500,7 @@
             "value": 1,
             "shown": "1"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -12530,7 +12530,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -12547,7 +12547,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -12568,7 +12568,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -12597,7 +12597,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -12611,10 +12611,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -12635,7 +12635,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -12656,7 +12656,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -12696,7 +12696,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -12710,10 +12710,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -12742,7 +12742,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -12763,7 +12763,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -12784,7 +12784,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -12805,7 +12805,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -12834,7 +12834,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -12852,7 +12852,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -12873,7 +12873,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -12902,7 +12902,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -12920,7 +12920,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -12949,7 +12949,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -12975,10 +12975,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -13004,10 +13004,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -13033,10 +13033,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -13065,7 +13065,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -13094,7 +13094,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -13123,7 +13123,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -13138,10 +13138,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -13162,7 +13162,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -13183,7 +13183,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -13204,7 +13204,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -13243,7 +13243,7 @@
             "kind": "word",
             "value": "raise"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -13272,7 +13272,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -13299,10 +13299,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -13323,7 +13323,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -13344,7 +13344,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -13365,7 +13365,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -13392,10 +13392,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -13423,10 +13423,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -13444,10 +13444,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -13468,7 +13468,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -13489,7 +13489,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -13510,7 +13510,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -13549,7 +13549,7 @@
             "kind": "word",
             "value": "raise"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -13579,7 +13579,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -13613,7 +13613,7 @@
             "value": 10,
             "shown": "10"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -13630,7 +13630,7 @@
             "kind": "other"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -13651,7 +13651,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -13689,10 +13689,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -13713,7 +13713,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -13734,7 +13734,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -13785,7 +13785,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -13814,7 +13814,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -13835,7 +13835,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -13864,7 +13864,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -13881,7 +13881,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": false
         }
       ]
@@ -13922,7 +13922,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -13962,7 +13962,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -14007,7 +14007,7 @@
             "value": 10,
             "shown": "10"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -14074,7 +14074,7 @@
             "value": 5,
             "shown": "5"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -14103,7 +14103,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -14125,7 +14125,7 @@
             "value": 5,
             "shown": "5"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -14147,7 +14147,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -14176,7 +14176,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -14211,7 +14211,7 @@
             "value": 0,
             "shown": "0"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -14240,7 +14240,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -14273,7 +14273,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -14328,7 +14328,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -14349,7 +14349,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": false
         },
         {
@@ -14364,10 +14364,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -14388,7 +14388,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -14423,7 +14423,7 @@
             "value": 1,
             "shown": "1"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -14452,7 +14452,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -14475,7 +14475,7 @@
             "value": 2.718281828459045,
             "shown": "2.718281828459045"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -14504,7 +14504,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -14534,7 +14534,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -14551,7 +14551,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": {
+          "contextPosition": {
             "kind": "outer",
             "name": "sort"
           },
@@ -14576,7 +14576,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -14614,7 +14614,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -14635,7 +14635,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -14670,7 +14670,7 @@
             "value": 0,
             "shown": "0"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -14710,7 +14710,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -14731,7 +14731,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -14757,10 +14757,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -14786,10 +14786,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -14818,7 +14818,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -14835,7 +14835,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -14856,7 +14856,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -14877,7 +14877,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -14907,7 +14907,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -14933,10 +14933,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": {
+          "contextPosition": {
             "kind": "outer",
             "name": "select"
           },
@@ -14983,10 +14983,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -15001,10 +15001,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -15025,7 +15025,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -15054,7 +15054,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": {
+          "contextPosition": {
             "kind": "outer",
             "name": "filter"
           },
@@ -15081,7 +15081,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -15121,7 +15121,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": {
+          "contextPosition": {
             "kind": "outer",
             "name": "select"
           },
@@ -15145,7 +15145,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -15175,7 +15175,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -15198,7 +15198,7 @@
             "value": 0,
             "shown": "0"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -15227,7 +15227,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": {
+          "contextPosition": {
             "kind": "outer",
             "name": "group_key"
           },
@@ -15251,7 +15251,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -15275,7 +15275,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": {
+          "contextPosition": {
             "kind": "outer",
             "name": "group_key"
           },
@@ -15313,7 +15313,7 @@
             "value": 5,
             "shown": "5"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -15342,7 +15342,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -15356,10 +15356,10 @@
             "shape": "many"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": {
+          "contextPosition": {
             "kind": "outer",
             "name": "join_left"
           },
@@ -15413,7 +15413,7 @@
             "kind": "word",
             "value": "inner"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -15427,10 +15427,10 @@
             "shape": "many"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": {
+          "contextPosition": {
             "kind": "outer",
             "name": "join_left"
           },
@@ -15447,10 +15447,10 @@
             "shape": "many"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": {
+          "contextPosition": {
             "kind": "outer",
             "name": "join_right"
           },
@@ -15476,7 +15476,7 @@
             "value": "_right",
             "shown": "_right"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -15515,7 +15515,7 @@
             "kind": "word",
             "value": "m:m"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -15536,7 +15536,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -15550,10 +15550,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -15589,10 +15589,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -15635,7 +15635,7 @@
             "kind": "word",
             "value": "auto"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -15656,7 +15656,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -15677,7 +15677,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -15723,7 +15723,7 @@
             "value": 5,
             "shown": "5"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -15807,7 +15807,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -15824,7 +15824,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -15838,10 +15838,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -15855,10 +15855,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -15872,10 +15872,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": {
+          "contextPosition": {
             "kind": "outer",
             "name": "pivot_aggregate"
           },
@@ -15899,7 +15899,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -15922,7 +15922,7 @@
             "value": "_",
             "shown": "_"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -15953,7 +15953,7 @@
             "kind": "word",
             "value": "auto"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -15982,7 +15982,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": {
+          "contextPosition": {
             "kind": "outer",
             "name": "select"
           },
@@ -16032,7 +16032,7 @@
             "kind": "word",
             "value": "nearest"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -16061,7 +16061,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": {
+          "contextPosition": {
             "kind": "outer",
             "name": "filter"
           },
@@ -16088,7 +16088,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -16125,7 +16125,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -16146,7 +16146,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -16186,7 +16186,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": {
+          "contextPosition": {
             "kind": "outer",
             "name": "select"
           },
@@ -16213,7 +16213,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": {
+          "contextPosition": {
             "kind": "outer",
             "name": "select"
           },
@@ -16245,7 +16245,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": {
+          "contextPosition": {
             "kind": "outer",
             "name": "select"
           },
@@ -16272,7 +16272,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": {
+          "contextPosition": {
             "kind": "outer",
             "name": "select"
           },
@@ -16309,7 +16309,7 @@
             "value": 1,
             "shown": "1"
           },
-          "position": {
+          "contextPosition": {
             "kind": "outer",
             "name": "select"
           },
@@ -16326,10 +16326,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": {
+          "contextPosition": {
             "kind": "outer",
             "name": "select"
           },
@@ -16362,7 +16362,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -16377,10 +16377,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -16409,7 +16409,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": {
+          "contextPosition": {
             "kind": "outer",
             "name": "sort"
           },
@@ -16429,7 +16429,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": {
+          "contextPosition": {
             "kind": "outer",
             "name": "sort"
           },
@@ -16454,7 +16454,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -16476,7 +16476,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -16497,7 +16497,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -16518,7 +16518,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -16553,7 +16553,7 @@
             "value": 1,
             "shown": "1"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -16599,7 +16599,7 @@
             "value": 5,
             "shown": "5"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -16629,7 +16629,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -16646,7 +16646,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": {
+          "contextPosition": {
             "kind": "outer",
             "name": "sort"
           },
@@ -16671,7 +16671,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -16697,10 +16697,10 @@
             "shape": "many"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": {
+          "contextPosition": {
             "kind": "outer",
             "name": "select"
           },
@@ -16742,7 +16742,7 @@
             "kind": "word",
             "value": "any"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -16763,7 +16763,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -16789,10 +16789,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -16809,7 +16809,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -16824,10 +16824,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -16853,10 +16853,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -16870,10 +16870,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -16888,10 +16888,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -16906,10 +16906,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -16944,7 +16944,7 @@
             "value": 1,
             "shown": "1"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -16973,7 +16973,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": {
+          "contextPosition": {
             "kind": "outer",
             "name": "select"
           },
@@ -17000,7 +17000,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": {
+          "contextPosition": {
             "kind": "outer",
             "name": "select"
           },
@@ -17032,7 +17032,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": {
+          "contextPosition": {
             "kind": "outer",
             "name": "select"
           },
@@ -17059,7 +17059,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": {
+          "contextPosition": {
             "kind": "outer",
             "name": "select"
           },
@@ -17097,7 +17097,7 @@
             "value": "index",
             "shown": "index"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -17120,7 +17120,7 @@
             "value": 0,
             "shown": "0"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -17149,7 +17149,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": {
+          "contextPosition": {
             "kind": "outer",
             "name": "aggregate"
           },
@@ -17176,7 +17176,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": {
+          "contextPosition": {
             "kind": "outer",
             "name": "aggregate"
           },
@@ -17223,7 +17223,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -17252,7 +17252,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": {
+          "contextPosition": {
             "kind": "outer",
             "name": "having"
           },
@@ -17290,7 +17290,7 @@
             "value": 5,
             "shown": "5"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -17323,7 +17323,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -17350,10 +17350,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -17438,7 +17438,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -17485,7 +17485,7 @@
             "kind": "word",
             "value": "nearest"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -17531,7 +17531,7 @@
             "value": 5,
             "shown": "5"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -17560,7 +17560,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": {
+          "contextPosition": {
             "kind": "nested",
             "name": "condition.value"
           },
@@ -17592,7 +17592,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": {
+          "contextPosition": {
             "kind": "nested",
             "name": "condition.predicate"
           },
@@ -17619,7 +17619,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -17648,7 +17648,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": {
+          "contextPosition": {
             "kind": "nested",
             "name": "condition.value"
           },
@@ -17680,7 +17680,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -17709,7 +17709,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -17738,7 +17738,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -17755,7 +17755,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -17784,7 +17784,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -17801,7 +17801,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -17823,7 +17823,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -17845,7 +17845,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -17866,7 +17866,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": false
         },
         {
@@ -17887,7 +17887,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -17916,7 +17916,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -17937,7 +17937,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": false
         }
       ]
@@ -17966,7 +17966,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -17983,7 +17983,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -18000,7 +18000,7 @@
             "kind": "other"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -18017,7 +18017,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -18046,7 +18046,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -18063,7 +18063,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -18084,7 +18084,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": false
         }
       ]
@@ -18113,7 +18113,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -18130,7 +18130,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -18159,7 +18159,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -18176,7 +18176,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -18205,7 +18205,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -18222,7 +18222,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -18251,7 +18251,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -18268,7 +18268,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -18291,7 +18291,7 @@
             "value": "",
             "shown": ""
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -18312,7 +18312,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -18341,7 +18341,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -18358,7 +18358,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -18389,7 +18389,7 @@
             "kind": "word",
             "value": "pearson"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -18410,7 +18410,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -18431,7 +18431,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": false
         }
       ]
@@ -18460,7 +18460,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -18477,7 +18477,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -18500,7 +18500,7 @@
             "value": 1,
             "shown": "1"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -18521,7 +18521,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": false
         }
       ]
@@ -18550,7 +18550,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -18579,7 +18579,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -18596,7 +18596,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -18613,7 +18613,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -18642,7 +18642,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -18659,7 +18659,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -18681,7 +18681,7 @@
             "value": "1d",
             "shown": "1d"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -18720,7 +18720,7 @@
             "kind": "word",
             "value": "both"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -18741,7 +18741,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": false
         }
       ]
@@ -18770,7 +18770,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -18787,7 +18787,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -18804,7 +18804,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -18818,10 +18818,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -18835,10 +18835,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -18852,10 +18852,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -18869,10 +18869,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -18907,7 +18907,7 @@
             "kind": "word",
             "value": "us"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -18925,10 +18925,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -18967,7 +18967,7 @@
             "kind": "word",
             "value": "raise"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -18996,7 +18996,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -19013,7 +19013,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -19035,7 +19035,7 @@
             "value": "1d",
             "shown": "1d"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -19074,7 +19074,7 @@
             "kind": "word",
             "value": "both"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -19102,10 +19102,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -19123,10 +19123,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -19147,7 +19147,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": false
         }
       ]
@@ -19173,10 +19173,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -19190,10 +19190,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -19207,10 +19207,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -19224,10 +19224,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -19241,10 +19241,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -19258,10 +19258,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -19275,10 +19275,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -19292,10 +19292,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -19323,10 +19323,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -19366,7 +19366,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": false
         }
       ]
@@ -19396,7 +19396,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -19413,7 +19413,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -19442,7 +19442,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -19485,7 +19485,7 @@
             "kind": "word",
             "value": "s"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -19519,7 +19519,7 @@
             "value": 0,
             "shown": "0"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -19533,10 +19533,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -19559,7 +19559,7 @@
             "value": 1,
             "shown": "1"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -19576,7 +19576,7 @@
             "kind": "other"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -19597,7 +19597,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": false
         }
       ]
@@ -19626,7 +19626,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": false
         }
       ]
@@ -19666,7 +19666,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -19683,7 +19683,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -19700,7 +19700,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -19739,7 +19739,7 @@
             "kind": "word",
             "value": "both"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -19760,7 +19760,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": false
         }
       ]
@@ -19790,7 +19790,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -19804,10 +19804,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -19828,7 +19828,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -19857,7 +19857,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -19886,7 +19886,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -19907,7 +19907,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -19936,7 +19936,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -19966,7 +19966,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -19987,7 +19987,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -20016,7 +20016,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -20033,7 +20033,7 @@
             "kind": "other"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -20054,7 +20054,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": false
         }
       ]
@@ -20083,7 +20083,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -20100,7 +20100,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -20114,10 +20114,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -20138,7 +20138,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": false
         }
       ]
@@ -20167,7 +20167,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -20184,7 +20184,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -20202,7 +20202,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -20217,10 +20217,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -20249,7 +20249,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -20266,7 +20266,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -20284,7 +20284,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -20299,10 +20299,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -20325,7 +20325,7 @@
             "value": 1,
             "shown": "1"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -20360,7 +20360,7 @@
             "value": "index",
             "shown": "index"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -20389,7 +20389,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -20410,10 +20410,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": false
         },
         {
@@ -20434,7 +20434,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": false
         },
         {
@@ -20458,7 +20458,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -20487,7 +20487,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -20508,7 +20508,7 @@
             "kind": "boolean",
             "value": true
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -20534,10 +20534,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -20551,10 +20551,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -20568,10 +20568,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -20585,10 +20585,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -20614,10 +20614,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -20631,10 +20631,10 @@
             "shape": "one"
           },
           "default": {
-            "kind": "none"
+            "kind": "pythonNone"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -20656,7 +20656,7 @@
             "value": "1h",
             "shown": "1h"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -20695,7 +20695,7 @@
             "kind": "word",
             "value": "both"
           },
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -20716,7 +20716,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": false
         }
       ]
@@ -20745,7 +20745,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": {
+          "contextPosition": {
             "kind": "nested",
             "name": "condition.predicate"
           },
@@ -20772,7 +20772,7 @@
             "kind": "empty"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         }
       ]
@@ -20801,7 +20801,7 @@
             "kind": "required"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -20818,7 +20818,7 @@
             "kind": "other"
           },
           "defaultSetting": null,
-          "position": null,
+          "contextPosition": null,
           "offered": true
         },
         {
@@ -20839,7 +20839,7 @@
             "kind": "boolean",
             "value": false
           },
-          "position": null,
+          "contextPosition": null,
           "offered": false
         }
       ]

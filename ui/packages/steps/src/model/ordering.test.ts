@@ -4,7 +4,7 @@ import { itemSegment, keySegment, parameterSegment } from './doc';
 import {
   dragInBlock,
   draggableRows,
-  fieldsInOrder,
+  columnsInOrder,
   landing,
   openingLayout,
   reorderingOf,
@@ -58,21 +58,21 @@ describe('the columns of a list that picks columns', () => {
   const all = ['a', 'b', 'c', 'd'];
 
   it('list the columns held first, in the order the document holds them, then the others', () => {
-    expect(fieldsInOrder(all, ['c', 'a'], anything)).toEqual({
+    expect(columnsInOrder(all, ['c', 'a'], anything)).toEqual({
       ticked: ['c', 'a'],
       others: ['b', 'd'],
     });
   });
 
   it('list a column held twice once, and one that is not among the columns', () => {
-    expect(fieldsInOrder(all, ['x', 'b', 'x', 'b'], anything)).toEqual({
+    expect(columnsInOrder(all, ['x', 'b', 'x', 'b'], anything)).toEqual({
       ticked: ['x', 'b'],
       others: ['a', 'c', 'd'],
     });
   });
 
   it('are narrowed to what is wanted, in the held ones and the others alike', () => {
-    expect(fieldsInOrder(all, ['c', 'a'], (name) => name !== 'a' && name !== 'd')).toEqual({
+    expect(columnsInOrder(all, ['c', 'a'], (name) => name !== 'a' && name !== 'd')).toEqual({
       ticked: ['c'],
       others: ['b'],
     });

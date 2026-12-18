@@ -41,18 +41,18 @@ export function reorderingOf(kind: Orderable, list: Path, from: number, to: numb
 /**
  * Returns the columns of a list that picks columns in the order the list shows them: the columns
  * held come first, in the order the document holds them, each once, and then the other columns as
- * they come. A column held that is not among `fields` is still listed, so that it can be taken
+ * they come. A column held that is not among `columns` is still listed, so that it can be taken
  * away. Only the columns `wanted` says are listed, which is what narrows the list to what was
  * typed.
  */
-export function fieldsInOrder(
-  fields: readonly string[],
+export function columnsInOrder(
+  columns: readonly string[],
   held: readonly string[],
   wanted: (name: string) => boolean,
 ): { readonly ticked: readonly string[]; readonly others: readonly string[] } {
   const ticked = [...new Set(held)].filter(wanted);
   const taken = new Set(held);
-  return { ticked, others: fields.filter((name) => !taken.has(name) && wanted(name)) };
+  return { ticked, others: columns.filter((name) => !taken.has(name) && wanted(name)) };
 }
 
 /**
@@ -66,9 +66,9 @@ export interface Layout {
   readonly block: number;
 }
 
-/** Returns the layout of the list of `fields` when it opens, with the columns `held` ticked. */
-export function openingLayout(fields: readonly string[], held: readonly string[]): Layout {
-  const { ticked, others } = fieldsInOrder(fields, held, () => true);
+/** Returns the layout of the list of `columns` when it opens, with the columns `held` ticked. */
+export function openingLayout(columns: readonly string[], held: readonly string[]): Layout {
+  const { ticked, others } = columnsInOrder(columns, held, () => true);
   return { order: [...ticked, ...others], block: ticked.length };
 }
 
@@ -79,12 +79,12 @@ export function openingLayout(fields: readonly string[], held: readonly string[]
  */
 export function shownRows(
   layout: Layout,
-  fields: readonly string[],
+  columns: readonly string[],
   held: readonly string[],
   wanted: (name: string) => boolean,
 ): readonly string[] {
   const known = new Set(layout.order);
-  const exists = new Set([...fields, ...held]);
+  const exists = new Set([...columns, ...held]);
   const kept = layout.order.filter((name) => exists.has(name) && wanted(name));
   return [...kept, ...[...new Set(held)].filter((name) => !known.has(name) && wanted(name))];
 }

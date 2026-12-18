@@ -18,7 +18,7 @@ use crate::scenarios::{
     MEMORY_SATURATED, MEMORY_SILENT, epoch_marker, wait_for_path, wait_for_path_until,
 };
 use crate::support::{
-    Fixture, assert_exited, context, question_failure, read_date, ready, ready_after_retirement,
+    Fixture, assert_exited, context, parse_date, question_failure, ready, ready_after_retirement,
     worker_failure,
 };
 
@@ -36,7 +36,7 @@ fn a_reading_is_answered_while_a_question_is_held_in_the_worker() {
     let client = fixture.client(MEMORY_BESIDE_QUESTION, TimeZonePolicy::Validate);
     let epoch = ready(&client).epoch;
     thread::scope(|scope| {
-        let held = scope.spawn(|| read_date(&client, "held"));
+        let held = scope.spawn(|| parse_date(&client, "held"));
         wait_for_path(&epoch_marker(&fixture.0, "held", epoch));
 
         let started = Instant::now();
@@ -61,7 +61,7 @@ fn a_reading_is_answered_while_a_question_is_held_in_the_worker() {
         fs::write(epoch_marker(&fixture.0, "release", epoch), []).unwrap();
         assert_eq!(held.join().unwrap(), "1:held");
     });
-    assert_eq!(read_date(&client, "after"), "3:after");
+    assert_eq!(parse_date(&client, "after"), "3:after");
     assert_eq!(fixture.launches().len(), 1);
     client.shutdown().unwrap();
 }
@@ -74,7 +74,7 @@ fn a_reading_has_a_slot_of_its_own_when_every_slot_holds_a_question() {
     thread::scope(|scope| {
         let client = &client;
         let held: Vec<_> = (0..CALL_SLOTS)
-            .map(|number| scope.spawn(move || read_date(client, &format!("held {number}"))))
+            .map(|number| scope.spawn(move || parse_date(client, &format!("held {number}"))))
             .collect();
         wait_for_path(&epoch_marker(&fixture.0, "held", epoch));
 
@@ -122,7 +122,7 @@ fn a_view_that_polls_the_memory_does_not_keep_an_idle_worker_alive() {
     let client = fixture.client("healthy", TimeZonePolicy::Validate);
     let first = ready(&client);
     let work_ended = Instant::now();
-    assert_eq!(read_date(&client, "before idle"), "1:before idle");
+    assert_eq!(parse_date(&client, "before idle"), "1:before idle");
 
     // The worker has the minute of idleness from its last work, and every second a reading is
     // asked of it throughout.
@@ -203,7 +203,7 @@ fn a_reading_asked_while_one_is_unanswered_reports_no_count_at_once() {
     );
 
     // The worker is not at fault for a reading it was not asked in time.
-    assert_eq!(read_date(&client, "after"), "2:after");
+    assert_eq!(parse_date(&client, "after"), "2:after");
     assert_eq!(ready(&client).epoch, epoch);
     assert_eq!(fixture.launches().len(), 1);
     client.shutdown().unwrap();
@@ -231,7 +231,7 @@ fn a_worker_that_does_not_answer_a_reading_is_not_retired_for_it() {
 
     thread::sleep(Duration::from_secs(33).saturating_sub(asked.elapsed()));
 
-    assert_eq!(read_date(&client, "after"), "2:after");
+    assert_eq!(parse_date(&client, "after"), "2:after");
     assert_eq!(
         ready(&client).epoch,
         epoch,
@@ -258,7 +258,7 @@ fn a_late_answer_to_a_reading_that_was_given_up_is_dropped() {
 
     // The worker answers the reading before the question that follows it.
     fs::write(epoch_marker(&fixture.0, "release", epoch), []).unwrap();
-    assert_eq!(read_date(&client, "after"), "2:after");
+    assert_eq!(parse_date(&client, "after"), "2:after");
     assert_eq!(ready(&client).epoch, epoch);
 
     // The slot is free again and the next reading is not the late one.
@@ -273,7 +273,7 @@ fn a_reading_does_not_prove_a_replacement() {
     let fixture = Fixture::new();
     let client = fixture.client(MEMORY_BEFORE_REPLACEMENT_EXIT, TimeZonePolicy::Validate);
     let original = ready(&client);
-    let first = question_failure(client.read_date(&context(CALL_BUDGET), "original request"));
+    let first = question_failure(client.parse_date(&context(CALL_BUDGET), "original request"));
     assert_exit(&first, 41, original.epoch);
 
     let replacement = ready_after_retirement(&client);
@@ -284,7 +284,7 @@ fn a_reading_does_not_prove_a_replacement() {
 
     // The replacement has done no work, so it ending at its first question is the end of the
     // automatic replacements: the next call is refused, not given a third worker.
-    let second = question_failure(client.read_date(&context(CALL_BUDGET), "replacement request"));
+    let second = question_failure(client.parse_date(&context(CALL_BUDGET), "replacement request"));
     assert_exit(&second, 42, replacement.epoch);
     let readiness = client.readiness(&context(CALL_BUDGET));
     assert!(

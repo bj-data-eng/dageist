@@ -238,7 +238,7 @@ describe('an action that is several edits', () => {
       revision: 1,
       index: 1,
       location: { stepIndex: 0, stepId: 'sort', path: [] },
-      problem: { kind: 'nothing' },
+      problem: { kind: 'absent' },
       message: 'nothing is there',
     };
     const { session, record } = sessionOver([refused]);
@@ -249,7 +249,7 @@ describe('an action that is several edits', () => {
     expect(sent).toEqual({
       status: 'refused',
       index: 1,
-      problem: { kind: 'nothing' },
+      problem: { kind: 'absent' },
       message: 'nothing is there',
     });
     expect(record.notices).toEqual(['nothing is there']);

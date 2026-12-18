@@ -48,25 +48,31 @@ impl Column {
     }
 
     /// The group of the column a quick run keeps one of: the dtype group of its class, as
-    /// [`kind_of_run`](crate::axes::kind_of_run) says, that of a list or an array by the dtype
+    /// [`dtype_group_of_run`](crate::axes::dtype_group_of_run) says, that of a list or an array by the dtype
     /// group of its inner dtype, and its own label where the tables have no class of its dtype.
     #[must_use]
-    pub fn kind(&self) -> String {
+    pub fn dtype_group(&self) -> String {
         match self.class {
             Some(Representative::List(inner)) => {
-                format!("a list of {}", crate::axes::kind_of_run(inner.class()))
+                format!(
+                    "a list of {}",
+                    crate::axes::dtype_group_of_run(inner.class())
+                )
             }
             Some(Representative::Array(inner)) => {
-                format!("an array of {}", crate::axes::kind_of_run(inner.class()))
+                format!(
+                    "an array of {}",
+                    crate::axes::dtype_group_of_run(inner.class())
+                )
             }
-            Some(class) => crate::axes::kind_of_run(class).to_owned(),
+            Some(class) => crate::axes::dtype_group_of_run(class).to_owned(),
             None => self.label.clone(),
         }
     }
 }
 
-/// What a quick run keeps one column of, as [`Column::kind`] says.
-pub const KIND_OF_COLUMN: &str = "kind of class, each class of moment its own, of the elements \
+/// What a quick run keeps one column of, as [`Column::dtype_group`] says.
+pub const DTYPE_GROUP_OF_COLUMN: &str = "dtype group of class, each Datetime class its own, of the elements \
      of a list or an array, and every dtype with no class";
 
 /// The name of the column `label`: `c_` and the label, with what a name cannot hold made `_`.
@@ -272,14 +278,14 @@ impl World {
                 Some(values) => left_out.push(LeftOut {
                     label,
                     reason: format!(
-                        "its values made of whole numbers are {}, not {}",
+                        "its values made of integers are {}, not {}",
                         values.dtype(),
                         polars_example_dtype(class)
                     ),
                 }),
                 None => left_out.push(LeftOut {
                     label,
-                    reason: "no column of it can be made of whole numbers".to_owned(),
+                    reason: "no column of it can be made of integers".to_owned(),
                 }),
             }
         }
@@ -327,7 +333,7 @@ impl World {
                 }
                 _ => left_out.push(LeftOut {
                     label,
-                    reason: "no column of it can be made of whole numbers".to_owned(),
+                    reason: "no column of it can be made of integers".to_owned(),
                 }),
             }
         }
@@ -430,11 +436,13 @@ impl World {
     }
 
     /// Every column of [`columns`](Self::columns) at the run's [`Scale`]: a quick run keeps the
-    /// first column of each [`Column::kind`].
+    /// first column of each [`Column::dtype_group`].
     #[must_use]
     pub fn columns_of_run(&self, name: &'static str) -> Choices<Column> {
         self.columns(name)
-            .one_of_each(Scale::of_run(), KIND_OF_COLUMN, |_, column| column.kind())
+            .one_of_each(Scale::of_run(), DTYPE_GROUP_OF_COLUMN, |_, column| {
+                column.dtype_group()
+            })
     }
 
     /// A list of the values of `class` connected as an input, as the run builds it, named

@@ -23,7 +23,7 @@ pub enum ErrorKind {
     /// The document is at another revision than the one the request was made for.
     Stale,
     /// The request names an entry or a parameter the catalogue lacks, or a way
-    /// down to an expression that stands at no position of a step. A position
+    /// down to an expression that is at no position of a step. A position
     /// or a dtype that the engine has no word for is not an argument at all, and
     /// Tauri and the bridge refuse it as one.
     UnknownName,
@@ -123,7 +123,7 @@ impl From<&EngineError> for ErrorView {
 impl From<RunError> for ErrorView {
     fn from(error: RunError) -> Self {
         let kind = match &error {
-            RunError::Planning(_) => ErrorKind::Failed,
+            RunError::SchemaResolution(_) => ErrorKind::Failed,
             RunError::Engine(error) => engine_error_kind(error),
         };
         Self::of(kind, format!("step document failed: {error}"))

@@ -16,10 +16,10 @@ import { describeShape } from './describe';
 import { TableGrid } from './TableGrid';
 
 /** The keys held in memory, each with every row of it. */
-const WINDOW_KEYS = 500;
+const WORKING_WINDOW_KEYS = 500;
 
 /** A way of looking at the sample table. */
-type Mode = 'window' | 'result';
+type Mode = 'workingWindow' | 'result';
 
 /** What one mode is called and how it is opened and described. */
 interface ModeInfo {
@@ -31,12 +31,12 @@ interface ModeInfo {
 }
 
 const MODES: Readonly<Record<Mode, ModeInfo>> = {
-  window: {
+  workingWindow: {
     label: 'In memory',
     title: 'Sample table · in memory',
     opening: 'Opening the sample table in memory…',
-    source: `${String(WINDOW_KEYS)} keys, with every row of each, held in memory`,
-    open: async (host) => host.openSampleWindow(WINDOW_KEYS),
+    source: `${String(WORKING_WINDOW_KEYS)} keys, with every row of each, held in memory`,
+    open: async (host) => host.openSampleWindow(WORKING_WINDOW_KEYS),
   },
   result: {
     label: 'From Parquet',
@@ -47,7 +47,7 @@ const MODES: Readonly<Record<Mode, ModeInfo>> = {
   },
 };
 
-const MODE_ORDER: readonly Mode[] = ['window', 'result'];
+const MODE_ORDER: readonly Mode[] = ['workingWindow', 'result'];
 
 /** How opening a table ended. */
 type Outcome =
@@ -69,7 +69,7 @@ export interface TableViewerProps {
 
 /** Shows the sample table, with a switch between holding it in memory and reading it from Parquet. */
 export function TableViewer({ host }: TableViewerProps): React.JSX.Element {
-  const [mode, setMode] = useState<Mode>('window');
+  const [mode, setMode] = useState<Mode>('workingWindow');
   const [settled, setSettled] = useState<Settled | null>(null);
   const info = MODES[mode];
   // The host holds one open table, so a mode is only shown once its own open

@@ -18,7 +18,7 @@ use dageist_polars::{ParquetTable, Table, generate_documents};
 
 const KEYS: u32 = 200_000;
 const FILLER_COLUMNS: u16 = 292;
-const WINDOW_KEYS: u32 = 500;
+const WORKING_WINDOW_KEYS: u32 = 500;
 /// The rows and columns of a block the grid asks for: the visible area and its overscan.
 const VISIBLE_ROWS: usize = 140;
 const VISIBLE_COLUMNS: usize = 17;
@@ -48,10 +48,10 @@ fn main() -> Result<(), EngineError> {
     }
 
     let started = Instant::now();
-    let table = Table::load_keys(&directory, "document_id", WINDOW_KEYS)?;
+    let table = Table::load_keys(&directory, "document_id", WORKING_WINDOW_KEYS)?;
     let columns = table.columns();
     println!(
-        "loaded a window of {WINDOW_KEYS} keys: {} rows x {} columns in {:.1?}",
+        "loaded a window of {WORKING_WINDOW_KEYS} keys: {} rows x {} columns in {:.1?}",
         table.height(),
         columns.len(),
         started.elapsed()

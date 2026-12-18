@@ -108,7 +108,7 @@ pub struct LeftOutRecord {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct ThinnedRecord {
-    pub rule: String,
+    pub thinning: String,
     pub kept: usize,
     pub of: usize,
 }
@@ -322,7 +322,7 @@ impl<O: Outcome> Verdicts<O> {
                 let _ = write!(
                     text,
                     "\n  the axis {} keeps {} at quick scale, {} of {}",
-                    axis.name, thinned.rule, thinned.kept, thinned.of
+                    axis.name, thinned.thinning, thinned.kept, thinned.of
                 );
             }
             for left in &axis.left_out {
@@ -496,7 +496,7 @@ impl<O: Outcome> Verdicts<O> {
                         })
                         .collect(),
                     thinned: axis.thinned.as_ref().map(|thinned| ThinnedRecord {
-                        rule: thinned.rule.clone(),
+                        thinning: thinned.thinning.clone(),
                         kept: thinned.kept,
                         of: thinned.of,
                     }),

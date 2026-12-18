@@ -4,10 +4,10 @@
 //! the engine-fuzz grids hold the same calls to Polars cell by cell.
 
 use crate::support::{
-    FixtureEngine, RequestContext, call, document, expression_from, field, integer_literal, many,
-    schema, step,
+    FixtureEngine, RequestContext, call, column_argument, document, expression_from,
+    integer_literal, many, schema, step,
 };
-use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
+use dageist_catalog::allowed::{Context, Outer, Representative, ResultLength};
 use dageist_editor::allowed::{After, Ending, InsertionPoint};
 use dageist_editor::document::{Document, Walk, WalkedExpression};
 use dageist_engine_contract::polars::{DurationError, DurationUse, RangeCount, TemporalDtype};
@@ -147,10 +147,13 @@ fn gives(walk: &Walk) -> Option<InsertionPoint> {
         .flatten()
 }
 
-fn select_after(dtype: Representative, shape: Shape) -> Option<InsertionPoint> {
+fn select_after(dtype: Representative, result_length: ResultLength) -> Option<InsertionPoint> {
     Some(InsertionPoint::new(
         Context::step(Outer::Select),
-        After::Value { dtype, shape },
+        After::Value {
+            dtype,
+            result_length,
+        },
     ))
 }
 
@@ -187,49 +190,53 @@ fn a_function_gives_its_dtype_from_the_supertype_of_its_expressions() {
     for (function, expressions, dtype) in [
         (
             "polars.sum_horizontal",
-            vec![field("a"), field("x")],
+            vec![column_argument("a"), column_argument("x")],
             Representative::Float64,
         ),
         (
             "polars.min_horizontal",
-            vec![field("a"), field("x")],
+            vec![column_argument("a"), column_argument("x")],
             Representative::Float64,
         ),
         (
             "polars.max_horizontal",
-            vec![field("a"), field("a")],
+            vec![column_argument("a"), column_argument("a")],
             Representative::Int64,
         ),
         (
             "polars.mean_horizontal",
-            vec![field("a"), field("a")],
+            vec![column_argument("a"), column_argument("a")],
             Representative::Float64,
         ),
         (
             "polars.coalesce",
-            vec![field("a"), field("x")],
+            vec![column_argument("a"), column_argument("x")],
             Representative::Float64,
         ),
         (
             "polars.concat_str",
-            vec![field("b"), field("a")],
+            vec![column_argument("b"), column_argument("a")],
             Representative::String,
         ),
         (
             "polars.all_horizontal",
-            vec![field("f"), field("f")],
+            vec![column_argument("f"), column_argument("f")],
             Representative::Boolean,
         ),
         (
             "polars.any_horizontal",
-            vec![field("f")],
+            vec![column_argument("f")],
             Representative::Boolean,
         ),
     ] {
         let walk = selecting(function, expressions);
         assert_eq!(walk.refusal(), None, "{function}");
         assert_eq!(walk.not_known(), None, "{function}");
-        assert_eq!(gives(&walk), select_after(dtype, Shape::Many), "{function}");
+        assert_eq!(
+            gives(&walk),
+            select_after(dtype, ResultLength::FrameLength),
+            "{function}"
+        );
     }
 }
 
@@ -237,18 +244,26 @@ fn a_function_gives_its_dtype_from_the_supertype_of_its_expressions() {
 fn three_expressions_of_one_class_have_it_as_their_supertype_and_of_more_classes_are_not_known() {
     let alike = selecting(
         "polars.sum_horizontal",
-        vec![field("a"), field("a"), field("a")],
+        vec![
+            column_argument("a"),
+            column_argument("a"),
+            column_argument("a"),
+        ],
     );
     assert_eq!(alike.not_known(), None);
     assert_eq!(
         gives(&alike),
-        select_after(Representative::Int64, Shape::Many)
+        select_after(Representative::Int64, ResultLength::FrameLength)
     );
     // Polars takes an integer, a float and a Boolean and gives a float, but it finds that by the
     // supertype of one after another, which the pairs do not say.
     let mixed = selecting(
         "polars.sum_horizontal",
-        vec![field("a"), field("x"), field("f")],
+        vec![
+            column_argument("a"),
+            column_argument("x"),
+            column_argument("f"),
+        ],
     );
     assert_eq!(mixed.refusal(), None);
     assert!(
@@ -266,7 +281,7 @@ fn a_numeric_literal_without_an_explicit_dtype_leaves_the_supertype_unsaid() {
     // The tables hold no class for it beside another expression, so the walk does not guess.
     let open = selecting(
         "polars.sum_horizontal",
-        vec![integer_literal(1), field("a")],
+        vec![integer_literal(1), column_argument("a")],
     );
     assert_eq!(open.refusal(), None);
     assert!(open.not_known().is_some());
@@ -307,20 +322,26 @@ fn datetimes_in_two_zones_are_refused_where_the_call_needs_a_supertype_not_where
     // `Datetime` literals are one value, and so is the string they are made into.
     assert_eq!(
         gives(&text),
-        select_after(Representative::String, Shape::One)
+        select_after(Representative::String, ResultLength::Scalar)
     );
 }
 
 #[test]
 fn a_predicate_that_is_the_call_is_a_boolean_where_the_call_gives_one() {
-    let boolean = filtering("polars.all_horizontal", vec![field("f"), field("f")]);
+    let boolean = filtering(
+        "polars.all_horizontal",
+        vec![column_argument("f"), column_argument("f")],
+    );
     assert_eq!(boolean.refusal(), None);
     assert_eq!(
         held(&boolean, "predicates").ending(),
         Some(&Ending::Allowed)
     );
     // The sum of integers is no predicate.
-    let number = filtering("polars.sum_horizontal", vec![field("a"), field("a")]);
+    let number = filtering(
+        "polars.sum_horizontal",
+        vec![column_argument("a"), column_argument("a")],
+    );
     assert_eq!(
         number.refusal().map(|walked| walked.refusal().source()),
         Some(RefusalSource::Rule(Rule::FilterPredicateIsBoolean))
@@ -357,7 +378,7 @@ fn what_a_call_gives_is_the_unit_the_zone_and_the_width_its_expressions_share() 
     let nanoseconds = selecting_then(
         &engine,
         "polars.min_horizontal",
-        vec![field("t_ns"), field("t_ns")],
+        vec![column_argument("t_ns"), column_argument("t_ns")],
         truncating(),
     );
     let said = nanoseconds
@@ -392,7 +413,7 @@ fn what_a_call_gives_is_the_unit_the_zone_and_the_width_its_expressions_share() 
     let beyond = selecting_then(
         &engine,
         "polars.coalesce",
-        vec![field("r3"), field("r3")],
+        vec![column_argument("r3"), column_argument("r3")],
         get_by_index.clone(),
     );
     assert_eq!(
@@ -402,7 +423,7 @@ fn what_a_call_gives_is_the_unit_the_zone_and_the_width_its_expressions_share() 
     let within = selecting_then(
         &engine,
         "polars.coalesce",
-        vec![field("r4"), field("r4")],
+        vec![column_argument("r4"), column_argument("r4")],
         get_by_index,
     );
     assert_eq!(within.refusal(), None);
@@ -410,7 +431,10 @@ fn what_a_call_gives_is_the_unit_the_zone_and_the_width_its_expressions_share() 
 
 #[test]
 fn arrays_of_two_widths_and_structs_of_other_fields_have_no_known_supertype() {
-    let widths = selecting("polars.coalesce", vec![field("r3"), field("r4")]);
+    let widths = selecting(
+        "polars.coalesce",
+        vec![column_argument("r3"), column_argument("r4")],
+    );
     assert_eq!(widths.refusal(), None);
     assert!(
         widths
@@ -419,7 +443,10 @@ fn arrays_of_two_widths_and_structs_of_other_fields_have_no_known_supertype() {
         "{:?}",
         widths.not_known()
     );
-    let fields = selecting("polars.coalesce", vec![field("s1"), field("s2")]);
+    let fields = selecting(
+        "polars.coalesce",
+        vec![column_argument("s1"), column_argument("s2")],
+    );
     assert_eq!(fields.refusal(), None);
     assert!(
         fields
@@ -430,7 +457,10 @@ fn arrays_of_two_widths_and_structs_of_other_fields_have_no_known_supertype() {
     );
     // The same width and the same fields are their own supertype.
     for same in ["r3", "s1"] {
-        let alike = selecting("polars.coalesce", vec![field(same), field(same)]);
+        let alike = selecting(
+            "polars.coalesce",
+            vec![column_argument(same), column_argument(same)],
+        );
         assert_eq!(alike.refusal(), None, "{same}");
         assert_eq!(alike.not_known(), None, "{same}");
     }
@@ -471,10 +501,13 @@ fn a_naive_supertype_and_a_datetime_in_utc_are_refused_as_the_ends_of_a_range() 
 #[test]
 fn the_refusal_of_a_pair_names_the_dtypes_in_the_order_they_are_written() {
     // Polars finds no supertype of an integer and an array, and says them in that order.
-    let walk = selecting("polars.sum_horizontal", vec![field("a"), field("r3")]);
+    let walk = selecting(
+        "polars.sum_horizontal",
+        vec![column_argument("a"), column_argument("r3")],
+    );
     let said = walk
         .refusal()
-        .expect("a whole number beside an array is refused");
+        .expect("an integer beside an array is refused");
     assert!(
         said.refusal()
             .reason()
@@ -493,7 +526,7 @@ fn a_numeric_literal_kept_dynamic_through_its_calls_leaves_the_supertype_unsaid_
                 call("polars.lit", json!({ "value": { "integer": 1 } })),
                 vec![call("Expr.abs", json!({}))],
             ),
-            field("a"),
+            column_argument("a"),
         ],
     );
     assert_eq!(open.refusal(), None);
@@ -525,31 +558,35 @@ fn what_a_call_gives_of_datetimes_and_durations_of_two_units_is_the_coarsest() {
     ] {
         for (expressions, said) in [
             (
-                vec![field("t_us"), field("t_ms")],
+                vec![column_argument("t_us"), column_argument("t_ms")],
                 datetime(TimeUnit::Milliseconds, None),
             ),
             (
-                vec![field("t_ms"), field("t_ns")],
+                vec![column_argument("t_ms"), column_argument("t_ns")],
                 datetime(TimeUnit::Milliseconds, None),
             ),
             (
-                vec![field("t_ns"), field("t_us")],
+                vec![column_argument("t_ns"), column_argument("t_us")],
                 datetime(TimeUnit::Microseconds, None),
             ),
             (
-                vec![field("z_us"), field("z_ms")],
+                vec![column_argument("z_us"), column_argument("z_ms")],
                 datetime(TimeUnit::Milliseconds, Some("UTC")),
             ),
             (
-                vec![field("z_ms"), field("z_us")],
+                vec![column_argument("z_ms"), column_argument("z_us")],
                 datetime(TimeUnit::Milliseconds, Some("UTC")),
             ),
             (
-                vec![field("u_ns"), field("u_us")],
+                vec![column_argument("u_ns"), column_argument("u_us")],
                 Dtype::Duration(TimeUnit::Microseconds),
             ),
             (
-                vec![field("u_us"), field("u_ms"), field("u_ns")],
+                vec![
+                    column_argument("u_us"),
+                    column_argument("u_ms"),
+                    column_argument("u_ns"),
+                ],
                 Dtype::Duration(TimeUnit::Milliseconds),
             ),
         ] {
@@ -558,13 +595,16 @@ fn what_a_call_gives_of_datetimes_and_durations_of_two_units_is_the_coarsest() {
             assert_eq!(dtype_given(&walk), Some(said.clone()), "{function} {said}");
         }
     }
-    let sum = selecting("polars.sum_horizontal", vec![field("u_ns"), field("u_ms")]);
+    let sum = selecting(
+        "polars.sum_horizontal",
+        vec![column_argument("u_ns"), column_argument("u_ms")],
+    );
     assert_eq!(
         dtype_given(&sum),
         Some(Dtype::Duration(TimeUnit::Milliseconds))
     );
     // The supertype of one expression is in its own unit.
-    let one = selecting("polars.min_horizontal", vec![field("t_ns")]);
+    let one = selecting("polars.min_horizontal", vec![column_argument("t_ns")]);
     assert_eq!(
         dtype_given(&one),
         Some(datetime(TimeUnit::Nanoseconds, None))
@@ -582,7 +622,7 @@ fn what_a_call_gives_of_two_units_is_what_a_method_after_it_follows() {
         let walk = selecting_then(
             &engine,
             "polars.min_horizontal",
-            vec![field(first), field(second)],
+            vec![column_argument(first), column_argument(second)],
             truncating(),
         );
         let refusal = walk.refusal().expect("the engine's reply is the refusal");
@@ -601,27 +641,27 @@ fn what_a_call_gives_of_decimals_is_the_precision_and_the_scale_polars_gives() {
     for (function, expressions, said) in [
         (
             "polars.min_horizontal",
-            vec![field("m1"), field("m2")],
+            vec![column_argument("m1"), column_argument("m2")],
             Dtype::Decimal(12, 4),
         ),
         (
             "polars.max_horizontal",
-            vec![field("m2"), field("m1")],
+            vec![column_argument("m2"), column_argument("m1")],
             Dtype::Decimal(12, 4),
         ),
         (
             "polars.coalesce",
-            vec![field("m1"), field("m3")],
+            vec![column_argument("m1"), column_argument("m3")],
             Dtype::Decimal(38, 10),
         ),
         (
             "polars.min_horizontal",
-            vec![field("m1")],
+            vec![column_argument("m1")],
             Dtype::Decimal(10, 2),
         ),
         (
             "polars.sum_horizontal",
-            vec![field("m1"), field("m2")],
+            vec![column_argument("m1"), column_argument("m2")],
             Dtype::Decimal(38, 4),
         ),
     ] {
@@ -631,11 +671,14 @@ fn what_a_call_gives_of_decimals_is_the_precision_and_the_scale_polars_gives() {
     }
     // A decimal beside an integer is a decimal whose precision the walk does not follow: it
     // says the class of it and no dtype.
-    let beside = selecting("polars.min_horizontal", vec![field("m1"), field("a")]);
+    let beside = selecting(
+        "polars.min_horizontal",
+        vec![column_argument("m1"), column_argument("a")],
+    );
     assert_eq!(dtype_given(&beside), None);
     assert_eq!(
         gives(&beside),
-        select_after(Representative::Decimal, Shape::Many)
+        select_after(Representative::Decimal, ResultLength::FrameLength)
     );
 }
 
@@ -651,11 +694,11 @@ fn what_a_call_gives_of_datetimes_in_a_zone_is_the_datetime_in_that_zone() {
     ] {
         for (expressions, said) in [
             (
-                vec![field("zb_us"), field("zb_us")],
+                vec![column_argument("zb_us"), column_argument("zb_us")],
                 berlin(TimeUnit::Microseconds),
             ),
             (
-                vec![field("zb_us"), field("zb_ms")],
+                vec![column_argument("zb_us"), column_argument("zb_ms")],
                 berlin(TimeUnit::Milliseconds),
             ),
         ] {
@@ -673,7 +716,11 @@ fn a_call_gives_no_dtype_in_full_where_the_supertype_is_not_known() {
     // them are.
     let mixed = selecting(
         "polars.min_horizontal",
-        vec![field("t_us"), field("t_ms"), field("d")],
+        vec![
+            column_argument("t_us"),
+            column_argument("t_ms"),
+            column_argument("d"),
+        ],
     );
     assert!(mixed.not_known().is_some(), "{:?}", mixed.not_known());
     assert_eq!(dtype_given(&mixed), None);
@@ -682,7 +729,11 @@ fn a_call_gives_no_dtype_in_full_where_the_supertype_is_not_known() {
     let followed = selecting_then(
         &engine,
         "polars.min_horizontal",
-        vec![field("t_us"), field("t_ms"), field("d")],
+        vec![
+            column_argument("t_us"),
+            column_argument("t_ms"),
+            column_argument("d"),
+        ],
         truncating(),
     );
     assert_eq!(followed.refusal(), None);
@@ -691,13 +742,16 @@ fn a_call_gives_no_dtype_in_full_where_the_supertype_is_not_known() {
         ("m1", integer_literal(1)),
         ("u_us", integer_literal(1)),
     ] {
-        let open = selecting("polars.min_horizontal", vec![field(column), number.clone()]);
+        let open = selecting(
+            "polars.min_horizontal",
+            vec![column_argument(column), number.clone()],
+        );
         assert!(open.not_known().is_some(), "{column}");
         assert_eq!(dtype_given(&open), None, "{column}");
         let followed = selecting_then(
             &engine,
             "polars.min_horizontal",
-            vec![field(column), number],
+            vec![column_argument(column), number],
             truncating(),
         );
         assert_eq!(followed.refusal(), None, "{column}");
@@ -757,8 +811,8 @@ fn every_call_is_named_after_the_first_of_its_expressions_and_the_running_sum_cu
     for function in EVERY_FUNCTION {
         let call =
             |expressions: Vec<Value>| expression_from(call_of(function, expressions), vec![]);
-        let named_x = call(vec![field_of("s1", "x"), field("a")]);
-        let named_a = call(vec![field("a"), field_of("s1", "x")]);
+        let named_x = call(vec![field_of("s1", "x"), column_argument("a")]);
+        let named_a = call(vec![column_argument("a"), field_of("s1", "x")]);
         let running = function == "polars.cum_sum_horizontal";
         // The name of the first expression, `x`: written twice beside the field `x`.
         let beside_x = selecting_items(vec![named_x.clone(), field_of("s1", "x")]);
@@ -798,16 +852,19 @@ fn call_of(function: &str, expressions: Vec<Value>) -> Value {
 #[test]
 fn the_running_sum_is_a_struct_with_a_field_named_for_each_expression() {
     // The fields are named as the expressions are, and Polars refuses a name given twice.
-    let one = selecting("polars.cum_sum_horizontal", vec![field("a")]);
+    let one = selecting("polars.cum_sum_horizontal", vec![column_argument("a")]);
     assert_eq!(one.refusal(), None);
     assert_eq!(
         gives(&one),
-        select_after(Representative::Struct, Shape::Many)
+        select_after(Representative::Struct, ResultLength::FrameLength)
     );
-    let two = selecting("polars.cum_sum_horizontal", vec![field("a"), field("x")]);
+    let two = selecting(
+        "polars.cum_sum_horizontal",
+        vec![column_argument("a"), column_argument("x")],
+    );
     assert_eq!(two.refusal(), None);
     for expressions in [
-        vec![field("a"), field("a")],
+        vec![column_argument("a"), column_argument("a")],
         vec![integer_literal(1), integer_literal(2)],
         vec![field_of("s1", "x"), field_of("s1", "x")],
     ] {
@@ -817,21 +874,25 @@ fn the_running_sum_is_a_struct_with_a_field_named_for_each_expression() {
     // A name a field reads is the field's: `x` of a struct is not `a`, and a literal is `literal`.
     let by_a_field = selecting(
         "polars.cum_sum_horizontal",
-        vec![field("a"), field_of("s1", "x"), integer_literal(1)],
+        vec![
+            column_argument("a"),
+            field_of("s1", "x"),
+            integer_literal(1),
+        ],
     );
     assert_eq!(by_a_field.refusal(), None);
     // A field of the running sum is read by its name.
     let read = selecting_then(
         crate::support::fixture_engine(),
         "polars.cum_sum_horizontal",
-        vec![field("a"), field("x")],
+        vec![column_argument("a"), column_argument("x")],
         call("Expr.struct.field", json!({ "name": { "field": "x" } })),
     );
     assert_eq!(read.refusal(), None);
     let missing = selecting_then(
         crate::support::fixture_engine(),
         "polars.cum_sum_horizontal",
-        vec![field("a"), field("x")],
+        vec![column_argument("a"), column_argument("x")],
         call("Expr.struct.field", json!({ "name": { "field": "z" } })),
     );
     assert_eq!(refused_by(&missing), Some("field-is-of-the-struct"));
@@ -850,7 +911,7 @@ fn a_sum_that_does_not_ignore_nulls_takes_a_list_an_array_and_a_struct() {
                     call(
                         "polars.sum_horizontal",
                         json!({
-                            "exprs": many(vec![field(column), field(column)]),
+                            "exprs": many(vec![column_argument(column), column_argument(column)]),
                             "ignore_nulls": { "boolean": ignores },
                         }),
                     ),
@@ -876,7 +937,7 @@ fn a_sum_that_does_not_ignore_nulls_adds_lists_as_they_are_whatever_they_are_bes
                 call(
                     "polars.sum_horizontal",
                     json!({
-                        "exprs": many(vec![field(first), field(second)]),
+                        "exprs": many(vec![column_argument(first), column_argument(second)]),
                         "ignore_nulls": { "boolean": ignores },
                     }),
                 ),

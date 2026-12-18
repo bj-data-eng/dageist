@@ -1,5 +1,5 @@
 use crate::{
-    Body, CanvasPosition, Edit, EditError, File, Fit, Format, Gap, Graph, InputKind, InputName,
+    Body, CanvasPosition, Edit, EditError, Feed, File, Format, Gap, Graph, InputKind, InputName,
     Kind, Layout, Name, NodeBounds, NodeId, Parameter, ParameterName, Reference, Slot,
 };
 
@@ -184,7 +184,7 @@ fn connecting_refuses_a_slot_of_another_kind_than_the_reference_gives() {
             name: cutoff.clone(),
             parameter: Parameter {
                 dtype: "Int64".to_owned(),
-                text: "1".to_owned(),
+                value: "1".to_owned(),
             },
         },
     );
@@ -370,7 +370,7 @@ fn removing_a_parameter_clears_the_inputs_that_read_it() {
             name: cutoff.clone(),
             parameter: Parameter {
                 dtype: "Int64".to_owned(),
-                text: "1".to_owned(),
+                value: "1".to_owned(),
             },
         },
     );
@@ -454,7 +454,7 @@ fn the_order_puts_every_node_after_the_nodes_it_reads() {
 }
 
 #[test]
-fn what_fits_a_slot_leaves_out_the_nodes_that_read_it() {
+fn what_feeds_a_slot_leaves_out_the_nodes_that_read_it() {
     let (graph, _) = add(&linear_graph(), Kind::Transform, Some("transform"));
     let (graph, _) = add(&graph, Kind::Parameters, None);
     let (graph, _) = edited(
@@ -464,25 +464,25 @@ fn what_fits_a_slot_leaves_out_the_nodes_that_read_it() {
             name: ParameterName::new("as_of").unwrap(),
             parameter: Parameter {
                 dtype: "Date".to_owned(),
-                text: "2026-03-02".to_owned(),
+                value: "2026-03-02".to_owned(),
             },
         },
     );
     assert_eq!(
-        graph.fits(&id("transform"), Some(InputKind::Table)),
-        vec![Fit::Table(id("source"))]
+        graph.feeds(&id("transform"), Some(InputKind::Table)),
+        vec![Feed::Table(id("source"))]
     );
-    let value = Fit::Parameter(Reference::Parameter {
+    let value = Feed::Parameter(Reference::Parameter {
         node: id("parameters"),
         name: ParameterName::new("as_of").unwrap(),
     });
     assert_eq!(
-        graph.fits(&id("transform"), Some(InputKind::Value)),
+        graph.feeds(&id("transform"), Some(InputKind::Value)),
         vec![value.clone()]
     );
     assert_eq!(
-        graph.fits(&id("transform"), None),
-        vec![value, Fit::Table(id("source"))]
+        graph.feeds(&id("transform"), None),
+        vec![value, Feed::Table(id("source"))]
     );
 }
 

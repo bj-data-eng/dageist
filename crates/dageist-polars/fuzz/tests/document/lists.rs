@@ -1,12 +1,12 @@
 //! The methods of the `list` and the `arr` namespaces that take no expression argument, on a
-//! column of lists or arrays of every scalar element dtype.
+//! column of lists or arrays of every scalar inner dtype.
 //!
 //! The catalogue and focused walk checks are here, along with expressions that must never reach a
 //! Polars panic. The exhaustive agreement grids live in the engine's fuzz package.
 
 use crate::support::{
-    RequestContext, call, col_call, col_then, document, engine_context, expression_from, field,
-    fixture_engine, integer_literal, many, native_dtype, step, working_rows,
+    RequestContext, call, col_call, col_then, column_argument, document, engine_context,
+    expression_from, fixture_engine, integer_literal, many, native_dtype, step, working_rows,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -78,7 +78,7 @@ fn methods() -> Vec<(&'static str, &'static str, Value)> {
 // The table
 
 /// The column of lists or arrays of the class `class`: a list of two values, a null, and a list
-/// of one value, where the values of an array are two in every row. Polars builds them from
+/// of a scalar, where the values of an array are two in every row. Polars builds them from
 /// integers, which every dtype but `Null` takes by a cast.
 fn nested(class: Representative, name: &str) -> Series {
     let inner = class.element().expect("a list or an array");
@@ -99,7 +99,7 @@ fn nested(class: Representative, name: &str) -> Series {
         .into_series()
         .with_name(name.into())
         .cast(&polars_example_dtype(class))
-        .unwrap_or_else(|error| panic!("whole numbers cast to {class}: {error}"))
+        .unwrap_or_else(|error| panic!("integers cast to {class}: {error}"))
 }
 
 /// The name of the column that holds lists or arrays of `class`.
@@ -188,7 +188,7 @@ fn frame() -> DataFrame {
     columns.push(
         ints("d", [Some(1), Some(2), Some(3)])
             .cast(&DataType::Date)
-            .expect("whole numbers cast to dates")
+            .expect("integers cast to dates")
             .into(),
     );
     // One group of all three rows, so that the first two values of it, which a window refuses where
@@ -390,15 +390,15 @@ fn followers() -> Vec<(String, Value)> {
             json!({ "offset": integer_literal(0), "length": integer_literal(2) }),
         ),
         given("Expr.top_k", json!({ "k": integer_literal(1) })),
-        given("Expr.filter", json!({ "predicate": field("f") })),
+        given("Expr.filter", json!({ "predicate": column_argument("f") })),
         given(
             "Expr.over",
-            json!({ "partition_by": many(vec![field("g")]) }),
+            json!({ "partition_by": many(vec![column_argument("g")]) }),
         ),
         given(
             "Expr.over join",
             json!({
-                "partition_by": many(vec![field("g")]),
+                "partition_by": many(vec![column_argument("g")]),
                 "mapping_strategy": { "choice": "join" },
             }),
         ),
@@ -432,7 +432,7 @@ fn no_method_followed_by_any_call_is_run_into_a_panic_of_polars() {
             for (follower, method) in &followers {
                 for context in [Context::Select, Context::Sort, Context::PivotAggregate] {
                     // The contexts are asked of the calls that slice or aggregate: a sort key and a
-                    // pivot's aggregate are one value or the rows.
+                    // pivot's aggregate are a scalar or the rows.
                     if context != Context::Select
                         && ![
                             "first", "last", "head", "tail", "n_unique", "sum", "min", "unique",
@@ -564,8 +564,11 @@ fn arrays_of_other_widths_are_not_met_as_arrays_and_those_of_one_width_are() {
                 json!({ "predicates": many(vec![true_literal()]) }),
             ),
             vec![
-                call("When.then", json!({ "statement": field(then) })),
-                call("Then.otherwise", json!({ "statement": field(otherwise) })),
+                call("When.then", json!({ "statement": column_argument(then) })),
+                call(
+                    "Then.otherwise",
+                    json!({ "statement": column_argument(otherwise) }),
+                ),
             ],
         )
     };
@@ -574,21 +577,27 @@ fn arrays_of_other_widths_are_not_met_as_arrays_and_those_of_one_width_are() {
             "an array of two plus an array of three",
             on(
                 &two,
-                vec![call("Expr.add", json!({ "other": field(three) }))],
+                vec![call("Expr.add", json!({ "other": column_argument(three) }))],
             ),
         ),
         (
             "an array of two filled with an array of three",
             on(
                 &two,
-                vec![call("Expr.fill_null", json!({ "value": field(three) }))],
+                vec![call(
+                    "Expr.fill_null",
+                    json!({ "value": column_argument(three) }),
+                )],
             ),
         ),
         (
             "an array of three filled with an array of two",
             on(
                 three,
-                vec![call("Expr.fill_null", json!({ "value": field(&two) }))],
+                vec![call(
+                    "Expr.fill_null",
+                    json!({ "value": column_argument(&two) }),
+                )],
             ),
         ),
         (
@@ -615,7 +624,10 @@ fn arrays_of_other_widths_are_not_met_as_arrays_and_those_of_one_width_are() {
             "an array of two filled with an array of two",
             on(
                 &two,
-                vec![call("Expr.fill_null", json!({ "value": field(&two) }))],
+                vec![call(
+                    "Expr.fill_null",
+                    json!({ "value": column_argument(&two) }),
+                )],
             ),
         ),
         ("a condition of two arrays of two", condition(&two, &two)),
@@ -623,7 +635,7 @@ fn arrays_of_other_widths_are_not_met_as_arrays_and_those_of_one_width_are() {
             "an array of three plus an array of three",
             on(
                 three,
-                vec![call("Expr.add", json!({ "other": field(three) }))],
+                vec![call("Expr.add", json!({ "other": column_argument(three) }))],
             ),
         ),
     ] {
@@ -643,11 +655,11 @@ fn arrays_of_other_widths_are_not_met_as_arrays_and_those_of_one_width_are() {
 // ---------------------------------------------------------------------------
 // Receivers of two levels, which have no class
 
-/// The element dtypes under the second level.
+/// The inner dtypes under the second level.
 const DEPTH_TWO_ELEMENTS: [Inner; 4] = [Inner::Null, Inner::Date, Inner::String, Inner::Int64];
 
 /// The prefixes of the columns of two levels, where the outer one is an array or not.
-const DEPTH_TWO_KINDS: [(&str, bool); 4] = [
+const DEPTH_TWO_DTYPES: [(&str, bool); 4] = [
     ("two_list_", false),
     ("two_array_", false),
     ("two_struct_", false),
@@ -660,7 +672,7 @@ fn depth_two_name(prefix: &str, element: Inner) -> String {
 }
 
 /// The columns of lists of lists, of lists of arrays, of lists of structs and of arrays of lists of
-/// each element dtype, where Polars builds them: a row holds one inner list, array or struct.
+/// each inner dtype, where Polars builds them: a row holds one inner list, array or struct.
 fn depth_two_columns() -> Vec<Column> {
     let mut columns = Vec::new();
     for element in DEPTH_TWO_ELEMENTS {
@@ -679,7 +691,7 @@ fn depth_two_columns() -> Vec<Column> {
         } else {
             Series::new("x".into(), [1_i64])
                 .cast(&polars_example_dtype(element.class()))
-                .expect("a whole number casts to the element")
+                .expect("an integer casts to the element")
         };
         let one_struct = StructChunked::from_series("".into(), 1, [value].iter())
             .expect("a struct")
@@ -784,7 +796,7 @@ fn no_receiver_of_two_levels_is_run_into_a_panic_of_polars() {
     let present = frame();
     let mut panicked: BTreeMap<String, Vec<String>> = BTreeMap::new();
     let mut asked = 0;
-    for (prefix, outer_is_array) in DEPTH_TWO_KINDS {
+    for (prefix, outer_is_array) in DEPTH_TWO_DTYPES {
         for element in DEPTH_TWO_ELEMENTS {
             let column = depth_two_name(prefix, element);
             if present.column(&column).is_err() {
@@ -803,7 +815,7 @@ fn no_receiver_of_two_levels_is_run_into_a_panic_of_polars() {
                     for (context, after) in [
                         (Context::Select, None),
                         (Context::Select, Some(call("Expr.first", json!({})))),
-                        // A pivot's aggregate is one value of the values of a group.
+                        // A pivot's aggregate is a scalar of the values of a group.
                         (Context::PivotAggregate, Some(call("Expr.first", json!({})))),
                     ] {
                         // The first of the runs of any column panics where Polars streams, as the
@@ -859,7 +871,7 @@ fn no_receiver_of_two_levels_is_run_into_a_panic_of_polars() {
 // ---------------------------------------------------------------------------
 // Values of two levels, given as an argument
 
-/// The names of the methods whose answer depends on the element dtype of a list or an array.
+/// The names of the methods whose answer depends on the inner dtype of a list or an array.
 const SENSITIVE_METHODS: [&str; 23] = [
     "Expr.add",
     "Expr.and_",
@@ -895,7 +907,7 @@ fn input_of(column: &str) -> String {
 fn inputs_of_two_levels() -> Inputs {
     let mut inputs = inputs();
     let present = frame();
-    for (prefix, _) in DEPTH_TWO_KINDS {
+    for (prefix, _) in DEPTH_TWO_DTYPES {
         for element in DEPTH_TWO_ELEMENTS {
             let column = depth_two_name(prefix, element);
             if let Ok(values) = present.column(&column) {
@@ -975,7 +987,7 @@ fn every_method_given(argument: &Value) -> Vec<(String, Value)> {
 }
 
 /// A value of two levels given as the argument of a method is not run into a panic of Polars, and a
-/// method that depends on the element dtype is not run with one the tables do not judge: the dtype
+/// method that depends on the inner dtype is not run with one the tables do not judge: the dtype
 /// of an argument that has no class is not known to them, as it is not for a receiver. The
 /// argument is a column of lists of lists, of arrays, of structs or of arrays of lists, or one of
 /// them taken a value of, or a connected input of one, given to every method that takes an
@@ -991,14 +1003,14 @@ fn no_argument_of_two_levels_is_run_into_a_panic_of_polars() {
     ];
     let present = frame();
     let mut arguments: Vec<(String, Value, bool)> = Vec::new();
-    for (prefix, outer_is_array) in DEPTH_TWO_KINDS {
+    for (prefix, outer_is_array) in DEPTH_TWO_DTYPES {
         for element in DEPTH_TWO_ELEMENTS {
             let column = depth_two_name(prefix, element);
             if present.column(&column).is_err() {
                 continue;
             }
             let namespace = if outer_is_array { "arr" } else { "list" };
-            arguments.push((column.clone(), field(&column), true));
+            arguments.push((column.clone(), column_argument(&column), true));
             arguments.push((
                 format!("{column} {namespace}.first"),
                 col_then(
@@ -1104,7 +1116,7 @@ fn a_condition_that_holds_twice(inner: &Value, array: &str) -> Value {
             col_call("g"),
             vec![call(
                 "Expr.str.strip_suffix",
-                json!({ "suffix": field(array) }),
+                json!({ "suffix": column_argument(array) }),
             )],
         )
     };
@@ -1125,7 +1137,7 @@ fn a_condition_that_holds_twice(inner: &Value, array: &str) -> Value {
     expression_from(
         call(
             "polars.when",
-            json!({ "predicates": many(vec![field("f")]) }),
+            json!({ "predicates": many(vec![column_argument("f")]) }),
         ),
         vec![
             call("When.then", json!({ "statement": value() })),
@@ -1152,7 +1164,7 @@ fn a_refused_call_of_lists_or_arrays_is_not_run_into_a_panic_of_polars() {
     {
         roots.push((column_of(class), Vec::new()));
     }
-    for (prefix, outer_is_array) in DEPTH_TWO_KINDS {
+    for (prefix, outer_is_array) in DEPTH_TWO_DTYPES {
         let namespace = if outer_is_array { "arr" } else { "list" };
         for element in [Inner::Null, Inner::String] {
             roots.push((
@@ -1240,7 +1252,7 @@ fn a_refused_call_after_a_list_or_an_array_is_not_run_into_a_panic_of_polars() {
     {
         roots.push((column_of(class), Vec::new()));
     }
-    for (prefix, outer_is_array) in DEPTH_TWO_KINDS {
+    for (prefix, outer_is_array) in DEPTH_TWO_DTYPES {
         let namespace = if outer_is_array { "arr" } else { "list" };
         for element in [Inner::Null, Inner::String, Inner::Date] {
             roots.push((
@@ -1287,9 +1299,9 @@ fn a_refused_call_after_a_list_or_an_array_is_not_run_into_a_panic_of_polars() {
             let mut given = serde_json::Map::new();
             for parameter in &needed {
                 let value = if parameter.shape() == dageist_catalog::Shape::Many {
-                    many(vec![field(column)])
+                    many(vec![column_argument(column)])
                 } else {
-                    field(column)
+                    column_argument(column)
                 };
                 given.insert(parameter.name().to_owned(), value);
             }
@@ -1398,7 +1410,7 @@ fn a_set_of_a_list_of_integers_and_a_list_of_one_field_structs_is_refused_where_
             receiver,
             vec![call(
                 "Expr.list.set_union",
-                json!({ "other": field(other) }),
+                json!({ "other": column_argument(other) }),
             )],
         );
         let read =
@@ -1435,7 +1447,7 @@ fn a_set_of_a_list_of_integers_and_a_list_of_one_field_structs_is_refused_where_
     assert_eq!(
         run_set(&integers, &integers),
         None,
-        "two lists of whole numbers are run"
+        "two lists of integers are run"
     );
 }
 

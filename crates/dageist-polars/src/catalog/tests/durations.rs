@@ -9,12 +9,16 @@ use crate::catalog::{any_datetime, check_duration};
 
 #[test]
 fn a_duration_string_is_integer_amounts_of_units_and_is_refused_in_the_words_polars_gives() {
-    for using in [DurationUse::Offset, DurationUse::Cut, DurationUse::Round] {
-        for text in ["1d", "1h", "30m", "1mo", "1w", "1y", "500ms", "+1d", "1q"] {
+    for using in [
+        DurationUse::Offset,
+        DurationUse::Truncate,
+        DurationUse::Round,
+    ] {
+        for duration in ["1d", "1h", "30m", "1mo", "1w", "1y", "500ms", "+1d", "1q"] {
             assert_eq!(
-                check_duration(text, using, &any_datetime()),
+                check_duration(duration, using, &any_datetime()),
                 Ok(()),
-                "{text} {using:?}"
+                "{duration} {using:?}"
             );
         }
         let refused = [
@@ -44,10 +48,10 @@ fn a_duration_string_is_integer_amounts_of_units_and_is_refused_in_the_words_pol
                 "Polars holds a `Duration` of at most `2^63 - 1` nanoseconds; write a shorter duration string",
             ),
         ];
-        for (text, reason) in refused {
-            let error = check_duration(text, using, &any_datetime()).expect_err(text);
-            assert_eq!(error.reason(), reason, "{text} {using:?}");
-            assert_eq!(error.to_string(), reason, "{text} {using:?}");
+        for (duration, reason) in refused {
+            let error = check_duration(duration, using, &any_datetime()).expect_err(duration);
+            assert_eq!(error.reason(), reason, "{duration} {using:?}");
+            assert_eq!(error.to_string(), reason, "{duration} {using:?}");
         }
     }
 }
@@ -62,7 +66,7 @@ fn a_duration_that_is_parsed_is_still_refused_where_the_method_cannot_truncate_o
     );
     for (using, said) in [
         (
-            DurationUse::Cut,
+            DurationUse::Truncate,
             "cannot truncate a Datetime to a negative duration",
         ),
         (
@@ -80,19 +84,20 @@ fn what_a_method_refuses_of_a_duration_depends_on_the_dtype_of_what_it_is_given_
     // A `Datetime` is truncated by a duration of days and hours together; a date has no hours to
     // truncate by.
     assert_eq!(
-        check_duration("2d12h", DurationUse::Cut, &any_datetime()),
+        check_duration("2d12h", DurationUse::Truncate, &any_datetime()),
         Ok(())
     );
-    let error = check_duration("2d12h", DurationUse::Cut, &DataType::Date).expect_err("a date");
+    let error =
+        check_duration("2d12h", DurationUse::Truncate, &DataType::Date).expect_err("a date");
     assert_eq!(
         error.reason(),
         "cannot mix month, week, day, and sub-daily units for this operation"
     );
     // A duration of zero is a period of no length to a date, and a `Time` is truncated by it.
-    let error = check_duration("0d", DurationUse::Cut, &DataType::Date).expect_err("a date");
+    let error = check_duration("0d", DurationUse::Truncate, &DataType::Date).expect_err("a date");
     assert_eq!(error.reason(), "duration cannot be zero");
     assert_eq!(
-        check_duration("0d", DurationUse::Cut, &any_datetime()),
+        check_duration("0d", DurationUse::Truncate, &any_datetime()),
         Ok(())
     );
 }
@@ -110,13 +115,13 @@ fn a_duration_of_nanoseconds_is_parsed_for_a_datetime_counted_in_them_and_refuse
     // so that the duration is refused before Polars is asked, in the words Polars gives of an
     // interval that a range rounds down to zero.
     let error = check_duration("1ns", DurationUse::Round, &counted(TimeUnit::Microseconds))
-        .expect_err("a length of nothing");
+        .expect_err("a zero duration");
     assert_eq!(
         error.reason(),
         "interval 1ns is too small for time unit us and was rounded down to zero"
     );
     // The offsets and the truncation by such a duration are executed, which Polars says nothing of.
-    for using in [DurationUse::Offset, DurationUse::Cut] {
+    for using in [DurationUse::Offset, DurationUse::Truncate] {
         assert_eq!(
             check_duration("1ns", using, &counted(TimeUnit::Microseconds)),
             Ok(()),
@@ -139,28 +144,30 @@ fn a_round_by_a_duration_of_zero_is_refused_where_polars_divides_by_it_and_nowhe
     );
     // A duration that the time unit holds, a whole day, and a month, which Polars does not
     // round as an integer, are no duration of zero.
-    for text in ["1ms", "999us1ms", "1d", "1w", "1mo"] {
+    for duration in ["1ms", "999us1ms", "1d", "1w", "1mo"] {
         assert_eq!(
-            check_duration(text, DurationUse::Round, &utc),
+            check_duration(duration, DurationUse::Round, &utc),
             Ok(()),
-            "{text}"
+            "{duration}"
         );
     }
-    for text in ["0d", "0ns", "999us", "1us1ns"] {
-        let error = check_duration(text, DurationUse::Round, &utc).expect_err(text);
+    for duration in ["0d", "0ns", "999us", "1us1ns"] {
+        let error = check_duration(duration, DurationUse::Round, &utc).expect_err(duration);
         assert_eq!(
             error.reason(),
-            format!("interval {text} is too small for time unit ms and was rounded down to zero"),
-            "{text}"
+            format!(
+                "interval {duration} is too small for time unit ms and was rounded down to zero"
+            ),
+            "{duration}"
         );
     }
     // A `Datetime` with a zone goes the way of its calendar, which refuses a duration of zero in
     // its own words, and does not divide by it.
     assert_eq!(check_duration("999us", DurationUse::Round, &berlin), Ok(()));
-    let error = check_duration("0d", DurationUse::Round, &berlin).expect_err("a length of nothing");
+    let error = check_duration("0d", DurationUse::Round, &berlin).expect_err("a zero duration");
     assert_eq!(error.reason(), "duration cannot be zero");
     // The truncation by a duration of zero leaves the `Datetime` as it is.
-    assert_eq!(check_duration("0d", DurationUse::Cut, &utc), Ok(()));
+    assert_eq!(check_duration("0d", DurationUse::Truncate, &utc), Ok(()));
 }
 
 #[test]

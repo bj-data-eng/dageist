@@ -36,7 +36,7 @@ fn reply_state() -> Arc<CallState> {
 
 fn block_operation(epoch: Epoch) -> WireOperation {
     WireOperation::Block {
-        table: WireTableRef::Window(WireHandle::new(
+        table: WireTableRef::WorkingWindow(WireHandle::new(
             epoch,
             NonZeroU64::new(1).unwrap(),
             HandleKind::Table,
@@ -55,7 +55,7 @@ async fn read_direct_reply(
     let frame = WireControl::new(
         scope.epoch,
         Some(scope.id),
-        ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ReadDate(
+        ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ParseDate(
             WireResult::Value(String::new()),
         ))),
     )
@@ -94,7 +94,7 @@ async fn direct_reply_publishes_before_another_blocks_final_chunk() {
         .reserve(
             later,
             Arc::clone(&later_state),
-            &WireOperation::Ask(WireQuery::ReadDate {
+            &WireOperation::Ask(WireQuery::ParseDate {
                 date: "requested".to_owned(),
             }),
         )
@@ -121,7 +121,7 @@ async fn direct_reply_publishes_before_another_blocks_final_chunk() {
     let direct = WireControl::new(
         later.epoch,
         Some(later.id),
-        ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ReadDate(
+        ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ParseDate(
             WireResult::Value("interleaved date".to_owned()),
         ))),
     )
@@ -144,12 +144,12 @@ async fn direct_reply_publishes_before_another_blocks_final_chunk() {
     };
     assert_eq!(control.epoch(), later.epoch);
     assert_eq!(control.request_id(), Some(later.id));
-    let ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ReadDate(WireResult::Value(text)))) =
+    let ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ParseDate(WireResult::Value(string)))) =
         control.into_body()
     else {
         panic!("the direct reply keeps its operation");
     };
-    assert_eq!(text, "interleaved date");
+    assert_eq!(string, "interleaved date");
     assert_eq!(reserved_block.unfinished_block(), Some((6, 2)));
     assert!(expectations.open(later).is_err());
 
@@ -182,7 +182,7 @@ async fn direct_reply_publishes_before_another_blocks_final_chunk() {
 fn promised_date_question() -> WireOperation {
     use dageist_engine_contract::wire::WireQuery;
 
-    WireOperation::Ask(WireQuery::ReadDate {
+    WireOperation::Ask(WireQuery::ParseDate {
         date: "requested".to_owned(),
     })
 }
@@ -193,7 +193,7 @@ fn duplex_date_reply(scope: ReplyScope) -> WireFrame {
     WireControl::new(
         scope.epoch,
         Some(scope.id),
-        ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ReadDate(
+        ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ParseDate(
             WireResult::Value("interleaved date".to_owned()),
         ))),
     )
@@ -398,7 +398,7 @@ async fn interleaved_invalid_direct_role_is_scoped_to_the_other_claim() {
 
     let block = reply_scope(7, 2);
     let later = reply_scope(7, 9);
-    let empty_schema = Schema::try_from_fields(vec![]).unwrap();
+    let empty_schema = Schema::try_from_columns(vec![]).unwrap();
     for (operation, reply) in [
         (
             promised_date_question(),
@@ -782,7 +782,7 @@ async fn child_transfer_requires_the_claimed_lookup_and_its_exact_live_turn() {
             PreparedRequest::new(
                 parent_scope,
                 WireOperation::Document(WireDocumentRequest {
-                    mode: WireDocumentMode::Plan { source: frame },
+                    mode: WireDocumentMode::SchemaResolution { source: frame },
                     steps: vec![id.clone()],
                     inputs: WireInputs(vec![]),
                 }),
@@ -805,7 +805,7 @@ async fn child_transfer_requires_the_claimed_lookup_and_its_exact_live_turn() {
                 index: 0,
                 ordinal: 0,
                 id,
-                schema: WireSchema::from_model(&Schema::try_from_fields(vec![]).unwrap()).unwrap(),
+                schema: WireSchema::from_model(&Schema::try_from_columns(vec![]).unwrap()).unwrap(),
             })
             .unwrap();
 
@@ -910,12 +910,12 @@ async fn document_terminal_transfer_uses_claimed_phase_and_distinct_inbound_stre
     let scope = reply_scope(7, 2);
     let source = WireHandle::new(scope.epoch, std::num::NonZeroU64::MIN, HandleKind::Frame);
     let id = WireStepId::from_model(&StepId::new("step").unwrap());
-    let schema = WireSchema::from_model(&Schema::try_from_fields(vec![]).unwrap()).unwrap();
+    let schema = WireSchema::from_model(&Schema::try_from_columns(vec![]).unwrap()).unwrap();
     let parent = Arc::new(
         PreparedRequest::new(
             scope,
             WireOperation::Document(WireDocumentRequest {
-                mode: WireDocumentMode::Plan { source },
+                mode: WireDocumentMode::SchemaResolution { source },
                 steps: vec![id.clone()],
                 inputs: WireInputs(vec![]),
             }),
@@ -1072,7 +1072,7 @@ async fn walk_transfer_rejects_before_reading_chunks_without_a_live_exact_parent
         PreparedRequest::new(
             scope,
             WireOperation::Document(WireDocumentRequest {
-                mode: WireDocumentMode::Plan { source: original },
+                mode: WireDocumentMode::SchemaResolution { source: original },
                 steps: vec![WireStepId::from_model(&StepId::new("step").unwrap())],
                 inputs: WireInputs(vec![]),
             }),
@@ -1151,7 +1151,7 @@ fn document_advance_requires_the_current_decide_first_claim() {
     let request = PreparedRequest::new(
         scope,
         WireOperation::Document(WireDocumentRequest {
-            mode: WireDocumentMode::Plan { source },
+            mode: WireDocumentMode::SchemaResolution { source },
             steps: id.to_vec(),
             inputs: WireInputs(vec![]),
         }),
@@ -1161,7 +1161,7 @@ fn document_advance_requires_the_current_decide_first_claim() {
         index,
         ordinal: index,
         id,
-        schema: WireSchema::from_model(&Schema::try_from_fields(vec![]).unwrap()).unwrap(),
+        schema: WireSchema::from_model(&Schema::try_from_columns(vec![]).unwrap()).unwrap(),
     };
     let first = walk(0, id[0].clone());
     let next = walk(1, id[1].clone());
@@ -1228,10 +1228,10 @@ fn counted_report_keeps_zero_counts_and_the_original_row_failure() {
     use dageist_engine_contract::wire::{WireEngineError, WireSchema};
     use dageist_engine_contract::{EngineError, Schema, StepId};
 
-    let planned =
+    let resolved =
         ["first", "second", "third"].map(|id| WireStepId::from_model(&StepId::new(id).unwrap()));
-    let schema = WireSchema::from_model(&Schema::try_from_fields(vec![]).unwrap()).unwrap();
-    let mut observed = planned
+    let schema = WireSchema::from_model(&Schema::try_from_columns(vec![]).unwrap()).unwrap();
+    let mut observed = resolved
         .each_ref()
         .into_iter()
         .enumerate()
@@ -1252,7 +1252,7 @@ fn counted_report_keeps_zero_counts_and_the_original_row_failure() {
         .collect::<Vec<_>>();
     let validates = |steps: &[WireNativeStep], counted| {
         validate_document_report(
-            &planned,
+            &resolved,
             steps,
             true,
             Some((2, DocumentDecisionKind::Allow)),
@@ -1267,14 +1267,14 @@ fn counted_report_keeps_zero_counts_and_the_original_row_failure() {
         error: WireEngineError::from_model(&EngineError::request("count", "bad row")),
     };
     observed[1].rows = WireStepRows::NotReached {
-        failed: planned[0].clone(),
+        failed: resolved[0].clone(),
     };
     observed[2].rows = WireStepRows::NotReached {
-        failed: planned[0].clone(),
+        failed: resolved[0].clone(),
     };
     assert!(validates(&observed, true));
     observed[2].rows = WireStepRows::NotReached {
-        failed: planned[1].clone(),
+        failed: resolved[1].clone(),
     };
     assert!(!validates(&observed, true));
 
@@ -1297,9 +1297,9 @@ fn report_refusal_with_location(
     use dageist_engine_contract::wire::WireSchema;
     use dageist_engine_contract::{NativeOutcome, RunCause, Schema, StepId, StepRefusal};
 
-    let planned =
+    let resolved =
         ["first", "second"].map(|name| WireStepId::from_model(&StepId::new(name).unwrap()));
-    let schema = WireSchema::from_model(&Schema::try_from_fields(vec![]).unwrap()).unwrap();
+    let schema = WireSchema::from_model(&Schema::try_from_columns(vec![]).unwrap()).unwrap();
     let refusal = WireStepRefusal::from_model(&StepRefusal::new(
         location,
         RunCause::UnknownTable("absent".to_owned()),
@@ -1308,7 +1308,7 @@ fn report_refusal_with_location(
     let observed = [
         WireNativeStep {
             index: 0,
-            id: planned[0].clone(),
+            id: resolved[0].clone(),
             expressions: vec![],
             outcome: WireNativeOutcome::Valid {
                 schema,
@@ -1326,14 +1326,14 @@ fn report_refusal_with_location(
         },
         WireNativeStep {
             index: 1,
-            id: planned[1].clone(),
+            id: resolved[1].clone(),
             expressions: vec![],
             outcome: WireNativeOutcome::Refused { refusal },
             rows: WireStepRows::NotCounted {},
         },
     ];
     validate_document_report(
-        &planned,
+        &resolved,
         &observed,
         false,
         Some((1, DocumentDecisionKind::Allow)),
@@ -1380,7 +1380,7 @@ fn counted_refusal_cannot_name_the_wrong_stable_step_id() {
 }
 
 #[test]
-fn plan_refusal_cannot_name_the_wrong_step_index() {
+fn schema_resolution_refusal_cannot_name_the_wrong_step_index() {
     assert!(matches!(
         report_refusal_with_location(report_refusal_location(0, "second"), false),
         Err(WorkerFailure::Model(ModelError::Shape {
@@ -1391,7 +1391,7 @@ fn plan_refusal_cannot_name_the_wrong_step_index() {
 }
 
 #[test]
-fn plan_refusal_cannot_name_the_wrong_stable_step_id() {
+fn schema_resolution_refusal_cannot_name_the_wrong_stable_step_id() {
     assert!(matches!(
         report_refusal_with_location(report_refusal_location(1, "first"), false),
         Err(WorkerFailure::Model(ModelError::Shape {
@@ -1402,7 +1402,7 @@ fn plan_refusal_cannot_name_the_wrong_stable_step_id() {
 }
 
 #[test]
-fn plan_refusal_preserves_a_valid_nested_path() {
+fn schema_resolution_refusal_preserves_a_valid_nested_path() {
     let expected = report_refusal_location(1, "second");
     assert_eq!(
         report_refusal_with_location(expected.clone(), false).unwrap(),
@@ -1416,7 +1416,7 @@ fn preview_terminal_is_authorized_only_by_its_selected_prefix() {
     use dageist_engine_contract::{Location, RunCause, Schema, StepId, StepRefusal};
 
     let steps = ["first", "second"].map(|id| StepId::new(id).unwrap());
-    let planned = steps.each_ref().map(WireStepId::from_model);
+    let resolved = steps.each_ref().map(WireStepId::from_model);
     let refusal = |index: usize, step: &StepId| {
         WireStepRefusal::from_model(&StepRefusal::new(
             Location::of_step(index, Some(step.clone())),
@@ -1430,18 +1430,18 @@ fn preview_terminal_is_authorized_only_by_its_selected_prefix() {
     let early_allow = Some((0, DocumentDecisionKind::Allow));
     let last_allow = Some((1, DocumentDecisionKind::Allow));
     assert!(validate_document_preview(&[], true, None, None).is_ok());
-    assert!(validate_document_preview(&planned, true, None, None).is_err());
-    assert!(validate_document_preview(&planned, true, None, early_allow).is_err());
-    assert!(validate_document_preview(&planned, true, None, last_allow).is_ok());
-    assert!(validate_document_preview(&planned, false, None, last_allow).is_err());
-    assert!(validate_document_preview(&planned, false, Some(&first), early_allow).is_ok());
-    assert!(validate_document_preview(&planned, true, Some(&first), early_allow).is_err());
+    assert!(validate_document_preview(&resolved, true, None, None).is_err());
+    assert!(validate_document_preview(&resolved, true, None, early_allow).is_err());
+    assert!(validate_document_preview(&resolved, true, None, last_allow).is_ok());
+    assert!(validate_document_preview(&resolved, false, None, last_allow).is_err());
+    assert!(validate_document_preview(&resolved, false, Some(&first), early_allow).is_ok());
+    assert!(validate_document_preview(&resolved, true, Some(&first), early_allow).is_err());
     for refusal in [&first_with_wrong_id, &first_with_wrong_index] {
-        assert!(validate_document_preview(&planned, false, Some(refusal), early_allow).is_err());
+        assert!(validate_document_preview(&resolved, false, Some(refusal), early_allow).is_err());
     }
     let editor_stop = Some((0, DocumentDecisionKind::Stop));
-    assert!(validate_document_preview(&planned, false, None, editor_stop).is_ok());
-    assert!(validate_document_preview(&planned, true, None, editor_stop).is_err());
+    assert!(validate_document_preview(&resolved, false, None, editor_stop).is_ok());
+    assert!(validate_document_preview(&resolved, true, None, editor_stop).is_err());
 
     let scope = reply_scope(7, 3);
     let source = WireHandle::new(scope.epoch, NonZeroU64::MIN, HandleKind::WorkingRows);
@@ -1456,7 +1456,7 @@ fn preview_terminal_is_authorized_only_by_its_selected_prefix() {
     )
     .unwrap();
     let report = WireDocumentExecution::Report {
-        source: WireSchema::from_model(&Schema::try_from_fields(vec![]).unwrap()).unwrap(),
+        source: WireSchema::from_model(&Schema::try_from_columns(vec![]).unwrap()).unwrap(),
         steps: vec![],
         output: Some(output),
     };
@@ -1472,7 +1472,7 @@ fn preview_terminal_is_authorized_only_by_its_selected_prefix() {
 }
 
 #[tokio::test]
-async fn a_plan_none_requires_its_own_stop_before_reader_publication() {
+async fn a_schema_resolution_none_requires_its_own_stop_before_reader_publication() {
     use dageist_engine_contract::wire::{WireDocumentRequest, WireInputs};
     use dageist_engine_contract::{RequestContext, StepId};
 
@@ -1484,7 +1484,7 @@ async fn a_plan_none_requires_its_own_stop_before_reader_publication() {
             PreparedRequest::new(
                 scope,
                 WireOperation::Document(WireDocumentRequest {
-                    mode: WireDocumentMode::Plan { source },
+                    mode: WireDocumentMode::SchemaResolution { source },
                     steps: vec![WireStepId::from_model(&StepId::new("head").unwrap())],
                     inputs: WireInputs(vec![]),
                 }),
@@ -1498,7 +1498,7 @@ async fn a_plan_none_requires_its_own_stop_before_reader_publication() {
         let state = reply_state();
         let request = make_request(scope);
         let other_request = make_request(other);
-        other_request.claim_plan_stop().unwrap();
+        other_request.claim_schema_resolution_stop().unwrap();
         state.claim(None).unwrap();
         state.observe_caller(&original, Some(&|| true)).unwrap();
         let expectations = ReplyExpectations::default();
@@ -1529,7 +1529,7 @@ async fn a_plan_none_requires_its_own_stop_before_reader_publication() {
             Outgoing::Signal {
                 request: Arc::clone(&request),
                 state,
-                signal: CallSignal::Stop(StoppableCall::Plan),
+                signal: CallSignal::Stop(StoppableCall::SchemaResolution),
             },
         );
         tokio::pin!(send_stop);
@@ -1583,7 +1583,7 @@ async fn a_plan_none_requires_its_own_stop_before_reader_publication() {
             assert!(matches!(
                 control.body(),
                 ControlBody::Stop {
-                    call: StoppableCall::Plan
+                    call: StoppableCall::SchemaResolution
                 }
             ));
         };
@@ -1594,7 +1594,7 @@ async fn a_plan_none_requires_its_own_stop_before_reader_publication() {
         .unwrap();
         assert_eq!(
             receipt.unwrap(),
-            WriteReceipt::Signal(scope, CallSignal::Stop(StoppableCall::Plan))
+            WriteReceipt::Signal(scope, CallSignal::Stop(StoppableCall::SchemaResolution))
         );
     }
 }
@@ -1616,12 +1616,15 @@ async fn an_unclaimed_oversized_document_action_yields_to_cooperative_stop() {
     };
     // JSON escapes every NUL as six bytes. The decoded string is much smaller
     // than the 64 MiB wire budget which either control would exceed.
-    let text = "\0".repeat(11 * 1024 * 1024);
+    let string = "\0".repeat(11 * 1024 * 1024);
     let continuation = WireContinuation {
         remaining_ms: 0,
         ordinal: turn.ordinal,
         decision: WireDecision::Engine {
-            error: WireEngineError::from_model(&EngineError::request("oversized decision", &text)),
+            error: WireEngineError::from_model(&EngineError::request(
+                "oversized decision",
+                &string,
+            )),
         },
     };
     let claim = Arc::new(DecisionClaim::default());
@@ -1644,7 +1647,7 @@ async fn an_unclaimed_oversized_document_action_yields_to_cooperative_stop() {
     let request = Arc::new(
         PreparedRequest::child(
             child,
-            WireOperation::Ask(WireQuery::ReadDate { date: text }),
+            WireOperation::Ask(WireQuery::ParseDate { date: string }),
             turn,
         )
         .unwrap(),
@@ -1683,7 +1686,7 @@ async fn cancelled_document_cannot_claim_its_queued_first_write() {
         PreparedRequest::new(
             scope,
             WireOperation::Document(WireDocumentRequest {
-                mode: WireDocumentMode::Plan { source },
+                mode: WireDocumentMode::SchemaResolution { source },
                 steps: Vec::new(),
                 inputs: WireInputs(Vec::new()),
             }),

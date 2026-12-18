@@ -1,7 +1,7 @@
-//! Whether a window refuses a value that a method took of one value, for every parameter of the
+//! Whether a window refuses a value that a method took of a scalar, for every parameter of the
 //! catalogue that takes an expression, as Polars does.
 //!
-//! The value `k.first().head(1)` is one value that `head` took of one: no row of a group takes it as
+//! The value `k.first().head(1)` is a scalar that `head` took of one: no row of a group takes it as
 //! the value of the group, so Python Polars 2.2.0 refuses a window over a call that is given it,
 //! wherever the call meets it, with "expressions must have matching group lengths", and accepts the
 //! same call given `k.first()`. This builds, for each
@@ -34,7 +34,7 @@ fn sample() -> DataFrame {
     let cast = |name: &str, dtype: DataType| {
         ints(name)
             .cast(&dtype)
-            .unwrap_or_else(|error| panic!("whole numbers cast to {dtype}: {error}"))
+            .unwrap_or_else(|error| panic!("integers cast to {dtype}: {error}"))
     };
     DataFrame::new(
         3,
@@ -84,7 +84,7 @@ fn column(name: &str) -> Call {
     )
 }
 
-fn number(value: i64) -> Call {
+fn integer_literal(value: i64) -> Call {
     call("polars.lit", vec![("value", Value::Integer(value))])
 }
 
@@ -92,11 +92,11 @@ fn expression_from(root: Call, methods: Vec<Call>) -> Expression {
     checked_expression(Root::Call(root), methods).expect("an expression")
 }
 
-/// One value that stands for a value of a dtype: the first value of a column, or a number.
-fn one_value(column_name: Option<&str>) -> Expression {
+/// One value that stands for a value of a dtype: the first value of a column, or an integer literal.
+fn scalar(column_name: Option<&str>) -> Expression {
     match column_name {
         Some(name) => expression_from(column(name), vec![call("Expr.first", Vec::new())]),
-        None => expression_from(number(1), Vec::new()),
+        None => expression_from(integer_literal(1), Vec::new()),
     }
 }
 
@@ -110,7 +110,7 @@ fn taken(expression: &Expression) -> Expression {
         "Expr.head",
         vec![(
             "n",
-            Value::Expression(expression_from(number(1), Vec::new())),
+            Value::Expression(expression_from(integer_literal(1), Vec::new())),
         )],
     ));
     checked_expression(Root::Call(root.clone()), methods).expect("an expression")
@@ -218,7 +218,7 @@ fn polars_says(document: &Document, frame: &DataFrame) -> Said {
     let connected = Connected::tables(&nothing);
     let step = &document.steps()[0];
     ask::guarded(step, || {
-        let Some(planned) = ask::plan(step, 0, frame, connected) else {
+        let Some(planned) = ask::resolve_schema(step, 0, frame, connected) else {
             return Said::Other("not run".to_owned());
         };
         if let Err(refused) = planned.schema {
@@ -288,10 +288,10 @@ enum Found {
     BothAllow,
     BothRefuseTheWindow,
     Disagrees(String),
-    /// The call of one value does not execute in Polars with any receiver and filler tried, or
+    /// The call of a scalar does not execute in Polars with any receiver and filler tried, or
     /// cannot be built, so the taken value was not asked.
     Unbuildable(String),
-    /// The call of one value executes, and the taken value gives another refusal than the window's,
+    /// The call of a scalar executes, and the taken value gives another refusal than the window's,
     /// in Polars or in the walk.
     TakenRefusedOtherwise {
         walk: String,
@@ -313,8 +313,8 @@ fn check(
     strategy: Option<&str>,
     rows: bool,
 ) -> Checked {
-    // A form the catalogue omits is refused whatever it is given, so a value taken of one value
-    // cannot be asked of it: the call of one value is not one the walk allows. The test of the
+    // A form the catalogue omits is refused whatever it is given, so a value taken of a scalar
+    // cannot be asked of it: the call of a scalar is not one the walk allows. The test of the
     // omitted forms asks the walk for it.
     if dageist_catalog::omitted_forms()
         .iter()
@@ -360,13 +360,13 @@ fn check(
         .into_iter()
         .chain(dates.iter().copied())
         {
-            let filler = one_value(filler_column);
-            // The call of one value given `given` for the parameter, windowed or not.
+            let filler = scalar(filler_column);
+            // The call of a scalar given `given` for the parameter, windowed or not.
             let make = |given: &Expression, windowed: bool| -> Option<Expression> {
                 let given_arguments = arguments(entry, tested, given, &filler, &receiver_dtype)?;
                 let called = checked_call(entry, given_arguments).ok()?;
                 // The rows of the receiver, which a sort ranks by the key, in the window where the
-                // cell asks for them; the fill of a shift is one value, and so is the receiver of
+                // cell asks for them; the fill of a shift is a scalar, and so is the receiver of
                 // the call that is its fill.
                 let mut methods = if is_a_root || (windowed && rows) {
                     Vec::new()
@@ -386,7 +386,7 @@ fn check(
             };
             let build =
                 |given: &Expression| -> Option<Document> { make(given, true).map(document_of) };
-            // The call of one value, with the call given `given` as the fill of its own shift.
+            // The call of a scalar, with the call given `given` as the fill of its own shift.
             let as_a_fill = |given: &Expression| -> Option<Document> {
                 let control = make(&filler, false)?;
                 let mut methods = control.methods().to_vec();
@@ -396,7 +396,7 @@ fn check(
                         vec![
                             (
                                 "n",
-                                Value::Expression(expression_from(number(1), Vec::new())),
+                                Value::Expression(expression_from(integer_literal(1), Vec::new())),
                             ),
                             ("fill_value", Value::Expression(make(given, false)?)),
                         ],
@@ -419,14 +419,14 @@ fn check(
                     continue;
                 }
                 Said::RefusesTheWindow => {
-                    why = "Polars refuses the window of the call of one value".to_owned();
+                    why = "Polars refuses the window of the call of a scalar".to_owned();
                     continue;
                 }
             }
             if walk_says(&control, frame) != Said::Accepts {
                 return Checked {
                     window: Found::Disagrees(format!(
-                        "the walk refuses the call of one value {receiver:?} {filler_column:?}: {:?}",
+                        "the walk refuses the call of a scalar {receiver:?} {filler_column:?}: {:?}",
                         walk_says(&control, frame)
                     )),
                     fill,
@@ -463,7 +463,7 @@ fn check(
     }
 }
 
-/// The value of one `shift`'s fill: the call of one value given one that a method took of one value
+/// The value of one `shift`'s fill: the call of a scalar given one that a method took of a scalar
 /// for its fill, which Polars refuses, as scalar or not; Polars and the walk must say the same.
 fn scalar_found(
     as_a_fill: &dyn Fn(&Expression) -> Option<Document>,
@@ -480,9 +480,9 @@ fn scalar_found(
         Said::RefusesTheWindow => return Found::Unbuildable("a window".to_owned()),
     }
     if walk_says(&control, frame) != Said::Accepts {
-        // The tables measure a fill by the number 1 of the dtype it fills, which a list is not.
+        // The tables measure a fill by the integer 1 of the dtype it fills, which a list is not.
         return Found::Unbuildable(format!(
-            "the walk refuses the call of one value as a fill: {:?}",
+            "the walk refuses the call of a scalar as a fill: {:?}",
             walk_says(&control, frame)
         ));
     }
@@ -582,7 +582,7 @@ fn left_out_as_nested(param: &Param) -> Option<String> {
 }
 
 /// Why the patterns of a string method that matches many of them at once, and what `replace_many`
-/// replaces them by, are no cell of a grid that gives a parameter a value taken of one value: each
+/// replaces them by, are no cell of a grid that gives a parameter a value taken of a scalar: each
 /// is a list of strings, which no value of the sample is, whether it is the one list for the whole
 /// column that `contains_any` and `replace_many` take or also, as `extract_many` and `find_many`
 /// take it, a list for each row, and Polars refuses a single string.
@@ -715,9 +715,9 @@ fn window_known() -> Vec<Known<VerdictKind>> {
                 ],
             ),
             "the correlation and the covariance of a value beside a value that head took of one \
-             are one value for each group, which Polars allows a window over where the values \
+             are a scalar for each group, which Polars allows a window over where the values \
              are as many as one another, which the data decide; the walk refuses the window over \
-             a value taken of one value wherever it is met, so it is stricter than Polars by \
+             a value taken of a scalar wherever it is met, so it is stricter than Polars by \
              design",
         )
         .saying("Polars Accepts and the walk RefusesTheWindow"),
@@ -759,7 +759,7 @@ fn known_no_filler_for_the_holidays() -> Known<VerdictKind> {
 }
 
 /// The key of a rolling method that follows a column, which the control the grid builds cannot
-/// give: the values of its sample are numbers and its keys are one value or the last of its
+/// give: the values of its sample are numbers and its keys are a scalar or the last of its
 /// columns tried.
 fn known_no_key_to_follow() -> Known<VerdictKind> {
     Known::new(
@@ -772,7 +772,7 @@ fn known_no_key_to_follow() -> Known<VerdictKind> {
                 "Expr.rolling_var_by(by)",
             ],
         ),
-        "no pair of the sample's columns gives a call of one value that Polars accepts: the values \
+        "no pair of the sample's columns gives a call of a scalar that Polars accepts: the values \
          it follows are numerics, and the last key tried is a Time, which a key cannot be; the \
          grids of the rolling methods hold the keys",
     )
@@ -786,7 +786,7 @@ fn known_no_string_to_read() -> Known<VerdictKind> {
         Pattern::new().is("parameter", "Expr.str.to_integer(base)"),
         "the control reads the string of the column the window partitions by, `k`: the call makes \
          an integer of it under the name of the column, and Polars then refuses it as the string \
-         key of the window, so the grid has no call of one value to take the base of; the grid of \
+         key of the window, so the grid has no call of a scalar to take the base of; the grid of \
          the bases holds the base of to_integer",
     )
     .saying("invalid series dtype: expected `String`")
@@ -828,7 +828,7 @@ fn fill_known() -> Vec<Known<VerdictKind>> {
             VerdictKind::Unavailable,
             Pattern::new().is("parameter", "Expr.get(index)"),
             "the control fills the index `get` reads with the string of a column, which Polars \
-             refuses as no integer at execution, so the grid has no call of one value to take the \
+             refuses as no integer at execution, so the grid has no call of a scalar to take the \
              index of: the grids of `value_reads.rs` cross every form of the index",
         )
         .saying("expected integers as index"),
@@ -866,7 +866,7 @@ fn fill_known() -> Vec<Known<VerdictKind>> {
                 Pattern::new().is("parameter", parameter),
                 reason,
             )
-            .saying("the walk refuses the call of one value as a fill")
+            .saying("the walk refuses the call of a scalar as a fill")
         }),
     );
     known.push(
@@ -990,7 +990,7 @@ fn ranking_keys() -> Choices<(Param, bool)> {
     let mut keys = Vec::new();
     for (label, param) in eligible.iter() {
         if is_a_sort_key(param.entry, param.parameter) {
-            keys.push((format!("{label} of one value"), (*param, false)));
+            keys.push((format!("{label} of a scalar"), (*param, false)));
             keys.push((format!("{label} of the rows"), (*param, true)));
         } else if param.method() == "polars.arg_sort_by"
             && matches!(param.parameter.name(), "exprs" | "more_exprs")
@@ -1013,9 +1013,9 @@ fn mapping_strategies() -> Choices<&'static str> {
     )
 }
 
-/// A key that a method took of one value ranks no rows in a window over a group, whatever way the
+/// A key that a method took of a scalar ranks no rows in a window over a group, whatever way the
 /// window gives its values: the sort of the rows and the indices they take are refused by Polars
-/// there, and the walk must say the same. The sort of one value by it is a value of one value,
+/// there, and the walk must say the same. The sort of a scalar by it is a value of a scalar,
 /// which every way a window gives its values takes.
 #[test]
 fn a_window_refuses_a_ranking_key_taken_of_one_value_under_every_mapping_strategy() {
@@ -1038,8 +1038,8 @@ fn a_window_refuses_a_ranking_key_taken_of_one_value_under_every_mapping_strateg
                 Some(strategy),
                 point.rows,
             );
-            // The rows ranked by a key that was taken of one value, and the indices they take, are
-            // refused; one value of the receiver sorted by it is one value, which a window takes.
+            // The rows ranked by a key that was taken of a scalar, and the indices they take, are
+            // refused; one value of the receiver sorted by it is a scalar, which a window takes.
             let refused = point.rows || param.method() == "polars.arg_sort_by";
             let verdict = match (refused, checked.window) {
                 (true, Found::BothRefuseTheWindow) => Verdict::Refuses,
@@ -1071,15 +1071,15 @@ enum ArgumentForm {
 impl ArgumentForm {
     fn expression(self, name: &str) -> Expression {
         match self {
-            Self::One => one_value(Some(name)),
-            Self::Taken => taken(&one_value(Some(name))),
+            Self::One => scalar(Some(name)),
+            Self::Taken => taken(&scalar(Some(name))),
             Self::Count => expression_from(
                 column(name),
                 vec![call(
                     "Expr.head",
                     vec![(
                         "n",
-                        Value::Expression(expression_from(number(2), Vec::new())),
+                        Value::Expression(expression_from(integer_literal(2), Vec::new())),
                     )],
                 )],
             ),
@@ -1105,7 +1105,7 @@ fn scalar_verdict(point: &ScalarPoint, frame: &DataFrame) -> Verdict {
     if param.method() == "Expr.slice" && param.name() == "length" {
         arguments.push((
             "offset",
-            Value::Expression(expression_from(number(0), Vec::new())),
+            Value::Expression(expression_from(integer_literal(0), Vec::new())),
         ));
     }
     // The key that ranks the values of `top_k_by` and `bottom_k_by`, whose count is tested.
@@ -1123,7 +1123,7 @@ fn scalar_verdict(point: &ScalarPoint, frame: &DataFrame) -> Verdict {
         let other = if param.name() == "n" { "value" } else { "n" };
         arguments.push((
             other,
-            Value::Expression(expression_from(number(1), Vec::new())),
+            Value::Expression(expression_from(integer_literal(1), Vec::new())),
         ));
     }
     methods.push(checked_call(param.entry, arguments).expect("the call"));
@@ -1166,7 +1166,7 @@ fn a_parameter_that_polars_reads_as_one_value_is_given_one_as_polars_asks_in_a_s
         }
         param
             .parameter
-            .one_value()
+            .scalar_form()
             .is_none()
             .then(|| "the parameter is not declared to take one scalar value".to_owned())
     });
@@ -1174,7 +1174,7 @@ fn a_parameter_that_polars_reads_as_one_value_is_given_one_as_polars_asks_in_a_s
         "argument",
         [
             ("one value", ArgumentForm::One),
-            ("a value taken of one value", ArgumentForm::Taken),
+            ("a value taken of a scalar", ArgumentForm::Taken),
             ("a count", ArgumentForm::Count),
             ("the rows", ArgumentForm::Rows),
         ],

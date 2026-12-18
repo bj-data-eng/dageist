@@ -1,13 +1,13 @@
-//! Changing what an expression begins with, and putting methods into it, taking
+//! Changing the root of an expression, and putting methods into it, taking
 //! them away, moving them and swapping them.
 
 use crate::support::{
-    call, col_call, col_then, expression_from, field, fixture_engine, integer_literal, many, step,
-    string_literal,
+    call, col_call, col_then, column_argument, expression_from, fixture_engine, integer_literal,
+    many, step, string_literal,
 };
-use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
+use dageist_catalog::allowed::{Context, Outer, Representative, ResultLength};
 use dageist_editor::allowed::{After, InsertionPoint};
-use dageist_editor::document::{Cause, EditProblem, checked_call, column_root, field_expression};
+use dageist_editor::document::{Cause, EditProblem, checked_call, column_expression, column_root};
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{Expression, RequestContext, Root, Segment};
 use serde_json::{Value as Json, json};
@@ -39,7 +39,7 @@ fn after_integers() -> InsertionPoint {
         Context::step(Outer::Select),
         After::Value {
             dtype: Representative::Int64,
-            shape: Shape::Many,
+            result_length: ResultLength::FrameLength,
         },
     )
 }
@@ -110,7 +110,7 @@ fn starting_from_when_makes_the_condition_with_a_test_and_a_then_and_an_otherwis
 
 #[test]
 fn beginning_with_element_makes_a_first_call_with_no_arguments() {
-    let document = read(vec![select(field("a"))]);
+    let document = read(vec![select(column_argument("a"))]);
     let edited = document
         .set_root_function(&item(), "polars.element")
         .expect("started");
@@ -157,7 +157,7 @@ fn a_method_is_no_first_call_of_an_expression() {
 fn a_method_added_where_the_tables_allow_polars_default_is_given_it() {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(fixture_engine(), &request);
-    let document = read(vec![select(field("a"))]);
+    let document = read(vec![select(column_argument("a"))]);
     let edited = document
         .insert_method(&item(), 0, "Expr.shift", Some(&after_integers()), questions)
         .expect("added");
@@ -175,7 +175,7 @@ fn a_method_added_where_the_tables_allow_polars_default_is_given_it() {
 fn a_method_added_where_no_context_is_known_has_a_hole_for_its_argument() {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(fixture_engine(), &request);
-    let edited = read(vec![select(field("a"))])
+    let edited = read(vec![select(column_argument("a"))])
         .insert_method(&item(), 0, "Expr.shift", None, questions)
         .expect("added");
     assert_steps(
@@ -191,7 +191,7 @@ fn a_method_added_where_no_context_is_known_has_a_hole_for_its_argument() {
 fn a_method_that_takes_no_argument_is_added_with_none() {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(fixture_engine(), &request);
-    let edited = read(vec![select(field("a"))])
+    let edited = read(vec![select(column_argument("a"))])
         .insert_method(&item(), 0, "Expr.abs", Some(&after_integers()), questions)
         .expect("added");
     assert_steps(
@@ -204,7 +204,7 @@ fn a_method_that_takes_no_argument_is_added_with_none() {
 fn a_method_whose_argument_may_be_left_to_polars_is_added_without_it() {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(fixture_engine(), &request);
-    let edited = read(vec![select(field("a"))])
+    let edited = read(vec![select(column_argument("a"))])
         .insert_method(&item(), 0, "Expr.str.strip_chars", None, questions)
         .expect("added");
     // Left out, it trims whitespace.
@@ -221,7 +221,7 @@ fn a_method_whose_argument_may_be_left_to_polars_is_added_without_it() {
 fn what_a_method_must_be_given_besides_its_argument_is_added_as_a_hole_or_is_left_out() {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(fixture_engine(), &request);
-    let edited = read(vec![select(field("a"))])
+    let edited = read(vec![select(column_argument("a"))])
         .insert_method(&item(), 0, "Expr.str.replace", None, questions)
         .expect("added");
     // The pattern is a literal, so there is no expression yet; what replaces a match is an
@@ -463,11 +463,11 @@ fn swapping_a_method_carries_the_argument_into_the_shape_the_new_method_holds() 
 #[test]
 fn the_first_call_that_reads_a_column_is_the_first_call_of_the_expression_that_reads_it() {
     let root = column_root("a").expect("a");
-    assert_eq!(field_expression("a").expect("a").root(), &root);
+    assert_eq!(column_expression("a").expect("a").root(), &root);
     // Both take the name as a string, owned or borrowed, as `Expression::input` does.
     assert_eq!(
-        field_expression(String::from("a")).expect("a"),
-        field_expression("a").expect("a")
+        column_expression(String::from("a")).expect("a"),
+        column_expression("a").expect("a")
     );
     assert_eq!(Expression::input(String::from("t")), Expression::input("t"));
 }
@@ -552,7 +552,7 @@ fn wrapping_the_first_call_makes_the_first_call_alone_the_first_value() {
     assert_steps(
         &edited,
         vec![select(expression_from(
-            call("polars.coalesce", json!({ "exprs": field("a") })),
+            call("polars.coalesce", json!({ "exprs": column_argument("a") })),
             vec![call("Expr.abs", json!({}))],
         ))],
     );
@@ -716,7 +716,7 @@ fn a_function_that_takes_no_expression_cannot_wrap_an_expression() {
 
 #[test]
 fn a_method_is_no_function_to_wrap_an_expression_in() {
-    let document = read(vec![select(field("a"))]);
+    let document = read(vec![select(column_argument("a"))]);
     let error = refused(document.wrap_expression(&root(), "Expr.abs"));
     assert!(matches!(
         error.problem(),
@@ -739,7 +739,7 @@ fn only_a_method_or_a_first_call_is_wrapped_and_a_method_that_is_not_there_is_no
     let error = refused(document.wrap_expression(&item(), "polars.coalesce"));
     assert!(matches!(error.problem(), EditProblem::WrongLocation { .. }));
     let past = refused(document.wrap_expression(&method(3), "polars.coalesce"));
-    assert!(matches!(past.problem(), EditProblem::Nothing));
+    assert!(matches!(past.problem(), EditProblem::Absent));
     assert_eq!(past.location(), &method(3));
 }
 

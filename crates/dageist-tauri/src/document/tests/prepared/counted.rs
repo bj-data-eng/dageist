@@ -89,7 +89,7 @@ impl Previews for CountedFailure {
 impl InputReads for CountedFailure {
     unexpected_operations! {
         read_column(_cx: &RequestContext, _frame: &Frame, _name: &str) -> Result<ConnectedColumn, QueryError<InputError>>;
-        read_parameter(_cx: &RequestContext, _dtype: &str, _text: &str) -> Result<Scalar, QueryError<InputError>>;
+        parse_parameter(_cx: &RequestContext, _dtype: &str, _text: &str) -> Result<Scalar, QueryError<InputError>>;
         describe_inputs(_cx: &RequestContext, _inputs: &Inputs) -> Result<Vec<InputDescription>, QueryError<InputError>>;
     }
 }

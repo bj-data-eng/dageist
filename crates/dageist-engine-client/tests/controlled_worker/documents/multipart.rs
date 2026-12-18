@@ -27,13 +27,13 @@ use dageist_engine_contract::DocumentDtype;
 use crate::scenarios::*;
 use crate::support::*;
 
-fn assert_multipart_walk_field(field: &Field) {
+fn assert_multipart_walk_column(field: &Field) {
     assert_eq!(field.dtype(), &Dtype::Int64);
     let prefix = field
         .name()
-        .strip_suffix(MULTIPART_WALK_FIELD_TAIL)
+        .strip_suffix(MULTIPART_WALK_COLUMN_TAIL)
         .expect("the large field retains its authenticated final bytes");
-    assert_eq!(prefix.len(), multipart_walk_field_prefix_len());
+    assert_eq!(prefix.len(), multipart_walk_column_prefix_len());
     assert!(prefix.bytes().all(|byte| byte == b'x'));
 }
 
@@ -54,10 +54,10 @@ impl<'doc> DocumentGate<'doc> for MultipartWalkGate<'doc> {
             self.final_release.exists(),
             "no gate before the last chunk can be sent"
         );
-        let [field] = turn.schema.fields() else {
+        let [field] = turn.schema.columns() else {
             panic!("expected one large-schema field");
         };
-        assert_multipart_walk_field(field);
+        assert_multipart_walk_column(field);
         assert!(!self.visited.replace(true));
 
         // A small typed terminal isolates peer-to-client Walk reassembly from
@@ -106,7 +106,7 @@ fn a_multipart_walk_reaches_its_exact_borrowed_gate() {
         let result = client.execute_document(
             &request,
             &Inputs::new(),
-            DocumentMode::Plan {
+            DocumentMode::SchemaResolution {
                 source: &source,
                 stop: &|| false,
             },
@@ -129,7 +129,7 @@ fn a_multipart_walk_reaches_its_exact_borrowed_gate() {
     });
     assert_eq!(ready(&client).epoch, epoch);
     assert_eq!(
-        read_date(&client, "ordinary request after multipart Walk"),
+        parse_date(&client, "ordinary request after multipart Walk"),
         "3:ordinary request after multipart Walk"
     );
     assert_eq!(fixture.launches().len(), 1);
@@ -138,7 +138,7 @@ fn a_multipart_walk_reaches_its_exact_borrowed_gate() {
 }
 
 #[test]
-fn a_stopped_plan_drains_its_multipart_walk() {
+fn a_stopped_schema_resolution_drains_its_multipart_walk() {
     let fixture = Fixture::new();
     let client = fixture.client("frame-document-parked-walk-stop", TimeZonePolicy::Validate);
     let hello = ready(&client);
@@ -154,7 +154,7 @@ fn a_stopped_plan_drains_its_multipart_walk() {
         .execute_document(
             &request,
             &Inputs::new(),
-            DocumentMode::Plan {
+            DocumentMode::SchemaResolution {
                 source: &source,
                 stop: &|| partial.is_file(),
             },
@@ -167,12 +167,12 @@ fn a_stopped_plan_drains_its_multipart_walk() {
                 visited: Rc::clone(&visited),
             },
         )
-        .expect("the announced Walk drains under the original Plan's Stop");
+        .expect("the announced Walk drains under the original schema resolution's Stop");
     assert!(result.is_none() && !visited.get());
     assert!(released.is_file());
     assert!(Instant::now() < request.deadline());
     assert_eq!(
-        read_date(&client, "ordinary request after multipart Walk"),
+        parse_date(&client, "ordinary request after multipart Walk"),
         "3:ordinary request after multipart Walk"
     );
     assert_eq!(ready(&client).epoch, epoch);
@@ -200,11 +200,11 @@ impl<'doc> DocumentGate<'doc> for MultipartTerminalGate<'doc> {
             (index, index, &self.steps[index])
         );
         if index == 0 {
-            let [wide, amount] = turn.schema.fields() else {
+            let [wide, amount] = turn.schema.columns() else {
                 panic!("the source Walk has its two fields, in order");
             };
-            assert_multipart_walk_field(wide);
-            assert_eq!(amount, &self.narrow.fields()[0]);
+            assert_multipart_walk_column(wide);
+            assert_eq!(amount, &self.narrow.columns()[0]);
         } else {
             assert_eq!(turn.schema, self.narrow);
         }
@@ -232,7 +232,7 @@ fn a_multipart_document_terminal_preserves_the_ordered_report_and_output() {
     let epoch = hello.epoch;
     let source = scan_fixture(&client);
     let steps = ["select", "reverse-after-multipart"].map(|step| StepId::new(step).unwrap());
-    let calls = multipart_terminal_plan_calls();
+    let calls = multipart_terminal_schema_resolution_calls();
     let request = context(MARKER_BUDGET * 2);
     let visited = Rc::new(Cell::new(0));
     let narrow = amount_schema();
@@ -258,7 +258,7 @@ fn a_multipart_document_terminal_preserves_the_ordered_report_and_output() {
         let result = client.execute_document(
             &request,
             &Inputs::new(),
-            DocumentMode::Plan {
+            DocumentMode::SchemaResolution {
                 source: &source,
                 stop: &|| false,
             },
@@ -282,13 +282,13 @@ fn a_multipart_document_terminal_preserves_the_ordered_report_and_output() {
         output: Some(output),
     }) = result.expect("the exact terminal report follows both accepted Walk turns")
     else {
-        panic!("the complete Plan returns its ordered report and Frame grant");
+        panic!("the complete schema resolution returns its ordered report and Frame grant");
     };
-    let [wide, amount] = reported.fields() else {
+    let [wide, amount] = reported.columns() else {
         panic!("the report retains the complete original schema");
     };
-    assert_multipart_walk_field(wide);
-    assert_eq!(amount, &narrow.fields()[0]);
+    assert_multipart_walk_column(wide);
+    assert_eq!(amount, &narrow.columns()[0]);
     let [first, second] = observed.as_slice() else {
         panic!("the report preserves both admitted observations");
     };
@@ -334,7 +334,7 @@ impl<'doc> DocumentGate<'doc> for MultipartDecideGate<'doc> {
         assert_eq!(thread::current().id(), self.caller);
         assert!(std::ptr::eq(turn.questions.request, self.request));
         assert_eq!((turn.index, turn.ordinal, turn.id), (0, 0, self.step));
-        let [field] = turn.schema.fields() else {
+        let [field] = turn.schema.columns() else {
             panic!("the Walk exposes the single authored column");
         };
         assert_eq!(field.dtype(), &Dtype::Int64);
@@ -378,7 +378,7 @@ fn check_multipart_decide(case: MultipartDecideFixture) {
     let result = client.execute_document(
         &request,
         &Inputs::new(),
-        DocumentMode::Plan {
+        DocumentMode::SchemaResolution {
             source: &source,
             stop: &|| false,
         },
@@ -420,11 +420,12 @@ fn check_multipart_decide(case: MultipartDecideFixture) {
         source: actual,
         steps: observed,
         output: Some(output),
-    }) = result.expect("the peer reads the full multipart Decide and completes this Plan")
+    }) = result
+        .expect("the peer reads the full multipart Decide and completes this schema resolution")
     else {
-        panic!("expected the complete Plan with its output Frame");
+        panic!("expected the complete schema resolution with its output Frame");
     };
-    let [original] = actual.fields() else {
+    let [original] = actual.columns() else {
         panic!("the terminal preserves the original field");
     };
     assert_eq!(original.dtype(), &Dtype::Int64);
@@ -434,7 +435,7 @@ fn check_multipart_decide(case: MultipartDecideFixture) {
     };
     assert_eq!((step.index, &step.id), (0, &steps[0]));
     assert!(matches!(step.rows, StepRows::NotCounted));
-    let narrow = Schema::try_from_fields(vec![Field::new("kept", Dtype::Int64)]).unwrap();
+    let narrow = Schema::try_from_columns(vec![Field::new("kept", Dtype::Int64)]).unwrap();
     assert!(matches!(&step.outcome, NativeOutcome::Valid { schema, .. } if schema == &narrow));
     assert_eq!(
         client.schema(&context(CALL_BUDGET), &output).unwrap(),
@@ -469,10 +470,10 @@ impl<'doc> DocumentGate<'doc> for MultipartLookupGate<'doc> {
             .table_schema("lookup")?
             .expect("the exact named lookup has its native schema");
         assert!(epoch_marker(self.fixture, "lookup-release-last", self.epoch).exists());
-        let [field] = lookup.fields() else {
+        let [field] = lookup.columns() else {
             panic!("expected the large lookup field");
         };
-        assert_multipart_walk_field(field);
+        assert_multipart_walk_column(field);
         fs::write(
             epoch_marker(self.fixture, "lookup-observed", self.epoch),
             [],
@@ -490,7 +491,7 @@ impl<'doc> DocumentGate<'doc> for MultipartLookupGate<'doc> {
 }
 
 #[test]
-fn a_multipart_named_lookup_returns_to_the_original_plan_gate() {
+fn a_multipart_named_lookup_returns_to_the_original_schema_resolution_gate() {
     let fixture = Fixture::new();
     let client = fixture.client("frame-document-multipart-lookup", TimeZonePolicy::Validate);
     let hello = ready(&client);
@@ -532,7 +533,7 @@ fn a_multipart_named_lookup_returns_to_the_original_plan_gate() {
         let result = client.execute_document(
             &request,
             &inputs,
-            DocumentMode::Plan {
+            DocumentMode::SchemaResolution {
                 source: &source,
                 stop: &|| false,
             },
@@ -555,14 +556,15 @@ fn a_multipart_named_lookup_returns_to_the_original_plan_gate() {
         source: original,
         steps: observed,
         output: Some(output),
-    }) = result.expect("the borrowed gate finishes its Plan after the complete child reply")
+    }) = result
+        .expect("the borrowed gate finishes its schema resolution after the complete child reply")
     else {
-        panic!("expected the exact Plan report and output");
+        panic!("expected the exact schema resolution report and output");
     };
     let narrow = amount_schema();
     assert_eq!(original, narrow);
     let [step] = observed.as_slice() else {
-        panic!("the source Plan has one admitted step");
+        panic!("the source schema resolution has one admitted step");
     };
     assert_eq!((step.index, &step.id), (0, &steps[0]));
     assert!(matches!(step.rows, StepRows::NotCounted));
@@ -671,7 +673,7 @@ fn check_multipart_cast_literal(case: MultipartCastLiteralFixture) {
     let result = client.execute_document(
         &request,
         &inputs,
-        DocumentMode::Plan {
+        DocumentMode::SchemaResolution {
             source: &source,
             stop: &|| false,
         },
@@ -713,9 +715,10 @@ fn check_multipart_cast_literal(case: MultipartCastLiteralFixture) {
         source: reported,
         steps: observed,
         output: Some(output),
-    }) = result.expect("the oversized child request and result complete the ordinary Plan")
+    }) = result
+        .expect("the oversized child request and result complete the ordinary schema resolution")
     else {
-        panic!("expected the ordinary Plan report and Frame");
+        panic!("expected the ordinary schema resolution report and Frame");
     };
     let schema = amount_schema();
     assert_eq!(reported, schema);

@@ -14,20 +14,20 @@ pub mod table;
 mod tests;
 
 pub use adapt::{
-    LiteralWithoutDtype, Receiver, adapted_dtype, adapts_numbers_only, broadcasts,
-    could_be_taken_by_a_number, is_count, is_left_unresolved, is_refused_as_a_count, is_required,
-    keeps_its_dtype, operand_adapts, receiver_beside,
+    LiteralWithoutDtype, Receiver, adapted_dtype, adapts_to_numeric_only, broadcasts, is_count,
+    is_left_unresolved, is_numeric, is_refused_as_a_count, is_required, keeps_its_dtype,
+    operand_adapts, receiver_beside,
 };
 pub use columns::describe_columns;
-pub use context::{Context, Nested, Outer, Position};
+pub use context::{Context, ContextPosition, Nested, Outer};
 pub use count::Count;
 pub use dtype::{Inner, Representative, ResultDtype};
 pub use eligibility::{
-    ReasonParts, ReceiverFit, argument_dtypes, check_conversions, check_options, count_refusal,
-    default_word, on_receiver, options, read_as_of, reason_parts, recorded_refusal,
+    ReasonParts, ReceiverFit, argument_dtypes, check_casts, check_options, count_refusal,
+    default_word, measured_as_of, on_receiver, options, reason_parts, recorded_refusal,
     refusal_of_a_connected_list, refuse_a_call_the_tables_refuse_after_lists,
     refuse_a_count_that_may_not_end, refuse_a_receiver_not_judged, refuse_an_argument_not_judged,
-    rule_forbids, rule_forbids_a_column_place_the_table_lacks,
+    rule_forbids, rule_forbids_a_column_index_the_table_lacks,
     rule_forbids_a_column_read_in_a_pivot, rule_forbids_a_datetime_nanoseconds_do_not_hold,
     rule_forbids_a_dtype_with_no_one_or_zero, rule_forbids_a_folded_function_in_a_join_key,
     rule_forbids_a_grouped_name_given_twice, rule_forbids_a_key_known_not_elementwise,
@@ -41,18 +41,18 @@ pub use measuring_frame::without_the_measuring_frame;
 pub use rules::{
     FillGiven, Opaque, ReinterpretGiven, SampleGiven, ShiftFill, Shifted, StringListLiteral,
     boolean_needed, clause_quotes_polars, forbids, forbids_a_folded_function_in_a_key,
-    forbids_an_array_cut_of, forbids_argument, forbids_argument_of_classes, forbids_constants,
-    forbids_conversion, forbids_decay, forbids_end, forbids_explode_of, forbids_explode_of_none,
-    forbids_fill_given, forbids_gather_indices_of, forbids_non_elementwise_key, forbids_numbers,
-    forbids_overlapping_with_leftmost, forbids_per_key_booleans, forbids_receiver,
-    forbids_reinterpret_given, forbids_repeated_key_names, forbids_replacement_lists,
-    forbids_sample_given, forbids_shift_fill, forbids_unique_key_without_dtype,
-    forbids_unique_keys, forbids_unnest_name, forbids_unnest_of, forbids_unpivot_name,
-    forbids_week_mask, format_refusal, governing, is_a_having_predicate, is_a_pattern,
-    key_count_rule, rule_governs, rule_needs_boolean_end, rule_statement, unpivot_opaque_meeting,
-    width_of_an_array_cut,
+    forbids_an_array_slice_of, forbids_argument, forbids_argument_of_classes, forbids_constants,
+    forbids_conversion, forbids_decay, forbids_end, forbids_explode_of,
+    forbids_explode_without_columns, forbids_fill_given, forbids_gather_indices_of,
+    forbids_integers, forbids_non_elementwise_key, forbids_overlapping_with_leftmost,
+    forbids_per_key_booleans, forbids_receiver, forbids_reinterpret_given,
+    forbids_repeated_key_names, forbids_replacement_lists, forbids_sample_given,
+    forbids_shift_fill, forbids_unique_key_without_dtype, forbids_unique_keys, forbids_unnest_name,
+    forbids_unnest_of, forbids_unpivot_name, forbids_week_mask, format_refusal, governing,
+    is_a_having_predicate, is_a_pattern, key_count_rule, rule_governs, rule_needs_boolean_end,
+    rule_statement, unpivot_opaque_supertype, width_of_an_array_slice,
 };
-pub use table::{Outcome, Produces, Reason, Shape, dtype_name, unknown_dtype};
+pub use table::{Outcome, Produces, Reason, ResultLength, dtype_name, unknown_dtype};
 
 #[cfg(test)]
 mod measuring_frame_tests;

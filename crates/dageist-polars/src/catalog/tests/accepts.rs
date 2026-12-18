@@ -123,7 +123,7 @@ const TAKEN_OF_ANY_DTYPE: [&str; 2] = ["Expr.struct.json_encode", "Expr.list.exp
 
 /// The methods that read a time zone a `Datetime` has: Polars refuses the sample's `ts`, which has
 /// none, and the sample's `tz` is the column of the group they take.
-const ONLY_WITH_A_ZONE: [&str; 2] = ["Expr.dt.base_utc_offset", "Expr.dt.dst_offset"];
+const TIME_ZONE_AWARE_ONLY: [&str; 2] = ["Expr.dt.base_utc_offset", "Expr.dt.dst_offset"];
 
 /// Whether a column of the groups `groups` is one an entry accepting `accepts` takes.
 fn accepted(accepts: &[Dtypes], groups: &[Dtypes]) -> bool {
@@ -226,11 +226,11 @@ fn arguments_for(entry: &Entry, column: &str, operand: &str) -> Arguments {
                 // and the length of `slice`, is one number, and Polars refuses a column. A quantile
                 // is a single share from 0 to 1.
                 Kind::Expression(_)
-                    if parameter.one_value().is_some() && parameter.name() == "quantile" =>
+                    if parameter.scalar_form().is_some() && parameter.name() == "quantile" =>
                 {
                     expression_arg(lit(0.5))
                 }
-                Kind::Expression(_) if parameter.one_value().is_some() => expression_arg(lit(1)),
+                Kind::Expression(_) if parameter.scalar_form().is_some() => expression_arg(lit(1)),
                 // The length or the count of characters of a `str` method is an integer.
                 Kind::Expression(_) if parameter.role().is_a_count() => expression_arg(col("i")),
                 Kind::Expression(_) if parameter.role() != Role::Plain => {
@@ -392,7 +392,7 @@ fn polars_resolves_each_method_on_every_dtype_it_claims_to_accept() {
         .filter(|entry| entry.applies() == Applies::Expression)
     {
         for (column, groups) in &columns() {
-            if *column == "ts" && ONLY_WITH_A_ZONE.contains(&entry.id().as_str()) {
+            if *column == "ts" && TIME_ZONE_AWARE_ONLY.contains(&entry.id().as_str()) {
                 continue;
             }
             if GIVE_SEVERAL_COLUMNS.contains(&entry.id().as_str()) {

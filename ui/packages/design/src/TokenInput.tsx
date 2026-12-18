@@ -1,5 +1,5 @@
 /**
- * @file The block that is typed in: a name, a string or a number. It is a
+ * @file The block that is entered: a name, a string or a numeric literal. It is a
  * block like any other at rest and an input while it is used. It reports
  * its value only when the edit is finished, on Enter or when it is left, and
  * puts back what it held when what was typed cannot be taken.
@@ -9,7 +9,7 @@ import { useEffect, useRef } from 'react';
 
 import { cx } from './cx';
 
-/** What is typed into a block: a name, a string shown between quotation marks, or a number. */
+/** What is typed into a block: a name, a string shown between quotation marks, or a numeric literal. */
 export type TokenInputKind = 'name' | 'string' | 'number';
 
 /** What a token input shows and reports. */
@@ -27,11 +27,11 @@ export interface TokenInputProps {
   readonly onCommit: (value: string) => void;
 }
 
-function widthOf(text: string): string {
-  return `${String(Math.max(text.length, 1))}ch`;
+function widthOf(value: string): string {
+  return `${String(Math.max(value.length, 1))}ch`;
 }
 
-/** Shows `value` in a block that can be typed in, and calls `onCommit` when an edit is finished. */
+/** Shows `value` in a block that can be entered, and calls `onCommit` when an edit is finished. */
 export function TokenInput({
   value,
   kind,
@@ -41,11 +41,11 @@ export function TokenInput({
   accepts,
   onCommit,
 }: TokenInputProps): React.JSX.Element {
-  const field = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (!focusNow) return;
-    field.current?.focus();
-    field.current?.select();
+    inputRef.current?.focus();
+    inputRef.current?.select();
   }, [focusNow]);
 
   return (
@@ -53,7 +53,7 @@ export function TokenInput({
       <input
         // Remounting on a new value discards any unfinished edit.
         key={value}
-        ref={field}
+        ref={inputRef}
         type="text"
         inputMode={kind === 'number' ? 'numeric' : 'text'}
         aria-label={label}

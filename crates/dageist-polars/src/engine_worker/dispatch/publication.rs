@@ -84,11 +84,11 @@ impl Connection {
             if let Some(retiring) = outcome.document_retirement() {
                 return reply(self.epoch, id, retiring).map(Some);
             }
-            let stopped = outcome.is_cooperatively_stopped_plan();
+            let stopped = outcome.is_cooperatively_stopped_schema_resolution();
             if stopped && !(document.is_some() && stop.as_ref().is_some_and(StopSignal::requested))
             {
                 return Err(WorkerError::Protocol(
-                    "Plan stopped without a matching request",
+                    "schema resolution stopped without a matching request",
                 ));
             }
             if document.as_ref().is_some_and(|document| {
@@ -254,7 +254,7 @@ impl Connection {
         }
         let settlement = stop.map(|stop| SettlementScope {
             kind: if record.document.is_some() {
-                StoppableCall::Plan
+                StoppableCall::SchemaResolution
             } else {
                 StoppableCall::WorkingRows
             },

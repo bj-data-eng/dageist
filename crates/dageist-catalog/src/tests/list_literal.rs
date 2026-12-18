@@ -64,7 +64,7 @@ fn a_list_of_types_python_does_not_infer_as_one_dtype_is_refused_by_the_rule_of_
 }
 
 #[test]
-fn a_list_given_the_dtype_of_one_value_is_refused_by_the_rule_of_a_list_dtype() {
+fn a_list_given_the_dtype_of_a_scalar_is_refused_by_the_rule_of_a_list_dtype() {
     let said = list_literal_dtype(&[Integer], Some(&Dtype::Int64)).expect_err("refused");
     assert_eq!(said.0, Rule::TypedListIsGivenAListDtype);
     assert_eq!(

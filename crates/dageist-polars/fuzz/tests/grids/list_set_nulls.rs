@@ -4,7 +4,7 @@
 //! the lists of the receiver with the lists of `other`. Polars means to accept a null as either:
 //! the documentation of the methods names no dtype or value they refuse, a null of a list is a null
 //! of a list in a select, a filter, `with_columns` and a window of one group, and on a table with
-//! no rows, and a set beside a list of nulls is a set. Where the null is one value that meets the
+//! no rows, and a set beside a list of nulls is a set. Where the null is a scalar that meets the
 //! lists of many rows or groups, its kernel reads the validity of the one beside the validity of
 //! the many and panics ("validity mask length must match the number of values"), in contexts and
 //! after calls that its engine decides: a Polars bug (#292), which the worker reports as "Polars
@@ -48,7 +48,7 @@
 //!   the rule of the elements refuses first;
 //! - a null that a call other than `cast` and `implode` keeps or makes (`shift`, `sort`, `replace`,
 //!   an operator beside it and the like): the cell would hold the call that precedes the set and
-//!   not the set, and Polars takes or panics on the null of one value the same wherever it comes
+//!   not the set, and Polars takes or panics on the null of a scalar the same wherever it comes
 //!   from.
 
 use dageist_catalog::allowed::{Context, Nested, Outer};
@@ -152,10 +152,10 @@ enum Given {
     /// The first of a column of lists, divided by one with `truncdiv`.
     TruncDivided,
     /// The first of a column of lists, its difference by 0.
-    DifferenceByNothing,
+    DiffByZero,
     /// The first of a column of lists, its `list.head` of a count that `is_empty` of a typed null
     /// makes.
-    CutByAnEmptiness,
+    ListHeadByIsEmpty,
     /// A typed null imploded and added to the first of a column of numbers, cast to the lists.
     ImplodedNullAdded,
     /// A column of lists, the control that is no null.
@@ -180,7 +180,7 @@ impl Given {
             ("a null with no dtype".to_owned(), Self::NullWithoutDtype),
             ("a null typed as a list".to_owned(), Self::NullWithDtype),
             ("a null cast to a list".to_owned(), Self::Cast),
-            ("a null whole number imploded".to_owned(), Self::Imploded),
+            ("a null integer imploded".to_owned(), Self::Imploded),
         ];
         for predicate in [Predicate::Literal, Predicate::Aggregate, Predicate::Column] {
             for (otherwise, words) in [(true, "a null and a null"), (false, "a null alone")] {
@@ -201,11 +201,11 @@ impl Given {
             ),
             (
                 "the first of a column of lists, diff by 0".to_owned(),
-                Self::DifferenceByNothing,
+                Self::DiffByZero,
             ),
             (
                 "the first of a column of lists, list.head by is_empty of a typed null".to_owned(),
-                Self::CutByAnEmptiness,
+                Self::ListHeadByIsEmpty,
             ),
             (
                 "an imploded typed null added to the first of a column".to_owned(),
@@ -263,14 +263,14 @@ impl Tail {
 
 /// Where the call stands: a context of the framework's, or one of the three the grid adds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Where {
+enum CallContext {
     ExpressionContext(ExpressionContext),
     /// The step `with_columns`.
     WithColumns,
     /// A group by that has no key.
     GroupWithNoKey,
-    /// A window over a key that is one value, a literal.
-    WindowOverOneValue,
+    /// A window over a key that is a scalar, a literal.
+    WindowOverAScalar,
 }
 
 /// One cell of the grid.
@@ -279,7 +279,7 @@ struct Point {
     side: Option<Side>,
     given: Option<Given>,
     method: Option<&'static str>,
-    context: Option<Where>,
+    context: Option<CallContext>,
     tail: Option<Tail>,
 }
 
@@ -319,7 +319,7 @@ fn first_of_the_lists(pivot: bool) -> Value {
 }
 
 /// The first of a column of numbers, which a pivot's aggregate reads as the lengths of its lists.
-fn first_of_the_numbers(pivot: bool) -> Value {
+fn first_of_the_integers(pivot: bool) -> Value {
     let (root, mut methods) = if pivot {
         (
             expression_from(call("polars.element", json!({})), Vec::new()),
@@ -369,11 +369,11 @@ fn side_of(given: Given, pivot: bool) -> Value {
             first_of_the_lists(pivot),
             [call("Expr.truncdiv", json!({ "other": int64_one() }))],
         ),
-        Given::DifferenceByNothing => then(
+        Given::DiffByZero => then(
             first_of_the_lists(pivot),
             [call("Expr.diff", json!({ "n": integer_literal(0) }))],
         ),
-        Given::CutByAnEmptiness => then(
+        Given::ListHeadByIsEmpty => then(
             first_of_the_lists(pivot),
             [call(
                 "Expr.list.head",
@@ -387,7 +387,7 @@ fn side_of(given: Given, pivot: bool) -> Value {
             null_with_dtype(),
             [
                 call("Expr.implode", json!({})),
-                call("Expr.add", json!({ "other": first_of_the_numbers(pivot) })),
+                call("Expr.add", json!({ "other": first_of_the_integers(pivot) })),
                 call("Expr.cast", json!({ "dtype": doc::dtype(LIST_OF_INT64) })),
             ],
         ),
@@ -400,12 +400,12 @@ fn side_of(given: Given, pivot: bool) -> Value {
 }
 
 /// The call the cell asks, with what follows it, and whether the context holds a predicate.
-fn held(point: &Point, context: Where) -> Result<Value, String> {
+fn held(point: &Point, context: CallContext) -> Result<Value, String> {
     let side = point.side.ok_or("no side")?;
     let given = point.given.ok_or("no null")?;
     let method = point.method.ok_or("no method")?;
     let tail = point.tail.ok_or("no tail")?;
-    let pivot = context == Where::ExpressionContext(ExpressionContext::PivotAggregate);
+    let pivot = context == CallContext::ExpressionContext(ExpressionContext::PivotAggregate);
     let nulled = side_of(given, pivot);
     // What stands on the other side is the column of lists the world holds, or the values of the
     // group in a pivot's aggregate.
@@ -421,8 +421,8 @@ fn held(point: &Point, context: Where) -> Result<Value, String> {
 }
 
 /// What a context that needs a predicate, or one value for each group, follows the call with.
-fn predicate_methods(context: Where) -> Vec<Value> {
-    let Where::ExpressionContext(ExpressionContext::Context(context)) = context else {
+fn predicate_methods(context: CallContext) -> Vec<Value> {
+    let CallContext::ExpressionContext(ExpressionContext::Context(context)) = context else {
         return Vec::new();
     };
     let tested = || call("Expr.is_not_null", json!({}));
@@ -456,14 +456,14 @@ fn case_of(point: &Point) -> Result<Case, String> {
     let held = held(point, context)?;
     let working = working();
     match context {
-        Where::ExpressionContext(ExpressionContext::Context(context)) => {
+        CallContext::ExpressionContext(ExpressionContext::Context(context)) => {
             contexts::at(context, held, working)
         }
-        Where::ExpressionContext(
+        CallContext::ExpressionContext(
             ExpressionContext::Window | ExpressionContext::WindowThatJoins,
         ) => {
             let mut over = json!({ "partition_by": many(vec![column("k")]) });
-            if context == Where::ExpressionContext(ExpressionContext::WindowThatJoins) {
+            if context == CallContext::ExpressionContext(ExpressionContext::WindowThatJoins) {
                 over["mapping_strategy"] = json!({ "choice": "join" });
             }
             Case::of_step(
@@ -473,7 +473,7 @@ fn case_of(point: &Point) -> Result<Case, String> {
                 Connections::new(),
             )
         }
-        Where::ExpressionContext(ExpressionContext::PivotAggregate) => Case::of_step(
+        CallContext::ExpressionContext(ExpressionContext::PivotAggregate) => Case::of_step(
             "LazyFrame.pivot",
             json!({
                 "on": { "columns": ["k"] },
@@ -485,13 +485,13 @@ fn case_of(point: &Point) -> Result<Case, String> {
             working,
             Connections::new().table("on_k", df!("k" => ["a", "b"]).expect("the values")),
         ),
-        Where::WithColumns => Case::of_step(
+        CallContext::WithColumns => Case::of_step(
             "LazyFrame.with_columns",
             json!({ "exprs": many(vec![held]) }),
             working,
             Connections::new(),
         ),
-        Where::GroupWithNoKey => Case::of_grouping(
+        CallContext::GroupWithNoKey => Case::of_grouping(
             json!({}),
             vec![call(
                 "LazyGroupBy.agg",
@@ -500,7 +500,7 @@ fn case_of(point: &Point) -> Result<Case, String> {
             working,
             Connections::new(),
         ),
-        Where::WindowOverOneValue => Case::of_step(
+        CallContext::WindowOverAScalar => Case::of_step(
             "LazyFrame.select",
             json!({ "exprs": many(vec![then(
                 held,
@@ -524,7 +524,7 @@ fn pivot_values(point: &Point) -> String {
 fn judged(point: &Point, question: &Question) -> Judged<Outcome> {
     let case = case_of(point);
     let select = point.context
-        == Some(Where::ExpressionContext(ExpressionContext::Context(
+        == Some(CallContext::ExpressionContext(ExpressionContext::Context(
             Context::step(Outer::Select),
         )));
     let held_to_polars = case
@@ -539,15 +539,15 @@ fn judged(point: &Point, question: &Question) -> Judged<Outcome> {
     }
 }
 
-fn contexts_of_the_cell() -> Choices<Where> {
+fn contexts_of_the_cell() -> Choices<CallContext> {
     ExpressionContext::axis("context")
-        .map(Where::ExpressionContext)
+        .map(CallContext::ExpressionContext)
         .and(Choices::of(
             "context",
             [
-                ("with_columns", Where::WithColumns),
-                ("group by with no key", Where::GroupWithNoKey),
-                ("window over one value", Where::WindowOverOneValue),
+                ("with_columns", CallContext::WithColumns),
+                ("group by with no key", CallContext::GroupWithNoKey),
+                ("window over one value", CallContext::WindowOverAScalar),
             ],
         ))
 }
@@ -578,9 +578,9 @@ fn set_nulls_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The labels of the nulls the grid crosses that are one value: a literal with no dtype, one typed
+/// The labels of the nulls the grid crosses that are a scalar: a literal with no dtype, one typed
 /// and one cast, and the conditions whose predicate is a literal or an aggregate.
-fn one_value_nulls() -> Vec<String> {
+fn scalar_nulls() -> Vec<String> {
     Given::all()
         .into_iter()
         .filter(|(_, given)| {
@@ -598,8 +598,8 @@ fn one_value_nulls() -> Vec<String> {
 
 /// What the grid leaves to a `Known` line.
 fn known() -> Vec<Known<Kind>> {
-    let mut one_value = one_value_nulls();
-    one_value.push("the first of a column of lists, diff by 0".to_owned());
+    let mut scalar = scalar_nulls();
+    scalar.push("the first of a column of lists, diff by 0".to_owned());
     let at_then: Vec<String> = Given::all()
         .into_iter()
         .filter(|(_, given)| matches!(given, Given::Condition(_, false)))
@@ -607,10 +607,10 @@ fn known() -> Vec<Known<Kind>> {
         .collect();
     vec![
         // The Polars bug candidates: the walk models what Polars is meant to accept, which is a set
-        // beside a null of one value and beside the values that make a validity of the wrong length.
+        // beside a null of a scalar and beside the values that make a validity of the wrong length.
         Known::new(
             Kind::PolarsPanicked,
-            Pattern::new().one_of("null", one_value),
+            Pattern::new().one_of("null", scalar),
             "Polars means to accept a set beside a null or a value that is no list of its rows, \
              and its kernel reads the validity of the one value beside the validity of the lists \
              of many rows or groups and panics, in the contexts and after the calls its engines \
@@ -715,7 +715,7 @@ fn known() -> Vec<Known<Kind>> {
                 .one_of(
                     "null",
                     [
-                        "a null whole number imploded",
+                        "a null integer imploded",
                         "the first of a column of lists, diff by 0",
                     ],
                 )

@@ -8,7 +8,7 @@
 //!
 //! Python refuses no argument of these before Polars is asked, as `list.py` and `array.py` read,
 //! but it turns what it is given into an expression: a Python collection is `pl.lit(collection)`, a
-//! list literal, which is one value of the dtype `List(T)`, and `dot` makes a sequence an array
+//! list literal, which is a scalar of the dtype `List(T)`, and `dot` makes a sequence an array
 //! with `lit(sequence).list.to_array(len(sequence))`, so a document writes that as the calls it is.
 //! A list that stands where Polars takes an array is refused by Polars, whatever the rows.
 //!
@@ -1007,7 +1007,7 @@ fn known() -> Vec<Known<Kind>> {
         .map(Known::shared),
     );
     known.extend(known_operands());
-    known.extend(known_meetings());
+    known.extend(known_set_methods());
     known
 }
 
@@ -1038,11 +1038,11 @@ const NO_CLASS_ELEMENTS: [&str; 12] = [
 
 /// What the grids leave to a `Known` line: the data, the schema and the rows of a set method, the
 /// numeric literal without an explicit dtype and the null given a dtype, and the first row.
-fn known_meetings() -> Vec<Known<Kind>> {
+fn known_set_methods() -> Vec<Known<Kind>> {
     let null_with_dtype = ["a typed null", "null as "];
-    let first_row = "the first row is one value on every table that has a row, which Polars meets \
-                     with each of the rows of the others or takes as one value, and the walk reads \
-                     it as a count the data decide, which is neither one value nor the table's \
+    let first_row = "the first row is a scalar on every table that has a row, which Polars meets \
+                     with each of the rows of the others or takes as a scalar, and the walk reads \
+                     it as a count the data decide, which is neither a scalar nor the table's \
                      rows: stricter by design (#232)";
     [
         Known::new(
@@ -1121,7 +1121,7 @@ fn known_meetings() -> Vec<Known<Kind>> {
             Pattern::new()
                 .one_of("method", SETS)
                 .contains_one_of("other", ["typed ["]),
-            "Polars casts a list literal to the dtype of the list it meets, as one value, where \
+            "Polars casts a list literal to the dtype of the list it meets, as a scalar, where \
              the tables, measured with columns, record the cast of a column it refuses (#258)",
         )
         .saying("not supported"),

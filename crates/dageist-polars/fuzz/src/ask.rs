@@ -18,7 +18,7 @@
 //! does not reach it.
 
 use crate::entry_of;
-use dageist_catalog::allowed::{Context, Position, Representative};
+use dageist_catalog::allowed::{Context, ContextPosition, Representative};
 use dageist_catalog::{DefaultValue, EntryKind, Kind};
 use dageist_editor::allowed;
 use dageist_editor::document::{Step, WalkedExpression};
@@ -142,7 +142,7 @@ pub struct Refused {
 
 /// What Polars did at the schema resolution of the step.
 #[derive(Debug, Clone)]
-pub struct Planned {
+pub struct Resolved {
     /// The schema of the table the step gives, or why Polars refused to work it out.
     pub schema: Result<SchemaRef, Refused>,
     /// The expressions of the step, those inside another expression's arguments first.
@@ -162,7 +162,7 @@ pub fn guarded<T>(step: &Step, ask: impl FnOnce() -> T) -> T {
             .downcast_ref::<&str>()
             .map(|text| (*text).to_owned())
             .or_else(|| payload.downcast_ref::<String>().cloned())
-            .unwrap_or_else(|| "something that is no text".to_owned());
+            .unwrap_or_else(|| "something that is no message".to_owned());
         panic!(
             "Polars panicked when it was asked of the step {:?} of {}: {}",
             step.id().as_str(),
@@ -186,39 +186,43 @@ pub fn first_line(text: &str) -> String {
 /// arguments of its call, or of a call that follows it, and the items of the lists and the
 /// expressions that they hold.
 pub fn expression_at<'a>(step: &'a Step, location: &Location) -> Option<&'a Expression> {
-    enum Node<'a> {
+    enum Entered<'a> {
         Call(&'a Call),
         Value(&'a Value),
         Expression(&'a Expression),
     }
-    fn enter(value: &Value) -> Node<'_> {
+    fn enter(value: &Value) -> Entered<'_> {
         match value {
-            Value::Expression(expression) => Node::Expression(expression),
-            other => Node::Value(other),
+            Value::Expression(expression) => Entered::Expression(expression),
+            other => Entered::Value(other),
         }
     }
-    let mut node = Node::Call(step.call());
+    let mut node = Entered::Call(step.call());
     for (at, segment) in location.path().iter().enumerate() {
         node = match (node, segment) {
-            (Node::Call(call), Segment::Parameter(name)) => enter(call.argument(name)?),
-            (Node::Call(_), Segment::Method(method)) if at == 0 => {
-                Node::Call(step.methods().get(*method)?)
+            (Entered::Call(call), Segment::Parameter(name)) => enter(call.argument(name)?),
+            (Entered::Call(_), Segment::Method(method)) if at == 0 => {
+                Entered::Call(step.methods().get(*method)?)
             }
-            (Node::Value(Value::List(items)), Segment::Item(item)) => enter(items.get(*item)?),
-            (Node::Value(Value::Pairs(pairs)), Segment::Key(item)) => enter(&pairs.get(*item)?.0),
-            (Node::Value(Value::Pairs(pairs)), Segment::Value(item)) => enter(&pairs.get(*item)?.1),
-            (Node::Expression(expression), Segment::Root) => match expression.root() {
-                Root::Call(call) => Node::Call(call),
+            (Entered::Value(Value::List(items)), Segment::Item(item)) => enter(items.get(*item)?),
+            (Entered::Value(Value::Pairs(pairs)), Segment::Key(item)) => {
+                enter(&pairs.get(*item)?.0)
+            }
+            (Entered::Value(Value::Pairs(pairs)), Segment::Value(item)) => {
+                enter(&pairs.get(*item)?.1)
+            }
+            (Entered::Expression(expression), Segment::Root) => match expression.root() {
+                Root::Call(call) => Entered::Call(call),
                 Root::Input(_) | Root::Hole => return None,
             },
-            (Node::Expression(expression), Segment::Method(method)) => {
-                Node::Call(expression.methods().get(*method)?)
+            (Entered::Expression(expression), Segment::Method(method)) => {
+                Entered::Call(expression.methods().get(*method)?)
             }
             _ => return None,
         };
     }
     match node {
-        Node::Expression(expression) => Some(expression),
+        Entered::Expression(expression) => Some(expression),
         _ => None,
     }
 }
@@ -274,9 +278,10 @@ pub fn claimed_class(
     by_group: bool,
 ) -> Option<Representative> {
     match insertion_point?.after() {
-        allowed::After::Value { dtype, shape }
-            if by_group && shape != dageist_catalog::allowed::Shape::One =>
-        {
+        allowed::After::Value {
+            dtype,
+            result_length: shape,
+        } if by_group && shape != dageist_catalog::allowed::ResultLength::Scalar => {
             dageist_catalog::allowed::Inner::of_class(dtype).map(Representative::List)
         }
         allowed::After::Value { dtype, .. } => Some(dtype),
@@ -288,7 +293,7 @@ pub fn claimed_class(
 /// begins it (its first call or a connected input) and after each of its methods, as Polars is held
 /// to it: in an aggregate and a predicate of a group by, what is many values is a list of them for
 /// each group, and what begins it is held to what [`class_at_root`] says there as elsewhere, for a
-/// numeric literal without an explicit dtype is one value, of which no group makes a list.
+/// numeric literal without an explicit dtype is a scalar, of which no group makes a list.
 #[must_use]
 pub fn claimed_classes(
     step: &Step,
@@ -327,9 +332,14 @@ fn held_back_sample(step: &Step, index: usize) -> Refused {
 
 /// Resolves the schema of `step`, the `index`th of a document, on `source`, and the dtypes of its
 /// expressions; `None` for a step that cannot be asked.
-pub fn plan(step: &Step, index: usize, source: &DataFrame, tables: Tables) -> Option<Planned> {
+pub fn resolve_schema(
+    step: &Step,
+    index: usize,
+    source: &DataFrame,
+    tables: Tables,
+) -> Option<Resolved> {
     if crate::sample::past_what_is_asked_of_step(step, source, tables) {
-        return Some(Planned {
+        return Some(Resolved {
             schema: Err(held_back_sample(step, index)),
             traces: Vec::new(),
         });
@@ -339,7 +349,7 @@ pub fn plan(step: &Step, index: usize, source: &DataFrame, tables: Tables) -> Op
         Ok(frame) => frame,
         Err(Stop::CannotAsk) => return None,
         Err(Stop::Refused(refused)) => {
-            return Some(Planned {
+            return Some(Resolved {
                 schema: Err(refused),
                 traces: asking.traces,
             });
@@ -349,7 +359,7 @@ pub fn plan(step: &Step, index: usize, source: &DataFrame, tables: Tables) -> Op
         .clone()
         .collect_schema()
         .map_err(|error| asking.polars_refusal(&error));
-    Some(Planned {
+    Some(Resolved {
         schema,
         traces: asking.traces,
     })
@@ -430,8 +440,8 @@ pub fn refusal_of(
     working: &DataFrame,
     tables: Tables,
 ) -> Option<String> {
-    let planned = plan(step, index, working, tables)?;
-    if let Err(refused) = planned.schema {
+    let resolved = resolve_schema(step, index, working, tables)?;
+    if let Err(refused) = resolved.schema {
         return Some(refused.reason);
     }
     collect(step, index, working, tables, 100).err()
@@ -459,7 +469,7 @@ struct Asking<'a> {
     path: Vec<Segment>,
     /// The named positions, of a step and of the expressions inside it, that hold the expression
     /// being built, outermost first.
-    positions: Vec<Position>,
+    positions: Vec<ContextPosition>,
     traces: Vec<Traced>,
     /// The keys of the group by the step makes, once its call is built: an aggregate and a predicate
     /// after it are evaluated on the rows of each group.
@@ -562,11 +572,11 @@ impl<'a> Asking<'a> {
         }
     }
 
-    /// Whether the function an expression begins with may stand in the named positions that hold
+    /// Whether the root function of an expression may stand in the named positions that hold
     /// the expression: `element` stands only in a pivot's aggregate, and Polars panics where it
     /// stands anywhere else.
     fn allowed_in_context(&self, call: &Call) -> Result<(), Stop> {
-        let Some(context) = Context::from_positions(&self.positions) else {
+        let Some(context) = Context::from_context_positions(&self.positions) else {
             return Ok(());
         };
         match dageist_catalog::allowed::rule_forbids(entry_of(call), context) {
@@ -600,7 +610,7 @@ impl<'a> Asking<'a> {
                     let arguments = self.arguments(method)?;
                     let entry = entry_of(method);
                     match (entry.kind(), builder(&entry.id())) {
-                        (EntryKind::GroupedStep, Some(Build::GroupedStep(build))) => {
+                        (EntryKind::GroupedStep, Some(Build::GroupedMethod(build))) => {
                             group = self.built(build(group, &arguments))?
                         }
                         (EntryKind::GroupedEnd, Some(Build::GroupedEnd(build))) => {
@@ -624,12 +634,12 @@ impl<'a> Asking<'a> {
         for argument in call.arguments() {
             self.path
                 .push(Segment::Parameter(argument.parameter().to_owned()));
-            let position = Position::of_parameter(entry, argument.parameter());
+            let position = ContextPosition::of_parameter(entry, argument.parameter());
             self.positions.extend(position);
             // An expression in a position that is evaluated against another table's columns, as a
             // join's `right_on` is, sees that table's.
             let table = match position {
-                Some(Position::Outer(outer)) => outer
+                Some(ContextPosition::Outer(outer)) => outer
                     .evaluated_against()
                     .and_then(|table| call.argument(table))
                     .and_then(|table| match table {
@@ -841,7 +851,7 @@ impl<'a> Asking<'a> {
                 }
                 (
                     EntryKind::ConditionStep,
-                    Some(Build::ConditionStep(build)),
+                    Some(Build::ConditionMethod(build)),
                     Built::Condition(condition),
                 ) => Built::Condition(self.built(build(condition, &arguments))?),
                 (
@@ -875,7 +885,7 @@ impl<'a> Asking<'a> {
     /// aggregates and a list of the values of the group for one that does not.
     fn traced(&self, state: &Built, from_element: bool) -> Option<Said> {
         let in_a_group = matches!(
-            Context::from_positions(&self.positions).map(|context| context.outer()),
+            Context::from_context_positions(&self.positions).map(|context| context.outer()),
             Some(
                 dageist_catalog::allowed::Outer::Aggregate
                     | dageist_catalog::allowed::Outer::Having
@@ -924,7 +934,7 @@ impl<'a> Asking<'a> {
     fn names_of(&self, state: &Built, from_element: bool) -> Option<Vec<String>> {
         let probe = self.probe.as_ref()?;
         let in_a_group = matches!(
-            Context::from_positions(&self.positions).map(|context| context.outer()),
+            Context::from_context_positions(&self.positions).map(|context| context.outer()),
             Some(
                 dageist_catalog::allowed::Outer::Aggregate
                     | dageist_catalog::allowed::Outer::Having

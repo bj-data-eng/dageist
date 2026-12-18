@@ -2,12 +2,14 @@
 //! the lists and pairs they are made of.
 
 use dageist_editor::allowed::Literal;
-use dageist_editor::document::{Cause, EditProblem, field_expression, literal_expression};
+use dageist_editor::document::{Cause, EditProblem, column_expression, literal_expression};
 use dageist_engine_contract::{BuildError, Expression, Segment, TimeZonePolicy, Value};
 use serde_json::{Value as Json, json};
 
 use super::{assert_steps, hole, inside, parameter, read, refused, step_at};
-use crate::support::{call, col_then, expression_from, field, integer_literal, many, named, step};
+use crate::support::{
+    call, col_then, column_argument, expression_from, integer_literal, many, named, step,
+};
 
 fn boolean(value: bool) -> Json {
     json!({ "boolean": value })
@@ -22,9 +24,9 @@ fn columns_of(names: &[&str]) -> Json {
     )
 }
 
-/// A sort by the fields `a` and `b`, with `extra` arguments.
+/// A sort by the columns `a` and `b`, with `extra` arguments.
 fn sort(extra: Json) -> Json {
-    let mut arguments = json!({ "by": many(vec![field("a"), field("b")]) });
+    let mut arguments = json!({ "by": many(vec![column_argument("a"), column_argument("b")]) });
     for (name, value) in extra.as_object().expect("an object") {
         arguments[name] = value.clone();
     }
@@ -37,8 +39,8 @@ fn join(how: &str) -> Json {
         "LazyFrame.join",
         json!({
             "other": { "table": "members" },
-            "left_on": many(vec![field("a")]),
-            "right_on": many(vec![field("a")]),
+            "left_on": many(vec![column_argument("a")]),
+            "right_on": many(vec![column_argument("a")]),
             "how": { "choice": how },
         }),
     )
@@ -90,7 +92,7 @@ fn an_argument_that_was_not_given_is_added_where_the_entry_puts_its_parameter() 
     let edited = document
         .set_argument(
             &inside(0, "joined", vec![parameter("left_on")]),
-            Value::List(vec![Value::Expression(field_expression("a").expect("a"))]),
+            Value::List(vec![Value::Expression(column_expression("a").expect("a"))]),
         )
         .expect("set");
     // `left_on` comes after `how` in Python's signature, so it is written after it.
@@ -129,14 +131,14 @@ fn the_key_and_the_value_of_a_new_column_are_set_each_on_its_own() {
             json!({ "named_exprs": named(vec![(name, value)]) }),
         )
     };
-    let document = read(vec![new_column("total", field("a"))]);
+    let document = read(vec![new_column("total", column_argument("a"))]);
     let renamed = document
         .set_argument(
             &inside(0, "added", vec![parameter("named_exprs"), Segment::Key(0)]),
             Value::Columns(vec!["sum".to_owned()]),
         )
         .expect("renamed");
-    assert_steps(&renamed, vec![new_column("sum", field("a"))]);
+    assert_steps(&renamed, vec![new_column("sum", column_argument("a"))]);
     let held = renamed
         .set_argument(
             &inside(
@@ -144,10 +146,10 @@ fn the_key_and_the_value_of_a_new_column_are_set_each_on_its_own() {
                 "added",
                 vec![parameter("named_exprs"), Segment::Value(0)],
             ),
-            Value::Expression(field_expression("b").expect("b")),
+            Value::Expression(column_expression("b").expect("b")),
         )
         .expect("set");
-    assert_steps(&held, vec![new_column("sum", field("b"))]);
+    assert_steps(&held, vec![new_column("sum", column_argument("b"))]);
 }
 
 #[test]
@@ -204,13 +206,21 @@ fn a_key_added_to_a_sort_gets_the_default_for_each_per_key_option() {
     )]);
     let by = inside(0, "order", vec![parameter("by")]);
     let edited = document
-        .insert_item(&by, 1, Value::Expression(field_expression("c").expect("c")))
+        .insert_item(
+            &by,
+            1,
+            Value::Expression(column_expression("c").expect("c")),
+        )
         .expect("added");
     let written = super::json_of(&edited);
     let arguments = &written["steps"][0]["call"]["arguments"];
     assert_eq!(
         arguments["by"],
-        many(vec![field("a"), field("c"), field("b")])
+        many(vec![
+            column_argument("a"),
+            column_argument("c"),
+            column_argument("b")
+        ])
     );
     // Polars' default of `descending` is false.
     assert_eq!(
@@ -232,16 +242,16 @@ fn a_key_taken_from_a_sort_takes_its_per_key_option_with_it() {
         vec![step(
             "order",
             "LazyFrame.sort",
-            json!({ "by": many(vec![field("b")]), "descending": many(vec![boolean(false)]) }),
+            json!({ "by": many(vec![column_argument("b")]), "descending": many(vec![boolean(false)]) }),
         )],
     );
 }
 
-/// A sort by `a`, then `more_by` the fields `b`, with `extra` arguments.
+/// A sort by `a`, then `more_by` the columns `b`, with `extra` arguments.
 fn sort_with_more_keys(extra: Json) -> Json {
     let mut arguments = json!({
-        "by": many(vec![field("a")]),
-        "more_by": many(vec![field("b")]),
+        "by": many(vec![column_argument("a")]),
+        "more_by": many(vec![column_argument("b")]),
     });
     for (name, value) in extra.as_object().expect("an object") {
         arguments[name] = value.clone();
@@ -259,13 +269,16 @@ fn a_key_added_to_the_more_keys_of_a_sort_gets_the_default_after_the_keys_before
         .insert_item(
             &inside(0, "order", vec![parameter("more_by")]),
             1,
-            Value::Expression(field_expression("c").expect("c")),
+            Value::Expression(column_expression("c").expect("c")),
         )
         .expect("added");
     // `c` is the third key, so the new default goes after the two there are.
     let written = super::json_of(&edited);
     let arguments = &written["steps"][0]["call"]["arguments"];
-    assert_eq!(arguments["more_by"], many(vec![field("b"), field("c")]));
+    assert_eq!(
+        arguments["more_by"],
+        many(vec![column_argument("b"), column_argument("c")])
+    );
     assert_eq!(
         arguments["descending"],
         many(vec![boolean(true), boolean(false), boolean(false)])
@@ -281,7 +294,7 @@ fn a_key_added_to_the_first_keys_of_a_sort_goes_before_the_more_keys_in_the_per_
         .insert_item(
             &inside(0, "order", vec![parameter("by")]),
             0,
-            Value::Expression(field_expression("c").expect("c")),
+            Value::Expression(column_expression("c").expect("c")),
         )
         .expect("added");
     let written = super::json_of(&edited);
@@ -310,7 +323,7 @@ fn a_key_taken_from_the_more_keys_of_a_sort_takes_its_value_of_the_per_key_optio
             "order",
             "LazyFrame.sort",
             json!({
-                "by": many(vec![field("a")]),
+                "by": many(vec![column_argument("a")]),
                 "more_by": many(vec![]),
                 "descending": many(vec![boolean(true)]),
             }),
@@ -324,7 +337,7 @@ fn keys_added_by_giving_more_by_its_first_item_take_a_value_for_each_per_key_opt
     let document = read(vec![step(
         "order",
         "LazyFrame.sort",
-        json!({ "by": many(vec![field("a")]), "descending": many(vec![boolean(true)]) }),
+        json!({ "by": many(vec![column_argument("a")]), "descending": many(vec![boolean(true)]) }),
     )]);
     let edited = document
         .add_option(&step_at(0, "order"), "more_by")
@@ -335,7 +348,7 @@ fn keys_added_by_giving_more_by_its_first_item_take_a_value_for_each_per_key_opt
             "order",
             "LazyFrame.sort",
             json!({
-                "by": many(vec![field("a")]),
+                "by": many(vec![column_argument("a")]),
                 "more_by": many(vec![hole()]),
                 "descending": many(vec![boolean(true), boolean(false)]),
             }),
@@ -368,7 +381,7 @@ fn keys_set_as_a_whole_list_leave_each_per_key_option_a_value_for_each() {
         Value::List(
             names
                 .iter()
-                .map(|name| Value::Expression(field_expression(*name).expect("a field")))
+                .map(|name| Value::Expression(column_expression(*name).expect("a column")))
                 .collect(),
         )
     };
@@ -399,13 +412,13 @@ fn descending_after(
     descending: &[bool],
     edit: impl Fn(&dageist_editor::document::Document) -> dageist_editor::document::Document,
 ) -> Json {
-    let fields = |names: &[&str]| many(names.iter().map(|name| field(name)).collect());
+    let columns = |names: &[&str]| many(names.iter().map(|name| column_argument(name)).collect());
     let document = read(vec![step(
         "order",
         "LazyFrame.sort",
         json!({
-            "by": fields(by),
-            "more_by": fields(&["b"]),
+            "by": columns(by),
+            "more_by": columns(&["b"]),
             "descending": many(descending.iter().map(|value| boolean(*value)).collect()),
         }),
     )]);
@@ -417,7 +430,7 @@ fn keys_of(names: &[&str]) -> Value {
     Value::List(
         names
             .iter()
-            .map(|name| Value::Expression(field_expression(*name).expect("a field")))
+            .map(|name| Value::Expression(column_expression(*name).expect("a column")))
             .collect(),
     )
 }
@@ -486,8 +499,8 @@ fn arguments_after(
     extra: Json,
     edit: impl Fn(&dageist_editor::document::Document) -> dageist_editor::document::Document,
 ) -> Json {
-    let fields = |names: &[&str]| many(names.iter().map(|name| field(name)).collect());
-    let mut arguments = json!({ "by": fields(by), "more_by": fields(&["b"]) });
+    let columns = |names: &[&str]| many(names.iter().map(|name| column_argument(name)).collect());
+    let mut arguments = json!({ "by": columns(by), "more_by": columns(&["b"]) });
     for (name, value) in extra.as_object().expect("an object") {
         arguments[name] = value.clone();
     }
@@ -539,16 +552,16 @@ fn clearing_more_by_takes_only_the_values_of_its_keys_with_it() {
     );
 }
 
-/// A step that selects `a` sorted by the fields `by`, and `descending`, in an expression.
+/// A step that selects `a` sorted by the columns `by`, and `descending`, in an expression.
 fn sorted_by(by: &[&str], descending: &[bool]) -> Json {
-    let fields = many(by.iter().map(|name| field(name)).collect());
+    let columns = many(by.iter().map(|name| column_argument(name)).collect());
     step(
         "calc",
         "LazyFrame.select",
         json!({ "exprs": many(vec![col_then("a", vec![call(
             "Expr.sort_by",
             json!({
-                "by": fields,
+                "by": columns,
                 "descending": many(descending.iter().map(|value| boolean(*value)).collect()),
             }),
         )])]) }),
@@ -569,7 +582,11 @@ fn the_per_key_values_of_a_method_in_an_expression_follow_its_keys_too() {
     );
     let document = read(vec![sorted_by(&["b"], &[true])]);
     let added = document
-        .insert_item(&by, 1, Value::Expression(field_expression("c").expect("c")))
+        .insert_item(
+            &by,
+            1,
+            Value::Expression(column_expression("c").expect("c")),
+        )
         .expect("added");
     assert_steps(&added, vec![sorted_by(&["b", "c"], &[true, false])]);
     let replaced = document
@@ -655,12 +672,12 @@ fn a_per_key_option_longer_than_the_keys_is_made_as_many_when_one_key_is_set() {
 }
 
 #[test]
-fn keys_set_as_a_whole_list_leave_one_value_for_every_key_as_it_is() {
+fn keys_set_as_a_whole_list_leave_a_scalar_for_every_key_as_it_is() {
     let document = read(vec![sort(json!({ "descending": boolean(true) }))]);
     let edited = document
         .set_argument(
             &inside(0, "order", vec![parameter("by")]),
-            Value::List(vec![Value::Expression(field_expression("a").expect("a"))]),
+            Value::List(vec![Value::Expression(column_expression("a").expect("a"))]),
         )
         .expect("set");
     let written = super::json_of(&edited);
@@ -689,7 +706,7 @@ fn a_per_key_option_is_set_for_one_key_and_the_other_keys_keep_the_default() {
 }
 
 #[test]
-fn a_per_key_option_that_was_one_value_for_every_key_keeps_it_for_the_others() {
+fn a_per_key_option_that_was_a_scalar_for_every_key_keeps_it_for_the_others() {
     let edited = read(vec![sort(json!({ "descending": boolean(true) }))])
         .set_for_item(
             &step_at(0, "order"),
@@ -965,7 +982,7 @@ fn a_key_moved_in_a_sort_takes_its_per_key_option_with_it() {
             "order",
             "LazyFrame.sort",
             json!({
-                "by": many(vec![field("b"), field("a")]),
+                "by": many(vec![column_argument("b"), column_argument("a")]),
                 "descending": many(vec![boolean(false), boolean(true)]),
             }),
         )],
@@ -978,8 +995,8 @@ fn a_key_moved_in_the_more_keys_of_a_sort_moves_its_value_of_the_per_key_option(
         "order",
         "LazyFrame.sort",
         json!({
-            "by": many(vec![field("a")]),
-            "more_by": many(vec![field("b"), field("c")]),
+            "by": many(vec![column_argument("a")]),
+            "more_by": many(vec![column_argument("b"), column_argument("c")]),
             "descending": many(vec![boolean(true), boolean(false), boolean(true)]),
         }),
     )]);
@@ -996,8 +1013,8 @@ fn a_key_moved_in_the_more_keys_of_a_sort_moves_its_value_of_the_per_key_option(
             "order",
             "LazyFrame.sort",
             json!({
-                "by": many(vec![field("a")]),
-                "more_by": many(vec![field("c"), field("b")]),
+                "by": many(vec![column_argument("a")]),
+                "more_by": many(vec![column_argument("c"), column_argument("b")]),
                 "descending": many(vec![boolean(true), boolean(true), boolean(false)]),
             }),
         )],
@@ -1014,12 +1031,15 @@ fn an_item_is_not_moved_to_a_position_that_is_not_one_or_from_a_position_that_is
     assert_eq!(error.location(), &list);
     assert!(matches!(
         error.problem(),
-        EditProblem::OutOfRange { index: 2, len: 2 }
+        EditProblem::OutOfBounds {
+            index: 2,
+            length: 2
+        }
     ));
     let past = list.clone().then(Segment::Item(5));
     assert!(matches!(
         refused(document.move_item(&past, 0)).problem(),
-        EditProblem::Nothing
+        EditProblem::Absent
     ));
     assert!(matches!(
         refused(document.move_item(&list, 0)).problem(),
@@ -1058,10 +1078,13 @@ fn an_entry_is_moved_among_the_entries_of_pairs_by_its_key_or_its_value() {
     let beyond = refused(document.move_pair(&part(Segment::Key(0)), 3));
     assert!(matches!(
         beyond.problem(),
-        EditProblem::OutOfRange { index: 3, len: 3 }
+        EditProblem::OutOfBounds {
+            index: 3,
+            length: 3
+        }
     ));
     let none = refused(document.move_pair(&part(Segment::Key(4)), 0));
-    assert!(matches!(none.problem(), EditProblem::Nothing));
+    assert!(matches!(none.problem(), EditProblem::Absent));
 }
 
 fn shifted(n: Json) -> Json {
@@ -1163,7 +1186,7 @@ fn a_number_that_is_not_finite_is_refused_where_it_was_put() {
     let document = read(vec![step(
         "close",
         "LazyFrame.select",
-        json!({ "exprs": many(vec![col_then("a", vec![call("Expr.is_close", json!({ "other": field("b") }))])]) }),
+        json!({ "exprs": many(vec![col_then("a", vec![call("Expr.is_close", json!({ "other": column_argument("b") }))])]) }),
     )]);
     let error = refused(document.set_argument(
         &inside(

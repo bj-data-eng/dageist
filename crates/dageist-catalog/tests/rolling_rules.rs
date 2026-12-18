@@ -1,6 +1,6 @@
 //! The rules of the rolling methods, which refuse by what Polars does whatever the values are.
 
-use dageist_catalog::allowed::{forbids_numbers, forbids_receiver};
+use dageist_catalog::allowed::{forbids_integers, forbids_receiver};
 use dageist_engine_contract::{Dtype, Field, Rule};
 
 fn a_struct() -> Dtype {
@@ -52,16 +52,16 @@ fn more_samples_than_the_window_holds_are_refused_where_polars_refuses_them() {
         "polars.rolling_corr",
         "polars.rolling_cov",
     ] {
-        let (rule, said) = forbids_numbers(entry, &[("window_size", 2), ("min_samples", 3)])
+        let (rule, said) = forbids_integers(entry, &[("window_size", 2), ("min_samples", 3)])
             .expect("a window that needs more than it holds is refused");
         assert_eq!(rule, Rule::RollingMinSamplesFitsTheWindow, "{entry}");
         assert_eq!(said, "`min_samples` (3) should be <= `window_size` (2)");
         assert!(
-            forbids_numbers(entry, &[("window_size", 3), ("min_samples", 3)]).is_none(),
+            forbids_integers(entry, &[("window_size", 3), ("min_samples", 3)]).is_none(),
             "{entry}"
         );
         assert!(
-            forbids_numbers(entry, &[("window_size", 2)]).is_none(),
+            forbids_integers(entry, &[("window_size", 2)]).is_none(),
             "{entry}"
         );
     }
@@ -71,7 +71,7 @@ fn more_samples_than_the_window_holds_are_refused_where_polars_refuses_them() {
 fn the_skew_and_the_kurtosis_give_null_for_it_and_are_not_refused() {
     for entry in ["Expr.rolling_skew", "Expr.rolling_kurtosis"] {
         assert!(
-            forbids_numbers(entry, &[("window_size", 2), ("min_samples", 3)]).is_none(),
+            forbids_integers(entry, &[("window_size", 2), ("min_samples", 3)]).is_none(),
             "{entry}"
         );
     }
@@ -79,12 +79,12 @@ fn the_skew_and_the_kurtosis_give_null_for_it_and_are_not_refused() {
 
 #[test]
 fn a_quantile_is_given_a_window_of_two_values_where_it_is_not_given_one() {
-    assert!(forbids_numbers("Expr.rolling_quantile", &[("min_samples", 2)]).is_none());
+    assert!(forbids_integers("Expr.rolling_quantile", &[("min_samples", 2)]).is_none());
     let (rule, said) =
-        forbids_numbers("Expr.rolling_quantile", &[("min_samples", 3)]).expect("refused");
+        forbids_integers("Expr.rolling_quantile", &[("min_samples", 3)]).expect("refused");
     assert_eq!(rule, Rule::RollingMinSamplesFitsTheWindow);
     assert_eq!(said, "`min_samples` (3) should be <= `window_size` (2)");
-    assert!(forbids_numbers("Expr.rolling_sum", &[("min_samples", 3)]).is_none());
+    assert!(forbids_integers("Expr.rolling_sum", &[("min_samples", 3)]).is_none());
 }
 
 #[test]
@@ -113,31 +113,31 @@ fn a_negative_seed_is_refused_for_every_method_that_takes_a_seed() {
     }
     for entry in taking_a_seed {
         for seed in [-1, i64::MIN] {
-            let (rule, said) = forbids_numbers(entry, &[("seed", seed)])
+            let (rule, said) = forbids_integers(entry, &[("seed", seed)])
                 .unwrap_or_else(|| panic!("{entry} takes the seed {seed}"));
             assert_eq!(rule, Rule::SeedIsUnsigned, "{entry}");
             assert!(said.contains(&seed.to_string()), "{said}");
         }
         for seed in [0, 1, i64::MAX] {
             assert!(
-                forbids_numbers(entry, &[("seed", seed)]).is_none(),
+                forbids_integers(entry, &[("seed", seed)]).is_none(),
                 "{entry} refused the seed {seed}"
             );
         }
-        assert!(forbids_numbers(entry, &[]).is_none(), "{entry}");
+        assert!(forbids_integers(entry, &[]).is_none(), "{entry}");
     }
 }
 
 #[test]
 fn a_rolling_rank_given_a_negative_seed_and_more_samples_than_its_window_is_refused_for_the_seed() {
-    let (rule, said) = forbids_numbers(
+    let (rule, said) = forbids_integers(
         "Expr.rolling_rank",
         &[("window_size", 2), ("min_samples", 3), ("seed", -1)],
     )
     .expect("refused");
     assert_eq!(rule, Rule::SeedIsUnsigned);
     assert!(said.contains("-1"), "{said}");
-    let (rule, _) = forbids_numbers(
+    let (rule, _) = forbids_integers(
         "Expr.rolling_rank",
         &[("window_size", 2), ("min_samples", 3), ("seed", 1)],
     )

@@ -7,7 +7,7 @@
 
 import type {
   ExpressionRequest,
-  KindView,
+  ParameterKindView,
   LiteralRequest,
   LiteralView,
   RootRequest,
@@ -23,7 +23,7 @@ export function expressionArgument(expression: ExpressionRequest): ValueRequest 
 }
 
 /** Returns the expression that reads the column `name`, as an argument. */
-export function fieldArgument(name: string): ValueRequest {
+export function columnArgument(name: string): ValueRequest {
   return expressionArgument({ kind: 'column', name });
 }
 
@@ -75,7 +75,7 @@ function stringOf(literal: LiteralView): string {
  * Returns the value of an integer or float literal, or `NaN` where it holds none: a string, a
  * Boolean or a list.
  */
-function numberOf(literal: LiteralView): number {
+function numericValueOf(literal: LiteralView): number {
   return literal.kind === 'integer' || literal.kind === 'float' ? literal.value : Number.NaN;
 }
 
@@ -87,7 +87,7 @@ function itemArgument(literal: LiteralView): ValueRequest | null {
   switch (literal.kind) {
     case 'integer':
     case 'float':
-      return Number.isFinite(literal.value) ? numberArgument(literal.kind, literal.value) : null;
+      return Number.isFinite(literal.value) ? numericArgument(literal.kind, literal.value) : null;
     case 'string':
       return { kind: 'string', value: literal.value };
     case 'boolean':
@@ -104,7 +104,7 @@ function itemArgument(literal: LiteralView): ValueRequest | null {
  * Returns a finite number as the argument of a value of any type: an integer stays an integer, a
  * float stays a float.
  */
-function numberArgument(kind: 'integer' | 'float', value: number): ValueRequest {
+function numericArgument(kind: 'integer' | 'float', value: number): ValueRequest {
   return kind === 'float' || !Number.isSafeInteger(value)
     ? { kind: 'float', value }
     : { kind: 'integer', value };
@@ -117,8 +117,11 @@ function numberArgument(kind: 'integer' | 'float', value: number): ValueRequest 
  * `null` where an integer or a float is wanted and the literal holds none, holds a string, or is
  * NaN: there is no value to send, and the slot is left as it was.
  */
-export function literalArgument(kind: KindView, literal: LiteralView): ValueRequest | null {
-  const number = numberOf(literal);
+export function literalArgument(
+  kind: ParameterKindView,
+  literal: LiteralView,
+): ValueRequest | null {
+  const number = numericValueOf(literal);
   switch (kind.kind) {
     case 'expression':
       return literalExpression(literal);
@@ -139,13 +142,13 @@ export function literalArgument(kind: KindView, literal: LiteralView): ValueRequ
       }
       return itemArgument(literal);
     case 'duration':
-      return { kind: 'duration', text: stringOf(literal) };
+      return { kind: 'duration', value: stringOf(literal) };
     case 'pattern':
-      return { kind: 'pattern', text: stringOf(literal) };
+      return { kind: 'pattern', value: stringOf(literal) };
     case 'timeZone':
       return { kind: 'timeZone', zone: stringOf(literal) };
     case 'path':
-      return { kind: 'path', text: stringOf(literal) };
+      return { kind: 'path', value: stringOf(literal) };
     default:
       return { kind: 'string', value: stringOf(literal) };
   }
@@ -155,7 +158,7 @@ export function literalArgument(kind: KindView, literal: LiteralView): ValueRequ
  * Returns the word `word` as the argument of a parameter of `kind`: a choice's word, a dtype, a
  * column or a table by its name, or, for a time zone that may be `None`, `None`.
  */
-export function wordArgument(kind: KindView, word: string): ValueRequest {
+export function wordArgument(kind: ParameterKindView, word: string): ValueRequest {
   switch (kind.kind) {
     case 'choice':
       return { kind: 'choice', word };
@@ -193,6 +196,6 @@ export function listOfOne(request: ValueRequest): ValueRequest {
  * Whether a parameter of `kind` has an argument that stands for no value yet: only an expression
  * does.
  */
-export function canBeLeftUnpicked(kind: KindView): boolean {
+export function canBeLeftUnpicked(kind: ParameterKindView): boolean {
   return kind.kind === 'expression';
 }

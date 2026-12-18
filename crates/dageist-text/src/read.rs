@@ -11,7 +11,7 @@ use dageist_engine_contract::{
     Call, DocumentDtype, Expression, Root, Segment, StepId, TimeZonePolicy, Value,
 };
 use dageist_syntax::{
-    Argument, ArgumentKind, Chain, Comment, Expr, ExprKind, Link, Literal, LiteralValue, Span,
+    Argument, ArgumentKind, Comment, Expr, ExprKind, Literal, LiteralValue, Span, Trailed, Trailer,
 };
 
 use crate::error::{Problem, ReadError};
@@ -33,7 +33,7 @@ use crate::spans::{self, CallSpans, ExpressionSpans, Parts, ValueSpans};
 /// # Errors
 ///
 /// When the source text is not in the notation, names what the catalogue lacks or leaves out,
-/// gives an argument the catalogue refuses, or puts a call where it cannot stand. The error has
+/// gives an argument the catalogue refuses, or puts a call in a context where it is not valid. The error has
 /// the span of the part of the source text refused, and the reason.
 pub fn read(text: &str, policy: TimeZonePolicy) -> Result<Document, ReadError> {
     let source = dageist_syntax::parse(text)
@@ -45,14 +45,14 @@ pub fn read(text: &str, policy: TimeZonePolicy) -> Result<Document, ReadError> {
     {
         return Err(ReadError::new(comment.span, Problem::MisplacedStepName));
     }
-    let (head, links): (&Expr, &[Link]) = match &source.expression.kind {
-        ExprKind::Chain(chain) => (&chain.head, &chain.links),
+    let (head, trailers): (&Expr, &[Trailer]) = match &source.expression.kind {
+        ExprKind::Trailed(trailed) => (&trailed.head, &trailed.trailers),
         _ => (&source.expression, &[]),
     };
     if !matches!(&head.kind, ExprKind::Name(name) if name == FRAME) {
         return Err(ReadError::new(head.span, Problem::NotOnTheFrame));
     }
-    let groups = groups(links)?;
+    let groups = groups(trailers)?;
     let mut made = Vec::with_capacity(groups.len());
     let mut at = 0;
     while at < groups.len() {
@@ -62,14 +62,14 @@ pub fn read(text: &str, policy: TimeZonePolicy) -> Result<Document, ReadError> {
         let given = step_name(group)?;
         let entry = resolve(Owner::Frame, group)?;
         let (call, _) = bind(entry, arguments, group.name_span(), policy)?;
-        // A step is checked for where it stands as it is read; its name is known once every
+        // A step is checked in its context as it is read; its name is known once every
         // step's entry and given name are.
         let placeholder = StepId::new(names::stem(entry))
             .map_err(|_| ReadError::new(group.name_span(), Problem::EmptyStepName))?;
         // The calls on a group by that follow a step that groups are the step's, as far as the
         // call that finishes the grouping: Python gives a table again there, and what follows is
         // a step. What follows and is no call on a group by leaves the grouping unfinished.
-        let mut linked = Vec::new();
+        let mut methods = Vec::new();
         if matches!(entry.kind(), EntryKind::Grouping) {
             while let Some(next) = groups.get(at + 1) {
                 let Some(called) = grouped_call(next) else {
@@ -78,14 +78,14 @@ pub fn read(text: &str, policy: TimeZonePolicy) -> Result<Document, ReadError> {
                 next.no_step_name()?;
                 let (arguments, _) = next.called()?;
                 let (method, _) = bind(called, arguments, next.name_span(), policy)?;
-                linked.push(method);
+                methods.push(method);
                 at += 1;
                 if matches!(called.kind(), EntryKind::GroupedEnd) {
                     break;
                 }
             }
         }
-        let step = Step::with_methods(placeholder, call, linked).map_err(|refusal| {
+        let step = Step::with_methods(placeholder, call, methods).map_err(|refusal| {
             let span = match refusal.location().path().first() {
                 Some(Segment::Method(method)) => groups
                     .get(first + 1 + method)
@@ -134,7 +134,7 @@ const fn refused(span: Span, refusal: DocumentRefusal) -> ReadError {
     ReadError::new(span, Problem::Refused(refusal))
 }
 
-/// Attributes of a `Chain` up to a call: a step, a function or a method, such as
+/// Attributes of a `Trailed` up to a call: a step, a function or a method, such as
 /// `.str.contains(…)`.
 #[derive(Default)]
 struct Group<'a> {
@@ -178,14 +178,14 @@ impl<'a> Group<'a> {
     }
 }
 
-/// The `Link`s of a `Chain` as groups, each of attributes and the call after them. Attributes at
+/// The `Trailer`s of a `Trailed` as groups, each of attributes and the call after them. Attributes at
 /// the end with no call are a group with no call.
-fn groups(links: &[Link]) -> Result<Vec<Group<'_>>, ReadError> {
+fn groups(trailers: &[Trailer]) -> Result<Vec<Group<'_>>, ReadError> {
     let mut groups = Vec::new();
     let mut current: Option<Group<'_>> = None;
-    for method in links {
+    for method in trailers {
         match method {
-            Link::Attribute {
+            Trailer::Attribute {
                 name,
                 name_span,
                 comments,
@@ -198,7 +198,7 @@ fn groups(links: &[Link]) -> Result<Vec<Group<'_>>, ReadError> {
                     .extend(comments.iter().map(|comment| (at, comment)));
                 group.names.push((name.as_str(), *name_span));
             }
-            Link::Call { span, arguments } => match current.take() {
+            Trailer::Call { span, arguments } => match current.take() {
                 Some(mut group) => {
                     group.call = Some((arguments.as_slice(), *span));
                     groups.push(group);
@@ -583,25 +583,25 @@ fn list_literal(entry: &Entry, written: &Expr) -> Option<Expr> {
         return None;
     }
     let span = written.span;
-    let attribute = |name: &str| Link::Attribute {
+    let attribute = |name: &str| Trailer::Attribute {
         dot: span,
         name: name.to_owned(),
         name_span: span,
         comments: Vec::new(),
     };
-    let called = |argument: Expr| Link::Call {
+    let called = |argument: Expr| Trailer::Call {
         span,
         arguments: vec![Argument {
             span,
             kind: ArgumentKind::Positional(argument),
         }],
     };
-    let mut links = vec![attribute("lit"), called(written.clone())];
+    let mut trailers = vec![attribute("lit"), called(written.clone())];
     if entry.id().as_str() == "Expr.arr.dot" {
         let width = items.len().to_string();
-        links.push(attribute("list"));
-        links.push(attribute("to_array"));
-        links.push(called(Expr {
+        trailers.push(attribute("list"));
+        trailers.push(attribute("to_array"));
+        trailers.push(called(Expr {
             span,
             kind: ExprKind::Literal(Literal {
                 written: width.clone(),
@@ -611,12 +611,12 @@ fn list_literal(entry: &Entry, written: &Expr) -> Option<Expr> {
     }
     Some(Expr {
         span,
-        kind: ExprKind::Chain(Chain {
+        kind: ExprKind::Trailed(Trailed {
             head: Box::new(Expr {
                 span,
                 kind: ExprKind::Name(POLARS.to_owned()),
             }),
-            links,
+            trailers,
         }),
     })
 }
@@ -649,13 +649,15 @@ const fn expects(kind: Kind) -> &'static str {
         Kind::Expression(_) => "an expression",
         Kind::Column => "column names",
         Kind::Field => "a field's name",
-        Kind::Value(ValueType::Integer) => "a whole number",
-        Kind::Value(ValueType::Float) => "a number",
-        Kind::Value(ValueType::String) => "text",
+        Kind::Value(ValueType::Integer) => "an integer",
+        Kind::Value(ValueType::Float) => "a float",
+        Kind::Value(ValueType::String) => "a string",
         Kind::Value(ValueType::Date) => "a date",
-        Kind::Value(ValueType::Any) => "a number, text or a flag",
-        Kind::Value(ValueType::AnyOrList) => "a number, text, a flag or a list of them",
-        Kind::Boolean => "a flag",
+        Kind::Value(ValueType::Any) => "an integer, a float, a string or a Boolean",
+        Kind::Value(ValueType::AnyOrList) => {
+            "an integer, a float, a string, a Boolean or a list literal"
+        }
+        Kind::Boolean => "a Boolean",
         Kind::Choice(_) => "a choice",
         Kind::Dtype => "a dtype",
         Kind::Duration => "a duration",
@@ -673,16 +675,16 @@ const fn found(written: &Expr) -> &'static str {
     match &written.kind {
         ExprKind::Name(_) => "a name",
         ExprKind::Literal(literal) => match literal.value {
-            LiteralValue::Integer(_) => "a whole number",
-            LiteralValue::Float(_) => "a number",
-            LiteralValue::String(_) => "text",
-            LiteralValue::True | LiteralValue::False => "a flag",
+            LiteralValue::Integer(_) => "an integer",
+            LiteralValue::Float(_) => "a float",
+            LiteralValue::String(_) => "a string",
+            LiteralValue::True | LiteralValue::False => "a Boolean",
             LiteralValue::None => "None",
         },
         ExprKind::Ellipsis => "`...`",
         ExprKind::List(_) => "a list",
         ExprKind::Dict(_) => "a dict",
-        ExprKind::Chain(_) => "a call",
+        ExprKind::Trailed(_) => "a call",
     }
 }
 
@@ -750,7 +752,7 @@ fn read_kind(
             read_kind(Kind::Pairs(&Kind::Column, &Kind::Dtype), written, policy)
         }
         (Kind::ColumnDtypes, _) => read_kind(Kind::Dtype, written, policy),
-        (Kind::Dtype, ExprKind::Chain(_)) => leaf(read_dtype(written, policy)?),
+        (Kind::Dtype, ExprKind::Trailed(_)) => leaf(read_dtype(written, policy)?),
         (Kind::Table, ExprKind::Name(name)) => leaf(Value::Table(free(name, written.span)?)),
         (_, ExprKind::Literal(literal)) => leaf(literal_value(kind, &literal.value, written)?),
         (_, ExprKind::List(list)) => read_list(kind, list, written.span, policy),
@@ -773,7 +775,7 @@ fn literal_value(kind: Kind, value: &LiteralValue, written: &Expr) -> Result<Val
     Ok(match value {
         LiteralValue::Integer(digits) => {
             let number = i64::from_str(digits).map_err(|_| {
-                ReadError::new(written.span, Problem::NumberOutOfRange(digits.clone()))
+                ReadError::new(written.span, Problem::IntegerOutOfRange(digits.clone()))
             })?;
             value_from_literal(&EditorLiteral::Integer(number), kind)
         }
@@ -823,7 +825,7 @@ fn read_expression(
         ExprKind::Ellipsis => word(Expression::hole()),
         ExprKind::Name(name) => word(Expression::input(free(name, written.span)?)),
         ExprKind::List(_) | ExprKind::Dict(_) => Err(form(Kind::Expression(&[]), written)),
-        ExprKind::Chain(chain) => primary_expression(chain, policy),
+        ExprKind::Trailed(trailed) => primary_expression(trailed, policy),
     }
 }
 
@@ -853,10 +855,10 @@ fn literal_expression(
 }
 
 fn primary_expression(
-    expression: &Chain,
+    expression: &Trailed,
     policy: TimeZonePolicy,
 ) -> Result<(Expression, ExpressionSpans), ReadError> {
-    let groups = groups(&expression.links)?;
+    let groups = groups(&expression.trailers)?;
     let head = &expression.head;
     let (root, start_spans, rest, mut class) = match &head.kind {
         ExprKind::Name(name) if name == POLARS || name == DAGEIST => {
@@ -925,19 +927,22 @@ fn read_dtype(written: &Expr, policy: TimeZonePolicy) -> Result<Value, ReadError
 
 fn dtype_spelling(written: &Expr) -> Result<String, ReadError> {
     let not_one = || form(Kind::Dtype, written);
-    let ExprKind::Chain(chain) = &written.kind else {
+    let ExprKind::Trailed(trailed) = &written.kind else {
         return Err(not_one());
     };
-    if !matches!(&chain.head.kind, ExprKind::Name(name) if name == POLARS) {
+    if !matches!(&trailed.head.kind, ExprKind::Name(name) if name == POLARS) {
         return Err(not_one());
     }
-    match chain.links.as_slice() {
-        [Link::Attribute { name, .. }] => Ok(match name.as_str() {
+    match trailed.trailers.as_slice() {
+        [Trailer::Attribute { name, .. }] => Ok(match name.as_str() {
             "Datetime" => "Datetime(time_unit='us', time_zone=None)".to_owned(),
             "Duration" => "Duration(time_unit='us')".to_owned(),
             other => other.to_owned(),
         }),
-        [Link::Attribute { name, .. }, Link::Call { arguments, .. }] => {
+        [
+            Trailer::Attribute { name, .. },
+            Trailer::Call { arguments, .. },
+        ] => {
             let parameters: &[(&str, Option<&str>)] = match name.as_str() {
                 "List" => &[("inner", None)],
                 "Datetime" => &[("time_unit", Some("'us'")), ("time_zone", Some("None"))],

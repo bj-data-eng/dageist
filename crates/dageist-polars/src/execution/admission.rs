@@ -85,7 +85,7 @@ impl fmt::Display for AdmissionError {
                 )
             }
             Fault::Hole => formatter.write_str("an admitted step contains a hole"),
-            Fault::NonFinite => formatter.write_str("a number must be finite"),
+            Fault::NonFinite => formatter.write_str("a float must be finite"),
         }
     }
 }

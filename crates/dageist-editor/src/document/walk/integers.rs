@@ -8,7 +8,7 @@ use super::nulls::{
     reads_a_column,
 };
 use super::{Cur, Operand};
-use dageist_catalog::allowed::{Representative, Shape};
+use dageist_catalog::allowed::{Representative, ResultLength};
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{Call, Dtype, EngineError, Expression, Root, ScalarValue, Value};
 
@@ -138,8 +138,8 @@ pub(super) fn integer_value(value: &ScalarValue) -> Option<i128> {
 /// - A literal that is no dtype of its own is the number it is: an integer of a dtype that
 ///   adapts to the column, or a float that is a 64 bit float.
 ///
-/// A comparison with `UInt128` of an integer typed as a float is decided where the number is
-/// negative, as it is not where the number is typed as an integer.
+/// A comparison with `UInt128` of an integer given as a float literal is decided where it is
+/// negative, as it is not where it is given as an integer literal.
 pub(super) fn decides(column: Representative, literal: ComparedLiteral) -> bool {
     if !is_an_integer(column) {
         return false;
@@ -160,7 +160,7 @@ pub(super) fn decides(column: Representative, literal: ComparedLiteral) -> bool 
         }
         ComparedLiteral::FloatWithoutDtype(value) => rounded(value, 2f64.powi(53)),
         ComparedLiteral::Float { value, narrow } => {
-            let meets_as_float32 = matches!(
+            let coerces_as_float32 = matches!(
                 column,
                 Representative::Int8
                     | Representative::Int16
@@ -169,7 +169,7 @@ pub(super) fn decides(column: Representative, literal: ComparedLiteral) -> bool 
             );
             rounded(
                 value,
-                if narrow && meets_as_float32 {
+                if narrow && coerces_as_float32 {
                     2f64.powi(24)
                 } else {
                     2f64.powi(53)
@@ -226,8 +226,14 @@ pub(super) fn fold_of_a_missing_comparison(
     // What is compared, and the literals it is compared with: the value the expression has come to
     // with the operands of the method, and, where the expression begins with a literal, the operand
     // it is given with the first call.
-    let mut compared: Vec<(Option<Representative>, Shape, Vec<ComparedLiteral>)> = Vec::new();
-    if let Cur::Value { dtype, shape, .. } = receiver {
+    let mut compared: Vec<(Option<Representative>, ResultLength, Vec<ComparedLiteral>)> =
+        Vec::new();
+    if let Cur::Value {
+        dtype,
+        result_length,
+        ..
+    } = receiver
+    {
         let literals = operands(method)
             .into_iter()
             .filter(|operand| operand.methods().is_empty())
@@ -236,23 +242,23 @@ pub(super) fn fold_of_a_missing_comparison(
                 Root::Input(_) | Root::Hole => None,
             })
             .collect::<Result<Vec<_>, _>>()?;
-        compared.push((*dtype, *shape, literals));
+        compared.push((*dtype, *result_length, literals));
     }
     if at == 0
         && let Root::Call(root) = expression.root()
         && let Some(literal) = literal_of(root, questions)?
         && let Some((_, other)) = arguments.iter().find(|(name, _)| name == "other")
     {
-        compared.push((other.dtype, other.shape, vec![literal]));
+        compared.push((other.dtype, other.result_length, vec![literal]));
     }
     // A literal that some dtype of integers is decided for.
     let is_decided_for_some_dtype =
         |literal: ComparedLiteral| INTEGERS.iter().any(|dtype| decides(*dtype, literal));
     let mut fold = Fold::Kept;
-    for (dtype, shape, literals) in compared {
+    for (dtype, result_length, literals) in compared {
         for literal in literals {
-            match (dtype, shape) {
-                (Some(dtype), Shape::Many) => {
+            match (dtype, result_length) {
+                (Some(dtype), ResultLength::FrameLength) => {
                     if decides(dtype, literal) {
                         return Ok(Fold::Repeats);
                     }

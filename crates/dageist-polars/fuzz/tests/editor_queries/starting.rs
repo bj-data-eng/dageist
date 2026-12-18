@@ -21,7 +21,7 @@ fn a_method_starts_with_a_slot_for_each_parameter_a_step_must_give_and_is_incomp
     use dageist_engine_contract::BuildError;
     use dageist_polars::catalog::{Argument, Arguments, Build, builder};
 
-    use dageist_editor::allowed::slots_at_start;
+    use dageist_editor::allowed::unset_parameters_at_root;
 
     let value = || Argument::Expression(lit("_"));
     // The slots of each method, and what fills each: Python requires them and gives no default.
@@ -69,7 +69,7 @@ fn a_method_starts_with_a_slot_for_each_parameter_a_step_must_give_and_is_incomp
         ),
     ];
     for (id, slots, given) in cases {
-        assert_eq!(slots_at_start(entry(id)), slots, "{id}");
+        assert_eq!(unset_parameters_at_root(entry(id)), slots, "{id}");
         let entry = entry(id);
         let Some(Build::Expression(build)) = builder(&entry.id()) else {
             panic!("{id} has an expression builder");
@@ -105,6 +105,10 @@ fn a_method_starts_with_a_slot_for_each_parameter_a_step_must_give_and_is_incomp
         "polars.col",
         "LazyFrame.sort",
     ] {
-        assert_eq!(slots_at_start(entry(id)), Vec::<&str>::new(), "{id}");
+        assert_eq!(
+            unset_parameters_at_root(entry(id)),
+            Vec::<&str>::new(),
+            "{id}"
+        );
     }
 }

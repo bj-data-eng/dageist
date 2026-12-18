@@ -546,8 +546,8 @@ fn build_graph(manifest: &Path, package: &str, features: &[&str]) -> Result<Grap
 }
 
 /// Returns the toolchain a `rust-toolchain.toml` names in its `channel`, if any.
-pub fn toolchain_channel(text: &str) -> Option<&str> {
-    text.lines().find_map(|line| {
+pub fn toolchain_channel(string: &str) -> Option<&str> {
+    string.lines().find_map(|line| {
         let value = line
             .trim()
             .strip_prefix("channel")?
@@ -593,9 +593,9 @@ fn read_channel(dir: &Path) -> Result<Option<String>, String> {
     if !path.is_file() {
         return Ok(None);
     }
-    let text = std::fs::read_to_string(&path)
+    let string = std::fs::read_to_string(&path)
         .map_err(|error| format!("read {}: {error}", path.display()))?;
-    toolchain_channel(&text)
+    toolchain_channel(&string)
         .map(|channel| Some(channel.to_owned()))
         .ok_or_else(|| format!("{} names no channel", path.display()))
 }

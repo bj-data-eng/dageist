@@ -133,7 +133,7 @@ pub(super) fn integers(frame: &DataFrame, name: &str) -> Vec<Option<i64>> {
         .collect()
 }
 
-pub(super) fn none() -> Arguments {
+pub(super) fn no_arguments() -> Arguments {
     Arguments::new()
 }
 
@@ -141,7 +141,7 @@ pub(super) fn none() -> Arguments {
 
 #[test]
 fn shift_keeps_the_dtype() {
-    let shifted = method("Expr.shift", col("i"), &none()).unwrap();
+    let shifted = method("Expr.shift", col("i"), &no_arguments()).unwrap();
     assert_eq!(dtype_of(&shifted), DataType::Int64);
     let filled = Arguments::new()
         .with("n", expression_arg(lit(2)))
@@ -162,7 +162,7 @@ fn first_and_last_keep_the_dtype_of_what_they_take() {
         let last = method("Expr.last", col("ts"), &given).unwrap();
         assert_eq!(dtype_of(&last), datetime());
     }
-    let last = method("Expr.last", col("i"), &none()).unwrap();
+    let last = method("Expr.last", col("i"), &no_arguments()).unwrap();
     assert_eq!(
         integers(&run(sample().select([last.alias("out")])), "out"),
         [Some(3)]
@@ -172,7 +172,7 @@ fn first_and_last_keep_the_dtype_of_what_they_take() {
 #[test]
 fn first_skips_nulls_only_when_asked() {
     let with_null = df!("x" => [None, Some(7_i64), Some(8)]).unwrap().lazy();
-    let plain = method("Expr.first", col("x"), &none()).unwrap();
+    let plain = method("Expr.first", col("x"), &no_arguments()).unwrap();
     assert_eq!(
         integers(&run(with_null.clone().select([plain])), "x"),
         [None]
@@ -192,7 +192,7 @@ fn cum_sum_gives_the_documented_dtypes() {
         ("b", DataType::UInt32),
     ];
     for (column, expected) in cases {
-        let built = method("Expr.cum_sum", col(column), &none()).unwrap();
+        let built = method("Expr.cum_sum", col(column), &no_arguments()).unwrap();
         assert_eq!(dtype_of(&built), expected, "cum_sum of {column}");
     }
     let reversed = Arguments::new().with("reverse", boolean(true));
@@ -206,11 +206,11 @@ fn cum_sum_gives_the_documented_dtypes() {
 #[test]
 fn cum_count_counts_values_as_an_index_type() {
     for column in ["i", "s", "ts"] {
-        let built = method("Expr.cum_count", col(column), &none()).unwrap();
+        let built = method("Expr.cum_count", col(column), &no_arguments()).unwrap();
         assert_eq!(dtype_of(&built), DataType::UInt32, "cum_count of {column}");
     }
     let with_null = df!("x" => [Some(1_i64), None, Some(3)]).unwrap().lazy();
-    let built = method("Expr.cum_count", col("x"), &none()).unwrap();
+    let built = method("Expr.cum_count", col("x"), &no_arguments()).unwrap();
     let counted = run(with_null.select([built.alias("n")]));
     let counts: Vec<_> = counted.column("n").unwrap().u32().unwrap().iter().collect();
     assert_eq!(counts, [Some(1), Some(1), Some(2)]);
@@ -225,7 +225,7 @@ fn cum_max_keeps_the_dtype_of_what_it_takes() {
         ("ts", datetime()),
     ];
     for (column, expected) in cases {
-        let built = method("Expr.cum_max", col(column), &none()).unwrap();
+        let built = method("Expr.cum_max", col(column), &no_arguments()).unwrap();
         assert_eq!(dtype_of(&built), expected, "cum_max of {column}");
     }
 }
@@ -248,15 +248,15 @@ fn sub_gives_the_documented_dtypes() {
 
 #[test]
 fn dt_methods_give_the_documented_dtypes() {
-    let date = method("Expr.dt.date", col("ts"), &none()).unwrap();
+    let date = method("Expr.dt.date", col("ts"), &no_arguments()).unwrap();
     assert_eq!(dtype_of(&date), DataType::Date);
-    let time = method("Expr.dt.time", col("ts"), &none()).unwrap();
+    let time = method("Expr.dt.time", col("ts"), &no_arguments()).unwrap();
     assert_eq!(dtype_of(&time), DataType::Time);
-    let month_start = method("Expr.dt.month_start", col("ts"), &none()).unwrap();
+    let month_start = method("Expr.dt.month_start", col("ts"), &no_arguments()).unwrap();
     assert_eq!(dtype_of(&month_start), datetime());
-    let month_start = method("Expr.dt.month_start", col("d"), &none()).unwrap();
+    let month_start = method("Expr.dt.month_start", col("d"), &no_arguments()).unwrap();
     assert_eq!(dtype_of(&month_start), DataType::Date);
-    let days = method("Expr.dt.total_days", col("dur"), &none()).unwrap();
+    let days = method("Expr.dt.total_days", col("dur"), &no_arguments()).unwrap();
     assert_eq!(dtype_of(&days), DataType::Int64);
     let fractional = Arguments::new().with("fractional", boolean(true));
     let days = method("Expr.dt.total_days", col("dur"), &fractional).unwrap();
@@ -309,7 +309,7 @@ fn over_orders_and_partitions_with_every_expression_given() {
         .with("descending", boolean(true));
     // Within each (s, b) group the rows are taken from the largest i down: the group of
     // i = 1 and 3 totals 3 then 4, and each row gets the total at its own index.
-    let running = method("Expr.cum_sum", col("i"), &none()).unwrap();
+    let running = method("Expr.cum_sum", col("i"), &no_arguments()).unwrap();
     let windowed = method("Expr.over", running, &given).unwrap();
     assert_eq!(dtype_of(&windowed), DataType::Int64);
     let rows = run(sample().select([windowed.alias("out")]));
@@ -318,7 +318,7 @@ fn over_orders_and_partitions_with_every_expression_given() {
 
 #[test]
 fn over_without_groups_or_an_order_is_refused_by_polars() {
-    let error = method("Expr.over", col("i"), &none()).unwrap_err();
+    let error = method("Expr.over", col("i"), &no_arguments()).unwrap_err();
     assert!(matches!(error, BuildError::Rejected(_)), "{error}");
 }
 
@@ -332,7 +332,7 @@ fn comparisons_and_null_tests_give_booleans() {
         assert_eq!(dtype_of(&built), DataType::Boolean, "{id}");
     }
     for id in ["Expr.is_null", "Expr.is_not_null"] {
-        let built = method(id, col("s"), &none()).unwrap();
+        let built = method(id, col("s"), &no_arguments()).unwrap();
         assert_eq!(dtype_of(&built), DataType::Boolean, "{id}");
     }
 }
@@ -421,7 +421,7 @@ fn lit_gives_the_dtype_polars_gives_a_literal_with_dtype() {
 #[test]
 fn lit_with_a_dtype_refuses_a_value_that_does_not_fit_it() {
     let given = Arguments::new()
-        .with("value", string("not a number"))
+        .with("value", string("not an integer"))
         .with("dtype", Argument::Dtype(DataType::Int64));
     let error = function("polars.lit", &given).unwrap_err();
     assert!(matches!(error, BuildError::Rejected(_)), "{error}");
@@ -511,8 +511,8 @@ fn filter_keeps_the_rows_every_condition_holds_for() {
     let rows = run(step("LazyFrame.filter", sample(), &equal).unwrap());
     assert_eq!(integers(&rows, "i"), [Some(2)]);
 
-    let nothing = step("LazyFrame.filter", sample(), &none()).unwrap();
-    assert_eq!(run(nothing).height(), 3);
+    let unfiltered = step("LazyFrame.filter", sample(), &no_arguments()).unwrap();
+    assert_eq!(run(unfiltered).height(), 3);
     assert_eq!(
         names(sample()),
         names(step("LazyFrame.filter", sample(), &by_boolean).unwrap())
@@ -808,7 +808,7 @@ fn repeated_values() -> LazyFrame {
 /// A pivot of `repeated_values` that combines the values of a cell with the expression
 /// `combine` makes of `polars.element`, which stands for the values of the cell.
 fn pivot_combining(combine: fn(Expr) -> Expr) -> DataFrame {
-    let element = function("polars.element", &none()).unwrap();
+    let element = function("polars.element", &no_arguments()).unwrap();
     let given = Arguments::for_entry(
         entry("LazyFrame.pivot").expect("an entry"),
         [
@@ -870,39 +870,55 @@ fn a_missing_required_argument_names_the_parameter() {
         other => panic!("not a missing argument: {other}"),
     };
     assert_eq!(
-        missing(method("Expr.eq", col("i"), &none()).unwrap_err()),
+        missing(method("Expr.eq", col("i"), &no_arguments()).unwrap_err()),
         "other"
     );
     assert_eq!(
-        missing(method("Expr.sub", col("i"), &none()).unwrap_err()),
+        missing(method("Expr.sub", col("i"), &no_arguments()).unwrap_err()),
         "other"
     );
     assert_eq!(
-        missing(method("Expr.dt.offset_by", col("ts"), &none()).unwrap_err()),
+        missing(method("Expr.dt.offset_by", col("ts"), &no_arguments()).unwrap_err()),
         "by"
     );
     assert_eq!(
-        missing(function("polars.col", &none()).unwrap_err()),
+        missing(function("polars.col", &no_arguments()).unwrap_err()),
         "name"
     );
     assert_eq!(
-        missing(function("polars.lit", &none()).unwrap_err()),
+        missing(function("polars.lit", &no_arguments()).unwrap_err()),
         "value"
     );
     assert_eq!(
-        missing(step("LazyFrame.sort", sample(), &none()).err().unwrap()),
+        missing(
+            step("LazyFrame.sort", sample(), &no_arguments())
+                .err()
+                .unwrap()
+        ),
         "by"
     );
     assert_eq!(
-        missing(step("LazyFrame.rename", sample(), &none()).err().unwrap()),
+        missing(
+            step("LazyFrame.rename", sample(), &no_arguments())
+                .err()
+                .unwrap()
+        ),
         "mapping"
     );
     assert_eq!(
-        missing(step("LazyFrame.join", sample(), &none()).err().unwrap()),
+        missing(
+            step("LazyFrame.join", sample(), &no_arguments())
+                .err()
+                .unwrap()
+        ),
         "other"
     );
     assert_eq!(
-        missing(step("LazyFrame.pivot", sample(), &none()).err().unwrap()),
+        missing(
+            step("LazyFrame.pivot", sample(), &no_arguments())
+                .err()
+                .unwrap()
+        ),
         "on"
     );
 }

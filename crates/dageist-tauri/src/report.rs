@@ -13,7 +13,7 @@
 
 use dageist_catalog::Laziness;
 use dageist_catalog::allowed::{
-    Context, Nested, Outer, Representative, ResultDtype, Shape, dtype_name,
+    Context, Nested, Outer, Representative, ResultDtype, ResultLength, dtype_name,
 };
 use dageist_editor::allowed::{
     After, ConditionState, Ending, Fields, InsertionPoint, Verdict, refusal_parts,
@@ -30,15 +30,15 @@ use serde::{Deserialize, Serialize};
 
 use self::case::{CaseView, case_of};
 
-/// A column and the short name of its dtype.
+/// A name and the short name of its dtype: a column of a table or a field of a `Struct`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct FieldView {
+pub struct NamedDtypeView {
     name: String,
     dtype: String,
 }
 
-impl FieldView {
-    /// The fields of a table, in its order.
+impl NamedDtypeView {
+    /// The columns of a table, in its order.
     pub fn of_columns(columns: &[ColumnDescription]) -> Vec<Self> {
         columns
             .iter()
@@ -285,19 +285,19 @@ fn expression_dtypes_view(expression: &ExpressionDtypes) -> ExpressionDtypesView
 /// How many values an expression gives.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) enum ValueShapeView {
-    One,
-    Many,
+pub(crate) enum ResultLengthView {
+    Scalar,
+    FrameLength,
     /// Another number of values than one or the table's rows, which the data or the arguments
     /// decide.
     Counted,
 }
 
-const fn shape_view(shape: Shape) -> ValueShapeView {
-    match shape {
-        Shape::One => ValueShapeView::One,
-        Shape::Many => ValueShapeView::Many,
-        Shape::Counted => ValueShapeView::Counted,
+const fn result_length_view(result_length: ResultLength) -> ResultLengthView {
+    match result_length {
+        ResultLength::Scalar => ResultLengthView::Scalar,
+        ResultLength::FrameLength => ResultLengthView::FrameLength,
+        ResultLength::Counted => ResultLengthView::Counted,
     }
 }
 
@@ -330,7 +330,8 @@ pub(crate) enum AfterView {
     Value {
         /// The class of the dtype, as the tables name it.
         dtype: &'static str,
-        shape: ValueShapeView,
+        #[serde(rename = "resultLength")]
+        result_length: ResultLengthView,
     },
     /// A condition that is not finished.
     Condition { state: ConditionStateView },
@@ -339,9 +340,12 @@ pub(crate) enum AfterView {
 pub(crate) const fn after_view(after: After) -> AfterView {
     match after {
         After::Root => AfterView::Root,
-        After::Value { dtype, shape } => AfterView::Value {
+        After::Value {
+            dtype,
+            result_length,
+        } => AfterView::Value {
             dtype: dtype.name(),
-            shape: shape_view(shape),
+            result_length: result_length_view(result_length),
         },
         After::Condition(state) => AfterView::Condition {
             state: condition_state_view(state),
@@ -349,7 +353,7 @@ pub(crate) const fn after_view(after: After) -> AfterView {
     }
 }
 
-/// Where an expression stands: the position of a step that holds it, and when
+/// The location of an expression: the position of a step that holds it, and when
 /// it is inside another expression, the position in that one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub(crate) struct ContextView {
@@ -384,16 +388,16 @@ pub(crate) fn insertion_point_view(insertion_point: &InsertionPoint) -> Insertio
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum StageView {
-    Schema,
-    Rows,
-    Empty,
+    SchemaResolution,
+    Execution,
+    EmptyExecution,
 }
 
 const fn stage_view(stage: Stage) -> StageView {
     match stage {
-        Stage::Schema => StageView::Schema,
-        Stage::Rows => StageView::Rows,
-        Stage::Empty => StageView::Empty,
+        Stage::SchemaResolution => StageView::SchemaResolution,
+        Stage::Execution => StageView::Execution,
+        Stage::EmptyExecution => StageView::EmptyExecution,
     }
 }
 
@@ -475,7 +479,8 @@ pub(crate) enum VerdictView {
     Allowed {
         /// The dtype the expression has after it, where the call decides it.
         result: Option<String>,
-        shape: ValueShapeView,
+        #[serde(rename = "resultLength")]
+        result_length: ResultLengthView,
         ending: EndingView,
     },
     /// It may not.
@@ -486,7 +491,7 @@ pub(crate) fn verdict_view(verdict: &Verdict) -> VerdictView {
     match verdict {
         Verdict::Allowed(allowance) => VerdictView::Allowed {
             result: allowance.result().map(ToString::to_string),
-            shape: shape_view(allowance.shape()),
+            result_length: result_length_view(allowance.result_length()),
             ending: ending_view(allowance.can_end()),
         },
         Verdict::Refused(refusal) => VerdictView::Refused {
@@ -511,7 +516,7 @@ struct WalkedExpressionView {
     context: Option<ContextView>,
     /// The first call, then each method.
     calls: Vec<WalkedCallView>,
-    /// Where each method stands, and after them where a method added at the
+    /// The location of each method, and after them where a method added at the
     /// end would stand; absent where the context or what comes before is not
     /// known.
     insertion_points: Vec<Option<InsertionPointView>>,
@@ -526,7 +531,7 @@ struct WalkedExpressionView {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 struct StructView {
     dtype: String,
-    fields: Option<Vec<FieldView>>,
+    fields: Option<Vec<NamedDtypeView>>,
 }
 
 fn struct_view(held: Option<&Fields>) -> StructView {
@@ -538,7 +543,7 @@ fn struct_view(held: Option<&Fields>) -> StructView {
         fields: held.map(|fields| {
             fields
                 .iter()
-                .map(|field| FieldView {
+                .map(|field| NamedDtypeView {
                     name: field.name().to_owned(),
                     dtype: field.shown(),
                 })
@@ -674,7 +679,7 @@ fn cause_view(cause: &RunCause) -> CauseView {
         RunCause::NotAllowed(refusal) => CauseView::NotAllowed {
             refusal: refusal_view(refusal),
         },
-        RunCause::Planning(error) => CauseView::Polars {
+        RunCause::SchemaResolution(error) => CauseView::Polars {
             reason: error.to_string(),
         },
     }
@@ -687,7 +692,7 @@ enum OutcomeView {
     /// Polars accepts the step, and its table has these columns, of which the
     /// step added or replaced these.
     Valid {
-        columns: Vec<FieldView>,
+        columns: Vec<NamedDtypeView>,
         changes: Vec<ColumnChangeView>,
     },
     /// The step was refused, here, for this reason. The case is what the refused call was
@@ -713,7 +718,9 @@ fn outcome_view(
 ) -> OutcomeView {
     match step.outcome() {
         Outcome::Valid { schema, changes } => OutcomeView::Valid {
-            columns: FieldView::of_columns(&dageist_catalog::allowed::describe_columns(schema)),
+            columns: NamedDtypeView::of_columns(&dageist_catalog::allowed::describe_columns(
+                schema,
+            )),
             changes: changes.iter().map(column_change_view).collect(),
         },
         Outcome::Refused(refusal) => {
@@ -786,7 +793,7 @@ fn step_report_view(
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct RunView {
     /// The columns of the table the steps start from.
-    source: Vec<FieldView>,
+    source: Vec<NamedDtypeView>,
     /// One report for each step, in the document's order.
     steps: Vec<StepReportView>,
 }
@@ -806,7 +813,7 @@ impl RunView {
             }
         }
         Self {
-            source: FieldView::of_columns(&source),
+            source: NamedDtypeView::of_columns(&source),
             steps,
         }
     }

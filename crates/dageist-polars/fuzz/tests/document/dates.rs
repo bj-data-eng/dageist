@@ -157,7 +157,7 @@ fn a_duration_that_is_a_column_is_polars_to_refuse_at_execution() {
     // The owners are strings and no duration, which Polars parses at execution and refuses.
     let written = selecting(datetimes_then(
         "Expr.dt.truncate",
-        json!({ "every": crate::support::field("owner") }),
+        json!({ "every": crate::support::column_argument("owner") }),
     ));
     let report = report_of(&written);
     let step = &report.steps()[0];
@@ -413,7 +413,7 @@ fn no_time_zone_takes_the_zone_off_and_only_replace_takes_it() {
 #[test]
 fn an_empty_zone_converts_to_utc_and_replaces_by_no_zone_as_polars_reads_it() {
     // Polars reads the empty string as no time zone, and `convert_time_zone` gives a naive
-    // `Datetime` the time zone UTC, so a `Datetime` converted to it has a time zone whose offsets
+    // `Datetime` the time zone UTC, so a `Datetime` cast to it has a time zone whose offsets
     // Polars reads.
     let written = selecting(datetimes_then_all(vec![
         in_zone("Expr.dt.replace_time_zone", Some("UTC")),
@@ -438,7 +438,7 @@ fn an_empty_zone_converts_to_utc_and_replaces_by_no_zone_as_polars_reads_it() {
     let report = report_of(&written);
     assert!(
         report.steps()[0].walk().refusal().is_some(),
-        "a moment with no zone has no offsets"
+        "a datetime with no zone has no offsets"
     );
 }
 

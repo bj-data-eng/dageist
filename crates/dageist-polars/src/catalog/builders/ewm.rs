@@ -66,11 +66,11 @@ fn options(
 /// amounts of up unchecked, so a string whose amounts it cannot hold is refused here, in the words
 /// the editor refuses it in.
 fn half_life(arguments: &Arguments) -> Result<Duration, BuildError> {
-    let text = arguments.duration("half_life")?;
-    if !fits_polars(&text) {
+    let duration = arguments.duration("half_life")?;
+    if !fits_polars(&duration) {
         return Err(refused(TOO_LARGE));
     }
-    Duration::try_parse(&text).map_err(backend_error)
+    Duration::try_parse(&duration).map_err(backend_error)
 }
 
 pub(super) fn ewm_mean(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {

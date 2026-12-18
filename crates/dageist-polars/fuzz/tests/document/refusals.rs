@@ -2,7 +2,7 @@
 //! own reason, and the steps after it are not run.
 
 use crate::support::{
-    RequestContext, call, col_then, document, engine_context, expression_from, field,
+    RequestContext, call, col_then, column_argument, document, engine_context, expression_from,
     fixture_engine, integer_literal, many, named, native_rows, step, working_rows,
 };
 use dageist_editor::document::{Document, Outcome, Report, RowsError};
@@ -133,7 +133,7 @@ fn taking_a_string_from_a_timestamp_is_refused_at_its_method_with_polars_reason(
         "LazyFrame.with_columns",
         json!({ "named_exprs": named(vec![(
             "gap",
-            col_then("timestamp", vec![call("Expr.sub", json!({ "other": field("document_id") }))]),
+            col_then("timestamp", vec![call("Expr.sub", json!({ "other": column_argument("document_id") }))]),
         )]) }),
     )]);
     let refusal = refusal_of(&report, "bad");
@@ -197,22 +197,22 @@ fn a_step_after_a_refused_step_is_not_run() {
         step(
             "fine",
             "LazyFrame.select",
-            json!({ "exprs": many(vec![field("document_id")]) }),
+            json!({ "exprs": many(vec![column_argument("document_id")]) }),
         ),
         step(
             "bad",
             "LazyFrame.select",
-            json!({ "exprs": many(vec![field("nope")]) }),
+            json!({ "exprs": many(vec![column_argument("nope")]) }),
         ),
         step(
             "later",
             "LazyFrame.select",
-            json!({ "exprs": many(vec![field("document_id")]) }),
+            json!({ "exprs": many(vec![column_argument("document_id")]) }),
         ),
         step(
             "last",
             "LazyFrame.select",
-            json!({ "exprs": many(vec![field("document_id")]) }),
+            json!({ "exprs": many(vec![column_argument("document_id")]) }),
         ),
     ]);
     assert!(matches!(report.steps()[0].outcome(), Outcome::Valid { .. }));
@@ -234,14 +234,14 @@ fn a_missing_column_is_refused_at_its_first_call_with_polars_reason() {
     let report = run(vec![step(
         "bad",
         "LazyFrame.sort",
-        json!({ "by": many(vec![field("document_id"), field("nope")]) }),
+        json!({ "by": many(vec![column_argument("document_id"), column_argument("nope")]) }),
     )]);
     let refusal = refusal_of(&report, "bad");
     assert_eq!(
         refusal.location().path(),
         [parameter("by"), Segment::Item(1), Segment::Root]
     );
-    let RunCause::Planning(reason) = refusal.cause() else {
+    let RunCause::SchemaResolution(reason) = refusal.cause() else {
         panic!("not Polars' reason: {refusal}");
     };
     assert_eq!(reason.to_string(), polars_says(vec![col("nope")]));
@@ -256,17 +256,17 @@ fn a_column_a_later_step_adds_is_missing_before_that_step() {
         step(
             "early",
             "LazyFrame.select",
-            json!({ "exprs": many(vec![field("later")]) }),
+            json!({ "exprs": many(vec![column_argument("later")]) }),
         ),
         step(
             "second",
             "LazyFrame.with_columns",
-            json!({ "named_exprs": named(vec![("later", field("document_id"))]) }),
+            json!({ "named_exprs": named(vec![("later", column_argument("document_id"))]) }),
         ),
     ]);
     let refusal = refusal_of(&report, "early");
     assert!(
-        matches!(refusal.cause(), RunCause::Planning(_)),
+        matches!(refusal.cause(), RunCause::SchemaResolution(_)),
         "{refusal}"
     );
     assert!(refusal.to_string().contains("later"), "{refusal}");
@@ -282,7 +282,7 @@ fn a_missing_column_inside_a_nested_expression_is_found_through_its_methods() {
             "x",
             col_then(
                 "document_id",
-                vec![call("Expr.over", json!({ "partition_by": many(vec![field("nope")]) }))],
+                vec![call("Expr.over", json!({ "partition_by": many(vec![column_argument("nope")]) }))],
             ),
         )]) }),
     )]);
@@ -310,14 +310,14 @@ fn a_join_on_keys_of_different_dtypes_is_refused_at_the_step() {
         "LazyFrame.join",
         json!({
             "other": { "table": "step_sla" },
-            "left_on": many(vec![field("document_id")]),
-            "right_on": many(vec![field("sla_days")]),
+            "left_on": many(vec![column_argument("document_id")]),
+            "right_on": many(vec![column_argument("sla_days")]),
         }),
     )]);
     let refusal = refusal_of(&report, "join");
     assert!(refusal.location().path().is_empty(), "{refusal}");
     assert!(
-        matches!(refusal.cause(), RunCause::Planning(_)),
+        matches!(refusal.cause(), RunCause::SchemaResolution(_)),
         "{refusal}"
     );
 }
@@ -329,7 +329,7 @@ fn a_table_that_is_not_connected_is_refused_at_its_argument() {
         "LazyFrame.join",
         json!({
             "other": { "table": "nowhere" },
-            "on": many(vec![field("document_id")]),
+            "on": many(vec![column_argument("document_id")]),
         }),
     )]);
     let refusal = refusal_of(&report, "join");
@@ -446,12 +446,12 @@ fn rows_of_a_refused_step_or_an_unknown_step_are_errors() {
             step(
                 "fine",
                 "LazyFrame.select",
-                json!({ "exprs": many(vec![field("document_id")]) }),
+                json!({ "exprs": many(vec![column_argument("document_id")]) }),
             ),
             step(
                 "bad",
                 "LazyFrame.select",
-                json!({ "exprs": many(vec![field("nope")]) }),
+                json!({ "exprs": many(vec![column_argument("nope")]) }),
             ),
         ]),
         TimeZonePolicy::Validate,
@@ -609,8 +609,8 @@ fn a_joins_right_keys_are_read_against_the_other_table_not_the_one_the_step_star
             "LazyFrame.join",
             json!({
                 "other": { "table": "step_sla" },
-                "left_on": many(vec![field(left_on)]),
-                "right_on": many(vec![field(right_on)]),
+                "left_on": many(vec![column_argument(left_on)]),
+                "right_on": many(vec![column_argument(right_on)]),
             }),
         )])
     };
@@ -628,7 +628,7 @@ fn a_joins_right_keys_are_read_against_the_other_table_not_the_one_the_step_star
         [parameter("right_on"), Segment::Item(0), Segment::Root]
     );
     assert!(
-        matches!(refusal.cause(), RunCause::Planning(_)),
+        matches!(refusal.cause(), RunCause::SchemaResolution(_)),
         "{refusal}"
     );
     assert!(refusal.to_string().contains("step_to"), "{refusal}");
@@ -670,7 +670,7 @@ fn when_then_otherwise(predicate: Value, then: Value, otherwise: Value, more: Ve
 fn a_pivot_aggregate_that_is_a_condition_over_element_is_valid_as_polars_accepts_it() {
     // `when(element().is_not_null()).then(element()).otherwise(lit(0)).sum()`:
     // the predicate is `element()` tested for a value, a Boolean whatever the
-    // group holds, and the sum is one value for each group.
+    // group holds, and the sum is a scalar for each group.
     let aggregate = when_then_otherwise(
         expression_from(
             call("polars.element", json!({})),
@@ -772,7 +772,7 @@ fn a_join_key_that_is_a_condition_of_literals_with_dtype_is_valid_as_polars_acce
         json!({
             "other": { "table": "step_sla" },
             "left_on": many(vec![key]),
-            "right_on": many(vec![field("sla_days")]),
+            "right_on": many(vec![column_argument("sla_days")]),
         }),
     )]);
     assert!(

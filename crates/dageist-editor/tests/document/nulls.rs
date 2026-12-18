@@ -1,10 +1,10 @@
 //! What the walk says of nulls, replacements, comparisons and casts.
 
 use crate::support::{
-    RequestContext, call, col_call, col_then, document, engine_context, expression_from, field,
-    fixture_engine, integer_literal, many, schema, step,
+    RequestContext, call, col_call, col_then, column_argument, document, engine_context,
+    expression_from, fixture_engine, integer_literal, many, schema, step,
 };
-use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
+use dageist_catalog::allowed::{Context, Outer, Representative, ResultLength};
 use dageist_editor::allowed::{After, InsertionPoint};
 use dageist_editor::document::{Document, Walk};
 use dageist_engine_contract::{
@@ -66,7 +66,7 @@ fn dtype(word: &str) -> Value {
 fn join_on_a_column_of(dtype: Dtype, key: Value) -> Walk {
     let given = json!({
         "left_on": many(vec![key]),
-        "right_on": many(vec![field("rk")]),
+        "right_on": many(vec![column_argument("rk")]),
         "other": { "table": "other" },
     });
     walk_on("LazyFrame.join", given, &schema([("x", dtype)]))
@@ -77,7 +77,7 @@ fn a_replacement_given_many_new_values_beside_one_old_value_is_reported_at_the_r
     // The sum of a column is one value, and the column `a` is three.
     let one_old = call(
         "Expr.replace",
-        json!({ "old": col_then("k", vec![call("Expr.sum", json!({}))]), "new": field("a") }),
+        json!({ "old": col_then("k", vec![call("Expr.sum", json!({}))]), "new": column_argument("a") }),
     );
     let walked = walk_of(
         "LazyFrame.select",
@@ -98,7 +98,7 @@ fn a_replacement_given_many_new_values_beside_one_old_value_is_reported_at_the_r
 }
 
 #[test]
-fn a_method_that_follows_a_condition_of_identical_values_beside_many_predicates_is_not_one_value() {
+fn a_method_that_follows_a_condition_of_identical_values_beside_many_predicates_is_not_a_scalar() {
     // `when(f).then(1).otherwise(1).mod(1)`: the values are one expression, so Polars may drop
     // the predicate and the condition is one value or three, and a method that gives a value for
     // each of what it follows, as the remainder does, gives the same number. It is no aggregate
@@ -109,13 +109,13 @@ fn a_method_that_follows_a_condition_of_identical_values_beside_many_predicates_
             "value": { "integer": 1 }, "dtype": dtype("Int32") })), "methods": [] } })
     };
     let condition = json!({ "expression": {
-        "root": call("polars.when", json!({ "predicates": many(vec![field("f")]) })),
+        "root": call("polars.when", json!({ "predicates": many(vec![column_argument("f")]) })),
         "methods": [
             call("When.then", json!({ "statement": one() })),
             call("Then.otherwise", json!({ "statement": one() })),
             call("Expr.mod", json!({ "other": integer_literal(1) })),
             call("Expr.replace_strict", json!({
-                "old": field("a"), "new": field("f"), "default": field("f") })),
+                "old": column_argument("a"), "new": column_argument("f"), "default": column_argument("f") })),
         ],
     } });
     let walked = walk_of("LazyFrame.select", select(vec![condition]));
@@ -128,7 +128,7 @@ fn a_new_value_and_a_default_of_other_dtypes_are_not_known_to_have_a_supertype()
     // finds a dtype for both is not said, and no call is refused.
     let replace = call(
         "Expr.replace_strict",
-        json!({ "old": field("a"), "new": field("a"), "default": field("b") }),
+        json!({ "old": column_argument("a"), "new": column_argument("a"), "default": column_argument("b") }),
     );
     let walked = walk_of(
         "LazyFrame.select",
@@ -146,7 +146,7 @@ fn the_bounds_of_an_interval_of_other_dtypes_are_not_known_to_have_a_supertype()
     // known.
     let interval = call(
         "Expr.is_between",
-        json!({ "lower_bound": field("a"), "upper_bound": field("f") }),
+        json!({ "lower_bound": column_argument("a"), "upper_bound": column_argument("f") }),
     );
     let walked = walk_of(
         "LazyFrame.select",
@@ -157,7 +157,7 @@ fn the_bounds_of_an_interval_of_other_dtypes_are_not_known_to_have_a_supertype()
     // Bounds of one dtype are judged as they are.
     let same = call(
         "Expr.is_between",
-        json!({ "lower_bound": field("a"), "upper_bound": field("k") }),
+        json!({ "lower_bound": column_argument("a"), "upper_bound": column_argument("k") }),
     );
     let known = walk_of("LazyFrame.select", select(vec![col_then("a", vec![same])]));
     assert_eq!(known.refusal(), None);
@@ -197,7 +197,7 @@ fn is_close_of_a_date_and_a_numeric_literal_without_an_explicit_dtype_gives_an_u
             Context::step(Outer::Select),
             After::Value {
                 dtype: Representative::Boolean,
-                shape: Shape::Many
+                result_length: ResultLength::FrameLength
             }
         ))
     );
@@ -224,7 +224,7 @@ fn a_cast_gives_the_dtype_it_is_told_and_the_walk_follows_it() {
             Context::step(Outer::Select),
             After::Value {
                 dtype: Representative::Int32,
-                shape: Shape::Many
+                result_length: ResultLength::FrameLength
             }
         ))
     );

@@ -187,9 +187,9 @@ fn physical_dtype(dtype: &Dtype) -> Option<Dtype> {
 
 /// A name that two fields of a struct would have, which Polars refuses.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RepeatedName(String);
+pub struct DuplicateFieldName(String);
 
-impl RepeatedName {
+impl DuplicateFieldName {
     /// The name two fields would have.
     #[must_use]
     pub fn name(&self) -> &str {
@@ -197,7 +197,7 @@ impl RepeatedName {
     }
 }
 
-impl std::fmt::Display for RepeatedName {
+impl std::fmt::Display for DuplicateFieldName {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             formatter,
@@ -207,7 +207,7 @@ impl std::fmt::Display for RepeatedName {
     }
 }
 
-impl std::error::Error for RepeatedName {}
+impl std::error::Error for DuplicateFieldName {}
 
 /// The fields of a struct, in order. No two of them have one name, which Polars refuses.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -232,10 +232,10 @@ impl Fields {
     /// # Errors
     ///
     /// The first name that two of them share, which Polars refuses.
-    pub fn new(fields: Vec<Field>) -> Result<Self, RepeatedName> {
+    pub fn new(fields: Vec<Field>) -> Result<Self, DuplicateFieldName> {
         for (at, field) in fields.iter().enumerate() {
             if fields[..at].iter().any(|before| before.name == field.name) {
-                return Err(RepeatedName(field.name.clone()));
+                return Err(DuplicateFieldName(field.name.clone()));
             }
         }
         Ok(Self(fields))
@@ -316,7 +316,7 @@ impl<'a> IntoIterator for &'a Fields {
 /// One input of a call that makes a struct of what it is given, as `polars.struct` does: the name it
 /// writes, where that is known, and the dtype it has, where that is.
 #[derive(Debug, Clone, Copy)]
-pub struct Input<'a> {
+pub struct StructArgument<'a> {
     name: Option<&'a str>,
     class: Option<Representative>,
     fields: Option<&'a Fields>,
@@ -324,7 +324,7 @@ pub struct Input<'a> {
     width: Option<usize>,
 }
 
-impl<'a> Input<'a> {
+impl<'a> StructArgument<'a> {
     /// An input that writes the name `name`, if it is known, and is of the class `class`, with the
     /// fields `fields` where it is a struct whose fields are known.
     #[must_use]
@@ -371,7 +371,7 @@ impl<'a> Input<'a> {
 pub(super) enum Gives {
     /// The call decides no field: it gives what the tables say, and keeps the fields of the
     /// struct it follows where it gives one.
-    Nothing,
+    FromTables,
     /// A struct, whose fields are known or not.
     Struct(Option<Fields>),
     /// One value, the field of a struct that was read, or `None` where the walk does not know it.
@@ -412,12 +412,12 @@ fn word<'a>(chosen: &Chosen<'a>, parameter: &str) -> Option<&'a str> {
 }
 
 /// The integer a call is given for `parameter`.
-fn number(chosen: &Chosen<'_>, parameter: &str) -> Option<i64> {
+fn integer(chosen: &Chosen<'_>, parameter: &str) -> Option<i64> {
     chosen
-        .numbers
+        .integers
         .iter()
         .find(|(name, _)| *name == parameter)
-        .map(|(_, number)| *number)
+        .map(|(_, integer)| *integer)
 }
 
 /// Fields `field_0` and on, each a `String`, `count` of them.
@@ -446,7 +446,7 @@ fn named_fields(names: &[&str], class: Option<Representative>) -> Result<Fields,
     })
 }
 
-fn repeated(name: &str) -> Said {
+fn duplicate_field_name(name: &str) -> Said {
     (
         Rule::FieldNamesFitTheStruct,
         format!("field name {name:?} given twice"),
@@ -492,7 +492,7 @@ pub(super) fn gives(
                 Rule::StructIsFilledForwardOrBackward,
                 format!("`strategy='{strategy}'`"),
             )),
-            _ => Ok(Gives::Nothing),
+            _ => Ok(Gives::FromTables),
         },
         "Expr.struct.drop" if follows_a_struct => {
             let names = given(chosen, "names");
@@ -534,7 +534,7 @@ pub(super) fn gives(
                 .collect();
             Fields::new(renamed)
                 .map(|fields| Gives::Struct(Some(fields)))
-                .map_err(|error| repeated(error.name()))
+                .map_err(|error| duplicate_field_name(error.name()))
         }
         "Expr.name.prefix_fields" | "Expr.name.suffix_fields" if follows_a_struct => {
             let Some(fields) = held else {
@@ -558,7 +558,7 @@ pub(super) fn gives(
                 .collect();
             Fields::new(renamed)
                 .map(|fields| Gives::Struct(Some(fields)))
-                .map_err(|error| repeated(error.name()))
+                .map_err(|error| duplicate_field_name(error.name()))
         }
         "Expr.struct.unnest" if follows_a_struct => Ok(match held {
             // A struct of one field is one column, as the field it holds is read.
@@ -570,7 +570,7 @@ pub(super) fn gives(
         }),
         "polars.struct" | "polars.cum_sum_horizontal" => {
             let made: Option<Vec<Field>> = chosen
-                .inputs
+                .struct_arguments
                 .iter()
                 .map(|input| {
                     input.name.map(|name| {
@@ -593,15 +593,19 @@ pub(super) fn gives(
                 .collect();
             match made.map(Fields::new) {
                 Some(Ok(fields)) => Ok(Gives::Struct(Some(fields))),
-                Some(Err(error)) => Err(repeated(error.name())),
+                Some(Err(error)) => Err(duplicate_field_name(error.name())),
                 // A value whose name the expression does not know, as the columns an unnest writes,
                 // may be named as another is, which Polars refuses; two whose names are known and
                 // alike are refused whatever it is named.
                 None => {
                     let mut seen: Vec<&str> = Vec::new();
-                    for name in chosen.inputs.iter().filter_map(|input| input.name) {
+                    for name in chosen
+                        .struct_arguments
+                        .iter()
+                        .filter_map(|input| input.name)
+                    {
                         if seen.contains(&name) {
-                            return Err(repeated(name));
+                            return Err(duplicate_field_name(name));
                         }
                         seen.push(name);
                     }
@@ -611,10 +615,10 @@ pub(super) fn gives(
         }
         "Expr.str.split_exact" => {
             let fields =
-                number(chosen, "n").and_then(|parts| string_fields(parts.saturating_add(1)));
+                integer(chosen, "n").and_then(|parts| string_fields(parts.saturating_add(1)));
             Ok(Gives::Struct(fields))
         }
-        "Expr.str.splitn" => Ok(Gives::Struct(number(chosen, "n").and_then(string_fields))),
+        "Expr.str.splitn" => Ok(Gives::Struct(integer(chosen, "n").and_then(string_fields))),
         "Expr.list.to_struct" => {
             let names = given(chosen, "fields");
             let element = receiver
@@ -690,7 +694,7 @@ pub(super) fn gives(
             );
             Fields::new(vec![values, counts])
                 .map(|fields| Gives::Struct(Some(fields)))
-                .map_err(|error| repeated(error.name()))
+                .map_err(|error| duplicate_field_name(error.name()))
         }
         // The runs of equal values: how many values in each, a `UInt32`, and the value, of the dtype
         // of what it follows, in that order.
@@ -700,7 +704,7 @@ pub(super) fn gives(
             let length = Field::of_class("len", Some(Representative::UInt32));
             Fields::new(vec![length, value])
                 .map(|fields| Gives::Struct(Some(fields)))
-                .map_err(|error| repeated(error.name()))
+                .map_err(|error| duplicate_field_name(error.name()))
         }
         // What a struct stores each field as, which is the field's own physical dtype.
         "Expr.to_physical" if follows_a_struct => {
@@ -708,7 +712,7 @@ pub(super) fn gives(
                 Fields::new(fields.iter().map(Field::physical).collect()).ok()
             })))
         }
-        _ => Ok(Gives::Nothing),
+        _ => Ok(Gives::FromTables),
     }
 }
 
@@ -860,10 +864,10 @@ pub(super) fn arithmetic_refused(
                 | Representative::Boolean
         )
     };
-    let met_by_a_number = chosen.arguments.iter().any(|(_, class)| is_a_number(class))
+    let has_a_numeric_argument = chosen.arguments.iter().any(|(_, class)| is_a_number(class))
         || !chosen.literals_without_dtype.is_empty()
         || (!struct_receiver && struct_argument && receiver.as_ref().is_some_and(is_a_number));
-    if !met_by_a_number {
+    if !has_a_numeric_argument {
         return None;
     }
     let sides = chosen
@@ -913,7 +917,7 @@ impl Gives {
     /// The dtype a call gives, and the fields of the struct it gives, where it decides them.
     pub(super) fn result(&self) -> Option<(Option<ResultDtype>, Option<Fields>)> {
         Some(match self {
-            Self::Nothing => return None,
+            Self::FromTables => return None,
             Self::Struct(Some(fields)) => (
                 Some(ResultDtype::of_dtype(fields.dtype())),
                 Some(fields.clone()),

@@ -7,7 +7,7 @@
 //! - **The delta is bounded:** a delta is never longer than its header and the target written as
 //!   inserts, the most an encoder that copies nothing would write.
 
-use dageist_fuzz::engine::{PropertyConfig, run_property};
+use dageist_fuzz::coverage_engine::{PropertyConfig, run_property};
 use dageist_fuzz::generation::property;
 use dageist_fuzz::registry::FuzzManifest;
 use dageist_fuzz::{
@@ -58,7 +58,7 @@ impl Case {
     }
 
     /// Makes a case from generation entropy. The base is drawn from a small alphabet, so that
-    /// it repeats itself as text does, and the target is the base after a run of edits:
+    /// it repeats itself as a text file does, and the target is the base after a run of edits:
     /// inserting, deleting, replacing and moving ranges.
     fn generate(entropy: &[u8]) -> Self {
         let mut bytes = entropy.iter().copied();

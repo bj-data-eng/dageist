@@ -1,11 +1,11 @@
 //! Aggregate and running shape facts from the walk.
 
-use dageist_catalog::allowed::{Representative, Shape};
+use dageist_catalog::allowed::{Representative, ResultLength};
 use dageist_engine_contract::{RefusalSource, Rule};
 use serde_json::{Value, json};
 
 use crate::order::{gives, join_walk, method, select_after, select_walk};
-use crate::support::{call, col_then, expression_from, field};
+use crate::support::{call, col_then, column_argument, expression_from};
 
 /// The expression argument `polars.lit(number)` of a float.
 fn float(number: f64) -> Value {
@@ -54,11 +54,11 @@ fn aggregates() -> Vec<(&'static str, Value, Representative)> {
 }
 
 #[test]
-fn the_walk_gives_one_value_after_each_aggregate_and_the_dtype_polars_gives() {
+fn the_walk_gives_a_scalar_after_each_aggregate_and_the_dtype_polars_gives() {
     for (entry, arguments, dtype) in aggregates() {
         assert_eq!(
             gives(&select_walk(method("a", entry, arguments))),
-            select_after(dtype, Shape::One),
+            select_after(dtype, ResultLength::Scalar),
             "{entry}"
         );
     }
@@ -69,7 +69,7 @@ fn the_walk_gives_a_value_for_each_row_after_the_running_and_bitwise_methods_tha
     let each = |entry: &str, arguments: Value, dtype: Representative| {
         assert_eq!(
             gives(&select_walk(method("a", entry, arguments))),
-            select_after(dtype, Shape::Many),
+            select_after(dtype, ResultLength::FrameLength),
             "{entry}"
         );
     };
@@ -97,7 +97,7 @@ fn an_aggregate_beside_a_column_is_refused_in_a_join_key_as_any_aggregate_is() {
             vec![
                 call(entry, arguments),
                 call("Expr.cast", json!({ "dtype": dtype("Int64") })),
-                call("Expr.gt", json!({ "other": field("k") })),
+                call("Expr.gt", json!({ "other": column_argument("k") })),
             ],
         );
         let walk = join_walk(key);
@@ -113,7 +113,7 @@ fn an_aggregate_beside_a_column_is_refused_in_a_join_key_as_any_aggregate_is() {
 }
 
 #[test]
-fn an_aggregate_alone_is_a_join_key_polars_takes_as_one_value() {
+fn an_aggregate_alone_is_a_join_key_polars_takes_as_a_scalar() {
     for (entry, arguments, _) in aggregates() {
         let key = col_then(
             "a",

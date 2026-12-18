@@ -5,18 +5,28 @@ use super::local::offer;
 
 use crate::allowed::{After, Chosen, Ending, InsertionPoint, Verdict};
 use dageist_catalog::allowed::Representative;
-use dageist_catalog::allowed::{Context, Outer, Shape, options};
+use dageist_catalog::allowed::{Context, Outer, ResultLength, options};
 
 fn entry(id: &str) -> &'static dageist_catalog::Entry {
     dageist_catalog::entry(id).unwrap_or_else(|| panic!("no entry {id}"))
 }
 
-fn at(context: Context, dtype: Representative, shape: Shape) -> InsertionPoint {
-    InsertionPoint::new(context, After::Value { dtype, shape })
+fn at(context: Context, dtype: Representative, result_length: ResultLength) -> InsertionPoint {
+    InsertionPoint::new(
+        context,
+        After::Value {
+            dtype,
+            result_length,
+        },
+    )
 }
 
 fn select_after(dtype: Representative) -> InsertionPoint {
-    at(Context::step(Outer::Select), dtype, Shape::Many)
+    at(
+        Context::step(Outer::Select),
+        dtype,
+        ResultLength::FrameLength,
+    )
 }
 
 fn result_of(verdict: &Verdict) -> Option<String> {
@@ -75,7 +85,7 @@ fn a_cast_given_no_dtype_gives_no_dtype_and_is_not_known_to_end_a_predicate() {
     let insertion_point = at(
         Context::step(Outer::Filter),
         Representative::Int64,
-        Shape::Many,
+        ResultLength::FrameLength,
     );
     let told_nothing = offer(entry("Expr.cast"), &insertion_point, &Chosen::default());
     assert_eq!(
@@ -109,7 +119,7 @@ fn a_strict_replacement_to_a_dtype_no_class_stands_for_gives_no_dtype() {
     let insertion_point = at(
         Context::step(Outer::Select),
         Representative::Int64,
-        Shape::Many,
+        ResultLength::FrameLength,
     );
     let told = |word: &str| {
         let options = [("return_dtype", word)];
@@ -130,7 +140,7 @@ fn a_test_for_nan_of_a_number_is_a_boolean_that_may_end_a_filters_predicate() {
     let insertion_point = at(
         Context::step(Outer::Filter),
         Representative::Float64,
-        Shape::Many,
+        ResultLength::FrameLength,
     );
     let verdict = offer(entry("Expr.is_nan"), &insertion_point, &Chosen::default());
     assert_eq!(
@@ -143,7 +153,7 @@ fn a_test_for_nan_of_a_number_is_a_boolean_that_may_end_a_filters_predicate() {
         &at(
             Context::step(Outer::Filter),
             Representative::Float64,
-            Shape::Many,
+            ResultLength::FrameLength,
         ),
         &Chosen::default(),
     );

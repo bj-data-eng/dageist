@@ -20,7 +20,7 @@ use super::offers::literals_without_dtype::same_for_any_literal_without_dtype;
 use super::offers::outcome::Verdict;
 use super::offers::{offer, offer_input};
 use dageist_catalog::allowed::Representative;
-use dageist_catalog::allowed::table::Shape;
+use dageist_catalog::allowed::table::ResultLength;
 use dageist_catalog::allowed::{Context, default_word, options};
 use dageist_catalog::allowed::{
     LiteralWithoutDtype, adapted_dtype, is_count, is_left_unresolved, is_refused_as_a_count,
@@ -33,13 +33,13 @@ use dageist_engine_contract::Refusal;
 pub enum Candidate {
     /// A column of the table the expression is read against, by the class of
     /// its dtype.
-    Field(Representative),
+    Column(Representative),
     /// A connected value or list, by the class of its dtype.
     Input {
         /// The class of the dtype of the value, or of each value of the list.
         dtype: Representative,
         /// How many values it gives: one for a value, many for a list.
-        shape: Shape,
+        result_length: ResultLength,
     },
     /// A numeric or string literal.
     Literal(Literal),
@@ -57,7 +57,7 @@ impl Candidate {
         questions: QuestionContext<'_>,
     ) -> Result<Option<Representative>, EngineError> {
         match self {
-            Self::Field(dtype) | Self::Input { dtype, .. } => Ok(Some(*dtype)),
+            Self::Column(dtype) | Self::Input { dtype, .. } => Ok(Some(*dtype)),
             Self::Literal(literal) => literal.class(questions),
         }
     }
@@ -209,7 +209,7 @@ pub fn fit(
                 allowance
             } else if operand_adapts(argument.entry, argument.parameter)
                 && is_required(argument.entry, argument.parameter)
-                && let Some((result, shape)) = same_for_any_literal_without_dtype(
+                && let Some((result, result_length)) = same_for_any_literal_without_dtype(
                     argument.entry,
                     &insertion_point,
                     &Chosen::default(),
@@ -220,7 +220,7 @@ pub fn fit(
                 // A numeric literal that does not adapt takes a dtype the tables cannot say, so the
                 // call gives what it gives for every dtype it could take, where that is one: a
                 // comparison is a `Boolean`.
-                allowance.with_result(result, shape)
+                allowance.with_result(result, result_length)
             } else {
                 allowance.without_result()
             },
@@ -229,7 +229,7 @@ pub fn fit(
     if let Some(context) = slot.context {
         let insertion_point = InsertionPoint::new(context, After::Root);
         let found = match candidate {
-            Candidate::Field(_) => match dageist_catalog::entry("polars.col") {
+            Candidate::Column(_) => match dageist_catalog::entry("polars.col") {
                 Some(column) => offer(
                     column,
                     &insertion_point,
@@ -240,10 +240,12 @@ pub fn fit(
                     "the catalogue has no entry `polars.col`",
                 )),
             },
-            Candidate::Input { shape, .. } => {
-                offer_input(&insertion_point, dtype, *shape, questions)?
+            Candidate::Input { result_length, .. } => {
+                offer_input(&insertion_point, dtype, *result_length, questions)?
             }
-            Candidate::Literal(_) => offer_input(&insertion_point, dtype, Shape::One, questions)?,
+            Candidate::Literal(_) => {
+                offer_input(&insertion_point, dtype, ResultLength::Scalar, questions)?
+            }
         };
         // Either side may refuse it. Where both allow it, what the call it is given to gives, its
         // result and its shape, is the argument's, and whether the expression the candidate
@@ -301,7 +303,7 @@ pub fn left_out_at_start(entry: &'static Entry) -> Option<&'static str> {
 /// or that Python leaves to `None`, is an option to add, and is not among them. Empty for what is
 /// no method.
 #[must_use]
-pub fn slots_at_start(entry: &'static Entry) -> Vec<&'static str> {
+pub fn unset_parameters_at_root(entry: &'static Entry) -> Vec<&'static str> {
     if entry.applies() != dageist_catalog::Applies::Expression {
         return Vec::new();
     }

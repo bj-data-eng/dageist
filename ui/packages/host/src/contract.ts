@@ -46,8 +46,8 @@ export interface EngineMemoryView {
 export interface ColumnView {
   readonly name: string;
   /** The column's type, as Polars prints it. */
-  readonly dataType: string;
-  /** Whether the column holds numbers, which are drawn against the right of a cell. */
+  readonly dtype: string;
+  /** Whether the column has a numeric dtype, which is drawn against the right of a cell. */
   readonly numeric: boolean;
 }
 
@@ -91,10 +91,10 @@ export interface BlockView {
 }
 
 /**
- * What a parameter holds, mirroring `KindView` in
+ * What a parameter holds, mirroring `ParameterKindView` in
  * crates/dageist-tauri/src/catalogue.rs. Each kind has one drawing.
  */
-export type KindView =
+export type ParameterKindView =
   /** An expression. What may stand in it is the engine's to say through its offers. */
   | { readonly kind: 'expression' }
   | { readonly kind: 'column' }
@@ -121,10 +121,10 @@ export type KindView =
   | { readonly kind: 'path' }
   | {
       readonly kind: 'pairs';
-      readonly key: KindView;
-      readonly value: KindView;
+      readonly key: ParameterKindView;
+      readonly value: ParameterKindView;
       /** The kind of the one argument that may stand for every entry, where the parameter takes one. */
-      readonly orOne: KindView | null;
+      readonly orOne: ParameterKindView | null;
     };
 
 /** The types of literal a parameter takes, mirroring `ValueType` in the engine's catalogue. */
@@ -159,7 +159,7 @@ export type ShapeView =
  */
 export type DefaultView =
   | { readonly kind: 'required' }
-  | { readonly kind: 'none' }
+  | { readonly kind: 'pythonNone' }
   | { readonly kind: 'boolean'; readonly value: boolean }
   | { readonly kind: 'integer'; readonly value: number }
   | { readonly kind: 'float'; readonly value: number }
@@ -175,7 +175,7 @@ export const SETTING_KINDS = [
   'float',
   'string',
   'word',
-  'field',
+  'column',
   'element',
   'comparison',
   'list',
@@ -200,7 +200,7 @@ export type SettingView =
   /** A name picked from a list: a choice's word, a dtype, a column or a table. */
   | { readonly kind: 'word'; readonly value: string }
   /** An expression that reads this column. */
-  | { readonly kind: 'field'; readonly column: string }
+  | { readonly kind: 'column'; readonly column: string }
   /**
    * An expression that begins with `polars.element` and calls this method, named without its owner.
    */
@@ -211,7 +211,7 @@ export type SettingView =
   | {
       readonly kind: 'comparison';
       readonly entry: string;
-      readonly field: SettingView;
+      readonly column: SettingView;
       readonly other: SettingView;
     }
   | { readonly kind: 'list'; readonly items: readonly SettingView[] }
@@ -225,12 +225,12 @@ export interface PairView {
 
 /**
  * A position that holds an expression, as the engine's tables name it: of a
- * step, or inside an expression. Mirrors `PositionView` in
+ * step, or inside an expression. Mirrors `ContextPositionView` in
  * crates/dageist-tauri/src/catalogue.rs.
  */
-export type PositionView =
-  | { readonly kind: 'outer'; readonly name: OuterPosition }
-  | { readonly kind: 'nested'; readonly name: NestedPosition };
+export type ContextPositionView =
+  | { readonly kind: 'outer'; readonly name: OuterContextPosition }
+  | { readonly kind: 'nested'; readonly name: NestedContextPosition };
 
 /** Mirrors `ParameterView` in crates/dageist-tauri/src/catalogue.rs. */
 export interface ParameterView {
@@ -240,7 +240,7 @@ export interface ParameterView {
   readonly shown: string;
   /** The hint the language file gives it, shown beside its name as a note. */
   readonly hint: string;
-  readonly kind: KindView;
+  readonly kind: ParameterKindView;
   readonly shape: ShapeView;
   /** Polars' default, parsed by the engine. */
   readonly default: DefaultView;
@@ -250,10 +250,10 @@ export interface ParameterView {
    */
   readonly defaultSetting: SettingView | null;
   /**
-   * Where the expression the parameter holds stands, when a named position
+   * The context of the expression the parameter holds, when a named position
    * holds it; the engine's tables are asked at that position.
    */
-  readonly position: PositionView | null;
+  readonly contextPosition: ContextPositionView | null;
   /**
    * Whether the editor offers the parameter among a method's options. One that is not is in
    * Python's signature and changes nothing here.
@@ -324,8 +324,8 @@ export interface CatalogueView {
   readonly entries: readonly EntryView[];
 }
 
-/** A column and the short name of its dtype, such as `Datetime(us)`. Mirrors `FieldView` in crates/dageist-tauri/src/report.rs. */
-export interface FieldView {
+/** A name and the short name of its dtype, such as `Datetime(us)`: a column of a table or a field of a `Struct`. Mirrors `NamedDtypeView` in crates/dageist-tauri/src/report.rs. */
+export interface NamedDtypeView {
   readonly name: string;
   readonly dtype: string;
 }
@@ -358,7 +358,7 @@ export interface ValuesView {
 export interface SourceView {
   readonly name: string;
   readonly from: OriginView;
-  readonly columns: readonly FieldView[];
+  readonly columns: readonly NamedDtypeView[];
 }
 
 /** One input of a node, by the name a step document uses for it. Mirrors `InputView` in crates/dageist-tauri/src/node.rs. */
@@ -367,7 +367,7 @@ export type InputView =
       readonly kind: 'table';
       readonly name: string;
       readonly from: OriginView;
-      readonly columns: readonly FieldView[];
+      readonly columns: readonly NamedDtypeView[];
     }
   /** A single value, as the engine writes it, or `null` where it is null. */
   | {
@@ -385,7 +385,7 @@ export type InputView =
       readonly values: ValuesView;
     };
 
-/** What a node of the graph is. Mirrors `KindView` in crates/dageist-tauri/src/graph.rs. */
+/** What a node of the graph is. Mirrors `NodeKindView` in crates/dageist-tauri/src/graph.rs. */
 export type NodeKind = 'source' | 'transform' | 'output' | 'parameters';
 
 /** What an input takes. Mirrors `TakesView` in crates/dageist-tauri/src/graph.rs. */
@@ -415,7 +415,7 @@ export type ReferenceView =
  * An output a slot can be filled from: a node's table, whole or by one of its columns, or one
  * value. Mirrors `FitView` in crates/dageist-tauri/src/graph.rs.
  */
-export type GraphFitView =
+export type GraphFeedView =
   | { readonly kind: 'table'; readonly node: string }
   | { readonly kind: 'parameter'; readonly node: string; readonly name: string };
 
@@ -426,7 +426,7 @@ export interface SlotStateView {
   /** What fills it, or `null` while it is not connected. */
   readonly from: ReferenceView | null;
   /** Every output that could fill it without closing a cycle. */
-  readonly fits: readonly GraphFitView[];
+  readonly feeds: readonly GraphFeedView[];
 }
 
 /** A file a source reads or an output writes. Mirrors `FileView` in crates/dageist-tauri/src/graph.rs. */
@@ -439,7 +439,7 @@ export interface FileView {
 export interface GraphParameterView {
   readonly name: string;
   readonly dtype: string;
-  readonly text: string;
+  readonly value: string;
 }
 
 /**
@@ -462,9 +462,9 @@ export interface NodeBoxView {
   readonly summary: string;
   readonly slots: readonly SlotStateView[];
   /** For a transform, what may feed a new input; `null` for other kinds. */
-  readonly newInput: readonly GraphFitView[] | null;
+  readonly newInput: readonly GraphFeedView[] | null;
   /** The columns of the table the node gives or would write, or `null` while they are not known. */
-  readonly columns: readonly FieldView[] | null;
+  readonly columns: readonly NamedDtypeView[] | null;
   /** A Parameters node's values; empty for other kinds. */
   readonly parameters: readonly GraphParameterView[];
   readonly file: FileView | null;
@@ -515,7 +515,7 @@ export type GraphEdit =
       readonly node: string;
       readonly name: string;
       readonly dtype: string;
-      readonly text: string;
+      readonly value: string;
     }
   | { readonly edit: 'removeParameter'; readonly node: string; readonly name: string };
 
@@ -547,7 +547,7 @@ export interface NodeView {
  * crates/dageist-tauri/src/node.rs.
  */
 export interface RowsView {
-  readonly columns: readonly FieldView[];
+  readonly columns: readonly NamedDtypeView[];
   readonly rows: ReadonlyArray<ReadonlyArray<string | null>>;
 }
 
@@ -610,13 +610,13 @@ export interface ExpressionDtypesView {
 }
 
 /**
- * How many values an expression gives, mirroring `Shape` in the engine: `one` as an aggregate does,
- * `many` as the table has rows, or `counted`, another number that the data or the arguments decide.
+ * How many values an expression gives, mirroring `ResultLength` in the engine: `scalar` as an aggregate does,
+ * `frameLength` as the table has rows, or `counted`, another number that the data or the arguments decide.
  */
-export const VALUE_SHAPES = ['one', 'many', 'counted'] as const;
+export const RESULT_LENGTHS = ['scalar', 'frameLength', 'counted'] as const;
 
 /** How many values an expression gives. */
-export type ValueShapeView = (typeof VALUE_SHAPES)[number];
+export type ResultLengthView = (typeof RESULT_LENGTHS)[number];
 
 /** How far a condition has come, mirroring `ConditionState` in the engine: the call that was last made. */
 export const CONDITION_STATES = ['when', 'then', 'chainedWhen', 'chainedThen'] as const;
@@ -629,12 +629,12 @@ export type AfterView =
   /** No value yet: the call begins an expression. */
   | { readonly kind: 'root' }
   /** A value, which an expression method follows. `dtype` is the class of its dtype. */
-  | { readonly kind: 'value'; readonly dtype: string; readonly shape: ValueShapeView }
+  | { readonly kind: 'value'; readonly dtype: string; readonly resultLength: ResultLengthView }
   /** A condition that is not finished. */
   | { readonly kind: 'condition'; readonly state: ConditionStateView };
 
 /** The positions of a step that hold an expression, as the engine's tables name them. */
-export const OUTER_POSITIONS = [
+export const OUTER_CONTEXT_POSITIONS = [
   'select',
   'filter',
   'sort',
@@ -647,10 +647,10 @@ export const OUTER_POSITIONS = [
 ] as const;
 
 /** The position of a step that holds an expression. */
-export type OuterPosition = (typeof OUTER_POSITIONS)[number];
+export type OuterContextPosition = (typeof OUTER_CONTEXT_POSITIONS)[number];
 
 /** The positions inside an expression that hold another one, as the engine's tables name them. */
-export const NESTED_POSITIONS = [
+export const NESTED_CONTEXT_POSITIONS = [
   'over.partition_by',
   'over.order_by',
   'condition.predicate',
@@ -658,22 +658,22 @@ export const NESTED_POSITIONS = [
 ] as const;
 
 /** A position inside an expression that holds another one. */
-export type NestedPosition = (typeof NESTED_POSITIONS)[number];
+export type NestedContextPosition = (typeof NESTED_CONTEXT_POSITIONS)[number];
 
-/** Where an expression stands. */
+/** The context of an expression. */
 export interface ContextView {
-  readonly outer: OuterPosition;
-  readonly nested: NestedPosition | null;
+  readonly outer: OuterContextPosition;
+  readonly nested: NestedContextPosition | null;
 }
 
-/** Where a call would stand: in which context, and after what. */
+/** The insertion point of a call: in which context, and after what. */
 export interface InsertionPointView {
   readonly context: ContextView;
   readonly after: AfterView;
 }
 
 /** Where Polars refused a combination, as the tables record it. */
-export const STAGES = ['schema', 'rows', 'empty'] as const;
+export const STAGES = ['schemaResolution', 'execution', 'emptyExecution'] as const;
 
 /** Where Polars refused a combination. */
 export type StageView = (typeof STAGES)[number];
@@ -828,7 +828,7 @@ export type VerdictView =
       readonly kind: 'allowed';
       /** The dtype the expression has after it, where the call decides it. */
       readonly result: string | null;
-      readonly shape: ValueShapeView;
+      readonly resultLength: ResultLengthView;
       readonly ending: EndingView;
     }
   | { readonly kind: 'refused'; readonly refusal: RefusalView };
@@ -866,7 +866,7 @@ export interface WalkedExpressionView {
  */
 export interface StructView {
   readonly dtype: string;
-  readonly fields: readonly FieldView[] | null;
+  readonly fields: readonly NamedDtypeView[] | null;
 }
 
 /** A refusal the tables found, and where. */
@@ -942,7 +942,7 @@ export type OutcomeView =
   /** Polars accepts the step, and its table has these columns, of which the step added or replaced `changes`. */
   | {
       readonly status: 'valid';
-      readonly columns: readonly FieldView[];
+      readonly columns: readonly NamedDtypeView[];
       readonly changes: readonly ColumnChangeView[];
     }
   /**
@@ -991,7 +991,7 @@ export interface StepReportView {
  */
 export interface RunView {
   /** The columns of the table the steps begin from. */
-  readonly source: readonly FieldView[];
+  readonly source: readonly NamedDtypeView[];
   /** One report for each step, in the document's order. */
   readonly steps: readonly StepReportView[];
 }
@@ -1046,11 +1046,11 @@ export type ArgumentView =
   | { readonly kind: 'boolean'; readonly value: boolean | null }
   | { readonly kind: 'choice'; readonly word: string }
   | { readonly kind: 'dtype'; readonly name: string }
-  | { readonly kind: 'duration'; readonly text: string }
-  | { readonly kind: 'pattern'; readonly text: string }
+  | { readonly kind: 'duration'; readonly value: string }
+  | { readonly kind: 'pattern'; readonly value: string }
   | { readonly kind: 'timeZone'; readonly zone: string | null }
   | { readonly kind: 'table'; readonly name: string }
-  | { readonly kind: 'path'; readonly text: string }
+  | { readonly kind: 'path'; readonly value: string }
   | { readonly kind: 'pairs'; readonly pairs: readonly ArgumentPairView[] }
   | { readonly kind: 'list'; readonly items: readonly ArgumentView[] };
 
@@ -1154,12 +1154,12 @@ export type WantedView = (typeof WANTED)[number];
 export const PROBLEM_KINDS = [
   'noStep',
   'stepChanged',
-  'nothing',
+  'absent',
   'doesNotFit',
   'wrongLocation',
   'notPerItem',
   'noDefault',
-  'outOfRange',
+  'outOfBounds',
   'unknownEntry',
   'notAStep',
   'takesNoExpression',
@@ -1177,7 +1177,7 @@ export type ProblemView =
   /** The location names a step by an identifier the step at its index does not have. */
   | { readonly kind: 'stepChanged'; readonly found: string }
   /** Nothing is at the location. */
-  | { readonly kind: 'nothing' }
+  | { readonly kind: 'absent' }
   /** What is there has no such part. */
   | { readonly kind: 'doesNotFit'; readonly found: ThingView }
   /** The location names another kind of thing than the edit needs. */
@@ -1187,7 +1187,7 @@ export type ProblemView =
   /** The parameter has no default for the items it has no value for. */
   | { readonly kind: 'noDefault' }
   /** An index out of bounds. */
-  | { readonly kind: 'outOfRange'; readonly index: number; readonly len: number }
+  | { readonly kind: 'outOfBounds'; readonly index: number; readonly length: number }
   /** An entry the catalogue lacks. */
   | { readonly kind: 'unknownEntry'; readonly entry: string }
   /** An entry that adds no step. */
@@ -1238,7 +1238,7 @@ export type LiteralRequest =
   | { readonly kind: 'boolean'; readonly value: boolean }
   | { readonly kind: 'list'; readonly items: readonly LiteralRequest[] };
 
-/** An expression of one word, which an edit puts where an expression stands. */
+/** An expression of one word, which an edit puts at a location. */
 export type ExpressionRequest =
   | { readonly kind: 'hole' }
   | { readonly kind: 'column'; readonly name: string }
@@ -1266,11 +1266,11 @@ export type ValueRequest =
   | { readonly kind: 'boolean'; readonly value: boolean | null }
   | { readonly kind: 'choice'; readonly word: string }
   | { readonly kind: 'dtype'; readonly name: string }
-  | { readonly kind: 'duration'; readonly text: string }
-  | { readonly kind: 'pattern'; readonly text: string }
+  | { readonly kind: 'duration'; readonly value: string }
+  | { readonly kind: 'pattern'; readonly value: string }
   | { readonly kind: 'timeZone'; readonly zone: string | null }
   | { readonly kind: 'table'; readonly name: string }
-  | { readonly kind: 'path'; readonly text: string }
+  | { readonly kind: 'path'; readonly value: string }
   | {
       readonly kind: 'pairs';
       readonly pairs: ReadonlyArray<{ readonly key: ValueRequest; readonly value: ValueRequest }>;
@@ -1352,8 +1352,8 @@ export type EditRequest =
   | { readonly kind: 'setRoot'; readonly expression: EditLocation; readonly root: RootRequest }
   | { readonly kind: 'setRootFunction'; readonly expression: EditLocation; readonly entry: string }
   /**
-   * The expression up to and including the method at `location`, or what it begins with where `location`
-   * is that, made the first value of the function `entry`, which the expression begins with
+   * The expression up to and including the method at `location`, or its root where `location`
+   * is that, made the first value of the function `entry`, which is the root of the expression
    * instead; the methods after `location` follow it.
    */
   | { readonly kind: 'wrapExpression'; readonly location: EditLocation; readonly entry: string }
@@ -1391,7 +1391,7 @@ export type EditRequest =
  * position, whose context is its outer position and the nested one if it has one.
  */
 export interface InsertionPointRequest {
-  readonly positions: readonly PositionView[];
+  readonly contextPositions: readonly ContextPositionView[];
   readonly after: AfterView;
 }
 
@@ -1418,13 +1418,13 @@ export type CandidateRequest =
   | { readonly kind: 'column'; readonly dtype: string }
   | { readonly kind: 'input'; readonly dtype: string; readonly list: boolean };
 
-/** The argument a candidate would be given: a parameter of a method that stands at a location. */
+/** The argument a candidate would be given: a parameter of a method at an insertion point. */
 export interface ArgumentRequest {
   /** The method, by the identifier the catalogue gives it. */
   readonly entry: string;
   /** The parameter, by Python's name. */
   readonly parameter: string;
-  /** Where the method stands. */
+  /** The insertion point of the method. */
   readonly insertionPoint: InsertionPointRequest;
 }
 
@@ -1434,7 +1434,7 @@ export interface FitsRequest {
    * The positions that hold the expression a candidate would begin, or `null` when it is only an
    * argument.
    */
-  readonly start: readonly PositionView[] | null;
+  readonly rootContextPositions: readonly ContextPositionView[] | null;
   /** The argument a candidate would be given, or `null` when it only begins an expression. */
   readonly argument: ArgumentRequest | null;
   readonly candidates: readonly CandidateRequest[];
@@ -1454,14 +1454,14 @@ export type LiteralTargetKind =
   | { readonly kind: 'path' };
 
 /**
- * A string typed into a slot, to be parsed by the engine. `start` and `argument` name the slot an
- * expression stands in, as for the fits of candidates, and the engine says what the tables
+ * A string typed into a literal target, to be parsed by the engine. `rootContextPositions` and `argument` name the
+ * target, as for `FitsRequest`, and the engine says what the tables
  * allow of each parsing there; where neither is given, the string is only parsed.
  */
 export interface LiteralTargetRequest {
   readonly text: string;
   readonly target: LiteralTargetKind;
-  readonly start: readonly PositionView[] | null;
+  readonly rootContextPositions: readonly ContextPositionView[] | null;
   readonly argument: ArgumentRequest | null;
 }
 
@@ -1495,21 +1495,21 @@ export interface EntryOfferView {
    */
   readonly leftOut: string | null;
   /**
-   * The parameters a method that may stand is added with as slots to fill, besides its argument:
+   * The parameters a method that may stand is added with as parameters to give, besides its argument:
    * those a step must give and Polars gives no default, such as a pattern. They are options the
    * method is added with already set to what is still to be given.
    */
-  readonly slots: readonly string[];
+  readonly unsetParameters: readonly string[];
 }
 
 /**
- * Every call that stands in an expression, offered or refused at a position. Mirrors `OffersView`
+ * Every call, offered or refused at an insertion point. Mirrors `OffersView`
  * in crates/dageist-tauri/src/offers.rs.
  */
 export interface OffersView {
   /** The position that was asked about, as the engine took it. */
   readonly insertionPoint: InsertionPointView;
-  /** One for each entry that stands in an expression, ordered by identifier. */
+  /** One for each entry, ordered by identifier. */
   readonly entries: readonly EntryOfferView[];
 }
 
@@ -1523,13 +1523,13 @@ export interface WrapOfferView {
 }
 
 /**
- * Every function an expression begins with, offered or refused as the one that holds an expression.
+ * Every root function of an expression, offered or refused as the one that holds an expression.
  * Mirrors `WrapsView` in crates/dageist-tauri/src/offers.rs.
  */
 export interface WrapsView {
   /** The position of the expression so far, as the engine took it. */
   readonly insertionPoint: InsertionPointView;
-  /** One for each function an expression begins with, ordered by identifier. */
+  /** One for each root function of an expression, ordered by identifier. */
   readonly entries: readonly WrapOfferView[];
 }
 
@@ -1640,7 +1640,7 @@ export const ERROR_KINDS = [
   'stale',
   /**
    * The request names an entry or a parameter the catalogue lacks, or a way down to an expression
-   * that stands at no named position of a step.
+   * that is at no named position of a step.
    */
   'unknownName',
   /** Anything else. */
@@ -1748,14 +1748,14 @@ export interface Host {
     limit: number,
   ) => Promise<RowsView>;
   /**
-   * Asks which calls may be added at `insertionPoint`: every entry that stands in an
-   * expression, offered or refused, with whether the expression may end there.
+   * Asks which calls may be added at `insertionPoint`: every entry,
+   * offered or refused, with whether the expression may end there.
    * It rejects with `unknownName` for a position the engine does not know.
    */
   readonly offersAt: (insertionPoint: InsertionPointRequest) => Promise<OffersView>;
   /**
    * Asks which functions may hold, as their first value, the expression that has come to `insertionPoint`:
-   * every function an expression begins with, offered or refused, with the engine's reason. It
+   * every root function of an expression, offered or refused, with the engine's reason. It
    * rejects with `unknownName` for a position the engine does not know.
    */
   readonly wrapsAt: (insertionPoint: InsertionPointRequest) => Promise<WrapsView>;
@@ -1766,7 +1766,7 @@ export interface Host {
    */
   readonly candidateFits: (request: FitsRequest) => Promise<FitsView>;
   /**
-   * Asks how the engine parses a string typed into a slot: as a number, a date, a duration or a
+   * Asks how the engine parses a string typed into a slot: as an integer or a float, a date, a duration or a
    * string, as the slot takes it, with the literal and the dtype each parsing has or why the string
    * is not that. It rejects with `unknownName` for an entry, a parameter or a position the engine
    * does not know.

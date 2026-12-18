@@ -39,7 +39,7 @@ fn the_finishes_that_read_no_column_of_their_own_are_agg_and_len() {
 }
 
 #[test]
-fn each_entry_that_meets_the_values_of_a_group_is_in_the_catalogue_in_order() {
+fn each_entry_that_coerces_the_values_of_a_group_is_in_the_catalogue_in_order() {
     let ids: Vec<&str> = GROUP_VALUES.iter().map(|(id, _)| *id).collect();
     assert!(ids.is_sorted());
     for (id, values) in GROUP_VALUES {

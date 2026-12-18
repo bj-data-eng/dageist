@@ -3,7 +3,7 @@
 use std::sync::Mutex;
 
 use dageist_engine_contract::polars::{
-    DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, PatternError,
+    DateParseError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, PatternError,
     QueryError, RangeCount, RangeError, RangeRequest, TemporalDtype,
 };
 use dageist_engine_contract::{
@@ -99,52 +99,52 @@ impl LocalPolarsQuestions for FixtureQuestions {
         Ok(Scalar::new(dtype.as_dtype().clone(), value).expect("a valid scripted literal"))
     }
 
-    fn read_date(
+    fn parse_date(
         &self,
         _: &RequestContext,
-        text: &str,
-    ) -> Result<String, QueryError<DateReadError>> {
-        panic!("unexpected date question: {text:?}")
+        string: &str,
+    ) -> Result<String, QueryError<DateParseError>> {
+        panic!("unexpected date question: {string:?}")
     }
 
     fn check_pattern(
         &self,
         context: &RequestContext,
-        text: &str,
+        string: &str,
     ) -> Result<(), QueryError<PatternError>> {
         context.check().map_err(QueryError::Engine)?;
         match self.pattern {
-            Some(reply) => reply(text).map_err(QueryError::Rejected),
-            None => panic!("unexpected pattern question: {text:?}"),
+            Some(reply) => reply(string).map_err(QueryError::Rejected),
+            None => panic!("unexpected pattern question: {string:?}"),
         }
     }
 
     fn check_json_path(
         &self,
         _: &RequestContext,
-        text: &str,
+        string: &str,
     ) -> Result<(), QueryError<PatternError>> {
-        panic!("unexpected json-path question: {text:?}")
+        panic!("unexpected json-path question: {string:?}")
     }
 
     fn pattern_groups(
         &self,
         _: &RequestContext,
-        text: &str,
+        string: &str,
     ) -> Result<Vec<String>, QueryError<PatternError>> {
-        panic!("unexpected pattern-groups question: {text:?}")
+        panic!("unexpected pattern-groups question: {string:?}")
     }
 
     fn check_duration(
         &self,
         context: &RequestContext,
-        text: &str,
+        string: &str,
         using: DurationUse,
         on: &TemporalDtype,
     ) -> Result<(), QueryError<DurationError>> {
         context.check().map_err(QueryError::Engine)?;
         let reply = self.duration.expect("unexpected duration question");
-        reply(text, using, on).map_err(QueryError::Rejected)
+        reply(string, using, on).map_err(QueryError::Rejected)
     }
 
     fn range_count(

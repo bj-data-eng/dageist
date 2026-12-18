@@ -48,7 +48,7 @@ impl Document {
     /// # Errors
     ///
     /// When the `Location` names no expression, `entry` is not in the catalogue or
-    /// is not a function that begins an expression, or the model refuses the
+    /// is not a root function, or the model refuses the
     /// result.
     pub fn set_root_function(&self, expression: &Location, entry: &str) -> Result<Self, EditError> {
         let entry = entry_named(entry, expression)?;
@@ -88,7 +88,7 @@ impl Document {
     /// # Errors
     ///
     /// When the `Location` names no method or first call of an expression, `entry` is not in the
-    /// catalogue or is not a function that begins an expression, the function takes no expression
+    /// catalogue or is not a root function, the function takes no expression
     /// to wrap the expression in ([`EditProblem::TakesNoExpression`]), or the model refuses the result:
     /// the expression up to `location` is not a whole expression, as a condition truncated before its
     /// `otherwise` is not.
@@ -104,7 +104,7 @@ impl Document {
         let kept = through.map_or(0, |at| at + 1);
         self.with_expression(location, expression.path().len(), &|held| {
             if kept > held.methods().len() {
-                return Err(Fault::beyond(1, EditProblem::Nothing));
+                return Err(Fault::beyond(1, EditProblem::Absent));
             }
             let expression =
                 checked_expression(held.root().clone(), held.methods()[..kept].to_vec())
@@ -156,9 +156,9 @@ impl Document {
         self.with_expression(expression, expression.path().len(), &|held| {
             let mut methods = held.methods().to_vec();
             if at > methods.len() {
-                return Err(Fault::here(EditProblem::OutOfRange {
+                return Err(Fault::here(EditProblem::OutOfBounds {
                     index: at,
-                    len: methods.len(),
+                    length: methods.len(),
                 }));
             }
             methods.insert(at, call.clone());
@@ -195,7 +195,7 @@ impl Document {
             let old = held
                 .methods()
                 .get(at)
-                .ok_or_else(|| Fault::beyond(1, EditProblem::Nothing))?;
+                .ok_or_else(|| Fault::beyond(1, EditProblem::Absent))?;
             let made = method_call(entry, insertion_point, Some(old), questions)
                 .map_err(|fault| fault.shifted(1))?;
             let mut methods = held.methods().to_vec();
@@ -216,7 +216,7 @@ impl Document {
         let (expression, at) = method_of(method)?;
         self.with_expression(method, expression.path().len(), &|held| {
             if at >= held.methods().len() {
-                return Err(Fault::beyond(1, EditProblem::Nothing));
+                return Err(Fault::beyond(1, EditProblem::Absent));
             }
             let mut methods = held.methods().to_vec();
             methods.remove(at);
@@ -237,10 +237,13 @@ impl Document {
         self.with_expression(method, expression.path().len(), &|held| {
             let len = held.methods().len();
             if at >= len {
-                return Err(Fault::beyond(1, EditProblem::Nothing));
+                return Err(Fault::beyond(1, EditProblem::Absent));
             }
             if to >= len {
-                return Err(Fault::here(EditProblem::OutOfRange { index: to, len }));
+                return Err(Fault::here(EditProblem::OutOfBounds {
+                    index: to,
+                    length: len,
+                }));
             }
             let mut methods = held.methods().to_vec();
             let moved = methods.remove(at);
@@ -317,9 +320,9 @@ fn method_of(method: &Location) -> Result<(Location, usize), EditError> {
 
 #[cfg(test)]
 mod tests {
-    use super::super::super::model::{Step, checked_call, field_expression};
+    use super::super::super::model::{Step, checked_call, column_expression};
     use crate::allowed::After;
-    use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
+    use dageist_catalog::allowed::{Context, Outer, Representative, ResultLength};
     use dageist_catalog::entry;
     use dageist_engine_contract::RequestContext;
     use dageist_engine_contract::StepId;
@@ -335,7 +338,7 @@ mod tests {
             [(
                 "exprs",
                 Value::List(vec![Value::Expression(
-                    field_expression("a").expect("a column expression"),
+                    column_expression("a").expect("a column expression"),
                 )]),
             )],
         )
@@ -351,7 +354,7 @@ mod tests {
             Context::step(Outer::Select),
             After::Value {
                 dtype: Representative::Int64,
-                shape: Shape::Many,
+                result_length: ResultLength::FrameLength,
             },
         );
         let request = RequestContext::within(std::time::Duration::from_secs(60));

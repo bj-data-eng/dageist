@@ -393,9 +393,8 @@ fn ended<T>(run: Result<T, RunError>) -> Result<Result<T, RunError>, Failure> {
         Err(RunError::Engine(error)) => {
             Failure::of_engine(error).map_or_else(|error| Ok(Err(RunError::Engine(error))), Err)
         }
-        Err(RunError::Planning(error)) => {
-            Failure::of_engine(error).map_or_else(|error| Ok(Err(RunError::Planning(error))), Err)
-        }
+        Err(RunError::SchemaResolution(error)) => Failure::of_engine(error)
+            .map_or_else(|error| Ok(Err(RunError::SchemaResolution(error))), Err),
         other => Ok(other),
     }
 }
@@ -916,7 +915,7 @@ impl Worker {
         let local = EngineContext::new(fixture_engine(), &request);
         let remote = EngineContext::new(&self.client, &request);
         let (found, expected) = match depth {
-            Depth::Plan => {
+            Depth::SchemaResolution => {
                 let found =
                     case.document
                         .run_frame_until(&worker_inputs, worker_frame, &|| false, remote);
@@ -936,7 +935,7 @@ impl Worker {
                     })?,
                 )
             }
-            Depth::Rows => {
+            Depth::Execution => {
                 let found = case
                     .document
                     .run_on(&worker_inputs, worker_rows, remote)
@@ -959,7 +958,7 @@ impl Worker {
         match (expected, found) {
             (Ok(Some(expected)), Ok(Some(found))) => {
                 compare_reports(&expected, &found, &mut leniency)?;
-                if depth == Depth::Rows
+                if depth == Depth::Execution
                     && let Some(last) = expected.steps().last()
                     && let StepRows::Counted(counted) = last.rows()
                 {
@@ -987,11 +986,13 @@ impl Worker {
                     }
                 }
             }
-            (Err(RunError::Planning(expected)), Err(RunError::Planning(found))) => same(
-                "the refusal of the plan",
-                &wire_value(&WireEngineError::from_model(&expected)),
-                &wire_value(&WireEngineError::from_model(&found)),
-            )?,
+            (Err(RunError::SchemaResolution(expected)), Err(RunError::SchemaResolution(found))) => {
+                same(
+                    "the refusal of the plan",
+                    &wire_value(&WireEngineError::from_model(&expected)),
+                    &wire_value(&WireEngineError::from_model(&found)),
+                )?
+            }
             (expected, found) => {
                 return Err(format!("in process {expected:?}; the worker {found:?}").into());
             }
@@ -1284,8 +1285,8 @@ pub fn normalize_plan_leaf(message: &str) -> Option<String> {
     Some(format!("{before}{PLAN_HEADER}{}{after}", kept.join("\n")))
 }
 
-/// The message with the values a failed conversion names left out, or `None` where it names none.
-/// Polars names some of the values it could not convert, the ones the thread that met them first
+/// The message with the values a failed cast names left out, or `None` where it names none.
+/// Polars names some of the values it could not cast, the ones the thread that met them first
 /// had, so the same failure of two engines names different ones without differing.
 #[must_use]
 pub fn normalize_offending_values(message: &str) -> Option<String> {

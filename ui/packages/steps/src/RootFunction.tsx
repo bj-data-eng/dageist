@@ -1,5 +1,5 @@
 /**
- * @file A function an expression begins with, drawn as the editor draws `when`: its name, and under
+ * @file A root function of an expression, drawn as the editor draws `when`: its name, and under
  * it what it is given on lines of its own. A function that takes several values owns a list of
  * them, one expression to a line, with a faint word waiting to add one; a function whose values
  * are named parameters shows each by its Polars name with an expression of its own; its other
@@ -10,12 +10,20 @@
 import { useContext } from 'react';
 
 import type { Fresh } from '@dageist/design';
-import { Block, FreshContext, Line, Lines, PartName, Parts, PartValue } from '@dageist/design';
+import {
+  Token,
+  FreshContext,
+  Line,
+  Lines,
+  ParameterName,
+  ParameterGrid,
+  ArgumentCell,
+} from '@dageist/design';
 import type { CallView, EntryView } from '@dageist/host';
 
 import { useStepAt, useStepEdits } from './editor';
 import { OptionRows, describe, freshKey } from './Parameters';
-import { usePositions } from './positions';
+import { useContextPositions } from './contextPositions';
 import { ValueSlot } from './Values';
 import type { Path } from './model/doc';
 import {
@@ -27,7 +35,7 @@ import {
   pathKey,
   under,
 } from './model/doc';
-import type { Frame } from './model/frame';
+import type { Schema } from './model/schema';
 import { within } from './model/insertionPoint';
 import { HOLE, listArgument } from './model/requests';
 import type { Opening, ValueList } from './model/rootFunctions';
@@ -75,7 +83,7 @@ export function markOpeningAfterWrap(
  */
 function mark(fresh: Fresh, stepId: string, path: Path, opening: Opening): void {
   switch (opening.kind) {
-    case 'part': {
+    case 'parameter': {
       const part = under(path, ROOT_SEGMENT, parameterSegment(opening.parameter));
       fresh.mark(
         freshKey(stepId, opening.item === null ? part : under(part, itemSegment(opening.item))),
@@ -96,8 +104,8 @@ function mark(fresh: Fresh, stepId: string, path: Path, opening: Opening): void 
 function Cells({ children }: { readonly children: React.ReactNode }): React.JSX.Element {
   return (
     <>
-      <PartName />
-      <PartValue>{children}</PartValue>
+      <ParameterName />
+      <ArgumentCell>{children}</ArgumentCell>
     </>
   );
 }
@@ -108,18 +116,18 @@ interface ValueLinesProps {
   readonly call: CallView;
   /** The way to the call in the step. */
   readonly callPath: Path;
-  readonly frame: Frame;
+  readonly schema: Schema;
 }
 
 /**
  * Draws the values of a list, each as an expression on a line of its own, and a faint word that
  * adds another.
  */
-function ValueLines({ list, call, callPath, frame }: ValueLinesProps): React.JSX.Element {
+function ValueLines({ list, call, callPath, schema }: ValueLinesProps): React.JSX.Element {
   const fresh = useContext(FreshContext);
   const edits = useStepEdits();
   const step = useStepAt();
-  const outer = usePositions();
+  const outer = useContextPositions();
   const { rest } = list;
   const restPath = under(callPath, parameterSegment(rest.name));
   const held = namedArgumentOf(call, rest.name);
@@ -134,15 +142,17 @@ function ValueLines({ list, call, callPath, frame }: ValueLinesProps): React.JSX
           item === null ? given : given?.kind === 'list' ? given.items[item] : undefined;
         // The values stand where the expression stands, unless the catalogue names a position for
         // them.
-        const positionsOfParameter = within(outer, parameter.position);
+        const contextPositionsOfParameter = within(outer, parameter.contextPosition);
         return (
           <Cells key={pathKey(path)}>
             <ValueSlot
               expression={expressionOf(value)}
               path={path}
-              frame={frame}
+              schema={schema}
               label={describe(parameter)}
-              positions={positionsOfParameter.length === 0 ? null : positionsOfParameter}
+              contextPositions={
+                contextPositionsOfParameter.length === 0 ? null : contextPositionsOfParameter
+              }
               argument={null}
               openId={freshKey(step.id, path)}
               // The first value is the one the function must be given, so it is only unset.
@@ -161,7 +171,7 @@ function ValueLines({ list, call, callPath, frame }: ValueLinesProps): React.JSX
         );
       })}
       <Cells>
-        <Block
+        <Token
           label="+"
           tone="ink"
           look="plain"
@@ -178,7 +188,7 @@ function ValueLines({ list, call, callPath, frame }: ValueLinesProps): React.JSX
   );
 }
 
-/** What a function an expression begins with shows and reports. */
+/** What a root function of an expression shows and reports. */
 export interface RootFunctionProps {
   /** The function's entry, or `null` where the catalogue lacks it. */
   readonly entry: EntryView | null;
@@ -186,7 +196,7 @@ export interface RootFunctionProps {
   readonly call: CallView;
   /** The way to the call in the step. */
   readonly callPath: Path;
-  readonly frame: Frame;
+  readonly schema: Schema;
   /** The function's name as a word, with what can be done to it. */
   readonly name: React.JSX.Element;
   /** The methods that carry on from the function, or `null` where there are none. */
@@ -194,7 +204,7 @@ export interface RootFunctionProps {
 }
 
 /**
- * Draws a function an expression begins with: its name, with the options that are not expressions
+ * Draws a root function of an expression: its name, with the options that are not expressions
  * after it, then what it is given on lines of its own beneath, and the methods that carry on from
  * it on a last line. A function that is given nothing on lines of its own is drawn on one line.
  */
@@ -202,12 +212,12 @@ export function RootFunction({
   entry,
   call,
   callPath,
-  frame,
+  schema,
   name,
   methods,
 }: RootFunctionProps): React.JSX.Element {
   const layout = rootFunctionLayoutOf(entry);
-  const around = { frame, items: (of: string) => valueLabels(entry, call, of) };
+  const around = { schema, items: (of: string) => valueLabels(entry, call, of) };
   const options = (
     <OptionRows
       entry={entry}
@@ -231,7 +241,7 @@ export function RootFunction({
     <>
       {name}
       {options}
-      <Parts>
+      <ParameterGrid>
         <OptionRows
           entry={entry}
           call={call}
@@ -247,7 +257,7 @@ export function RootFunction({
             list={list}
             call={call}
             callPath={callPath}
-            frame={frame}
+            schema={schema}
           />
         ))}
         <OptionRows
@@ -258,7 +268,7 @@ export function RootFunction({
           around={around}
           layout="cells"
         />
-      </Parts>
+      </ParameterGrid>
       {methods !== null && (
         <Lines>
           <Line>{methods}</Line>

@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { DecodeError } from './decode';
 import { decodeIdentity, decodeTable } from './decode-sample';
 import resultFixture from '../fixtures/table-result.json';
-import windowFixture from '../fixtures/table-window.json';
-import { replaced, withField, without } from '../test-support/tamper';
+import workingWindowFixture from '../fixtures/table-working-window.json';
+import { replaced, withProperty, without } from '../test-support/tamper';
 
 function refusal(decode: (value: unknown) => unknown, value: unknown): DecodeError {
   try {
@@ -39,20 +39,20 @@ describe('the identity of the core', () => {
 
 describe('the shape of an opened table', () => {
   it('is its row count, its columns and its figures as the host wrote them', () => {
-    const window = decodeTable(windowFixture);
-    expect(window.rows).toBe(46);
-    expect(window).toMatchObject({
+    const workingWindow = decodeTable(workingWindowFixture);
+    expect(workingWindow.rows).toBe(46);
+    expect(workingWindow).toMatchObject({
       figures: { rows: '46 rows', columns: '12 columns', opened: '12.0 ms' },
     });
-    expect(window.columns).toHaveLength(12);
-    expect(window.columns[0]).toEqual({ name: 'document_id', dataType: 'str', numeric: false });
-    expect(window.columns[1]).toEqual({
+    expect(workingWindow.columns).toHaveLength(12);
+    expect(workingWindow.columns[0]).toEqual({ name: 'document_id', dtype: 'str', numeric: false });
+    expect(workingWindow.columns[1]).toEqual({
       name: 'timestamp',
-      dataType: 'datetime[μs]',
+      dtype: 'datetime[μs]',
       numeric: false,
     });
-    expect(window.columns[8]).toEqual({ name: 'measure_001', dataType: 'f64', numeric: true });
-    expect(window.columns[9]).toEqual({ name: 'measure_002', dataType: 'i32', numeric: true });
+    expect(workingWindow.columns[8]).toEqual({ name: 'measure_001', dtype: 'f64', numeric: true });
+    expect(workingWindow.columns[9]).toEqual({ name: 'measure_002', dtype: 'i32', numeric: true });
 
     const result = decodeTable(resultFixture);
     expect(result.rows).toBe(192);
@@ -71,35 +71,36 @@ describe('the shape of an opened table', () => {
   });
 
   it('is refused for a row count that is not a non-negative integer, and a malformed column', () => {
-    expect(refusal(decodeTable, replaced(windowFixture, ['rows'], -1)).message).toBe(
+    expect(refusal(decodeTable, replaced(workingWindowFixture, ['rows'], -1)).message).toBe(
       '$.rows: must be a non-negative integer, not -1',
     );
-    expect(refusal(decodeTable, replaced(windowFixture, ['rows'], '3')).message).toBe(
+    expect(refusal(decodeTable, replaced(workingWindowFixture, ['rows'], '3')).message).toBe(
       '$.rows: must be an integer, not a string',
     );
-    expect(refusal(decodeTable, without(windowFixture, ['columns', 0], 'dataType')).message).toBe(
-      '$.columns[0]: is missing the key "dataType"',
-    );
-    expect(refusal(decodeTable, without(windowFixture, ['columns', 0], 'numeric')).message).toBe(
-      '$.columns[0]: is missing the key "numeric"',
-    );
     expect(
-      refusal(decodeTable, replaced(windowFixture, ['columns', 0, 'numeric'], 'no')).message,
+      refusal(decodeTable, without(workingWindowFixture, ['columns', 0], 'dtype')).message,
+    ).toBe('$.columns[0]: is missing the key "dtype"');
+    expect(
+      refusal(decodeTable, without(workingWindowFixture, ['columns', 0], 'numeric')).message,
+    ).toBe('$.columns[0]: is missing the key "numeric"');
+    expect(
+      refusal(decodeTable, replaced(workingWindowFixture, ['columns', 0, 'numeric'], 'no')).message,
     ).toBe('$.columns[0].numeric: must be a Boolean, not a string');
   });
 
   it('is refused where the figures are missing, another kind, or more than the contract has', () => {
-    expect(refusal(decodeTable, without(windowFixture, [], 'figures')).message).toBe(
+    expect(refusal(decodeTable, without(workingWindowFixture, [], 'figures')).message).toBe(
       '$: is missing the key "figures"',
     );
-    expect(refusal(decodeTable, without(windowFixture, ['figures'], 'opened')).message).toBe(
+    expect(refusal(decodeTable, without(workingWindowFixture, ['figures'], 'opened')).message).toBe(
       '$.figures: is missing the key "opened"',
     );
-    expect(refusal(decodeTable, replaced(windowFixture, ['figures', 'rows'], 46)).message).toBe(
-      '$.figures.rows: must be a string, not a number',
-    );
     expect(
-      refusal(decodeTable, withField(windowFixture, ['figures'], 'closed', '1 ms')).message,
+      refusal(decodeTable, replaced(workingWindowFixture, ['figures', 'rows'], 46)).message,
+    ).toBe('$.figures.rows: must be a string, not a number');
+    expect(
+      refusal(decodeTable, withProperty(workingWindowFixture, ['figures'], 'closed', '1 ms'))
+        .message,
     ).toBe('$.figures: has the key "closed", which the contract lacks');
   });
 });

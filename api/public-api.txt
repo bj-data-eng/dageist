@@ -26,13 +26,13 @@ pub dageist::Problem::InputUnreadable::slot: dageist_graph::node::Slot
 pub dageist::Problem::NoSuchColumn
 pub dageist::Problem::NoSuchColumn::column: alloc::string::String
 pub dageist::Problem::NoSuchColumn::slot: dageist_graph::node::Slot
-pub dageist::Problem::NothingGiven
-pub dageist::Problem::NothingGiven::from: dageist_graph::names::NodeId
-pub dageist::Problem::NothingGiven::slot: dageist_graph::node::Slot
+pub dageist::Problem::NoTableGiven
+pub dageist::Problem::NoTableGiven::from: dageist_graph::names::NodeId
+pub dageist::Problem::NoTableGiven::slot: dageist_graph::node::Slot
 pub dageist::Problem::ParameterUnreadable
 pub dageist::Problem::ParameterUnreadable::name: dageist_graph::names::ParameterName
 pub dageist::Problem::ParameterUnreadable::reason: alloc::string::String
-pub dageist::Problem::RunFailed(alloc::string::String)
+pub dageist::Problem::SchemaResolutionFailed(alloc::string::String)
 pub dageist::Problem::StepsStopped
 impl core::fmt::Display for dageist::Problem
 pub fn dageist::Problem::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result

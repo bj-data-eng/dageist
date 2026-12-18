@@ -2,7 +2,7 @@
 #![cfg(all(feature = "execution", target_os = "macos", target_arch = "aarch64"))]
 
 use dageist_fuzz::{
-    engine_minimization::{EngineMinimizer, ProposalLimits},
+    coverage_engine_minimization::{CoverageEngineMinimizer, ProposalLimits},
     execution::{CleanupStatus, MemoryPolicy, ProcessExit, ProcessStop, WorkerLimits},
 };
 use std::{
@@ -23,8 +23,8 @@ impl Root {
         fs::create_dir(&path).unwrap();
         Self(path.canonicalize().unwrap())
     }
-    fn controller(&self, executable: PathBuf) -> EngineMinimizer {
-        EngineMinimizer::new(
+    fn controller(&self, executable: PathBuf) -> CoverageEngineMinimizer {
+        CoverageEngineMinimizer::new(
             executable,
             self.0.clone(),
             WorkerLimits::new(
@@ -49,7 +49,7 @@ impl Drop for Root {
 }
 
 #[test]
-fn invalid_limits_and_oversized_originals_never_start_engine_work() {
+fn invalid_limits_and_oversized_originals_never_start_coverage_engine_work() {
     for values in [(0, 1, 1, 1), (1, 0, 1, 1), (1, 1, 0, 1), (1, 1, 2, 1)] {
         assert!(ProposalLimits::new(values.0, values.1, values.2, values.3).is_err());
     }
@@ -66,7 +66,7 @@ fn invalid_limits_and_oversized_originals_never_start_engine_work() {
 }
 
 #[test]
-fn unsuccessful_engine_retains_original_and_reports_its_actual_exit() {
+fn unsuccessful_coverage_engine_retains_original_and_reports_its_actual_exit() {
     let root = Root::new();
     let controller = root.controller(PathBuf::from(env!(
         "CARGO_BIN_EXE_dageist-fuzz-process-worker"
@@ -113,11 +113,11 @@ fn source_corpus_symlinks_and_quotas_are_rejected_without_modifying_inputs() {
 }
 
 #[test]
-#[ignore = "requires an explicitly supplied prepared engine executable"]
-fn prepared_engine_proposes_smaller_input_while_preserving_original_bytes() {
+#[ignore = "requires an explicitly supplied prepared coverage engine executable"]
+fn prepared_coverage_engine_proposes_smaller_input_while_preserving_original_bytes() {
     let root = Root::new();
     let controller = root.controller(PathBuf::from(
-        std::env::var_os("DAGEIST_FUZZ_FAILURE_ENGINE").expect("prepared executable"),
+        std::env::var_os("DAGEIST_FUZZ_FAILURE_COVERAGE_ENGINE").expect("prepared executable"),
     ));
     let original = b"lots of padding before BUG! and after";
     let result = controller
@@ -136,11 +136,11 @@ fn prepared_engine_proposes_smaller_input_while_preserving_original_bytes() {
 }
 
 #[test]
-#[ignore = "requires an explicitly supplied prepared engine executable"]
-fn prepared_engine_reduces_coverage_corpus_without_changing_checked_in_inputs() {
+#[ignore = "requires an explicitly supplied prepared coverage engine executable"]
+fn prepared_coverage_engine_reduces_coverage_corpus_without_changing_checked_in_inputs() {
     let root = Root::new();
     let controller = root.controller(PathBuf::from(
-        std::env::var_os("DAGEIST_FUZZ_CORPUS_ENGINE").expect("prepared executable"),
+        std::env::var_os("DAGEIST_FUZZ_CORPUS_COVERAGE_ENGINE").expect("prepared executable"),
     ));
     let source = root.0.join("source");
     fs::create_dir(&source).unwrap();

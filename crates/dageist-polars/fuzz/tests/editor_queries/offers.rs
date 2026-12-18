@@ -9,7 +9,7 @@ use polars::prelude::{
 use std::sync::Arc;
 
 use dageist_catalog::allowed::{
-    Context, Nested, Outer, Representative, Shape, options,
+    Context, Nested, Outer, Representative, ResultLength, options,
     rule_forbids_a_key_known_not_elementwise, rule_forbids_a_repeated_pair_of_key_names,
 };
 use dageist_editor::allowed::{After, Chosen, InsertionPoint, Verdict};
@@ -27,7 +27,7 @@ fn entry(id: &str) -> &'static dageist_catalog::Entry {
 fn after(dtype: Representative) -> After {
     After::Value {
         dtype,
-        shape: Shape::Many,
+        result_length: ResultLength::FrameLength,
     }
 }
 
@@ -61,7 +61,7 @@ fn dt_date_is_offered_after_a_datetime_and_refused_after_a_string_with_polars_re
     let refused = verdict("Expr.dt.date", &select_after(Representative::String), &[]);
     let refusal = refused.refusal().expect("refused after text");
     // The schema resolves and the rows refuse it: only running it shows the mistake.
-    assert_eq!(refusal.source(), RefusalSource::Polars(Stage::Rows));
+    assert_eq!(refusal.source(), RefusalSource::Polars(Stage::Execution));
     assert!(
         refusal.reason().contains("Datetime or Date"),
         "{}",
@@ -155,7 +155,10 @@ fn a_window_is_refused_as_a_join_key_with_polars_reason() {
         InsertionPoint::new(Context::step(Outer::JoinLeft), after(Representative::Int64));
     let key = verdict("Expr.over", &insertion_point, &[]);
     let refusal = key.refusal().expect("a window cannot be a join key");
-    assert_eq!(refusal.source(), RefusalSource::Polars(Stage::Schema));
+    assert_eq!(
+        refusal.source(),
+        RefusalSource::Polars(Stage::SchemaResolution)
+    );
     assert!(
         refusal.reason().contains("elementwise"),
         "{}",
@@ -306,20 +309,20 @@ fn a_pivot_aggregate_must_give_one_value_although_polars_lets_it_give_more() {
             Context::step(Outer::PivotAggregate),
             After::Value {
                 dtype: Representative::Int64,
-                shape,
+                result_length: shape,
             },
         )
     };
-    // A sum is one value for a group, a running sum is a value for each row of it.
-    let sum = verdict("Expr.sum", &pivot(Shape::Many), &[]);
+    // A sum is a scalar for a group, a running sum is a value for each row of it.
+    let sum = verdict("Expr.sum", &pivot(ResultLength::FrameLength), &[]);
     let sum = sum.allowance().expect("a sum is offered");
-    assert_eq!(sum.shape(), Shape::One);
+    assert_eq!(sum.result_length(), ResultLength::Scalar);
     assert!(sum.can_end().is_allowed());
-    let running = verdict("Expr.cum_sum", &pivot(Shape::Many), &[]);
+    let running = verdict("Expr.cum_sum", &pivot(ResultLength::FrameLength), &[]);
     let running = running
         .allowance()
         .expect("a running sum is offered to be continued");
-    assert_eq!(running.shape(), Shape::Many);
+    assert_eq!(running.result_length(), ResultLength::FrameLength);
     let refusal = running
         .can_end()
         .refusal()
@@ -329,7 +332,7 @@ fn a_pivot_aggregate_must_give_one_value_although_polars_lets_it_give_more() {
         RefusalSource::Rule(Rule::PivotAggregateGivesOneValue)
     );
     // An expression that has given one value keeps giving one.
-    let one = verdict("Expr.cum_sum", &pivot(Shape::One), &[]);
+    let one = verdict("Expr.cum_sum", &pivot(ResultLength::Scalar), &[]);
     assert!(one.allowance().expect("offered").can_end().is_allowed());
 
     // Polars, by hand: the first group holds two values, and a running sum
@@ -388,7 +391,7 @@ fn element_is_in_a_pivot_aggregate_and_nowhere_else() {
     assert_eq!(
         see(&frames.rows, &frames.empty, |frame| frame
             .select([element()])),
-        Seen::Refused(Stage::Schema)
+        Seen::Refused(Stage::SchemaResolution)
     );
 }
 
@@ -403,7 +406,7 @@ fn a_window_that_joins_after_one_value_is_not_known_to_give_a_list() {
         Context::step(Outer::Select),
         After::Value {
             dtype: Representative::Int64,
-            shape: Shape::One,
+            result_length: ResultLength::Scalar,
         },
     );
     let over = |options: &'static [(&'static str, &'static str)]| {
@@ -579,7 +582,7 @@ fn a_condition_predicate_that_is_not_boolean_cannot_end_the_predicate() {
         .expect("offered, to be continued")
         .can_end()
         .refusal()
-        .expect("a whole number is no condition");
+        .expect("an integer is no condition");
     assert_eq!(
         refusal.source(),
         RefusalSource::Rule(Rule::ConditionPredicateIsBoolean)
@@ -614,7 +617,7 @@ fn a_condition_predicate_that_is_not_boolean_cannot_end_the_predicate() {
     assert_eq!(
         see(&frames.rows, &frames.empty, |frame| frame
             .select([condition.clone()])),
-        Seen::Refused(Stage::Rows)
+        Seen::Refused(Stage::Execution)
     );
 }
 
@@ -682,7 +685,10 @@ fn options_that_polars_refuses_together_are_refused_with_its_reason() {
     assert!(options(join, &[("how", "inner"), ("validate", "1:1")]).is_ok());
     let refusal = options(join, &[("validate", "1:1"), ("how", "semi")])
         .expect_err("a semi join cannot be validated");
-    assert_eq!(refusal.source(), RefusalSource::Polars(Stage::Schema));
+    assert_eq!(
+        refusal.source(),
+        RefusalSource::Polars(Stage::SchemaResolution)
+    );
     assert!(refusal.reason().contains("SEMI"), "{}", refusal.reason());
     // Polars, by hand.
     let frames = Frames::new(
@@ -720,12 +726,16 @@ fn filter_after(dtype: Representative) -> InsertionPoint {
 /// Asserts that `id` is offered after `receiver` in a filter's predicate, as a method to be
 /// continued: it gives `shape`, and the expression may not end there, since a predicate ends
 /// `Boolean`.
-fn assert_is_in_the_middle_of_a_filter_predicate(id: &str, receiver: Representative, shape: Shape) {
+fn assert_is_in_the_middle_of_a_filter_predicate(
+    id: &str,
+    receiver: Representative,
+    shape: ResultLength,
+) {
     let offered = verdict(id, &filter_after(receiver), &[]);
     let allowance = offered
         .allowance()
         .unwrap_or_else(|| panic!("{id} after {receiver}: {offered:?}"));
-    assert_eq!(allowance.shape(), shape, "{id} after {receiver}");
+    assert_eq!(allowance.result_length(), shape, "{id} after {receiver}");
     let refusal = allowance
         .can_end()
         .refusal()
@@ -751,7 +761,7 @@ fn dt_date_after_a_datetime_may_be_in_the_middle_of_a_filter_predicate() {
     assert_is_in_the_middle_of_a_filter_predicate(
         "Expr.dt.date",
         Representative::Datetime,
-        Shape::Many,
+        ResultLength::FrameLength,
     );
 }
 
@@ -765,7 +775,7 @@ fn cum_sum_after_an_integer_may_be_in_the_middle_of_a_filter_predicate() {
     assert_is_in_the_middle_of_a_filter_predicate(
         "Expr.cum_sum",
         Representative::Int64,
-        Shape::Many,
+        ResultLength::FrameLength,
     );
 }
 
@@ -776,7 +786,11 @@ fn sum_after_an_integer_may_be_in_the_middle_of_a_filter_predicate() {
         filtered(Representative::Int64, col("a").sum().gt(2)),
         Seen::Ran(_)
     ));
-    assert_is_in_the_middle_of_a_filter_predicate("Expr.sum", Representative::Int64, Shape::One);
+    assert_is_in_the_middle_of_a_filter_predicate(
+        "Expr.sum",
+        Representative::Int64,
+        ResultLength::Scalar,
+    );
 }
 
 #[test]
@@ -786,7 +800,11 @@ fn len_after_an_integer_may_be_in_the_middle_of_a_filter_predicate() {
         filtered(Representative::Int64, col("a").len().gt(0)),
         Seen::Ran(_)
     ));
-    assert_is_in_the_middle_of_a_filter_predicate("Expr.len", Representative::Int64, Shape::One);
+    assert_is_in_the_middle_of_a_filter_predicate(
+        "Expr.len",
+        Representative::Int64,
+        ResultLength::Scalar,
+    );
 }
 
 #[test]

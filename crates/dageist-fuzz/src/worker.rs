@@ -2,7 +2,7 @@
 //! evaluation, so the controller can retain a concrete case even after a crash.
 #![forbid(unsafe_code)]
 
-use crate::engine::{admit_bytes, replay};
+use crate::coverage_engine::{admit_bytes, replay};
 use crate::{
     CaseOutcome, CaseTarget, ExecutionCounts, FuzzError, FuzzErrorKind, Generation,
     GenerationRejection, Result, TargetDescriptor,
@@ -420,11 +420,11 @@ enum BorrowedResponse<'a> {
 #[cfg(feature = "coverage")]
 pub(crate) fn write_coverage_observation<W: Write>(
     writer: &mut W,
-    result: &crate::engine::GeneratedEvaluation,
+    result: &crate::coverage_engine::GeneratedEvaluation,
     counts: ExecutionCounts,
     maximum: u32,
 ) -> Result<u64> {
-    use crate::engine::GeneratedEvaluation;
+    use crate::coverage_engine::GeneratedEvaluation;
     match result {
         GeneratedEvaluation::Rejected(rejection) => write_frame(
             writer,

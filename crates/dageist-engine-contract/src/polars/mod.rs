@@ -17,7 +17,7 @@ pub use environment::{
 pub use interface::{
     LocalPolarsQuestions, PolarsEngine, PolarsQuestions, QueryError, QuestionContext,
 };
-pub use literal::{DateReadError, LiteralError};
+pub use literal::{DateParseError, LiteralError};
 pub use pattern::PatternError;
 pub use range::{
     DateParts, MAX_RANGE_VALUES, RangeAmbiguity, RangeBound, RangeClosed, RangeCount,

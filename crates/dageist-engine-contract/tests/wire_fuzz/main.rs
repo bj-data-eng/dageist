@@ -3,7 +3,7 @@
 use dageist_engine_contract::wire::{
     ControlBody, ControlError, FrameError, FrameHeader, FrameKind, WireControl, WireFrame,
 };
-use dageist_fuzz::engine::{PropertyConfig, run_property};
+use dageist_fuzz::coverage_engine::{PropertyConfig, run_property};
 use dageist_fuzz::generation::property;
 use dageist_fuzz::{
     BuildRequirements, Capability, CaseFormat, CaseOutcome, CaseTarget, FailureClass, FailureKey,

@@ -53,9 +53,9 @@ pub struct RustApi {
 }
 
 /// Returns the index of the parenthesis that closes the one at `open`.
-fn closing(text: &str, open: usize) -> Option<usize> {
+fn closing(string: &str, open: usize) -> Option<usize> {
     let mut depth = 0usize;
-    for (at, character) in text.char_indices().skip_while(|(at, _)| *at < open) {
+    for (at, character) in string.char_indices().skip_while(|(at, _)| *at < open) {
         match character {
             '(' => depth += 1,
             ')' => {
@@ -72,16 +72,16 @@ fn closing(text: &str, open: usize) -> Option<usize> {
 
 /// Returns the type a return type names, looking through `Result`, `Option`
 /// and `Box`: `PolarsResult<polars_lazy::frame::LazyFrame>` names `LazyFrame`.
-fn named_type(text: &str, owner: Option<&str>) -> Option<String> {
-    let mut text = text
+fn named_type(string: &str, owner: Option<&str>) -> Option<String> {
+    let mut string = string
         .trim()
         .trim_start_matches('&')
         .trim_start_matches("mut ")
         .trim();
     loop {
-        let (head, generics) = match text.find('<') {
-            Some(at) => (&text[..at], Some(&text[at + 1..text.rfind('>')?])),
-            None => (text, None),
+        let (head, generics) = match string.find('<') {
+            Some(at) => (&string[..at], Some(&string[at + 1..string.rfind('>')?])),
+            None => (string, None),
         };
         let name = head.rsplit("::").next()?.trim();
         match (name, generics) {
@@ -102,7 +102,7 @@ fn named_type(text: &str, owner: Option<&str>) -> Option<String> {
                         _ => false,
                     })
                     .map_or(inner.len(), |(at, _)| at);
-                text = inner[..end].trim();
+                string = inner[..end].trim();
             }
             ("Self", _) => return owner.map(str::to_owned),
             _ => {
@@ -632,14 +632,14 @@ fn strings(value: &serde_json::Value, field: &str) -> Result<Vec<String>, String
         .ok_or_else(|| format!("the inventory has no list {field}"))?
         .iter()
         .map(|item| {
-            item.as_str()
-                .map(str::to_owned)
-                .ok_or_else(|| format!("the inventory's {field} holds a value that is not text"))
+            item.as_str().map(str::to_owned).ok_or_else(|| {
+                format!("the inventory's {field} holds a value that is not a string")
+            })
         })
         .collect()
 }
 
-fn text(value: &serde_json::Value, field: &str) -> Result<String, String> {
+fn string(value: &serde_json::Value, field: &str) -> Result<String, String> {
     value[field]
         .as_str()
         .map(str::to_owned)
@@ -667,13 +667,13 @@ pub fn parse_inventory(json: &str) -> Result<Vec<PythonItem>, String> {
                 })
                 .collect::<Result<Vec<_>, String>>()?;
             Ok(PythonItem {
-                owner: text(item, "owner")?,
-                name: text(item, "name")?,
-                kind: text(item, "kind")?,
+                owner: string(item, "owner")?,
+                name: string(item, "name")?,
+                kind: string(item, "kind")?,
                 parameters: strings(item, "parameters")?,
                 deprecated: item["deprecated"]
                     .as_bool()
-                    .ok_or("an inventory item has no deprecated flag")?,
+                    .ok_or("an inventory item has no `deprecated` field")?,
                 binding,
                 uses: strings(item, "uses")?,
             })
@@ -836,13 +836,13 @@ pub fn generate(
     let mut api = RustApi::default();
     for relative in audit.rust_audits {
         let path = root.join(relative);
-        let text = std::fs::read_to_string(&path).map_err(|error| {
+        let string = std::fs::read_to_string(&path).map_err(|error| {
             format!(
                 "read {}: {error}; generate the dependency audits before the Python audit",
                 path.display()
             )
         })?;
-        api.read(&text);
+        api.read(&string);
     }
     let binding = read_binding(&root.join(audit.binding), &api)?;
     let items = read_python(&root.join(audit.package))?;

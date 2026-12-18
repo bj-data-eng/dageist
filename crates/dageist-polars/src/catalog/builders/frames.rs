@@ -262,7 +262,7 @@ fn picked_dtypes(scalar: fill::Scalar, supertype: bool) -> Result<DataTypeSelect
     }
     selector.ok_or_else(|| {
         refused(
-            "Python Polars' `fill_null` fills the columns of at least one dtype for an integer, float or Boolean `value`",
+            "`fill_null` must fill the columns of at least one dtype for an integer, float or Boolean `value`.",
         )
     })
 }

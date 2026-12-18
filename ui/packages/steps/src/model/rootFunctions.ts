@@ -1,5 +1,5 @@
 /**
- * @file How a function an expression begins with is laid out, decided from its catalogue entry and
+ * @file How a root function of an expression is laid out, decided from its catalogue entry and
  * from what the document holds of it, and nothing else. The catalogue says which parameters a
  * function has, of which kind and shape, and which it must be given; this says which of them the
  * editor draws as a list of values on lines of its own, which as a named part on a line of its own,
@@ -20,9 +20,9 @@ import { CONDITION_PREDICATES, conditionId } from './catalogue';
 import { expressionOf, namedArgumentOf, shapeOf } from './doc';
 
 /**
- * The colour the name of a function an expression begins with is written in, a call's own: the
+ * The colour the name of a root function of an expression is written in, a call's own: the
  * name of a method keeps the colour of a function, which is nearly the ink, and a column and a
- * literal have theirs, so a function an expression begins with reads as one.
+ * literal have theirs, so a root function of an expression reads as one.
  */
 export const ROOT_FUNCTION_TONE: Tone = 'call';
 
@@ -34,7 +34,7 @@ export interface ValueList {
   readonly rest: ParameterView;
 }
 
-/** How the parameters of a function an expression begins with are drawn. */
+/** How the parameters of a root function of an expression are drawn. */
 export interface RootFunctionLayout {
   /** The lists of values, in the order the catalogue gives them. */
   readonly lists: readonly ValueList[];
@@ -180,7 +180,7 @@ export function valueLabels(
 /** What opens as soon as a function is picked, so that the person goes on to the first thing it needs. */
 export type Opening =
   /** The part, the first value of the list, or the first test of a condition, that the function must be given. */
-  | { readonly kind: 'part'; readonly parameter: string; readonly item: number | null }
+  | { readonly kind: 'parameter'; readonly parameter: string; readonly item: number | null }
   /** The list of methods that may follow the function, for one that must be given nothing. */
   | { readonly kind: 'methods' }
   /** Nothing: a list of values with none in it yet waits for its faint word. */
@@ -190,7 +190,7 @@ export type Opening =
 export function openingOf(entry: EntryView | null): Opening {
   // A condition begins with its first test, which is the one item of its predicates.
   if (entry?.id === conditionId('when')) {
-    return { kind: 'part', parameter: CONDITION_PREDICATES, item: 0 };
+    return { kind: 'parameter', parameter: CONDITION_PREDICATES, item: 0 };
   }
   const layout = rootFunctionLayoutOf(entry);
   // The first of the parameters, in the catalogue's order, that the function must be given.
@@ -199,7 +199,7 @@ export function openingOf(entry: EntryView | null): Opening {
     ...layout.lists.flatMap((list) => (list.head === null ? [] : [list.head])),
   ]);
   const first = entry?.parameters.find((parameter) => needed.has(parameter));
-  if (first !== undefined) return { kind: 'part', parameter: first.name, item: null };
+  if (first !== undefined) return { kind: 'parameter', parameter: first.name, item: null };
   return layout.lists.length > 0 ? { kind: 'nothing' } : { kind: 'methods' };
 }
 
@@ -224,5 +224,5 @@ export function openingAfterWrap(entry: EntryView | null): Opening {
   );
   return next === undefined
     ? { kind: 'nothing' }
-    : { kind: 'part', parameter: next.name, item: null };
+    : { kind: 'parameter', parameter: next.name, item: null };
 }

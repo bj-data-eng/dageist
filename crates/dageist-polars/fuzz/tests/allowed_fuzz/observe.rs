@@ -263,7 +263,7 @@ fn run_on(document: &Document, frames: &Frames, check: bool) -> Observed {
 /// not seen (the issue 234).
 pub const NAMINGS: usize = 8;
 
-/// A step that groups may hold two refusals of the rows, as two parts of its keys that Polars
+/// A step that groups may hold two refusals of the rows, as two subexpressions of its keys that Polars
 /// evaluates at once, and it names either from run to run. The step is run again and the refusal
 /// it is said to give is the smallest in words of those it named, as its shape and then as it is written, so that the engine, the asker and
 /// the limits that ask again say the same of it (the issue 234).
@@ -694,7 +694,7 @@ pub enum Rows {
     /// values that differ and the values that occur most are as few as they were.
     Repeated,
     /// The three rows with a null in the middle one of every column that holds none: a test of a
-    /// column, a comparison and a length, which the sample's rows leave as one value, then give
+    /// column, a comparison and a length, which the sample's rows leave as a scalar, then give
     /// more.
     Nulled,
     /// The second and third rows, twice over: four rows in which every value that the sample's
@@ -755,7 +755,7 @@ pub fn refused_in_memory(case: &Case) -> Option<String> {
     refused_in_memory_on(case, Tables::default())
 }
 
-/// As [`refused_in_memory`], on the tables `tables` changes: a part of a join's right key stands
+/// As [`refused_in_memory`], on the tables `tables` changes: a subexpression of a join's right key stands
 /// on the other table's columns, which are the left ones where that is asked.
 pub fn refused_in_memory_on(case: &Case, tables: Tables) -> Option<String> {
     let frames = tables.of(case, &[DataType::Int64]);
@@ -793,13 +793,13 @@ fn observe_on(case: &Case, tables: Tables, check: bool) -> Observed {
     }
     // Reports can hold an opaque dtype, including one nested in a list or array. Recover the
     // exact native key from the same input's Polars plan only when neither observation nor
-    // structural conversion supplies it. Reuse the plan if several keys need recovery.
+    // structural cast supplies it. Reuse the plan if several keys need recovery.
     let native = OnceCell::new();
     let (keys, conflict) = key_dtypes(case, &observed, |path| {
         let plan = native.get_or_init(|| {
             let table = |name: &str| initial.table(name, false);
             catch_unwind(AssertUnwindSafe(|| {
-                ask_polars::plan(
+                ask_polars::resolve_schema(
                     &case.document.steps()[0],
                     0,
                     &initial.rows,
@@ -864,7 +864,7 @@ mod tests {
 
     #[test]
     fn a_case_a_derived_case_makes_past_what_a_sample_may_ask_stops_before_polars_is_asked() {
-        // The case `evaluate` accepted has parts, and literals made columns, that `observe` asks
+        // The case `evaluate` accepted has subexpressions, and literals made columns, that `observe` asks
         // as cases of their own; one of them past the bound is a defect of the harness. 1,001
         // values on three rows is past it, and few enough to ask if the guard were not wired.
         let frames = Frames::new(
@@ -1271,7 +1271,7 @@ mod tests {
         let (rule, location) = refused_by(&truncating("Date", "2d12h"));
         assert_eq!(rule, "duration-is-valid");
         assert!(parameter(&location, "every"), "{location:?}");
-        // A date in a time zone is a `Datetime` made of parts, as `polars.datetime` makes one.
+        // A date in a time zone is a `Datetime` made of subexpressions, as `polars.datetime` makes one.
         let (rule, location) = refused_by(&kept(
             "fixed-a-length-of-days-and-hours-for-a-moment-in-a-zone.case",
         ));

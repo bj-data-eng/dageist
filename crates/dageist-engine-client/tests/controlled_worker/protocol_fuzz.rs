@@ -3,7 +3,7 @@
 use dageist_engine_client::EngineClient;
 use dageist_engine_contract::EngineError;
 use dageist_engine_contract::polars::{LocalPolarsQuestions, QueryError};
-use dageist_fuzz::engine::{PropertyConfig, run_property};
+use dageist_fuzz::coverage_engine::{PropertyConfig, run_property};
 use dageist_fuzz::generation::property;
 use dageist_fuzz::{
     BuildRequirements, Capability, CaseFormat, CaseOutcome, CaseTarget, FailureClass, FailureKey,
@@ -36,19 +36,25 @@ impl Fault {
         let fixture = Fixture::new();
         let client = fixture.client("generated-protocol", TimeZonePolicy::Validate);
         let initial = ready(&client);
-        let text = format!("{}:{byte}", self.name());
-        let error = match client.read_date(&context(CALL_BUDGET), &text) {
+        let string = format!("{}:{byte}", self.name());
+        let error = match client.parse_date(&context(CALL_BUDGET), &string) {
             Err(QueryError::Engine(error)) => error,
-            other => return Err(format!("expected worker failure for {text}, got {other:?}")),
+            other => {
+                return Err(format!(
+                    "expected worker failure for {string}, got {other:?}"
+                ));
+            }
         };
         let failure = worker_failure(&error)
-            .ok_or_else(|| format!("expected typed worker failure for {text}, got {error:?}"))?;
+            .ok_or_else(|| format!("expected typed worker failure for {string}, got {error:?}"))?;
         let correlation = Some((initial.epoch, RequestId::new(1)));
         if failure.correlation() != correlation
             || !epoch_marker(&fixture.0, "request", initial.epoch).exists()
             || !self.matches(failure.underlying(), byte)
         {
-            return Err(format!("unexpected worker failure for {text}: {failure:?}"));
+            return Err(format!(
+                "unexpected worker failure for {string}: {failure:?}"
+            ));
         }
         check_replacement(&fixture, &client, initial.epoch)
     }
@@ -128,7 +134,7 @@ fn check_replacement(
         return Err(format!("failed worker generation {original:?} was reused"));
     }
     let answer = client
-        .read_date(&context(CALL_BUDGET), "healthy replacement")
+        .parse_date(&context(CALL_BUDGET), "healthy replacement")
         .map_err(|error| format!("replacement did not answer an ordinary question: {error:?}"))?;
     if answer != "1:healthy replacement" {
         return Err(format!("wrong answer from replacement: {answer:?}"));

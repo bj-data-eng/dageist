@@ -7,7 +7,9 @@ use super::{
     ChildProgress, DocumentChild, GraceKind, PendingDecision, Receipt, Retirement, Session,
     TerminalGrace, WritePhase, WriteRole,
 };
-use crate::document::{ChildOperation, ChildRequest, ObservedWalk, TurnAction, stopped_plan_child};
+use crate::document::{
+    ChildOperation, ChildRequest, ObservedWalk, TurnAction, stopped_schema_resolution_child,
+};
 use crate::failure::{Failure, WorkerFailure};
 use crate::frames::FrameLeases;
 use crate::pipes::{Incoming, Outgoing, PreparedRequest, ReplyScope, WriteReceipt};
@@ -28,7 +30,7 @@ impl Session {
             };
             if call.owner.state.stop_requested() {
                 document.walk = None;
-                document.discard_actions(stopped_plan_child);
+                document.discard_actions(stopped_schema_resolution_child);
                 continue;
             }
             // An unclaimed opening stays owned until its writer reports it.
@@ -75,7 +77,7 @@ impl Session {
         let call = self.calls.get_mut(&scope).expect("the document parent");
         let doc = call.document.as_mut().expect("the document conversation");
         if call.owner.state.stop_requested() {
-            doc.discard_actions(stopped_plan_child);
+            doc.discard_actions(stopped_schema_resolution_child);
             return None;
         }
         let action = doc.action.take().expect("the pending document action");
@@ -160,7 +162,7 @@ impl Session {
                 return self.fail_call(scope, failure, frames);
             }
             let outcome = if parent_state.stop_requested() {
-                Err(stopped_plan_child())
+                Err(stopped_schema_resolution_child())
             } else {
                 Ok(cached)
             };
@@ -349,7 +351,7 @@ impl Session {
         {
             let child = doc.child.take().expect("the withheld document child");
             drop(child.reservation);
-            let _ = child.reply.send(Err(stopped_plan_child()));
+            let _ = child.reply.send(Err(stopped_schema_resolution_child()));
             return None;
         }
         let stream = child.state.sent_stream();

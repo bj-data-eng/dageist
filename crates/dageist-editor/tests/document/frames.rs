@@ -7,7 +7,7 @@ use dageist_engine_contract::{
 use serde_json::{Value, json};
 
 use crate::support::{
-    RequestContext, call, document, engine_context, expression_from, field, schema, step,
+    RequestContext, call, column_argument, document, engine_context, expression_from, schema, step,
 };
 
 fn columns(names: &[&str]) -> Value {
@@ -58,11 +58,11 @@ fn the_walk_refuses_a_column_drop_nans_looks_at_where_a_test_for_a_nan_is_refuse
     // `is_nan` of a string is refused at execution, which the tables say of it as Python Polars
     // does of the step: `is_nan operation not supported for dtype str`.
     let walk = looking_at(&["a", "s"]);
-    let refusal = walk.refusal().expect("a text column is refused");
+    let refusal = walk.refusal().expect("a string column is refused");
     assert_eq!(refusal.location().to_string(), "step \"s\", subset");
     assert_eq!(
         refusal.refusal().source(),
-        RefusalSource::Polars(Stage::Rows)
+        RefusalSource::Polars(Stage::Execution)
     );
     assert_eq!(
         refusal.refusal().reason(),
@@ -102,11 +102,11 @@ fn the_walk_reads_the_share_of_a_frames_quantile_for_the_columns_polars_computes
     assert!(walked(&quantile(number.clone())).refusal().is_none());
     // A string is no share, for the integer and the float that Polars computes a quantile of.
     let walk = walked(&quantile(share(json!({ "string": "x" }))));
-    let refusal = walk.refusal().expect("a text share is refused");
+    let refusal = walk.refusal().expect("a string share is refused");
     assert_eq!(refusal.location().to_string(), "step \"s\", quantile");
     assert_eq!(
         refusal.refusal().source(),
-        RefusalSource::Polars(Stage::Schema)
+        RefusalSource::Polars(Stage::SchemaResolution)
     );
     assert!(
         refusal.refusal().reason().contains("numeric"),
@@ -119,13 +119,13 @@ fn the_walk_reads_the_share_of_a_frames_quantile_for_the_columns_polars_computes
             .is_some()
     );
     // The column itself is the rows, where one value is wanted.
-    assert!(walked(&quantile(field("a"))).refusal().is_some());
+    assert!(walked(&quantile(column_argument("a"))).refusal().is_some());
     // Where no column is one Polars computes a quantile of, the share is read for none.
     let strings = schema([("s", Dtype::String), ("b", Dtype::Boolean)]);
     for text in [
         quantile(share(json!({ "string": "x" }))),
         quantile(share(json!({ "float": 7.5 }))),
-        quantile(field("s")),
+        quantile(column_argument("s")),
     ] {
         assert!(walked_over(&text, &strings).refusal().is_none(), "{text}");
     }
@@ -154,12 +154,16 @@ fn the_walk_judges_the_count_and_the_fill_of_a_shift_for_each_column() {
             .is_none()
     );
     // The fill is one value, which a column is not.
-    let walk = shifted(json!({ "fill_value": field("a") }));
+    let walk = shifted(json!({ "fill_value": column_argument("a") }));
     let refusal = walk.refusal().expect("a column fill is refused");
     assert_eq!(refusal.location().to_string(), "step \"s\"");
     assert!(matches!(refusal.refusal().source(), RefusalSource::Rule(_)));
     // The count is one value too.
-    assert!(shifted(json!({ "n": field("a") })).refusal().is_some());
+    assert!(
+        shifted(json!({ "n": column_argument("a") }))
+            .refusal()
+            .is_some()
+    );
 }
 
 /// A literal of `value`, given the dtype `word` where it is one.
@@ -436,8 +440,12 @@ fn a_unique_is_refused_a_list_of_no_key_and_nothing_else() {
         refusal.refusal().source(),
         RefusalSource::Rule(rule) if rule.name() == "unique-keys-are-not-empty"
     ));
-    assert!(keyed(json!([field("a")])).refusal().is_none());
-    assert!(keyed(json!([field("a"), field("s")])).refusal().is_none());
+    assert!(keyed(json!([column_argument("a")])).refusal().is_none());
+    assert!(
+        keyed(json!([column_argument("a"), column_argument("s")]))
+            .refusal()
+            .is_none()
+    );
     // Every column, and every word of `keep` and the order, need no list.
     for given in [
         json!({}),
@@ -486,7 +494,7 @@ fn a_unique_is_refused_a_key_that_is_a_number_or_a_boolean_written_alone() {
             .refusal()
             .is_none()
     );
-    assert!(keyed(field("a")).refusal().is_none());
+    assert!(keyed(column_argument("a")).refusal().is_none());
 }
 
 #[test]
@@ -537,7 +545,7 @@ fn a_cast_is_judged_for_each_pair_by_the_cast_of_its_column() {
     );
     // A date cast to a Boolean is refused, at the pair that holds it, whatever the pair before it.
     let walk = cast(pairs_of(&[("a", "Float64"), ("d", "Boolean")]));
-    let refusal = walk.refusal().expect("a date is not cast to a flag");
+    let refusal = walk.refusal().expect("a date is not cast to a Boolean");
     assert_eq!(
         refusal.location().to_string(),
         "step \"s\", dtypes entry 2 value"
@@ -545,7 +553,7 @@ fn a_cast_is_judged_for_each_pair_by_the_cast_of_its_column() {
     assert_eq!(refusal.column(), Some("d"));
     assert_eq!(
         refusal.refusal().source(),
-        RefusalSource::Polars(Stage::Rows)
+        RefusalSource::Polars(Stage::Execution)
     );
     assert!(
         refusal
@@ -601,7 +609,7 @@ fn a_cast_of_one_dtype_is_judged_for_every_column() {
     };
     assert!(cast("String", None).refusal().is_none());
     let walk = cast("Boolean", None);
-    let refusal = walk.refusal().expect("a date is not cast to a flag");
+    let refusal = walk.refusal().expect("a date is not cast to a Boolean");
     assert_eq!(refusal.location().to_string(), "step \"s\", dtypes");
     // How strict the cast is does not change what the tables say of a conversion that is
     // never supported.
@@ -628,13 +636,13 @@ fn a_string_column_cast_to_float64_is_refused_without_the_frame_the_tables_were_
         assert_eq!(refusal.location().to_string(), location);
         assert_eq!(
             refusal.refusal().source(),
-            RefusalSource::Polars(Stage::Rows)
+            RefusalSource::Polars(Stage::Execution)
         );
         assert_eq!(
             refusal.refusal().reason(),
             "conversion from `str` to `f64` failed"
         );
-        // The place holds no name of the column in the form of one dtype, and several in a pair.
+        // The location holds no name of the column in the form of one dtype, and several in a pair.
         assert_eq!(refusal.column(), Some("product"));
     }
 }
@@ -669,7 +677,7 @@ fn a_cast_that_names_two_columns_is_refused_for_the_second_and_a_list_in_polars_
     assert_eq!(refusal.column(), Some("tags"));
     assert_eq!(
         refusal.refusal().source(),
-        RefusalSource::Polars(Stage::Rows)
+        RefusalSource::Polars(Stage::Execution)
     );
     assert_eq!(
         refusal.refusal().reason(),
@@ -833,7 +841,7 @@ fn an_unpivot_is_judged_by_what_its_columns_are_together() {
     let walk = unpivot(&["d", "r"]);
     let refusal = walk
         .refusal()
-        .expect("a date and a length of time are no one dtype");
+        .expect("a date and a duration are no one dtype");
     assert_eq!(refusal.location().to_string(), "step \"s\", on");
 }
 
@@ -1256,7 +1264,7 @@ fn a_gather_is_refused_indices_that_are_no_integer() {
         )
     };
     for integer in ["i8", "i64", "u32"] {
-        assert_eq!(gather(field(integer)), None, "{integer}");
+        assert_eq!(gather(column_argument(integer)), None, "{integer}");
     }
     assert_eq!(gather(crate::support::integer_literal(1)), None);
     assert_eq!(
@@ -1265,7 +1273,7 @@ fn a_gather_is_refused_indices_that_are_no_integer() {
     );
     for other in ["fl", "t", "b", "d", "l"] {
         assert_eq!(
-            gather(field(other)),
+            gather(column_argument(other)),
             Some((
                 "gather-indices-are-whole-numbers".to_owned(),
                 "step \"s\", indices".to_owned()

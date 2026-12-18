@@ -54,7 +54,7 @@ fn build(source: char) -> BuildIdentity {
         lockfile: Sha256Digest::from_bytes(b"lock"),
         executable: Sha256Digest::from_bytes(source.to_string()),
         toolchain: "rustc fixture".into(),
-        engine: "fixture".into(),
+        coverage_engine: "fixture".into(),
         sanitizer: "none".into(),
         platform: "test-platform".into(),
         features: vec![],
@@ -573,7 +573,7 @@ impl CaseTarget for Utf16Target {
 fn structured_owner_codec_preserves_unpaired_utf16_context_and_history_bytes() {
     let mut spec = serde_json::to_value(descriptor()).unwrap();
     spec["encoding"] = "structured".into();
-    spec["limits"]["text_units"] = 3.into();
+    spec["limits"]["string_units"] = 3.into();
     spec["limits"]["operations"] = 1.into();
     let target = Utf16Target {
         descriptor: serde_json::from_value(spec).unwrap(),
@@ -906,7 +906,7 @@ fn lossy_diagnostics_are_bounded_after_utf8_encoding_and_capture_is_retained() {
     assert_eq!(store.load_capture(&reference).unwrap(), capture);
 }
 
-fn role_build(source: char, tool: &[u8], engine: &[u8], fixture: &[u8]) -> BuildIdentity {
+fn role_build(source: char, tool: &[u8], coverage_engine: &[u8], fixture: &[u8]) -> BuildIdentity {
     let mut spec: BuildIdentitySpec =
         serde_json::from_value(serde_json::to_value(build(source)).unwrap()).unwrap();
     spec.providers = vec![
@@ -917,9 +917,9 @@ fn role_build(source: char, tool: &[u8], engine: &[u8], fixture: &[u8]) -> Build
         )
         .unwrap(),
         ContentIdentity::new(
-            ContentRole::Engine,
+            ContentRole::CoverageEngine,
             "coverage-driver",
-            Sha256Digest::from_bytes(engine),
+            Sha256Digest::from_bytes(coverage_engine),
         )
         .unwrap(),
         ContentIdentity::new(
@@ -932,16 +932,16 @@ fn role_build(source: char, tool: &[u8], engine: &[u8], fixture: &[u8]) -> Build
     BuildIdentity::new(spec).unwrap()
 }
 #[test]
-fn comparison_allows_changed_tools_and_engines_but_requires_identical_fixtures() {
+fn comparison_allows_changed_tools_and_coverage_engines_but_requires_identical_fixtures() {
     let original = CaseArtifact::new(
         descriptor(),
-        role_build('a', b"old tool", b"old engine", b"same fixture"),
+        role_build('a', b"old tool", b"old coverage engine", b"same fixture"),
         config(),
         b"fails".to_vec(),
         artifact(b"fails").metadata().outcome().clone(),
     )
     .unwrap();
-    let selected = role_build('b', b"new tool", b"new engine", b"same fixture");
+    let selected = role_build('b', b"new tool", b"new coverage engine", b"same fixture");
     let target = Target {
         descriptor: descriptor(),
     };
@@ -956,7 +956,7 @@ fn comparison_allows_changed_tools_and_engines_but_requires_identical_fixtures()
         serde_json::from_value::<ReplayRecord>(serde_json::to_value(&comparison).unwrap()).unwrap(),
         comparison
     );
-    let changed_fixture = role_build('b', b"new tool", b"new engine", b"changed fixture");
+    let changed_fixture = role_build('b', b"new tool", b"new coverage engine", b"changed fixture");
     assert!(
         original
             .validate_replay(&descriptor(), &changed_fixture, ReplayMode::Comparison)
@@ -999,19 +999,19 @@ fn comparison_allows_changed_tools_and_engines_but_requires_identical_fixtures()
     );
 }
 #[test]
-fn corpus_identity_tracks_fixture_contents_but_not_build_tools_or_execution_engines() {
+fn corpus_identity_tracks_fixture_contents_but_not_build_tools_or_execution_coverage_engines() {
     let directory = Directory::new();
     let store = ArtifactStore::open(directory.path(), limits()).unwrap();
     let original = CaseArtifact::new(
         descriptor(),
-        role_build('a', b"old tool", b"old engine", b"same fixture"),
+        role_build('a', b"old tool", b"old coverage engine", b"same fixture"),
         config(),
         b"corpus".to_vec(),
         artifact(b"corpus").metadata().outcome().clone(),
     )
     .unwrap();
     let reference = store.add_corpus(&original).unwrap();
-    let selected = role_build('b', b"new tool", b"new engine", b"same fixture");
+    let selected = role_build('b', b"new tool", b"new coverage engine", b"same fixture");
     let other = CaseArtifact::new(
         descriptor(),
         selected.clone(),
@@ -1027,7 +1027,7 @@ fn corpus_identity_tracks_fixture_contents_but_not_build_tools_or_execution_engi
             .unwrap(),
         b"corpus"
     );
-    let changed_fixture = role_build('b', b"new tool", b"new engine", b"changed fixture");
+    let changed_fixture = role_build('b', b"new tool", b"new coverage engine", b"changed fixture");
     assert!(
         store
             .load_corpus_for_build(&reference, &descriptor(), &changed_fixture)

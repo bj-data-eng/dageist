@@ -3,7 +3,7 @@
 use dageist_catalog::{Entry, Parameter, Shape, Variadic};
 use dageist_editor::document::{Document, Step};
 use dageist_engine_contract::{Call, Expression, Location, Root, Segment, Value};
-use dageist_syntax::{Argument, ArgumentKind, Comment, Expr, ExprKind, KEYWORDS, Link, print};
+use dageist_syntax::{Argument, ArgumentKind, Comment, Expr, ExprKind, KEYWORDS, Trailer, print};
 
 use crate::error::WriteError;
 use crate::names::{self, FRAME};
@@ -44,7 +44,7 @@ pub fn write(document: &Document) -> Result<String, WriteError> {
             Vec::new()
         };
         for (index, name) in attributes.into_iter().enumerate() {
-            methods.push(Link::Attribute {
+            methods.push(Trailer::Attribute {
                 dot: dageist_syntax::Span::default(),
                 name: name.to_owned(),
                 name_span: dageist_syntax::Span::default(),
@@ -55,25 +55,25 @@ pub fn write(document: &Document) -> Result<String, WriteError> {
                 },
             });
         }
-        methods.push(Link::call(arguments(step.call(), &location)?));
+        methods.push(Trailer::call(arguments(step.call(), &location)?));
         // The calls on a group by that a step that groups holds follow it, each a call of its own.
         for (at, call) in step.methods().iter().enumerate() {
             let (_, attributes) = names::written(names::entry_of(call));
             for name in attributes {
-                methods.push(Link::Attribute {
+                methods.push(Trailer::Attribute {
                     dot: dageist_syntax::Span::default(),
                     name: name.to_owned(),
                     name_span: dageist_syntax::Span::default(),
                     comments: Vec::new(),
                 });
             }
-            methods.push(Link::call(arguments(
+            methods.push(Trailer::call(arguments(
                 call,
                 &location.clone().then(Segment::Method(at)),
             )?));
         }
     }
-    Ok(print(&Expr::chain(Expr::name(FRAME), methods)))
+    Ok(print(&Expr::trailed(Expr::name(FRAME), methods)))
 }
 
 /// One expression as text on one line, as [`write`] writes it inside a document: an integer or
@@ -374,24 +374,25 @@ fn expression(expression: &Expression, location: &Location) -> Result<Expr, Writ
         Root::Input(name) => free(name, &under(location, Segment::Root))?,
         Root::Call(call) => {
             let (before, attributes) = names::written(names::entry_of(call));
-            let mut links: Vec<Link> = attributes.into_iter().map(Link::attribute).collect();
-            links.push(Link::call(arguments(
+            let mut trailers: Vec<Trailer> =
+                attributes.into_iter().map(Trailer::attribute).collect();
+            trailers.push(Trailer::call(arguments(
                 call,
                 &under(location, Segment::Root),
             )?));
-            Expr::chain(Expr::name(before.unwrap_or(names::POLARS)), links)
+            Expr::trailed(Expr::name(before.unwrap_or(names::POLARS)), trailers)
         }
     };
     let mut methods = Vec::new();
     for (index, method) in expression.methods().iter().enumerate() {
         let (_, attributes) = names::written(names::entry_of(method));
-        methods.extend(attributes.into_iter().map(Link::attribute));
-        methods.push(Link::call(arguments(
+        methods.extend(attributes.into_iter().map(Trailer::attribute));
+        methods.push(Trailer::call(arguments(
             method,
             &under(location, Segment::Method(index)),
         )?));
     }
-    Ok(Expr::chain(head, methods))
+    Ok(Expr::trailed(head, methods))
 }
 
 /// The numeric literal, `True` or `False` an expression is, where it is `pl.lit` of it alone,

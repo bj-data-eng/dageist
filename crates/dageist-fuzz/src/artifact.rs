@@ -44,7 +44,7 @@ fn io_error(error: impl std::error::Error + Send + Sync + 'static) -> FuzzError 
         error,
     )
 }
-fn text(value: &str) -> bool {
+fn is_bounded_string(value: &str) -> bool {
     !value.is_empty()
         && value.len() <= 4096
         && value.trim() == value
@@ -93,14 +93,14 @@ fn bounded_metadata<T: Serialize>(value: &T, ceiling: u64) -> Result<Vec<u8>> {
     Ok(buffer.bytes)
 }
 
-/// Content's role in replay: fixtures affect case meaning; tools and engines
+/// Content's role in replay: fixtures affect case meaning; tools and coverage engines
 /// identify how the selected executable was built and run.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum ContentRole {
     Fixture,
     BuildTool,
-    Engine,
+    CoverageEngine,
 }
 
 /// Explicit content identity; role is mandatory in every persisted schema.
@@ -127,7 +127,7 @@ impl TryFrom<ContentIdentitySpec> for ContentIdentity {
 impl ContentIdentity {
     pub fn new(role: ContentRole, name: impl Into<String>, digest: Sha256Digest) -> Result<Self> {
         let name = name.into();
-        if !text(&name) {
+        if !is_bounded_string(&name) {
             return Err(invalid("invalid content identity name"));
         }
         Ok(Self { role, name, digest })
@@ -154,7 +154,7 @@ pub struct BuildIdentity {
     lockfile: Sha256Digest,
     executable: Sha256Digest,
     toolchain: String,
-    engine: String,
+    coverage_engine: String,
     sanitizer: String,
     platform: String,
     features: Vec<String>,
@@ -167,7 +167,7 @@ pub struct BuildIdentitySpec {
     pub lockfile: Sha256Digest,
     pub executable: Sha256Digest,
     pub toolchain: String,
-    pub engine: String,
+    pub coverage_engine: String,
     pub sanitizer: String,
     pub platform: String,
     pub features: Vec<String>,
@@ -181,11 +181,11 @@ impl TryFrom<BuildIdentitySpec> for BuildIdentity {
 }
 impl BuildIdentity {
     pub fn new(mut s: BuildIdentitySpec) -> Result<Self> {
-        if [&s.toolchain, &s.engine, &s.sanitizer, &s.platform]
+        if [&s.toolchain, &s.coverage_engine, &s.sanitizer, &s.platform]
             .iter()
-            .any(|v| !text(v))
+            .any(|v| !is_bounded_string(v))
             || s.features.len() > 256
-            || s.features.iter().any(|v| !text(v))
+            || s.features.iter().any(|v| !is_bounded_string(v))
             || !unique(&s.features)
             || s.providers.len() > 256
             || !unique(
@@ -196,7 +196,7 @@ impl BuildIdentity {
             )
         {
             return Err(invalid(
-                "build requires explicit bounded toolchain/engine/sanitizer/platform and unique features/providers",
+                "build requires explicit bounded toolchain/coverage_engine/sanitizer/platform and unique features/providers",
             ));
         }
         s.features.sort();
@@ -206,7 +206,7 @@ impl BuildIdentity {
             lockfile: s.lockfile,
             executable: s.executable,
             toolchain: s.toolchain,
-            engine: s.engine,
+            coverage_engine: s.coverage_engine,
             sanitizer: s.sanitizer,
             platform: s.platform,
             features: s.features,
@@ -430,7 +430,7 @@ impl CaseArtifact {
     }
 }
 
-/// Capture state supplied by the engine/supervisor; never reconstructed from a seed.
+/// Capture state supplied by the coverage engine/supervisor; never reconstructed from a seed.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "state", rename_all = "kebab-case", deny_unknown_fields)]
 pub enum EvidenceStatus {
@@ -451,7 +451,7 @@ fn failure_reference(reference: &RelativePath) -> bool {
         .as_str()
         .split_once('/')
         .is_some_and(|(namespace, id)| {
-            matches!(namespace, "failures" | "captures") && Sha256Digest::from_text(id).is_ok()
+            matches!(namespace, "failures" | "captures") && Sha256Digest::from_hex(id).is_ok()
         })
 }
 
@@ -524,13 +524,13 @@ impl RunRecord {
             || (s.outcome == RunOutcome::Sufficient && s.counts.evaluated() == 0)
             || (s.outcome == RunOutcome::Empty
                 && (s.counts.evaluated() != 0 || s.counts.generation_rejected() != 0))
-            || !text(&s.cleanup)
+            || !is_bounded_string(&s.cleanup)
             || !unique(&s.checked_properties)
             || s.checked_properties
                 .iter()
                 .any(|p| !s.target.properties().contains(p))
             || s.exclusions.len() > 256
-            || s.exclusions.iter().any(|v| !text(v))
+            || s.exclusions.iter().any(|v| !is_bounded_string(v))
             || s.failures.len() > 100_000
             || s.failures.iter().any(|evidence| {
                 matches!(evidence,
@@ -1012,7 +1012,7 @@ impl ArtifactStore {
         for namespace in NAMESPACES {
             let dir = rooted::directory(&self.root, namespace, false)?;
             for (name, kind) in rooted::names(&dir, self.limits.entries)? {
-                if kind != FileType::Directory || Sha256Digest::from_text(&name).is_err() {
+                if kind != FileType::Directory || Sha256Digest::from_hex(&name).is_err() {
                     return Err(invalid("unexpected artifact bundle or symlink"));
                 }
                 if (report.published.len() + report.partial.len()) as u64 >= self.limits.entries {
@@ -1216,7 +1216,7 @@ impl ArtifactStore {
             .as_str()
             .split_once('/')
             .ok_or_else(|| invalid("invalid artifact reference"))?;
-        if prefix != namespace || Sha256Digest::from_text(id).is_err() {
+        if prefix != namespace || Sha256Digest::from_hex(id).is_err() {
             return Err(invalid("wrong namespace or invalid artifact reference"));
         }
         let dir = rooted::directory(&self.root, prefix, false)?;
@@ -1501,7 +1501,7 @@ impl ProcessEvidence {
         if !valid_exit
             || !valid_cleanup
             || s.diagnostics.len() > 64 * 1024
-            || matches!(&s.stop, ProcessStopReason::InfrastructureFailure { operation, detail } if !text(operation) || detail.is_empty() || detail.len() > 4096)
+            || matches!(&s.stop, ProcessStopReason::InfrastructureFailure { operation, detail } if !is_bounded_string(operation) || detail.is_empty() || detail.len() > 4096)
         {
             return Err(invalid("invalid bounded process evidence"));
         }
@@ -2096,7 +2096,7 @@ impl ReductionRecord {
         let failure_link = |p: &RelativePath| {
             p.as_str()
                 .strip_prefix("failures/")
-                .is_some_and(|id| Sha256Digest::from_text(id).is_ok())
+                .is_some_and(|id| Sha256Digest::from_hex(id).is_ok())
         };
         if self.schema != SCHEMA
             || !failure_link(&self.original)

@@ -61,7 +61,7 @@ fn variants() -> Value {
 /// What the steps before `at` of `steps` say of how the step at `at` is run, in the census's words.
 fn after_of(steps: &[Value], at: usize) -> &'static str {
     let Some(before) = at.checked_sub(1).map(|previous| &steps[previous]) else {
-        return "nothing";
+        return "clear";
     };
     match before["outcome"]["status"].as_str().expect("a status") {
         "refused" => "refused",
@@ -71,7 +71,7 @@ fn after_of(steps: &[Value], at: usize) -> &'static str {
             let failed = steps[..at]
                 .iter()
                 .any(|step| step["count"]["kind"] == "failed");
-            if failed { "failed" } else { "nothing" }
+            if failed { "failed" } else { "clear" }
         }
     }
 }
@@ -126,7 +126,7 @@ fn a_step_is_counted_or_fails_on_its_rows_only_when_it_is_accepted_after_steps_t
             assert_eq!(state["after"], "failed", "{state}");
         } else if state["rows"] != "notCounted" {
             assert_eq!(state["outcome"], "valid", "{state}");
-            assert_eq!(state["after"], "nothing", "{state}");
+            assert_eq!(state["after"], "clear", "{state}");
         } else {
             // A step Polars accepts after one that failed is not reached, not left uncounted.
             assert!(
@@ -183,7 +183,7 @@ fn the_words_of_a_closed_list_are_those_the_vocabulary_writes_from_the_engines_o
     for (name, in_vocabulary) in [
         ("stages", "stages"),
         ("conditionStates", "conditionStates"),
-        ("valueShapes", "valueShapes"),
+        ("resultLengths", "resultLengths"),
         ("valueTypes", "valueTypes"),
     ] {
         assert_eq!(
@@ -208,7 +208,8 @@ fn the_words_of_a_closed_list_are_those_the_vocabulary_writes_from_the_engines_o
 }
 
 #[test]
-fn the_dtype_classes_and_shapes_are_those_of_the_contexts_and_values_the_engine_was_asked_about() {
+fn the_dtype_classes_and_result_lengths_are_those_of_the_contexts_and_values_the_engine_was_asked_about()
+ {
     let held = census();
     let grid = committed("offers-grid.json");
     let mut classes = BTreeSet::new();
@@ -220,7 +221,12 @@ fn the_dtype_classes_and_shapes_are_those_of_the_contexts_and_values_the_engine_
         match after["kind"].as_str().expect("a kind") {
             "value" => {
                 classes.insert(after["dtype"].as_str().expect("a class").to_owned());
-                shapes.insert(after["shape"].as_str().expect("a shape").to_owned());
+                shapes.insert(
+                    after["resultLength"]
+                        .as_str()
+                        .expect("a result length")
+                        .to_owned(),
+                );
             }
             "condition" => {
                 states.insert(after["state"].as_str().expect("a state").to_owned());
@@ -229,7 +235,7 @@ fn the_dtype_classes_and_shapes_are_those_of_the_contexts_and_values_the_engine_
         }
     }
     assert_eq!(listed(&held, "dtypeClasses"), classes);
-    assert_eq!(listed(&held, "valueShapes"), shapes);
+    assert_eq!(listed(&held, "resultLengths"), shapes);
     assert_eq!(listed(&held, "afterKinds"), kinds);
     assert_eq!(listed(&held, "conditionStates"), states);
 }
@@ -314,7 +320,7 @@ fn the_kinds_of_input_and_origin_are_those_the_sample_node_reports() {
     assert_eq!(listed(&held, "inputKinds").len(), 3);
     assert_eq!(
         listed(&held, "cells"),
-        BTreeSet::from(["null".to_owned(), "text".to_owned()])
+        BTreeSet::from(["null".to_owned(), "string".to_owned()])
     );
 }
 
@@ -383,7 +389,7 @@ fn a_literal_is_a_number_string_boolean_or_list_and_the_host_parses_each_of_them
         .map(|value| {
             (
                 value["literal"].as_str().expect("a literal"),
-                value["readable"].as_bool().expect("a flag"),
+                value["readable"].as_bool().expect("a Boolean"),
             )
         })
         .collect();
@@ -408,13 +414,13 @@ fn a_literal_is_a_number_string_boolean_or_list_and_the_host_parses_each_of_them
 #[test]
 fn an_entered_string_is_parsed_as_a_boolean_only_as_python_writes_one_and_never_as_a_datetime_the_document_cannot_hold()
  {
-    // What the host parses of the words that would be a `Datetime` is a string, in every slot, and
-    // of a Boolean written in any case but Python's.
-    for text in ["true", "TRUE", "2026-03-10T10:00:00", "10:00:00"] {
-        for reading in literal_readings_of(text) {
+    // What the host parses of the words that would be a `Datetime` is a string, in every literal
+    // target, and of a Boolean written in any case but Python's.
+    for entered in ["true", "TRUE", "2026-03-10T10:00:00", "10:00:00"] {
+        for reading in literal_readings_of(entered) {
             assert!(
                 ["integer", "float", "string"].contains(&reading.as_str()) || reading == "unread",
-                "{text}: {reading}"
+                "{entered}: {reading}"
             );
         }
     }
@@ -423,30 +429,30 @@ fn an_entered_string_is_parsed_as_a_boolean_only_as_python_writes_one_and_never_
 #[test]
 fn an_entered_string_parses_as_a_boolean_where_python_writes_one_and_a_list_where_python_writes_one()
  {
-    for slot in ["expression", "any", "anyorlist"] {
+    for target in ["expression", "any", "anyorlist"] {
         assert!(
-            literal_readings_of_in("True", slot).contains(&"boolean".to_owned()),
-            "{slot}"
+            literal_readings_of_in("True", target).contains(&"boolean".to_owned()),
+            "{target}"
         );
     }
     assert!(literal_readings_of_in("[1, 2]", "expression").contains(&"list".to_owned()));
     assert!(literal_readings_of_in("[1, 2]", "anyorlist").contains(&"list".to_owned()));
-    // A value of any type takes no list, and a slot of one kind parses neither.
+    // A value of any type takes no list, and a target of one kind parses neither.
     assert!(!literal_readings_of_in("[1, 2]", "any").contains(&"list".to_owned()));
-    for slot in ["integer", "float", "string", "date"] {
-        let read = literal_readings_of_in("True", slot);
-        assert!(!read.contains(&"boolean".to_owned()), "{slot}: {read:?}");
+    for target in ["integer", "float", "string", "date"] {
+        let read = literal_readings_of_in("True", target);
+        assert!(!read.contains(&"boolean".to_owned()), "{target}: {read:?}");
     }
 }
 
-/// How the slot named `slot` parses `text`: the kind of literal, or `unread`.
-fn literal_readings_of_in(text: &str, slot: &str) -> Vec<String> {
+/// How the target named `target` parses `entered`: the kind of literal, or `unread`.
+fn literal_readings_of_in(entered: &str, target: &str) -> Vec<String> {
     use crate::offers::{LiteralTargetRequest, ValueTypeRequest, read_view};
 
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(crate::test_support::fixture_engine().as_ref(), &request);
     let value = |value_type| LiteralTargetRequest::Value { value_type };
-    let slot = match slot {
+    let target = match target {
         "expression" => LiteralTargetRequest::Expression,
         "any" => value(ValueTypeRequest::Any),
         "anyorlist" => value(ValueTypeRequest::AnyOrList),
@@ -454,9 +460,9 @@ fn literal_readings_of_in(text: &str, slot: &str) -> Vec<String> {
         "float" => value(ValueTypeRequest::Float),
         "string" => value(ValueTypeRequest::String),
         "date" => value(ValueTypeRequest::Date),
-        other => panic!("no slot {other}"),
+        other => panic!("no target {other}"),
     };
-    let readings = read_view(text, slot, None, None, questions).expect("read");
+    let readings = read_view(entered, target, None, None, questions).expect("read");
     let readings = serde_json::to_value(readings).expect("readings serialize");
     readings["readings"]
         .as_array()
@@ -475,13 +481,13 @@ fn literal_readings_of_in(text: &str, slot: &str) -> Vec<String> {
         .collect()
 }
 
-/// How each slot parses `text`: the kind of literal, or `unread`.
-fn literal_readings_of(text: &str) -> Vec<String> {
+/// How each target parses `entered`: the kind of literal, or `unread`.
+fn literal_readings_of(entered: &str) -> Vec<String> {
     use crate::offers::{LiteralTargetRequest, ValueTypeRequest, read_view};
 
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(crate::test_support::fixture_engine().as_ref(), &request);
-    let slots = [
+    let targets = [
         LiteralTargetRequest::Expression,
         LiteralTargetRequest::Value {
             value_type: ValueTypeRequest::Any,
@@ -491,10 +497,10 @@ fn literal_readings_of(text: &str) -> Vec<String> {
         },
         LiteralTargetRequest::Pattern,
     ];
-    slots
+    targets
         .into_iter()
-        .flat_map(|slot| {
-            let readings = read_view(text, slot, None, None, questions).expect("read");
+        .flat_map(|target| {
+            let readings = read_view(entered, target, None, None, questions).expect("read");
             let readings = serde_json::to_value(readings).expect("readings serialize");
             readings["readings"]
                 .as_array()

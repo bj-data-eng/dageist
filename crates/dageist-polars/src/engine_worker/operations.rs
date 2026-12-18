@@ -60,7 +60,7 @@ pub(super) enum Operation {
         frame: Result<Frame, InputError>,
         column: String,
     },
-    ReadParameter {
+    ParseParameter {
         dtype: String,
         text: String,
     },
@@ -120,9 +120,9 @@ impl Refusal {
             WireOperation::ReadColumn { .. } => resources.admit_lease().err().map(|error| {
                 Self::ReadColumn(WireInputError::from_model(&InputError::Unreadable(error)))
             }),
-            WireOperation::LoadKeys { keys, .. } => limits::check_window_keys(*keys)
+            WireOperation::LoadKeys { keys, .. } => limits::check_working_window_keys(*keys)
                 .and_then(|()| resources.admit_lease())
-                .and_then(|()| resources.admit_window())
+                .and_then(|()| resources.admit_working_window())
                 .err()
                 .map(|error| Self::LoadKeys(refused(error))),
             WireOperation::OpenParquet { .. } => resources
@@ -140,7 +140,7 @@ impl Refusal {
             WireOperation::Schema { .. }
             | WireOperation::Columns { .. }
             | WireOperation::RenderPreview { .. }
-            | WireOperation::ReadParameter { .. }
+            | WireOperation::ParseParameter { .. }
             | WireOperation::DescribeInputs(_)
             | WireOperation::TableMetadata { .. }
             | WireOperation::Document(_)
@@ -191,12 +191,12 @@ impl Refusal {
     }
 }
 
-pub(super) enum PlanLookup {
+pub(super) enum SchemaResolutionLookup {
     Schema(Frame),
     Ask(WireQuery),
 }
 
-impl PlanLookup {
+impl SchemaResolutionLookup {
     pub(super) fn answer(
         self,
         engine: &InProcessEngine,
@@ -265,7 +265,9 @@ impl Operation {
                 frame: frames.frame(frame)?.map_err(InputError::Unreadable),
                 column,
             }),
-            WireOperation::ReadParameter { dtype, text } => Ok(Self::ReadParameter { dtype, text }),
+            WireOperation::ParseParameter { dtype, text } => {
+                Ok(Self::ParseParameter { dtype, text })
+            }
             WireOperation::DescribeInputs(inputs) => {
                 Ok(Self::DescribeInputs(input_bindings::admit(inputs, frames)?))
             }
@@ -315,7 +317,7 @@ impl Operation {
             | Self::WorkingRows { .. }
             | Self::RenderPreview(_)
             | Self::ReadColumn { .. }
-            | Self::ReadParameter { .. }
+            | Self::ParseParameter { .. }
             | Self::DescribeInputs(_)
             | Self::GenerateSample { .. }
             | Self::LoadKeys { .. }
@@ -337,7 +339,7 @@ impl Operation {
             | Self::Columns(_)
             | Self::RenderPreview(_)
             | Self::ReadColumn { .. }
-            | Self::ReadParameter { .. }
+            | Self::ParseParameter { .. }
             | Self::DescribeInputs(_)
             | Self::GenerateSample { .. }
             | Self::LoadKeys { .. }
@@ -347,9 +349,9 @@ impl Operation {
         }
     }
 
-    pub(super) fn plan_stop(&self) -> Option<&StopSignal> {
+    pub(super) fn schema_resolution_stop(&self) -> Option<&StopSignal> {
         match self {
-            Self::Document(document) => document.plan_stop(),
+            Self::Document(document) => document.schema_resolution_stop(),
             Self::Refused(_)
             | Self::Ask(_)
             | Self::Memory
@@ -359,7 +361,7 @@ impl Operation {
             | Self::WorkingRows { .. }
             | Self::RenderPreview(_)
             | Self::ReadColumn { .. }
-            | Self::ReadParameter { .. }
+            | Self::ParseParameter { .. }
             | Self::DescribeInputs(_)
             | Self::GenerateSample { .. }
             | Self::LoadKeys { .. }
@@ -379,7 +381,7 @@ impl Operation {
             Self::Refused(_) | Self::Memory => false,
             Self::Ask(_)
             | Self::Scan { .. }
-            | Self::ReadParameter { .. }
+            | Self::ParseParameter { .. }
             | Self::GenerateSample { .. }
             | Self::LoadKeys { .. }
             | Self::OpenParquet { .. } => true,
@@ -413,7 +415,7 @@ impl Operation {
             Self::WorkingRows { .. } => OperationKind::WorkingRows,
             Self::RenderPreview(_) => OperationKind::RenderPreview,
             Self::ReadColumn { .. } => OperationKind::ReadColumn,
-            Self::ReadParameter { .. } => OperationKind::ReadParameter,
+            Self::ParseParameter { .. } => OperationKind::ParseParameter,
             Self::DescribeInputs(_) => OperationKind::DescribeInputs,
             Self::GenerateSample { .. } => OperationKind::GenerateSample,
             Self::LoadKeys { .. } => OperationKind::LoadKeys,
@@ -491,8 +493,8 @@ impl Operation {
                     .and_then(|frame| engine.read_column(context, &frame, &column));
                 return Ok(Outcome::Connected(read));
             }
-            Self::ReadParameter { dtype, text } => WireReply::ReadParameter(wire_input_result(
-                engine.read_parameter(context, &dtype, &text),
+            Self::ParseParameter { dtype, text } => WireReply::ParseParameter(wire_input_result(
+                engine.parse_parameter(context, &dtype, &text),
                 |scalar| WireScalar::from_model(&scalar),
             )?),
             Self::DescribeInputs(inputs) => WireReply::DescribeInputs(wire_input_result(
@@ -625,7 +627,7 @@ impl Outcome {
             .then(|| WireReply::Document(WireResult::Engine(WireEngineError::from_model(error))))
     }
 
-    pub(super) fn is_cooperatively_stopped_plan(&self) -> bool {
+    pub(super) fn is_cooperatively_stopped_schema_resolution(&self) -> bool {
         matches!(self, Self::Document(Ok(None)))
     }
 
@@ -791,7 +793,7 @@ impl NativePool {
     }
 
     #[cfg(test)]
-    pub(super) fn enable_document_plans(&mut self) {
+    pub(super) fn enable_document_schema_resolutions(&mut self) {
         self.document_policy = Some(self.runner.policy);
     }
 
@@ -972,7 +974,7 @@ mod tests {
             Resource::Frame(_) => HandleKind::Frame,
             Resource::WorkingRows(_) => HandleKind::WorkingRows,
             Resource::ConnectedColumn(_) => HandleKind::ConnectedColumn,
-            Resource::Table(PinnedTable::Window(_)) => HandleKind::Table,
+            Resource::Table(PinnedTable::WorkingWindow(_)) => HandleKind::Table,
             Resource::Table(PinnedTable::Stored(_)) => HandleKind::ParquetTable,
         };
         let handle = resources.next_handle(kind).expect("a prospective token");
@@ -1035,7 +1037,7 @@ mod tests {
     }
 
     #[test]
-    fn a_window_is_refused_once_the_engine_keeps_as_many_as_it_may() {
+    fn a_working_window_is_refused_once_the_engine_keeps_as_many_as_it_may() {
         const MOST: usize = 8;
         let owner = HandleOwner::new();
         let mut resources = Resources::new(Epoch::new(1).unwrap());
@@ -1048,19 +1050,19 @@ mod tests {
                 },
                 resources,
             )
-            .expect("admit the window")
+            .expect("admit the working window")
         };
         let mut held = Vec::new();
         for _ in 0..MOST {
             assert!(matches!(load(&resources), Operation::LoadKeys { .. }));
             held.push(lease(
                 &mut resources,
-                Resource::Table(PinnedTable::Window(Table::with_payload(&owner, ()))),
+                Resource::Table(PinnedTable::WorkingWindow(Table::with_payload(&owner, ()))),
             ));
         }
         let WireReply::LoadKeys(WireResult::Rejected(error)) = refused_reply(load(&resources))
         else {
-            panic!("a window past the limit must be refused");
+            panic!("a working window past the limit must be refused");
         };
         assert!(error.into_model().to_string().contains("windows"));
         resources.release(&held[..1]).unwrap();
@@ -1200,14 +1202,14 @@ pub(super) mod examples {
 
     /// A question that is cheap to answer.
     pub(in crate::engine_worker) fn question() -> WireOperation {
-        WireOperation::Ask(WireQuery::ReadDate {
+        WireOperation::Ask(WireQuery::ParseDate {
             date: "2026-03-12".to_owned(),
         })
     }
 
     /// The answer to [`question`].
     pub(in crate::engine_worker) fn answer() -> WireReply {
-        WireReply::Ask(WireQueryAnswer::ReadDate(WireResult::Value(
+        WireReply::Ask(WireQueryAnswer::ParseDate(WireResult::Value(
             "2026-03-12".to_owned(),
         )))
     }

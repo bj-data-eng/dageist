@@ -5,7 +5,7 @@ use super::local::{fit, offer};
 
 use polars::prelude::{DataType, JoinType, col, lit};
 
-use dageist_catalog::allowed::{Context, Outer, Shape};
+use dageist_catalog::allowed::{Context, Outer, ResultLength};
 use dageist_catalog::allowed::{Inner, Representative};
 use dageist_editor::allowed::{
     After, ArgumentSlot, Candidate, Chosen, InsertionPoint, Literal, Slot, Verdict,
@@ -19,12 +19,22 @@ fn entry(id: &str) -> &'static dageist_catalog::Entry {
     dageist_catalog::entry(id).unwrap_or_else(|| panic!("no entry {id}"))
 }
 
-fn at(context: Context, dtype: Representative, shape: Shape) -> InsertionPoint {
-    InsertionPoint::new(context, After::Value { dtype, shape })
+fn at(context: Context, dtype: Representative, shape: ResultLength) -> InsertionPoint {
+    InsertionPoint::new(
+        context,
+        After::Value {
+            dtype,
+            result_length: shape,
+        },
+    )
 }
 
 fn select_after(dtype: Representative) -> InsertionPoint {
-    at(Context::step(Outer::Select), dtype, Shape::Many)
+    at(
+        Context::step(Outer::Select),
+        dtype,
+        ResultLength::FrameLength,
+    )
 }
 
 fn result_of(verdict: &Verdict) -> Option<String> {
@@ -65,7 +75,11 @@ fn a_str_method_is_offered_after_a_string_and_refused_after_what_is_not() {
                 panic!("{id} is refused after {receiver}");
             };
             // Polars resolves the schema and refuses the rows, as the oracle shows.
-            assert_eq!(refusal.source(), RefusalSource::Polars(Stage::Rows), "{id}");
+            assert_eq!(
+                refusal.source(),
+                RefusalSource::Polars(Stage::Execution),
+                "{id}"
+            );
             let plan = match id {
                 "Expr.str.to_lowercase" => col("a").str().to_lowercase(),
                 "Expr.str.to_uppercase" => col("a").str().to_uppercase(),
@@ -75,7 +89,7 @@ fn a_str_method_is_offered_after_a_string_and_refused_after_what_is_not() {
             };
             assert_eq!(
                 selected(receiver, Representative::Int64, plan),
-                Seen::Refused(Stage::Rows),
+                Seen::Refused(Stage::Execution),
                 "{id} after {receiver}"
             );
         }
@@ -110,7 +124,7 @@ fn a_length_is_an_unsigned_integer_and_a_test_is_a_boolean() {
         &at(
             Context::step(Outer::Filter),
             Representative::String,
-            Shape::Many,
+            ResultLength::FrameLength,
         ),
         &Chosen::default().with_arguments(&[("suffix", Representative::String)]),
     );
@@ -152,7 +166,7 @@ fn what_is_trimmed_or_tested_for_must_be_a_string_or_a_value_polars_casts_to_one
             Representative::Int64,
             col("a").str().strip_chars(col("b"))
         ),
-        Seen::Refused(Stage::Rows)
+        Seen::Refused(Stage::Execution)
     );
     // A test for a prefix or a suffix is the exception: Polars casts what it is given to a string,
     // and refuses only a dtype it cannot cast.
@@ -240,7 +254,7 @@ fn a_count_of_characters_is_cast_to_an_integer_so_a_float_is_taken_and_a_string_
             Representative::String,
             col("a").str().head(col("b"))
         ),
-        Seen::Refused(Stage::Rows)
+        Seen::Refused(Stage::Execution)
     );
 }
 
@@ -309,7 +323,11 @@ fn a_split_may_be_in_a_join_key_as_polars_joins_on_a_list_of_strings() {
     for outer in [Outer::JoinLeft, Outer::JoinRight] {
         let verdict = offer(
             entry("Expr.str.split"),
-            &at(Context::step(outer), Representative::String, Shape::Many),
+            &at(
+                Context::step(outer),
+                Representative::String,
+                ResultLength::FrameLength,
+            ),
             &Chosen::default().with_arguments(&[("by", Representative::String)]),
         );
         assert!(verdict.is_allowed(), "{outer:?}: {verdict:?}");
@@ -328,7 +346,7 @@ fn given_a_literal(id: &str, parameter: &'static str, literal: Literal) -> Optio
         Context::step(Outer::Select),
         After::Value {
             dtype: Representative::String,
-            shape: Shape::Many,
+            result_length: ResultLength::FrameLength,
         },
     );
     let slot = Slot::new(
@@ -368,7 +386,7 @@ fn a_negative_integer_given_as_a_length_is_refused_by_polars_and_gives_no_dtype(
             Representative::Int64,
             col("a").str().pad_start(lit(-1), ' ')
         ),
-        Seen::Refused(Stage::Schema)
+        Seen::Refused(Stage::SchemaResolution)
     );
     assert!(matches!(
         selected(
@@ -424,7 +442,7 @@ fn what_a_method_of_a_pattern_gives_is_what_polars_gives_of_it() {
         let Some(Seen::Refused(stage)) =
             Some(selected(Representative::Int64, Representative::Int64, plan))
         else {
-            panic!("Polars refuses {id} after a whole number");
+            panic!("Polars refuses {id} after an integer");
         };
         assert_eq!(
             refused.refusal().map(|refusal| refusal.source()),

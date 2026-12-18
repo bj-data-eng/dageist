@@ -191,7 +191,7 @@ Source remains authoritative; never hand-edit generated artifacts.
 | `ui/package-lock.json` | npm, from [ui/package.json](ui/package.json) |
 | `ui/dist/` (ignored) | `npm --prefix ui run build` |
 | `ui/packages/host/fixtures/catalogue.json` | the host's catalogue view, written by its snapshot test; [refresh procedure](docs/how-to.md#refresh-the-catalogue-snapshot) |
-| `ui/packages/host/fixtures/table-{window,result,block-window,block-result}.json` | the host's views of an opened working window and of a stored result, and a block of each as its frame, written by their snapshot test; [refresh procedure](docs/how-to.md#refresh-the-table-snapshots) |
+| `ui/packages/host/fixtures/table-{working-window,result,block-working-window,block-result}.json` | the host's views of an opened working window and of a stored result, and a block of each as its frame, written by their snapshot test; [refresh procedure](docs/how-to.md#refresh-the-table-snapshots) |
 | `ui/packages/host/fixtures/{node-inputs,node-document,step-report,step-report-refused,step-report-incomplete,step-report-variants,step-rows,vocabulary}.json` | the host's node commands' views, written by their snapshot test; [refresh procedure](docs/how-to.md#refresh-the-step-report-snapshots) |
 | `ui/packages/host/fixtures/graph.json` | the host's graph view of the timing corpus, `crates/dageist-test-support/corpus/timing`, written by its snapshot test; [refresh procedure](docs/how-to.md#refresh-the-graph-snapshot) |
 | `ui/packages/host/fixtures/{edit-edited,edit-refused}.json` | the host's answers to a list of edits that was made and to a list whose second edit the engine refused, written by their snapshot test; [refresh procedure](docs/how-to.md#refresh-the-edit-snapshots) |

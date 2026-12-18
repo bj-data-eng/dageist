@@ -37,13 +37,13 @@ fn selected(id: &str, arguments: &Arguments) -> DataFrame {
 }
 
 /// The dtype Polars plans for what the function `id` makes of `arguments`, read without data.
-fn planned(id: &str, arguments: &Arguments) -> DataType {
+fn resolved_dtype(id: &str, arguments: &Arguments) -> DataType {
     let built = function(id, arguments).unwrap();
     let schema = schema(table().lazy().select([built.alias("out")]));
     schema.get("out").unwrap().clone()
 }
 
-fn positions(id: &str, arguments: &Arguments) -> Vec<Option<u32>> {
+fn uint32_values(id: &str, arguments: &Arguments) -> Vec<Option<u32>> {
     selected(id, arguments)
         .column("out")
         .unwrap()
@@ -103,10 +103,10 @@ fn integer_arrays(frame: &DataFrame) -> Vec<Vec<Option<i64>>> {
 
 /// `pl.len()` is the four rows of the table as one value of the index dtype, `UInt32`.
 #[test]
-fn len_is_the_row_count_as_one_index_value() {
+fn len_is_the_row_count_as_a_scalar_of_the_index_dtype() {
     let none = Arguments::new();
-    assert_eq!(planned("polars.len", &none), DataType::UInt32);
-    assert_eq!(positions("polars.len", &none), [Some(4)]);
+    assert_eq!(resolved_dtype("polars.len", &none), DataType::UInt32);
+    assert_eq!(uint32_values("polars.len", &none), [Some(4)]);
 }
 
 /// Python gives `[[1, 10], [None, 20], [3, None], [4, 40]]` for `pl.concat_list("a", "b")`, a list
@@ -130,15 +130,15 @@ fn concat_list_gathers_each_row_into_a_list() {
     );
 }
 
-/// An integer and a float meet as `Float64` in the list, as Python's `List(Float64)` does.
+/// An integer and a float have the supertype `Float64` in the `List`, as Python's `List(Float64)` does.
 #[test]
-fn concat_list_meets_the_supertype_of_its_elements() {
+fn concat_list_coerces_to_the_supertype_of_its_elements() {
     assert_eq!(
-        planned("polars.concat_list", &first_and_more(&["a", "f"])),
+        resolved_dtype("polars.concat_list", &first_and_more(&["a", "f"])),
         DataType::List(Box::new(DataType::Float64))
     );
     assert_eq!(
-        planned("polars.concat_list", &first_and_more(&["a", "b"])),
+        resolved_dtype("polars.concat_list", &first_and_more(&["a", "b"])),
         DataType::List(Box::new(DataType::Int64))
     );
 }
@@ -149,7 +149,7 @@ fn concat_list_meets_the_supertype_of_its_elements() {
 fn concat_arr_gathers_each_row_into_an_array_as_wide_as_its_expressions() {
     let three = first_and_more(&["a", "b", "a"]);
     assert_eq!(
-        planned("polars.concat_arr", &three),
+        resolved_dtype("polars.concat_arr", &three),
         DataType::Array(Box::new(DataType::Int64), 3)
     );
     assert_eq!(
@@ -164,7 +164,7 @@ fn concat_arr_gathers_each_row_into_an_array_as_wide_as_its_expressions() {
 }
 
 /// An array holds one dtype: Polars refuses an integer beside a float at schema resolution, where
-/// `concat_list` meets the supertype.
+/// `concat_list` casts to the supertype.
 #[test]
 fn concat_arr_refuses_elements_of_two_dtypes() {
     let built = function("polars.concat_arr", &first_and_more(&["a", "f"])).unwrap();
@@ -240,10 +240,19 @@ fn format_refuses_a_count_of_placeholders_that_is_not_the_count_of_expressions()
 #[test]
 fn arg_where_gives_the_indices_where_the_condition_is_true() {
     let booleans = Arguments::new().with("condition", expression_arg(col("p")));
-    assert_eq!(positions("polars.arg_where", &booleans), [Some(0), Some(3)]);
+    assert_eq!(
+        uint32_values("polars.arg_where", &booleans),
+        [Some(0), Some(3)]
+    );
     let greater = Arguments::new().with("condition", expression_arg(col("a").gt(lit(1))));
-    assert_eq!(positions("polars.arg_where", &greater), [Some(2), Some(3)]);
-    assert_eq!(planned("polars.arg_where", &greater), DataType::UInt32);
+    assert_eq!(
+        uint32_values("polars.arg_where", &greater),
+        [Some(2), Some(3)]
+    );
+    assert_eq!(
+        resolved_dtype("polars.arg_where", &greater),
+        DataType::UInt32
+    );
 }
 
 /// Python refuses `eager=True` of an expression; a step is always lazy, so `eager` is refused.
@@ -264,7 +273,7 @@ fn sorted(names: &[&str], booleans: &[(&'static str, bool)]) -> Vec<Option<u32>>
     for (name, value) in booleans {
         arguments = arguments.with(name, boolean(*value));
     }
-    positions("polars.arg_sort_by", &arguments)
+    uint32_values("polars.arg_sort_by", &arguments)
 }
 
 /// Python gives `[1, 0, 2, 3]` for `pl.arg_sort_by("a")`: the null row first, then the others by
@@ -310,7 +319,7 @@ fn arg_sort_by_breaks_a_tie_with_the_next_expression_under_the_same_boolean() {
 #[test]
 fn arg_sort_by_gives_each_expression_its_own_descending_boolean() {
     let with = |name: &'static str, booleans: Argument| {
-        positions(
+        uint32_values(
             "polars.arg_sort_by",
             &first_and_more(&["q", "b"]).with(name, booleans),
         )
@@ -376,7 +385,7 @@ fn arg_sort_by_gives_each_expression_its_own_nulls_last_boolean() {
     assert_eq!(ranked(boolean(true)), ranked(pair(true, true)));
     let by = first_and_more(&["q", "b"]).with("nulls_last", pair(true, false));
     assert_eq!(
-        positions("polars.arg_sort_by", &by),
+        uint32_values("polars.arg_sort_by", &by),
         [Some(2), Some(0), Some(1), Some(3)]
     );
 }
@@ -392,7 +401,7 @@ fn arg_sort_by_refuses_booleans_that_do_not_pair_with_its_expressions() {
                 function("polars.arg_sort_by", &short),
                 Err(BuildError::WrongKind { parameter, .. }) if parameter == name
             ),
-            "{name}: one flag for two expressions"
+            "{name}: one Boolean for two expressions"
         );
         let unset = first_and_more(&["q", "b"])
             .with(name, many(vec![boolean(true), Argument::Boolean(None)]));
@@ -401,7 +410,7 @@ fn arg_sort_by_refuses_booleans_that_do_not_pair_with_its_expressions() {
                 function("polars.arg_sort_by", &unset),
                 Err(BuildError::WrongKind { parameter, .. }) if parameter == name
             ),
-            "{name}: a flag that is not set"
+            "{name}: a Boolean that is not set"
         );
     }
 }

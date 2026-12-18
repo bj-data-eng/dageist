@@ -63,7 +63,7 @@ impl Fixture {
             lockfile: crate::Sha256Digest::from_bytes(b"fixture lock"),
             executable: crate::Sha256Digest::from_bytes(b"fixture executable"),
             toolchain: "rustc fixture".into(),
-            engine: "fixture".into(),
+            coverage_engine: "fixture".into(),
             sanitizer: "none".into(),
             platform: "test-platform".into(),
             features: vec![],
@@ -445,7 +445,7 @@ impl ControllerFixture {
             )
             .unwrap();
             require_success(&output, "controlled source setup").unwrap();
-            output_text(&output).unwrap()
+            stdout_string(&output).unwrap()
         };
         git(&["init", "--quiet"]);
         git(&[

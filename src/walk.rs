@@ -38,8 +38,8 @@ pub enum Problem {
         /// Why.
         reason: String,
     },
-    /// A slot reads a node that gives nothing, because of its own problems.
-    NothingGiven {
+    /// A slot reads a node that gives no table, because of its own problems.
+    NoTableGiven {
         /// The slot.
         slot: Slot,
         /// The node read.
@@ -63,7 +63,7 @@ pub enum Problem {
     /// transform gives no table. Its steps' report says which and why.
     StepsStopped,
     /// Schema resolution of the transform's table failed; the message says why.
-    RunFailed(String),
+    SchemaResolutionFailed(String),
 }
 
 impl fmt::Display for Problem {
@@ -80,10 +80,10 @@ impl fmt::Display for Problem {
             Self::Gap(Gap::NoFile) => formatter.write_str("no file is chosen"),
             Self::FileUnreadable(reason) => write!(formatter, "the file cannot be read: {reason}"),
             Self::ParameterUnreadable { name, reason } => write!(formatter, "{name}: {reason}"),
-            Self::NothingGiven { slot: read, from } => {
+            Self::NoTableGiven { slot: read, from } => {
                 write!(
                     formatter,
-                    "{} reads {from}, which gives nothing",
+                    "{} reads {from}, which gives no table",
                     slot(read)
                 )
             }
@@ -98,7 +98,9 @@ impl fmt::Display for Problem {
                 write!(formatter, "{}: {reason}", slot(read))
             }
             Self::StepsStopped => formatter.write_str("a step is refused or still to be completed"),
-            Self::RunFailed(reason) => write!(formatter, "the steps could not run: {reason}"),
+            Self::SchemaResolutionFailed(reason) => {
+                write!(formatter, "the steps could not run: {reason}")
+            }
         }
     }
 }
@@ -429,10 +431,10 @@ impl Session {
             }
             Body::Parameters { values } => {
                 for (name, parameter) in values {
-                    match walk.engine.read_parameter(
+                    match walk.engine.parse_parameter(
                         walk.request,
                         &parameter.dtype,
-                        &parameter.text,
+                        &parameter.value,
                     ) {
                         Ok(_) => {}
                         Err(QueryError::Rejected(error)) => {
@@ -453,7 +455,7 @@ impl Session {
                         .and_then(|read| read.columns.clone())
                     {
                         Some(columns) => worked.columns = Some(columns),
-                        None => worked.problems.push(Problem::NothingGiven {
+                        None => worked.problems.push(Problem::NoTableGiven {
                             slot: Slot::Written,
                             from: reference.node().clone(),
                         }),
@@ -495,7 +497,7 @@ impl Session {
             return Ok(Some(()));
         };
         let Some(frame) = workings.frame(table.node()) else {
-            worked.problems.push(Problem::NothingGiven {
+            worked.problems.push(Problem::NoTableGiven {
                 slot: Slot::Table,
                 from: table.node().clone(),
             });
@@ -515,7 +517,9 @@ impl Session {
                             worked.output = Some(output);
                         }
                         Err(QueryError::Rejected(error)) => {
-                            worked.problems.push(Problem::RunFailed(error.to_string()));
+                            worked
+                                .problems
+                                .push(Problem::SchemaResolutionFailed(error.to_string()));
                         }
                         Err(QueryError::Engine(error)) => return Err(error),
                     },
@@ -523,9 +527,9 @@ impl Session {
                 }
                 worked.report = Some(report);
             }
-            Err(RunError::Planning(error)) => {
-                worked.problems.push(Problem::RunFailed(error.to_string()))
-            }
+            Err(RunError::SchemaResolution(error)) => worked
+                .problems
+                .push(Problem::SchemaResolutionFailed(error.to_string())),
             Err(RunError::Engine(error)) => return Err(error),
         }
         worked.bindings = Some(Bindings {
@@ -560,10 +564,10 @@ impl Session {
                 let Some(parameter) = parameter else {
                     return Ok(Err(unreadable(format!("there is no parameter {value}"))));
                 };
-                let value = match walk.engine.read_parameter(
+                let value = match walk.engine.parse_parameter(
                     walk.request,
                     &parameter.dtype,
-                    &parameter.text,
+                    &parameter.value,
                 ) {
                     Ok(value) => value,
                     Err(QueryError::Rejected(error)) => {
@@ -577,7 +581,7 @@ impl Session {
             }
             Reference::Table { .. } | Reference::Column { .. } => {
                 let Some(frame) = workings.frame(read) else {
-                    return Ok(Err(Problem::NothingGiven {
+                    return Ok(Err(Problem::NoTableGiven {
                         slot: slot.clone(),
                         from: read.clone(),
                     }));

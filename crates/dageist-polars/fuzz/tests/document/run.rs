@@ -114,7 +114,7 @@ mod tests {
 
         assert!(matches!(
             run(false),
-            Err(RunError::Planning(error)) if error.to_string().contains("missing_source_column")
+            Err(RunError::SchemaResolution(error)) if error.to_string().contains("missing_source_column")
         ));
         assert!(matches!(
             run(true),

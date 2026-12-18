@@ -229,7 +229,7 @@ const SPANS: [(&str, Span); 20] = [
         },
     ),
     (
-        "moments past what the calendar reads",
+        "datetimes past what the calendar reads",
         Span {
             start: (2024, 1, 1, 0),
             end: (2024, 1, 1, 0),
@@ -238,7 +238,7 @@ const SPANS: [(&str, Span); 20] = [
         },
     ),
     (
-        "moments before what the calendar reads",
+        "datetimes before what the calendar reads",
         Span {
             start: (2024, 1, 1, 0),
             end: (2024, 1, 1, 0),
@@ -301,7 +301,7 @@ const SPANS: [(&str, Span); 20] = [
         },
     ),
     (
-        "moments from the calendar to past it",
+        "datetimes from the calendar to past it",
         Span {
             start: (2024, 1, 1, 0),
             end: (2024, 1, 1, 0),
@@ -321,9 +321,9 @@ const FAR_SPANS: [&str; 10] = [
     "starting four days after the calendar's first day",
     "five centuries",
     "a million years",
-    "moments past what the calendar reads",
-    "moments before what the calendar reads",
-    "moments from the calendar to past it",
+    "datetimes past what the calendar reads",
+    "datetimes before what the calendar reads",
+    "datetimes from the calendar to past it",
 ];
 
 /// The intervals at the edges of the time units, and the forms Polars refuses or panics on.
@@ -732,7 +732,7 @@ fn payload_words(payload: &(dyn std::any::Any + Send)) -> String {
                 .downcast_ref::<&str>()
                 .map(|text| (*text).to_owned())
         })
-        .unwrap_or_else(|| "a panic with no text".to_owned())
+        .unwrap_or_else(|| "a panic with no message".to_owned())
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]

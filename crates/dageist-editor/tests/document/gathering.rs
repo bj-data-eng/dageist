@@ -5,10 +5,10 @@
 //! engine-fuzz grids hold the same calls to Polars cell by cell.
 
 use crate::support::{
-    RequestContext, call, col_then, document, engine_context, expression_from, field,
+    RequestContext, call, col_then, column_argument, document, engine_context, expression_from,
     integer_literal, many, schema, step,
 };
-use dageist_catalog::allowed::{Count, Representative, Shape};
+use dageist_catalog::allowed::{Count, Representative, ResultLength};
 use dageist_editor::allowed::{After, Ending};
 use dageist_editor::document::{Document, Walk, WalkedExpression};
 use dageist_engine_contract::{
@@ -101,7 +101,7 @@ fn first_and_more(expressions: Vec<Value>) -> Value {
 fn gathering(function: &str, columns: &[&str]) -> Walk {
     selecting(
         function,
-        first_and_more(columns.iter().map(|name| field(name)).collect()),
+        first_and_more(columns.iter().map(|name| column_argument(name)).collect()),
     )
 }
 
@@ -125,8 +125,11 @@ fn after_of(walk: &Walk) -> After {
         .after()
 }
 
-fn after(dtype: Representative, shape: Shape) -> After {
-    After::Value { dtype, shape }
+fn after(dtype: Representative, result_length: ResultLength) -> After {
+    After::Value {
+        dtype,
+        result_length,
+    }
 }
 
 /// The dtype in full that the walk gives the call, where it is known.
@@ -155,11 +158,14 @@ fn array_of(width: usize) -> Dtype {
 }
 
 #[test]
-fn the_count_of_the_rows_is_one_value_of_the_index_dtype() {
+fn the_count_of_the_rows_is_a_scalar_of_the_index_dtype() {
     // Python Polars 2.2.0: `pl.len()` is one `UInt32` of the table of any number of rows.
     let walk = selecting("polars.len", json!({}));
     assert_eq!(walk.refusal(), None);
-    assert_eq!(after_of(&walk), after(Representative::UInt32, Shape::One));
+    assert_eq!(
+        after_of(&walk),
+        after(Representative::UInt32, ResultLength::Scalar)
+    );
     assert_eq!(dtype_given(&walk), Some(Dtype::UInt32));
     assert_eq!(item(&walk, 0).ending(), Some(&Ending::Allowed));
 }
@@ -169,11 +175,14 @@ fn the_indices_where_a_condition_holds_are_a_count_of_the_index_dtype() {
     // Python Polars 2.2.0: `pl.arg_where(f)` is the indices of the true rows, `UInt32`, and as few
     // as the rows the condition is; the condition `f.head(2)` is two values, so they are two at
     // most, and a condition of one value (here `a.sum() > 1`) at most one.
-    let walk = selecting("polars.arg_where", json!({ "condition": field("f") }));
+    let walk = selecting(
+        "polars.arg_where",
+        json!({ "condition": column_argument("f") }),
+    );
     assert_eq!(walk.refusal(), None);
     assert_eq!(
         after_of(&walk),
-        after(Representative::UInt32, Shape::Counted)
+        after(Representative::UInt32, ResultLength::Counted)
     );
     assert_eq!(item(&walk, 0).count(), Some(Count::NotKnown));
 
@@ -197,7 +206,10 @@ fn an_index_of_the_rows_is_a_value_for_each_row_whatever_the_keys_are() {
     // Python Polars 2.2.0: `pl.arg_sort_by("a", "x")` is one `UInt32` for each of the table's rows.
     let walk = gathering("polars.arg_sort_by", &["a", "x"]);
     assert_eq!(walk.refusal(), None);
-    assert_eq!(after_of(&walk), after(Representative::UInt32, Shape::Many));
+    assert_eq!(
+        after_of(&walk),
+        after(Representative::UInt32, ResultLength::FrameLength)
+    );
     // A key of a count of the values is not as many as the rows, and the select refuses it.
     let counted = selecting(
         "polars.arg_sort_by",
@@ -228,7 +240,7 @@ fn an_array_gathered_is_as_wide_as_all_that_is_gathered_into_it() {
             after_of(&walk),
             after(
                 Representative::Array(dageist_catalog::allowed::Inner::Int64),
-                Shape::Many
+                ResultLength::FrameLength
             ),
             "{columns:?}"
         );
@@ -268,7 +280,7 @@ fn a_list_gathered_has_the_supertype_of_its_expressions_as_its_inner_dtype() {
         after_of(&ints),
         after(
             Representative::List(dageist_catalog::allowed::Inner::Int64),
-            Shape::Many
+            ResultLength::FrameLength
         )
     );
     let floats = gathering("polars.concat_list", &["a", "x"]);
@@ -277,7 +289,7 @@ fn a_list_gathered_has_the_supertype_of_its_expressions_as_its_inner_dtype() {
         after_of(&floats),
         after(
             Representative::List(dageist_catalog::allowed::Inner::Float64),
-            Shape::Many
+            ResultLength::FrameLength
         )
     );
     let datetimes = gathering("polars.concat_list", &["t_ms", "t_us"]);
@@ -406,7 +418,7 @@ fn a_template_is_read_where_the_call_is_built() {
             "polars.format",
             json!({
                 "f_string": { "string": template },
-                "args": many(columns.iter().map(|name| field(name)).collect()),
+                "args": many(columns.iter().map(|name| column_argument(name)).collect()),
             }),
         )
     };
@@ -414,7 +426,7 @@ fn a_template_is_read_where_the_call_is_built() {
     assert_eq!(allowed.refusal(), None);
     assert_eq!(
         after_of(&allowed),
-        after(Representative::String, Shape::Many)
+        after(Representative::String, ResultLength::FrameLength)
     );
     assert_eq!(dtype_given(&allowed), Some(Dtype::String));
     for (template, columns) in [("{}{}", vec!["b"]), ("{}", vec!["b", "b"]), ("{}", vec![])] {
@@ -430,7 +442,10 @@ fn a_template_is_read_where_the_call_is_built() {
     // A template with no placeholder and no expression is a string of one value.
     let alone = format("{{}}", &[]);
     assert_eq!(alone.refusal(), None);
-    assert_eq!(after_of(&alone), after(Representative::String, Shape::One));
+    assert_eq!(
+        after_of(&alone),
+        after(Representative::String, ResultLength::Scalar)
+    );
 }
 
 /// The field `name` of the struct column `s`, which writes that name, then the calls `then`.
@@ -458,7 +473,7 @@ fn the_functions_name_their_column_as_python_does() {
                 "polars.format",
                 json!({
                     "f_string": { "string": template },
-                    "args": many(columns.iter().map(|name| field(name)).collect()),
+                    "args": many(columns.iter().map(|name| column_argument(name)).collect()),
                 }),
             ),
             vec![],
@@ -471,16 +486,24 @@ fn the_functions_name_their_column_as_python_does() {
     let sum = || vec![call("Expr.sum", json!({}))];
     let cases: Vec<(&str, Value, &str, Vec<Value>)> = vec![
         ("len", root("polars.len", json!({})), "len", vec![]),
-        ("the first of a text", format_of("{}", &["a"]), "a", vec![]),
         (
-            "a text of no expression",
+            "the first of a format string",
+            format_of("{}", &["a"]),
+            "a",
+            vec![],
+        ),
+        (
+            "a format string without a placeholder",
             format_of("one", &[]),
             "literal",
             vec![],
         ),
         (
             "the condition",
-            root("polars.arg_where", json!({ "condition": field("f") })),
+            root(
+                "polars.arg_where",
+                json!({ "condition": column_argument("f") }),
+            ),
             "f",
             sum(),
         ),
@@ -488,7 +511,7 @@ fn the_functions_name_their_column_as_python_does() {
             "the first of a list",
             root(
                 "polars.concat_list",
-                first_and_more(vec![field("a"), field("x")]),
+                first_and_more(vec![column_argument("a"), column_argument("x")]),
             ),
             "a",
             vec![],
@@ -497,7 +520,7 @@ fn the_functions_name_their_column_as_python_does() {
             "the first of an array",
             root(
                 "polars.concat_arr",
-                first_and_more(vec![field("a"), field("a")]),
+                first_and_more(vec![column_argument("a"), column_argument("a")]),
             ),
             "a",
             vec![],
@@ -506,7 +529,7 @@ fn the_functions_name_their_column_as_python_does() {
             "the first of the keys",
             root(
                 "polars.arg_sort_by",
-                first_and_more(vec![field("a"), field("x")]),
+                first_and_more(vec![column_argument("a"), column_argument("x")]),
             ),
             "a",
             vec![],
@@ -527,7 +550,7 @@ fn the_functions_name_their_column_as_python_does() {
 }
 
 #[test]
-fn a_window_refuses_the_ranking_of_its_rows_by_one_value_a_method_took_of_one_value() {
+fn a_window_refuses_the_ranking_of_its_rows_by_a_scalar_a_method_took_of_a_scalar() {
     // Python Polars 2.2.0: `pl.arg_sort_by(a.sum().head(1)).over(b)` is refused with "expressions in
     // 'sort_by' must have matching group lengths", whatever the window joins, whatever follows the
     // call and wherever it is the key; the key `a.sum()` is one value of each group, which it takes.
@@ -540,7 +563,7 @@ fn a_window_refuses_the_ranking_of_its_rows_by_one_value_a_method_took_of_one_va
     };
     let whole_group = || col_then("a", vec![sum()]);
     let windowed = |key: Value, strategy: Option<&str>, then: Vec<Value>| {
-        let mut over = json!({ "partition_by": many(vec![field("b")]) });
+        let mut over = json!({ "partition_by": many(vec![column_argument("b")]) });
         if let Some(word) = strategy {
             over["mapping_strategy"] = json!({ "choice": word });
         }
@@ -564,7 +587,7 @@ fn a_window_refuses_the_ranking_of_its_rows_by_one_value_a_method_took_of_one_va
     // Beside another key, and as the key of the order of another call.
     let beside = selecting(
         "polars.arg_sort_by",
-        first_and_more(vec![field("a"), taken()]),
+        first_and_more(vec![column_argument("a"), taken()]),
     );
     assert_eq!(beside.refusal(), None);
     assert_eq!(refused_by(&windowed(whole_group(), None, vec![])), None);
@@ -575,7 +598,7 @@ fn a_window_refuses_the_ranking_of_its_rows_by_one_value_a_method_took_of_one_va
 }
 
 #[test]
-fn a_window_refuses_the_sort_of_its_rows_by_one_value_a_method_took_of_one_value() {
+fn a_window_refuses_the_sort_of_its_rows_by_a_scalar_a_method_took_of_a_scalar() {
     // Python Polars 2.2.0, the in-memory and the streaming engine:
     // `b.sort_by(a.first().head(1)).over(k)` is refused with "expressions in 'sort_by' must have
     // matching group lengths" under every mapping strategy, as is a taken key beside another or
@@ -591,7 +614,7 @@ fn a_window_refuses_the_sort_of_its_rows_by_one_value_a_method_took_of_one_value
         )
     };
     let windowed = |keys: Value, strategy: Option<&str>| {
-        let mut over = json!({ "partition_by": many(vec![field("b")]) });
+        let mut over = json!({ "partition_by": many(vec![column_argument("b")]) });
         if let Some(word) = strategy {
             over["mapping_strategy"] = json!({ "choice": word });
         }
@@ -604,8 +627,8 @@ fn a_window_refuses_the_sort_of_its_rows_by_one_value_a_method_took_of_one_value
     for strategy in [None, Some("join"), Some("explode")] {
         for keys in [
             json!({ "by": many(vec![taken()]) }),
-            json!({ "by": many(vec![field("a")]), "more_by": many(vec![taken()]) }),
-            json!({ "by": many(vec![taken()]), "more_by": many(vec![field("a")]) }),
+            json!({ "by": many(vec![column_argument("a")]), "more_by": many(vec![taken()]) }),
+            json!({ "by": many(vec![taken()]), "more_by": many(vec![column_argument("a")]) }),
         ] {
             let walk = windowed(keys, strategy);
             assert_eq!(
@@ -624,7 +647,10 @@ fn a_window_refuses_the_sort_of_its_rows_by_one_value_a_method_took_of_one_value
         );
     }
     assert_eq!(
-        refused_by(&windowed(json!({ "by": many(vec![field("a")]) }), None)),
+        refused_by(&windowed(
+            json!({ "by": many(vec![column_argument("a")]) }),
+            None
+        )),
         None
     );
 }

@@ -18,7 +18,7 @@ pub fn col_call(name: &str) -> Value {
 }
 
 /// The expression argument `polars.col(name)`.
-pub fn field(name: &str) -> Value {
+pub fn column_argument(name: &str) -> Value {
     expression_from(col_call(name), vec![])
 }
 

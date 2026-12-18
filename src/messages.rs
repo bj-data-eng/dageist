@@ -8,10 +8,10 @@ use dageist_graph::{Edit, Graph, NodeId, Reference, Slot};
 /// The most characters of a value a message shows.
 const SHOWN: usize = 40;
 
-/// `text` on one line, its runs of spaces and line breaks as one space, and truncated to the first
+/// `string` on one line, its runs of spaces and line breaks as one space, and truncated to the first
 /// [`SHOWN`] characters with `…` after them when it is longer.
-fn short(text: &str) -> String {
-    let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
+fn short(string: &str) -> String {
+    let line = string.split_whitespace().collect::<Vec<_>>().join(" ");
     if line.chars().count() > SHOWN {
         format!("{}…", line.chars().take(SHOWN).collect::<String>())
     } else {
@@ -115,7 +115,7 @@ pub fn graph_message(edit: &Edit, before: &Graph, after: &Graph) -> String {
             "Set {} of {} to {}",
             short(value.as_str()),
             name(before, node),
-            short(&parameter.text)
+            short(&parameter.value)
         ),
         Edit::RemoveParameter { node, name: value } => {
             format!(
@@ -127,7 +127,7 @@ pub fn graph_message(edit: &Edit, before: &Graph, after: &Graph) -> String {
     }
 }
 
-/// The message moving or sizing the box of `node` is saved with.
+/// The message moving or sizing `node` is saved with.
 #[must_use]
 pub fn move_message(graph: &Graph, node: &NodeId) -> String {
     format!("Move {}", name(graph, node))
@@ -152,20 +152,20 @@ mod tests {
     const TIMING: &str = "0197a3c2-7a44-7f02-8b3d-91c5e7f2a610";
     const VALUES: &str = "0197a3c3-0b19-7c88-a4e2-5d7f3b9c1e02";
 
-    fn id(text: &str) -> NodeId {
-        NodeId::new(text).unwrap()
+    fn id(uuid: &str) -> NodeId {
+        NodeId::new(uuid).unwrap()
     }
 
     fn graph() -> Graph {
         let mut graph = Graph::new();
-        for (text, kind, name) in [
+        for (uuid, kind, name) in [
             (DOCUMENTS, Kind::Source, "Documents"),
             (TIMING, Kind::Transform, "Document timing"),
             (VALUES, Kind::Parameters, "Parameters"),
         ] {
             graph = graph
                 .edit(&Edit::Add {
-                    id: id(text),
+                    id: id(uuid),
                     kind,
                     follows: None,
                     name: Some(Name::new(name).unwrap()),
@@ -254,7 +254,7 @@ mod tests {
                     name: cutoff,
                     parameter: Parameter {
                         dtype: "Int64".to_owned(),
-                        text: "3".to_owned(),
+                        value: "3".to_owned(),
                     },
                 },
                 "Set cutoff of Parameters to 3",
@@ -279,7 +279,7 @@ mod tests {
                 name: ParameterName::new("cutoff").unwrap(),
                 parameter: Parameter {
                     dtype: "Int64".to_owned(),
-                    text: "3".to_owned(),
+                    value: "3".to_owned(),
                 },
             },
             Edit::Connect {
@@ -353,7 +353,7 @@ mod tests {
             name: ParameterName::new("note").unwrap(),
             parameter: Parameter {
                 dtype: "String".to_owned(),
-                text: format!("first line\n  second {}", "x".repeat(60)),
+                value: format!("first line\n  second {}", "x".repeat(60)),
             },
         };
         let shown = message(edit);

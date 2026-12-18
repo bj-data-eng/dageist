@@ -20,7 +20,7 @@ use crate::inputs;
 use crate::questions::InProcessEngine;
 use crate::sample::generate_documents_for_request;
 use crate::stored::ParquetTable as Stored;
-use crate::table::Table as Window;
+use crate::table::Table as WorkingWindow;
 
 impl InProcessEngine {
     test_util_pub! {
@@ -71,7 +71,7 @@ impl InProcessEngine {
     ///
     /// When the handle has another owner or stores a different representation.
     #[cfg(feature = "test-util")]
-    pub fn table_native<'a>(&self, table: &'a Table) -> Result<&'a Window, HandleError> {
+    pub fn table_native<'a>(&self, table: &'a Table) -> Result<&'a WorkingWindow, HandleError> {
         table.payload(self.handle_owner())
     }
 
@@ -229,13 +229,13 @@ impl InputReads for InProcessEngine {
         })
     }
 
-    fn read_parameter(
+    fn parse_parameter(
         &self,
         request: &RequestContext,
         dtype: &str,
         text: &str,
     ) -> Result<Scalar, QueryError<InputError>> {
-        operation(request, || inputs::read_parameter(dtype, text))
+        operation(request, || inputs::parse_parameter(dtype, text))
     }
 
     fn describe_inputs(
@@ -265,7 +265,7 @@ impl SampleTables for InProcessEngine {
         keys: u32,
     ) -> OperationResult<Table> {
         operation(request, || {
-            Window::load_keys(directory, key_column, keys)
+            WorkingWindow::load_keys(directory, key_column, keys)
                 .map(|table| Table::with_payload(self.handle_owner(), table))
         })
     }
@@ -290,9 +290,9 @@ impl StoredTables for InProcessEngine {
     ) -> OperationResult<TableMetadata> {
         operation(request, || {
             let (height, columns) = match table {
-                TableRef::Window(table) => {
+                TableRef::WorkingWindow(table) => {
                     let table = table
-                        .payload::<Window>(self.handle_owner())
+                        .payload::<WorkingWindow>(self.handle_owner())
                         .map_err(handle_error)?;
                     (table.height(), table.columns())
                 }
@@ -319,8 +319,8 @@ impl StoredTables for InProcessEngine {
         columns: &[String],
     ) -> OperationResult<Block> {
         operation(request, || match table {
-            TableRef::Window(table) => table
-                .payload::<Window>(self.handle_owner())
+            TableRef::WorkingWindow(table) => table
+                .payload::<WorkingWindow>(self.handle_owner())
                 .map_err(handle_error)?
                 .block(offset, length, columns),
             TableRef::Stored(table) => table
@@ -359,7 +359,7 @@ mod tests {
     }
 
     #[test]
-    fn parked_native_frames_preserve_the_owner_and_share_the_original_plan() {
+    fn parked_native_frames_preserve_the_owner_and_share_the_original_schema_resolution() {
         let adapter = InProcessEngine::new();
         let alias = adapter.clone();
         let other = InProcessEngine::new();
@@ -431,7 +431,7 @@ mod tests {
     }
 
     #[test]
-    fn schema_and_working_rows_use_the_plan_and_preserve_column_order() {
+    fn schema_and_working_rows_follow_the_frame_and_preserve_column_order() {
         let adapter = InProcessEngine::new();
         let engine: &dyn Engine = &adapter;
         let request = RequestContext::within(std::time::Duration::from_secs(60));
@@ -439,7 +439,10 @@ mod tests {
 
         let schema = engine.schema(&request, &frame).expect("the schema");
         assert_eq!(
-            schema.iter().map(|field| field.name()).collect::<Vec<_>>(),
+            schema
+                .iter()
+                .map(|column| column.name())
+                .collect::<Vec<_>>(),
             ["z", "a"],
         );
         assert_eq!(schema.get("a"), Some(&Dtype::String));
@@ -529,7 +532,7 @@ mod tests {
         let engine: &dyn Engine = &adapter;
         let request = RequestContext::within(std::time::Duration::from_secs(60));
         assert!(matches!(
-            engine.read_parameter(&request, "Boolean", "yes"),
+            engine.parse_parameter(&request, "Boolean", "yes"),
             Err(QueryError::Rejected(InputError::Unreadable(reason)))
                 if reason.to_string() == "\"yes\" is neither true nor false"
         ));

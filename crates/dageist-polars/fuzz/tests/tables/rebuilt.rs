@@ -17,7 +17,7 @@ use dageist_catalog::allowed::table;
 /// The call of a line of the dtype table made by hand, for the entries listed.
 ///
 /// `Err` is a call that cannot be made: Polars takes `shift`'s `n` and
-/// `fill_value` as one value, the number 1 of the argument's dtype, and
+/// `fill_value` as a scalar, the number 1 of the argument's dtype, and
 /// refuses to cast a number to some dtypes.
 fn by_hand(
     entry: &str,
@@ -25,7 +25,7 @@ fn by_hand(
     argument: Representative,
 ) -> Option<Result<Expr, PolarsError>> {
     let (a, b) = (col("a"), col("b"));
-    let one_value = || {
+    let scalar = || {
         Series::new("literal".into(), [1_i64])
             .strict_cast(&polars_example_dtype(argument))
             .and_then(|series| {
@@ -52,11 +52,11 @@ fn by_hand(
         ("Expr.is_null", None) => a.is_null(),
         ("Expr.is_not_null", None) => a.is_not_null(),
         ("Expr.shift", None) => a.shift(lit(1)),
-        ("Expr.shift", Some("n")) => match one_value() {
+        ("Expr.shift", Some("n")) => match scalar() {
             Ok(one) => a.shift(one),
             Err(error) => return Some(Err(error)),
         },
-        ("Expr.shift", Some("fill_value")) => match one_value() {
+        ("Expr.shift", Some("fill_value")) => match scalar() {
             Ok(one) => a.shift_and_fill(lit(1), one),
             Err(error) => return Some(Err(error)),
         },
@@ -91,7 +91,7 @@ fn a_sample_of_the_dtype_table_is_what_polars_does_when_the_call_is_made_by_hand
             Ok(call) => see(&frames.rows, &frames.empty, |frame| {
                 frame.select([call.clone()])
             }),
-            Err(_) => Seen::Refused(Stage::Schema),
+            Err(_) => Seen::Refused(Stage::SchemaResolution),
         };
         let context = format!(
             "{} on {} with {:?} {}",
@@ -107,7 +107,7 @@ fn a_sample_of_the_dtype_table_is_what_polars_does_when_the_call_is_made_by_hand
             }
             (Outcome::Refused(reason), Seen::Refused(stage)) => {
                 assert_eq!(reason.stage, stage, "{context}: {}", reason.text);
-                gaps += usize::from(stage == Stage::Rows);
+                gaps += usize::from(stage == Stage::Execution);
             }
             // The schema and the rows gave different dtypes: the table calls that a refusal.
             (Outcome::Refused(reason), Seen::Ran(_))

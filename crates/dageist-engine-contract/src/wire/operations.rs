@@ -94,7 +94,7 @@ impl NativePath {
 pub enum WireFileFormat {
     /// Apache Parquet.
     Parquet,
-    /// Comma-separated text with a header.
+    /// Comma-separated values with a header.
     Csv,
 }
 
@@ -121,7 +121,7 @@ impl From<WireFileFormat> for FileFormat {
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum WireTableRef {
     /// An in-memory table of whole keys.
-    Window(WireHandle),
+    WorkingWindow(WireHandle),
     /// A stored table read in blocks.
     Stored(WireHandle),
 }
@@ -134,7 +134,7 @@ impl WireTableRef {
     /// When the token's kind disagrees with the table role.
     pub fn validate(self) -> Result<(), ModelError> {
         match self {
-            Self::Window(table) => table.require_kind(HandleKind::Table),
+            Self::WorkingWindow(table) => table.require_kind(HandleKind::Table),
             Self::Stored(table) => table.require_kind(HandleKind::ParquetTable),
         }
     }
@@ -684,8 +684,8 @@ pub struct WireColumnInfo {
     /// The name of the column.
     pub name: String,
     /// The engine's displayed dtype.
-    pub data_type: String,
-    /// Whether the renderer aligns cells as numbers.
+    pub dtype: String,
+    /// Whether the renderer aligns cells as numeric.
     pub numeric: bool,
 }
 
@@ -701,7 +701,7 @@ impl WireTableMetadata {
             .iter()
             .map(|column| WireColumnInfo {
                 name: column.name.clone(),
-                data_type: column.data_type.clone(),
+                dtype: column.dtype.clone(),
                 numeric: column.numeric,
             })
             .collect();
@@ -729,7 +729,7 @@ impl WireTableMetadata {
                 .into_iter()
                 .map(|column| ColumnInfo {
                     name: column.name,
-                    data_type: column.data_type,
+                    dtype: column.dtype,
                     numeric: column.numeric,
                 })
                 .collect(),
@@ -1018,7 +1018,7 @@ define_operations! {
     deadline: engine;
 
     /// Read the string of a graph parameter.
-    ReadParameter {
+    ParseParameter {
         /// The parameter's authored dtype spelling.
         dtype: String,
         /// The authored value.
@@ -1123,8 +1123,10 @@ impl WireOperation {
     pub const fn stoppable_call(&self) -> Option<StoppableCall> {
         match self {
             Self::WorkingRows { .. } => Some(StoppableCall::WorkingRows),
-            Self::Document(document) if matches!(document.mode, WireDocumentMode::Plan { .. }) => {
-                Some(StoppableCall::Plan)
+            Self::Document(document)
+                if matches!(document.mode, WireDocumentMode::SchemaResolution { .. }) =>
+            {
+                Some(StoppableCall::SchemaResolution)
             }
             _ => None,
         }
@@ -1160,7 +1162,7 @@ impl WireOperation {
                 native_count("block length", *length)?;
             }
             Self::Scan { .. }
-            | Self::ReadParameter { .. }
+            | Self::ParseParameter { .. }
             | Self::GenerateSample { .. }
             | Self::LoadKeys { .. }
             | Self::OpenParquet { .. }
@@ -1204,7 +1206,7 @@ impl WireReply {
             | Self::Document(_)
             | Self::RenderPreview(_)
             | Self::ReadColumn(_)
-            | Self::ReadParameter(_)
+            | Self::ParseParameter(_)
             | Self::DescribeInputs(_)
             | Self::GenerateSample(_)
             | Self::LoadKeys(_)

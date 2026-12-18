@@ -293,8 +293,8 @@ fn a_boolean_and_a_list_the_view_sends_as_a_literal_are_held_as_the_value_of_lit
 fn a_method_inserted_at_the_insertion_point_the_report_gives_gets_the_default_the_tables_allow() {
     let documents = documents_of(&small_text());
     let insertion_point = json!({
-        "positions": [{ "kind": "outer", "name": "select" }],
-        "after": { "kind": "value", "dtype": "Datetime(us)", "shape": "many" }
+        "contextPositions": [{ "kind": "outer", "name": "select" }],
+        "after": { "kind": "value", "dtype": "Datetime(us)", "resultLength": "frameLength" }
     });
     let sent = invoke_on(
         documents,
@@ -383,7 +383,7 @@ fn a_literal_that_begins_an_expression_with_methods_is_retyped_with_its_methods_
             "insertionPoint": null
         }),
     );
-    // The number is typed again where it stands: the first call is another literal and the method
+    // The integer literal is entered again at its location: the first call is another literal and the method
     // stays.
     make(
         2,
@@ -601,9 +601,8 @@ fn a_function_that_takes_no_expression_is_refused_as_a_function_that_holds_no_ex
         json!({ "kind": "takesNoExpression", "entry": "polars.col" })
     );
     assert_eq!(
-        answer["message"].as_str().map(
-            |text| text.ends_with("`polars.col` takes no expression to pass the expression to")
-        ),
+        answer["message"].as_str().map(|message| message
+            .ends_with("`polars.col` takes no expression to pass the expression to")),
         Some(true),
         "{answer}"
     );
@@ -909,7 +908,7 @@ fn a_dtype_in_a_zone_outside_the_database_is_read_under_the_policy_the_engine_wa
     }
 }
 
-/// A sort by `document_id` then `timestamp`, descending the first only, and a rename of two fields.
+/// A sort by `document_id` then `timestamp`, descending the first only, and a rename of two columns.
 fn ordered_text() -> String {
     json!({ "version": 1, "steps": [
         { "id": "sort", "call": { "entry": "LazyFrame.sort", "arguments": {
@@ -998,7 +997,7 @@ fn an_item_and_an_entry_moved_are_edited_by_their_locations_and_the_order_follow
     )
     .expect("an answer");
     assert_eq!(answer["status"], "refused");
-    assert_eq!(answer["problem"]["kind"], "outOfRange");
+    assert_eq!(answer["problem"]["kind"], "outOfBounds");
 }
 
 #[test]
@@ -1337,7 +1336,7 @@ fn a_host_starts_at_a_revision_that_no_other_lifetime_of_it_does() {
     let start = |now| {
         let folder = crate::graph::tests::folder();
         let host = crate::graph::tests::kept_corpus(&folder, super::first_revision(now));
-        let revision = state(&host)["revision"].as_u64().expect("a whole number");
+        let revision = state(&host)["revision"].as_u64().expect("an integer");
         host.close().expect("close the host's workspace");
         std::fs::remove_dir_all(folder).expect("remove the host's fixture");
         revision
@@ -1347,6 +1346,6 @@ fn a_host_starts_at_a_revision_that_no_other_lifetime_of_it_does() {
     let second = start(now + Duration::from_millis(5));
     assert!(first > 1);
     assert_eq!(second, first + 5);
-    // A number the view can hold exactly.
+    // An integer the view can hold exactly.
     assert!(second < 1 << 53);
 }

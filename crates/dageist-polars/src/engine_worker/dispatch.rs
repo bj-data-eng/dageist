@@ -212,7 +212,10 @@ pub(super) fn serve(
         }) = connection.ready()
         {
             let expired = operation.expired();
-            let stop = operation.plan_stop().or_else(|| operation.stop()).cloned();
+            let stop = operation
+                .schema_resolution_stop()
+                .or_else(|| operation.stop())
+                .cloned();
             let (document, decisions) = if let Operation::Document(execution) = &mut operation {
                 let (decisions, receiver) = std::sync::mpsc::sync_channel(1);
                 let mut document = ActiveDocument::new(
@@ -223,7 +226,7 @@ pub(super) fn serve(
                     document.retain_input_stream(stream)?;
                 }
                 if stop.as_ref().is_some_and(StopSignal::requested) {
-                    document.stop_plan();
+                    document.stop_schema_resolution();
                 }
                 (Some(Box::new(document)), Some(receiver))
             } else {

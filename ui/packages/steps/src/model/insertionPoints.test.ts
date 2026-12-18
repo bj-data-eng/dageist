@@ -34,7 +34,10 @@ function entryOf(id: string): EntryView {
  */
 const SELECT: ContextView = { outer: 'select', nested: null };
 const AT_ROOT = { context: SELECT, after: { kind: 'root' } } as const;
-const VALUE = { context: SELECT, after: { kind: 'value', dtype: 'Int64', shape: 'many' } } as const;
+const VALUE = {
+  context: SELECT,
+  after: { kind: 'value', dtype: 'Int64', resultLength: 'frameLength' },
+} as const;
 const CONDITION = { context: SELECT, after: { kind: 'condition', state: 'then' } } as const;
 
 /** Whether an argument stands where an expression begins at the context `outer` and `nested`. */
@@ -42,7 +45,7 @@ function holds(outer: ContextView['outer'], nested: ContextView['nested']): bool
   return wordsAt(catalogue, { outer, nested }, 'root').some((word) => word.word === 'argument');
 }
 
-describe('the words that stand at a position', () => {
+describe('the words that stand at a context position', () => {
   it('are a value slot, the word an expression begins with and an argument where an expression begins', () => {
     expect(wordsAt(catalogue, SELECT, 'root')).toEqual([
       { word: 'value', fromPath: true },
@@ -62,12 +65,12 @@ describe('the words that stand at a position', () => {
     expect(wordsAt(catalogue, SELECT, 'condition')).toEqual([]);
   });
 
-  it('are those of a nested position that an option draws, as the value slot of a window’s key', () => {
+  it('are those of a nested context position that an option draws, as the value slot of a window’s key', () => {
     const window: ContextView = { outer: 'sort', nested: 'over.partition_by' };
     expect(wordsAt(catalogue, window, 'root')).toContainEqual({ word: 'value', fromPath: true });
   });
 
-  it('are none where no parameter of a step’s head stands at the outer position', () => {
+  it('are none where no parameter of a step’s head stands at the outer context position', () => {
     // A catalogue without the steps that draw the filter position has no word there.
     const without = {
       ...catalogue,
@@ -77,7 +80,7 @@ describe('the words that stand at a position', () => {
     expect(wordsAt(without, SELECT, 'root')).not.toEqual([]);
   });
 
-  it('are none where no entry sets a parameter at the nested position', () => {
+  it('are none where no entry sets a parameter at the nested context position', () => {
     // A catalogue without `over` draws no key of a window, so no word stands there.
     const without = {
       ...catalogue,
@@ -86,7 +89,7 @@ describe('the words that stand at a position', () => {
     expect(wordsAt(without, { outer: 'select', nested: 'over.order_by' }, 'root')).toEqual([]);
   });
 
-  it('give the argument only where the position that holds the expression is held by an argument', () => {
+  it('give the argument only where the context position that holds the expression is held by an argument', () => {
     // The first parameter of a step is its argument: select's expressions, a filter's predicates and
     // the keys of a sort. A join's keys come after the table it joins, and a pivot's aggregate after
     // its columns, so they are options.
@@ -108,7 +111,7 @@ describe('the words that stand at a position', () => {
     expect(holds('select', 'condition.predicate')).toBe(false);
   });
 
-  it('leave out the argument where no entry holds the position with its first parameter', () => {
+  it('leave out the argument where no entry holds the context position with its first parameter', () => {
     // A step whose first parameter is not the expressions it takes, as select's would be after a
     // Boolean parameter, holds its position with an option, and so does the one that shares the
     // position.
@@ -145,11 +148,11 @@ describe('how an entry is picked', () => {
   });
 
   it('is from `fields` for `col` and from `values` for `lit`', () => {
-    expect(routeOf(entryOf('polars.col'))).toEqual({ route: 'group', group: 'fields' });
+    expect(routeOf(entryOf('polars.col'))).toEqual({ route: 'group', group: 'columns' });
     expect(routeOf(entryOf('polars.lit'))).toEqual({ route: 'group', group: 'values' });
   });
 
-  it('is from the functions for `when`, `element` and every other function an expression begins with', () => {
+  it('is from the functions for `when`, `element` and every other root function of an expression', () => {
     for (const id of [
       'polars.when',
       'polars.element',
@@ -185,7 +188,7 @@ describe('how an entry is picked', () => {
   });
 });
 
-describe('whether an entry can be picked at a position', () => {
+describe('whether an entry can be picked at a context position', () => {
   it('is so for a method after a value, and not at the beginning of an expression', () => {
     expect(canPick(catalogue, entryOf('Expr.abs'), VALUE)).toBe(true);
     expect(canPick(catalogue, entryOf('Expr.abs'), AT_ROOT)).toBe(false);
@@ -203,7 +206,7 @@ describe('whether an entry can be picked at a position', () => {
     expect(canPick(catalogue, entryOf('When.then'), AT_ROOT)).toBe(false);
     expect(canPick(catalogue, entryOf('Then.when'), CONDITION)).toBe(true);
     expect(canPick(catalogue, entryOf('Then.when'), AT_ROOT)).toBe(false);
-    // A function an expression begins with is picked where an expression begins, and nowhere after
+    // A root function of an expression is picked where an expression begins, and nowhere after
     // a value.
     expect(canPick(catalogue, entryOf('polars.int_range'), AT_ROOT)).toBe(true);
     expect(canPick(catalogue, entryOf('polars.int_range'), VALUE)).toBe(false);

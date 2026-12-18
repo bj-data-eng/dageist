@@ -320,7 +320,7 @@ fn admit(spec: &WorkerSpec, cancellation: &AtomicBool) -> Result<(), ExecutionEr
 
 /// Run one worker. Cancellation is polled during pipe transfer and waiting.
 /// The returned input count is transport evidence, not evaluator acknowledgement.
-/// A multi-case engine must establish its own acknowledged case-capture protocol.
+/// A multi-case coverage engine must establish its own acknowledged case-capture protocol.
 /// The caller can persist `spec.input()` before calling this boundary.
 pub fn execute(
     spec: &WorkerSpec,

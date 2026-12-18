@@ -8,12 +8,12 @@ pub dageist_editor::allowed::After::Condition(dageist_editor::allowed::Condition
 pub dageist_editor::allowed::After::Root
 pub dageist_editor::allowed::After::Value
 pub dageist_editor::allowed::After::Value::dtype: dageist_catalog::allowed::dtype::Representative
-pub dageist_editor::allowed::After::Value::shape: dageist_catalog::allowed::table::Shape
+pub dageist_editor::allowed::After::Value::result_length: dageist_catalog::allowed::table::ResultLength
 pub enum dageist_editor::allowed::Candidate
-pub dageist_editor::allowed::Candidate::Field(dageist_catalog::allowed::dtype::Representative)
+pub dageist_editor::allowed::Candidate::Column(dageist_catalog::allowed::dtype::Representative)
 pub dageist_editor::allowed::Candidate::Input
 pub dageist_editor::allowed::Candidate::Input::dtype: dageist_catalog::allowed::dtype::Representative
-pub dageist_editor::allowed::Candidate::Input::shape: dageist_catalog::allowed::table::Shape
+pub dageist_editor::allowed::Candidate::Input::result_length: dageist_catalog::allowed::table::ResultLength
 pub dageist_editor::allowed::Candidate::Literal(dageist_editor::allowed::Literal)
 impl dageist_editor::allowed::Candidate
 pub fn dageist_editor::allowed::Candidate::class(&self, questions: dageist_engine_contract::polars::interface::QuestionContext<'_>) -> core::result::Result<core::option::Option<dageist_catalog::allowed::dtype::Representative>, dageist_engine_contract::error::EngineError>
@@ -54,7 +54,7 @@ pub dageist_editor::allowed::Unknown::AnUnnestAsAKey
 pub dageist_editor::allowed::Unknown::AnUnnestOfNoField
 pub dageist_editor::allowed::Unknown::ArithmeticOnAStruct
 pub dageist_editor::allowed::Unknown::SeveralColumnsOfAFieldRead
-pub dageist_editor::allowed::Unknown::StructsOfOtherFieldsMeet
+pub dageist_editor::allowed::Unknown::SupertypeOfStructsWithOtherFields
 pub dageist_editor::allowed::Unknown::TheFieldsOfAStruct
 pub dageist_editor::allowed::Unknown::TheFunctionsDtype
 pub dageist_editor::allowed::Unknown::TheResultsDtype
@@ -69,8 +69,8 @@ pub dageist_editor::allowed::Unread::LeadingZero
 pub dageist_editor::allowed::Unread::NotADate(alloc::string::String)
 pub dageist_editor::allowed::Unread::NotADuration(alloc::string::String)
 pub dageist_editor::allowed::Unread::NotAListOfOneDtype(alloc::string::String)
-pub dageist_editor::allowed::Unread::NotANumber
 pub dageist_editor::allowed::Unread::NotAnInteger
+pub dageist_editor::allowed::Unread::NotNumeric
 pub dageist_editor::allowed::Unread::OutOfRange
 impl core::error::Error for dageist_editor::allowed::Unread
 impl core::fmt::Display for dageist_editor::allowed::Unread
@@ -88,7 +88,7 @@ pub const fn dageist_editor::allowed::Allowance::can_end(&self) -> &dageist_edit
 pub const fn dageist_editor::allowed::Allowance::columns(&self) -> core::option::Option<&dageist_editor::allowed::Fields>
 pub const fn dageist_editor::allowed::Allowance::fields(&self) -> core::option::Option<&dageist_editor::allowed::Fields>
 pub const fn dageist_editor::allowed::Allowance::result(&self) -> core::option::Option<&dageist_catalog::allowed::dtype::ResultDtype>
-pub const fn dageist_editor::allowed::Allowance::shape(&self) -> dageist_catalog::allowed::table::Shape
+pub const fn dageist_editor::allowed::Allowance::result_length(&self) -> dageist_catalog::allowed::table::ResultLength
 pub const fn dageist_editor::allowed::Allowance::width(&self) -> core::option::Option<usize>
 pub struct dageist_editor::allowed::ArgumentSlot<'a>
 impl<'a> dageist_editor::allowed::ArgumentSlot<'a>
@@ -102,26 +102,26 @@ pub const fn dageist_editor::allowed::Chosen<'a>::following_width(self, width: c
 pub const fn dageist_editor::allowed::Chosen<'a>::giving(self, dtype: dageist_catalog::allowed::dtype::Representative) -> Self
 pub const fn dageist_editor::allowed::Chosen<'a>::giving_many(self) -> Self
 pub const fn dageist_editor::allowed::Chosen<'a>::giving_one(self) -> Self
-pub const fn dageist_editor::allowed::Chosen<'a>::giving_shape(self, shape: dageist_catalog::allowed::table::Shape) -> Self
+pub const fn dageist_editor::allowed::Chosen<'a>::giving_result_length(self, result_length: dageist_catalog::allowed::table::ResultLength) -> Self
 pub const fn dageist_editor::allowed::Chosen<'a>::in_zone(self, zone: core::option::Option<&'a str>) -> Self
 pub const fn dageist_editor::allowed::Chosen<'a>::named(self, name: core::option::Option<&'a str>) -> Self
 pub const fn dageist_editor::allowed::Chosen<'a>::of_a_null_literal(self, null: bool) -> Self
-pub const fn dageist_editor::allowed::Chosen<'a>::reading_as(self, dtype: core::option::Option<&'a dageist_engine_contract::types::Dtype>) -> Self
 pub const fn dageist_editor::allowed::Chosen<'a>::with_argument_fields(self, fields: &'a [(&'a str, &'a dageist_editor::allowed::Fields)]) -> Self
 pub const fn dageist_editor::allowed::Chosen<'a>::with_arguments(self, arguments: &'a [(&'a str, dageist_catalog::allowed::dtype::Representative)]) -> Self
 pub const fn dageist_editor::allowed::Chosen<'a>::with_constants(self, constants: &'a [(&'a str, dageist_catalog::call::Constant)]) -> Self
 pub const fn dageist_editor::allowed::Chosen<'a>::with_datetime(self, datetime: core::option::Option<dageist_catalog::datetime::Parts>) -> Self
 pub const fn dageist_editor::allowed::Chosen<'a>::with_durations(self, durations: &'a [(&'a str, &'a str, dageist_engine_contract::polars::duration::DurationUse)]) -> Self
 pub const fn dageist_editor::allowed::Chosen<'a>::with_floats(self, floats: &'a [(&'a str, f64)]) -> Self
-pub const fn dageist_editor::allowed::Chosen<'a>::with_inputs(self, inputs: &'a [dageist_editor::allowed::Input<'a>]) -> Self
+pub const fn dageist_editor::allowed::Chosen<'a>::with_integers(self, integers: &'a [(&'a str, i64)]) -> Self
 pub const fn dageist_editor::allowed::Chosen<'a>::with_json_paths(self, json_paths: &'a [(&'a str, &'a str)]) -> Self
-pub const fn dageist_editor::allowed::Chosen<'a>::with_literals_without_dtype(self, numbers: &'a [&'a str]) -> Self
+pub const fn dageist_editor::allowed::Chosen<'a>::with_literals_without_dtype(self, literals: &'a [&'a str]) -> Self
 pub const fn dageist_editor::allowed::Chosen<'a>::with_names(self, names: &'a [(&'a str, &'a str)]) -> Self
 pub const fn dageist_editor::allowed::Chosen<'a>::with_non_literal_every(self, non_literal: bool) -> Self
-pub const fn dageist_editor::allowed::Chosen<'a>::with_numbers(self, numbers: &'a [(&'a str, i64)]) -> Self
 pub const fn dageist_editor::allowed::Chosen<'a>::with_options(self, options: &'a [(&'a str, &'a str)]) -> Self
 pub const fn dageist_editor::allowed::Chosen<'a>::with_patterns(self, patterns: &'a [(&'a str, &'a str)]) -> Self
 pub const fn dageist_editor::allowed::Chosen<'a>::with_replacement_lists(self, refused: core::option::Option<&'a (dageist_engine_contract::refusal::Rule, alloc::string::String)>) -> Self
+pub const fn dageist_editor::allowed::Chosen<'a>::with_strptime_dtype(self, dtype: core::option::Option<&'a dageist_engine_contract::types::Dtype>) -> Self
+pub const fn dageist_editor::allowed::Chosen<'a>::with_struct_arguments(self, struct_arguments: &'a [dageist_editor::allowed::StructArgument<'a>]) -> Self
 pub const fn dageist_editor::allowed::Chosen<'a>::with_time_zones(self, time_zones: &'a [(&'a str, core::option::Option<&'a str>)]) -> Self
 pub const fn dageist_editor::allowed::Chosen<'a>::with_unclassed(self, unclassed: &'a [&'a str]) -> Self
 pub const fn dageist_editor::allowed::Chosen<'a>::with_week_mask(self, refused: core::option::Option<&'a (dageist_engine_contract::refusal::Rule, alloc::string::String)>) -> Self
@@ -131,6 +131,12 @@ pub struct dageist_editor::allowed::DefaultArgument
 impl dageist_editor::allowed::DefaultArgument
 pub const fn dageist_editor::allowed::DefaultArgument::literal(&self) -> &dageist_editor::allowed::Literal
 pub const fn dageist_editor::allowed::DefaultArgument::parameter(&self) -> &'static str
+pub struct dageist_editor::allowed::DuplicateFieldName(_)
+impl dageist_editor::allowed::DuplicateFieldName
+pub fn dageist_editor::allowed::DuplicateFieldName::name(&self) -> &str
+impl core::error::Error for dageist_editor::allowed::DuplicateFieldName
+impl core::fmt::Display for dageist_editor::allowed::DuplicateFieldName
+pub fn dageist_editor::allowed::DuplicateFieldName::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct dageist_editor::allowed::Field
 impl dageist_editor::allowed::Field
 pub fn dageist_editor::allowed::Field::class(&self) -> core::option::Option<dageist_catalog::allowed::dtype::Representative>
@@ -149,7 +155,7 @@ pub const fn dageist_editor::allowed::Fields::is_empty(&self) -> bool
 pub fn dageist_editor::allowed::Fields::iter(&self) -> core::slice::iter::Iter<'_, dageist_editor::allowed::Field>
 pub const fn dageist_editor::allowed::Fields::len(&self) -> usize
 pub fn dageist_editor::allowed::Fields::names(&self) -> impl core::iter::traits::iterator::Iterator<Item = &str>
-pub fn dageist_editor::allowed::Fields::new(fields: alloc::vec::Vec<dageist_editor::allowed::Field>) -> core::result::Result<Self, dageist_editor::allowed::RepeatedName>
+pub fn dageist_editor::allowed::Fields::new(fields: alloc::vec::Vec<dageist_editor::allowed::Field>) -> core::result::Result<Self, dageist_editor::allowed::DuplicateFieldName>
 pub fn dageist_editor::allowed::Fields::of_dtype(dtype: &dageist_engine_contract::types::Dtype) -> core::option::Option<Self>
 pub fn dageist_editor::allowed::Fields::written(&self) -> alloc::string::String
 impl<'a> core::iter::traits::collect::IntoIterator for &'a dageist_editor::allowed::Fields
@@ -160,11 +166,6 @@ pub struct dageist_editor::allowed::Fit
 impl dageist_editor::allowed::Fit
 pub const fn dageist_editor::allowed::Fit::dtype(&self) -> dageist_catalog::allowed::dtype::Representative
 pub const fn dageist_editor::allowed::Fit::verdict(&self) -> &dageist_editor::allowed::Verdict
-pub struct dageist_editor::allowed::Input<'a>
-impl<'a> dageist_editor::allowed::Input<'a>
-pub const fn dageist_editor::allowed::Input<'a>::literal_without_dtype_if(self, literal_without_dtype: bool) -> Self
-pub const fn dageist_editor::allowed::Input<'a>::new(name: core::option::Option<&'a str>, class: core::option::Option<dageist_catalog::allowed::dtype::Representative>, fields: core::option::Option<&'a dageist_editor::allowed::Fields>) -> Self
-pub const fn dageist_editor::allowed::Input<'a>::with_width(self, width: core::option::Option<usize>) -> Self
 pub struct dageist_editor::allowed::InsertionPoint
 impl dageist_editor::allowed::InsertionPoint
 pub const fn dageist_editor::allowed::InsertionPoint::after(&self) -> dageist_editor::allowed::After
@@ -189,38 +190,37 @@ pub struct dageist_editor::allowed::Read
 impl dageist_editor::allowed::Read
 pub const fn dageist_editor::allowed::Read::dtype(&self) -> core::option::Option<dageist_catalog::allowed::dtype::Representative>
 pub const fn dageist_editor::allowed::Read::literal(&self) -> &dageist_editor::allowed::Literal
-pub struct dageist_editor::allowed::RepeatedName(_)
-impl dageist_editor::allowed::RepeatedName
-pub fn dageist_editor::allowed::RepeatedName::name(&self) -> &str
-impl core::error::Error for dageist_editor::allowed::RepeatedName
-impl core::fmt::Display for dageist_editor::allowed::RepeatedName
-pub fn dageist_editor::allowed::RepeatedName::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct dageist_editor::allowed::Slot<'a>
 impl<'a> dageist_editor::allowed::Slot<'a>
 pub const fn dageist_editor::allowed::Slot<'a>::new(context: core::option::Option<dageist_catalog::allowed::context::Context>, argument: core::option::Option<dageist_editor::allowed::ArgumentSlot<'a>>) -> core::option::Option<Self>
+pub struct dageist_editor::allowed::StructArgument<'a>
+impl<'a> dageist_editor::allowed::StructArgument<'a>
+pub const fn dageist_editor::allowed::StructArgument<'a>::literal_without_dtype_if(self, literal_without_dtype: bool) -> Self
+pub const fn dageist_editor::allowed::StructArgument<'a>::new(name: core::option::Option<&'a str>, class: core::option::Option<dageist_catalog::allowed::dtype::Representative>, fields: core::option::Option<&'a dageist_editor::allowed::Fields>) -> Self
+pub const fn dageist_editor::allowed::StructArgument<'a>::with_width(self, width: core::option::Option<usize>) -> Self
 pub const dageist_editor::allowed::MAX_SAFE_INTEGER: i64
 pub fn dageist_editor::allowed::default_argument(entry: &'static dageist_catalog::Entry, insertion_point: &dageist_editor::allowed::InsertionPoint, questions: dageist_engine_contract::polars::interface::QuestionContext<'_>) -> core::result::Result<core::option::Option<dageist_editor::allowed::DefaultArgument>, dageist_engine_contract::error::EngineError>
 pub fn dageist_editor::allowed::fit(candidate: &dageist_editor::allowed::Candidate, slot: &dageist_editor::allowed::Slot<'_>, questions: dageist_engine_contract::polars::interface::QuestionContext<'_>) -> core::result::Result<core::option::Option<dageist_editor::allowed::Fit>, dageist_engine_contract::error::EngineError>
 pub fn dageist_editor::allowed::left_out_at_start(entry: &'static dageist_catalog::Entry) -> core::option::Option<&'static str>
 pub fn dageist_editor::allowed::offer(entry: &'static dageist_catalog::Entry, insertion_point: &dageist_editor::allowed::InsertionPoint, chosen: &dageist_editor::allowed::Chosen<'_>, questions: dageist_engine_contract::polars::interface::QuestionContext<'_>) -> core::result::Result<dageist_editor::allowed::Verdict, dageist_engine_contract::error::EngineError>
-pub fn dageist_editor::allowed::offer_input(insertion_point: &dageist_editor::allowed::InsertionPoint, dtype: dageist_catalog::allowed::dtype::Representative, shape: dageist_catalog::allowed::table::Shape, questions: dageist_engine_contract::polars::interface::QuestionContext<'_>) -> core::result::Result<dageist_editor::allowed::Verdict, dageist_engine_contract::error::EngineError>
+pub fn dageist_editor::allowed::offer_input(insertion_point: &dageist_editor::allowed::InsertionPoint, dtype: dageist_catalog::allowed::dtype::Representative, result_length: dageist_catalog::allowed::table::ResultLength, questions: dageist_engine_contract::polars::interface::QuestionContext<'_>) -> core::result::Result<dageist_editor::allowed::Verdict, dageist_engine_contract::error::EngineError>
 pub fn dageist_editor::allowed::offers(insertion_point: &dageist_editor::allowed::InsertionPoint, questions: dageist_engine_contract::polars::interface::QuestionContext<'_>) -> core::result::Result<alloc::vec::Vec<dageist_editor::allowed::Offer>, dageist_engine_contract::error::EngineError>
 pub fn dageist_editor::allowed::option_offers(entry: &dageist_catalog::Entry, chosen: &[(&str, &str)]) -> alloc::vec::Vec<dageist_editor::allowed::OptionOffer>
 pub fn dageist_editor::allowed::read_literal(text: &str, target: dageist_editor::allowed::LiteralTarget, questions: dageist_engine_contract::polars::interface::QuestionContext<'_>) -> core::result::Result<alloc::vec::Vec<core::result::Result<dageist_editor::allowed::Read, dageist_editor::allowed::Unread>>, dageist_engine_contract::error::EngineError>
 pub fn dageist_editor::allowed::refusal_parts(refusal: &dageist_engine_contract::refusal::Refusal) -> dageist_catalog::allowed::eligibility::ReasonParts
-pub fn dageist_editor::allowed::slots_at_start(entry: &'static dageist_catalog::Entry) -> alloc::vec::Vec<&'static str>
+pub fn dageist_editor::allowed::unset_parameters_at_root(entry: &'static dageist_catalog::Entry) -> alloc::vec::Vec<&'static str>
 pub fn dageist_editor::allowed::wrap(entry: &'static dageist_catalog::Entry, expression: &dageist_editor::allowed::InsertionPoint, questions: dageist_engine_contract::polars::interface::QuestionContext<'_>) -> core::result::Result<dageist_editor::allowed::Verdict, dageist_engine_contract::error::EngineError>
 pub fn dageist_editor::allowed::wrapped_parameter(entry: &'static dageist_catalog::Entry) -> core::option::Option<&'static dageist_catalog::Parameter>
 pub fn dageist_editor::allowed::wraps(expression: &dageist_editor::allowed::InsertionPoint, questions: dageist_engine_contract::polars::interface::QuestionContext<'_>) -> core::result::Result<alloc::vec::Vec<dageist_editor::allowed::Offer>, dageist_engine_contract::error::EngineError>
 pub mod dageist_editor::catalog
 pub enum dageist_editor::catalog::Setting
 pub dageist_editor::catalog::Setting::Boolean(bool)
+pub dageist_editor::catalog::Setting::Column(alloc::string::String)
 pub dageist_editor::catalog::Setting::Comparison
+pub dageist_editor::catalog::Setting::Comparison::column: alloc::boxed::Box<dageist_editor::catalog::Setting>
 pub dageist_editor::catalog::Setting::Comparison::entry: &'static str
-pub dageist_editor::catalog::Setting::Comparison::field: alloc::boxed::Box<dageist_editor::catalog::Setting>
 pub dageist_editor::catalog::Setting::Comparison::other: alloc::boxed::Box<dageist_editor::catalog::Setting>
 pub dageist_editor::catalog::Setting::Element(&'static str)
-pub dageist_editor::catalog::Setting::Field(alloc::string::String)
 pub dageist_editor::catalog::Setting::Float(f64)
 pub dageist_editor::catalog::Setting::Integer(i64)
 pub dageist_editor::catalog::Setting::List(alloc::vec::Vec<dageist_editor::catalog::Setting>)
@@ -233,35 +233,35 @@ pub dageist_editor::catalog::SummaryPhrase::AllOf
 pub dageist_editor::catalog::SummaryPhrase::AllOf::count: usize
 pub dageist_editor::catalog::SummaryPhrase::AtLeast
 pub dageist_editor::catalog::SummaryPhrase::AtMost
+pub dageist_editor::catalog::SummaryPhrase::Column
+pub dageist_editor::catalog::SummaryPhrase::Columns
+pub dageist_editor::catalog::SummaryPhrase::Columns::count: usize
 pub dageist_editor::catalog::SummaryPhrase::Compared
-pub dageist_editor::catalog::SummaryPhrase::Compared::field: &'a str
+pub dageist_editor::catalog::SummaryPhrase::Compared::column: &'a str
 pub dageist_editor::catalog::SummaryPhrase::Compared::sign: &'a str
 pub dageist_editor::catalog::SummaryPhrase::Compared::value: &'a str
 pub dageist_editor::catalog::SummaryPhrase::Condition
 pub dageist_editor::catalog::SummaryPhrase::Equal
 pub dageist_editor::catalog::SummaryPhrase::EveryColumn
 pub dageist_editor::catalog::SummaryPhrase::EveryColumn::dtype: &'a str
-pub dageist_editor::catalog::SummaryPhrase::Field
-pub dageist_editor::catalog::SummaryPhrase::Fields
-pub dageist_editor::catalog::SummaryPhrase::Fields::count: usize
 pub dageist_editor::catalog::SummaryPhrase::Greater
 pub dageist_editor::catalog::SummaryPhrase::GroupedBy
-pub dageist_editor::catalog::SummaryPhrase::GroupedBy::fields: &'a str
+pub dageist_editor::catalog::SummaryPhrase::GroupedBy::columns: &'a str
 pub dageist_editor::catalog::SummaryPhrase::JoinedOn
-pub dageist_editor::catalog::SummaryPhrase::JoinedOn::fields: &'a str
+pub dageist_editor::catalog::SummaryPhrase::JoinedOn::columns: &'a str
 pub dageist_editor::catalog::SummaryPhrase::JoinedOn::table: &'a str
 pub dageist_editor::catalog::SummaryPhrase::Less
 pub dageist_editor::catalog::SummaryPhrase::Name
-pub dageist_editor::catalog::SummaryPhrase::NoFields
+pub dageist_editor::catalog::SummaryPhrase::NoColumns
 pub dageist_editor::catalog::SummaryPhrase::NotEqual
 pub dageist_editor::catalog::SummaryPhrase::PivotedOn
-pub dageist_editor::catalog::SummaryPhrase::PivotedOn::field: &'a str
+pub dageist_editor::catalog::SummaryPhrase::PivotedOn::column: &'a str
 pub dageist_editor::catalog::SummaryPhrase::Renamed
 pub dageist_editor::catalog::SummaryPhrase::Renamed::from: &'a str
 pub dageist_editor::catalog::SummaryPhrase::Renamed::to: &'a str
 pub dageist_editor::catalog::SummaryPhrase::Separator
 pub dageist_editor::catalog::SummaryPhrase::SortedBy
-pub dageist_editor::catalog::SummaryPhrase::SortedBy::fields: &'a str
+pub dageist_editor::catalog::SummaryPhrase::SortedBy::columns: &'a str
 pub dageist_editor::catalog::SummaryPhrase::Value
 pub dageist_editor::catalog::SummaryPhrase::Worked
 impl dageist_editor::catalog::SummaryPhrase<'_>
@@ -270,18 +270,18 @@ pub enum dageist_editor::catalog::SummaryWord
 pub dageist_editor::catalog::SummaryWord::AllOf
 pub dageist_editor::catalog::SummaryWord::AtLeast
 pub dageist_editor::catalog::SummaryWord::AtMost
+pub dageist_editor::catalog::SummaryWord::Column
+pub dageist_editor::catalog::SummaryWord::Columns
 pub dageist_editor::catalog::SummaryWord::Compared
 pub dageist_editor::catalog::SummaryWord::Condition
 pub dageist_editor::catalog::SummaryWord::Equal
 pub dageist_editor::catalog::SummaryWord::EveryColumn
-pub dageist_editor::catalog::SummaryWord::Field
-pub dageist_editor::catalog::SummaryWord::Fields
 pub dageist_editor::catalog::SummaryWord::Greater
 pub dageist_editor::catalog::SummaryWord::GroupedBy
 pub dageist_editor::catalog::SummaryWord::JoinedOn
 pub dageist_editor::catalog::SummaryWord::Less
 pub dageist_editor::catalog::SummaryWord::Name
-pub dageist_editor::catalog::SummaryWord::NoFields
+pub dageist_editor::catalog::SummaryWord::NoColumns
 pub dageist_editor::catalog::SummaryWord::NotEqual
 pub dageist_editor::catalog::SummaryWord::PivotedOn
 pub dageist_editor::catalog::SummaryWord::Renamed
@@ -376,6 +376,7 @@ pub fn dageist_editor::document::Cause::source(&self) -> core::option::Option<&(
 impl core::fmt::Display for dageist_editor::document::Cause
 pub fn dageist_editor::document::Cause::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub enum dageist_editor::document::EditProblem
+pub dageist_editor::document::EditProblem::Absent
 pub dageist_editor::document::EditProblem::CannotAdd(dageist_engine_contract::refusal::Refusal)
 pub dageist_editor::document::EditProblem::DoesNotFit
 pub dageist_editor::document::EditProblem::DoesNotFit::found: dageist_editor::document::Thing
@@ -392,10 +393,9 @@ pub dageist_editor::document::EditProblem::NotAGroup::entry: core::option::Optio
 pub dageist_editor::document::EditProblem::NotAStep
 pub dageist_editor::document::EditProblem::NotAStep::entry: &'static str
 pub dageist_editor::document::EditProblem::NotPerItem
-pub dageist_editor::document::EditProblem::Nothing
-pub dageist_editor::document::EditProblem::OutOfRange
-pub dageist_editor::document::EditProblem::OutOfRange::index: usize
-pub dageist_editor::document::EditProblem::OutOfRange::len: usize
+pub dageist_editor::document::EditProblem::OutOfBounds
+pub dageist_editor::document::EditProblem::OutOfBounds::index: usize
+pub dageist_editor::document::EditProblem::OutOfBounds::length: usize
 pub dageist_editor::document::EditProblem::Refused(dageist_editor::document::Cause)
 pub dageist_editor::document::EditProblem::StepChanged
 pub dageist_editor::document::EditProblem::StepChanged::found: dageist_engine_contract::location::StepId
@@ -439,7 +439,7 @@ impl core::fmt::Display for dageist_editor::document::RowsError
 pub fn dageist_editor::document::RowsError::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub enum dageist_editor::document::RunError
 pub dageist_editor::document::RunError::Engine(dageist_engine_contract::error::EngineError)
-pub dageist_editor::document::RunError::Planning(dageist_engine_contract::error::EngineError)
+pub dageist_editor::document::RunError::SchemaResolution(dageist_engine_contract::error::EngineError)
 impl core::convert::From<dageist_engine_contract::error::EngineError> for dageist_editor::document::RunError
 pub fn dageist_editor::document::RunError::from(error: dageist_engine_contract::error::EngineError) -> Self
 impl core::error::Error for dageist_editor::document::RunError
@@ -450,11 +450,11 @@ pub enum dageist_editor::document::SyntaxProblem
 pub dageist_editor::document::SyntaxProblem::ControlCharacter(char)
 pub dageist_editor::document::SyntaxProblem::DuplicateKey(alloc::string::String)
 pub dageist_editor::document::SyntaxProblem::EndOfText
+pub dageist_editor::document::SyntaxProblem::IntegerOutOfRange
 pub dageist_editor::document::SyntaxProblem::InvalidEscape(char)
 pub dageist_editor::document::SyntaxProblem::InvalidUnicodeEscape
 pub dageist_editor::document::SyntaxProblem::LeadingZero
 pub dageist_editor::document::SyntaxProblem::LoneSurrogate
-pub dageist_editor::document::SyntaxProblem::NumberOutOfRange
 pub dageist_editor::document::SyntaxProblem::TooDeep
 pub dageist_editor::document::SyntaxProblem::TrailingText(char)
 pub dageist_editor::document::SyntaxProblem::Unexpected(char)
@@ -653,8 +653,8 @@ pub const dageist_editor::document::MAX_NESTING: usize
 pub const dageist_editor::document::VERSION: u32
 pub fn dageist_editor::document::checked_call<'a>(entry: &'static dageist_catalog::Entry, arguments: impl core::iter::traits::collect::IntoIterator<Item = (&'a str, dageist_engine_contract::call::Value)>) -> core::result::Result<dageist_engine_contract::call::Call, dageist_editor::document::DocumentRefusal>
 pub fn dageist_editor::document::checked_expression(root: dageist_engine_contract::call::Root, methods: alloc::vec::Vec<dageist_engine_contract::call::Call>) -> core::result::Result<dageist_engine_contract::call::Expression, dageist_editor::document::DocumentRefusal>
+pub fn dageist_editor::document::column_expression(name: impl core::convert::Into<alloc::string::String>) -> core::result::Result<dageist_engine_contract::call::Expression, dageist_editor::document::DocumentRefusal>
 pub fn dageist_editor::document::column_root(name: impl core::convert::Into<alloc::string::String>) -> core::result::Result<dageist_engine_contract::call::Root, dageist_editor::document::DocumentRefusal>
-pub fn dageist_editor::document::field_expression(name: impl core::convert::Into<alloc::string::String>) -> core::result::Result<dageist_engine_contract::call::Expression, dageist_editor::document::DocumentRefusal>
 pub fn dageist_editor::document::is_default(call: &dageist_engine_contract::call::Call, parameter: &str) -> bool
 pub fn dageist_editor::document::literal_expression(literal: &dageist_editor::allowed::Literal) -> core::result::Result<dageist_engine_contract::call::Expression, dageist_editor::document::DocumentRefusal>
 pub fn dageist_editor::document::value_from_literal(literal: &dageist_editor::allowed::Literal, kind: dageist_catalog::Kind) -> dageist_engine_contract::call::Value

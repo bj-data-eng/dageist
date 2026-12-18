@@ -37,8 +37,8 @@ import { GAPS } from './limits';
 /** The run over the grid the host wrote. */
 const found = findGaps(grid, catalogue, ROOTS, grid.contexts);
 
-describe('the positions the engine was asked about', () => {
-  it('are every context, and for each of them the beginning of an expression, each dtype in three shapes, and each state of a condition', () => {
+describe('the context positions the engine was asked about', () => {
+  it('are every context, and for each of them the beginning of an expression, each dtype in three result lengths, and each state of a condition', () => {
     // Nine positions of a step, alone and with each of four positions inside an expression.
     expect(grid.contexts).toHaveLength(45);
     // The beginning of an expression; sixty-seven classes of dtypes, each of one value, of many and
@@ -93,14 +93,20 @@ describe('the positions the engine was asked about', () => {
 
 /**
  * Whether an expression that begins with `kind` leads to a position of a value of the class `dtype`
- * and shape `shape`.
+ * and result length `resultLength`.
  */
-function leadsTo(kind: string, dtype: string, shape: 'one' | 'many' | 'counted'): boolean {
-  return ROOTS.find((root) => root.kind === kind)?.leads({ kind: 'value', dtype, shape }) ?? false;
+function leadsTo(
+  kind: string,
+  dtype: string,
+  resultLength: 'scalar' | 'frameLength' | 'counted',
+): boolean {
+  return (
+    ROOTS.find((root) => root.kind === kind)?.leads({ kind: 'value', dtype, resultLength }) ?? false
+  );
 }
 
 describe('what the expressions that are run begin with', () => {
-  it('are a column, a connected value, a connected list, a literal of each kind a document holds, and each function an expression begins with', () => {
+  it('are a column, a connected value, a connected list, a literal of each kind a document holds, and each root function of an expression', () => {
     expect(ROOTS.map((root) => root.kind)).toEqual([
       'column',
       'connectedValue',
@@ -130,35 +136,35 @@ describe('what the expressions that are run begin with', () => {
   it('lead to the classes of dtype the host’s readings give entered input', () => {
     // The host parses a typed integer as Int32, a float as Float64, and a string as String, or as
     // Date where it parses as a date.
-    expect(leadsTo('literalInteger', 'Int32', 'one')).toBe(true);
-    expect(leadsTo('literalInteger', 'Int64', 'one')).toBe(false);
-    expect(leadsTo('literalFloat', 'Float64', 'one')).toBe(true);
-    expect(leadsTo('literalString', 'String', 'one')).toBe(true);
-    expect(leadsTo('literalString', 'Date', 'one')).toBe(true);
-    expect(leadsTo('literalString', 'Int32', 'one')).toBe(false);
+    expect(leadsTo('literalInteger', 'Int32', 'scalar')).toBe(true);
+    expect(leadsTo('literalInteger', 'Int64', 'scalar')).toBe(false);
+    expect(leadsTo('literalFloat', 'Float64', 'scalar')).toBe(true);
+    expect(leadsTo('literalString', 'String', 'scalar')).toBe(true);
+    expect(leadsTo('literalString', 'Date', 'scalar')).toBe(true);
+    expect(leadsTo('literalString', 'Int32', 'scalar')).toBe(false);
   });
 
-  it('lead to the Boolean positions of one value for a Boolean literal, as the host parses it', () => {
-    expect(leadsTo('literalBoolean', 'Boolean', 'one')).toBe(true);
-    expect(leadsTo('literalBoolean', 'String', 'one')).toBe(false);
-    expect(leadsTo('literalBoolean', 'Boolean', 'many')).toBe(false);
+  it('lead to the Boolean context positions of one value for a Boolean literal, as the host parses it', () => {
+    expect(leadsTo('literalBoolean', 'Boolean', 'scalar')).toBe(true);
+    expect(leadsTo('literalBoolean', 'String', 'scalar')).toBe(false);
+    expect(leadsTo('literalBoolean', 'Boolean', 'frameLength')).toBe(false);
   });
 
-  it('lead to the positions of one list of the dtype the host gives a list literal of integers', () => {
-    expect(leadsTo('literalList', 'List(Int64)', 'one')).toBe(true);
-    expect(leadsTo('literalList', 'Int64', 'one')).toBe(false);
-    expect(leadsTo('literalList', 'List(Int64)', 'many')).toBe(false);
+  it('lead to the context positions of one list of the dtype the host gives a list literal of integers', () => {
+    expect(leadsTo('literalList', 'List(Int64)', 'scalar')).toBe(true);
+    expect(leadsTo('literalList', 'Int64', 'scalar')).toBe(false);
+    expect(leadsTo('literalList', 'List(Int64)', 'frameLength')).toBe(false);
   });
 
-  it('lead to the positions of one value for a connected value and a literal, of many for a column, and of a count for a list', () => {
-    expect(leadsTo('connectedValue', 'Int32', 'one')).toBe(true);
-    expect(leadsTo('connectedValue', 'Int32', 'many')).toBe(false);
-    expect(leadsTo('column', 'Int32', 'many')).toBe(true);
-    expect(leadsTo('column', 'Int32', 'one')).toBe(false);
+  it('lead to the context positions of one value for a connected value and a literal, of many for a column, and of a count for a list', () => {
+    expect(leadsTo('connectedValue', 'Int32', 'scalar')).toBe(true);
+    expect(leadsTo('connectedValue', 'Int32', 'frameLength')).toBe(false);
+    expect(leadsTo('column', 'Int32', 'frameLength')).toBe(true);
+    expect(leadsTo('column', 'Int32', 'scalar')).toBe(false);
     // A list is the values of another table: a count of its own, and not the rows of this one.
     expect(leadsTo('connectedList', 'Int32', 'counted')).toBe(true);
-    expect(leadsTo('connectedList', 'Int32', 'many')).toBe(false);
-    expect(leadsTo('connectedList', 'Int32', 'one')).toBe(false);
+    expect(leadsTo('connectedList', 'Int32', 'frameLength')).toBe(false);
+    expect(leadsTo('connectedList', 'Int32', 'scalar')).toBe(false);
   });
 });
 
@@ -196,7 +202,7 @@ describe('the grid, run through the functions the components call', () => {
   });
 
   it('finds no entry the engine allows that no list offers', () => {
-    // Every function an expression begins with is offered where an expression begins, and every
+    // Every root function of an expression is offered where an expression begins, and every
     // method of a condition, the further cases' included, is made with `when` and its words.
     expect(
       sorted(
@@ -226,7 +232,7 @@ describe('the grid, run through the functions the components call', () => {
     ]);
   });
 
-  it('finds no kind of parameter without a drawing and no position that no word stands at', () => {
+  it('finds no kind of parameter without a drawing and no context position that no word stands at', () => {
     expect([...found.gaps.values()].filter((gap) => gap.cover.kind === 'parameterKind')).toEqual(
       [],
     );
@@ -247,7 +253,7 @@ describe('a gap that is found and not declared, or declared and not found', () =
       kind: 'connectedValue',
       name: 'nothing',
       expression: expressionFrom(HOLE_ROOT),
-      leads: (after) => after.kind === 'value' && after.shape === 'one',
+      leads: (after) => after.kind === 'value' && after.resultLength === 'scalar',
     };
     const run = findGaps(grid, catalogue, [...ROOTS, unpicked], grid.contexts);
 
@@ -306,7 +312,7 @@ describe('a gap that is found and not declared, or declared and not found', () =
     });
   });
 
-  it('is found at a position the grid allows but no word draws, such as a named position nothing draws', () => {
+  it('is found at a context position the grid allows but no word draws, such as a named context position nothing draws', () => {
     // A catalogue whose only step parameter at the filter position is not drawn has no word there.
     const sparse: Catalogue = {
       ...catalogue,
@@ -366,7 +372,7 @@ describe('a gap that is found and not declared, or declared and not found', () =
   });
 });
 
-describe('what the engine tells of an entry beside its position', () => {
+describe('what the engine tells of an entry beside its context position', () => {
   it('names a parameter of the entry that gets a control, for every argument and slot it is first given', () => {
     // The default argument, the parameter left out, and the slots to fill, which the engine says a
     // method is first given, are each a parameter of the method that the editor draws.
@@ -377,7 +383,7 @@ describe('what the engine tells of an entry beside its position', () => {
       const names = [
         ...(entry.argument === null ? [] : [entry.argument.parameter]),
         ...(entry.leftOut === null ? [] : [entry.leftOut]),
-        ...entry.slots,
+        ...entry.unsetParameters,
       ];
       const parameters = entryOf(entry.entry).parameters;
       for (const name of names) {

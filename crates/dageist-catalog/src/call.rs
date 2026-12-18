@@ -9,7 +9,7 @@ use dageist_engine_contract::{
 use crate::allowed::StringListLiteral;
 use crate::arguments::validate_argument_sequence;
 use crate::datetime::{Part, Parts};
-use crate::parsing::Reading;
+use crate::parsing::TemporalParse;
 use crate::{
     ArgumentError, ArgumentValue, ArgumentView, DefaultValue, Entry, EntryKind, Kind, Parameter,
     Shape, ValueType, Variadic,
@@ -20,9 +20,9 @@ use crate::{
 pub enum CallPosition {
     /// The first call of a step.
     Step,
-    /// The function an expression begins with.
+    /// The root function of an expression.
     Root,
-    /// A method after the function an expression begins with.
+    /// A method after the root function of an expression.
     Method,
     /// A call after a step begins with a `group_by`.
     Grouped,
@@ -52,7 +52,7 @@ impl CallPosition {
     pub const fn name(self) -> &'static str {
         match self {
             Self::Step => "a step",
-            Self::Root => "the function an expression starts with",
+            Self::Root => "the root of an expression",
             Self::Method => "a method of an expression",
             Self::Grouped => "a method after `group_by`",
         }
@@ -299,8 +299,8 @@ pub fn patterns<'a>(call: &'a Call, entry: &Entry) -> Vec<(&'static str, &'a str
         .parameters()
         .iter()
         .filter_map(|parameter| {
-            let text = match (call.argument(parameter.name())?, parameter.kind()) {
-                (Value::Pattern(text), Kind::Pattern) => text,
+            let pattern = match (call.argument(parameter.name())?, parameter.kind()) {
+                (Value::Pattern(pattern), Kind::Pattern) => pattern,
                 (Value::Expression(expression), Kind::Expression(_)) => string_literal(expression)?,
                 _ => return None,
             };
@@ -319,7 +319,7 @@ pub fn patterns<'a>(call: &'a Call, entry: &Entry) -> Vec<(&'static str, &'a str
             // An expression is a pattern only where a Boolean option says it may be one.
             let may_be_one =
                 parameter.kind() == Kind::Pattern || parameter.literal_parameter().is_some();
-            (may_be_one && !plain).then_some((parameter.name(), text.as_str()))
+            (may_be_one && !plain).then_some((parameter.name(), pattern.as_str()))
         })
         .collect()
 }
@@ -339,7 +339,7 @@ pub fn durations<'a>(call: &'a Call, entry: &Entry) -> Vec<(&'static str, &'a st
                     string_literal(expression)?.as_str(),
                     using,
                 )),
-                Value::Duration(text) => Some((parameter.name(), text.as_str(), using)),
+                Value::Duration(duration) => Some((parameter.name(), duration.as_str(), using)),
                 _ => None,
             }
         })
@@ -751,7 +751,7 @@ fn read_constant(root: &Root, methods: &[Call]) -> Constant {
             (Some(Value::Float(number)), Some(())) if I64_RANGE.contains(number) => {
                 Constant::Integer(number.trunc() as i64)
             }
-            (Some(Value::String(text)), Some(())) => text
+            (Some(Value::String(string)), Some(())) => string
                 .parse::<i64>()
                 .map_or(Constant::NotConstant, Constant::Integer),
             (Some(Value::Boolean(Some(boolean))), Some(())) => {
@@ -864,7 +864,7 @@ pub fn time_zones<'a>(call: &'a Call, entry: &Entry) -> Vec<(&'static str, Optio
 /// string as one. `strptime` is that of the method its dtype chooses, which is `None` where the
 /// dtype is none of the three.
 #[must_use]
-pub fn read_as(call: &Call, entry: &Entry) -> Option<Dtype> {
+pub fn parsed_dtype(call: &Call, entry: &Entry) -> Option<Dtype> {
     if entry.id().as_str() == "Expr.str.to_integer" {
         return match call.argument("dtype")? {
             Value::Dtype(dtype) => Some(dtype.as_dtype().clone()),
@@ -872,8 +872,8 @@ pub fn read_as(call: &Call, entry: &Entry) -> Option<Dtype> {
         };
     }
     let reading = match entry.id().as_str() {
-        "Expr.str.to_date" => Reading::Date,
-        "Expr.str.to_time" => Reading::Time,
+        "Expr.str.to_date" => TemporalParse::Date,
+        "Expr.str.to_time" => TemporalParse::Time,
         "Expr.str.to_datetime" => {
             let unit = match call.argument("time_unit") {
                 Some(Value::Choice(word)) => TimeUnit::from_ascii(word),
@@ -883,10 +883,10 @@ pub fn read_as(call: &Call, entry: &Entry) -> Option<Dtype> {
                 Some(Value::TimeZone(Some(zone))) => Some(zone.as_str()),
                 _ => None,
             };
-            Reading::datetime(unit, zone)
+            TemporalParse::datetime(unit, zone)
         }
         "Expr.str.strptime" => match call.argument("dtype")? {
-            Value::Dtype(dtype) => Reading::of_dtype(dtype.as_dtype()).ok()?,
+            Value::Dtype(dtype) => TemporalParse::of_dtype(dtype.as_dtype()).ok()?,
             _ => return None,
         },
         _ => return None,
@@ -940,7 +940,7 @@ pub fn json_paths<'a>(call: &'a Call, entry: &Entry) -> Vec<(&'static str, &'a s
 }
 
 /// The integers the call was given, each by its parameter's name.
-pub fn numbers(call: &Call, entry: &Entry) -> Vec<(&'static str, i64)> {
+pub fn integers(call: &Call, entry: &Entry) -> Vec<(&'static str, i64)> {
     entry
         .parameters()
         .iter()

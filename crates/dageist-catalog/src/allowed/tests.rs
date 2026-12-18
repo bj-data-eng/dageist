@@ -3,12 +3,13 @@
 
 use std::collections::BTreeSet;
 
-use crate::allowed::context::{Context, Nested, Outer, Position};
+use crate::allowed::context::{Context, ContextPosition, Nested, Outer};
 use crate::allowed::dtype::{Representative, ResultDtype};
 use crate::allowed::rules::{forbids_end, governing, rule_needs_boolean_end, rule_statement};
 use crate::allowed::table::dtype_name;
 use crate::allowed::table::{
-    self, ContextLine, DtypeLine, OptionLine, Outcome, Shape, Tables, lines, measured_classes,
+    self, ContextLine, DtypeLine, OptionLine, Outcome, ResultLength, Tables, lines,
+    measured_classes,
 };
 use crate::{self as catalog, Applies, Kind, ParameterDefault};
 use dageist_engine_contract::{DocumentDtype, Dtype, Rule, Stage, TimeZonePolicy};
@@ -72,29 +73,29 @@ fn the_contexts_are_nine_positions_and_each_with_four_inside_it() {
 }
 
 #[test]
-fn every_position_names_the_entry_and_parameter_that_hold_it() {
+fn every_outer_context_position_names_the_entry_and_parameter_that_hold_it() {
     for outer in Outer::ALL {
-        let (entry, parameter) = outer.host();
+        let (entry, parameter) = outer.step_and_parameter();
         let host = catalog::entry(entry).unwrap_or_else(|| panic!("no entry {entry}"));
         assert!(
             host.parameters().iter().any(|p| p.name() == parameter),
             "{entry} {parameter}"
         );
         assert_eq!(
-            Position::of_parameter(entry, parameter),
-            Some(Position::Outer(outer))
+            ContextPosition::of_parameter(entry, parameter),
+            Some(ContextPosition::Outer(outer))
         );
     }
     for nested in Nested::ALL {
-        let (entry, parameter) = nested.host();
+        let (entry, parameter) = nested.step_and_parameter();
         let host = catalog::entry(entry).unwrap_or_else(|| panic!("no entry {entry}"));
         assert!(
             host.parameters().iter().any(|p| p.name() == parameter),
             "{entry} {parameter}"
         );
         assert_eq!(
-            Position::of_parameter(entry, parameter),
-            Some(Position::Nested(nested))
+            ContextPosition::of_parameter(entry, parameter),
+            Some(ContextPosition::Nested(nested))
         );
     }
     // Only a join's `right_on` is evaluated against the other table.
@@ -111,15 +112,15 @@ fn every_position_names_the_entry_and_parameter_that_hold_it() {
 #[test]
 fn the_quantile_parameter_of_the_frame_quantile_is_in_a_select() {
     assert_eq!(
-        Position::of_parameter("LazyFrame.quantile", "quantile"),
-        Some(Position::Outer(Outer::Select))
+        ContextPosition::of_parameter("LazyFrame.quantile", "quantile"),
+        Some(ContextPosition::Outer(Outer::Select))
     );
     assert_eq!(
-        Position::of_parameter("LazyFrame.quantile", "interpolation"),
+        ContextPosition::of_parameter("LazyFrame.quantile", "interpolation"),
         None
     );
     for id in ["LazyFrame.std", "LazyFrame.var"] {
-        assert_eq!(Position::of_parameter(id, "ddof"), None, "{id}");
+        assert_eq!(ContextPosition::of_parameter(id, "ddof"), None, "{id}");
     }
 }
 
@@ -135,8 +136,8 @@ fn what_the_frame_fills_and_shifts_and_uniques_are_given_is_in_a_select() {
         ("LazyFrame.unique", "subset"),
     ] {
         assert_eq!(
-            Position::of_parameter(id, parameter),
-            Some(Position::Outer(Outer::Select)),
+            ContextPosition::of_parameter(id, parameter),
+            Some(ContextPosition::Outer(Outer::Select)),
             "{id} {parameter}"
         );
     }
@@ -149,7 +150,7 @@ fn what_the_frame_fills_and_shifts_and_uniques_are_given_is_in_a_select() {
         ("LazyFrame.clear", "n"),
     ] {
         assert_eq!(
-            Position::of_parameter(id, parameter),
+            ContextPosition::of_parameter(id, parameter),
             None,
             "{id} {parameter}"
         );
@@ -157,27 +158,27 @@ fn what_the_frame_fills_and_shifts_and_uniques_are_given_is_in_a_select() {
 }
 
 #[test]
-fn a_deeper_nesting_is_judged_by_its_outer_position_and_its_innermost_nested_one() {
+fn a_deeper_nesting_is_judged_by_its_outer_context_position_and_its_innermost_nested_one() {
     let positions = [
-        Position::Outer(Outer::Select),
-        Position::Nested(Nested::OrderBy),
-        Position::Nested(Nested::ConditionPredicate),
+        ContextPosition::Outer(Outer::Select),
+        ContextPosition::Nested(Nested::OrderBy),
+        ContextPosition::Nested(Nested::ConditionPredicate),
     ];
     assert_eq!(
-        Context::from_positions(&positions),
+        Context::from_context_positions(&positions),
         Some(Context::inside(Outer::Select, Nested::ConditionPredicate))
     );
     // One nested position is the innermost.
     assert_eq!(
-        Context::from_positions(&positions[..2]),
+        Context::from_context_positions(&positions[..2]),
         Some(Context::inside(Outer::Select, Nested::OrderBy))
     );
     assert_eq!(
-        Context::from_positions(&positions[..1]),
+        Context::from_context_positions(&positions[..1]),
         Some(Context::step(Outer::Select))
     );
-    assert_eq!(Context::from_positions(&positions[1..]), None);
-    assert_eq!(Context::from_positions(&[]), None);
+    assert_eq!(Context::from_context_positions(&positions[1..]), None);
+    assert_eq!(Context::from_context_positions(&[]), None);
 }
 
 #[test]
@@ -198,7 +199,7 @@ fn only_a_joins_own_keys_are_contexts_that_hold_a_key() {
 #[test]
 fn the_dtype_table_has_a_line_for_every_method_receiver_and_argument() {
     let mut expected = 0;
-    // A function an expression begins with has no receiver, so its lines are one set where a
+    // A root function has no receiver, so its lines are one set where a
     // method has one for each dtype.
     for entry in catalog::entries().iter().filter(|entry| {
         entry.applies() == Applies::Expression
@@ -218,9 +219,9 @@ fn the_dtype_table_has_a_line_for_every_method_receiver_and_argument() {
             .iter()
             .any(|p| p.is_needed() && matches!(p.kind(), Kind::Expression(_)));
         let n = measured_classes(entry.id().as_str()).len();
-        // A function that meets its expressions has a line for its first alone and one for each
+        // A function that coerces its expressions has a line for its first alone and one for each
         // pair of dtypes, the first as the receiver and the second as the argument.
-        if table::meets(entry.id().as_str()) {
+        if table::coerces(entry.id().as_str()) {
             expected += n + n * n;
             continue;
         }
@@ -310,7 +311,7 @@ fn option_values(entry: &catalog::Entry) -> Vec<OptionCount> {
         .parameters()
         .iter()
         // The dtype a method casts values to is measured by the cast.
-        .filter(|parameter| parameter.converts().is_empty())
+        .filter(|parameter| parameter.casts().is_empty())
         .filter(|parameter| !table::NOT_MEASURED.contains(&(entry.id().as_str(), parameter.name())))
         .filter_map(|parameter| {
             let (count, needed) = match parameter.kind() {
@@ -408,11 +409,17 @@ fn the_mistakes_schema_resolution_does_not_show_are_refused_at_execution() {
         other => panic!("{entry} on {receiver:?}: {other:?}"),
     };
     let string = Representative::String;
-    assert_eq!(stage("Expr.dt.date", None, string, None), Some(Stage::Rows));
-    assert_eq!(stage("Expr.cum_sum", None, string, None), Some(Stage::Rows));
+    assert_eq!(
+        stage("Expr.dt.date", None, string, None),
+        Some(Stage::Execution)
+    );
+    assert_eq!(
+        stage("Expr.cum_sum", None, string, None),
+        Some(Stage::Execution)
+    );
     assert_eq!(
         stage("Expr.dt.total_days", None, Representative::Int64, None),
-        Some(Stage::Rows)
+        Some(Stage::Execution)
     );
     assert_eq!(
         stage(
@@ -421,29 +428,29 @@ fn the_mistakes_schema_resolution_does_not_show_are_refused_at_execution() {
             string,
             Some(Representative::Int64)
         ),
-        Some(Stage::Rows)
+        Some(Stage::Execution)
     );
     // And there are a great many more: every line that is refused only at execution.
     let at_rows = tables
         .dtypes
         .values()
         .filter(
-            |outcome| matches!(outcome, Outcome::Refused(reason) if reason.stage == Stage::Rows),
+            |outcome| matches!(outcome, Outcome::Refused(reason) if reason.stage == Stage::Execution),
         )
         .count();
     assert!(at_rows > 1000, "{at_rows}");
 }
 
 #[test]
-fn a_method_that_reduces_gives_one_value_and_one_that_runs_gives_many() {
+fn a_method_that_reduces_gives_a_scalar_and_one_that_runs_gives_many() {
     let tables = Tables::committed();
-    let shape = |entry: &'static str| match tables.dtypes.get(&(
+    let result_length = |entry: &'static str| match tables.dtypes.get(&(
         entry,
         None,
         Some(Representative::Int64),
         None,
     )) {
-        Some(Outcome::Allowed(Some(produces))) => produces.shape,
+        Some(Outcome::Allowed(Some(produces))) => produces.result_length,
         other => panic!("{entry}: {other:?}"),
     };
     for reduces in [
@@ -454,7 +461,7 @@ fn a_method_that_reduces_gives_one_value_and_one_that_runs_gives_many() {
         "Expr.first",
         "Expr.last",
     ] {
-        assert_eq!(shape(reduces), Shape::One, "{reduces}");
+        assert_eq!(result_length(reduces), ResultLength::Scalar, "{reduces}");
     }
     for runs in [
         "Expr.cum_sum",
@@ -463,7 +470,7 @@ fn a_method_that_reduces_gives_one_value_and_one_that_runs_gives_many() {
         "Expr.is_null",
         "Expr.shift",
     ] {
-        assert_eq!(shape(runs), Shape::Many, "{runs}");
+        assert_eq!(result_length(runs), ResultLength::FrameLength, "{runs}");
     }
 }
 
@@ -533,29 +540,35 @@ fn an_end_rule_about_a_dtype_does_not_refuse_what_it_does_not_know() {
             .find(|rule| rule_needs_boolean_end(*rule, context))
             .expect("a rule about the Boolean");
         assert_eq!(
-            forbids_end(context, Some(&number), Shape::Many, 0),
+            forbids_end(context, Some(&number), ResultLength::FrameLength, 0),
             Some(rule)
         );
         assert_eq!(
-            forbids_end(context, Some(&list), Shape::Many, 0),
+            forbids_end(context, Some(&list), ResultLength::FrameLength, 0),
             Some(rule)
         );
-        assert_eq!(forbids_end(context, Some(&boolean), Shape::Many, 0), None);
-        // Not known: the function an expression begins with takes the dtype of a column, and an
+        assert_eq!(
+            forbids_end(context, Some(&boolean), ResultLength::FrameLength, 0),
+            None
+        );
+        // Not known: the root function of an expression takes the dtype of a column, and an
         // argument decides what some methods give.
-        assert_eq!(forbids_end(context, None, Shape::Many, 0), None);
+        assert_eq!(
+            forbids_end(context, None, ResultLength::FrameLength, 0),
+            None
+        );
     }
     // The rule about how many values is not about a dtype.
     let aggregate = Context::step(Outer::PivotAggregate);
     assert_eq!(
-        forbids_end(aggregate, None, Shape::Many, 0),
+        forbids_end(aggregate, None, ResultLength::FrameLength, 0),
         Some(Rule::PivotAggregateGivesOneValue)
     );
-    assert_eq!(forbids_end(aggregate, None, Shape::One, 0), None);
+    assert_eq!(forbids_end(aggregate, None, ResultLength::Scalar, 0), None);
 }
 
 #[test]
-fn a_having_predicate_gives_one_value_for_each_group_that_polars_casts_to_a_boolean() {
+fn a_having_predicate_gives_a_scalar_for_each_group_that_polars_casts_to_a_boolean() {
     let having = Context::step(Outer::Having);
     let value = |name: &str| {
         ResultDtype::of_class(Representative::from_name(name).expect("a class of the tables"))
@@ -570,7 +583,7 @@ fn a_having_predicate_gives_one_value_for_each_group_that_polars_casts_to_a_bool
         "Decimal(10, 2)",
     ] {
         assert_eq!(
-            forbids_end(having, Some(&value(kept)), Shape::One, 0),
+            forbids_end(having, Some(&value(kept)), ResultLength::Scalar, 0),
             None,
             "{kept}"
         );
@@ -583,21 +596,21 @@ fn a_having_predicate_gives_one_value_for_each_group_that_polars_casts_to_a_bool
         "Struct(x: Int64, y: String)",
     ] {
         assert_eq!(
-            forbids_end(having, Some(&value(refused)), Shape::One, 0),
+            forbids_end(having, Some(&value(refused)), ResultLength::Scalar, 0),
             Some(Rule::HavingCastsToBoolean),
             "{refused}"
         );
     }
     // What is not known is not refused, but the values of a group are a list whatever dtype they
     // have.
-    assert_eq!(forbids_end(having, None, Shape::One, 0), None);
-    for shape in [Shape::Many, Shape::Counted] {
+    assert_eq!(forbids_end(having, None, ResultLength::Scalar, 0), None);
+    for result_length in [ResultLength::FrameLength, ResultLength::Counted] {
         assert_eq!(
-            forbids_end(having, Some(&value("Boolean")), shape, 0),
+            forbids_end(having, Some(&value("Boolean")), result_length, 0),
             Some(Rule::HavingGivesOneValue)
         );
         assert_eq!(
-            forbids_end(having, None, shape, 0),
+            forbids_end(having, None, result_length, 0),
             Some(Rule::HavingGivesOneValue)
         );
     }
@@ -605,20 +618,25 @@ fn a_having_predicate_gives_one_value_for_each_group_that_polars_casts_to_a_bool
     // is kept.
     for refused in ["Int64", "Float64", "Null", "Decimal(10, 2)", "String"] {
         assert_eq!(
-            forbids_end(having, Some(&value(refused)), Shape::One, 1),
+            forbids_end(having, Some(&value(refused)), ResultLength::Scalar, 1),
             Some(Rule::HavingCastsToBoolean),
             "{refused} beside another"
         );
     }
     assert_eq!(
-        forbids_end(having, Some(&value("Boolean")), Shape::One, 1),
+        forbids_end(having, Some(&value("Boolean")), ResultLength::Scalar, 1),
         None
     );
     // An aggregate and a key stand in no such context: they end as a select's item does.
     for outer in [Outer::Aggregate, Outer::GroupKey] {
         let context = Context::step(outer);
         assert_eq!(
-            forbids_end(context, Some(&value("String")), Shape::Many, 0),
+            forbids_end(
+                context,
+                Some(&value("String")),
+                ResultLength::FrameLength,
+                0
+            ),
             None
         );
     }
@@ -805,22 +823,22 @@ const fn next_rule(rule: Rule) -> Option<Rule> {
 
 const fn next_stage(stage: Stage) -> Option<Stage> {
     match stage {
-        Stage::Schema => Some(Stage::Rows),
-        Stage::Rows => Some(Stage::Empty),
-        Stage::Empty => None,
+        Stage::SchemaResolution => Some(Stage::Execution),
+        Stage::Execution => Some(Stage::EmptyExecution),
+        Stage::EmptyExecution => None,
     }
 }
 
-const fn next_shape(shape: Shape) -> Option<Shape> {
-    match shape {
-        Shape::One => Some(Shape::Many),
-        Shape::Many => Some(Shape::Counted),
-        Shape::Counted => None,
+const fn next_result_length(result_length: ResultLength) -> Option<ResultLength> {
+    match result_length {
+        ResultLength::Scalar => Some(ResultLength::FrameLength),
+        ResultLength::FrameLength => Some(ResultLength::Counted),
+        ResultLength::Counted => None,
     }
 }
 
 #[test]
-fn the_position_lists_are_every_variant_in_order() {
+fn the_context_position_lists_are_every_variant_in_order() {
     assert_eq!(chain(Outer::Select, next_outer), Outer::ALL);
     assert_eq!(chain(Nested::PartitionBy, next_nested), Nested::ALL);
     // The whole list of contexts is built from the two, so it holds each pair.
@@ -836,9 +854,12 @@ fn the_rule_list_is_every_variant_in_order() {
 }
 
 #[test]
-fn the_stage_and_shape_lists_are_every_variant_in_order() {
-    assert_eq!(chain(Stage::Schema, next_stage), Stage::ALL);
-    assert_eq!(chain(Shape::One, next_shape), Shape::ALL);
+fn the_stage_and_result_length_lists_are_every_variant_in_order() {
+    assert_eq!(chain(Stage::SchemaResolution, next_stage), Stage::ALL);
+    assert_eq!(
+        chain(ResultLength::Scalar, next_result_length),
+        ResultLength::ALL
+    );
 }
 
 #[test]
@@ -1099,35 +1120,35 @@ fn the_elements_of_a_set_of_lists_are_refused_what_the_rule_names_and_nothing_el
     assert!(forbids_argument("Expr.list.concat", "other", &numbers, &list_of(one)).is_none());
 }
 
-/// What `Binary`, `Categorical`, `Enum` and `Null` meet with another dtype in an unpivot's values,
+/// The supertype of `Binary`, `Categorical`, `Enum` or `Null` and another dtype in an unpivot's values,
 /// which Polars 2.2.0 finds by `get_supertype` of the dtype found so far and the next one: `Binary`
 /// with `String` is `Binary`, `Categorical` or `Enum` with `String` is `String`, a dtype with
 /// `Null` is itself, and one with another dtype has no supertype.
 #[test]
-fn the_dtypes_an_unpivot_meets_without_a_class_meet_as_polars_finds() {
-    use crate::allowed::rules::unpivot_opaque_meeting;
+fn the_dtypes_an_unpivot_coerces_without_a_class_coerce_as_polars_finds() {
+    use crate::allowed::rules::unpivot_opaque_supertype;
     let opaque = |name: &str| Dtype::Unclassified {
         name: name.to_owned(),
         display: name.to_lowercase(),
     };
     let (binary, categorical, enumeration) =
         (opaque("Binary"), opaque("Categorical"), opaque("Enum"));
-    let meet = |held: &Dtype, next: &Dtype| unpivot_opaque_meeting(held, next);
-    // The dtype Null meets any dtype in that dtype, whichever comes first.
+    let supertype = |held: &Dtype, next: &Dtype| unpivot_opaque_supertype(held, next);
+    // The supertype of the dtype Null and any other dtype is that dtype, whichever comes first.
     for dtype in [&Dtype::Int64, &binary, &categorical, &enumeration] {
-        assert_eq!(meet(&Dtype::Null, dtype), Some(Ok(dtype.clone())));
-        assert_eq!(meet(dtype, &Dtype::Null), Some(Ok(dtype.clone())));
+        assert_eq!(supertype(&Dtype::Null, dtype), Some(Ok(dtype.clone())));
+        assert_eq!(supertype(dtype, &Dtype::Null), Some(Ok(dtype.clone())));
     }
     // `String` beside one of the three, whichever comes first.
-    assert_eq!(meet(&binary, &Dtype::String), Some(Ok(binary.clone())));
-    assert_eq!(meet(&Dtype::String, &binary), Some(Ok(binary.clone())));
+    assert_eq!(supertype(&binary, &Dtype::String), Some(Ok(binary.clone())));
+    assert_eq!(supertype(&Dtype::String, &binary), Some(Ok(binary.clone())));
     for kind in [&categorical, &enumeration] {
-        assert_eq!(meet(kind, &Dtype::String), Some(Ok(Dtype::String)));
-        assert_eq!(meet(&Dtype::String, kind), Some(Ok(Dtype::String)));
+        assert_eq!(supertype(kind, &Dtype::String), Some(Ok(Dtype::String)));
+        assert_eq!(supertype(&Dtype::String, kind), Some(Ok(Dtype::String)));
     }
     // The same dtype, and another of the three.
     for kind in [&binary, &categorical, &enumeration] {
-        assert_eq!(meet(kind, kind), Some(Ok(kind.clone())));
+        assert_eq!(supertype(kind, kind), Some(Ok(kind.clone())));
     }
     for (first, second) in [
         (&binary, &categorical),
@@ -1135,7 +1156,7 @@ fn the_dtypes_an_unpivot_meets_without_a_class_meet_as_polars_finds() {
         (&categorical, &enumeration),
         (&enumeration, &binary),
     ] {
-        let said = meet(first, second).expect("the rule judges the pair");
+        let said = supertype(first, second).expect("the rule judges the pair");
         assert_eq!(
             said.expect_err("no dtype in common").0,
             Rule::UnpivotValuesShareADtype
@@ -1151,7 +1172,7 @@ fn the_dtypes_an_unpivot_meets_without_a_class_meet_as_polars_finds() {
     ] {
         for kind in [&binary, &categorical, &enumeration] {
             for (held, next) in [(kind, &other), (&other, kind)] {
-                let said = meet(held, next).expect("the rule judges the pair");
+                let said = supertype(held, next).expect("the rule judges the pair");
                 let (rule, words) = said.expect_err("no dtype in common");
                 assert_eq!(rule, Rule::UnpivotValuesShareADtype);
                 assert_eq!(
@@ -1163,8 +1184,8 @@ fn the_dtypes_an_unpivot_meets_without_a_class_meet_as_polars_finds() {
     }
     // The tables judge two dtypes none of which is one of the three, and the rule judges nothing of
     // a dtype the walk does not know.
-    assert_eq!(meet(&Dtype::Int64, &Dtype::Date), None);
-    assert_eq!(meet(&Dtype::String, &Dtype::String), None);
-    assert_eq!(meet(&binary, &opaque("Object")), None);
-    assert_eq!(meet(&opaque("Object"), &categorical), None);
+    assert_eq!(supertype(&Dtype::Int64, &Dtype::Date), None);
+    assert_eq!(supertype(&Dtype::String, &Dtype::String), None);
+    assert_eq!(supertype(&binary, &opaque("Object")), None);
+    assert_eq!(supertype(&opaque("Object"), &categorical), None);
 }

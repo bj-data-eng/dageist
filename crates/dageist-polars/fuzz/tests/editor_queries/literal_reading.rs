@@ -250,7 +250,7 @@ fn an_amount_that_does_not_fit_in_nanoseconds_is_no_duration_whatever_the_build(
 fn a_duration_that_is_parsed_converts_to_nanoseconds_in_both_counts_without_overflowing() {
     // What Polars does with a duration it has parsed: its length, and the longest it may be. Both
     // are unchecked, so a build with overflow checks panics where a duration does not fit; each
-    // duration that is read here, at the limits, converts.
+    // duration that is read here, at the limits, casts.
     let hour = 3_600 * 1_000_000_000_i64;
     let months = i64::MAX / (745 * hour);
     let days = i64::MAX / (25 * hour + 1);

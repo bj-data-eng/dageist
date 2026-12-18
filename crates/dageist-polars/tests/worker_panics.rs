@@ -248,7 +248,7 @@ fn native_worker_refuses_a_string_padded_with_zeros_past_what_polars_writes_and_
     };
 
     // A width given as a literal is refused where the call is built, naming the width and the most.
-    let name = "zfill of a typed width";
+    let name = "zfill of a literal width";
     let (outcome, _) = running.run(name, &pad(integer_literal(MOST_ZFILL + 5)));
     let refusal = built_refusal(name, &outcome);
     let RunCause::Build(error) = refusal.cause() else {
@@ -269,7 +269,7 @@ fn native_worker_refuses_a_string_padded_with_zeros_past_what_polars_writes_and_
         "{name}: the plan is made"
     );
     let StepRows::Failed(error) = rows else {
-        panic!("{name}: a text was padded past what Polars writes: {rows:?}");
+        panic!("{name}: a string was padded past what Polars writes: {rows:?}");
     };
     let exceeded = error
         .limit()
@@ -283,7 +283,7 @@ fn native_worker_refuses_a_string_padded_with_zeros_past_what_polars_writes_and_
     let (_, rows) = running.run(name, &pad(integer_literal(MOST_ZFILL)));
     assert!(
         matches!(&rows, StepRows::Counted(counted) if counted.kept() == ROWS),
-        "{name}: a text padded to the most is made: {rows:?}"
+        "{name}: a string padded to the most is made: {rows:?}"
     );
     running.still_runs(name);
     running
@@ -292,10 +292,10 @@ fn native_worker_refuses_a_string_padded_with_zeros_past_what_polars_writes_and_
         .expect("close the pipes and reap the worker");
 }
 
-/// The report of the document `text` executed on the rows of the worker, which the walk judges
+/// The report of the document `source` executed on the rows of the worker, which the walk judges
 /// first.
-fn run_document(running: &Running, text: &str) -> dageist_editor::document::Report {
-    Document::read(text, TimeZonePolicy::Validate)
+fn run_document(running: &Running, source: &str) -> dageist_editor::document::Report {
+    Document::read(source, TimeZonePolicy::Validate)
         .expect("a document")
         .run_on(
             &Inputs::new(),
@@ -335,7 +335,7 @@ fn native_worker_run_refuses_a_group_by_of_the_literal_keys_that_counts_its_grou
     // The count of the groups of keys that read no column is refused by its rule, which the host
     // names, and Polars is never asked: its streaming engine panics on the plan of such a group by.
     // The worker's engine refuses it where it builds the group by.
-    let name = "a count of the groups of keys typed in";
+    let name = "a count of the groups of literal keys";
     let report = run_document(
         &running,
         &group_by(vec![call("LazyGroupBy.len", json!({}))]),
@@ -356,7 +356,7 @@ fn native_worker_run_refuses_a_group_by_of_the_literal_keys_that_counts_its_grou
     running.still_runs(name);
 
     // The same keys with an aggregate of a column are made.
-    let name = "an aggregate of a column of the groups of keys typed in";
+    let name = "an aggregate of a column of the groups of literal keys";
     let aggregate = call(
         "LazyGroupBy.agg",
         json!({ "aggs": many(vec![col_then("n", vec![call("Expr.sum", json!({}))])]) }),
@@ -382,7 +382,7 @@ fn native_worker_refuses_a_repeat_by_a_count_the_rows_decide_that_polars_panics_
         df!(
             "three" => [3_i64; ROWS],
             "below" => [-1_i64; ROWS],
-            "nothing" => [None::<i64>; ROWS],
+            "nulls" => [None::<i64>; ROWS],
             "float" => [3.0_f64; ROWS],
             "float_below" => [-1.0_f64; ROWS]
         )
@@ -408,17 +408,17 @@ fn native_worker_refuses_a_repeat_by_a_count_the_rows_decide_that_polars_panics_
     // streaming engine panics on, and no limit is its cause.
     for (name, count, words) in [
         (
-            "a count below nothing",
+            "a negative count",
             "below",
             "could not parse value '-1' as a size",
         ),
         (
             "a null count",
-            "nothing",
+            "nulls",
             "could not parse value 'null' as a size",
         ),
         (
-            "a float below nothing",
+            "a negative float",
             "float_below",
             "expected expression of dtype 'integer'",
         ),
@@ -455,7 +455,7 @@ fn native_worker_refuses_a_repeat_by_a_count_the_rows_decide_that_polars_panics_
 }
 
 #[test]
-fn native_worker_refuses_a_group_by_of_keys_that_are_not_one_value_where_it_counts_and_keeps_answering()
+fn native_worker_refuses_a_group_by_of_keys_that_are_not_a_scalar_where_it_counts_and_keeps_answering()
  {
     let running = Running::over(
         "group-keys-engine",
@@ -632,7 +632,7 @@ fn native_worker_refuses_a_literal_looked_up_in_a_list_of_dynamic_literals_and_k
     // A numeric literal, looked up in the values of a `repeat` of one, is refused by its rule,
     // which the host names, and Polars is never asked: it panics in the in-memory and the
     // streaming engine.
-    let name = "a number typed in looked up in a repeat of one";
+    let name = "an integer literal looked up in a repeat of one";
     let report = run_document(&running, &looked_up(repeat(None)));
     let refusal = report.steps()[0]
         .walk()
@@ -645,7 +645,7 @@ fn native_worker_refuses_a_literal_looked_up_in_a_list_of_dynamic_literals_and_k
     running.still_runs(name);
 
     // The same repeat given a dtype is made.
-    let name = "a number typed in looked up in a repeat of a dtype";
+    let name = "an integer literal looked up in a repeat of a dtype";
     let report = run_document(&running, &looked_up(repeat(Some("Int64"))));
     assert!(
         matches!(report.steps()[0].rows(), StepRows::Counted(counted) if counted.kept() == 1),
@@ -801,8 +801,8 @@ fn native_worker_refuses_a_window_in_a_group_by_that_reads_no_column_and_keeps_a
         ));
         expression_from(input["expression"]["root"].clone(), methods)
     };
-    let rule_of = |name: &str, text: &str| {
-        let report = run_document(&running, text);
+    let rule_of = |name: &str, source: &str| {
+        let report = run_document(&running, source);
         let Outcome::Refused(refusal) = report.steps()[0].outcome() else {
             panic!(
                 "{name}: the group by was not refused: {:?}",
@@ -817,8 +817,8 @@ fn native_worker_refuses_a_window_in_a_group_by_that_reads_no_column_and_keeps_a
         };
         rule.name().to_owned()
     };
-    let kept = |name: &str, text: &str| {
-        let report = run_document(&running, text);
+    let kept = |name: &str, source: &str| {
+        let report = run_document(&running, source);
         match report.steps()[0].rows() {
             StepRows::Counted(counted) => counted.kept(),
             other => panic!("{name}: the group by was not made: {other:?}"),
@@ -833,26 +833,26 @@ fn native_worker_refuses_a_window_in_a_group_by_that_reads_no_column_and_keeps_a
         "LazyGroupBy.agg",
         json!({ "named_aggs": named(vec![("x", window(integer_literal(1)))]) }),
     );
-    let text = document(vec![grouping(
+    let source = document(vec![grouping(
         "g",
         json!({ "by": many(vec![range(4)]) }),
         vec![aggregate.clone()],
     )]);
     assert_eq!(
-        rule_of(name, &text),
+        rule_of(name, &source),
         "group-window-reads-the-table",
         "{name}"
     );
     running.still_runs(name);
 
     // The same window of keys that are one value is made.
-    let name = "a window in an aggregate of a key typed in";
-    let text = document(vec![grouping(
+    let name = "a window in an aggregate of a literal key";
+    let source = document(vec![grouping(
         "g",
         json!({ "by": many(vec![integer_literal(2)]) }),
         vec![aggregate],
     )]);
-    assert_eq!(kept(name, &text), 1, "{name}");
+    assert_eq!(kept(name, &source), 1, "{name}");
     running.still_runs(name);
 
     // A key that is a window function of a count of values over a numeric literal is given
@@ -860,13 +860,13 @@ fn native_worker_refuses_a_window_in_a_group_by_that_reads_no_column_and_keeps_a
     // same rule.
     let name = "a key that is a window of a range";
     let key = window(range(3));
-    let text = document(vec![grouping(
+    let source = document(vec![grouping(
         "g",
         json!({ "by": many(vec![key.clone()]) }),
         vec![call("LazyGroupBy.len", json!({}))],
     )]);
     assert_eq!(
-        rule_of(name, &text),
+        rule_of(name, &source),
         "group-window-reads-the-table",
         "{name}"
     );
@@ -874,7 +874,7 @@ fn native_worker_refuses_a_window_in_a_group_by_that_reads_no_column_and_keeps_a
 
     // The same key with an aggregate of a column is made, for the plan then reads the table.
     let name = "a key that is a window of a range, beside an aggregate of a column";
-    let text = document(vec![grouping(
+    let source = document(vec![grouping(
         "g",
         json!({ "by": many(vec![key]) }),
         vec![call(
@@ -882,7 +882,7 @@ fn native_worker_refuses_a_window_in_a_group_by_that_reads_no_column_and_keeps_a
             json!({ "aggs": many(vec![col_then("n", vec![call("Expr.sum", json!({}))])]) }),
         )],
     )]);
-    assert_eq!(kept(name, &text), 1, "{name}");
+    assert_eq!(kept(name, &source), 1, "{name}");
     running.still_runs(name);
     running
         .worker
@@ -919,8 +919,8 @@ fn native_worker_locates_the_refusal_of_a_window_in_a_group_by_at_the_location_o
         ));
         expression_from(input["expression"]["root"].clone(), methods)
     };
-    let refusal_location = |name: &str, text: &str| {
-        let report = run_document(&running, text);
+    let refusal_location = |name: &str, source: &str| {
+        let report = run_document(&running, source);
         let Outcome::Refused(refusal) = report.steps()[0].outcome() else {
             panic!(
                 "{name}: the group by was not refused: {:?}",
@@ -1044,12 +1044,12 @@ fn native_worker_locates_the_refusal_of_a_window_in_a_group_by_at_the_location_o
         "LazyGroupBy.head",
     ] {
         let name = format!("a window as a key, finished by {finish}");
-        let text = document(vec![grouping(
+        let source = document(vec![grouping(
             "g",
             json!({ "by": many(vec![window(range(3))]) }),
             vec![call(finish, json!({}))],
         )]);
-        let report = run_document(&running, &text);
+        let report = run_document(&running, &source);
         assert!(
             matches!(report.steps()[0].rows(), StepRows::Counted(_)),
             "{name}: {:?}",
@@ -1096,8 +1096,8 @@ fn native_worker_refuses_a_dynamic_literal_floor_divided_by_a_null_and_keeps_ans
         }
         expression_from(call("polars.lit", arguments), vec![])
     };
-    let refused_by_the_rule = |name: &str, text: &str| {
-        let report = run_document(&running, text);
+    let refused_by_the_rule = |name: &str, source: &str| {
+        let report = run_document(&running, source);
         let refusal = report.steps()[0]
             .walk()
             .refusal()
@@ -1112,8 +1112,8 @@ fn native_worker_refuses_a_dynamic_literal_floor_divided_by_a_null_and_keeps_ans
         );
         running.still_runs(name);
     };
-    let made = |name: &str, text: &str| {
-        let report = run_document(&running, text);
+    let made = |name: &str, source: &str| {
+        let report = run_document(&running, source);
         assert!(
             matches!(report.steps()[0].rows(), StepRows::Counted(_)),
             "{name}: {:?}",
@@ -1126,11 +1126,11 @@ fn native_worker_refuses_a_dynamic_literal_floor_divided_by_a_null_and_keeps_ans
     // the dtype Null, is refused by its rule, which the host names, and Polars is never asked: its
     // kernel panics in the in-memory and the streaming engine.
     refused_by_the_rule(
-        "an open number divided by a null",
+        "a dynamic integer divided by a null",
         &floor_division(integer_literal(1), null(None)),
     );
     refused_by_the_rule(
-        "an open number divided by a null of the dtype Null",
+        "a dynamic integer divided by a null of the dtype Null",
         &floor_division(integer_literal(1), null(Some("Null"))),
     );
 
@@ -1138,7 +1138,7 @@ fn native_worker_refuses_a_dynamic_literal_floor_divided_by_a_null_and_keeps_ans
     // divided by the same null and give a null, as is a dynamic literal divided by a null given a
     // numeric dtype.
     made(
-        "a number of a dtype divided by a null",
+        "an integer of a dtype divided by a null",
         &floor_division(
             expression_from(
                 call(
@@ -1155,7 +1155,7 @@ fn native_worker_refuses_a_dynamic_literal_floor_divided_by_a_null_and_keeps_ans
         &floor_division(expression_from(col_call("n"), vec![]), null(None)),
     );
     made(
-        "an open number divided by a null of a number",
+        "a dynamic integer divided by a null of `Int64`",
         &floor_division(integer_literal(1), null(Some("Int64"))),
     );
     running
@@ -1204,8 +1204,8 @@ fn native_worker_refuses_a_temporal_shift_filled_with_a_dynamic_literal_and_keep
     )
     .unwrap();
     let running = Running::over("shift-fill", table);
-    let refused_by_the_rule = |name: &str, text: &str| {
-        let report = run_document(&running, text);
+    let refused_by_the_rule = |name: &str, source: &str| {
+        let report = run_document(&running, source);
         let refusal = report.steps()[0]
             .walk()
             .refusal()
@@ -1220,8 +1220,8 @@ fn native_worker_refuses_a_temporal_shift_filled_with_a_dynamic_literal_and_keep
         );
         running.still_runs(name);
     };
-    let made = |name: &str, text: &str| {
-        let report = run_document(&running, text);
+    let made = |name: &str, source: &str| {
+        let report = run_document(&running, source);
         assert!(
             matches!(report.steps()[0].rows(), StepRows::Counted(_)),
             "{name}: {:?}",
@@ -1234,11 +1234,11 @@ fn native_worker_refuses_a_temporal_shift_filled_with_a_dynamic_literal_and_keep
     // dtype are refused by their rule, which the host names, and Polars is never asked: it
     // panics at execution.
     refused_by_the_rule(
-        "a date shifted in a whole number",
+        "a date shifted in an integer",
         &shifted_with("d", integer_literal(1)),
     );
     refused_by_the_rule(
-        "a date shifted in a number with a fraction",
+        "a date shifted in a float",
         &shifted_with(
             "d",
             expression_from(
@@ -1248,14 +1248,14 @@ fn native_worker_refuses_a_temporal_shift_filled_with_a_dynamic_literal_and_keep
         ),
     );
     refused_by_the_rule(
-        "a time shifted in a whole number",
+        "a time shifted in an integer",
         &shifted_with("t", integer_literal(1)),
     );
 
     // A numeric column shifted with a numeric fill, and a `Date` shifted with a null of its own
     // dtype, are made.
     made(
-        "a number shifted in a number",
+        "an integer shifted in an integer",
         &shifted_with("n", integer_literal(1)),
     );
     made(
@@ -1281,7 +1281,7 @@ fn native_worker_refuses_a_temporal_shift_filled_with_a_dynamic_literal_and_keep
 /// execution, where a `Binary` shifted with a string, or a numeric column shifted with a numeric
 /// fill, is made.
 #[test]
-fn native_worker_refuses_a_binary_shifted_in_a_number_and_keeps_answering() {
+fn native_worker_refuses_a_binary_shifted_in_an_integer_and_keeps_answering() {
     use dageist_test_support::document_json::integer_literal;
     use polars::prelude::{NamedFrom, Series};
 
@@ -1298,19 +1298,19 @@ fn native_worker_refuses_a_binary_shifted_in_a_number_and_keeps_answering() {
     let refusal = report.steps()[0]
         .walk()
         .refusal()
-        .expect("the walk refuses a binary shifted in a number");
+        .expect("the walk refuses a binary shifted in an integer");
     let RefusalSource::Rule(rule) = refusal.refusal().source() else {
         panic!("refused by no rule: {:?}", refusal.refusal());
     };
     assert_eq!(rule.name(), "shift-fill-meets-the-shifted-dtype");
-    running.still_runs("a binary shifted in a number");
+    running.still_runs("a binary shifted in an integer");
     let report = run_document(&running, &shifted_with("n", integer_literal(1)));
     assert!(
         matches!(report.steps()[0].rows(), StepRows::Counted(_)),
         "{:?}",
         report.steps()[0].rows()
     );
-    running.still_runs("a number shifted in a number");
+    running.still_runs("an integer shifted in an integer");
     running
         .worker
         .shutdown()
@@ -1355,8 +1355,8 @@ fn native_worker_refuses_a_literal_clipped_by_a_struct_and_keeps_answering() {
             json!({ "named_exprs": named(vec![("out", item)]) }),
         )])
     };
-    let refused_by_the_rule = |name: &str, text: &str| {
-        let report = run_document(&running, text);
+    let refused_by_the_rule = |name: &str, source: &str| {
+        let report = run_document(&running, source);
         let refusal = report.steps()[0]
             .walk()
             .refusal()
@@ -1372,22 +1372,22 @@ fn native_worker_refuses_a_literal_clipped_by_a_struct_and_keeps_answering() {
     // the host names, and Polars is never asked: it panics, in the in-memory and the streaming
     // engine.
     refused_by_the_rule(
-        "a number clipped by a struct as its lower bound",
+        "an integer clipped by a struct as its lower bound",
         &clipped("lower_bound", integer_literal(5), "st"),
     );
     refused_by_the_rule(
-        "a number clipped by a struct as its upper bound",
+        "an integer clipped by a struct as its upper bound",
         &clipped("upper_bound", integer_literal(5), "st"),
     );
 
-    // The same number clipped by a numeric column is made.
+    // The same integer clipped by a numeric column is made.
     let report = run_document(&running, &clipped("lower_bound", integer_literal(5), "n"));
     assert!(
         matches!(report.steps()[0].rows(), StepRows::Counted(_)),
-        "a number clipped by a column: {:?}",
+        "an integer clipped by a column: {:?}",
         report.steps()[0].rows()
     );
-    running.still_runs("a number clipped by a column");
+    running.still_runs("an integer clipped by a column");
     running
         .worker
         .shutdown()
@@ -1395,7 +1395,7 @@ fn native_worker_refuses_a_literal_clipped_by_a_struct_and_keeps_answering() {
 }
 
 #[test]
-fn native_worker_refuses_a_struct_key_filled_with_a_number_and_keeps_answering() {
+fn native_worker_refuses_a_struct_key_filled_with_an_integer_and_keeps_answering() {
     use dageist_test_support::document_json::{
         call, col_call, document, expression_from, grouping, integer_literal, many,
     };
@@ -1437,12 +1437,12 @@ fn native_worker_refuses_a_struct_key_filled_with_a_number_and_keeps_answering()
     let refusal = report.steps()[0]
         .walk()
         .refusal()
-        .expect("the walk refuses a struct filled with a number as a key");
+        .expect("the walk refuses a struct filled with an integer as a key");
     let RefusalSource::Rule(rule) = refusal.refusal().source() else {
         panic!("refused by no rule: {:?}", refusal.refusal());
     };
     assert_eq!(rule.name(), "struct-key-is-not-filled-with-a-number");
-    running.still_runs("a struct key filled with a number");
+    running.still_runs("a struct key filled with an integer");
 
     // The same struct filled with a string is asked of Polars, which answers with a refusal of its
     // own rows, no rule's.
@@ -1453,13 +1453,13 @@ fn native_worker_refuses_a_struct_key_filled_with_a_number_and_keeps_answering()
     let refusal = report.steps()[0]
         .walk()
         .refusal()
-        .expect("Polars refuses the text it cannot fill a struct with");
+        .expect("Polars refuses the string it cannot fill a struct with");
     assert!(
         !matches!(refusal.refusal().source(), RefusalSource::Rule(_)),
-        "a struct key filled with a text: {:?}",
+        "a struct key filled with a string: {:?}",
         refusal.refusal()
     );
-    running.still_runs("a struct key filled with a text");
+    running.still_runs("a struct key filled with a string");
     running
         .worker
         .shutdown()
@@ -1620,7 +1620,7 @@ fn native_worker_answers_a_panic_of_polars_and_is_replaced_without_failing_the_q
 /// refuses it by its rule, which the host names, and Polars is never asked; the same unpivot of
 /// two columns that have a supertype is made.
 #[test]
-fn native_worker_refuses_an_unpivot_of_a_binary_and_a_number_by_its_rule_and_keeps_answering() {
+fn native_worker_refuses_an_unpivot_of_a_binary_and_an_integer_by_its_rule_and_keeps_answering() {
     use dageist_test_support::document_json::{document, step};
     use polars::prelude::{NamedFrom, Series};
     use serde_json::json;
@@ -1643,7 +1643,7 @@ fn native_worker_refuses_an_unpivot_of_a_binary_and_a_number_by_its_rule_and_kee
         )])
     };
 
-    let name = "an unpivot of a binary and a whole number";
+    let name = "an unpivot of a binary and an integer";
     let report = run_document(&running, &unpivot(&["b", "n"]));
     let refusal = report.steps()[0]
         .walk()
@@ -1655,7 +1655,7 @@ fn native_worker_refuses_an_unpivot_of_a_binary_and_a_number_by_its_rule_and_kee
     assert_eq!(rule.name(), "unpivot-values-share-a-dtype", "{name}");
     running.still_runs(name);
 
-    let name = "an unpivot of two whole numbers";
+    let name = "an unpivot of two integers";
     let report = run_document(&running, &unpivot(&["n", "m"]));
     assert!(
         matches!(report.steps()[0].rows(), StepRows::Counted(counted) if counted.kept() == 6),

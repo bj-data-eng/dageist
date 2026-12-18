@@ -4,7 +4,7 @@
 //! The case of a method refused in the middle of an expression is the expression before it and the
 //! dtype that method follows; of an expression that may not end where it does, the whole
 //! expression and its dtype; of a refused function that an expression begins with, which
-//! nothing precedes, that function as written, without a dtype. The dtype is the one the step was
+//! nothing precedes, that function as written, with no dtype. The dtype is the one the step was
 //! built with, and for a step that was not built, the class the walk reports there.
 //!
 //! The case of a column name in a list of column names given as an argument of the step's own
@@ -43,7 +43,7 @@ enum Held<'a> {
     Call(&'a Call),
     Value(&'a Value),
     /// The beginning of an expression that calls no function: a hole or an input.
-    Nothing,
+    NoFunction,
     /// A column name in a list of column names.
     Column(&'a str),
 }
@@ -111,7 +111,7 @@ fn follow<'a>(
                 });
                 match expression.root() {
                     Root::Call(call) => Held::Call(call),
-                    Root::Hole | Root::Input(_) => Held::Nothing,
+                    Root::Hole | Root::Input(_) => Held::NoFunction,
                 }
             }
             (Held::Value(Value::Expression(expression)), Segment::Method(method)) => {
@@ -141,7 +141,7 @@ pub(crate) fn case_of(
     at_end: bool,
 ) -> Option<CaseView> {
     let (held, inside, parameter) = follow(document, location)?;
-    // A column the walk refused the step for, where the place holds no name of it: the column a
+    // A column the walk refused the step for, where the location holds no name of it: the column a
     // Cast columns step casts, which one dtype for every column and a pair of several columns
     // do not tell by where they stand.
     if let Some(applied) = step
@@ -282,8 +282,8 @@ mod tests {
 
     /// The document of `steps`, in order, written as a document's JSON holds them.
     fn steps(steps: &[Json]) -> Document {
-        let text = json!({ "version": 1, "steps": steps }).to_string();
-        Document::read(&text, TimeZonePolicy::Validate).expect("a document")
+        let json = json!({ "version": 1, "steps": steps }).to_string();
+        Document::read(&json, TimeZonePolicy::Validate).expect("a document")
     }
 
     /// A step that explodes the columns `names`.
@@ -548,11 +548,11 @@ mod tests {
         // inside the step's arguments, not arguments of the step's own call.
         let adding = document(&adds("total", &column("amount", &[method("Expr.abs")])));
         let report = report(&adding);
-        let named = |text: &str, location: Location| {
+        let named = |expression: &str, location: Location| {
             assert_eq!(
                 case_of(&adding, &report.steps()[0], &source(), &location, false),
                 Some(CaseView {
-                    text: text.to_owned(),
+                    text: expression.to_owned(),
                     dtype: None
                 }),
                 "{location}"

@@ -4,7 +4,8 @@ use crate::error::{MAX_DEPTH, SyntaxError, SyntaxProblem};
 use crate::lex::{Token, TokenKind, tokens};
 use crate::span::Span;
 use crate::tree::{
-    Argument, ArgumentKind, Chain, Comment, Expr, ExprKind, Link, Literal, LiteralValue, SyntaxTree,
+    Argument, ArgumentKind, Comment, Expr, ExprKind, Literal, LiteralValue, SyntaxTree, Trailed,
+    Trailer,
 };
 
 /// Python's keywords. `True`, `False` and `None` are literals; any other is refused where a name
@@ -153,7 +154,7 @@ impl Parser {
 
     fn expression(&mut self) -> Result<Expr, SyntaxError> {
         let head = self.primary()?;
-        let mut links = Vec::new();
+        let mut trailers = Vec::new();
         let mut end = head.span;
         loop {
             match self.peek() {
@@ -170,7 +171,7 @@ impl Parser {
                     }
                     let name_token = self.bump();
                     end = name_token.span;
-                    links.push(Link::Attribute {
+                    trailers.push(Trailer::Attribute {
                         dot: dot.span,
                         name,
                         name_span: name_token.span,
@@ -180,33 +181,33 @@ impl Parser {
                 TokenKind::Open('(') => {
                     let (span, arguments) = self.arguments()?;
                     end = span;
-                    links.push(Link::Call { span, arguments });
+                    trailers.push(Trailer::Call { span, arguments });
                 }
                 TokenKind::Open('[') => return Err(self.refuse_here(SyntaxProblem::Subscript)),
                 _ => break,
             }
         }
-        if links.is_empty() {
+        if trailers.is_empty() {
             return Ok(head);
         }
         let span = head.span.to(end);
-        let (head, links) = match head.kind {
-            // A `Chain` in brackets that is followed by more attributes or calls is one `Chain`.
-            ExprKind::Chain(mut chain) => {
-                chain.links.extend(links);
-                (chain.head, chain.links)
+        let (head, trailers) = match head.kind {
+            // A `Trailed` in brackets that is followed by more attributes or calls is one `Trailed`.
+            ExprKind::Trailed(mut trailed) => {
+                trailed.trailers.extend(trailers);
+                (trailed.head, trailed.trailers)
             }
             kind => (
                 Box::new(Expr {
                     span: head.span,
                     kind,
                 }),
-                links,
+                trailers,
             ),
         };
         Ok(Expr {
             span,
-            kind: ExprKind::Chain(Chain { head, links }),
+            kind: ExprKind::Trailed(Trailed { head, trailers }),
         })
     }
 

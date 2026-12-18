@@ -14,12 +14,12 @@ use dageist_engine_contract::{Dtype, Rule};
 
 use super::context::{Context, Nested, Outer};
 use super::dtype::{Representative, ResultDtype};
-use super::table::{Shape, dtype_name};
+use super::table::{ResultLength, dtype_name};
 use crate::call::Constant;
 use crate::parsing::{
     forbids_base, forbids_nanoseconds_without_a_year, forbids_scale, has_an_offset,
 };
-use crate::{Decay, Reading, alpha_of};
+use crate::{Decay, TemporalParse, alpha_of};
 
 /// What the rule says, as the reason a step that breaks it is refused.
 #[must_use]
@@ -844,7 +844,7 @@ pub fn forbids_receiver(entry: &str, receiver: &Dtype) -> Option<Rule> {
 /// Python checks every argument before it asks Polars, so a `rolling_rank` given a negative seed
 /// and more samples than its window holds is refused for the seed.
 #[must_use]
-pub fn forbids_numbers(entry: &str, numbers: &[(&str, i64)]) -> Option<(Rule, String)> {
+pub fn forbids_integers(entry: &str, numbers: &[(&str, i64)]) -> Option<(Rule, String)> {
     if let Some((_, seed)) = numbers.iter().find(|(name, _)| *name == "seed")
         && *seed < 0
     {
@@ -941,7 +941,7 @@ pub fn is_a_pattern(name: &str) -> bool {
 /// The rule that forbids the step `explode` no column at all: `columns` and `more_columns` name
 /// `names` columns in all, which Polars refuses at schema resolution.
 #[must_use]
-pub fn forbids_explode_of_none(names: usize) -> Option<(Rule, String)> {
+pub fn forbids_explode_without_columns(names: usize) -> Option<(Rule, String)> {
     (names == 0).then(|| {
         (
             Rule::ExplodeTakesAColumn,
@@ -1025,14 +1025,14 @@ pub fn forbids_unpivot_name(name: &str) -> (Rule, String) {
     )
 }
 
-/// The dtype that the dtype `held` of the columns an unpivot has turned into rows so far and the
-/// dtype `next` of the column after them meet in, where one of them is `Null`, `Binary`,
+/// The supertype of the dtype `held` of the columns an unpivot has turned into rows so far and the
+/// dtype `next` of the column after them, where one of them is `Null`, `Binary`,
 /// `Categorical` or `Enum`, which the tables have no class of; `None` where neither is, which the
 /// tables judge as `polars.coalesce` of the two. Polars finds the dtype of the one column of values
 /// by taking the dtype of each column, in the order the step names them, with the dtype it found
 /// for the columns before it, beginning with `Null`, so that a step of any number of columns is
-/// judged one column at a time. `Null` meets any dtype in that dtype. `Binary`, `Categorical` and
-/// `Enum` meet only `String`, `Null` and their own dtype: `String` beside `Binary` gives `Binary`
+/// judged one column at a time. The supertype of `Null` and any dtype is that dtype. `Binary`, `Categorical` and
+/// `Enum` have a supertype only with `String`, `Null` and their own dtype: `String` beside `Binary` gives `Binary`
 /// and `String` beside `Categorical` or `Enum` gives `String`, whichever comes first, and a
 /// numeric, `Boolean`, `Date`, `Datetime`, `Decimal`, `List`, `Array` or `Struct` dtype, or another
 /// of the three, has no supertype with them. Two enums, and two categoricals, are left to Polars,
@@ -1043,7 +1043,10 @@ pub fn forbids_unpivot_name(name: &str) -> (Rule, String) {
 ///
 /// The rule that forbids the step and Polars' words, where the two dtypes have no supertype.
 #[must_use]
-pub fn unpivot_opaque_meeting(held: &Dtype, next: &Dtype) -> Option<Result<Dtype, (Rule, String)>> {
+pub fn unpivot_opaque_supertype(
+    held: &Dtype,
+    next: &Dtype,
+) -> Option<Result<Dtype, (Rule, String)>> {
     if *next == Dtype::Null {
         return Some(Ok(held.clone()));
     }
@@ -1056,7 +1059,7 @@ pub fn unpivot_opaque_meeting(held: &Dtype, next: &Dtype) -> Option<Result<Dtype
             format!("failed to determine supertype of {held} and {next}"),
         ))
     };
-    // What a binary, a categorical or an enum meets in with a dtype that is none of the three.
+    // The supertype of a binary, a categorical or an enum and a dtype that is none of the three.
     let with_other = |kind: Opaque, opaque: &Dtype, other: &Dtype| match other {
         Dtype::String => Some(Ok(match kind {
             Opaque::Binary => opaque.clone(),
@@ -1276,7 +1279,7 @@ pub fn forbids_shift_fill(shifted: Shifted, fill: ShiftFill<'_>) -> Option<(Rule
 }
 
 /// The rule that forbids a call the Booleans it is given for each key, if one does, with Python's
-/// words: `flags` are those written as a list literal, each true, false or unset, for `keys` keys,
+/// words: `booleans` are those written as a list literal, each true, false or unset, for `keys` keys,
 /// and `parameter` and `of` the names of the parameter of Booleans and of the parameter that holds
 /// the keys. A list of another length is refused by `extend_bool`, and one that holds a Boolean
 /// that is unset by the binding, before Polars is asked.
@@ -1441,7 +1444,7 @@ pub fn forbids_conversion(
     constants: &[(&str, Constant)],
     options: &[(&str, &str)],
     time_zones: &[(&str, Option<&str>)],
-    read_as: Option<&Dtype>,
+    parsed_dtype: Option<&Dtype>,
 ) -> Option<(Rule, String)> {
     let word = |name: &str| {
         options
@@ -1449,7 +1452,7 @@ pub fn forbids_conversion(
             .find(|(given, _)| *given == name)
             .map(|(_, word)| *word)
     };
-    let of_a_format = |reading: Reading| {
+    let of_a_format = |reading: TemporalParse| {
         let format = names.iter().find(|(name, _)| *name == "format")?.1;
         reading
             .forbids_format(format, word("exact") != Some("false"))
@@ -1459,11 +1462,11 @@ pub fn forbids_conversion(
     // year 1.
     let in_nanoseconds = || {
         let format = names.iter().find(|(name, _)| *name == "format")?.1;
-        forbids_nanoseconds_without_a_year(read_as?, format, word("exact") != Some("false"))
+        forbids_nanoseconds_without_a_year(parsed_dtype?, format, word("exact") != Some("false"))
             .map(|said| (Rule::NanosecondMomentHasAYear, said.to_owned()))
     };
     match entry {
-        "Expr.str.to_date" => of_a_format(Reading::Date),
+        "Expr.str.to_date" => of_a_format(TemporalParse::Date),
         "Expr.str.to_datetime" => {
             let format = names
                 .iter()
@@ -1482,13 +1485,13 @@ pub fn forbids_conversion(
                             .to_owned(),
                     )
                 })
-                .or_else(|| of_a_format(Reading::datetime(None, None)))
+                .or_else(|| of_a_format(TemporalParse::datetime(None, None)))
                 .or_else(in_nanoseconds)
         }
         "Expr.str.strptime" => {
             let dtype = Representative::from_name(word("dtype")?)
                 .map_or(Dtype::Null, Representative::example_dtype);
-            match Reading::of_dtype(&dtype) {
+            match TemporalParse::of_dtype(&dtype) {
                 Ok(reading) => of_a_format(reading).or_else(in_nanoseconds),
                 Err(said) => Some((Rule::StrptimeDtypeIsATime, said)),
             }
@@ -1534,8 +1537,8 @@ pub fn is_a_set_of_lists(entry: &str) -> bool {
     )
 }
 
-/// Whether a set of two lists, which gives the list of the elements both are made of, meets its
-/// inner dtypes in a dtype that its kernel has no implementation for, so that it panics at
+/// Whether a set of two lists, which gives the list of the elements both are made of, finds a supertype of
+/// its inner dtypes that its kernel has no implementation for, so that it panics at
 /// execution: `first` and `second` are the inner dtypes of the two lists, and a null column is a
 /// list of nulls as it stands. Polars casts the inner dtypes of two lists to their supertype. The
 /// kernel has none for a struct, and one is met where a numeric value meets a struct of one field,
@@ -1546,8 +1549,8 @@ pub fn is_a_set_of_lists(entry: &str) -> bool {
 /// two structs of other names, at execution. The kernel has none either for the inner dtype `Null`
 /// where it meets a null, a list or an array, which it makes of them the dtype of the other.
 #[must_use]
-pub fn meets_without_a_kernel(first: &Dtype, second: &Dtype) -> bool {
-    fn is_a_number(dtype: &Dtype) -> bool {
+pub fn supertype_has_no_kernel(first: &Dtype, second: &Dtype) -> bool {
+    fn is_integer_or_float(dtype: &Dtype) -> bool {
         matches!(
             dtype,
             Dtype::Int8
@@ -1575,7 +1578,7 @@ pub fn meets_without_a_kernel(first: &Dtype, second: &Dtype) -> bool {
         (Dtype::Null, Dtype::Struct(_) | Dtype::Null | Dtype::List(_) | Dtype::Array(..))
         | (Dtype::Struct(_) | Dtype::List(_) | Dtype::Array(..), Dtype::Null) => true,
         (number, Dtype::Struct(fields)) | (Dtype::Struct(fields), number) => {
-            is_a_number(number) && fields.len() == 1
+            is_integer_or_float(number) && fields.len() == 1
         }
         _ => false,
     }
@@ -1649,13 +1652,13 @@ fn forbids_argument_naming(
         ));
     }
     // The kernel of the sets of two lists has no implementation for the inner dtypes `Null` and
-    // `Struct`: it panics at execution when the inner dtypes of the two lists meet in one.
+    // `Struct`: it panics at execution when the supertype of the inner dtypes of the two lists is one.
     if is_a_set_of_lists(entry)
         && parameter == "other"
         && matches!(receiver, Dtype::List(_))
         && elements_of(receiver)
             .zip(elements_of(argument))
-            .is_some_and(|(first, second)| meets_without_a_kernel(first, second))
+            .is_some_and(|(first, second)| supertype_has_no_kernel(first, second))
     {
         return Some((
             Rule::ElementDtypeIsImplemented,
@@ -1748,7 +1751,7 @@ pub fn forbids_constants(
 /// offset counting from the end of the array. `width` is that of the array it follows. `None`
 /// where a value is no constant.
 #[must_use]
-pub fn width_of_an_array_cut(
+pub fn width_of_an_array_slice(
     entry: &str,
     constants: &[(&str, Constant)],
     width: usize,
@@ -1794,7 +1797,7 @@ pub fn width_of_an_array_cut(
 /// line for `as_array`. The refusal is the rule alone: the dtype at fault is the receiver's, which
 /// the case line shows.
 #[must_use]
-pub fn forbids_an_array_cut_of(
+pub fn forbids_an_array_slice_of(
     entry: &str,
     options: &[(&str, &str)],
     receiver: &Dtype,
@@ -1846,12 +1849,12 @@ pub fn forbids_repeated_key_names(context: Context) -> Option<Rule> {
 }
 
 /// The rule that forbids an expression to end in `context` with a value of the
-/// dtype `result` and the shape `shape`, if one does.
+/// dtype `result` and the result length `result_length`, if one does.
 ///
 /// `among_others` is how many other predicates stand beside the one the expression is, where it
 /// is an item of a list of them.
 ///
-/// `result` is `None` where the dtype is not known: the function an expression begins with
+/// `result` is `None` where the dtype is not known: the root function of an expression
 /// takes the dtype of a column, and a method that takes an argument gives a dtype
 /// the argument decides. An end rule that is about a dtype does not refuse
 /// what it does not know; the dtype is known to break it, or the rule is
@@ -1860,12 +1863,12 @@ pub fn forbids_repeated_key_names(context: Context) -> Option<Rule> {
 pub fn forbids_end(
     context: Context,
     result: Option<&ResultDtype>,
-    shape: Shape,
+    result_length: ResultLength,
     among_others: usize,
 ) -> Option<Rule> {
     let known_not_boolean =
         result.is_some_and(|result| result.class() != Some(Representative::Boolean));
-    if context == Context::step(Outer::PivotAggregate) && shape != Shape::One {
+    if context == Context::step(Outer::PivotAggregate) && result_length != ResultLength::Scalar {
         return Some(Rule::PivotAggregateGivesOneValue);
     }
     // A predicate of a `having` is one value for each group, which Polars casts to a `Boolean`
@@ -1876,7 +1879,7 @@ pub fn forbids_end(
     // The value a condition gives is the predicate where the condition stands as it, so the
     // value of each branch is judged as the predicate is.
     if is_a_having_predicate(context) {
-        if context.nested().is_none() && shape != Shape::One {
+        if context.nested().is_none() && result_length != ResultLength::Scalar {
             return Some(Rule::HavingGivesOneValue);
         }
         let kept = |result: &ResultDtype| {

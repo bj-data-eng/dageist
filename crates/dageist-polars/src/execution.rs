@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use dageist_catalog::allowed::{self, Context, Outer, Position};
+use dageist_catalog::allowed::{self, Context, ContextPosition, Outer};
 use dageist_catalog::call::{durations, patterns};
 use dageist_catalog::{Entry, Finish, GroupValues, Kind};
 use dageist_engine_contract::polars::{QueryError, QuestionContext, TemporalDtype};
@@ -66,13 +66,13 @@ pub(crate) fn execute_native<'doc>(
     steps: &[StepId],
     gate: &mut dyn DocumentGate<'doc>,
 ) -> OperationResult<Option<DocumentExecution>> {
-    let stopped = || matches!(&mode, DocumentMode::Plan { stop, .. } if stop());
+    let stopped = || matches!(&mode, DocumentMode::SchemaResolution { stop, .. } if stop());
     if stopped() {
         return Ok(None);
     }
     request.check().map_err(QueryError::Engine)?;
     let (mut frame, working, preview) = match &mode {
-        DocumentMode::Plan { source, .. } => {
+        DocumentMode::SchemaResolution { source, .. } => {
             let frame = engine
                 .frame_native(source)
                 .map_err(|error| QueryError::Rejected(handle_error(error)))?;
@@ -422,7 +422,7 @@ fn run_step_with_schema(
             Err(error) => {
                 result = Err(StepRefusal::new(
                     base,
-                    RunCause::Planning(native_diagnostic(error)),
+                    RunCause::SchemaResolution(native_diagnostic(error)),
                 ));
             }
         }
@@ -488,7 +488,7 @@ struct Builder<'a> {
     path: Vec<Segment>,
     /// The named positions, of a step and of the expressions inside it, that
     /// hold the expression being built, outermost first.
-    positions: Vec<Position>,
+    positions: Vec<ContextPosition>,
     traces: Vec<ExpressionDtypes>,
     /// The expressions the step writes as columns, named as they are written.
     written: Vec<Expr>,
@@ -502,16 +502,16 @@ struct Builder<'a> {
     schema: SchemaRef,
 }
 
-/// What a step's call after `group_by` is, where another call stands.
+/// What a step's call after `group_by` is, where another call is given.
 const GROUPED_METHOD: &str = "a `LazyGroupBy` method, such as `having` or `agg`";
 /// What ends a step that groups, where its last call is another.
 const GROUPED_END: &str = "a `LazyGroupBy` method such as `agg` to end the step";
-/// What a step is, where another call stands.
+/// What a step is, where another call is given.
 const FRAME_METHOD: &str = "a `LazyFrame` method";
-/// What an expression begins with, where another call stands.
+/// What an expression begins with, where another call is given.
 const EXPRESSION_ROOT: &str =
-    "a function that starts an expression, such as `polars.col` or `polars.when`";
-/// What follows the function an expression begins with, where another call stands.
+    "a function call that is the root of an expression, such as `polars.col` or `polars.when`";
+/// What follows the root function of an expression, where another call is given.
 const EXPRESSION_METHOD: &str =
     "an `Expr` method, or `then`, `when` or `otherwise` after `polars.when(...)`";
 
@@ -575,7 +575,7 @@ impl Builder<'_> {
 
     /// Whether the function that begins an expression may stand in the named
     /// positions that hold the expression, as the named rules beside the
-    /// tables of allowed combinations say: `element` stands only in a pivot's
+    /// tables of allowed combinations say: `element` is given only in a pivot's
     /// aggregate. Nothing else is asked of the tables here. A row of the
     /// context table was measured with the expression ending at one entry,
     /// with one argument, such as a bare `element()` or a `lit(1)` without an
@@ -584,7 +584,7 @@ impl Builder<'_> {
     /// there is nothing to ask. Polars decides the rest when the step is
     /// built.
     fn allowed_in_context(&self, entry: &Entry) -> Result<(), Stop> {
-        let Some(context) = Context::from_positions(&self.positions) else {
+        let Some(context) = Context::from_context_positions(&self.positions) else {
             return Ok(());
         };
         match allowed::rule_forbids(entry, context) {
@@ -627,8 +627,8 @@ impl Builder<'_> {
                     let (method_entry, build) = self.operation(method)?;
                     let arguments = self.arguments(method, method_entry)?;
                     match build {
-                        Build::GroupedStep(build) => {
-                            if Outer::Having.host().0 == method.entry_id() {
+                        Build::GroupedMethod(build) => {
+                            if Outer::Having.step_and_parameter().0 == method.entry_id() {
                                 self.remember_conditions(&arguments)?;
                             }
                             group = self.built(build(group, &arguments))?
@@ -637,7 +637,7 @@ impl Builder<'_> {
                             // The calls that finish a group by without aggregates of their own,
                             // `agg` given none and `len`, read no column of the table. The others,
                             // as the sum, the first values and the head, aggregate every column
-                            // that is no key, which is a column read, so no window stands in a
+                            // that is no key, which is a column read, so no window is in a
                             // group by they finish without a column of the table to size it by.
                             match Finish::of(method_entry) {
                                 Some(Finish::Rows) => {
@@ -668,7 +668,7 @@ impl Builder<'_> {
         }
     }
 
-    /// Keeps the conditions of a call of `having`, with where each stands.
+    /// Keeps the conditions of a call of `having`, with the location of each.
     fn remember_conditions(&mut self, arguments: &Arguments) -> Result<(), Stop> {
         let conditions = self.built(group_conditions(arguments))?;
         for (at, condition) in conditions.into_iter().enumerate() {
@@ -683,7 +683,7 @@ impl Builder<'_> {
     }
 
     /// Refuses a group by where Polars' own analysis of its keys, conditions and aggregates says
-    /// that none reads a column of the table, one key is not one value and a window stands in one of
+    /// that none reads a column of the table, one key is not one value and a window is in one of
     /// them: the engine plans the window without a column of the table to size it by. `positional`
     /// is how many keys are given by position, and `aggregates` are those of the call that finishes
     /// the group by, those given by position first, as `by` and `aggs` place them.
@@ -701,7 +701,7 @@ impl Builder<'_> {
             .iter()
             .map(|(_, condition)| condition.clone())
             .collect();
-        let Some(window) = crate::catalog::window_planned_without_a_column(
+        let Some(window) = crate::catalog::window_resolved_without_a_column(
             keys,
             &conditions,
             aggregates,
@@ -710,8 +710,8 @@ impl Builder<'_> {
             return Ok(());
         };
         let refusal = allowed::rule_refusal(Rule::GroupWindowReadsTheTable);
-        // The path ends at the method that finishes the group by, which is not where the window
-        // stands.
+        // The path ends at the method that finishes the group by, which is not the location of
+        // the window.
         let mut path = self.path.clone();
         path.pop();
         let in_keys = |at: usize| {
@@ -764,8 +764,8 @@ impl Builder<'_> {
         };
         let refusal = allowed::rule_refusal(Rule::GroupKeysDependOnTheTable);
         let mut path = self.path.clone();
-        // The path ends at the method that finishes the group by, which is not where the key
-        // stands.
+        // The path ends at the method that finishes the group by, which is not the location of
+        // the key.
         path.pop();
         path.extend(if at < positional {
             [Segment::Parameter("by".to_owned()), Segment::Item(at)]
@@ -807,12 +807,12 @@ impl Builder<'_> {
         for argument in call.arguments() {
             self.path
                 .push(Segment::Parameter(argument.parameter().to_owned()));
-            let position = Position::of_parameter(id, argument.parameter());
+            let position = ContextPosition::of_parameter(id, argument.parameter());
             self.positions.extend(position);
             // An expression in a position that is evaluated against another
             // table's columns, as a join's `right_on` is, sees that table's.
             let other = match position {
-                Some(Position::Outer(outer)) => outer
+                Some(ContextPosition::Outer(outer)) => outer
                     .evaluated_against()
                     .and_then(|name| call.argument(name)),
                 _ => None,
@@ -875,7 +875,7 @@ impl Builder<'_> {
         // execution the walk refuses an invalid pattern first, and a step it refuses is not
         // built; this asks Polars of what the walk let through, and of an execution that is not
         // traced.
-        for (parameter, text) in patterns(call, entry) {
+        for (parameter, pattern) in patterns(call, entry) {
             let typed_expression = entry.parameters().iter().any(|known| {
                 known.name() == parameter && matches!(known.kind(), Kind::Expression(_))
             });
@@ -883,7 +883,7 @@ impl Builder<'_> {
                 self.checked(
                     self.questions
                         .engine
-                        .check_pattern(self.questions.request, text),
+                        .check_pattern(self.questions.request, pattern),
                     |error| BuildError::NotAPattern {
                         parameter: parameter.into(),
                         error,
@@ -912,14 +912,16 @@ impl Builder<'_> {
                 Argument::Dtype(try_to_polars_dtype(dtype.as_dtype()).map_err(|error| {
                     Stop::Located {
                         path: Vec::new(),
-                        cause: Some(Box::new(RunCause::Planning(native_diagnostic(error)))),
+                        cause: Some(Box::new(RunCause::SchemaResolution(native_diagnostic(
+                            error,
+                        )))),
                     }
                 })?)
             }
-            Value::Duration(text) => Argument::Duration(text.clone()),
-            Value::Pattern(text) => Argument::Pattern(text.clone()),
+            Value::Duration(duration) => Argument::Duration(duration.clone()),
+            Value::Pattern(pattern) => Argument::Pattern(pattern.clone()),
             Value::TimeZone(zone) => Argument::TimeZone(zone.clone()),
-            Value::Path(text) => Argument::Path(text.clone()),
+            Value::Path(path) => Argument::Path(path.clone()),
             Value::Table(name) => {
                 match table(self.engine, self.inputs, name).map_err(Stop::Engine)? {
                     Some(table) => Argument::Table(table),
@@ -1015,14 +1017,14 @@ impl Builder<'_> {
                     }
                     _ => TemporalDtype::Unknown,
                 };
-                for &(parameter, text, using) in &durations {
+                for &(parameter, duration, using) in &durations {
                     if using.follows_a_key() {
                         continue;
                     }
                     self.checked(
                         self.questions.engine.check_duration(
                             self.questions.request,
-                            text,
+                            duration,
                             using,
                             &temporal,
                         ),
@@ -1061,7 +1063,7 @@ impl Builder<'_> {
             let arguments = self.arguments(method, method_entry)?;
             // The length of a window follows the key it is given, which the arguments are built to
             // tell: a key that is not given has no bearing on its length.
-            for &(parameter, text, using) in &durations {
+            for &(parameter, duration, using) in &durations {
                 if !using.follows_a_key() {
                     continue;
                 }
@@ -1074,9 +1076,12 @@ impl Builder<'_> {
                     continue;
                 };
                 self.checked(
-                    self.questions
-                        .engine
-                        .check_duration(self.questions.request, text, using, &on),
+                    self.questions.engine.check_duration(
+                        self.questions.request,
+                        duration,
+                        using,
+                        &on,
+                    ),
                     |error| BuildError::NotADuration {
                         parameter: parameter.into(),
                         error,
@@ -1107,7 +1112,7 @@ impl Builder<'_> {
                     let receiver = self.built(condition.into_expr())?;
                     Built::Expr(self.built(build(receiver, &arguments))?)
                 }
-                (Build::ConditionStep(build), Built::Condition(condition)) => {
+                (Build::ConditionMethod(build), Built::Condition(condition)) => {
                     Built::Condition(self.built(build(condition, &arguments))?)
                 }
                 (Build::ConditionEnd(build), Built::Condition(condition)) => {
@@ -1229,12 +1234,12 @@ impl Builder<'_> {
     }
 
     /// The dtype `state` has where the report says it, when the dtypes are wanted: what it gives
-    /// where it stands. In an aggregate or a predicate of a group by that is what it gives for
+    /// at its location. In an aggregate or a predicate of a group by that is what it gives for
     /// each group, which is a value for an expression that aggregates and a list of the values
     /// of the group for one that does not; anywhere else it is [`resolve`](Self::resolve)'s.
     fn traced(&self, state: &Built, from_element: bool) -> Option<NativeResolution> {
         let in_a_group = matches!(
-            Context::from_positions(&self.positions).map(|context| context.outer()),
+            Context::from_context_positions(&self.positions).map(|context| context.outer()),
             Some(Outer::Aggregate | Outer::Having)
         );
         let (Some(keys), Some(probe), true, false) =
@@ -1326,13 +1331,13 @@ impl Builder<'_> {
             if let Some((segment, reason)) = refused {
                 return StepRefusal::new(
                     trace.location().clone().then(segment),
-                    RunCause::Planning(reason),
+                    RunCause::SchemaResolution(reason),
                 );
             }
         }
         StepRefusal::new(
             self.base.clone(),
-            RunCause::Planning(native_diagnostic(error)),
+            RunCause::SchemaResolution(native_diagnostic(error)),
         )
     }
 }
@@ -1422,7 +1427,7 @@ mod tests {
                 &engine,
                 &request,
                 &Inputs::new(),
-                DocumentMode::Plan {
+                DocumentMode::SchemaResolution {
                     source: &source,
                     stop: &|| false,
                 },
@@ -1485,12 +1490,12 @@ mod tests {
             (
                 &unknown,
                 &[][..],
-                "exprs item 1, the start: there is no entry",
+                "exprs item 1, the root: there is no entry",
             ),
             (
                 &wrong_condition,
                 &[][..],
-                "exprs item 1, link 1: When.then needs `when`",
+                "exprs item 1, method 1: When.then needs `when`",
             ),
             (
                 &wrong_position,
@@ -1500,12 +1505,12 @@ mod tests {
             (
                 &non_finite_sibling,
                 &[][..],
-                "abs_tol: a number must be finite",
+                "abs_tol: a float must be finite",
             ),
             (
                 &group,
                 &methods[..],
-                "link 2: LazyGroupBy.having needs `group_by`",
+                "method 2: LazyGroupBy.having needs `group_by`",
             ),
         ] {
             let result = run(call, methods, 0);
@@ -1538,7 +1543,7 @@ mod tests {
             &engine,
             &request,
             &Inputs::new(),
-            DocumentMode::Plan {
+            DocumentMode::SchemaResolution {
                 source: &source,
                 stop: &|| false,
             },
@@ -1586,7 +1591,7 @@ mod tests {
                     &engine,
                     &request,
                     inputs,
-                    DocumentMode::Plan { source, stop: &|| false },
+                    DocumentMode::SchemaResolution { source, stop: &|| false },
                     std::slice::from_ref(&id),
                     &mut Admit { id: &id, call: &call, methods: &[], ordinal: 0, on_turn: None },
                 ),

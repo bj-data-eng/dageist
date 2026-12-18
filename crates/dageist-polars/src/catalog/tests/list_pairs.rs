@@ -67,15 +67,7 @@ fn rows(built: Expr) -> Rows {
         .expect("lists")
         .amortized_iter()
         .map(|row| row.map(|row| row.as_ref().clone()))
-        .map(|row| {
-            row.map(|values| {
-                values
-                    .i64()
-                    .expect("whole numbers")
-                    .iter()
-                    .collect::<Vec<_>>()
-            })
-        })
+        .map(|row| row.map(|values| values.i64().expect("integers").iter().collect::<Vec<_>>()))
         .collect()
 }
 
@@ -150,7 +142,7 @@ fn a_set_of_two_lists_is_a_list_of_the_receivers_dtype() {
 
 // pl.col("l").list.set_union(pl.lit([2, 9])) gives [[1, 2, 9], [3, 2, 9], None, [2, 9]]
 #[test]
-fn a_set_meets_a_list_literal_beside_every_row() {
+fn a_set_broadcasts_a_list_literal_beside_every_row() {
     let list_literal = function(
         "polars.lit",
         &Arguments::new().with(
@@ -303,7 +295,7 @@ fn dot_multiplies_two_arrays_by_their_indices_and_sums() {
         .column("out")
         .expect("a column")
         .i64()
-        .expect("whole numbers")
+        .expect("integers")
         .iter()
         .collect();
     assert_eq!(values, vec![Some(3), Some(14), Some(33), Some(40)]);
@@ -311,7 +303,7 @@ fn dot_multiplies_two_arrays_by_their_indices_and_sums() {
 
 // pl.col("x").arr.dot(pl.lit([1, 10]).list.to_array(2)) gives [21, 43, 65, 87]
 #[test]
-fn dot_meets_an_array_that_is_the_same_for_every_row() {
+fn dot_broadcasts_an_array_that_is_the_same_for_every_row() {
     let list_literal = function(
         "polars.lit",
         &Arguments::new().with(
@@ -332,7 +324,7 @@ fn dot_meets_an_array_that_is_the_same_for_every_row() {
         .column("out")
         .expect("a column")
         .i64()
-        .expect("whole numbers")
+        .expect("integers")
         .iter()
         .collect();
     assert_eq!(values, vec![Some(21), Some(43), Some(65), Some(87)]);

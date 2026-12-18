@@ -99,8 +99,8 @@ pub(super) async fn write_frame(
             if !state.may_have_written() {
                 return Err(WorkerFailure::Unexpected("a written reusable request").into());
             }
-            if signal == CallSignal::Stop(StoppableCall::Plan) {
-                request.claim_plan_stop()?;
+            if signal == CallSignal::Stop(StoppableCall::SchemaResolution) {
+                request.claim_schema_resolution_stop()?;
             }
             write_wire_frame(output, &frame).await?;
             Ok(WriteReceipt::Signal(scope, signal))

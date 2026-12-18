@@ -88,16 +88,16 @@ fn streamed_requests_and_replies() {
     let fixture = Fixture::new();
     let client = fixture.client("stream-echo", TimeZonePolicy::Validate);
     let initial = ready(&client);
-    let text = large_string();
-    let answer = read_date(&client, &text);
+    let string = large_string();
+    let answer = parse_date(&client, &string);
     assert!(
-        answer.strip_prefix("1:") == Some(text.as_str()),
+        answer.strip_prefix("1:") == Some(string.as_str()),
         "large echo differs"
     );
     assert!(epoch_marker(&fixture.0, "received-transfer", initial.epoch).exists());
     assert!(epoch_marker(&fixture.0, "sent-transfer", initial.epoch).exists());
     assert_eq!(
-        read_date(&client, "ordinary request again"),
+        parse_date(&client, "ordinary request again"),
         "2:ordinary request again"
     );
     assert_eq!(ready(&client).epoch, initial.epoch);
@@ -112,13 +112,13 @@ fn oversized_control_is_rejected_before_writing() {
     let initial = ready(&client);
     let error = {
         // The literal alone fills 64 MiB, before the JSON envelope and final budget.
-        let text = "x".repeat(64 * 1024 * 1024);
-        question_failure(client.read_date(&context(Duration::from_secs(15)), &text))
+        let string = "x".repeat(64 * 1024 * 1024);
+        question_failure(client.parse_date(&context(Duration::from_secs(15)), &string))
     };
     let failure = worker_failure(&error);
     assert!(matches!(failure.underlying(), WorkerFailure::Encode(_)));
     assert_eq!(failure.retired_epoch(), None);
-    let answer = read_date(&client, "ordinary query after oversized control");
+    let answer = parse_date(&client, "ordinary query after oversized control");
     assert!(matches!(
         answer.as_str(),
         "1:ordinary query after oversized control" | "2:ordinary query after oversized control"
@@ -141,7 +141,7 @@ fn streamed_reply_faults() {
         let client = fixture.client(scenario, TimeZonePolicy::Validate);
         let initial = ready(&client);
         let request = context(CALL_BUDGET);
-        let error = question_failure(client.read_date(&request, "request a streamed fault"));
+        let error = question_failure(client.parse_date(&request, "request a streamed fault"));
         let failure = worker_failure(&error);
         let request_id = if scenario == "stream-scope" {
             None
@@ -193,7 +193,8 @@ fn interrupted_streamed_reply() {
     let initial = ready(&client);
     let request = context(CALL_BUDGET);
     thread::scope(|scope| {
-        let active = scope.spawn(|| client.read_date(&request, "request a partial streamed reply"));
+        let active =
+            scope.spawn(|| client.parse_date(&request, "request a partial streamed reply"));
         wait_for_path(&epoch_marker(
             &fixture.0,
             "first-reply-chunk",
@@ -215,9 +216,9 @@ fn blocked_request_checks_early_response_scope() {
         let fixture = Fixture::new();
         let client = fixture.client(scenario, TimeZonePolicy::Validate);
         let initial = ready(&client);
-        let text = large_string();
+        let string = large_string();
         let request = context(CALL_BUDGET);
-        let error = question_failure(client.read_date(&request, &text));
+        let error = question_failure(client.parse_date(&request, &string));
         if scenario == "stream-early-expiry" {
             assert!(error.is_deadline_exceeded());
         } else {
@@ -245,7 +246,7 @@ fn blocked_request_validates_exact_early_answer() {
     let client = fixture.client("stream-early-wrong-answer", TimeZonePolicy::Validate);
     let initial = ready(&client);
     let request = context(CALL_BUDGET);
-    let error = question_failure(client.read_date(&request, &large_string()));
+    let error = question_failure(client.parse_date(&request, &large_string()));
 
     assert!(
         !error.is_deadline_exceeded(),
@@ -316,9 +317,9 @@ fn frame_release_during_overlap() {
     let frame = scan_fixture(&client);
 
     thread::scope(|scope| {
-        let anchor = scope.spawn(|| read_date(&client, "held release anchor"));
+        let anchor = scope.spawn(|| parse_date(&client, "held release anchor"));
         wait_for_path(&marker("release-anchor-open"));
-        let progress = scope.spawn(|| read_date(&client, "release progress"));
+        let progress = scope.spawn(|| parse_date(&client, "release progress"));
         wait_for_path(&marker("release-progress-open"));
         assert!(!anchor.is_finished());
         assert!(!progress.is_finished());
@@ -326,7 +327,7 @@ fn frame_release_during_overlap() {
         drop(frame);
         wait_for_path(&marker("overlap-release-observed"));
         assert_eq!(progress.join().unwrap(), "3:release progress");
-        assert_eq!(read_date(&client, "later overlap"), "4:later overlap");
+        assert_eq!(parse_date(&client, "later overlap"), "4:later overlap");
         assert!(!anchor.is_finished());
         fs::write(marker("release-answer-anchor"), []).unwrap();
         assert_eq!(anchor.join().unwrap(), "2:held release anchor");
@@ -360,7 +361,7 @@ fn frame_operations_and_last_clone_release() {
     drop(original);
     let schema = client.schema(&context(CALL_BUDGET), &retained).unwrap();
     let fields: Vec<_> = schema
-        .fields()
+        .columns()
         .iter()
         .map(|field| (field.name(), field.dtype()))
         .collect();
@@ -425,7 +426,7 @@ fn frame_capability_is_required() {
     ));
     assert_eq!(failure.retired_epoch(), None);
     assert_eq!(
-        read_date(&client, "healthy questions"),
+        parse_date(&client, "healthy questions"),
         "1:healthy questions"
     );
     assert_eq!(ready(&client).epoch, initial.epoch);
@@ -702,7 +703,7 @@ fn mixed_inputs(client: &EngineClient) -> (Frame, ConnectedColumn, Inputs) {
         .unwrap();
     assert_eq!(column.dtype(), &Dtype::UInt16);
     let scalar = client
-        .read_parameter(&context(CALL_BUDGET), "Int128", FIXTURE_PARAMETER)
+        .parse_parameter(&context(CALL_BUDGET), "Int128", FIXTURE_PARAMETER)
         .unwrap();
     assert_eq!(scalar.dtype(), &Dtype::Int128);
     assert_eq!(scalar.value(), &ScalarValue::Integer(i128::MAX));

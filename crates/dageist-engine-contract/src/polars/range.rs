@@ -222,16 +222,22 @@ impl fmt::Display for RangeError {
         match self {
             Self::ZeroStep => formatter.write_str("step must not be zero"),
             Self::IntegerDtype(dtype) => {
-                write!(formatter, "a range of {dtype} is no range of whole numbers")
+                write!(formatter, "a range of {dtype} is not a range of integers")
             }
-            Self::BoundOutsideDtype { endpoint, value, dtype, least, most } => {
+            Self::BoundOutsideDtype {
+                endpoint,
+                value,
+                dtype,
+                least,
+                most,
+            } => {
                 let name = match endpoint {
                     RangeEndpoint::Start => "start",
                     RangeEndpoint::End => "end",
                 };
                 write!(
                     formatter,
-                    "the {name} {value} is no whole number {dtype} holds, which are from {least} to {most}"
+                    "the {name} {value} is not an integer that {dtype} holds, which are from {least} to {most}"
                 )
             }
             Self::TooManyValues(count) => write!(
@@ -239,21 +245,27 @@ impl fmt::Display for RangeError {
                 "{count} values are more than Polars holds in a column, which is at most {MAX_RANGE_VALUES}"
             ),
             Self::NegativeSamples(count) => {
-                write!(formatter, "num_samples must be a non-negative integer, got {count}")
+                write!(
+                    formatter,
+                    "num_samples must be a non-negative integer, got {count}"
+                )
             }
             Self::NegativeRepeats(count) => {
                 write!(formatter, "n must not be negative, got {count}")
             }
             Self::NonPositiveInterval => formatter.write_str(
-                "`interval` must be positive: Polars refuses an interval of nothing or below nothing, \
+                "`interval` must be positive: Polars refuses a zero or negative interval, \
                  unless the end is before the start, where it gives no value",
             ),
-            Self::DateInterval(text) => write!(
+            Self::DateInterval(string) => write!(
                 formatter,
-                "`interval` input for `date_range` must consist of full days, got: {text}"
+                "`interval` input for `date_range` must consist of full days, got: {string}"
             ),
             Self::TimeIntervalUnit(unit) => {
-                write!(formatter, "invalid interval unit for time_range: found '{unit}'")
+                write!(
+                    formatter,
+                    "invalid interval unit for time_range: found '{unit}'"
+                )
             }
             Self::IntervalBelowUnit { interval, unit } => write!(
                 formatter,

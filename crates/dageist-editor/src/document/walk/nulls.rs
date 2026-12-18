@@ -1,7 +1,7 @@
 //! Where a null reaches an expression, and the comparisons and aggregates that Polars
 //! folds or evaluates.
 
-use super::counts::{is_counting, is_one_value, operands, wholly_single};
+use super::counts::{is_an_aggregation, is_counting, operands, wholly_single};
 use super::integers::{holds_a_replacement_of_columns, is_a_negative_integer};
 use crate::document::model::{admitted_entry, checked_call, checked_expression};
 use dageist_catalog::Comparison;
@@ -119,7 +119,7 @@ fn is_a_bound(method: &Call) -> bool {
 /// [`holds_what_polars_evaluates`]. Where a join's key is judged elementwise a subtraction with a
 /// null drops no aggregate: the key `k != f.len() - null` is not elementwise.
 fn holds_an_aggregate(expression: &Expression) -> bool {
-    holds_what_polars_evaluates(expression, &is_one_value)
+    holds_what_polars_evaluates(expression, &is_an_aggregation)
 }
 
 /// Whether an expression holds a call that `is_held` says yes to and that Polars evaluates, at any

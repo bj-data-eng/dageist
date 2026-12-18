@@ -14,11 +14,11 @@ mod source;
 pub use artifact::*;
 #[cfg(all(feature = "execution", unix))]
 pub mod campaign;
-pub mod engine;
+pub mod coverage_engine;
 #[cfg(all(feature = "execution", unix))]
-mod engine_identity;
+mod coverage_engine_identity;
 #[cfg(all(feature = "execution", unix))]
-pub mod engine_minimization;
+pub mod coverage_engine_minimization;
 #[cfg(feature = "execution")]
 pub mod execution;
 pub mod reduction;

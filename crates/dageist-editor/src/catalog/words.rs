@@ -125,9 +125,9 @@ struct DtypesWords {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum SummaryWord {
     /// What a list of no columns is called.
-    NoFields,
+    NoColumns,
     /// A list of more columns than are named, by how many there are.
-    Fields,
+    Columns,
     /// What a sort orders by.
     SortedBy,
     /// What a grouping groups by.
@@ -143,7 +143,7 @@ pub enum SummaryWord {
     /// A comparison: the column, the sign and the value.
     Compared,
     /// A column that is not picked yet.
-    Field,
+    Column,
     /// A new name that is not picked yet.
     Name,
     /// A value that is not picked yet.
@@ -173,8 +173,8 @@ pub enum SummaryWord {
 impl SummaryWord {
     /// Every word, in the order a language file lists them.
     pub const ALL: [Self; 22] = [
-        Self::NoFields,
-        Self::Fields,
+        Self::NoColumns,
+        Self::Columns,
         Self::SortedBy,
         Self::GroupedBy,
         Self::JoinedOn,
@@ -182,7 +182,7 @@ impl SummaryWord {
         Self::Renamed,
         Self::EveryColumn,
         Self::Compared,
-        Self::Field,
+        Self::Column,
         Self::Name,
         Self::Value,
         Self::Condition,
@@ -201,8 +201,8 @@ impl SummaryWord {
     #[must_use]
     pub const fn key(self) -> &'static str {
         match self {
-            Self::NoFields => "no_fields",
-            Self::Fields => "fields",
+            Self::NoColumns => "no_columns",
+            Self::Columns => "columns",
             Self::SortedBy => "sorted_by",
             Self::GroupedBy => "grouped_by",
             Self::JoinedOn => "joined_on",
@@ -210,7 +210,7 @@ impl SummaryWord {
             Self::Renamed => "renamed",
             Self::EveryColumn => "every_column",
             Self::Compared => "compared",
-            Self::Field => "field",
+            Self::Column => "column",
             Self::Name => "name",
             Self::Value => "value",
             Self::Condition => "condition",
@@ -230,15 +230,15 @@ impl SummaryWord {
     #[must_use]
     pub const fn placeholders(self) -> &'static [&'static str] {
         match self {
-            Self::Fields | Self::AllOf => &["count"],
-            Self::SortedBy | Self::GroupedBy => &["fields"],
-            Self::JoinedOn => &["table", "fields"],
-            Self::PivotedOn => &["field"],
+            Self::Columns | Self::AllOf => &["count"],
+            Self::SortedBy | Self::GroupedBy => &["columns"],
+            Self::JoinedOn => &["table", "columns"],
+            Self::PivotedOn => &["column"],
             Self::Renamed => &["from", "to"],
             Self::EveryColumn => &["dtype"],
-            Self::Compared => &["field", "sign", "value"],
-            Self::NoFields
-            | Self::Field
+            Self::Compared => &["column", "sign", "value"],
+            Self::NoColumns
+            | Self::Column
             | Self::Name
             | Self::Value
             | Self::Condition
@@ -259,34 +259,34 @@ impl SummaryWord {
 /// misspelled, left out or given to a word that does not have it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SummaryPhrase<'a> {
-    /// See [`SummaryWord::NoFields`].
-    NoFields,
-    /// See [`SummaryWord::Fields`].
-    Fields {
+    /// See [`SummaryWord::NoColumns`].
+    NoColumns,
+    /// See [`SummaryWord::Columns`].
+    Columns {
         /// How many columns there are.
         count: usize,
     },
     /// See [`SummaryWord::SortedBy`].
     SortedBy {
         /// The columns, already listed.
-        fields: &'a str,
+        columns: &'a str,
     },
     /// See [`SummaryWord::GroupedBy`].
     GroupedBy {
         /// The columns, already listed.
-        fields: &'a str,
+        columns: &'a str,
     },
     /// See [`SummaryWord::JoinedOn`].
     JoinedOn {
         /// The table that is joined.
         table: &'a str,
         /// The columns that are matched, already listed.
-        fields: &'a str,
+        columns: &'a str,
     },
     /// See [`SummaryWord::PivotedOn`].
     PivotedOn {
         /// The column whose values become columns.
-        field: &'a str,
+        column: &'a str,
     },
     /// See [`SummaryWord::Renamed`].
     Renamed {
@@ -303,14 +303,14 @@ pub enum SummaryPhrase<'a> {
     /// See [`SummaryWord::Compared`].
     Compared {
         /// The column.
-        field: &'a str,
+        column: &'a str,
         /// The sign, written.
         sign: &'a str,
         /// The value.
         value: &'a str,
     },
-    /// See [`SummaryWord::Field`].
-    Field,
+    /// See [`SummaryWord::Column`].
+    Column,
     /// See [`SummaryWord::Name`].
     Name,
     /// See [`SummaryWord::Value`].
@@ -345,8 +345,8 @@ impl SummaryPhrase<'_> {
     #[must_use]
     pub const fn word(self) -> SummaryWord {
         match self {
-            Self::NoFields => SummaryWord::NoFields,
-            Self::Fields { .. } => SummaryWord::Fields,
+            Self::NoColumns => SummaryWord::NoColumns,
+            Self::Columns { .. } => SummaryWord::Columns,
             Self::SortedBy { .. } => SummaryWord::SortedBy,
             Self::GroupedBy { .. } => SummaryWord::GroupedBy,
             Self::JoinedOn { .. } => SummaryWord::JoinedOn,
@@ -354,7 +354,7 @@ impl SummaryPhrase<'_> {
             Self::Renamed { .. } => SummaryWord::Renamed,
             Self::EveryColumn { .. } => SummaryWord::EveryColumn,
             Self::Compared { .. } => SummaryWord::Compared,
-            Self::Field => SummaryWord::Field,
+            Self::Column => SummaryWord::Column,
             Self::Name => SummaryWord::Name,
             Self::Value => SummaryWord::Value,
             Self::Condition => SummaryWord::Condition,
@@ -373,27 +373,31 @@ impl SummaryPhrase<'_> {
     /// What fills each placeholder of the word's template, by the placeholder's name.
     pub(super) fn fill(self) -> Vec<(&'static str, String)> {
         match self {
-            Self::Fields { count } | Self::AllOf { count } => {
+            Self::Columns { count } | Self::AllOf { count } => {
                 vec![("count", count.to_string())]
             }
-            Self::SortedBy { fields } | Self::GroupedBy { fields } => {
-                vec![("fields", fields.to_owned())]
+            Self::SortedBy { columns } | Self::GroupedBy { columns } => {
+                vec![("columns", columns.to_owned())]
             }
-            Self::JoinedOn { table, fields } => {
-                vec![("table", table.to_owned()), ("fields", fields.to_owned())]
+            Self::JoinedOn { table, columns } => {
+                vec![("table", table.to_owned()), ("columns", columns.to_owned())]
             }
-            Self::PivotedOn { field } => vec![("field", field.to_owned())],
+            Self::PivotedOn { column } => vec![("column", column.to_owned())],
             Self::EveryColumn { dtype } => vec![("dtype", (*dtype).to_owned())],
             Self::Renamed { from, to } => {
                 vec![("from", from.to_owned()), ("to", to.to_owned())]
             }
-            Self::Compared { field, sign, value } => vec![
-                ("field", field.to_owned()),
+            Self::Compared {
+                column,
+                sign,
+                value,
+            } => vec![
+                ("column", column.to_owned()),
                 ("sign", sign.to_owned()),
                 ("value", value.to_owned()),
             ],
-            Self::NoFields
-            | Self::Field
+            Self::NoColumns
+            | Self::Column
             | Self::Name
             | Self::Value
             | Self::Condition
@@ -726,7 +730,7 @@ fn as_string(value: &Value, path: &str) -> Result<String, WordsError> {
         .map(str::to_owned)
         .ok_or_else(|| WordsError::WrongType {
             path: path.to_owned(),
-            expected: "text",
+            expected: "string",
         })
 }
 
@@ -735,7 +739,7 @@ fn array_of_strings(value: &Value, path: &str) -> Result<Vec<String>, WordsError
         .as_array()
         .ok_or_else(|| WordsError::WrongType {
             path: path.to_owned(),
-            expected: "a list of text",
+            expected: "a list of strings",
         })?
         .iter()
         .map(|item| as_string(item, path))

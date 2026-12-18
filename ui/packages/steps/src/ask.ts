@@ -27,7 +27,7 @@ import { HostError, engineStateOf } from '@dageist/host';
 import { useHost } from './EngineProvider';
 import type { Outcome } from './model/latest';
 import { Latest } from './model/latest';
-import type { Frame } from './model/frame';
+import type { Schema } from './model/schema';
 import { tablesOf } from './model/inputs';
 import { candidateKey, prepareFits, prepareOptions, prepareReadings } from './model/offers';
 import type { PreparedFit, PreparedOption, PreparedReading } from './model/offers';
@@ -155,12 +155,12 @@ export function useOptions(ask: OptionsAsk | null): Asked<ReadonlyMap<string, Pr
  */
 export function useStepEntries(
   open: boolean,
-  frame: Frame,
+  schema: Schema,
   node: NodeView,
 ): Asked<ReadonlySet<string>> {
   const request: StepEntriesRequest | null = open
     ? {
-        columns: frame.map((column) => column.name),
+        columns: schema.map((column) => column.name),
         tables: tablesOf(node).map((table) => table.name),
       }
     : null;
@@ -174,7 +174,7 @@ export function useStepEntries(
 /** What the fits of candidates are asked about. */
 export interface FitSlot {
   /** The positions that hold the expression a candidate would begin, or `null`. */
-  readonly start: FitsRequest['start'];
+  readonly rootContextPositions: FitsRequest['rootContextPositions'];
   /** The argument a candidate would be given, or `null`. */
   readonly argument: FitsRequest['argument'];
 }
@@ -191,12 +191,12 @@ function useFitsOf(
     () =>
       slot === null || candidates === null || candidates.length === 0
         ? null
-        : { start: slot.start, argument: slot.argument, candidates },
+        : { rootContextPositions: slot.rootContextPositions, argument: slot.argument, candidates },
     [slot, candidates],
   );
   return useAsk<FitsRequest, Fits>(request, async (host, asked) => {
     const view: FitsView = await host.candidateFits(asked);
-    return prepareFits(asked.candidates, view, asked.start !== null);
+    return prepareFits(asked.candidates, view, asked.rootContextPositions !== null);
   });
 }
 
@@ -204,9 +204,9 @@ function useFitsOf(
  * Returns the columns of `frame` and the connected values and lists of `node` as candidates, one
  * for each dtype.
  */
-export function listedCandidates(frame: Frame, node: NodeView): readonly CandidateRequest[] {
+export function listedCandidates(schema: Schema, node: NodeView): readonly CandidateRequest[] {
   const found = new Map<string, CandidateRequest>();
-  for (const column of frame) {
+  for (const column of schema) {
     const candidate: CandidateRequest = { kind: 'column', dtype: column.dtype };
     found.set(candidateKey(candidate), candidate);
   }
@@ -232,10 +232,10 @@ export interface CandidateFits {
 export function useCandidateFits(
   slot: FitSlot | null,
   open: boolean,
-  frame: Frame,
+  schema: Schema,
   node: NodeView,
 ): CandidateFits {
-  const listed = useMemo(() => listedCandidates(frame, node), [frame, node]);
+  const listed = useMemo(() => listedCandidates(schema, node), [schema, node]);
   return { listed: useFitsOf(open ? slot : null, listed) };
 }
 
@@ -264,10 +264,10 @@ export function useReadLiteral(ask: LiteralAsk | null): Asked<readonly PreparedR
       : {
           text: ask.text,
           target: ask.target,
-          start: ask.slot?.start ?? null,
+          rootContextPositions: ask.slot?.rootContextPositions ?? null,
           argument: ask.slot?.argument ?? null,
         };
   return useAsk<LiteralTargetRequest, readonly PreparedReading[]>(request, async (host, asked) =>
-    prepareReadings(await host.readLiteral(asked), asked.start !== null),
+    prepareReadings(await host.readLiteral(asked), asked.rootContextPositions !== null),
   );
 }

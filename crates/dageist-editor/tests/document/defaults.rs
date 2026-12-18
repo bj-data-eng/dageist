@@ -4,7 +4,7 @@
 //! `Expr.shift(n=1)`, `Expr.over(descending=False, mapping_strategy="group_to_rows")`.
 
 use crate::support::{
-    call, col_then, document, expression_from, field, integer_literal, many, named, step,
+    call, col_then, column_argument, document, expression_from, integer_literal, many, named, step,
 };
 use dageist_editor::document::Document;
 use dageist_engine_contract::{Location, Segment, TimeZonePolicy};
@@ -31,8 +31,8 @@ fn words(location: &Location) -> String {
             Segment::Item(at) => format!("item {at}"),
             Segment::Key(at) => format!("key {at}"),
             Segment::Value(at) => format!("value {at}"),
-            Segment::Root => "start".to_owned(),
-            Segment::Method(at) => format!("link {at}"),
+            Segment::Root => "root".to_owned(),
+            Segment::Method(at) => format!("method {at}"),
         })
         .collect::<Vec<_>>()
         .join("/")
@@ -53,8 +53,8 @@ fn is_default(entry: &str, arguments: Json, parameter: &str) -> bool {
 fn join_with(extra: Json) -> Json {
     let mut arguments = json!({
         "other": { "table": "lookup" },
-        "left_on": many(vec![field("a")]),
-        "right_on": many(vec![field("b")]),
+        "left_on": many(vec![column_argument("a")]),
+        "right_on": many(vec![column_argument("b")]),
     });
     for (name, value) in extra.as_object().expect("an object") {
         arguments[name] = value.clone();
@@ -100,7 +100,7 @@ fn a_list_and_pairs_are_at_the_default_when_they_are_empty_and_the_default_is_em
     ));
     assert!(!is_default(
         "LazyFrame.select",
-        json!({ "exprs": many(vec![field("a")]) }),
+        json!({ "exprs": many(vec![column_argument("a")]) }),
         "exprs"
     ));
     assert!(is_default(
@@ -127,7 +127,7 @@ fn a_single_boolean_for_every_key_is_at_the_default_when_it_equals_it() {
     let sort = |descending: Json| {
         is_default(
             "LazyFrame.sort",
-            json!({ "by": many(vec![field("a")]), "descending": descending }),
+            json!({ "by": many(vec![column_argument("a")]), "descending": descending }),
             "descending",
         )
     };
@@ -141,7 +141,7 @@ fn a_step_names_the_arguments_that_are_at_their_default() {
         "s",
         "LazyFrame.sort",
         json!({
-            "by": many(vec![field("a"), field("b")]),
+            "by": many(vec![column_argument("a"), column_argument("b")]),
             "descending": many(vec![boolean(false), boolean(false)]),
             "nulls_last": boolean(true),
             "maintain_order": boolean(false),
@@ -159,8 +159,8 @@ fn a_step_names_the_arguments_that_are_at_their_default() {
         json!({
             "other": { "table": "lookup" },
             "how": { "choice": "left" },
-            "left_on": many(vec![field("a")]),
-            "right_on": many(vec![field("b")]),
+            "left_on": many(vec![column_argument("a")]),
+            "right_on": many(vec![column_argument("b")]),
             "validate": { "choice": "m:m" },
         }),
     );
@@ -181,7 +181,7 @@ fn the_calls_inside_an_expression_name_theirs_at_the_position_of_their_method() 
                     call(
                         "Expr.over",
                         json!({
-                            "partition_by": many(vec![field("g")]),
+                            "partition_by": many(vec![column_argument("g")]),
                             "descending": boolean(false),
                             "mapping_strategy": { "choice": "join" },
                         }),
@@ -195,14 +195,14 @@ fn the_calls_inside_an_expression_name_theirs_at_the_position_of_their_method() 
     assert_eq!(
         defaulted(vec![shifted]),
         [
-            "named_exprs/value 0/link 0/n",
-            "named_exprs/value 0/link 1/descending"
+            "named_exprs/value 0/method 0/n",
+            "named_exprs/value 0/method 1/descending"
         ]
     );
 }
 
 #[test]
-fn a_list_for_each_item_is_at_the_default_only_when_it_has_one_value_for_each_item() {
+fn a_list_for_each_item_is_at_the_default_only_when_it_has_a_scalar_for_each_item() {
     // `sort(by=[a, b], descending=[False])` and `descending=[]` are refused, by Python Polars as
     // by the engine, for a list of another length than the keys: they are not the default.
     let sort = |by: Vec<Json>, more_by: Option<Vec<Json>>, descending: Json| {
@@ -212,7 +212,7 @@ fn a_list_for_each_item_is_at_the_default_only_when_it_has_one_value_for_each_it
         }
         defaulted(vec![step("s", "LazyFrame.sort", arguments)])
     };
-    let keys = || vec![field("a"), field("b")];
+    let keys = || vec![column_argument("a"), column_argument("b")];
     assert_eq!(
         sort(keys(), None, many(vec![boolean(false), boolean(false)])),
         ["descending"]
@@ -223,16 +223,16 @@ fn a_list_for_each_item_is_at_the_default_only_when_it_has_one_value_for_each_it
     // The keys are `by` and the items of `more_by` together.
     assert_eq!(
         sort(
-            vec![field("a")],
-            Some(vec![field("b")]),
+            vec![column_argument("a")],
+            Some(vec![column_argument("b")]),
             many(vec![boolean(false), boolean(false)])
         ),
         ["descending"]
     );
     assert!(
         sort(
-            vec![field("a")],
-            Some(vec![field("b")]),
+            vec![column_argument("a")],
+            Some(vec![column_argument("b")]),
             many(vec![boolean(false)])
         )
         .is_empty()
@@ -259,7 +259,7 @@ fn a_number_is_the_default_of_an_expression_only_as_the_count_it_is_the_default_
     );
     assert_eq!(
         shifted(integer_literal(1)),
-        ["named_exprs/value 0/link 0/n"]
+        ["named_exprs/value 0/method 0/n"]
     );
     assert!(shifted(float).is_empty());
     assert!(shifted(integer_literal(2)).is_empty());

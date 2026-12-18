@@ -1,7 +1,7 @@
 //! Native reports for identical condition branches and the actual cast schema.
 
 use crate::support::{
-    RequestContext, call, col_then, document, engine_context, field, fixture_engine,
+    RequestContext, call, col_then, column_argument, document, engine_context, fixture_engine,
     integer_literal, many, native_dtype, step, working_rows,
 };
 use dageist_editor::document::{Document, Outcome, Report, Walk};
@@ -87,22 +87,22 @@ fn dtype_of_the_column(report: &Report) -> DataType {
 fn a_method_that_follows_a_condition_of_identical_values_beside_many_predicates_is_not_one_value_in_a_native_report()
  {
     // `when(f).then(1).otherwise(1).mod(1)`: the values are one expression, so Polars may drop
-    // the predicate and the condition is one value or three, and a method that gives a value for
+    // the predicate and the condition is a scalar or three, and a method that gives a value for
     // each of what it follows, as the remainder does, gives the same number. It is no aggregate
     // that gives one value of any, so what is not counted is still not counted after it: Polars
-    // allows the strict replacement with a default of three that it would refuse beside one value.
+    // allows the strict replacement with a default of three that it would refuse beside a scalar.
     let one = || {
         json!({ "expression": { "root": call("polars.lit", json!({
             "value": { "integer": 1 }, "dtype": dtype("Int32") })), "methods": [] } })
     };
     let condition = json!({ "expression": {
-        "root": call("polars.when", json!({ "predicates": many(vec![field("f")]) })),
+        "root": call("polars.when", json!({ "predicates": many(vec![column_argument("f")]) })),
         "methods": [
             call("When.then", json!({ "statement": one() })),
             call("Then.otherwise", json!({ "statement": one() })),
             call("Expr.mod", json!({ "other": integer_literal(1) })),
             call("Expr.replace_strict", json!({
-                "old": field("a"), "new": field("f"), "default": field("f") })),
+                "old": column_argument("a"), "new": column_argument("f"), "default": column_argument("f") })),
         ],
     } });
     let report = report_of("LazyFrame.select", select(vec![condition]));

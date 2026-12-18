@@ -40,9 +40,9 @@ impl Document {
         if at > methods.len() {
             return Err(EditError::new(
                 step.clone(),
-                EditProblem::OutOfRange {
+                EditProblem::OutOfBounds {
                     index: at,
-                    len: methods.len(),
+                    length: methods.len(),
                 },
             ));
         }
@@ -68,7 +68,7 @@ impl Document {
         let old = held
             .methods()
             .get(at)
-            .ok_or_else(|| Fault::beyond(1, EditProblem::Nothing).at(call))?;
+            .ok_or_else(|| Fault::beyond(1, EditProblem::Absent).at(call))?;
         let made = group_call(entry, Some(old)).map_err(|fault| fault.shifted(1).at(call))?;
         let mut methods = held.methods().to_vec();
         if let Some(slot) = methods.get_mut(at) {
@@ -87,7 +87,7 @@ impl Document {
         let (index, held, at) = self.group_call_named(call)?;
         let mut methods = held.methods().to_vec();
         if at >= methods.len() {
-            return Err(Fault::beyond(1, EditProblem::Nothing).at(call));
+            return Err(Fault::beyond(1, EditProblem::Absent).at(call));
         }
         methods.remove(at);
         self.with_step_methods(index, held, methods)

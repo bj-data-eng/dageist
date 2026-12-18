@@ -1,19 +1,19 @@
 //! The checks of a step as a whole: its grouping, its shortcuts and its NaN tests.
 
 use super::arguments::option_words;
-use super::counts::given_other_than_one_value;
+use super::counts::given_other_than_a_scalar;
 use super::{Operand, Walk, WalkRefusal, Walker};
 use crate::allowed;
 use crate::allowed::{After, Allowance, Chosen, InsertionPoint, Verdict};
 use crate::document::model::{Step, admitted_entry};
 use dageist_catalog::allowed::{
-    Context, Count, Outer, Representative, Shape, rule_forbids_a_grouped_name_given_twice,
+    Context, Count, Outer, Representative, ResultLength, rule_forbids_a_grouped_name_given_twice,
     rule_forbids_a_parameter_given_more_than_one_value, rule_refusal, rule_refusal_because,
 };
 use dageist_catalog::allowed::{
-    ResultDtype, forbids_explode_of, forbids_explode_of_none, forbids_gather_indices_of,
+    ResultDtype, forbids_explode_of, forbids_explode_without_columns, forbids_gather_indices_of,
     forbids_unnest_name, forbids_unnest_of, forbids_unpivot_name, is_a_pattern,
-    unpivot_opaque_meeting,
+    unpivot_opaque_supertype,
 };
 use dageist_catalog::fill;
 use dageist_engine_contract::{
@@ -75,8 +75,8 @@ impl Walker<'_> {
             let some = self
                 .selected
                 .iter()
-                .find(|(_, shape, count)| {
-                    *shape == Shape::Counted
+                .find(|(_, result_length, count)| {
+                    *result_length == ResultLength::Counted
                         && !matches!(count, Count::Exactly(1) | Count::AtMost(1))
                 })
                 .map(|(location, _, _)| location.clone());
@@ -175,7 +175,7 @@ impl Walker<'_> {
                 Context::step(Outer::Aggregate),
                 After::Value {
                     dtype: class,
-                    shape: Shape::Many,
+                    result_length: ResultLength::FrameLength,
                 },
             );
             if let Verdict::Refused(refusal) =
@@ -234,7 +234,7 @@ impl Walker<'_> {
                 Context::step(Outer::Select),
                 After::Value {
                     dtype: class,
-                    shape: Shape::Many,
+                    result_length: ResultLength::FrameLength,
                 },
             );
             let computes = matches!(
@@ -255,7 +255,7 @@ impl Walker<'_> {
         }
         // The share is one value, which Polars checks as it reads it for the first of them.
         if let Some((parameter, given)) =
-            given_other_than_one_value(admitted_entry(self.step), found)
+            given_other_than_a_scalar(admitted_entry(self.step), found)
             && let Err(refusal) =
                 rule_forbids_a_parameter_given_more_than_one_value(parameter, given)
         {
@@ -533,7 +533,7 @@ impl Walker<'_> {
         let selected = self.selected_names(&["columns", "more_columns"]);
         let given = self.step.argument("columns").is_some();
         if let Some(refused) = given
-            .then(|| forbids_explode_of_none(selected.names.len()))
+            .then(|| forbids_explode_without_columns(selected.names.len()))
             .flatten()
         {
             self.refuse_rule(vec![Segment::Parameter("columns".to_owned())], refused);
@@ -750,18 +750,19 @@ impl Walker<'_> {
             let Some(next) = self.source.get(name) else {
                 continue;
             };
-            match unpivot_opaque_meeting(&held, next) {
-                Some(Ok(met)) => held = met,
+            match unpivot_opaque_supertype(&held, next) {
+                Some(Ok(supertype)) => held = supertype,
                 Some(Err(refused)) => {
                     self.refuse_rule(location, refused);
                     return Ok(());
                 }
                 None if held == *next => {}
                 None => {
-                    let Some(met) = self.meet_as_coalesce(&held, next, &location)? else {
+                    let Some(supertype) = self.supertype_as_coalesce(&held, next, &location)?
+                    else {
                         return Ok(());
                     };
-                    held = met;
+                    held = supertype;
                 }
             }
         }
@@ -772,13 +773,13 @@ impl Walker<'_> {
     /// them, as exact as the tables follow it. `None` where the walk refuses them, which it does at
     /// `location`, or cannot say their supertype, which marks the step not known and ends the walk of
     /// the columns: what is not known is not guessed.
-    fn meet_as_coalesce(
+    fn supertype_as_coalesce(
         &mut self,
         held: &Dtype,
         next: &Dtype,
         location: &[Segment],
     ) -> Result<Option<Dtype>, EngineError> {
-        let two = Schema::try_from_fields(vec![
+        let two = Schema::try_from_columns(vec![
             Field::new("held", held.clone()),
             Field::new("next", next.clone()),
         ])
@@ -800,7 +801,7 @@ impl Walker<'_> {
         }
         // The expressions of the select are those inside another's arguments first, and the select's
         // own is the last.
-        let met = walk
+        let supertype = walk
             .expressions()
             .last()
             .and_then(|expression| expression.calls().first())
@@ -812,7 +813,7 @@ impl Walker<'_> {
         // Where the tables cannot tell the supertype of the two, the step is not known, in the
         // words the coalesce of the two gives, and the columns after them are not judged against a
         // dtype the walk does not have.
-        let words = match (walk.not_known(), &met) {
+        let words = match (walk.not_known(), &supertype) {
             (Some(words), _) => Some(words.to_owned()),
             (None, None) => {
                 Some("the supertype of the two columns `unpivot` combines is not known".to_owned())
@@ -823,7 +824,7 @@ impl Walker<'_> {
             self.not_known.get_or_insert(words);
             return Ok(None);
         }
-        Ok(met)
+        Ok(supertype)
     }
 
     /// Asks whether the columns that `drop_nans` is told to look at may each be tested for a NaN,
@@ -848,7 +849,7 @@ impl Walker<'_> {
                 Context::step(Outer::Select),
                 After::Value {
                     dtype: class,
-                    shape: Shape::Many,
+                    result_length: ResultLength::FrameLength,
                 },
             );
             if let Verdict::Refused(refusal) =

@@ -10,7 +10,9 @@ use crate::catalog::{Argument, Arguments, Build};
 use dageist_catalog::entry;
 use dageist_engine_contract::BuildError;
 
-use super::build::{boolean, builder_for, choice, expression_arg, many, none, pairs, run, schema};
+use super::build::{
+    boolean, builder_for, choice, expression_arg, many, no_arguments, pairs, run, schema,
+};
 
 /// Three rows, a key with a repeat, and an integer, a float and a string to aggregate. The
 /// integers hold a null, which the first and the last of a group may skip.
@@ -49,7 +51,7 @@ fn grouped(
     );
     let mut group = root(table(), &keys)?;
     for (id, given) in methods {
-        let Build::GroupedStep(step) = builder_for(entry(id).expect("an entry")) else {
+        let Build::GroupedMethod(step) = builder_for(entry(id).expect("an entry")) else {
             panic!("{id} continues a chain");
         };
         group = step(group, given)?;
@@ -79,7 +81,7 @@ fn integer_values(frame: &DataFrame, name: &str) -> Vec<Option<i64>> {
         .column(name)
         .expect("a column")
         .i64()
-        .expect("whole numbers")
+        .expect("integers")
         .iter()
         .collect()
 }
@@ -151,11 +153,15 @@ fn having_keeps_the_groups_every_predicate_holds_for() {
     let frame = run(grouped(
         &[("LazyGroupBy.having", having)],
         "LazyGroupBy.len",
-        &none(),
+        &no_arguments(),
     )
     .expect("a chain"));
     assert_eq!(frame.height(), 1);
-    let key = frame.column("k").expect("a column").str().expect("text");
+    let key = frame
+        .column("k")
+        .expect("a column")
+        .str()
+        .expect("a string");
     // Only the second group holds more than one row and has a sum of `y` above 3.5.
     assert_eq!(key.get(0), Some("b"));
 }
@@ -245,7 +251,7 @@ fn all_gives_the_values_of_each_group_in_a_list() {
 }
 
 #[test]
-fn head_and_tail_give_rows_of_each_group_and_not_one_value() {
+fn head_and_tail_give_rows_of_each_group_and_not_a_scalar() {
     let head = shortcut("LazyGroupBy.head", vec![("n", Argument::Integer(1))]);
     assert_eq!(head.height(), 2);
     assert_eq!(integer_values(&head, "x"), [Some(1), None]);
@@ -309,10 +315,14 @@ fn a_key_given_by_name_is_a_column_of_that_name() {
     let Build::GroupedEnd(end) = builder_for(entry("LazyGroupBy.len").expect("an entry")) else {
         panic!("len finishes a chain");
     };
-    let frame = run(end(root(table(), &keys).expect("a chain"), &none()).expect("a chain"))
+    let frame = run(end(root(table(), &keys).expect("a chain"), &no_arguments()).expect("a chain"))
         .sort(["key"], SortMultipleOptions::default())
         .expect("a sort");
     assert_eq!(frame.get_column_names(), ["key", "len"]);
-    let key = frame.column("key").expect("a column").str().expect("text");
+    let key = frame
+        .column("key")
+        .expect("a column")
+        .str()
+        .expect("a string");
     assert_eq!(key.iter().collect::<Vec<_>>(), [Some("A"), Some("B")]);
 }

@@ -7,7 +7,7 @@
     "after": {
       "kind": "value",
       "dtype": "Int64",
-      "shape": "many"
+      "resultLength": "frameLength"
     }
   },
   "entries": [
@@ -16,7 +16,7 @@
       "verdict": {
         "kind": "allowed",
         "result": "Boolean",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
@@ -27,7 +27,7 @@
       "verdict": {
         "kind": "allowed",
         "result": "Boolean",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
@@ -38,7 +38,7 @@
       "verdict": {
         "kind": "allowed",
         "result": "Float64",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
@@ -49,7 +49,7 @@
       "verdict": {
         "kind": "allowed",
         "result": "UInt32",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
@@ -62,7 +62,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "filter predicate must be of type `Boolean`, got `i64`",
           "statement": null,
@@ -78,7 +78,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "invalid series dtype: expected `Date`, got `i64`",
           "statement": null,
@@ -92,7 +92,7 @@
       "verdict": {
         "kind": "allowed",
         "result": "Int64",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
@@ -118,7 +118,7 @@
       "verdict": {
         "kind": "allowed",
         "result": "Array(Int64, 1)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
@@ -129,7 +129,7 @@
       "verdict": {
         "kind": "allowed",
         "result": "List(Int64)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
@@ -140,7 +140,7 @@
       "verdict": {
         "kind": "allowed",
         "result": "String",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
@@ -151,7 +151,7 @@
       "verdict": {
         "kind": "allowed",
         "result": "Float64",
-        "shape": "one",
+        "resultLength": "scalar",
         "ending": {
           "kind": "allowed"
         }
@@ -162,7 +162,7 @@
       "verdict": {
         "kind": "allowed",
         "result": "Float64",
-        "shape": "one",
+        "resultLength": "scalar",
         "ending": {
           "kind": "allowed"
         }
@@ -173,7 +173,7 @@
       "verdict": {
         "kind": "allowed",
         "result": "Struct()",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
@@ -184,7 +184,7 @@
       "verdict": {
         "kind": "allowed",
         "result": "Date",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
@@ -197,7 +197,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "'start' must be Date or Datetime, got Int64",
           "statement": null,
@@ -211,7 +211,7 @@
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
@@ -224,7 +224,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "'start' must be Date or Datetime, got Int64",
           "statement": null,
@@ -238,7 +238,7 @@
       "verdict": {
         "kind": "allowed",
         "result": "Duration(us)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
@@ -279,7 +279,7 @@
       "verdict": {
         "kind": "allowed",
         "result": "String",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
@@ -290,7 +290,7 @@
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
@@ -301,7 +301,7 @@
       "verdict": {
         "kind": "allowed",
         "result": "Int64",
-        "shape": "counted",
+        "resultLength": "counted",
         "ending": {
           "kind": "allowed"
         }
@@ -342,7 +342,7 @@
       "verdict": {
         "kind": "allowed",
         "result": "Float64",
-        "shape": "counted",
+        "resultLength": "counted",
         "ending": {
           "kind": "allowed"
         }
@@ -368,7 +368,7 @@
       "verdict": {
         "kind": "allowed",
         "result": "Int64",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
@@ -379,7 +379,7 @@
       "verdict": {
         "kind": "allowed",
         "result": "Float64",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
@@ -390,7 +390,7 @@
       "verdict": {
         "kind": "allowed",
         "result": "Int64",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
@@ -416,7 +416,7 @@
       "verdict": {
         "kind": "allowed",
         "result": "Float64",
-        "shape": "counted",
+        "resultLength": "counted",
         "ending": {
           "kind": "allowed"
         }
@@ -427,7 +427,7 @@
       "verdict": {
         "kind": "allowed",
         "result": "Int64",
-        "shape": "counted",
+        "resultLength": "counted",
         "ending": {
           "kind": "allowed"
         }
@@ -438,7 +438,7 @@
       "verdict": {
         "kind": "allowed",
         "result": "Float64",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
@@ -449,7 +449,7 @@
       "verdict": {
         "kind": "allowed",
         "result": "Float64",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
@@ -475,7 +475,7 @@
       "verdict": {
         "kind": "allowed",
         "result": "Struct()",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
@@ -486,7 +486,7 @@
       "verdict": {
         "kind": "allowed",
         "result": "Int64",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
@@ -497,7 +497,7 @@
       "verdict": {
         "kind": "allowed",
         "result": "Time",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
@@ -508,7 +508,7 @@
       "verdict": {
         "kind": "allowed",
         "result": "Time",
-        "shape": "counted",
+        "resultLength": "counted",
         "ending": {
           "kind": "allowed"
         }
@@ -535,7 +535,7 @@
       "verdict": {
         "kind": "allowed",
         "result": "Float64",
-        "shape": "counted",
+        "resultLength": "counted",
         "ending": {
           "kind": "allowed"
         }

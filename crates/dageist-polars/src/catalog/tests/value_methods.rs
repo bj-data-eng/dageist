@@ -7,7 +7,9 @@ use polars::prelude::{DataFrame, DataType, Expr, IntoLazy, col, df, lit};
 use crate::catalog::{Argument, Arguments};
 use dageist_engine_contract::BuildError;
 
-use super::build::{choice, dtype_of, expression_arg, floats, integers, method, none, run, string};
+use super::build::{
+    choice, dtype_of, expression_arg, floats, integers, method, no_arguments, run, string,
+};
 
 /// The frame `frame` selected through `expression`, as the column `out`.
 fn selected(frame: &DataFrame, expression: Expr) -> DataFrame {
@@ -20,14 +22,14 @@ fn strings(frame: &DataFrame, id: &str, arguments: &Arguments) -> Vec<Option<Str
         .column("out")
         .expect("a column")
         .str()
-        .expect("text")
+        .expect("a string")
         .iter()
         .map(|value| value.map(str::to_owned))
         .collect()
 }
 
 fn booleans(frame: &DataFrame, id: &str) -> Vec<Option<bool>> {
-    let expression = method(id, col("x"), &none()).expect("the method builds");
+    let expression = method(id, col("x"), &no_arguments()).expect("the method builds");
     selected(frame, expression)
         .column("out")
         .expect("a column")
@@ -42,7 +44,7 @@ fn unsigned(frame: &DataFrame, expression: Expr) -> Vec<Option<u64>> {
         .column("out")
         .expect("a column")
         .u64()
-        .expect("unsigned whole numbers")
+        .expect("unsigned integers")
         .iter()
         .collect()
 }
@@ -85,7 +87,7 @@ fn a_peak_is_a_value_above_its_neighbours_and_a_trough_one_below_them() {
         booleans(&frame, "Expr.peak_min"),
         [false, true, false, false, true, false].map(Some)
     );
-    let built = method("Expr.peak_max", col("i"), &none()).unwrap();
+    let built = method("Expr.peak_max", col("i"), &no_arguments()).unwrap();
     assert_eq!(dtype_of(&built), DataType::Boolean);
 }
 
@@ -104,7 +106,7 @@ fn encode_writes_the_bytes_of_a_string_in_hexadecimal_or_in_base64() {
         strings(&frame, "Expr.str.encode", &base64),
         some(&["aGVsbG8=", "", "w6k=", "YQ=="])
     );
-    let missing = method("Expr.str.encode", col("t"), &none());
+    let missing = method("Expr.str.encode", col("t"), &no_arguments());
     assert!(matches!(
         missing,
         Err(BuildError::Missing { parameter }) if parameter == "encoding"
@@ -127,7 +129,7 @@ fn normalize_writes_a_string_in_the_form_it_is_given() {
     assert_eq!(in_form("NFKC"), some(&["fi", composed, composed]));
     assert_eq!(in_form("NFKD"), some(&["fi", decomposed, decomposed]));
     assert_eq!(
-        strings(&frame, "Expr.str.normalize", &none()),
+        strings(&frame, "Expr.str.normalize", &no_arguments()),
         some(&[ligature, composed, composed]),
         "the form of no word is NFC"
     );
@@ -137,7 +139,7 @@ fn normalize_writes_a_string_in_the_form_it_is_given() {
 fn from_code_point_writes_the_character_of_each_code_point() {
     let frame = df!("t" => [97_i64, 98, 233, 128_512]).unwrap();
     assert_eq!(
-        strings(&frame, "Expr.str.from_code_point", &none()),
+        strings(&frame, "Expr.str.from_code_point", &no_arguments()),
         some(&["a", "b", "\u{e9}", "\u{1f600}"])
     );
 }
@@ -166,7 +168,7 @@ fn json_path_match_reads_the_value_at_a_path_and_gives_null_where_there_is_none(
     );
     assert_eq!(at("$.b.c"), [Some("x".to_owned()), None, None, None]);
     assert_eq!(at("$.q"), [None, None, None, None]);
-    let missing = method("Expr.str.json_path_match", col("t"), &none());
+    let missing = method("Expr.str.json_path_match", col("t"), &no_arguments());
     assert!(matches!(
         missing,
         Err(BuildError::Missing { parameter }) if parameter == "json_path"
@@ -200,13 +202,13 @@ fn truncdiv_rounds_the_quotient_toward_zero_where_floordiv_rounds_it_down() {
 #[test]
 fn log10_is_the_logarithm_to_the_base_ten() {
     let frame = df!("x" => [1.0_f64, 10.0, 1000.0, 0.1]).unwrap();
-    let expression = method("Expr.log10", col("x"), &none()).unwrap();
+    let expression = method("Expr.log10", col("x"), &no_arguments()).unwrap();
     assert_close(
         &floats(&selected(&frame, expression), "out"),
         &[0.0, 1.0, 3.0, -1.0],
         "log10",
     );
-    let narrow = method("Expr.log10", col("i"), &none()).unwrap();
+    let narrow = method("Expr.log10", col("i"), &no_arguments()).unwrap();
     assert_eq!(dtype_of(&narrow), DataType::Float64);
 }
 
@@ -253,7 +255,7 @@ fn hash_gives_the_values_python_polars_gives_for_the_seed_it_is_given() {
         let built = method("Expr.hash", col("x"), arguments).unwrap();
         unsigned(&frame, built)
     };
-    let built = method("Expr.hash", col("i"), &none()).unwrap();
+    let built = method("Expr.hash", col("i"), &no_arguments()).unwrap();
     assert_eq!(dtype_of(&built), DataType::UInt64);
     let seed_zero = [
         6_347_099_672_307_910_234_u64,
@@ -273,7 +275,7 @@ fn hash_gives_the_values_python_polars_gives_for_the_seed_it_is_given() {
         865_751_719_314_092_999,
     ]
     .map(Some);
-    assert_eq!(hashed(&none()), seed_zero, "the seed of none is 0");
+    assert_eq!(hashed(&no_arguments()), seed_zero, "the seed of none is 0");
     assert_eq!(hashed(&given("seed", Argument::Integer(0))), seed_zero);
     assert_eq!(hashed(&given("seed", Argument::Integer(1))), seed_one);
     assert_eq!(hashed(&given("seed", Argument::Integer(7))), seed_seven);

@@ -50,7 +50,7 @@ fn differ_in_a_unit(first: &Dtype, second: &Dtype) -> bool {
 /// The supertype Polars finds for two elements, where they are of one dtype but for a unit: the
 /// coarser unit of two `Datetime` values or two `Duration` values, at every depth of the lists and
 /// the arrays of them.
-fn met(first: &Dtype, second: &Dtype) -> Option<Dtype> {
+fn supertype(first: &Dtype, second: &Dtype) -> Option<Dtype> {
     match (first, second) {
         (Dtype::Datetime(one, first_zone), Dtype::Datetime(other, second_zone))
             if first_zone == second_zone =>
@@ -67,7 +67,7 @@ fn met(first: &Dtype, second: &Dtype) -> Option<Dtype> {
         // Arrays of two widths are no one dtype: the width of the first stands here, and the walk
         // says that what the call gives is not known.
         (Dtype::Array(one, width), Dtype::Array(other, _)) => {
-            Some(Dtype::Array(Box::new(met(one, other)?), *width))
+            Some(Dtype::Array(Box::new(supertype(one, other)?), *width))
         }
         _ => None,
     }
@@ -180,7 +180,7 @@ impl Walker<'_> {
             "polars.concat_list" => {
                 let mut elements = fulls.iter().map(|dtype| element_of_a_list(dtype));
                 let first = elements.next()?.clone();
-                let element = elements.try_fold(first, |held, next| met(&held, next))?;
+                let element = elements.try_fold(first, |held, next| supertype(&held, next))?;
                 Some(ResultDtype::of_dtype(Dtype::List(Box::new(element))))
             }
             "polars.concat_arr" => {

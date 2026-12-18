@@ -126,13 +126,13 @@ impl InputReads for InsideTheDocument {
         engine().read_column(request, frame, column)
     }
 
-    fn read_parameter(
+    fn parse_parameter(
         &self,
         request: &RequestContext,
         dtype: &str,
-        text: &str,
+        string: &str,
     ) -> Result<Scalar, QueryError<InputError>> {
-        engine().read_parameter(request, dtype, text)
+        engine().parse_parameter(request, dtype, string)
     }
 
     fn describe_inputs(
@@ -470,7 +470,7 @@ fn connected() -> (Session, NodeId, NodeId, NodeId) {
             name: ParameterName::new("cutoff").unwrap(),
             parameter: Parameter {
                 dtype: "Int64".to_owned(),
-                text: "100".to_owned(),
+                value: "100".to_owned(),
             },
         },
     );
@@ -670,7 +670,7 @@ fn a_column_the_table_lacks_and_a_parameter_that_is_not_its_dtype_are_problems()
             name: ParameterName::new("cutoff").unwrap(),
             parameter: Parameter {
                 dtype: "Int64".to_owned(),
-                text: "a hundred".to_owned(),
+                value: "a hundred".to_owned(),
             },
         },
     );
@@ -714,7 +714,7 @@ fn a_refused_step_stops_the_transform_and_what_reads_it_gets_nothing() {
     .unwrap();
     assert_eq!(problems(&session, &transform), [Problem::StepsStopped]);
     assert!(
-        problems(&session, &output).contains(&Problem::NothingGiven {
+        problems(&session, &output).contains(&Problem::NoTableGiven {
             slot: Slot::Written,
             from: transform,
         })
@@ -722,10 +722,10 @@ fn a_refused_step_stops_the_transform_and_what_reads_it_gets_nothing() {
 }
 
 #[test]
-fn what_fits_a_list_input_is_any_table_before_the_transform() {
+fn what_feeds_a_list_input_is_any_table_before_the_transform() {
     let (session, transform, ..) = connected();
-    let fits = session.graph().fits(&transform, Some(InputKind::List));
-    assert_eq!(fits.len(), 3, "{fits:?}");
+    let feeds = session.graph().feeds(&transform, Some(InputKind::List));
+    assert_eq!(feeds.len(), 3, "{feeds:?}");
 }
 
 #[test]
@@ -766,7 +766,7 @@ fn work_done_on_a_session_holds_for_a_live_session_only_while_no_revision_it_use
     let before = session.clone();
     assert!(before.same_work(&session));
 
-    // A move of a box changes the layout and nothing a walk reads.
+    // A move of a node changes the layout and nothing a walk reads.
     let layout = session.layout_revision();
     session
         .set_bounds(
@@ -828,7 +828,7 @@ fn a_transform_has_a_document_of_its_own_and_removing_it_drops_its_document_and_
         .unwrap()
         .unwrap();
     assert_eq!(session.layout_revision(), layout + 1);
-    // Moving the box leaves the graph's revision where it was.
+    // Moving the node leaves the graph's revision where it was.
     assert_eq!(session.graph_revision(), 2);
     edit(
         &mut session,

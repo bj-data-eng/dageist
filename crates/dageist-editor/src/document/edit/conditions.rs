@@ -66,9 +66,9 @@ impl Document {
     ///
     /// When `entry` is not in the catalogue ([`EditProblem::UnknownEntry`]), makes no group
     /// ([`EditProblem::NotAGroup`]) or cannot begin an expression, or the group cannot be made
-    /// ([`EditProblem::Refused`]); when the `Location` names no argument ([`EditProblem::Nothing`]) or
+    /// ([`EditProblem::Refused`]); when the `Location` names no argument ([`EditProblem::Absent`]) or
     /// no list ([`EditProblem::WrongLocation`]), or the list holds no item to group
-    /// ([`EditProblem::Nothing`]). Whether the items are conditions is the walk's to judge, as for
+    /// ([`EditProblem::Absent`]). Whether the items are conditions is the walk's to judge, as for
     /// any other edit.
     pub fn group_items(&self, list: &Location, entry: &str) -> Result<Self, EditError> {
         let entry = group_entry(entry, list)?;
@@ -80,7 +80,7 @@ impl Document {
                 }));
             };
             if items.is_empty() {
-                return Err(Fault::here(EditProblem::Nothing));
+                return Err(Fault::here(EditProblem::Absent));
             }
             Ok(Value::List(vec![grouped(entry, items.clone())?]))
         })
@@ -111,7 +111,7 @@ impl Document {
             };
             let found = items
                 .get(at)
-                .ok_or_else(|| Fault::beyond(1, EditProblem::Nothing))?;
+                .ok_or_else(|| Fault::beyond(1, EditProblem::Absent))?;
             let Value::Expression(expression) = found else {
                 return Err(Fault::beyond(1, EditProblem::NotAGroup { entry: None }));
             };
@@ -157,9 +157,9 @@ impl Document {
             let thens = thens_of(held)?;
             let further = thens.len().saturating_sub(1);
             if at > further {
-                return Err(Fault::here(EditProblem::OutOfRange {
+                return Err(Fault::here(EditProblem::OutOfBounds {
                     index: at,
-                    len: further,
+                    length: further,
                 }));
             }
             let after = thens.get(at).map_or(0, |then| then + 1);
@@ -188,15 +188,15 @@ impl Document {
     ///
     /// When the `Location` names no expression, the expression is no condition
     /// ([`EditProblem::NotACondition`]), or it has no such further case
-    /// ([`EditProblem::OutOfRange`]).
+    /// ([`EditProblem::OutOfBounds`]).
     pub fn remove_case(&self, condition: &Location, at: usize) -> Result<Self, EditError> {
         self.with_expression(condition, condition.path().len(), &|held| {
             let thens = thens_of(held)?;
             let further = thens.len().saturating_sub(1);
             let Some(then) = thens.get(at + 1).copied().filter(|_| at < further) else {
-                return Err(Fault::here(EditProblem::OutOfRange {
+                return Err(Fault::here(EditProblem::OutOfBounds {
                     index: at,
-                    len: further,
+                    length: further,
                 }));
             };
             let mut methods = held.methods().to_vec();
@@ -229,7 +229,7 @@ impl Document {
             &Leaf::Call(&|call| {
                 let held = call
                     .argument(&name)
-                    .ok_or_else(|| Fault::beyond(1, EditProblem::Nothing))?;
+                    .ok_or_else(|| Fault::beyond(1, EditProblem::Absent))?;
                 let made = change(held).map_err(|fault| fault.shifted(1))?;
                 with_named_argument(call, &name, Some(made))
             }),

@@ -6,7 +6,7 @@
 
 import type {
   FileView,
-  GraphFitView,
+  GraphFeedView,
   BoundsView,
   GraphEditAnswerView,
   GraphParameterView,
@@ -21,7 +21,7 @@ import type { Decode } from './decode';
 import {
   ROOT,
   readCount,
-  readField,
+  readProperty,
   readInteger,
   readList,
   readNullable,
@@ -30,86 +30,95 @@ import {
   readTagged,
   readWord,
 } from './decode';
-import { readFieldView } from './decode-node';
+import { readNamedDtype } from './decode-node';
 
 const readSlot: Decode<SlotView> = readTagged<SlotView>('kind', {
-  table: { fields: [], read: () => ({ kind: 'table' }) },
+  table: { properties: [], read: () => ({ kind: 'table' }) },
   input: {
-    fields: ['name'],
-    read: (fields, path) => ({ kind: 'input', name: readField(fields, path, 'name', readString) }),
+    properties: ['name'],
+    read: (properties, path) => ({
+      kind: 'input',
+      name: readProperty(properties, path, 'name', readString),
+    }),
   },
-  written: { fields: [], read: () => ({ kind: 'written' }) },
+  written: { properties: [], read: () => ({ kind: 'written' }) },
 });
 
 const readReference: Decode<ReferenceView> = readTagged<ReferenceView>('kind', {
   table: {
-    fields: ['node'],
-    read: (fields, path) => ({ kind: 'table', node: readField(fields, path, 'node', readString) }),
+    properties: ['node'],
+    read: (properties, path) => ({
+      kind: 'table',
+      node: readProperty(properties, path, 'node', readString),
+    }),
   },
   column: {
-    fields: ['node', 'column'],
-    read: (fields, path) => ({
+    properties: ['node', 'column'],
+    read: (properties, path) => ({
       kind: 'column',
-      node: readField(fields, path, 'node', readString),
-      column: readField(fields, path, 'column', readString),
+      node: readProperty(properties, path, 'node', readString),
+      column: readProperty(properties, path, 'column', readString),
     }),
   },
   parameter: {
-    fields: ['node', 'name'],
-    read: (fields, path) => ({
+    properties: ['node', 'name'],
+    read: (properties, path) => ({
       kind: 'parameter',
-      node: readField(fields, path, 'node', readString),
-      name: readField(fields, path, 'name', readString),
+      node: readProperty(properties, path, 'node', readString),
+      name: readProperty(properties, path, 'name', readString),
     }),
   },
 });
 
-const readFit: Decode<GraphFitView> = readTagged<GraphFitView>('kind', {
+const readFeed: Decode<GraphFeedView> = readTagged<GraphFeedView>('kind', {
   table: {
-    fields: ['node'],
-    read: (fields, path) => ({ kind: 'table', node: readField(fields, path, 'node', readString) }),
+    properties: ['node'],
+    read: (properties, path) => ({
+      kind: 'table',
+      node: readProperty(properties, path, 'node', readString),
+    }),
   },
   parameter: {
-    fields: ['node', 'name'],
-    read: (fields, path) => ({
+    properties: ['node', 'name'],
+    read: (properties, path) => ({
       kind: 'parameter',
-      node: readField(fields, path, 'node', readString),
-      name: readField(fields, path, 'name', readString),
+      node: readProperty(properties, path, 'node', readString),
+      name: readProperty(properties, path, 'name', readString),
     }),
   },
 });
 
 const readSlotState: Decode<SlotStateView> = readRecord(
-  ['slot', 'takes', 'from', 'fits'],
-  (fields, path) => ({
-    slot: readField(fields, path, 'slot', readSlot),
-    takes: readField(fields, path, 'takes', readWord(['table', 'value', 'list'] as const)),
-    from: readField(fields, path, 'from', readNullable(readReference)),
-    fits: readField(fields, path, 'fits', readList(readFit)),
+  ['slot', 'takes', 'from', 'feeds'],
+  (properties, path) => ({
+    slot: readProperty(properties, path, 'slot', readSlot),
+    takes: readProperty(properties, path, 'takes', readWord(['table', 'value', 'list'] as const)),
+    from: readProperty(properties, path, 'from', readNullable(readReference)),
+    feeds: readProperty(properties, path, 'feeds', readList(readFeed)),
   }),
 );
 
-const readFile: Decode<FileView> = readRecord(['path', 'format'], (fields, path) => ({
-  path: readField(fields, path, 'path', readString),
-  format: readField(fields, path, 'format', readWord(['parquet', 'csv'] as const)),
+const readFile: Decode<FileView> = readRecord(['path', 'format'], (properties, path) => ({
+  path: readProperty(properties, path, 'path', readString),
+  format: readProperty(properties, path, 'format', readWord(['parquet', 'csv'] as const)),
 }));
 
 const readParameter: Decode<GraphParameterView> = readRecord(
-  ['name', 'dtype', 'text'],
-  (fields, path) => ({
-    name: readField(fields, path, 'name', readString),
-    dtype: readField(fields, path, 'dtype', readString),
-    text: readField(fields, path, 'text', readString),
+  ['name', 'dtype', 'value'],
+  (properties, path) => ({
+    name: readProperty(properties, path, 'name', readString),
+    dtype: readProperty(properties, path, 'dtype', readString),
+    value: readProperty(properties, path, 'value', readString),
   }),
 );
 
 const readBounds: Decode<BoundsView> = readRecord(
   ['x', 'y', 'width', 'height'],
-  (fields, path) => ({
-    x: readField(fields, path, 'x', readInteger),
-    y: readField(fields, path, 'y', readInteger),
-    width: readField(fields, path, 'width', readNullable(readCount)),
-    height: readField(fields, path, 'height', readNullable(readCount)),
+  (properties, path) => ({
+    x: readProperty(properties, path, 'x', readInteger),
+    y: readProperty(properties, path, 'y', readInteger),
+    width: readProperty(properties, path, 'width', readNullable(readCount)),
+    height: readProperty(properties, path, 'height', readNullable(readCount)),
   }),
 );
 
@@ -127,59 +136,59 @@ const readNodeBox: Decode<NodeBoxView> = readRecord(
     'problems',
     'bounds',
   ],
-  (fields, path) => ({
-    id: readField(fields, path, 'id', readString),
-    name: readField(fields, path, 'name', readString),
-    kind: readField(
-      fields,
+  (properties, path) => ({
+    id: readProperty(properties, path, 'id', readString),
+    name: readProperty(properties, path, 'name', readString),
+    kind: readProperty(
+      properties,
       path,
       'kind',
       readWord(['source', 'transform', 'output', 'parameters'] as const),
     ),
-    summary: readField(fields, path, 'summary', readString),
-    slots: readField(fields, path, 'slots', readList(readSlotState)),
-    newInput: readField(fields, path, 'newInput', readNullable(readList(readFit))),
-    columns: readField(fields, path, 'columns', readNullable(readList(readFieldView))),
-    parameters: readField(fields, path, 'parameters', readList(readParameter)),
-    file: readField(fields, path, 'file', readNullable(readFile)),
-    problems: readField(fields, path, 'problems', readList(readString)),
-    bounds: readField(fields, path, 'bounds', readNullable(readBounds)),
+    summary: readProperty(properties, path, 'summary', readString),
+    slots: readProperty(properties, path, 'slots', readList(readSlotState)),
+    newInput: readProperty(properties, path, 'newInput', readNullable(readList(readFeed))),
+    columns: readProperty(properties, path, 'columns', readNullable(readList(readNamedDtype))),
+    parameters: readProperty(properties, path, 'parameters', readList(readParameter)),
+    file: readProperty(properties, path, 'file', readNullable(readFile)),
+    problems: readProperty(properties, path, 'problems', readList(readString)),
+    bounds: readProperty(properties, path, 'bounds', readNullable(readBounds)),
   }),
 );
 
 const readGraph: Decode<GraphView> = readRecord(
   ['revision', 'layoutRevision', 'nodes', 'parameterDtypes'],
-  (fields, path) => ({
-    revision: readField(fields, path, 'revision', readCount),
-    layoutRevision: readField(fields, path, 'layoutRevision', readCount),
-    nodes: readField(fields, path, 'nodes', readList(readNodeBox)),
-    parameterDtypes: readField(fields, path, 'parameterDtypes', readList(readString)),
+  (properties, path) => ({
+    revision: readProperty(properties, path, 'revision', readCount),
+    layoutRevision: readProperty(properties, path, 'layoutRevision', readCount),
+    nodes: readProperty(properties, path, 'nodes', readList(readNodeBox)),
+    parameterDtypes: readProperty(properties, path, 'parameterDtypes', readList(readString)),
   }),
 );
 
 const readGraphEditAnswer: Decode<GraphEditAnswerView> = readTagged<GraphEditAnswerView>('kind', {
   edited: {
-    fields: ['graph', 'added'],
-    read: (fields, path) => ({
+    properties: ['graph', 'added'],
+    read: (properties, path) => ({
       kind: 'edited',
-      graph: readField(fields, path, 'graph', readGraph),
-      added: readField(fields, path, 'added', readNullable(readString)),
+      graph: readProperty(properties, path, 'graph', readGraph),
+      added: readProperty(properties, path, 'added', readNullable(readString)),
     }),
   },
   refused: {
-    fields: ['revision', 'message'],
-    read: (fields, path) => ({
+    properties: ['revision', 'message'],
+    read: (properties, path) => ({
       kind: 'refused',
-      revision: readField(fields, path, 'revision', readCount),
-      message: readField(fields, path, 'message', readString),
+      revision: readProperty(properties, path, 'revision', readCount),
+      message: readProperty(properties, path, 'message', readString),
     }),
   },
 });
 
 const readLayoutRevision: Decode<LayoutRevisionView> = readRecord(
   ['layoutRevision'],
-  (fields, path) => ({
-    layoutRevision: readField(fields, path, 'layoutRevision', readCount),
+  (properties, path) => ({
+    layoutRevision: readProperty(properties, path, 'layoutRevision', readCount),
   }),
 );
 

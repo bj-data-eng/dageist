@@ -66,7 +66,7 @@ pub fn from_polars_schema(schema: &PolarsSchema) -> Schema {
         .iter()
         .map(|(name, dtype)| Field::new(name.as_str(), from_polars_dtype(dtype)))
         .collect();
-    Schema::try_from_fields(fields).expect("a Polars schema has unique names")
+    Schema::try_from_columns(fields).expect("a Polars schema has unique names")
 }
 
 /// Reconstructs a native dtype for probes and execution.
@@ -329,7 +329,7 @@ mod tests {
         ]);
         let neutral = from_polars_schema(&schema);
         assert_eq!(
-            neutral.fields(),
+            neutral.columns(),
             [
                 Field::new("z", Dtype::UInt128),
                 Field::new("a", Dtype::String),

@@ -5,7 +5,7 @@
 //! they are held.
 
 use crate::support::{
-    RequestContext, call, col_then, document, engine_context, expression_from, field,
+    RequestContext, call, col_then, column_argument, document, engine_context, expression_from,
     fixture_engine, integer_literal, many, named, native_rows, step, working_rows,
 };
 use dageist_editor::document::{Document, Outcome, Report};
@@ -129,7 +129,7 @@ fn a_step_is_given_the_rows_the_step_before_kept() {
         step(
             "sorted",
             "LazyFrame.sort",
-            json!({ "by": many(vec![field("timestamp")]) }),
+            json!({ "by": many(vec![column_argument("timestamp")]) }),
         ),
     ]));
     // Of the four rows with more than one day, two are A-1001's: the rows at
@@ -199,7 +199,7 @@ fn a_column_with_fewer_values_than_are_shown_has_none_following() {
 fn a_column_a_step_writes_is_replaced_even_when_its_dtype_is_the_same() {
     let report = run_on(&document(vec![with_columns(
         "again",
-        vec![("owner", field("owner")), ("slow", slow())],
+        vec![("owner", column_argument("owner")), ("slow", slow())],
     )]));
     // `owner` stays the string it was, and is the step's own; `slow` is new.
     assert_eq!(
@@ -225,7 +225,7 @@ fn a_select_of_columns_it_was_given_changes_none() {
     let report = run_on(&document(vec![step(
         "pick",
         "LazyFrame.select",
-        json!({ "exprs": many(vec![field("owner"), field("document_id")]) }),
+        json!({ "exprs": many(vec![column_argument("owner"), column_argument("document_id")]) }),
     )]));
     assert!(changes(&report, "pick").is_empty());
     let count = counted(&report, "pick");
@@ -256,8 +256,8 @@ fn a_join_adds_the_columns_of_the_other_table() {
         "LazyFrame.join",
         json!({
             "other": { "table": "step_sla" },
-            "left_on": many(vec![field("step_to")]),
-            "right_on": many(vec![field("step")]),
+            "left_on": many(vec![column_argument("step_to")]),
+            "right_on": many(vec![column_argument("step")]),
             "how": { "choice": "left" },
             // Polars may reorder the rows of a join unless it is told not to.
             "maintain_order": { "choice": "left" },
@@ -356,7 +356,7 @@ fn a_step_polars_refuses_is_not_counted_and_nor_are_the_steps_after_it() {
         step(
             "sort",
             "LazyFrame.sort",
-            json!({ "by": many(vec![field("document_id")]) }),
+            json!({ "by": many(vec![column_argument("document_id")]) }),
         ),
         with_columns(
             "total",
@@ -365,7 +365,7 @@ fn a_step_polars_refuses_is_not_counted_and_nor_are_the_steps_after_it() {
                 col_then("document_id", vec![call("Expr.sum", json!({}))]),
             )],
         ),
-        with_columns("after", vec![("days", field("row_days"))]),
+        with_columns("after", vec![("days", column_argument("row_days"))]),
     ]));
     assert_eq!(counted(&report, "sort").kept(), 7);
     for id in ["total", "after"] {
@@ -392,13 +392,13 @@ fn a_step_polars_resolves_but_cannot_execute_fails_and_the_steps_after_it_name_i
                     "timestamp",
                     vec![call(
                         "Expr.dt.offset_by",
-                        json!({ "by": field("document_id") }),
+                        json!({ "by": column_argument("document_id") }),
                     )],
                 ),
             )],
         ),
-        with_columns("after", vec![("again", field("row_days"))]),
-        with_columns("later", vec![("once_more", field("row_days"))]),
+        with_columns("after", vec![("again", column_argument("row_days"))]),
+        with_columns("later", vec![("once_more", column_argument("row_days"))]),
     ]));
     let rows: Vec<&StepRows> = report.steps().iter().map(|step| step.rows()).collect();
     assert!(matches!(rows[0], StepRows::Failed(_)), "{:?}", rows[0]);
@@ -425,7 +425,7 @@ fn a_step_after_a_failure_that_is_refused_says_why_it_is_refused_and_is_not_coun
                     "timestamp",
                     vec![call(
                         "Expr.dt.offset_by",
-                        json!({ "by": field("document_id") }),
+                        json!({ "by": column_argument("document_id") }),
                     )],
                 ),
             )],
@@ -479,7 +479,7 @@ fn a_column_a_step_computes_is_replaced_by_with_columns_and_by_select_alike() {
 fn a_column_a_step_gives_back_as_it_is_called_is_changed_by_neither() {
     // `col("owner")` alone passes the column on as it is; no step writes it.
     for entry in ["LazyFrame.with_columns", "LazyFrame.select"] {
-        let report = run_on(&writing(entry, vec![], vec![field("owner")]));
+        let report = run_on(&writing(entry, vec![], vec![column_argument("owner")]));
         assert!(changes(&report, "write").is_empty(), "{entry}");
     }
 }
@@ -487,7 +487,11 @@ fn a_column_a_step_gives_back_as_it_is_called_is_changed_by_neither() {
 #[test]
 fn a_column_a_step_gives_under_its_own_name_is_replaced_by_with_columns_and_by_select_alike() {
     for entry in ["LazyFrame.with_columns", "LazyFrame.select"] {
-        let report = run_on(&writing(entry, vec![("owner", field("owner"))], vec![]));
+        let report = run_on(&writing(
+            entry,
+            vec![("owner", column_argument("owner"))],
+            vec![],
+        ));
         assert_eq!(
             named_changes(changes(&report, "write")),
             [("owner", Change::Replaced)],

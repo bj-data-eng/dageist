@@ -14,7 +14,7 @@ use crate::scenarios::pure_cache::{
 };
 use crate::scenarios::{BUILD, CALL_BUDGET, epoch_marker, wait_for_path};
 use crate::support::{
-    Fixture, context, question_failure, question_rejection, read_date, ready,
+    Fixture, context, parse_date, question_failure, question_rejection, ready,
     ready_after_retirement, scan_fixture, wait_for_worker_exit, worker_failure,
 };
 
@@ -23,19 +23,19 @@ fn repeated_answers_do_not_cross_the_wire() {
     let fixture = Fixture::new();
     let client = fixture.client(Case::Repeated.scenario(), TimeZonePolicy::Validate);
     let epoch = ready(&client).epoch;
-    assert_eq!(read_date(&client, REPEATED), REPEATED);
-    assert_eq!(read_date(&client, REPEATED), REPEATED);
+    assert_eq!(parse_date(&client, REPEATED), REPEATED);
+    assert_eq!(parse_date(&client, REPEATED), REPEATED);
 
     for _ in 0..2 {
-        let rejection = question_rejection(client.read_date(&context(CALL_BUDGET), REJECTED));
+        let rejection = question_rejection(client.parse_date(&context(CALL_BUDGET), REJECTED));
         assert_eq!(rejection.reason(), REJECT_REASON);
     }
     let cancelled = RequestContext::within(std::time::Duration::from_secs(60));
     cancelled.cancel();
-    let error = question_failure(client.read_date(&cancelled, REPEATED));
+    let error = question_failure(client.parse_date(&cancelled, REPEATED));
     assert!(error.is_cancelled());
     // A distinct question proves the peer is alive and orders the completed requests.
-    assert_eq!(read_date(&client, DISTINCT), DISTINCT);
+    assert_eq!(parse_date(&client, DISTINCT), DISTINCT);
     assert_eq!(ready(&client).epoch, epoch);
     client.shutdown().unwrap();
     wait_for_worker_exit(&fixture, epoch);
@@ -68,9 +68,9 @@ fn check_replacement_build(
     let client = fixture.client(case.scenario(), TimeZonePolicy::Validate);
     let first = ready(&client);
     assert_eq!(first.welcome.build, BUILD);
-    assert_eq!(read_date(&client, REPEATED), REPEATED);
+    assert_eq!(parse_date(&client, REPEATED), REPEATED);
 
-    let error = question_failure(client.read_date(&context(CALL_BUDGET), RETIRE));
+    let error = question_failure(client.parse_date(&context(CALL_BUDGET), RETIRE));
     assert_eq!(worker_failure(&error).retired_epoch(), Some(first.epoch));
     wait_for_worker_exit(&fixture, first.epoch);
 
@@ -81,8 +81,8 @@ fn check_replacement_build(
         first.welcome.compatibility
     );
     assert_eq!(replacement.welcome.build, build);
-    assert_eq!(read_date(&client, REPEATED), answer);
-    assert_eq!(read_date(&client, DISTINCT), DISTINCT);
+    assert_eq!(parse_date(&client, REPEATED), answer);
+    assert_eq!(parse_date(&client, DISTINCT), DISTINCT);
     client.shutdown().unwrap();
     wait_for_worker_exit(&fixture, replacement.epoch);
     assert_eq!(fixture.launches().len(), 2);
@@ -103,7 +103,7 @@ impl<'doc> DocumentGate<'doc> for CacheGate {
         // The same warmed key cannot be read through an unrelated request context.
         let unrelated = RequestContext::within(std::time::Duration::from_secs(60));
         assert!(matches!(
-            turn.questions.engine.read_date(&unrelated, REPEATED),
+            turn.questions.engine.parse_date(&unrelated, REPEATED),
             Err(QueryError::Engine(error)) if error.is_invalid_request()
         ));
         if self.cancel {
@@ -111,7 +111,7 @@ impl<'doc> DocumentGate<'doc> for CacheGate {
             let failure = question_failure(
                 turn.questions
                     .engine
-                    .read_date(turn.questions.request, REPEATED),
+                    .parse_date(turn.questions.request, REPEATED),
             );
             assert!(failure.is_cancelled());
             return Err(failure);
@@ -119,7 +119,7 @@ impl<'doc> DocumentGate<'doc> for CacheGate {
         assert_eq!(
             turn.questions
                 .engine
-                .read_date(turn.questions.request, REPEATED)
+                .parse_date(turn.questions.request, REPEATED)
                 .expect("the authorized borrowed turn can ask the warmed pure question"),
             REPEATED,
         );
@@ -141,7 +141,7 @@ fn check_turn(case: Case) {
     let fixture = Fixture::new();
     let client = fixture.client(case.scenario(), TimeZonePolicy::Validate);
     let epoch = ready(&client).epoch;
-    assert_eq!(read_date(&client, REPEATED), REPEATED);
+    assert_eq!(parse_date(&client, REPEATED), REPEATED);
     let source = scan_fixture(&client);
     let request = context(CALL_BUDGET);
     let mut gate = CacheGate {
@@ -151,7 +151,7 @@ fn check_turn(case: Case) {
     let result = client.execute_document(
         &request,
         &Inputs::new(),
-        DocumentMode::Plan {
+        DocumentMode::SchemaResolution {
             source: &source,
             stop: &|| false,
         },

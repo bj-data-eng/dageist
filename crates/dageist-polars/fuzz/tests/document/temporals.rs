@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 
 use crate::documents::{documents, inputs};
 use crate::support::{
-    RequestContext, call, col_then, document, engine_context, expression_from, field,
+    RequestContext, call, col_then, column_argument, document, engine_context, expression_from,
     integer_literal, named, native_dtype, step, working_rows,
 };
 
@@ -111,7 +111,7 @@ fn a_date_is_made_of_a_year_a_month_and_a_day_that_a_column_may_give() {
 fn a_time_is_made_of_the_parts_given_and_zero_for_those_not() {
     let written = selecting(made(
         "polars.time",
-        json!({ "hour": field("row_days"), "minute": integer_literal(30) }),
+        json!({ "hour": column_argument("row_days"), "minute": integer_literal(30) }),
     ));
     assert_eq!(dtype_of(&written), DataType::Time);
     assert_eq!(
@@ -132,7 +132,7 @@ fn a_datetime_is_made_in_the_time_unit_and_the_time_zone_it_is_given() {
             "year": integer_literal(2026),
             "month": integer_literal(3),
             "day": integer_literal(5),
-            "hour": field("row_days"),
+            "hour": column_argument("row_days"),
         });
         arguments
             .as_object_mut()
@@ -175,7 +175,8 @@ fn a_datetime_is_made_in_the_time_unit_and_the_time_zone_it_is_given() {
 #[test]
 fn a_duration_is_in_microseconds_unless_nanoseconds_or_a_unit_say_otherwise() {
     let days = |extra: Value| {
-        let mut arguments = json!({ "days": field("row_days"), "hours": integer_literal(12) });
+        let mut arguments =
+            json!({ "days": column_argument("row_days"), "hours": integer_literal(12) });
         arguments
             .as_object_mut()
             .expect("an object")
@@ -205,7 +206,7 @@ fn a_duration_is_in_microseconds_unless_nanoseconds_or_a_unit_say_otherwise() {
 #[test]
 fn a_count_since_the_unix_epoch_is_a_date_for_days_and_a_datetime_for_the_other_units() {
     let counted = |unit: Option<&str>| {
-        let mut arguments = json!({ "column": field("row_days") });
+        let mut arguments = json!({ "column": column_argument("row_days") });
         if let Some(unit) = unit {
             arguments["time_unit"] = json!({ "choice": unit });
         }

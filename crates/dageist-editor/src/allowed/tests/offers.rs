@@ -4,7 +4,9 @@
 use super::local::{offer, offers, wraps};
 
 use crate::allowed::{After, Chosen, ConditionState, Ending, InsertionPoint, Unknown, Verdict};
-use dageist_catalog::allowed::{Context, Nested, Outer, Position, Representative, Shape};
+use dageist_catalog::allowed::{
+    Context, ContextPosition, Nested, Outer, Representative, ResultLength,
+};
 use dageist_engine_contract::RefusalSource;
 use dageist_engine_contract::{Rule, Stage};
 
@@ -15,7 +17,7 @@ fn entry(id: &str) -> &'static dageist_catalog::Entry {
 fn after(dtype: Representative) -> After {
     After::Value {
         dtype,
-        shape: Shape::Many,
+        result_length: ResultLength::FrameLength,
     }
 }
 
@@ -44,9 +46,9 @@ fn result_of(verdict: &Verdict) -> Option<String> {
 
 /// The `InsertionPoint` of what follows a value of `dtype` in an expression that
 /// stands in `positions`, the outermost first.
-fn deep_insertion_point(positions: &[Position], dtype: Representative) -> InsertionPoint {
+fn deep_insertion_point(positions: &[ContextPosition], dtype: Representative) -> InsertionPoint {
     InsertionPoint::new(
-        Context::from_positions(positions).expect("a position of a step comes first"),
+        Context::from_context_positions(positions).expect("a position of a step comes first"),
         after(dtype),
     )
 }
@@ -57,9 +59,9 @@ fn a_key_of_a_window_inside_the_value_of_a_filters_condition_need_not_be_boolean
     // the value of the condition that the filter needs to be Boolean.
     let key = deep_insertion_point(
         &[
-            Position::Outer(Outer::Filter),
-            Position::Nested(Nested::ConditionValue),
-            Position::Nested(Nested::PartitionBy),
+            ContextPosition::Outer(Outer::Filter),
+            ContextPosition::Nested(Nested::ConditionValue),
+            ContextPosition::Nested(Nested::PartitionBy),
         ],
         Representative::Int64,
     );
@@ -74,9 +76,9 @@ fn a_predicate_inside_the_value_of_a_condition_must_be_boolean() {
     // context it stands in is also inside a value.
     let predicate = deep_insertion_point(
         &[
-            Position::Outer(Outer::Select),
-            Position::Nested(Nested::ConditionValue),
-            Position::Nested(Nested::ConditionPredicate),
+            ContextPosition::Outer(Outer::Select),
+            ContextPosition::Nested(Nested::ConditionValue),
+            ContextPosition::Nested(Nested::ConditionPredicate),
         ],
         Representative::Int64,
     );
@@ -86,7 +88,7 @@ fn a_predicate_inside_the_value_of_a_condition_must_be_boolean() {
         .expect("offered, to be continued")
         .can_end()
         .refusal()
-        .expect("a whole number is no condition");
+        .expect("an integer is no condition");
     assert_eq!(
         refusal.source(),
         RefusalSource::Rule(Rule::ConditionPredicateIsBoolean)
@@ -111,12 +113,18 @@ fn a_column_or_a_literal_given_its_dtype_gives_it() {
             Some(dtype.name()),
             "{given:?}"
         );
-        assert_eq!(given.allowance().expect("offered").shape(), Shape::Many);
+        assert_eq!(
+            given.allowance().expect("offered").result_length(),
+            ResultLength::FrameLength
+        );
     }
     // A literal is one value.
     let literal = giving("polars.lit", &root, Representative::Int8);
     assert_eq!(result_of(&literal).as_deref(), Some("Int8"), "{literal:?}");
-    assert_eq!(literal.allowance().expect("offered").shape(), Shape::One);
+    assert_eq!(
+        literal.allowance().expect("offered").result_length(),
+        ResultLength::Scalar
+    );
 }
 
 #[test]
@@ -128,7 +136,7 @@ fn a_column_that_is_not_boolean_cannot_end_a_filters_predicate() {
         .expect("offered, to be continued")
         .can_end()
         .refusal()
-        .expect("a whole number is no predicate");
+        .expect("an integer is no predicate");
     assert_eq!(
         refusal.source(),
         RefusalSource::Rule(Rule::FilterPredicateIsBoolean)
@@ -149,7 +157,7 @@ fn a_string_literal_cannot_end_a_conditions_predicate() {
         .expect("offered, to be continued")
         .can_end()
         .refusal()
-        .expect("text is no condition");
+        .expect("a string is no condition");
     assert_eq!(
         refusal.source(),
         RefusalSource::Rule(Rule::ConditionPredicateIsBoolean)
@@ -169,7 +177,7 @@ fn the_values_of_a_condition_that_ends_in_otherwise_give_the_dtype_it_is_told() 
         .expect("offered")
         .can_end()
         .refusal()
-        .expect("a whole number is no predicate");
+        .expect("an integer is no predicate");
     assert_eq!(
         refusal.source(),
         RefusalSource::Rule(Rule::FilterPredicateIsBoolean)
@@ -462,15 +470,15 @@ fn a_component_given_to_replace_is_refused_for_what_polars_says_of_the_call_that
         &select_after(Representative::String),
         &[("month", Representative::String)],
     );
-    let refusal = refused.refusal().expect("refused after text");
-    assert_eq!(refusal.source(), RefusalSource::Polars(Stage::Rows));
+    let refusal = refused.refusal().expect("refused after a string");
+    assert_eq!(refusal.source(), RefusalSource::Polars(Stage::Execution));
     assert_eq!(refusal.reason(), "conversion from `str` to `i8` failed");
     let refused = verdict(
         "Expr.dt.replace",
         &select_after(Representative::String),
         &[],
     );
-    let refusal = refused.refusal().expect("refused after text");
+    let refusal = refused.refusal().expect("refused after a string");
     assert!(
         refusal
             .reason()
@@ -492,7 +500,7 @@ fn a_component_given_to_replace_beside_an_option_is_refused_as_cast_too() {
         &select_after(Representative::String),
         &chosen,
     );
-    let refusal = refused.refusal().expect("refused after text");
+    let refusal = refused.refusal().expect("refused after a string");
     assert_eq!(refusal.reason(), "conversion from `str` to `i8` failed");
 }
 

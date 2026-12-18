@@ -3,10 +3,10 @@
 //! arguments of a method begin with.
 
 use dageist_catalog::Shape as ParameterShape;
-use dageist_catalog::allowed::{Context, Nested, Outer, Position, Representative};
+use dageist_catalog::allowed::{Context, ContextPosition, Nested, Outer, Representative};
 use dageist_editor::allowed::InsertionPoint;
 use dageist_editor::document::{Document, Step};
-use dageist_editor::document::{checked_call, column_root, field_expression};
+use dageist_editor::document::{checked_call, column_expression, column_root};
 use dageist_engine_contract::RequestContext;
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{Call, Expression, Location, Root, Segment, StepId, Value};
@@ -35,8 +35,8 @@ pub(super) fn call(id: &str, given: Vec<(&str, Value)>) -> Call {
 }
 
 /// The expression that reads the column `name`, as an argument.
-pub(super) fn field(name: &str) -> Value {
-    Value::Expression(field_expression(name).expect("a field"))
+pub(super) fn column(name: &str) -> Value {
+    Value::Expression(column_expression(name).expect("a column"))
 }
 
 /// An expression still to be picked, as an argument.
@@ -63,7 +63,7 @@ pub(super) fn the_step(id: &str) -> Location {
 
 /// What the corpus reads a column of `class` by in `outer`: a join's right keys read the other
 /// table.
-pub(super) fn field_name(outer: Outer, class: Representative) -> String {
+pub(super) fn column_name(outer: Outer, class: Representative) -> String {
     if outer == Outer::JoinRight {
         right_column_of(class)
     } else {
@@ -76,7 +76,7 @@ pub(super) fn field_name(outer: Outer, class: Representative) -> String {
 pub(super) fn host(outer: Outer, values: Representative) -> Hosted {
     let string = column_of(Representative::String);
     let integer = column_of(Representative::Int64);
-    let one = |name: &str| Value::List(vec![field(name)]);
+    let one = |name: &str| Value::List(vec![column(name)]);
     match outer {
         Outer::Select => hosted_in_list("LazyFrame.select", "exprs", vec![]),
         Outer::Filter => hosted_in_list("LazyFrame.filter", "predicates", vec![]),
@@ -179,7 +179,7 @@ pub(super) fn host_in(context: Context, values: Representative) -> Hosted {
             let request = RequestContext::within(std::time::Duration::from_secs(60));
             let questions =
                 QuestionContext::new(crate::test_support::fixture_engine().as_ref(), &request);
-            let (id, parameter) = nested.host();
+            let (id, parameter) = nested.step_and_parameter();
             let document = with_root(&document, &at, &base);
             let document = document
                 .insert_method(&at, 0, id, None, questions)
@@ -245,42 +245,42 @@ pub(super) fn host_in(context: Context, values: Representative) -> Hosted {
 
 /// What an expression begins with.
 #[derive(Debug, Clone, PartialEq)]
-pub(super) enum RootPlan {
+pub(super) enum Beginning {
     /// A column of the table in `outer`.
-    Field(Outer, Representative),
+    Column(Outer, Representative),
     /// A function that begins an expression, by its entry.
     Function(&'static str),
 }
 
 /// What an expression that holds another in `outer` begins with: a pivot's aggregate begins with
 /// `element`, and anything else with the column of `class`.
-fn root_for(outer: Outer, class: Representative) -> RootPlan {
+fn root_for(outer: Outer, class: Representative) -> Beginning {
     if outer == Outer::PivotAggregate {
-        RootPlan::Function("polars.element")
+        Beginning::Function("polars.element")
     } else {
-        RootPlan::Field(outer, class)
+        Beginning::Column(outer, class)
     }
 }
 
 /// What an expression of the class `class` in `outer` begins with.
-pub(super) fn root_of(outer: Outer, class: Representative) -> RootPlan {
+pub(super) fn root_of(outer: Outer, class: Representative) -> Beginning {
     root_for(outer, class)
 }
 
-/// The document with the expression at `at` made to begin with `start`, a function given what it
+/// The document with the expression at `at` made to begin with `root`, a function given what it
 /// must be given.
-pub(super) fn with_root(document: &Document, at: &Location, root: &RootPlan) -> Document {
+pub(super) fn with_root(document: &Document, at: &Location, root: &Beginning) -> Document {
     match root {
-        RootPlan::Field(outer, class) => document
+        Beginning::Column(outer, class) => document
             .set_root(
                 at,
-                column_root(field_name(*outer, *class)).expect("a field"),
+                column_root(column_name(*outer, *class)).expect("a column"),
             )
-            .unwrap_or_else(|error| panic!("a field does not start the expression: {error}")),
-        RootPlan::Function(id) => {
+            .unwrap_or_else(|error| panic!("a column does not begin the expression: {error}")),
+        Beginning::Function(id) => {
             let started = document
                 .set_root_function(at, id)
-                .unwrap_or_else(|error| panic!("{id} does not start the expression: {error}"));
+                .unwrap_or_else(|error| panic!("{id} does not begin the expression: {error}"));
             let call = at.clone().then(Segment::Root);
             // The outer position of the expression is where the arguments of its first call stand.
             let outer = context_of(&started, at.step_index().unwrap_or_default(), at.path())
@@ -345,7 +345,7 @@ pub(super) fn call_at<'a>(document: &'a Document, location: &Location) -> &'a Ca
 }
 
 /// The document with the method `id` added as the `at`th method of the expression at `expression`,
-/// where it stands at `insertion_point`, given what it must be given, and each argument of it that is
+/// at its insertion point at `insertion_point`, given what it must be given, and each argument of it that is
 /// still to be picked given what the walk allows it with.
 pub(super) fn with_method(
     document: &Document,
@@ -369,18 +369,18 @@ pub(super) fn with_method(
 /// The context of the expression that holds `hole`, which is a way through the step at `step`:
 /// the named positions the way passes through, outermost first.
 pub(super) fn context_of(document: &Document, step: usize, way: &[Segment]) -> Option<Context> {
-    let mut positions: Vec<Position> = Vec::new();
+    let mut positions: Vec<ContextPosition> = Vec::new();
     let (call, way) = entry_of(document.steps().get(step)?, way)?;
     let mut held = Held::Call(call);
     for segment in way {
         if let (Held::Call(call), Segment::Parameter(name)) = (&held, segment)
-            && let Some(position) = Position::of_parameter(call.entry_id(), name)
+            && let Some(position) = ContextPosition::of_parameter(call.entry_id(), name)
         {
             positions.push(position);
         }
         held = descend(held, segment)?;
     }
-    Context::from_positions(&positions)
+    Context::from_context_positions(&positions)
 }
 
 /// The document with every hole left in it filled, so that the report is of a step with no
@@ -407,7 +407,7 @@ pub(super) fn filled(document: &Document) -> Document {
         let context = context_of(&document, index, way);
         let root = match context {
             Some(context) if context.outer() == Outer::PivotAggregate => {
-                RootPlan::Function("polars.element")
+                Beginning::Function("polars.element")
             }
             Some(context) => {
                 let wants_boolean = context.nested() == Some(Nested::ConditionPredicate)
@@ -417,9 +417,9 @@ pub(super) fn filled(document: &Document) -> Document {
                 } else {
                     Representative::Int64
                 };
-                RootPlan::Field(context.outer(), class)
+                Beginning::Column(context.outer(), class)
             }
-            None => RootPlan::Field(Outer::Select, Representative::Int64),
+            None => Beginning::Column(Outer::Select, Representative::Int64),
         };
         document = with_root(&document, &expression, &root);
     }

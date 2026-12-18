@@ -76,7 +76,7 @@ fn nested_requests_keep_parent_and_own_ids_separate() {
         ControlBody::Request(WireRequest {
             remaining_ms: 1,
             parent_document,
-            operation: WireOperation::Ask(WireQuery::ReadDate {
+            operation: WireOperation::Ask(WireQuery::ParseDate {
                 date: String::new(),
             }),
         })
@@ -124,8 +124,8 @@ fn body_limits_apply_before_json_decoding_and_serialization_growth() {
 
 #[test]
 fn request_budget_is_sampled_once_and_keeps_canonical_bytes() {
-    let text = "x".repeat(256 * 1024);
-    let control = date_request(text.clone(), 1);
+    let string = "x".repeat(256 * 1024);
+    let control = date_request(string.clone(), 1);
     let budget = Cell::new(300);
     let encode = || {
         control
@@ -135,8 +135,8 @@ fn request_budget_is_sampled_once_and_keeps_canonical_bytes() {
 
     let first = encode();
     assert_eq!(budget.get(), 200);
-    assert_eq!(first, date_request(text.clone(), 300).encode().unwrap());
-    assert_eq!(encode(), date_request(text, 200).encode().unwrap());
+    assert_eq!(first, date_request(string.clone(), 300).encode().unwrap());
+    assert_eq!(encode(), date_request(string, 200).encode().unwrap());
     assert_eq!(budget.get(), 100);
     assert!(matches!(control.body(), ControlBody::Request(request) if request.remaining_ms == 1));
 }
@@ -167,7 +167,7 @@ fn request_budget_respects_the_actual_payload_limit() {
     }
 }
 
-fn date_request(text: String, remaining_ms: u64) -> WireControl {
+fn date_request(string: String, remaining_ms: u64) -> WireControl {
     WireControl::new(
         Epoch::new(39).unwrap(),
         RequestId::new(5),
@@ -177,7 +177,7 @@ fn date_request(text: String, remaining_ms: u64) -> WireControl {
                 request: RequestId::new(4).unwrap(),
                 ordinal: 0,
             }),
-            operation: WireOperation::Ask(WireQuery::ReadDate { date: text }),
+            operation: WireOperation::Ask(WireQuery::ParseDate { date: string }),
         }),
     )
     .unwrap()
@@ -301,14 +301,14 @@ fn a_budget_is_twenty_decimal_digits_whatever_its_value() {
     assert!(widths.windows(2).all(|pair| pair[0] == pair[1]));
 
     let frame = control.encode_request_with_budget(|| 42).unwrap();
-    let text = std::str::from_utf8(frame.payload()).unwrap();
-    assert!(text.contains(r#""remaining_ms":"00000000000000000042""#));
+    let string = std::str::from_utf8(frame.payload()).unwrap();
+    assert!(string.contains(r#""remaining_ms":"00000000000000000042""#));
 }
 
 #[test]
 fn a_budget_that_is_not_twenty_decimal_digits_is_refused() {
     let frame = date_request("x".to_owned(), 42).encode().unwrap();
-    let text = String::from_utf8(frame.payload().to_vec()).unwrap();
+    let string = String::from_utf8(frame.payload().to_vec()).unwrap();
     for wrong in [
         "42",
         "\"42\"",
@@ -318,8 +318,8 @@ fn a_budget_that_is_not_twenty_decimal_digits_is_refused() {
         "\"-0000000000000000042\"",
         "\"18446744073709551616\"",
     ] {
-        let bad = text.replace("\"00000000000000000042\"", wrong);
-        assert_ne!(bad, text);
+        let bad = string.replace("\"00000000000000000042\"", wrong);
+        assert_ne!(bad, string);
         let frame = WireFrame::new(FrameKind::Control, bad.into_bytes()).unwrap();
         assert!(
             matches!(WireControl::decode(&frame), Err(ControlError::Json(_))),

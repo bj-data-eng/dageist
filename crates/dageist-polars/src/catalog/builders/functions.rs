@@ -52,7 +52,7 @@ pub(super) fn literal_without_dtype(
 pub(super) fn polars_lit(arguments: &Arguments) -> Result<Expr, BuildError> {
     if arguments.boolean("allow_object", false)? {
         return Err(refused(
-            "`allow_object=True` lets Python Polars make an `Object` literal of a Python object, which a step document cannot hold; set `allow_object=False`",
+            "`polars.lit` takes `allow_object=False` only, as a step document holds no `Object` literal. Set `allow_object=False`.",
         ));
     }
     let value = arguments.get("value").ok_or(BuildError::Missing {
@@ -88,12 +88,12 @@ fn element_value(value: &Argument) -> Result<AnyValue<'static>, BuildError> {
 /// What the elements of a list literal are made of that the builders ask: whether one is a string
 /// and whether one is null. An integer, a float and a Boolean are neither.
 #[derive(Debug, Clone, Copy, Default)]
-struct Kinds {
+struct ElementDtypes {
     string: bool,
     null: bool,
 }
 
-impl Kinds {
+impl ElementDtypes {
     fn of(values: &[AnyValue<'static>]) -> Self {
         let mut kinds = Self::default();
         for value in values {
@@ -132,7 +132,7 @@ fn first_that_differs<'a>(
 /// refused here with the words and the variant of the error Polars raises of an unexpected value.
 fn dtype_inferred_from_elements(
     values: &[AnyValue<'static>],
-    kinds: Kinds,
+    kinds: ElementDtypes,
 ) -> Result<DataType, PolarsError> {
     let Some(first) = values.iter().find_map(|value| match value {
         AnyValue::Int64(_) => Some(DataType::Int64),
@@ -174,7 +174,7 @@ pub(crate) fn list_literal(
         .map(element_value)
         .collect::<Result<Vec<_>, _>>()?;
     let name = "literal".into();
-    let kinds = Kinds::of(&values);
+    let kinds = ElementDtypes::of(&values);
     let inner = match dtype {
         None => dtype_inferred_from_elements(&values, kinds)
             .and_then(|element| list_elements(name, &values, &element, kinds)),
@@ -183,7 +183,7 @@ pub(crate) fn list_literal(
         Some(DataType::Null) => return Ok(Scalar::new(DataType::Null, AnyValue::Null)),
         Some(_) => {
             return Err(refused(
-                "Python Polars makes a list literal a `List` or an `Array`, or a null given `Null`; set `dtype` to a `List` dtype, or remove it",
+                "A list literal has a `List` or `Array` dtype, or is a null given `Null`. Set `dtype` to a `List` dtype, or remove it.",
             ));
         }
     }
@@ -365,7 +365,7 @@ pub(super) fn polars_from_epoch(arguments: &Arguments) -> Result<Expr, BuildErro
 pub(in crate::catalog) fn lazily(arguments: &Arguments) -> Result<(), BuildError> {
     if arguments.boolean("eager", false)? {
         return Err(refused(
-            "`eager=True` makes a Python Polars `Series`, which a step cannot hold; set `eager=False`",
+            "`eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.",
         ));
     }
     Ok(())
@@ -387,12 +387,12 @@ fn interval(
     arguments: &Arguments,
     default: &'static str,
 ) -> Result<(String, Duration), BuildError> {
-    let text = match arguments.get("interval") {
+    let duration = match arguments.get("interval") {
         None => default.to_owned(),
         Some(_) => arguments.duration("interval")?,
     };
-    let parsed = Duration::try_parse(&text).map_err(backend_error)?;
-    Ok((text, parsed))
+    let parsed = Duration::try_parse(&duration).map_err(backend_error)?;
+    Ok((duration, parsed))
 }
 
 /// `polars.int_range`: integers from `start` up to but not including `end`, stepping by
@@ -427,9 +427,9 @@ pub(super) fn polars_date_range(arguments: &Arguments) -> Result<Expr, BuildErro
 /// and no time unit is given.
 pub(super) fn polars_datetime_range(arguments: &Arguments) -> Result<Expr, BuildError> {
     lazily(arguments)?;
-    let (text, interval) = interval(arguments, "1d")?;
+    let (duration, interval) = interval(arguments, "1d")?;
     let time_unit = match arguments.get("time_unit") {
-        None if text.contains("ns") => Some(TimeUnit::Nanoseconds),
+        None if duration.contains("ns") => Some(TimeUnit::Nanoseconds),
         None => None,
         Some(_) => Some(time_unit(arguments, "time_unit", TIME_UNIT, None)?),
     };
@@ -450,7 +450,7 @@ pub(super) fn polars_datetime_range(arguments: &Arguments) -> Result<Expr, Build
 }
 
 /// A `Time`, as the nanoseconds since midnight Python's `time` is.
-pub(crate) fn time_of_day(hours: i64, minutes: i64, seconds: i64, microseconds: i64) -> Expr {
+pub(crate) fn time_literal(hours: i64, minutes: i64, seconds: i64, microseconds: i64) -> Expr {
     let nanoseconds = (((hours * 60 + minutes) * 60 + seconds) * 1_000_000 + microseconds) * 1_000;
     lit(Scalar::new(DataType::Time, AnyValue::Time(nanoseconds)))
 }
@@ -459,9 +459,9 @@ pub(crate) fn time_of_day(hours: i64, minutes: i64, seconds: i64, microseconds: 
 /// of the day, an interval apart. Python refuses an interval of days, weeks, months and years.
 pub(super) fn polars_time_range(arguments: &Arguments) -> Result<Expr, BuildError> {
     lazily(arguments)?;
-    let (text, interval) = interval(arguments, "1h")?;
+    let (duration, interval) = interval(arguments, "1h")?;
     for unit in ["y", "mo", "w", "d"] {
-        if text.contains(unit) {
+        if duration.contains(unit) {
             return Err(backend_error(PolarsError::InvalidOperation(
                 format!("invalid interval unit for time_range: found '{unit}'").into(),
             )));
@@ -469,10 +469,10 @@ pub(super) fn polars_time_range(arguments: &Arguments) -> Result<Expr, BuildErro
     }
     let start = arguments
         .expression("start")?
-        .unwrap_or_else(|| time_of_day(0, 0, 0, 0));
+        .unwrap_or_else(|| time_literal(0, 0, 0, 0));
     let end = arguments
         .expression("end")?
-        .unwrap_or_else(|| time_of_day(23, 59, 59, 999_999));
+        .unwrap_or_else(|| time_literal(23, 59, 59, 999_999));
     Ok(time_range(start, end, interval, closed_window(arguments)?))
 }
 
@@ -516,7 +516,7 @@ fn list_elements(
     name: PlSmallStr,
     values: &[AnyValue<'static>],
     element: &DataType,
-    kinds: Kinds,
+    kinds: ElementDtypes,
 ) -> PolarsResult<Series> {
     match element {
         DataType::Float16 | DataType::Float32 | DataType::Float64 => {
@@ -563,7 +563,7 @@ fn temporal_elements(
     name: PlSmallStr,
     values: &[AnyValue<'static>],
     element: &DataType,
-    kinds: Kinds,
+    kinds: ElementDtypes,
 ) -> PolarsResult<Series> {
     if !kinds.string {
         let numbers: Vec<AnyValue<'static>> = values.iter().map(as_integer).collect();
@@ -620,8 +620,8 @@ fn temporal_elements(
     if read.null_count() > strings.null_count() {
         return Err(PolarsError::InvalidOperation(
             format!(
-                "Python Polars casts the strings of a list literal to `{name}` strictly: each \
-                 must be a valid `{name}` in the format of the first",
+                "The strings of a list literal are cast to `{name}` strictly: each \
+                 must be a valid `{name}` in the format of the first.",
                 name = python_dtype_name(element)
             )
             .into(),

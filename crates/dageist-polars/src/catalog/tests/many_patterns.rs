@@ -75,9 +75,9 @@ fn found(id: &str, arguments: &Arguments) -> Vec<Option<Vec<String>>> {
             row.map(|row| {
                 row.as_ref()
                     .str()
-                    .expect("text")
+                    .expect("a string")
                     .iter()
-                    .map(|item| item.expect("a text").to_owned())
+                    .map(|item| item.expect("a string").to_owned())
                     .collect::<Vec<_>>()
             })
         })
@@ -87,7 +87,7 @@ fn found(id: &str, arguments: &Arguments) -> Vec<Option<Vec<String>>> {
 fn replaced(arguments: &Arguments) -> Vec<Option<String>> {
     ask("Expr.str.replace_many", arguments)
         .str()
-        .expect("text")
+        .expect("a string")
         .iter()
         .map(|item| item.map(str::to_owned))
         .collect()

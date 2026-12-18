@@ -10,7 +10,7 @@ use polars::prelude::{
 
 use crate::catalog::{Argument, Arguments};
 
-use super::build::{boolean, method, none, run};
+use super::build::{boolean, method, no_arguments, run};
 
 /// The two methods that are the native explode of the expression, which Polars reads of a list, of
 /// an array and of a column that is neither alike.
@@ -58,7 +58,7 @@ fn lists(rows: &[Option<&[i64]>]) -> DataFrame {
 }
 
 fn integers(series: &Series) -> Vec<Option<i64>> {
-    series.i64().expect("whole numbers").iter().collect()
+    series.i64().expect("integers").iter().collect()
 }
 
 /// The rows of lists whose four settings give four different numbers of values, so that a builder
@@ -106,7 +106,7 @@ fn a_boolean_written_as_its_default_is_the_default(id: &str) {
     let frame = lists_of_each_kind();
     let by_default = selected(
         &frame,
-        method(id, col("a"), &none()).expect("the method builds"),
+        method(id, col("a"), &no_arguments()).expect("the method builds"),
     );
     let written = selected(
         &frame,
@@ -191,7 +191,7 @@ fn the_defaults_the_catalogue_declares_are_the_defaults_the_builders_read() {
         let as_declared = booleans(Some(false), Some(true));
         let left_out = selected(
             frame,
-            method(id, col("a"), &none()).expect("the method builds"),
+            method(id, col("a"), &no_arguments()).expect("the method builds"),
         );
         let written = selected(
             frame,
@@ -229,7 +229,7 @@ fn list_explode_gives_the_dtype_of_the_elements_one_level_down(id: &str) {
     let frame = DataFrame::new(3, vec![lists_of_lists.into()]).unwrap();
     let exploded = selected(
         &frame,
-        method(id, col("a"), &none()).expect("the method builds"),
+        method(id, col("a"), &no_arguments()).expect("the method builds"),
     );
     assert_eq!(exploded.dtype(), &DataType::List(Box::new(DataType::Int64)));
     let rows = exploded.list().unwrap();
@@ -254,7 +254,7 @@ fn list_explode_gives_the_dtype_of_the_elements_one_level_down(id: &str) {
     let frame = DataFrame::new(3, vec![words.into()]).unwrap();
     let exploded = selected(
         &frame,
-        method(id, col("a"), &none()).expect("the method builds"),
+        method(id, col("a"), &no_arguments()).expect("the method builds"),
     );
     assert_eq!(exploded.dtype(), &DataType::String);
     assert_eq!(
@@ -275,7 +275,7 @@ fn list_explode_keeps_the_unit_and_the_zone_of_the_elements(id: &str) {
     let frame = DataFrame::new(2, vec![lists.into()]).unwrap();
     let exploded = selected(
         &frame,
-        method(id, col("a"), &none()).expect("the method builds"),
+        method(id, col("a"), &no_arguments()).expect("the method builds"),
     );
     assert_eq!(exploded.dtype(), &datetimes);
     assert_eq!(exploded.len(), 3);
@@ -292,14 +292,14 @@ fn list_explode_gives_a_flat_column_as_it_is_and_an_array_as_its_elements(id: &s
     .unwrap();
     let exploded = selected(
         &flat,
-        method(id, col("a"), &none()).expect("the method builds"),
+        method(id, col("a"), &no_arguments()).expect("the method builds"),
     );
     assert_eq!(integers(&exploded), [Some(1), None, Some(3)]);
 
     let arrays = arrays_of_width(2, &[Some(&[1, 2]), None, Some(&[3, 4])]);
     let exploded = selected(
         &arrays,
-        method(id, col("a"), &none()).expect("the method builds"),
+        method(id, col("a"), &no_arguments()).expect("the method builds"),
     );
     assert_eq!(exploded.dtype(), &DataType::Int64);
     assert_eq!(
@@ -393,7 +393,7 @@ fn arr_explode_gives_the_arrays_an_array_holds_and_no_more() {
     let frame = DataFrame::new(2, vec![pairs.into()]).unwrap();
     let exploded = selected(
         &frame,
-        method("Expr.arr.explode", col("a"), &none()).expect("the method builds"),
+        method("Expr.arr.explode", col("a"), &no_arguments()).expect("the method builds"),
     );
     assert_eq!(
         exploded.dtype(),
@@ -415,7 +415,7 @@ fn arr_explode_is_refused_of_a_list_and_of_a_flat_column_where_list_explode_take
             frame
                 .clone()
                 .lazy()
-                .select([method(id, col("a"), &none()).expect("the method builds")])
+                .select([method(id, col("a"), &no_arguments()).expect("the method builds")])
                 .collect_schema()
         };
         let refused = planned("Expr.arr.explode").expect_err("Polars refuses an array explode");
@@ -440,6 +440,6 @@ fn an_argument_that_is_no_boolean_is_refused() {
             col("a"),
             &Arguments::new().with("keep_nulls", Argument::Choice("yes".to_owned())),
         );
-        assert!(refused.is_err(), "{id} took a word for a flag");
+        assert!(refused.is_err(), "{id} took a string for a Boolean");
     }
 }

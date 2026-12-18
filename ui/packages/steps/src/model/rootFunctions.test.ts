@@ -19,7 +19,7 @@ import {
   valuesOf,
 } from './rootFunctions';
 
-// What each function an expression begins with is laid out as, written from what the catalogue
+// What each root function of an expression is laid out as, written from what the catalogue
 // says of its parameters and from how Polars names them, not from what the functions print.
 const catalogue = indexCatalogue(decodeCatalogue(catalogueFixture));
 
@@ -48,7 +48,7 @@ function call(entry: string, given: CallView['arguments'] = []): CallView {
 }
 
 /** An expression that reads the column `name`, as an argument. */
-function field(name: string) {
+function columnArgument(name: string) {
   return { kind: 'expression', root: { kind: 'call', call: col(name) }, methods: [] } as const;
 }
 
@@ -113,7 +113,7 @@ describe('a function whose values are named parts', () => {
     expect(layoutOf('polars.from_epoch').required).toEqual(['column']);
   });
 
-  it('waits for a part that is a literal too, as the template of a format does', () => {
+  it('waits for a part that is a literal too, as the format string of a format does', () => {
     expect(layoutOf('polars.format').required).toEqual(['f_string']);
     expect(layoutOf('polars.rolling_corr').required).toEqual(['a', 'b', 'window_size']);
   });
@@ -202,7 +202,10 @@ describe('a function that is given nothing on lines of its own', () => {
     const duration = rootFunctionLayoutOf(entryOf('polars.duration'));
     expect(hasLines(duration, call('polars.duration'))).toBe(false);
     expect(
-      hasLines(duration, call('polars.duration', [{ parameter: 'hours', value: field('h') }])),
+      hasLines(
+        duration,
+        call('polars.duration', [{ parameter: 'hours', value: columnArgument('h') }]),
+      ),
     ).toBe(true);
     // An option that follows the name is not a line of its own.
     expect(
@@ -257,8 +260,11 @@ describe('the values of a list', () => {
       ]),
     ).toEqual([['exprs', null]]);
     const given = call('polars.coalesce', [
-      { parameter: 'exprs', value: field('a') },
-      { parameter: 'more_exprs', value: { kind: 'list', items: [field('b'), field('c')] } },
+      { parameter: 'exprs', value: columnArgument('a') },
+      {
+        parameter: 'more_exprs',
+        value: { kind: 'list', items: [columnArgument('b'), columnArgument('c')] },
+      },
     ]);
     expect(valuesOf(coalesce, given).map(({ parameter, item }) => [parameter.name, item])).toEqual([
       ['exprs', null],
@@ -272,7 +278,7 @@ describe('the values of a list', () => {
     if (horizontal === undefined) throw new Error('no list');
     expect(valuesOf(horizontal, call('polars.sum_horizontal'))).toEqual([]);
     const given = call('polars.sum_horizontal', [
-      { parameter: 'exprs', value: { kind: 'list', items: [field('a')] } },
+      { parameter: 'exprs', value: { kind: 'list', items: [columnArgument('a')] } },
     ]);
     expect(valuesOf(horizontal, given).map(({ item }) => item)).toEqual([0]);
   });
@@ -285,7 +291,7 @@ describe('the values of a list', () => {
       methods: [{ entry: 'Expr.abs', arguments: [] }],
     } as const;
     const given = call('polars.arg_sort_by', [
-      { parameter: 'exprs', value: field('a') },
+      { parameter: 'exprs', value: columnArgument('a') },
       { parameter: 'more_exprs', value: { kind: 'list', items: [chained] } },
     ]);
     expect(valueLabels(entry, given, 'exprs')).toEqual(['a', 'value 2']);
@@ -310,22 +316,22 @@ describe('the values of a list', () => {
 describe('what opens when a function is picked', () => {
   it('is the first part it must be given, or the first value of its list', () => {
     expect(openingOf(entryOf('polars.date'))).toEqual({
-      kind: 'part',
+      kind: 'parameter',
       parameter: 'year',
       item: null,
     });
     expect(openingOf(entryOf('polars.coalesce'))).toEqual({
-      kind: 'part',
+      kind: 'parameter',
       parameter: 'exprs',
       item: null,
     });
     expect(openingOf(entryOf('polars.format'))).toEqual({
-      kind: 'part',
+      kind: 'parameter',
       parameter: 'f_string',
       item: null,
     });
     expect(openingOf(entryOf('polars.business_day_count'))).toEqual({
-      kind: 'part',
+      kind: 'parameter',
       parameter: 'start',
       item: null,
     });
@@ -333,7 +339,7 @@ describe('what opens when a function is picked', () => {
 
   it('is the first test of a condition for `when`', () => {
     expect(openingOf(entryOf('polars.when'))).toEqual({
-      kind: 'part',
+      kind: 'parameter',
       parameter: 'predicates',
       item: 0,
     });
@@ -357,17 +363,17 @@ describe('what opens once an expression has been put inside a function as its fi
     // `polars.date(year=<expression>, month, day)`: the year is the expression, so the month is
     // what is next.
     expect(openingAfterWrap(entryOf('polars.date'))).toEqual({
-      kind: 'part',
+      kind: 'parameter',
       parameter: 'month',
       item: null,
     });
     expect(openingAfterWrap(entryOf('polars.datetime'))).toEqual({
-      kind: 'part',
+      kind: 'parameter',
       parameter: 'month',
       item: null,
     });
     expect(openingAfterWrap(entryOf('polars.business_day_count'))).toEqual({
-      kind: 'part',
+      kind: 'parameter',
       parameter: 'end',
       item: null,
     });
@@ -388,7 +394,7 @@ describe('what opens once an expression has been put inside a function as its fi
   });
 });
 
-describe('the colour of a function an expression begins with', () => {
+describe('the colour of a root function of an expression', () => {
   it('is a call’s own, which is none of those of a column, a value, an input or a method', () => {
     expect(ROOT_FUNCTION_TONE).toBe('call');
     for (const other of ['column', 'value', 'input', 'table', 'function', 'ink']) {

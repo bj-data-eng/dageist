@@ -39,7 +39,10 @@ impl Document {
         if at > len {
             return Err(EditError::new(
                 Location::default(),
-                EditProblem::OutOfRange { index: at, len },
+                EditProblem::OutOfBounds {
+                    index: at,
+                    length: len,
+                },
             ));
         }
         let call = step_call(entry, frame).map_err(|fault| fault.at(&location))?;
@@ -104,7 +107,10 @@ impl Document {
         if to >= len {
             return Err(EditError::new(
                 step.clone(),
-                EditProblem::OutOfRange { index: to, len },
+                EditProblem::OutOfBounds {
+                    index: to,
+                    length: len,
+                },
             ));
         }
         let mut steps = self.steps().to_vec();

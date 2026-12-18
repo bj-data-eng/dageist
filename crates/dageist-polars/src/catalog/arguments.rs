@@ -392,7 +392,7 @@ impl Arguments {
             None => Err(BuildError::Missing {
                 parameter: parameter.into(),
             }),
-            Some(Argument::Duration(text)) => Ok(text.clone()),
+            Some(Argument::Duration(duration)) => Ok(duration.clone()),
             Some(other) => Err(Self::wrong(
                 parameter,
                 KindName::DurationString.name(),
@@ -418,14 +418,14 @@ impl Arguments {
             None => Err(BuildError::Missing {
                 parameter: parameter.into(),
             }),
-            Some(Argument::Pattern(text)) => {
+            Some(Argument::Pattern(pattern)) => {
                 if means == PatternMeans::RegularExpression {
-                    check_pattern(text).map_err(|error| BuildError::NotAPattern {
+                    check_pattern(pattern).map_err(|error| BuildError::NotAPattern {
                         parameter: parameter.into(),
                         error,
                     })?;
                 }
-                Ok(text.clone())
+                Ok(pattern.clone())
             }
             Some(other) => Err(Self::wrong(
                 parameter,
@@ -451,8 +451,8 @@ impl Arguments {
             None => Err(BuildError::Missing {
                 parameter: parameter.into(),
             }),
-            Some(Argument::TimeZone(Some(text))) => {
-                check_time_zone(text).map_err(|error| BuildError::NotATimeZone {
+            Some(Argument::TimeZone(Some(time_zone))) => {
+                check_time_zone(time_zone).map_err(|error| BuildError::NotATimeZone {
                     parameter: parameter.into(),
                     error,
                 })

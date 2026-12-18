@@ -73,13 +73,13 @@ pub enum RunCause {
     /// The catalogue could not build the call: an argument is missing, or
     /// Polars refused it.
     Build(BuildError),
-    /// The tables of allowed combinations or a named rule do not let an entry stand where it does,
+    /// The tables of allowed combinations or a named rule do not allow an entry in its context,
     /// as the walk found, such as `element` outside a pivot's aggregate or a call that the tables
     /// record Polars refusing. Polars was not asked: a step the walk refuses is not run. Polars
     /// decides what the tables cannot judge, as it builds.
     NotAllowed(Refusal),
     /// The engine rejected the step when it resolved the step's schema.
-    Planning(Arc<EngineError>),
+    SchemaResolution(Arc<EngineError>),
 }
 
 impl fmt::Display for RunCause {
@@ -91,7 +91,7 @@ impl fmt::Display for RunCause {
             }
             Self::Build(error) => error.fmt(formatter),
             Self::NotAllowed(refusal) => refusal.fmt(formatter),
-            Self::Planning(error) => error.fmt(formatter),
+            Self::SchemaResolution(error) => error.fmt(formatter),
         }
     }
 }
@@ -101,7 +101,7 @@ impl std::error::Error for RunCause {
         match self {
             Self::Build(error) => Some(error),
             Self::NotAllowed(refusal) => Some(refusal),
-            Self::Planning(error) => Some(error.as_ref()),
+            Self::SchemaResolution(error) => Some(error.as_ref()),
             _ => None,
         }
     }

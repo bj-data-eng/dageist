@@ -1,5 +1,5 @@
 /**
- * @file Test support: reads `table-block-window.json` and `table-block-result.json`,
+ * @file Test support: reads `table-block-working-window.json` and `table-block-result.json`,
  * which the host's tests write from the block command: what was asked for and the
  * frame the host answered, as a hexadecimal string. It is not something the host
  * sends, so it is not part of the package's front door.
@@ -11,7 +11,7 @@ import {
   DecodeError,
   ROOT,
   readCount,
-  readField,
+  readProperty,
   readList,
   readRecord,
   readString,
@@ -25,24 +25,24 @@ export interface BlockFixture {
 
 const readRequest: Decode<BlockRequest> = readRecord(
   ['offset', 'length', 'columns'],
-  (fields, path) => ({
-    offset: readField(fields, path, 'offset', readCount),
-    length: readField(fields, path, 'length', readCount),
-    columns: readField(fields, path, 'columns', readList(readString)),
+  (properties, path) => ({
+    offset: readProperty(properties, path, 'offset', readCount),
+    length: readProperty(properties, path, 'length', readCount),
+    columns: readProperty(properties, path, 'columns', readList(readString)),
   }),
 );
 
 /** The bytes that `text`, written in hexadecimal, stands for. */
-export function bytesOfHex(text: string): ArrayBuffer {
-  const pairs = text.match(/[0-9a-f]{2}/gu) ?? [];
-  if (pairs.length * 2 !== text.length) throw new DecodeError(ROOT, 'is not hexadecimal text');
+export function bytesOfHex(hex: string): ArrayBuffer {
+  const pairs = hex.match(/[0-9a-f]{2}/gu) ?? [];
+  if (pairs.length * 2 !== hex.length) throw new DecodeError(ROOT, 'is not hexadecimal text');
   return Uint8Array.from(pairs, (pair) => Number(`0x${pair}`)).buffer;
 }
 
 /** Reads a block fixture. */
 export function readBlockFixture(value: unknown): BlockFixture {
-  return readRecord(['request', 'frame'], (fields, path) => ({
-    request: readField(fields, path, 'request', readRequest),
-    frame: bytesOfHex(readField(fields, path, 'frame', readString)),
+  return readRecord(['request', 'frame'], (properties, path) => ({
+    request: readProperty(properties, path, 'request', readRequest),
+    frame: bytesOfHex(readProperty(properties, path, 'frame', readString)),
   }))(value, ROOT);
 }

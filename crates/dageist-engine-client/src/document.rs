@@ -110,7 +110,7 @@ impl Drop for CallerPort<'_> {
 impl EngineClient {
     /// Executes a document on a worker that advertises `Documents`.
     ///
-    /// Returns `Ok(None)` if the Plan stops cooperatively.
+    /// Returns `Ok(None)` if the schema resolution stops cooperatively.
     ///
     /// # Errors
     ///
@@ -125,7 +125,7 @@ impl EngineClient {
         gate: &mut dyn DocumentGate<'doc>,
     ) -> OperationResult<Option<DocumentExecution>> {
         let stop = match &mode {
-            DocumentMode::Plan { stop, .. } => Some(*stop),
+            DocumentMode::SchemaResolution { stop, .. } => Some(*stop),
             _ => None,
         };
         if stop.is_some_and(|stop| stop()) {
@@ -193,9 +193,9 @@ impl EngineClient {
         mode: &DocumentMode<'_>,
     ) -> OperationResult<(WireDocumentMode, InputPin)> {
         let (source, preview_limit) = match mode {
-            DocumentMode::Plan { source, .. } => {
+            DocumentMode::SchemaResolution { source, .. } => {
                 return Ok((
-                    WireDocumentMode::Plan {
+                    WireDocumentMode::SchemaResolution {
                         source: self.frames.wire_handle(source)?,
                     },
                     InputPin::Frame {
@@ -271,7 +271,7 @@ fn run_gate<'doc>(
                     scope: walk.scope,
                     ordinal: walk.ordinal,
                 };
-                let facts = PlanFacts {
+                let facts = SchemaResolutionFacts {
                     inputs,
                     frames,
                     turn: &turn,
@@ -358,17 +358,17 @@ fn terminal_document(
     }
 }
 
-pub(crate) fn stopped_plan_child() -> EngineError {
+pub(crate) fn stopped_schema_resolution_child() -> EngineError {
     EngineError::invalid_execution("the plan was stopped")
 }
 
-struct PlanFacts<'a> {
+struct SchemaResolutionFacts<'a> {
     inputs: &'a Inputs,
     frames: &'a FrameLeases,
     turn: &'a HostedTurn<'a>,
 }
 
-impl InputFacts for PlanFacts<'_> {
+impl InputFacts for SchemaResolutionFacts<'_> {
     fn literal(&self, name: &str) -> Option<InputLiteral<'_>> {
         self.inputs.literal_fact(name)
     }
@@ -424,7 +424,7 @@ impl HostedTurn<'_> {
         }
         self.caller.observe(context)?;
         if self.caller.state.stop_requested() {
-            return Err(stopped_plan_child());
+            return Err(stopped_schema_resolution_child());
         }
         let (reply, result) = reply_channel();
         self.caller

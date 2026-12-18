@@ -2,7 +2,7 @@
 //! tables give a call in a context and after a value that an expression can be brought to.
 
 use dageist_catalog::Applies;
-use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
+use dageist_catalog::allowed::{Context, Outer, Representative, ResultLength};
 use dageist_editor::allowed::{After, InsertionPoint, Literal};
 use dageist_editor::document::{Document, Step};
 use dageist_editor::document::{checked_expression, column_root, literal_expression};
@@ -13,13 +13,13 @@ use dageist_engine_contract::{
 
 use super::Case;
 use super::documents::{
-    RootPlan, call, field, filled, hole, host_in, one_step, with_method, with_root,
+    Beginning, call, column, filled, hole, host_in, one_step, with_method, with_root,
 };
 use super::expressions::Planner;
 use super::grid::Cell;
 use super::source::{OTHER, column_of, right_column_of};
 
-/// The documents of the causes that no call gives where it stands: a table that is not connected,
+/// The documents of the causes that no call gives at its insertion point: a table that is not connected,
 /// an input that is no value or list, a step with something still to be picked, one that Polars
 /// accepts at schema resolution and fails on at execution, and the step that follows each step
 /// that is refused or fails.
@@ -29,8 +29,8 @@ pub(super) fn cause_cases() -> Vec<Case> {
         "LazyFrame.join",
         vec![
             ("other", Value::Table("missing".to_owned())),
-            ("left_on", Value::List(vec![field(&integer)])),
-            ("right_on", Value::List(vec![field(&integer)])),
+            ("left_on", Value::List(vec![column(&integer)])),
+            ("right_on", Value::List(vec![column(&integer)])),
         ],
     );
     // The connected table is no value or list, so an expression cannot begin with it.
@@ -39,7 +39,7 @@ pub(super) fn cause_cases() -> Vec<Case> {
         vec![(
             "exprs",
             Value::List(vec![Value::Expression(
-                checked_expression(Root::Input(OTHER.to_owned()), vec![]).expect("a chain"),
+                checked_expression(Root::Input(OTHER.to_owned()), vec![]).expect("an expression"),
             )]),
         )],
     );
@@ -47,7 +47,7 @@ pub(super) fn cause_cases() -> Vec<Case> {
     // execution, for it takes the exponent as an unsigned integer: no table says so, and the steps
     // after it are not counted. A step that takes every 0th row is refused by a rule and is no such
     // step.
-    let below_nothing = checked_expression(
+    let negative_one = checked_expression(
         Root::Call(call("polars.lit", vec![("value", Value::Integer(-1))])),
         vec![],
     )
@@ -59,10 +59,10 @@ pub(super) fn cause_cases() -> Vec<Case> {
         )),
         vec![call(
             "Expr.pow",
-            vec![("exponent", Value::Expression(below_nothing))],
+            vec![("exponent", Value::Expression(negative_one))],
         )],
     )
-    .expect("a chain");
+    .expect("an expression");
     let failed_on_the_rows = one_step(
         "LazyFrame.select",
         vec![("exprs", Value::List(vec![Value::Expression(raised)]))],
@@ -115,7 +115,7 @@ pub(super) fn cause_cases() -> Vec<Case> {
 
 /// A document of one `select` of the expression `root`, followed by the methods `methods`.
 fn selected(root: Call, methods: Vec<Call>) -> Document {
-    let expression = checked_expression(Root::Call(root), methods).expect("a chain");
+    let expression = checked_expression(Root::Call(root), methods).expect("an expression");
     one_step(
         "LazyFrame.select",
         vec![("exprs", Value::List(vec![Value::Expression(expression)]))],
@@ -123,9 +123,9 @@ fn selected(root: Call, methods: Vec<Call>) -> Document {
 }
 
 /// The documents of a list literal, one that Python's `Series` constructor accepts and those it
-/// refuses whatever the values: elements with no common dtype, the dtype of one value given to the
+/// refuses whatever the values: elements with no supertype, the dtype of one value given to the
 /// list, and elements the dtype given does not hold. The engine's own tables say none of them: no
-/// call is refused where it stands for the list, so the refusal is made by hand.
+/// call is refused at its insertion point for the list, so the refusal is made by hand.
 fn list_literal_cases() -> Vec<Case> {
     let lit = |items: Vec<Value>, dtype: Option<&str>| {
         let mut given = vec![NamedArgument::new("value", Value::List(items))];
@@ -137,29 +137,29 @@ fn list_literal_cases() -> Vec<Case> {
     };
     vec![
         Case {
-            name: "a list typed in of whole numbers, given a dtype of its elements".to_owned(),
+            name: "a list literal of integers, given a dtype that is not an inner dtype".to_owned(),
             document: lit(
                 vec![Value::Integer(1), Value::Integer(2), Value::Integer(3)],
                 Some("List(Int8)"),
             ),
         },
         Case {
-            name: "a list typed in of a whole number and a text".to_owned(),
+            name: "a list literal of an integer and a string".to_owned(),
             document: lit(vec![Value::Integer(1), Value::String("a".to_owned())], None),
         },
         Case {
-            name: "a list typed in given the dtype of one value".to_owned(),
+            name: "a list literal given the dtype of one value".to_owned(),
             document: lit(vec![Value::Integer(1)], Some("Int64")),
         },
         Case {
-            name: "a list typed in of a number with a fraction given whole numbers".to_owned(),
+            name: "a list literal of a float given an integer inner dtype".to_owned(),
             document: lit(vec![Value::Float(1.5)], Some("List(Int8)")),
         },
     ]
 }
 
 /// The document of a week mask of seven days that are all `False`, which Polars refuses at
-/// execution, on a table with rows or with none, and which no call gives where it stands, for the
+/// execution, on a table with rows or with none, and which no call gives at its insertion point, for the
 /// tables measure the mask at its default.
 fn week_mask_cases() -> Vec<Case> {
     let date = column_of(Representative::Date);
@@ -178,7 +178,7 @@ fn week_mask_cases() -> Vec<Case> {
 }
 
 /// The documents of keys and Boolean parameters that Python refuses before it asks Polars. No call
-/// gives them where it stands: the tables measure the Boolean parameters at their default and a
+/// gives them at its insertion point: the tables measure the Boolean parameters at their default and a
 /// ranking by one key.
 fn key_cases() -> Vec<Case> {
     let integer = column_of(Representative::Int64);
@@ -191,7 +191,7 @@ fn key_cases() -> Vec<Case> {
                 )),
                 vec![],
             )
-            .expect("a chain"),
+            .expect("an expression"),
         )
     };
     let booleans = |items: &[bool]| {
@@ -213,14 +213,14 @@ fn key_cases() -> Vec<Case> {
     };
     vec![
         Case {
-            name: "a ranking given two flags for one key".to_owned(),
+            name: "a ranking given two Boolean parameters for one key".to_owned(),
             document: ranked(vec![
                 NamedArgument::new("by", Value::List(vec![key()])),
                 NamedArgument::new("reverse", booleans(&[true, false])),
             ]),
         },
         Case {
-            name: "a step that keeps the rows of the highest keys given two flags for one key"
+            name: "a step that keeps the rows of the highest keys given two Boolean parameters for one key"
                 .to_owned(),
             document: one_step(
                 "LazyFrame.top_k",
@@ -236,8 +236,8 @@ fn key_cases() -> Vec<Case> {
 
 /// The documents of a unique and a fill that Python refuses before it asks Polars, or Polars
 /// refuses at execution, whatever they are: a unique given a list of no key and one
-/// given a key that is a number written alone, a fill given a value and a strategy, neither, and a
-/// limit beside a value, and a shift of a struct filled with a number. No call gives them where it
+/// given a key that is an integer literal alone, a fill given a value and a strategy, neither, and a
+/// limit beside a value, and a shift of a `Struct` filled with an integer literal. No call gives them where it
 /// stands: the tables measure a step by its options and not by the keys, the value or the fill it
 /// is given.
 fn unique_cases() -> Vec<Case> {
@@ -247,7 +247,7 @@ fn unique_cases() -> Vec<Case> {
                 Root::Call(call("polars.lit", vec![("value", Value::Integer(1))])),
                 vec![],
             )
-            .expect("a number"),
+            .expect("an integer literal"),
         )
     };
     let struct_column = column_of(Representative::Struct);
@@ -261,14 +261,15 @@ fn unique_cases() -> Vec<Case> {
             document: one_step("LazyFrame.unique", vec![("subset", Value::List(vec![]))]),
         },
         Case {
-            name: "a step that keeps each different row once given a number as its key".to_owned(),
+            name: "a step that keeps each different row once given an integer literal as its key"
+                .to_owned(),
             document: one_step(
                 "LazyFrame.unique",
                 vec![("subset", Value::List(vec![number()]))],
             ),
         },
         Case {
-            name: "a step that fills the empty values given a value and a strategy".to_owned(),
+            name: "a step that fills the nulls given a value and a strategy".to_owned(),
             document: one_step(
                 "LazyFrame.fill_null",
                 vec![
@@ -278,15 +279,14 @@ fn unique_cases() -> Vec<Case> {
             ),
         },
         Case {
-            name: "a step that fills the empty values given neither a value nor a strategy"
-                .to_owned(),
+            name: "a step that fills the nulls given neither a value nor a strategy".to_owned(),
             document: one_step(
                 "LazyFrame.fill_null",
                 vec![("matches_supertype", Value::Boolean(Some(true)))],
             ),
         },
         Case {
-            name: "a step that fills the empty values given a limit beside a value".to_owned(),
+            name: "a step that fills the nulls given a limit beside a value".to_owned(),
             document: one_step(
                 "LazyFrame.fill_null",
                 vec![("value", number()), ("limit", Value::Integer(1))],
@@ -316,7 +316,7 @@ fn unique_cases() -> Vec<Case> {
                                     )),
                                     vec![],
                                 )
-                                .expect("a number"),
+                                .expect("an integer literal"),
                             ),
                         ),
                     ],
@@ -324,7 +324,7 @@ fn unique_cases() -> Vec<Case> {
             ),
         },
         Case {
-            name: "a struct shifted with a number as its fill".to_owned(),
+            name: "a `Struct` shifted with an integer literal as its fill".to_owned(),
             document: selected(
                 call(
                     "polars.col",
@@ -341,7 +341,7 @@ fn unique_cases() -> Vec<Case> {
 /// whatever the rows: an explode of no column and of a column that is no list or array, an unnest
 /// of a column that is no struct and of a struct whose field meets the name of a column the step
 /// keeps, and an unpivot that names a column of the table, and a gather whose indices are a string
-/// column. No call gives them where it stands: the tables measure no step by the columns it names.
+/// column. No call gives them at its insertion point: the tables measure no step by the columns it names.
 fn reshape_cases() -> Vec<Case> {
     let integer = column_of(Representative::Int64);
     let struct_column = column_of(Representative::Struct);
@@ -355,7 +355,7 @@ fn reshape_cases() -> Vec<Case> {
                 "named_exprs",
                 Value::Pairs(vec![(
                     Value::Columns(vec!["x".to_owned()]),
-                    field(&integer),
+                    column(&integer),
                 )]),
             )],
         ),
@@ -371,35 +371,36 @@ fn reshape_cases() -> Vec<Case> {
     .expect("a step of a lazy frame");
     vec![
         Case {
-            name: "a step that turns the elements of columns into rows given no column".to_owned(),
-            document: one_step("LazyFrame.explode", vec![("columns", Value::Columns(Vec::new()))]),
+            name: "a step that explodes columns given no column".to_owned(),
+            document: one_step(
+                "LazyFrame.explode",
+                vec![("columns", Value::Columns(Vec::new()))],
+            ),
         },
         Case {
-            name: "a step that turns the elements of a column into rows given a whole number"
-                .to_owned(),
+            name: "a step that explodes a column given an integer literal".to_owned(),
             document: one_step(
                 "LazyFrame.explode",
                 vec![("columns", Value::Columns(vec![integer.clone()]))],
             ),
         },
         Case {
-            name: "a step that takes the rows at indices given the text of a column as the indices"
+            name: "a step that takes the rows at indices given a string column as the indices"
                 .to_owned(),
             document: one_step(
                 "LazyFrame.gather",
-                vec![("indices", field(&column_of(Representative::String)))],
+                vec![("indices", column(&column_of(Representative::String)))],
             ),
         },
         Case {
-            name: "a step that turns the fields of a column into columns given a whole number"
-                .to_owned(),
+            name: "a step that unnests a column given an integer column".to_owned(),
             document: one_step(
                 "LazyFrame.unnest",
                 vec![("columns", Value::Columns(vec![integer.clone()]))],
             ),
         },
         Case {
-            name: "a step that turns the fields of a struct into columns beside a column of the name of a field"
+            name: "a step that unnests a `Struct` column beside a column of the name of a field"
                 .to_owned(),
             document: Document::new(vec![beside, unnested]).expect("two steps"),
         },
@@ -418,7 +419,7 @@ fn reshape_cases() -> Vec<Case> {
 }
 
 /// The document of holidays that are a date and not a list of dates, which Polars refuses at schema
-/// resolution and which no call gives where it stands, for the tables measure the holidays at their
+/// resolution and which no call gives at its insertion point, for the tables measure the holidays at their
 /// default.
 fn holidays_cases() -> Vec<Case> {
     let date = column_of(Representative::Date);
@@ -433,7 +434,7 @@ fn holidays_cases() -> Vec<Case> {
         )),
         vec![],
     )
-    .expect("a chain");
+    .expect("an expression");
     let given = Call::from_parts(
         "Expr.dt.is_business_day",
         vec![NamedArgument::new("holidays", Value::Expression(holidays))],
@@ -453,14 +454,14 @@ const TRIES: usize = 12;
 pub(super) fn call_cases(planner: &mut Planner<'_>) -> Vec<Case> {
     let grid = planner.grid;
     let mut sources: Vec<RefusalSource> = Vec::new();
-    let mut found: Vec<(RefusalSource, usize, Representative, Shape, usize)> = Vec::new();
+    let mut found: Vec<(RefusalSource, usize, Representative, ResultLength, usize)> = Vec::new();
     let mut tried: Vec<usize> = Vec::new();
     for context in 0..grid.contexts.len() {
         for class in Representative::ALL {
-            for shape in Shape::ALL {
+            for result_length in ResultLength::ALL {
                 let after = grid.after_at(After::Value {
                     dtype: class,
-                    shape,
+                    result_length,
                 });
                 for (number, entry) in grid.entries.iter().enumerate() {
                     if entry.applies() != Applies::Expression {
@@ -482,7 +483,7 @@ pub(super) fn call_cases(planner: &mut Planner<'_>) -> Vec<Case> {
                         .expect("noted");
                     if tried[at] < TRIES {
                         tried[at] += 1;
-                        found.push((source, context, class, shape, number));
+                        found.push((source, context, class, result_length, number));
                     }
                 }
             }
@@ -490,16 +491,16 @@ pub(super) fn call_cases(planner: &mut Planner<'_>) -> Vec<Case> {
     }
     let mut cases = Vec::new();
     let mut done: Vec<RefusalSource> = Vec::new();
-    for (source, context, class, shape, number) in found {
+    for (source, context, class, result_length, number) in found {
         if done.contains(&source) {
             continue;
         }
-        if !planner.reach(context).contains_key(&(class, shape)) {
+        if !planner.reach(context).contains_key(&(class, result_length)) {
             continue;
         }
         let found_context = grid.contexts[context];
         let id = grid.entries[number].id().as_str();
-        let plan = planner.reach(context)[&(class, shape)].clone();
+        let plan = planner.reach(context)[&(class, result_length)].clone();
         let (document, at) = planner.expression_from(found_context, &plan);
         let document = with_method(
             &document,
@@ -510,7 +511,7 @@ pub(super) fn call_cases(planner: &mut Planner<'_>) -> Vec<Case> {
                 found_context,
                 After::Value {
                     dtype: class,
-                    shape,
+                    result_length,
                 },
             ),
             class,
@@ -525,7 +526,7 @@ pub(super) fn call_cases(planner: &mut Planner<'_>) -> Vec<Case> {
                 "{id} refused by {} after {} {} in {}",
                 words(source),
                 class.name(),
-                shape.name(),
+                result_length.name(),
                 found_context.name()
             ),
             document,
@@ -559,7 +560,7 @@ fn root_cases(planner: &Planner<'_>, done: &mut Vec<RefusalSource>) -> Vec<Case>
             let document = filled(&with_root(
                 &hosted.document,
                 &hosted.at,
-                &RootPlan::Function(id),
+                &Beginning::Function(id),
             ));
             if !refused_the_same(&document, 0, source) {
                 continue;
@@ -567,7 +568,7 @@ fn root_cases(planner: &Planner<'_>, done: &mut Vec<RefusalSource>) -> Vec<Case>
             done.push(source);
             cases.push(Case {
                 name: format!(
-                    "{id} refused by {} at the start in {}",
+                    "{id} refused by {} at the root in {}",
                     words(source),
                     found.name()
                 ),
@@ -605,19 +606,19 @@ fn refused_the_same(document: &Document, index: usize, source: RefusalSource) ->
 }
 
 /// A method of a select that the tables allow, given arguments that a rule of the walk, not of the
-/// offers where it stands, refuses: the expression brought to a value of `class` and `shape`, then
+/// offers at its insertion point, refuses: the expression brought to a value of `class` and `shape`, then
 /// `id`, with each of `arguments` set on it. It gives the document, the expression's location and
 /// how many methods the expression has.
 fn method_expression(
     planner: &mut Planner<'_>,
     class: Representative,
-    shape: Shape,
+    result_length: ResultLength,
     id: &str,
     arguments: Vec<(&str, Value)>,
 ) -> (Document, Location, usize) {
     let grid = planner.grid;
     let context = grid.context_at(Context::step(Outer::Select));
-    let plan = planner.reach(context)[&(class, shape)].clone();
+    let plan = planner.reach(context)[&(class, result_length)].clone();
     let (document, at) = planner.expression_from(grid.contexts[context], &plan);
     let mut document = with_method(
         &document,
@@ -628,7 +629,7 @@ fn method_expression(
             grid.contexts[context],
             After::Value {
                 dtype: class,
-                shape,
+                result_length,
             },
         ),
         class,
@@ -650,11 +651,11 @@ fn method_expression(
 fn method_given(
     planner: &mut Planner<'_>,
     class: Representative,
-    shape: Shape,
+    result_length: ResultLength,
     id: &str,
     arguments: Vec<(&str, Value)>,
 ) -> Document {
-    method_expression(planner, class, shape, id, arguments).0
+    method_expression(planner, class, result_length, id, arguments).0
 }
 
 /// The expression of a literal.
@@ -663,7 +664,7 @@ fn literal_value(literal: &Literal) -> Value {
 }
 
 /// The documents refused by a rule that the walk applies to what a call is given or to the keys of
-/// a join, which the offers do not give a call where it stands: a pattern, a duration and a time
+/// a join, which the offers do not give a call at its insertion point: a pattern, a duration and a time
 /// zone that are not valid, a range that cannot be made, a string padded with zeros to a width the
 /// engine does not hold, a key that is no elementwise, two pairs of keys named alike, a window
 /// given a count of values, and a value looked up in a column of its own dtype.
@@ -676,7 +677,7 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
             document: method_given(
                 planner,
                 Representative::String,
-                Shape::Many,
+                ResultLength::FrameLength,
                 "Expr.str.contains",
                 vec![("pattern", Value::Pattern("(".to_owned()))],
             ),
@@ -686,7 +687,7 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
             document: method_given(
                 planner,
                 Representative::Datetime,
-                Shape::Many,
+                ResultLength::FrameLength,
                 "Expr.dt.truncate",
                 vec![("every", string("1x"))],
             ),
@@ -696,7 +697,7 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
             document: method_given(
                 planner,
                 Representative::Datetime,
-                Shape::Many,
+                ResultLength::FrameLength,
                 "Expr.dt.convert_time_zone",
                 vec![("time_zone", Value::TimeZone(Some("Not/AZone".to_owned())))],
             ),
@@ -706,11 +707,11 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
             document: method_given(
                 planner,
                 Representative::Int64,
-                Shape::Counted,
+                ResultLength::Counted,
                 "Expr.over",
                 vec![(
                     "partition_by",
-                    Value::List(vec![field(&column_of(Representative::Int64))]),
+                    Value::List(vec![column(&column_of(Representative::Int64))]),
                 )],
             ),
         },
@@ -723,9 +724,9 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
         document: method_given(
             planner,
             Representative::Int64,
-            Shape::Many,
+            ResultLength::FrameLength,
             "Expr.is_in",
-            vec![("other", field(&integer))],
+            vec![("other", column(&integer))],
         ),
     });
 
@@ -735,11 +736,11 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
         document: method_given(
             planner,
             Representative::Int64,
-            Shape::Many,
+            ResultLength::FrameLength,
             "Expr.replace",
             vec![
                 ("old", literal_value(&Literal::Integer(1))),
-                ("new", field(&integer)),
+                ("new", column(&integer)),
             ],
         ),
     });
@@ -749,7 +750,7 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
     let (moved, at, methods) = method_expression(
         planner,
         Representative::DatetimeZoned,
-        Shape::Many,
+        ResultLength::FrameLength,
         "Expr.dt.convert_time_zone",
         vec![("time_zone", Value::TimeZone(Some("Asia/Tokyo".to_owned())))],
     );
@@ -764,7 +765,7 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
             select,
             After::Value {
                 dtype: Representative::DatetimeZoned,
-                shape: Shape::Many,
+                result_length: ResultLength::FrameLength,
             },
         ),
         Representative::DatetimeZoned,
@@ -773,11 +774,11 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
         .set_argument(
             &at.then(Segment::Method(methods))
                 .then(Segment::Parameter("other".to_owned())),
-            field(&column_of(Representative::DatetimeZoned)),
+            column(&column_of(Representative::DatetimeZoned)),
         )
         .expect("a column is compared with");
     cases.push(Case {
-        name: "two moments of different zones".to_owned(),
+        name: "two `Datetime` columns of different time zones".to_owned(),
         document: filled(&zoned),
     });
 
@@ -786,7 +787,7 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
     let range = with_root(
         &hosted.document,
         &hosted.at,
-        &RootPlan::Function("polars.int_range"),
+        &Beginning::Function("polars.int_range"),
     );
     let range = range
         .set_argument(
@@ -799,17 +800,17 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
         )
         .expect("a step is given");
     cases.push(Case {
-        name: "a range with a step of nothing".to_owned(),
+        name: "a range with a step of zero".to_owned(),
         document: filled(&range),
     });
 
     // A string padded with zeros to more characters than Polars writes, which it panics on.
     cases.push(Case {
-        name: "a text padded with zeros to a width the engine does not hold".to_owned(),
+        name: "a string padded with zeros to a length the engine does not hold".to_owned(),
         document: method_given(
             planner,
             Representative::String,
-            Shape::Many,
+            ResultLength::FrameLength,
             "Expr.str.zfill",
             vec![("length", literal_value(&Literal::Integer(65_536)))],
         ),
@@ -818,15 +819,15 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
     // A key that holds an aggregate beside a column is not elementwise.
     let hosted = host_in(Context::step(Outer::JoinLeft), Representative::Int64);
     let sum = checked_expression(
-        column_root(integer.clone()).expect("a field"),
+        column_root(integer.clone()).expect("a column"),
         vec![call("Expr.sum", vec![])],
     )
-    .expect("a chain");
+    .expect("an expression");
     let key = checked_expression(
-        column_root(integer.clone()).expect("a field"),
+        column_root(integer.clone()).expect("a column"),
         vec![call("Expr.add", vec![("other", Value::Expression(sum))])],
     )
-    .expect("a chain");
+    .expect("an expression");
     cases.push(Case {
         name: "a join key that holds an aggregate beside a column".to_owned(),
         document: hosted
@@ -838,8 +839,8 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
 
     // A step that groups by a column and gives the count of its rows the name of that column gives
     // two columns of one name.
-    let named = |text: &str| {
-        Document::read(text, TimeZonePolicy::Validate)
+    let named = |json: &str| {
+        Document::read(json, TimeZonePolicy::Validate)
             .unwrap_or_else(|error| panic!("a document of the corpus: {error}"))
     };
     let key = |name: &str| {
@@ -855,7 +856,7 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
             r#"{{"entry":"LazyGroupBy.having","arguments":{{"predicates":{{"list":[{predicate}]}}}}}}"#
         )
     };
-    let column = |name: &str, then: &str| {
+    let column_json = |name: &str, then: &str| {
         format!(
             r#"{{"expression":{{"root":{{"entry":"polars.col","arguments":{{"name":{{"columns":["{name}"]}}}}}},"methods":[{then}]}}}}"#
         )
@@ -873,18 +874,18 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
         name: "a having that gives the values of each group".to_owned(),
         document: named(&step(
             &key(&integer),
-            &format!("{},{finishing}", having(&column(&boolean, ""))),
+            &format!("{},{finishing}", having(&column_json(&boolean, ""))),
         )),
     });
     // A string is no value Polars casts to a Boolean to keep a group.
     let first = r#"{"entry":"Expr.first","arguments":{}}"#;
     cases.push(Case {
-        name: "a having that gives text".to_owned(),
+        name: "a having that gives a string".to_owned(),
         document: named(&step(
             &key(&integer),
             &format!(
                 "{},{finishing}",
-                having(&column(&column_of(Representative::String), first))
+                having(&column_json(&column_of(Representative::String), first))
             ),
         )),
     });
@@ -894,7 +895,7 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
     let head = r#"{"entry":"Expr.head","arguments":{"n":{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"integer":2}}},"methods":[]}}}}"#;
     let ordered = format!(
         r#"{{"entry":"LazyFrame.group_by","arguments":{{"by":{{"list":[{}]}},"maintain_order":{{"boolean":true}}}}}}"#,
-        column(&integer, head)
+        column_json(&integer, head)
     );
     cases.push(Case {
         name: "a group by that keeps its order and a key that takes the first values".to_owned(),
@@ -911,9 +912,12 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
                 ("other", Value::Table(OTHER.to_owned())),
                 (
                     "left_on",
-                    Value::List(vec![field(&integer), field(&integer)]),
+                    Value::List(vec![column(&integer), column(&integer)]),
                 ),
-                ("right_on", Value::List(vec![field(&right), field(&right)])),
+                (
+                    "right_on",
+                    Value::List(vec![column(&right), column(&right)]),
+                ),
             ],
         ),
     });

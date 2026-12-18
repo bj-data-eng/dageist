@@ -2,7 +2,7 @@
 
 `dageist-fuzz` runs bounded verification and retains reproducible evidence.
 Each consuming crate owns its cases and semantic expectations. This framework
-supplies common generation helpers, exhaustive grids, engine adapters, process
+supplies common generation helpers, exhaustive grids, coverage engine adapters, process
 execution, evidence storage, replay, reduction and campaign control. It does
 not decide whether a catalogue rule, a pipeline step or a Polars result is
 correct.
@@ -22,7 +22,7 @@ dependencies with the root lock file, so `toml` is 1.2.1 where Surgeist used
 
 ## Author a case once
 
-Implement `CaseTarget` in the owner's fuzz package. `generate` interprets engine
+Implement `CaseTarget` in the owner's fuzz package. `generate` interprets coverage engine
 entropy and materializes a concrete case; `encode` and `decode` define the
 versioned canonical replay format; `evaluate` checks independently justified
 properties. The same evaluator is used by property testing, coverage testing
@@ -144,7 +144,7 @@ world are the consumer's side of this contract.
 
 Failures retain canonical input bytes separately from strict JSON metadata.
 The metadata records the target/codec/generator, source revision, lockfile and
-executable digests, toolchain, engine, sanitizer, platform, features, providers,
+executable digests, toolchain, coverage engine, sanitizer, platform, features, providers,
 finite run settings and observation. A seed alone cannot reproduce a structured
 case and is never substituted for its concrete bytes.
 
@@ -193,24 +193,24 @@ Campaigns use isolated replays through the common process executor;
 owner call. An unqualified panic/crash key cannot prove the same bug and is
 unsupported for semantic reduction.
 
-For a raw case captured from a coverage build, `minimize --engine-proposal`
-first asks that recorded engine for a smaller candidate, then verifies it through
+For a raw case captured from a coverage build, `minimize --coverage-engine-proposal`
+first asks that recorded coverage engine for a smaller candidate, then verifies it through
 ordinary owner replay. This requires a dated nightly and a whole-second
 `--case-ms`. It also verifies that passing the raw canonical bytes back through
 owner generation yields exactly those bytes. Structured cases use owner
-candidates instead. Engine proposal output is recorded separately from replay
+candidates instead. Coverage engine proposal output is recorded separately from replay
 observations and consumes the same total output and wall budgets. `--cases`
-bounds attempts per engine process; the engine can launch child processes during
+bounds attempts per coverage engine process; the coverage engine can launch child processes during
 reduction. `--attempts` bounds ordinary confirmation replays, while the shared
 wall deadline bounds the complete operation and descendant cleanup remains
 separately bounded.
 
-`minimize --corpus /absolute/path/to/retained-entropy` asks the recorded engine
+`minimize --corpus /absolute/path/to/retained-entropy` asks the recorded coverage engine
 to reduce coverage inputs. It copies the originals, writes a separate proposed
 corpus and records the process outcome in `proposal.json`. A successful proposal
 can be supplied to `run --restart-corpus`; failure artifacts and the original
 corpus remain unchanged. The corpus and raw proposal modes are mutually
-exclusive. Both use explicit storage bounds and the selected coarse engine
+exclusive. Both use explicit storage bounds and the selected coarse coverage engine
 memory guard, without claiming an OS memory limit.
 
 Tooling probes confirmed that `cargo-fuzz tmin` can switch to an unrelated
@@ -236,7 +236,7 @@ Coverage observations stream through a length-prefixed strict JSON decoder.
 The decoder retains one bounded frame and the exact current canonical case;
 successful evaluations contribute aggregate counts and checked properties.
 They do not create one immutable canonical corpus artifact per evaluation.
-Engine stderr retains a bounded diagnostic tail and reports truncation. Buffered
+Coverage engine stderr retains a bounded diagnostic tail and reports truncation. Buffered
 tool and replay calls keep their finite output quotas. Source coverage reports
 additionally require compiler LLVM tools; sanitizer-guided feedback does not.
 
@@ -299,14 +299,14 @@ across at most eight workers. Instrumented per-case deadlines are enforced in
 whole seconds; `run` rejects a `--case-ms` value that is not a multiple of 1000.
 The shared supervisor separately enforces the exact campaign wall deadline.
 `--memory-policy unbounded` accepts this backend's stated memory capability;
-required hard limits are rejected. The engine's RSS guard is coarse and is not
+required hard limits are rejected. The coverage engine's RSS guard is coarse and is not
 OS memory enforcement. No RSS sample is fabricated.
 
 `--storage-bytes` and `--storage-entries` bound the immutable artifact store.
 `--session-bytes` and `--session-entries` separately bound mutable coverage
-session data, including active and retained engine entropy inputs, diagnostic
+session data, including active and retained coverage engine entropy inputs, diagnostic
 tails, progress checkpoints and temporary replacement space. Admission accounts
-for the input ceiling and round attempt ceiling before starting the engine.
+for the input ceiling and round attempt ceiling before starting the coverage engine.
 Configurations unable to admit a round and required exact evidence are rejected.
 Build products are outside these evidence quotas. A stopped or failed publication
 cannot be reported as successfully retained evidence. Preserve originals when
@@ -314,7 +314,7 @@ making space; never replace a failure archive with a minimized coverage corpus.
 
 ## Run continuous coverage
 
-Use `run --continuous` to run finite engine rounds within one logical campaign:
+Use `run --continuous` to run finite coverage engine rounds within one logical campaign:
 
 ```sh
 target/debug/dageist-fuzz run --source "$fuzz_source" --work "$fuzz_work" \
@@ -337,35 +337,35 @@ All of the following controls must be positive:
 
 | Control | Default | Meaning |
 | --- | --- | --- |
-| `--round-cases` | 1000 | Owner attempts admitted in one engine round |
-| `--round-ms` | 30000 | Engine round wall deadline in milliseconds |
-| `--retained-entries` | 64 | Maximum retained engine entropy inputs |
+| `--round-cases` | 1000 | Owner attempts admitted in one coverage engine round |
+| `--round-ms` | 30000 | Coverage engine round wall deadline in milliseconds |
+| `--retained-entries` | 64 | Maximum retained coverage engine entropy inputs |
 | `--session-bytes` | 268435456 | Mutable session file byte budget |
 | `--session-entries` | 4096 | Mutable session entry budget |
-| `--log-bytes` | 65536 | Retained engine diagnostic tail bytes |
+| `--log-bytes` | 65536 | Retained coverage engine diagnostic tail bytes |
 | `--progress-ms` | 1000 | Minimum periodic checkpoint interval in milliseconds |
 
-`--round-cases` must be at least three to admit engine startup, a retained seed
+`--round-cases` must be at least three to admit coverage engine startup, a retained seed
 and a mutation. Session admission may lower the effective round and retention
 limits to fit the simultaneous storage envelope; the checkpoint reports the
 effective limits. The per-case deadline must fit the round deadline.
 
 The source and build identity are pinned once, checked between rounds and reused.
-After each engine has completed process cleanup, the campaign selects a bounded
+After each coverage engine has completed process cleanup, the campaign selects a bounded
 entropy corpus for the next round. Selection is deterministic and favors smaller
 inputs; the progress checkpoint discloses dropped entries and bytes. A capped
-corpus can lose coverage diversity. Restarting the engine over retained entropy
-is a fresh engine run and does not preserve its in-memory coverage state.
+corpus can lose coverage diversity. Restarting the coverage engine over retained entropy
+is a fresh coverage engine run and does not preserve its in-memory coverage state.
 
 The summary's run directory contains `session-state/progress.json`. This
 replaceable checkpoint records mode, completed rounds, aggregate evaluated and
 generation-rejected counts, checked properties, source/build identity, round
 budgets, retention/drop facts, streamed output byte totals, diagnostic truncation,
-elapsed engine campaign time and terminal status.
+elapsed coverage engine campaign time and terminal status.
 It is replaced periodically and at round completion or termination. The
 checkpoint size and the number of session directories do not grow with the
 number of rounds. Interrupted replacement remains recovery material rather than
-confirmed progress; it does not promise resumable engine state.
+confirmed progress; it does not promise resumable coverage engine state.
 
 Findings and incomplete-case captures remain immutable exact evidence. A
 terminal run record is published once for the logical campaign. That record
@@ -405,7 +405,7 @@ failure remains visible even if a property finding was observed.
 Use a corpus path from the command summary's `corpora` list with
 `run --restart-corpus /absolute/path/to/retained-entropy`. This starts a new
 recorded run using a compatible prior corpus and its build metadata. It does not restore
-the engine's in-memory state.
+the coverage engine's in-memory state.
 
 Promote a regression manually after inspecting its independent property and
 replaying the exact case. `ArtifactStore` provides explicit export methods that
@@ -446,7 +446,7 @@ See [crate guidance](AGENTS.md) for focused checks and the
 attribution. When several Cargo commands run at the same time, give each one
 build job with `-j 1`, as the [repository guide](../../AGENTS.md) directs.
 
-### Resolved engine identity
+### Resolved coverage engine identity
 
 Coverage preflight resolves the selected owner manifest offline with the build's
 explicit features and target platform. It requires exactly one `libfuzzer-sys`
@@ -454,4 +454,4 @@ normal dependency at version 0.4.13 in that owner's enabled dependency graph.
 Missing, ambiguous or unsupported versions fail before campaign output is
 created. Unrelated workspace packages and development/build dependencies cannot
 satisfy that requirement. Build records use this verified version; replay and
-engine proposals perform the same admission check.
+coverage engine proposals perform the same admission check.

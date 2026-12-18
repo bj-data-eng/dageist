@@ -183,11 +183,11 @@ pub(crate) fn worker(scenario: &str, root: &Path) {
         serve_document_child_fixture(&mut input, &mut output, root, epoch);
         return;
     }
-    if let Some(case) = CooperativePlanFixture::ALL
+    if let Some(case) = CooperativeSchemaResolutionFixture::ALL
         .into_iter()
         .find(|case| case.name() == scenario)
     {
-        serve_cooperative_plan_fixture(&mut input, &mut output, root, epoch, case);
+        serve_cooperative_schema_resolution_fixture(&mut input, &mut output, root, epoch, case);
         return;
     }
     if let Some(case) = WorkingDocumentFixture::ALL
@@ -198,11 +198,11 @@ pub(crate) fn worker(scenario: &str, root: &Path) {
         return;
     }
     if scenario.starts_with("frame-document-") {
-        serve_document_plan_fixture(
+        serve_document_schema_resolution_fixture(
             &mut input,
             &mut output,
             epoch,
-            PlanFixture::from_name(scenario),
+            SchemaResolutionFixture::from_name(scenario),
         );
         return;
     }
@@ -288,7 +288,7 @@ pub(crate) fn worker(scenario: &str, root: &Path) {
                     "stream-early-wrong-role" => Some(ControlBody::Request(WireRequest {
                         remaining_ms: metadata.remaining_ms.unwrap(),
                         parent_document: None,
-                        operation: WireOperation::Ask(WireQuery::ReadDate {
+                        operation: WireOperation::Ask(WireQuery::ParseDate {
                             date: String::new(),
                         }),
                     })),
@@ -330,14 +330,14 @@ pub(crate) fn worker(scenario: &str, root: &Path) {
         };
         assert_eq!(request.parent_document, None);
         assert!((1..=CALL_BUDGET.as_millis() as u64).contains(&request.remaining_ms));
-        let WireOperation::Ask(WireQuery::ReadDate { date: text }) = &request.operation else {
+        let WireOperation::Ask(WireQuery::ParseDate { date: string }) = &request.operation else {
             panic!("expected questions operation");
         };
         if scenario == "stream-ceiling" {
-            assert!(text == "ordinary query after oversized control");
+            assert!(string == "ordinary query after oversized control");
         }
-        let reply = ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ReadDate(
-            WireResult::Value(format!("{}:{text}", id.get())),
+        let reply = ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ParseDate(
+            WireResult::Value(format!("{}:{string}", id.get())),
         )));
         if first && scenario == "abort" {
             process::abort();
@@ -346,12 +346,12 @@ pub(crate) fn worker(scenario: &str, root: &Path) {
             process::exit(if first { 41 } else { 42 });
         }
         if first && scenario == "duplicate-reply" && id.get() == 2 {
-            assert_eq!(text, "break pipe");
+            assert_eq!(string, "break pipe");
             send_control(
                 &mut output,
                 epoch,
                 RequestId::new(1),
-                ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ReadDate(
+                ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ParseDate(
                     WireResult::Value("1:completed earlier".into()),
                 ))),
             );
@@ -361,7 +361,7 @@ pub(crate) fn worker(scenario: &str, root: &Path) {
             fs::write(epoch_marker(root, "request", epoch), []).unwrap();
             match scenario {
                 "generated-protocol" => {
-                    protocol_fuzz::respond(&mut output, root, epoch, id, text, reply);
+                    protocol_fuzz::respond(&mut output, root, epoch, id, string, reply);
                     continue;
                 }
                 "stream-echo" => {
@@ -455,7 +455,7 @@ impl Case {
     }
 }
 
-impl PlanFixture {
+impl SchemaResolutionFixture {
     fn from_name(name: &str) -> Self {
         [
             Self::Complete,
@@ -476,7 +476,7 @@ impl PlanFixture {
     }
 }
 
-impl CooperativePlanFixture {
+impl CooperativeSchemaResolutionFixture {
     const ALL: [Self; 4] = [
         Self::HeldLookup,
         Self::HeldCastLiteral,

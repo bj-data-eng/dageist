@@ -11,24 +11,12 @@ pub dageist_syntax::ArgumentKind::Positional(dageist_syntax::Expr)
 pub dageist_syntax::ArgumentKind::Spread(dageist_syntax::Expr)
 pub dageist_syntax::ArgumentKind::SpreadPairs(dageist_syntax::Expr)
 pub enum dageist_syntax::ExprKind
-pub dageist_syntax::ExprKind::Chain(dageist_syntax::Chain)
 pub dageist_syntax::ExprKind::Dict(alloc::vec::Vec<(dageist_syntax::Expr, dageist_syntax::Expr)>)
 pub dageist_syntax::ExprKind::Ellipsis
 pub dageist_syntax::ExprKind::List(alloc::vec::Vec<dageist_syntax::Expr>)
 pub dageist_syntax::ExprKind::Literal(dageist_syntax::Literal)
 pub dageist_syntax::ExprKind::Name(alloc::string::String)
-pub enum dageist_syntax::Link
-pub dageist_syntax::Link::Attribute
-pub dageist_syntax::Link::Attribute::comments: alloc::vec::Vec<dageist_syntax::Comment>
-pub dageist_syntax::Link::Attribute::dot: dageist_syntax::Span
-pub dageist_syntax::Link::Attribute::name: alloc::string::String
-pub dageist_syntax::Link::Attribute::name_span: dageist_syntax::Span
-pub dageist_syntax::Link::Call
-pub dageist_syntax::Link::Call::arguments: alloc::vec::Vec<dageist_syntax::Argument>
-pub dageist_syntax::Link::Call::span: dageist_syntax::Span
-impl dageist_syntax::Link
-pub fn dageist_syntax::Link::attribute(name: impl core::convert::Into<alloc::string::String>) -> Self
-pub fn dageist_syntax::Link::call(arguments: alloc::vec::Vec<dageist_syntax::Argument>) -> Self
+pub dageist_syntax::ExprKind::Trailed(dageist_syntax::Trailed)
 pub enum dageist_syntax::LiteralValue
 pub dageist_syntax::LiteralValue::False
 pub dageist_syntax::LiteralValue::Float(alloc::string::String)
@@ -59,14 +47,23 @@ pub dageist_syntax::SyntaxProblem::UnexpectedCharacter(char)
 pub dageist_syntax::SyntaxProblem::UnterminatedString
 impl core::fmt::Display for dageist_syntax::SyntaxProblem
 pub fn dageist_syntax::SyntaxProblem::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub enum dageist_syntax::Trailer
+pub dageist_syntax::Trailer::Attribute
+pub dageist_syntax::Trailer::Attribute::comments: alloc::vec::Vec<dageist_syntax::Comment>
+pub dageist_syntax::Trailer::Attribute::dot: dageist_syntax::Span
+pub dageist_syntax::Trailer::Attribute::name: alloc::string::String
+pub dageist_syntax::Trailer::Attribute::name_span: dageist_syntax::Span
+pub dageist_syntax::Trailer::Call
+pub dageist_syntax::Trailer::Call::arguments: alloc::vec::Vec<dageist_syntax::Argument>
+pub dageist_syntax::Trailer::Call::span: dageist_syntax::Span
+impl dageist_syntax::Trailer
+pub fn dageist_syntax::Trailer::attribute(name: impl core::convert::Into<alloc::string::String>) -> Self
+pub fn dageist_syntax::Trailer::call(arguments: alloc::vec::Vec<dageist_syntax::Argument>) -> Self
 pub struct dageist_syntax::Argument
 pub dageist_syntax::Argument::kind: dageist_syntax::ArgumentKind
 pub dageist_syntax::Argument::span: dageist_syntax::Span
 impl dageist_syntax::Argument
 pub fn dageist_syntax::Argument::new(kind: dageist_syntax::ArgumentKind) -> Self
-pub struct dageist_syntax::Chain
-pub dageist_syntax::Chain::head: alloc::boxed::Box<dageist_syntax::Expr>
-pub dageist_syntax::Chain::links: alloc::vec::Vec<dageist_syntax::Link>
 pub struct dageist_syntax::Comment
 pub dageist_syntax::Comment::span: dageist_syntax::Span
 pub dageist_syntax::Comment::text: alloc::string::String
@@ -76,9 +73,9 @@ pub struct dageist_syntax::Expr
 pub dageist_syntax::Expr::kind: dageist_syntax::ExprKind
 pub dageist_syntax::Expr::span: dageist_syntax::Span
 impl dageist_syntax::Expr
-pub fn dageist_syntax::Expr::chain(head: Self, links: alloc::vec::Vec<dageist_syntax::Link>) -> Self
 pub fn dageist_syntax::Expr::name(name: impl core::convert::Into<alloc::string::String>) -> Self
 pub fn dageist_syntax::Expr::new(kind: dageist_syntax::ExprKind) -> Self
+pub fn dageist_syntax::Expr::trailed(head: Self, trailers: alloc::vec::Vec<dageist_syntax::Trailer>) -> Self
 pub struct dageist_syntax::Literal
 pub dageist_syntax::Literal::value: dageist_syntax::LiteralValue
 pub dageist_syntax::Literal::written: alloc::string::String
@@ -108,6 +105,9 @@ pub fn dageist_syntax::SyntaxError::fmt(&self, formatter: &mut core::fmt::Format
 pub struct dageist_syntax::SyntaxTree
 pub dageist_syntax::SyntaxTree::comments: alloc::vec::Vec<dageist_syntax::Comment>
 pub dageist_syntax::SyntaxTree::expression: dageist_syntax::Expr
+pub struct dageist_syntax::Trailed
+pub dageist_syntax::Trailed::head: alloc::boxed::Box<dageist_syntax::Expr>
+pub dageist_syntax::Trailed::trailers: alloc::vec::Vec<dageist_syntax::Trailer>
 pub const dageist_syntax::KEYWORDS: [&str; 35]
 pub const dageist_syntax::MAX_DEPTH: usize
 pub const dageist_syntax::WIDTH: usize

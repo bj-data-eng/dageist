@@ -8,12 +8,12 @@ use dageist_catalog::allowed::{Inner, Representative};
 fn a_method_that_reads_the_inner_dtype_is_refused_by_a_rule_after_a_class_not_measured_for_it() {
     use crate::allowed::{After, Chosen, InsertionPoint, Verdict};
     use dageist_catalog::allowed::table::{SENSITIVE, measured_classes};
-    use dageist_catalog::allowed::{Context, Outer, Shape};
+    use dageist_catalog::allowed::{Context, Outer, ResultLength};
     use dageist_engine_contract::RefusalSource;
     let mut allowed = Vec::new();
     for id in SENSITIVE {
         let entry = dageist_catalog::entry(id).expect("an entry");
-        // A function begins an expression and follows no value: what it combines is judged by
+        // A root function follows no value: what it combines is judged by
         // the class of each expression it is given, which the walk reads.
         if entry.applies() != dageist_catalog::Applies::Expression {
             continue;
@@ -26,7 +26,7 @@ fn a_method_that_reads_the_inner_dtype_is_refused_by_a_rule_after_a_class_not_me
                 Context::step(Outer::Select),
                 After::Value {
                     dtype: class,
-                    shape: Shape::Many,
+                    result_length: ResultLength::FrameLength,
                 },
             );
             // Polars is not asked of what the tables do not measure, and may panic on it: the
@@ -51,7 +51,7 @@ fn a_method_that_reads_the_inner_dtype_is_refused_by_a_rule_after_a_class_not_me
 #[test]
 fn a_fill_by_a_strategy_is_refused_after_a_class_it_is_not_measured_on() {
     use crate::allowed::{After, Chosen, InsertionPoint, Verdict};
-    use dageist_catalog::allowed::{Context, Outer, Shape};
+    use dageist_catalog::allowed::{Context, Outer, ResultLength};
     use dageist_engine_contract::RefusalSource;
     // A fill takes a strategy in place of a value, so no line of the dtype table is asked of it.
     let entry = dageist_catalog::entry("Expr.fill_null").expect("an entry");
@@ -64,7 +64,7 @@ fn a_fill_by_a_strategy_is_refused_after_a_class_it_is_not_measured_on() {
             Context::step(Outer::Select),
             After::Value {
                 dtype: class,
-                shape: Shape::Many,
+                result_length: ResultLength::FrameLength,
             },
         );
         for strategy in ["forward", "mean", "zero"] {
@@ -91,53 +91,81 @@ fn a_fill_by_a_strategy_is_refused_after_a_class_it_is_not_measured_on() {
 #[test]
 fn explode_is_offered_as_the_elements_of_a_list_and_as_the_column_it_follows_that_is_no_list() {
     use crate::allowed::{After, Chosen, InsertionPoint, Verdict};
-    use dageist_catalog::allowed::{Context, Outer, Shape};
-    let shape_of = |id: &str, dtype: Representative, shape: Shape| {
+    use dageist_catalog::allowed::{Context, Outer, ResultLength};
+    let result_length_of = |id: &str, dtype: Representative, result_length: ResultLength| {
         let entry = dageist_catalog::entry(id).expect("an entry");
-        let insertion_point =
-            InsertionPoint::new(Context::step(Outer::Select), After::Value { dtype, shape });
+        let insertion_point = InsertionPoint::new(
+            Context::step(Outer::Select),
+            After::Value {
+                dtype,
+                result_length,
+            },
+        );
         match offer(entry, &insertion_point, &Chosen::default()) {
-            Verdict::Allowed(allowance) => Some(allowance.shape()),
+            Verdict::Allowed(allowance) => Some(allowance.result_length()),
             Verdict::Refused(_) => None,
         }
     };
-    for (class, shape, offered) in [
-        (Representative::Int64, Shape::Many, Shape::Many),
-        (Representative::Int64, Shape::One, Shape::One),
-        (Representative::String, Shape::Many, Shape::Many),
-        (Representative::Date, Shape::Many, Shape::Many),
-        (Representative::Struct, Shape::Many, Shape::Many),
+    for (class, result_length, offered) in [
+        (
+            Representative::Int64,
+            ResultLength::FrameLength,
+            ResultLength::FrameLength,
+        ),
+        (
+            Representative::Int64,
+            ResultLength::Scalar,
+            ResultLength::Scalar,
+        ),
+        (
+            Representative::String,
+            ResultLength::FrameLength,
+            ResultLength::FrameLength,
+        ),
+        (
+            Representative::Date,
+            ResultLength::FrameLength,
+            ResultLength::FrameLength,
+        ),
+        (
+            Representative::Struct,
+            ResultLength::FrameLength,
+            ResultLength::FrameLength,
+        ),
         (
             Representative::List(Inner::Int64),
-            Shape::Many,
-            Shape::Counted,
+            ResultLength::FrameLength,
+            ResultLength::Counted,
         ),
         (
             Representative::List(Inner::String),
-            Shape::Many,
-            Shape::Counted,
+            ResultLength::FrameLength,
+            ResultLength::Counted,
         ),
         (
             Representative::Array(Inner::Int64),
-            Shape::Many,
-            Shape::Counted,
+            ResultLength::FrameLength,
+            ResultLength::Counted,
         ),
     ] {
         for id in ["Expr.explode", "Expr.list.explode"] {
             assert_eq!(
-                shape_of(id, class, shape),
+                result_length_of(id, class, result_length),
                 Some(offered),
-                "{id} after {class}, {shape:?}"
+                "{id} after {class}, {result_length:?}"
             );
         }
     }
     for (class, offered) in [
-        (Representative::Array(Inner::Int64), Some(Shape::Counted)),
+        (
+            Representative::Array(Inner::Int64),
+            Some(ResultLength::Counted),
+        ),
         (Representative::List(Inner::Int64), None),
         (Representative::Int64, None),
     ] {
         assert_eq!(
-            shape_of("Expr.arr.explode", class, Shape::Many),
+            result_length_of("Expr.arr.explode", class, ResultLength::FrameLength),
             offered,
             "arr.explode after {class}"
         );

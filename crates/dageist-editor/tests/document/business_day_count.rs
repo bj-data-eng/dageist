@@ -9,7 +9,8 @@ use dageist_engine_contract::{Dtype, Field, Inputs, RefusalSource, TimeZonePolic
 use serde_json::{Value, json};
 
 use crate::support::{
-    FixtureEngine, RequestContext, call, document, expression_from, field, grouping, schema,
+    FixtureEngine, RequestContext, call, column_argument, document, expression_from, grouping,
+    schema,
 };
 
 fn walked_having(predicate: Value) -> Walk {
@@ -18,7 +19,7 @@ fn walked_having(predicate: Value) -> Walk {
     let context = engine.context(&request);
     let text = document(vec![grouping(
         "g",
-        json!({ "by": { "list": [field("k")] } }),
+        json!({ "by": { "list": [column_argument("k")] } }),
         vec![
             call(
                 "LazyGroupBy.having",
@@ -43,7 +44,7 @@ fn the_count() -> Value {
     expression_from(
         call(
             "polars.business_day_count",
-            json!({ "start": field("d"), "end": field("d") }),
+            json!({ "start": column_argument("d"), "end": column_argument("d") }),
         ),
         vec![],
     )
@@ -108,7 +109,7 @@ fn the_days(start: &str, end: &str) -> Value {
     expression_from(
         call(
             "polars.business_day_count",
-            json!({ "start": field(start), "end": field(end) }),
+            json!({ "start": column_argument(start), "end": column_argument(end) }),
         ),
         vec![],
     )

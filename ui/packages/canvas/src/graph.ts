@@ -7,10 +7,10 @@
  */
 
 import type {
-  FieldView,
+  NamedDtypeView,
   FileView,
   GraphEdit,
-  GraphFitView,
+  GraphFeedView,
   GraphParameterView,
   GraphView,
   NodeBoxView,
@@ -65,18 +65,22 @@ export interface BoxSlot {
   readonly label: string;
   readonly takes: Takes;
   readonly from: ReferenceView | null;
-  readonly fits: readonly GraphFitView[];
+  readonly feeds: readonly GraphFeedView[];
 }
 
 /** One output of a box, with its pin. */
 export type BoxOutput =
-  | { readonly kind: 'table'; readonly pin: string; readonly columns: readonly FieldView[] | null }
+  | {
+      readonly kind: 'table';
+      readonly pin: string;
+      readonly columns: readonly NamedDtypeView[] | null;
+    }
   | {
       readonly kind: 'value';
       readonly pin: string;
       readonly name: string;
       readonly dtype: string;
-      readonly text: string;
+      readonly value: string;
     };
 
 /** A node as the canvas draws it. */
@@ -88,9 +92,9 @@ export interface CanvasBox {
   readonly slots: readonly BoxSlot[];
   readonly outputs: readonly BoxOutput[];
   /** For a transform, what may feed a new input; `null` for other kinds. */
-  readonly newInput: readonly GraphFitView[] | null;
+  readonly newInput: readonly GraphFeedView[] | null;
   /** The columns the node gives or would write, when they are known. */
-  readonly columns: readonly FieldView[] | null;
+  readonly columns: readonly NamedDtypeView[] | null;
   readonly parameters: readonly GraphParameterView[];
   readonly file: FileView | null;
   readonly problems: readonly string[];
@@ -145,7 +149,7 @@ function outputsOf(node: NodeBoxView): BoxOutput[] {
         pin: parameterPin(value.name),
         name: value.name,
         dtype: value.dtype,
-        text: value.text,
+        value: value.value,
       }));
     case 'output':
       return [];
@@ -167,7 +171,7 @@ export function canvasGraph(view: GraphView): CanvasGraph {
       label: slotLabel(state.slot),
       takes: state.takes,
       from: state.from,
-      fits: state.fits,
+      feeds: state.feeds,
     })),
     outputs: outputsOf(node),
     newInput: node.newInput,
@@ -216,14 +220,14 @@ function referenceOf(node: string, pin: string): ReferenceView | null {
   return null;
 }
 
-/** Returns whether `reference` is among `fits`. A list is filled from a column, so a dragged table never fits it. */
-function fitsAmong(fits: readonly GraphFitView[], reference: ReferenceView): boolean {
-  return fits.some((fit) =>
-    fit.kind === 'table'
-      ? reference.kind === 'table' && reference.node === fit.node
+/** Returns whether `reference` is among `feeds`. A list is filled from a column, so a dragged table never feeds it. */
+function feedsAmong(feeds: readonly GraphFeedView[], reference: ReferenceView): boolean {
+  return feeds.some((feed) =>
+    feed.kind === 'table'
+      ? reference.kind === 'table' && reference.node === feed.node
       : reference.kind === 'parameter' &&
-        reference.node === fit.node &&
-        reference.name === fit.name,
+        reference.node === feed.node &&
+        reference.name === feed.name,
   );
 }
 
@@ -247,12 +251,12 @@ export function connectEdit(graph: CanvasGraph, dragged: Dragged): GraphEdit | n
   const box = graph.boxes.find((candidate) => candidate.id === target);
   if (from === null || box === undefined) return null;
   if (targetPin === NEW_INPUT_PIN) {
-    return box.newInput !== null && fitsAmong(box.newInput, from)
+    return box.newInput !== null && feedsAmong(box.newInput, from)
       ? { edit: 'connectNew', node: target, from }
       : null;
   }
   const slot = box.slots.find((candidate) => candidate.pin === targetPin);
-  if (slot === undefined || slot.takes === 'list' || !fitsAmong(slot.fits, from)) return null;
+  if (slot === undefined || slot.takes === 'list' || !feedsAmong(slot.feeds, from)) return null;
   return { edit: 'connect', node: target, slot: slot.slot, from };
 }
 

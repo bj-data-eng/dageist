@@ -24,20 +24,20 @@ pub(crate) fn see(
     plan: impl Fn(LazyFrame) -> LazyFrame,
 ) -> Seen {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| seen(rows, empty, &plan)))
-        .unwrap_or(Seen::Refused(Stage::Rows))
+        .unwrap_or(Seen::Refused(Stage::Execution))
 }
 
 fn seen(rows: &DataFrame, empty: &DataFrame, plan: &dyn Fn(LazyFrame) -> LazyFrame) -> Seen {
     let _session = dageist_polars::PolarsSession::start();
     let mut frame = plan(rows.clone().lazy());
     let Ok(schema) = frame.collect_schema() else {
-        return Seen::Refused(Stage::Schema);
+        return Seen::Refused(Stage::SchemaResolution);
     };
     if frame.collect().is_err() {
-        return Seen::Refused(Stage::Rows);
+        return Seen::Refused(Stage::Execution);
     }
     if plan(empty.clone().lazy()).collect().is_err() {
-        return Seen::Refused(Stage::Empty);
+        return Seen::Refused(Stage::EmptyExecution);
     }
     Seen::Ran(
         schema

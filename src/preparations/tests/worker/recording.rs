@@ -15,7 +15,7 @@ use dageist_polars::InProcessEngine;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Operation {
     Scan,
-    Plan,
+    SchemaResolution,
     Collect,
 }
 
@@ -103,8 +103,8 @@ impl DocumentRuns for Recording {
         steps: &[StepId],
         gate: &mut dyn DocumentGate<'doc>,
     ) -> OperationResult<Option<DocumentExecution>> {
-        if matches!(mode, DocumentMode::Plan { .. }) {
-            self.record(Operation::Plan);
+        if matches!(mode, DocumentMode::SchemaResolution { .. }) {
+            self.record(Operation::SchemaResolution);
         }
         self.native
             .execute_document(request, inputs, mode, steps, gate)
@@ -131,13 +131,13 @@ impl InputReads for Recording {
         self.native.read_column(request, frame, column)
     }
 
-    fn read_parameter(
+    fn parse_parameter(
         &self,
         request: &RequestContext,
         dtype: &str,
-        text: &str,
+        string: &str,
     ) -> Result<Scalar, QueryError<InputError>> {
-        self.native.read_parameter(request, dtype, text)
+        self.native.parse_parameter(request, dtype, string)
     }
 
     fn describe_inputs(

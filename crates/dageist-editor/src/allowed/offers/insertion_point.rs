@@ -1,6 +1,6 @@
 //! Where an entry would be added in an expression: the context it is in and what precedes it.
 
-use dageist_catalog::allowed::table::Shape;
+use dageist_catalog::allowed::table::ResultLength;
 use dageist_catalog::allowed::{Context, Representative};
 
 /// What an expression has so far, where an entry would follow it.
@@ -15,7 +15,7 @@ pub enum After {
         /// what a pivot's group holds where it begins with `polars.element`.
         dtype: Representative,
         /// Whether the expression so far gives one value, as an aggregation does.
-        shape: Shape,
+        result_length: ResultLength,
     },
     /// A condition that is not finished: the methods that may follow it.
     Condition(ConditionState),

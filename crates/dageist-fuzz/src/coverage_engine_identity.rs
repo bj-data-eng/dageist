@@ -25,11 +25,11 @@ fn not_admitted(detail: impl Into<String>) -> FuzzError {
     )
 }
 
-fn text<'a>(value: &'a Value, field: &str) -> Result<&'a str> {
+fn string<'a>(value: &'a Value, field: &str) -> Result<&'a str> {
     value
         .get(field)
         .and_then(Value::as_str)
-        .filter(|text| !text.is_empty())
+        .filter(|string| !string.is_empty())
         .ok_or_else(|| malformed(format!("missing or invalid {field}")))
 }
 
@@ -44,7 +44,7 @@ fn array<'a>(value: &'a Value, field: &str) -> Result<&'a [Value]> {
 fn indexed<'a>(values: &'a [Value], label: &str) -> Result<BTreeMap<&'a str, &'a Value>> {
     let mut entries = BTreeMap::new();
     for value in values {
-        let id = text(value, "id")?;
+        let id = string(value, "id")?;
         if entries.insert(id, value).is_some() {
             return Err(malformed(format!("duplicate {label} package ID {id}")));
         }
@@ -56,7 +56,10 @@ fn indexed<'a>(values: &'a [Value], label: &str) -> Result<BTreeMap<&'a str, &'a
 /// coverage source, with the build's features and `--filter-platform` target.
 /// Cargo's resolve edges already exclude disabled optional dependencies and
 /// nonmatching platforms. Declared manifest dependencies do not establish this.
-pub(crate) fn validate_engine_identity(metadata: &Value, owner_package_id: &str) -> Result<String> {
+pub(crate) fn validate_coverage_engine_identity(
+    metadata: &Value,
+    owner_package_id: &str,
+) -> Result<String> {
     if metadata.get("version").and_then(Value::as_u64) != Some(1) {
         return Err(malformed("Cargo metadata format version must be 1"));
     }
@@ -76,21 +79,21 @@ pub(crate) fn validate_engine_identity(metadata: &Value, owner_package_id: &str)
     // bounded by the supplied graph rather than growing the traversal.
     let mut visited = BTreeSet::from([owner_package_id]);
     let mut frontier = vec![owner_package_id];
-    let mut engines = BTreeMap::new();
+    let mut coverage_engines = BTreeMap::new();
     while let Some(id) = frontier.pop() {
         let package = packages
             .get(id)
             .ok_or_else(|| malformed(format!("resolve package ID {id} has no package record")))?;
-        let name = text(package, "name")?;
-        let version = text(package, "version")?;
+        let name = string(package, "name")?;
+        let version = string(package, "version")?;
         if name == "libfuzzer-sys" {
-            engines.insert(id, version);
+            coverage_engines.insert(id, version);
         }
         let node = nodes
             .get(id)
             .ok_or_else(|| malformed(format!("package ID {id} has no resolve node")))?;
         for dependency in array(node, "deps")? {
-            let dependency_id = text(dependency, "pkg")?;
+            let dependency_id = string(dependency, "pkg")?;
             let kinds = array(dependency, "dep_kinds")?;
             if kinds.is_empty() {
                 return Err(malformed(format!(
@@ -122,18 +125,25 @@ pub(crate) fn validate_engine_identity(metadata: &Value, owner_package_id: &str)
             }
         }
     }
-    if engines.is_empty() {
+    if coverage_engines.is_empty() {
         return Err(not_admitted(
             "selected owner has no enabled normal libfuzzer-sys dependency",
         ));
     }
-    if engines.len() != 1 {
+    if coverage_engines.len() != 1 {
         return Err(not_admitted(format!(
-            "selected owner has ambiguous libfuzzer-sys engines: {}",
-            engines.keys().copied().collect::<Vec<_>>().join(", ")
+            "selected owner has ambiguous libfuzzer-sys coverage engines: {}",
+            coverage_engines
+                .keys()
+                .copied()
+                .collect::<Vec<_>>()
+                .join(", ")
         )));
     }
-    let (id, version) = engines.into_iter().next().expect("one engine checked");
+    let (id, version) = coverage_engines
+        .into_iter()
+        .next()
+        .expect("one coverage engine checked");
     if version != ADMITTED_VERSION {
         return Err(not_admitted(format!(
             "resolved libfuzzer-sys {version} ({id}) is unsupported; admitted version is {ADMITTED_VERSION}"
@@ -169,22 +179,25 @@ mod tests {
     }
 
     fn assert_rejected(metadata: &Value, kind: FuzzErrorKind, detail: &str) {
-        let error = validate_engine_identity(metadata, "owner").unwrap_err();
+        let error = validate_coverage_engine_identity(metadata, "owner").unwrap_err();
         assert_eq!(error.kind(), kind);
         assert!(error.detail().contains(detail), "{error}");
     }
 
     #[test]
-    fn direct_normal_engine_has_resolved_provenance() {
+    fn direct_normal_coverage_engine_has_resolved_provenance() {
         assert_eq!(
-            validate_engine_identity(&metadata(vec![dependency("engine", Value::Null)]), "owner")
-                .unwrap(),
+            validate_coverage_engine_identity(
+                &metadata(vec![dependency("engine", Value::Null)]),
+                "owner"
+            )
+            .unwrap(),
             "libfuzzer-sys 0.4.13"
         );
     }
 
     #[test]
-    fn unrelated_workspace_engine_does_not_establish_owner_capability() {
+    fn unrelated_workspace_coverage_engine_does_not_establish_owner_capability() {
         let mut metadata = metadata(vec![]);
         metadata["packages"]
             .as_array_mut()
@@ -202,7 +215,7 @@ mod tests {
     }
 
     #[test]
-    fn disabled_optional_and_non_normal_engines_do_not_establish_capability() {
+    fn disabled_optional_and_non_normal_coverage_engines_do_not_establish_capability() {
         for kind in [json!("dev"), json!("build")] {
             assert_rejected(
                 &metadata(vec![dependency("engine", kind)]),
@@ -221,7 +234,7 @@ mod tests {
     }
 
     #[test]
-    fn transitive_normal_engine_is_admitted_despite_unrelated_wrong_version() {
+    fn transitive_normal_coverage_engine_is_admitted_despite_unrelated_wrong_version() {
         let mut metadata = metadata(vec![dependency("adapter", Value::Null)]);
         metadata["packages"].as_array_mut().unwrap().extend([
             package("adapter", "engine-adapter", "0.1.0"),
@@ -235,20 +248,20 @@ mod tests {
                 node("other-engine", vec![]),
             ]);
         assert_eq!(
-            validate_engine_identity(&metadata, "owner").unwrap(),
+            validate_coverage_engine_identity(&metadata, "owner").unwrap(),
             "libfuzzer-sys 0.4.13"
         );
     }
 
     #[test]
-    fn unsupported_resolved_engine_version_is_explicit() {
+    fn unsupported_resolved_coverage_engine_version_is_explicit() {
         let mut metadata = metadata(vec![dependency("engine", Value::Null)]);
         metadata["packages"][1]["version"] = json!("0.4.12");
         assert_rejected(&metadata, FuzzErrorKind::MissingCapability, "0.4.12");
     }
 
     #[test]
-    fn two_engine_package_ids_are_ambiguous_even_at_the_same_version() {
+    fn two_coverage_engine_package_ids_are_ambiguous_even_at_the_same_version() {
         let mut metadata = metadata(vec![
             dependency("engine", Value::Null),
             dependency("other-engine", Value::Null),
@@ -316,7 +329,7 @@ mod tests {
     #[test]
     fn owner_selection_requires_the_exact_package_id() {
         let metadata = metadata(vec![dependency("engine", Value::Null)]);
-        let error = validate_engine_identity(&metadata, "owner-fuzz").unwrap_err();
+        let error = validate_coverage_engine_identity(&metadata, "owner-fuzz").unwrap_err();
         assert_eq!(error.kind(), FuzzErrorKind::Registry);
         assert!(
             error
@@ -333,7 +346,7 @@ mod tests {
             .unwrap()
             .push(json!({"kind": null, "target": "cfg(unix)"}));
         assert_eq!(
-            validate_engine_identity(&metadata, "owner").unwrap(),
+            validate_coverage_engine_identity(&metadata, "owner").unwrap(),
             "libfuzzer-sys 0.4.13"
         );
     }
@@ -360,7 +373,7 @@ mod tests {
                 ],
             ));
         assert_eq!(
-            validate_engine_identity(&metadata, "owner").unwrap(),
+            validate_coverage_engine_identity(&metadata, "owner").unwrap(),
             "libfuzzer-sys 0.4.13"
         );
     }

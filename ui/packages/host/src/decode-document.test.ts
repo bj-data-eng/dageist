@@ -6,7 +6,7 @@ import { decodeDocumentState, decodeEditAnswer } from './decode-document';
 import documentFixture from '../fixtures/node-document.json';
 import editedFixture from '../fixtures/edit-edited.json';
 import refusedFixture from '../fixtures/edit-refused.json';
-import { replaced, withField, without } from '../test-support/tamper';
+import { replaced, withProperty, without } from '../test-support/tamper';
 
 // The fixtures are what the host's `node_document` command answers for the document-timing steps, and
 // what `edit_document` answers for an edit that was made and one the engine refused, written from
@@ -73,7 +73,7 @@ describe('the document the host holds for the document-timing node', () => {
           parameter: 'by',
           value: {
             kind: 'list',
-            items: [field('document_id'), field('timestamp')],
+            items: [column('document_id'), column('timestamp')],
           },
         },
       ],
@@ -84,7 +84,7 @@ describe('the document the host holds for the document-timing node', () => {
     const join = callOf(held, 'join');
     expect(argumentOf(join, 'other')).toEqual({ kind: 'table', name: 'step_sla' });
     expect(argumentOf(join, 'how')).toEqual({ kind: 'choice', word: 'left' });
-    expect(argumentOf(join, 'left_on')).toEqual({ kind: 'list', items: [field('step_to')] });
+    expect(argumentOf(join, 'left_on')).toEqual({ kind: 'list', items: [column('step_to')] });
   });
 
   it('holds a numeric literal as the words the engine shows it as, and an expression as what it begins with and its methods', () => {
@@ -124,7 +124,7 @@ describe('the document the host holds for the document-timing node', () => {
   });
 });
 
-function field(name: string): ArgumentView {
+function column(name: string): ArgumentView {
   return {
     kind: 'expression',
     root: {
@@ -190,7 +190,7 @@ describe('a document or an answer that is not what the host sends', () => {
     expect(error.message).toContain('"matrix"');
   });
 
-  it('is refused where a number is sent as a number and not as the words the engine shows it as', () => {
+  it('is refused where an integer or a float is sent as a JSON number and not as the words the engine shows it as', () => {
     const error = refusal(
       decodeDocumentState,
       replaced(state, ['document', 'steps', 0, 'call', 'arguments', 0, 'value'], {
@@ -254,7 +254,7 @@ describe('a document or an answer that is not what the host sends', () => {
       '$.problem.needs',
     );
     expect(bad({ kind: 'noStep' }).message).toBe('$.problem: is missing the key "steps"');
-    expect(refusal(decodeEditAnswer, withField(refused, [], 'extra', 1)).message).toBe(
+    expect(refusal(decodeEditAnswer, withProperty(refused, [], 'extra', 1)).message).toBe(
       '$: has the key "extra", which the contract lacks',
     );
   });

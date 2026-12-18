@@ -26,7 +26,7 @@ pub enum Setting {
     /// A name picked from a list: the word of a choice, a column or a table.
     Word(String),
     /// An expression that reads the column of this name.
-    Field(String),
+    Column(String),
     /// An expression that begins with `polars.element` and calls the one method
     /// of this name, as the catalogue names it without its owner.
     Element(&'static str),
@@ -36,8 +36,8 @@ pub enum Setting {
     Comparison {
         /// The entry that compares.
         entry: &'static str,
-        /// What is compared: a column, as a [`Setting::Field`].
-        field: Box<Setting>,
+        /// What is compared: a column, as a [`Setting::Column`].
+        column: Box<Setting>,
         /// What it is compared with.
         other: Box<Setting>,
     },
@@ -207,7 +207,7 @@ impl Setting {
     pub(crate) fn started_predicate() -> Self {
         Self::Comparison {
             entry: FILTER_COMPARISON.entry(),
-            field: Box::new(Self::ToGive),
+            column: Box::new(Self::ToGive),
             other: Box::new(Self::ToGive),
         }
     }
@@ -259,7 +259,7 @@ pub fn step_entry(entry: &Entry, frame: &StepFrame<'_>) -> Option<StepEntry> {
         "LazyFrame.top_k" | "LazyFrame.bottom_k" => vec![setting_of("k")?, setting_of("by")?],
         "LazyFrame.select" | "LazyFrame.select_seq" => vec![(
             "exprs",
-            Setting::List(frame.columns.iter().cloned().map(Setting::Field).collect()),
+            Setting::List(frame.columns.iter().cloned().map(Setting::Column).collect()),
         )],
         "LazyFrame.rename" => vec![setting_of("mapping")?],
         "LazyFrame.join" => vec![

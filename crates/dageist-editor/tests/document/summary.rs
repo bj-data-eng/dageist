@@ -9,7 +9,7 @@ use dageist_test_support::corpus::timing_steps;
 use serde_json::{Value, json};
 
 use crate::support::{
-    call, col_then, document, expression_from, field, integer_literal, many, named, step,
+    call, col_then, column_argument, document, expression_from, integer_literal, many, named, step,
     string_literal,
 };
 
@@ -73,7 +73,10 @@ fn a_filter_by_one_comparison_is_that_comparison_with_its_sign() {
         filter(vec![compare("Expr.ne", "a", integer_literal(3))]),
         "a ≠ 3"
     );
-    assert_eq!(filter(vec![compare("Expr.gt", "a", field("b"))]), "a > b");
+    assert_eq!(
+        filter(vec![compare("Expr.gt", "a", column_argument("b"))]),
+        "a > b"
+    );
     assert_eq!(
         filter(vec![compare("Expr.ge", "a", integer_literal(-1))]),
         "a ≥ -1"
@@ -145,7 +148,7 @@ fn a_list_of_column_names_is_named_up_to_three_and_otherwise_counted() {
         summary(step(
             "s",
             "LazyFrame.select",
-            json!({ "exprs": many(names.iter().map(|name| field(name)).collect()) }),
+            json!({ "exprs": many(names.iter().map(|name| column_argument(name)).collect()) }),
         ))
     };
     assert_eq!(select(&[]), "no columns");
@@ -156,14 +159,14 @@ fn a_list_of_column_names_is_named_up_to_three_and_otherwise_counted() {
     let worked = step(
         "s",
         "LazyFrame.select",
-        json!({ "exprs": many(vec![field("a"), col_then("b", vec![call("Expr.sum", json!({}))])]) }),
+        json!({ "exprs": many(vec![column_argument("a"), col_then("b", vec![call("Expr.sum", json!({}))])]) }),
     );
     assert_eq!(summary(worked), "a, …");
     let sort = |names: &[&str]| {
         summary(step(
             "s",
             "LazyFrame.sort",
-            json!({ "by": many(names.iter().map(|name| field(name)).collect()) }),
+            json!({ "by": many(names.iter().map(|name| column_argument(name)).collect()) }),
         ))
     };
     assert_eq!(
@@ -198,15 +201,15 @@ fn a_join_and_a_pivot_say_what_they_match_and_what_they_turn_into_columns() {
         "LazyFrame.join",
         json!({
             "other": { "table": "lookup" },
-            "left_on": many(vec![field("a"), field("b")]),
-            "right_on": many(vec![field("x"), field("y")]),
+            "left_on": many(vec![column_argument("a"), column_argument("b")]),
+            "right_on": many(vec![column_argument("x"), column_argument("y")]),
         }),
     );
     assert_eq!(summary(join), "lookup on a, b");
     let on = step(
         "s",
         "LazyFrame.join",
-        json!({ "other": { "table": "lookup" }, "on": many(vec![field("k")]) }),
+        json!({ "other": { "table": "lookup" }, "on": many(vec![column_argument("k")]) }),
     );
     assert_eq!(summary(on), "lookup on k");
     let bare = step(
@@ -283,7 +286,7 @@ fn a_name_or_a_value_that_looks_like_a_placeholder_is_written_as_it_is() {
         "LazyFrame.join",
         json!({
             "other": { "table": "{fields}" },
-            "on": many(vec![field("{table}")]),
+            "on": many(vec![column_argument("{table}")]),
         }),
     );
     assert_eq!(summary(join), "{fields} on {table}");
@@ -301,7 +304,7 @@ fn the_names_of_a_list_are_separated_as_the_language_file_says() {
         &document(vec![step(
             "s",
             "LazyFrame.sort",
-            json!({ "by": many(vec![field("document_id"), field("timestamp")]) }),
+            json!({ "by": many(vec![column_argument("document_id"), column_argument("timestamp")]) }),
         )]),
         TimeZonePolicy::Validate,
     )
@@ -323,18 +326,26 @@ fn a_step_that_groups_is_the_columns_it_groups_by_whether_given_by_position_or_b
         let document = Document::read(&text, TimeZonePolicy::Validate).expect("a document");
         document.steps()[0].summary(english())
     };
-    assert_eq!(by(many(vec![field("owner")]), named(vec![])), "by owner");
+    assert_eq!(
+        by(many(vec![column_argument("owner")]), named(vec![])),
+        "by owner"
+    );
     assert_eq!(
         by(
-            many(vec![field("owner"), field("status")]),
-            named(vec![("day", field("opened"))])
+            many(vec![column_argument("owner"), column_argument("status")]),
+            named(vec![("day", column_argument("opened"))])
         ),
         "by owner, status, day"
     );
     // More than three keys are counted and not listed.
     assert_eq!(
         by(
-            many(vec![field("a"), field("b"), field("c"), field("d")]),
+            many(vec![
+                column_argument("a"),
+                column_argument("b"),
+                column_argument("c"),
+                column_argument("d")
+            ]),
             named(vec![])
         ),
         "by 4 columns"

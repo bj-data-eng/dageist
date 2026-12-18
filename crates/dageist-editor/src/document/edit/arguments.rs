@@ -65,7 +65,7 @@ impl Document {
                         let mut items = items.clone();
                         let slot = items
                             .get_mut(*at)
-                            .ok_or_else(|| Fault::beyond(1, EditProblem::Nothing))?;
+                            .ok_or_else(|| Fault::beyond(1, EditProblem::Absent))?;
                         *slot = value.clone();
                         Ok(Value::List(items))
                     }
@@ -82,7 +82,7 @@ impl Document {
                             let mut entries = entries.clone();
                             let (first, second) = entries
                                 .get_mut(*at)
-                                .ok_or_else(|| Fault::beyond(1, EditProblem::Nothing))?;
+                                .ok_or_else(|| Fault::beyond(1, EditProblem::Absent))?;
                             *(if key { first } else { second }) = value.clone();
                             Ok(Value::Pairs(entries))
                         }
@@ -119,7 +119,7 @@ impl Document {
             parent.path().len(),
             &Leaf::Call(&|call| {
                 if call.argument(&name).is_none() {
-                    return Err(Fault::beyond(1, EditProblem::Nothing));
+                    return Err(Fault::beyond(1, EditProblem::Absent));
                 }
                 with_named_argument(call, &name, None)
             }),
@@ -274,9 +274,9 @@ impl Document {
             &Leaf::Value(&|held| match held {
                 Value::Pairs(entries) => {
                     if at > entries.len() {
-                        return Err(Fault::here(EditProblem::OutOfRange {
+                        return Err(Fault::here(EditProblem::OutOfBounds {
                             index: at,
-                            len: entries.len(),
+                            length: entries.len(),
                         }));
                     }
                     let mut entries = entries.clone();
@@ -309,7 +309,7 @@ impl Document {
             &Leaf::Value(&|held| match held {
                 Value::Pairs(entries) => {
                     if at >= entries.len() {
-                        return Err(Fault::beyond(1, EditProblem::Nothing));
+                        return Err(Fault::beyond(1, EditProblem::Absent));
                     }
                     let mut entries = entries.clone();
                     entries.remove(at);
@@ -342,12 +342,12 @@ impl Document {
             &Leaf::Value(&|held| match held {
                 Value::Pairs(entries) => {
                     if at >= entries.len() {
-                        return Err(Fault::beyond(1, EditProblem::Nothing));
+                        return Err(Fault::beyond(1, EditProblem::Absent));
                     }
                     if to >= entries.len() {
-                        return Err(Fault::here(EditProblem::OutOfRange {
+                        return Err(Fault::here(EditProblem::OutOfBounds {
                             index: to,
-                            len: entries.len(),
+                            length: entries.len(),
                         }));
                     }
                     let mut entries = entries.clone();
@@ -385,7 +385,7 @@ impl Document {
             &Leaf::Call(&|call| {
                 let held = call
                     .argument(&name)
-                    .ok_or_else(|| Fault::beyond(1, EditProblem::Nothing))?;
+                    .ok_or_else(|| Fault::beyond(1, EditProblem::Absent))?;
                 let items = changed(held, change).map_err(|fault| fault.shifted(1))?;
                 let mut made = with_named_argument_alone(call, &name, Some(items))?;
                 let entry = admitted_entry(call);
@@ -443,27 +443,27 @@ fn changed(held: &Value, change: &Change) -> Result<Value, Fault> {
     match change {
         Change::Insert { at, item } => {
             if *at > items.len() {
-                return Err(Fault::here(EditProblem::OutOfRange {
+                return Err(Fault::here(EditProblem::OutOfBounds {
                     index: *at,
-                    len: items.len(),
+                    length: items.len(),
                 }));
             }
             items.insert(*at, item.clone());
         }
         Change::Remove { at } => {
             if *at >= items.len() {
-                return Err(Fault::beyond(1, EditProblem::Nothing));
+                return Err(Fault::beyond(1, EditProblem::Absent));
             }
             items.remove(*at);
         }
         Change::Move { at, to } => {
             if *at >= items.len() {
-                return Err(Fault::beyond(1, EditProblem::Nothing));
+                return Err(Fault::beyond(1, EditProblem::Absent));
             }
             if *to >= items.len() {
-                return Err(Fault::here(EditProblem::OutOfRange {
+                return Err(Fault::here(EditProblem::OutOfBounds {
                     index: *to,
-                    len: items.len(),
+                    length: items.len(),
                 }));
             }
             let moved = items.remove(*at);
@@ -490,9 +490,9 @@ fn set_for_item(call: &Call, parameter: &str, item: usize, value: &Value) -> Res
     if item >= items {
         return Err(at_parameter(
             parameter,
-            EditProblem::OutOfRange {
+            EditProblem::OutOfBounds {
                 index: item,
-                len: items,
+                length: items,
             },
         ));
     }

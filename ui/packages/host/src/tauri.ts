@@ -117,17 +117,17 @@ export function tauriHost(): Host | null {
       invokeDecoded('rows_after_step', decodeRows, { node, revision, step, limit }),
     offersAt: async (insertionPoint) =>
       invokeDecoded('offers_at', decodeOffers, {
-        positions: insertionPoint.positions,
+        contextPositions: insertionPoint.contextPositions,
         after: insertionPoint.after,
       }),
     wrapsAt: async (insertionPoint) =>
       invokeDecoded('wraps_at', decodeWraps, {
-        positions: insertionPoint.positions,
+        contextPositions: insertionPoint.contextPositions,
         after: insertionPoint.after,
       }),
     candidateFits: async (request) =>
       invokeDecoded('candidate_fits', decodeFits, {
-        start: request.start,
+        rootContextPositions: request.rootContextPositions,
         argument: request.argument,
         candidates: request.candidates,
       }),
@@ -135,7 +135,7 @@ export function tauriHost(): Host | null {
       invokeDecoded('read_literal', decodeReadings, {
         text: request.text,
         target: request.target,
-        start: request.start,
+        rootContextPositions: request.rootContextPositions,
         argument: request.argument,
       }),
     optionOffers: async (entry, chosen) =>

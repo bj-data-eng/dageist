@@ -59,15 +59,17 @@ export interface Root {
 }
 
 /**
- * A value position of one of the classes `dtypes` and of shape `shape`, or of any class where
+ * A value position of one of the classes `dtypes` and of result length `resultLength`, or of any class where
  * `dtypes` is `null`.
  */
 function valueAfter(
   dtypes: ReadonlySet<string> | null,
-  shape: 'one' | 'many' | 'counted',
+  resultLength: 'scalar' | 'frameLength' | 'counted',
 ): (after: AfterView) => boolean {
   return (after) =>
-    after.kind === 'value' && after.shape === shape && (dtypes === null || dtypes.has(after.dtype));
+    after.kind === 'value' &&
+    after.resultLength === resultLength &&
+    (dtypes === null || dtypes.has(after.dtype));
 }
 
 /**
@@ -157,7 +159,7 @@ function literalRoot(kind: RootKind): Root {
     kind,
     name: literal.shown,
     expression: expressionFrom(calls(lit(value))),
-    leads: valueAfter(dtypes, 'one'),
+    leads: valueAfter(dtypes, 'scalar'),
   };
 }
 
@@ -165,15 +167,15 @@ function literalRoot(kind: RootKind): Root {
  * The first column of the table the steps begin from, the connected single value and the connected
  * list.
  */
-const FIELD = node.source.columns[0];
+const COLUMN = node.source.columns[0];
 const VALUE = node.inputs.find((connected) => connected.kind === 'value');
 const LIST = node.inputs.find((connected) => connected.kind === 'list');
-if (FIELD === undefined || VALUE === undefined || LIST === undefined) {
+if (COLUMN === undefined || VALUE === undefined || LIST === undefined) {
   throw new Error('the node fixture holds no field, no connected value or no connected list');
 }
 
 /**
- * Every function an expression begins with but `col` and `lit`, which are the column and the
+ * Every root function of an expression but `col` and `lit`, which are the column and the
  * literal.
  */
 export const FUNCTIONS = [...catalogue.entries.values()].filter(
@@ -187,15 +189,15 @@ export const FUNCTIONS = [...catalogue.entries.values()].filter(
 export const ROOTS: readonly Root[] = [
   {
     kind: 'column',
-    name: FIELD.name,
-    expression: expressionFrom(calls(col(FIELD.name))),
-    leads: valueAfter(null, 'many'),
+    name: COLUMN.name,
+    expression: expressionFrom(calls(col(COLUMN.name))),
+    leads: valueAfter(null, 'frameLength'),
   },
   {
     kind: 'connectedValue',
     name: VALUE.name,
     expression: expressionFrom(input(VALUE.name)),
-    leads: valueAfter(null, 'one'),
+    leads: valueAfter(null, 'scalar'),
   },
   {
     kind: 'connectedList',
@@ -241,12 +243,12 @@ function offersAt(insertionPoint: InsertionPointView, allowed: readonly string[]
       verdict: {
         kind: 'allowed',
         result: null,
-        shape: 'one',
+        resultLength: 'scalar',
         ending: { kind: 'allowed' },
       },
       argument: null,
       leftOut: null,
-      slots: [],
+      unsetParameters: [],
     })),
   };
 }

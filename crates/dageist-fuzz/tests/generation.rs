@@ -12,7 +12,7 @@ fn byte_string_and_vector_budgets_reject_before_construction() {
     let mut entropy = Entropy::new(&[0, 0xd8, 0xff, 0xdf, 1]);
     assert_eq!(entropy.utf16(2, &mut budget).unwrap(), [0xd800, 0xdfff]);
     assert_eq!(budget.used().bytes, 4);
-    assert_eq!(budget.used().text_units, 2);
+    assert_eq!(budget.used().string_units, 2);
     assert!(entropy.bytes(1, &mut budget).is_err());
     assert_eq!(entropy.remaining(), 1);
 
@@ -48,7 +48,7 @@ fn strict_utf8_preserves_valid_scalars_and_rejects_lossy_conversion() {
         Entropy::new("😀a".as_bytes()).utf8(5, &mut budget).unwrap(),
         "😀a"
     );
-    assert_eq!(budget.used().text_units, 2);
+    assert_eq!(budget.used().string_units, 2);
     let mut budget = Budget::new(limits(1, 0, 0, 1, 0));
     assert_eq!(
         Entropy::new(&[0xff])
@@ -355,7 +355,7 @@ fn property_strategies_admit_every_materialized_case_under_hard_caps() {
             proptest::prelude::any::<u32>(),
             10_000,
             BudgetCharge {
-                text_units: 1,
+                string_units: 1,
                 ..BudgetCharge::default()
             },
             ceilings,

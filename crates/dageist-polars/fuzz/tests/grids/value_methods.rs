@@ -178,7 +178,7 @@ pub(super) fn operand_forms() -> Choices<Form> {
         "form",
         [
             ("a column", Form::Column),
-            ("one value", Form::OneValue),
+            ("one value", Form::Scalar),
             ("the first row", Form::FirstRow),
             ("a literal", Form::Literal),
             ("a typed null", Form::NullWithDtype),
@@ -192,7 +192,7 @@ pub(super) fn operand_forms() -> Choices<Form> {
 pub(super) fn integers() -> Choices<Written> {
     literals::edge_integers().one_of_each(
         Scale::of_run(),
-        "the sign of the number and the smallest class of whole numbers that holds it",
+        "the sign of the number and the smallest class of integers that holds it",
         |_, written| match written {
             Written::Integer(number) => {
                 format!("{:?}", literals::sign_and_dtype_of_integer(*number))
@@ -320,7 +320,7 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
 
 fn question() -> Question {
     Question::any_refusal()
-        .at(Depth::Rows)
+        .at(Depth::Execution)
         .with_the_empty_table()
         .with_dtypes_beyond_the_rows()
         .cannot_tell(|_| true)
@@ -410,10 +410,10 @@ pub(super) fn dtype_polars_gives(case: &Case) -> Option<String> {
         return None;
     };
     let made = expression.methods().last()?;
-    let claimed = dageist_catalog::call::read_as(made, dageist_polars_fuzz::entry_of(made))?;
+    let claimed = dageist_catalog::call::parsed_dtype(made, dageist_polars_fuzz::entry_of(made))?;
     let no_tables = |_: &str| None;
     let planned = dageist_polars_fuzz::panics::watch(|| {
-        dageist_polars_fuzz::ask::plan(
+        dageist_polars_fuzz::ask::resolve_schema(
             step,
             0,
             &case.working,
@@ -427,7 +427,7 @@ pub(super) fn dtype_polars_gives(case: &Case) -> Option<String> {
         return None;
     };
     let claimed = dageist_catalog::allowed::dtype_name(&claimed);
-    (claimed != *said).then(|| format!("the call makes {claimed}, Polars plans {said}"))
+    (claimed != *said).then(|| format!("the call makes {claimed}, Polars resolves {said}"))
 }
 
 fn judged(point: &Point, question: &Question) -> Judged<Outcome> {
@@ -668,7 +668,7 @@ fn operands_grid() -> Verdicts<Outcome> {
         receivers = receivers.with(label, (column.clone(), Form::Column));
     }
     receivers = receivers.with(
-        "an open whole number",
+        "an open integer",
         (
             World::get().column("Int64").clone(),
             Form::IntegerWithoutDtype,
@@ -697,7 +697,7 @@ fn operands_grid() -> Verdicts<Outcome> {
 
 /// An integer as the float a document writes it as for a parameter that takes a number, which is
 /// the same value where a `Float64` holds it exactly.
-fn written_as_a_number(number: i64) -> Option<Written> {
+fn written_as_a_float(number: i64) -> Option<Written> {
     let float = number as f64;
     // `as i128` does not saturate, as `as i64` does at the top.
     (float as i128 == i128::from(number)).then_some(Written::Float(float))
@@ -718,7 +718,7 @@ fn bases() -> Choices<Written> {
         let Written::Integer(number) = written else {
             continue;
         };
-        match written_as_a_number(*number) {
+        match written_as_a_float(*number) {
             Some(float) if !kept.contains(&float) => {
                 axis = axis.with(format!("{label} as a number"), float.clone());
                 kept.push(float);
@@ -895,7 +895,7 @@ pub(super) fn known_operands() -> Vec<Known<Kind>> {
         .saying_one_of(&["conversion from `", "casting from ", "cannot cast "]),
         Known::new(
             Kind::CannotTellPolarsAllows,
-            Pattern::new().is("receiver", "an open whole number"),
+            Pattern::new().is("receiver", "an open integer"),
             "an integer literal without an explicit dtype is a receiver whose dtype the walk \
              leaves not known beside an operand of another dtype, where Polars casts it to Int32 \
              and resolves the pair (#227)",
@@ -927,9 +927,9 @@ pub(super) fn known_operands() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().contains_one_of("operand", [" the first row"]),
-            "the first row is one value on every table that has a row, which Polars meets with \
-             each of the rows of the others or accepts as one value, and the walk reads it as a \
-             count the data decide, which is neither one value nor the table's rows: stricter by \
+            "the first row is a scalar on every table that has a row, which Polars meets with \
+             each of the rows of the others or accepts as a scalar, and the walk reads it as a \
+             count the data decide, which is neither a scalar nor the table's rows: stricter by \
              design",
         )
         .saying("rule values-meet-in-count"),
@@ -962,7 +962,7 @@ pub(super) fn known_operands() -> Vec<Known<Kind>> {
             Pattern::new().contains_one_of("receiver", ["List("]),
             "Polars divides two lists of a row by one another elementwise and refuses lists of \
              different lengths at execution: the lengths the data hold decide, and a list literal \
-             as one value is a list of the length of its own",
+             as a scalar is a list of the length of its own",
         )
         .saying("list lengths differed"),
     ]
@@ -992,9 +992,9 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new().is("form", "the first row"),
-                "the first row is one value on every table that has a row, which Polars meets with \
-                 each of the rows of the others or accepts as one value, and the walk reads it as \
-                 a count the data decide, which is neither one value nor the table's rows: \
+                "the first row is a scalar on every table that has a row, which Polars meets with \
+                 each of the rows of the others or accepts as a scalar, and the walk reads it as \
+                 a count the data decide, which is neither a scalar nor the table's rows: \
                  stricter by design",
             )
             .saying_one_of(&[
@@ -1006,17 +1006,17 @@ fn known() -> Vec<Known<Kind>> {
     );
     known.extend(known_arguments());
     known.extend(known_operands());
-    // A key that is wholly one value is taken whole by Polars and not evaluated.
+    // A key that is wholly a scalar is taken whole by Polars and not evaluated.
     known.push(
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
                 .one_of("context", KEYS)
                 .one_of("form", ["one value", "a literal"]),
-            "a key that is wholly one value, a literal or the one value of a column, is taken \
+            "a key that is wholly a scalar, a literal or the one value of a column, is taken \
              whole by Polars whatever methods it holds, as a sort key or an order key of a window, \
              and is not evaluated: the walk refuses a call of such a key by what it refuses at \
-             execution (the limit of a key that is wholly one value)",
+             execution (the limit of a key that is wholly a scalar)",
         )
         .shared(),
     );

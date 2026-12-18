@@ -7,7 +7,7 @@ use super::local::{default_argument, fit};
 use crate::allowed::{
     After, ArgumentSlot, Candidate, InsertionPoint, Literal, Slot, option_offers,
 };
-use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
+use dageist_catalog::allowed::{Context, Outer, Representative, ResultLength};
 use dageist_engine_contract::RefusalSource;
 use dageist_engine_contract::Rule;
 
@@ -18,7 +18,7 @@ fn entry(id: &str) -> &'static dageist_catalog::Entry {
 fn after(dtype: Representative) -> After {
     After::Value {
         dtype,
-        shape: Shape::Many,
+        result_length: ResultLength::FrameLength,
     }
 }
 
@@ -69,11 +69,11 @@ fn a_column_and_an_input_fit_by_the_class_of_their_dtype() {
     let by = argument("Expr.dt.offset_by", "by", Representative::Datetime);
     let input = |dtype| Candidate::Input {
         dtype,
-        shape: Shape::One,
+        result_length: ResultLength::Scalar,
     };
     for (candidate, fits) in [
-        (Candidate::Field(Representative::String), true),
-        (Candidate::Field(Representative::Int64), false),
+        (Candidate::Column(Representative::String), true),
+        (Candidate::Column(Representative::Int64), false),
         (input(Representative::String), true),
         (input(Representative::Int8), false),
     ] {
@@ -86,7 +86,7 @@ fn a_column_and_an_input_fit_by_the_class_of_their_dtype() {
 fn a_candidate_that_begins_an_expression_is_judged_by_the_context_it_is_in() {
     let filter = Slot::new(Some(Context::step(Outer::Filter)), None).expect("a slot");
     // A column is offered as what a predicate begins with, and may end it only if it is a Boolean.
-    let number = fit(&Candidate::Field(Representative::Int64), &filter).expect("a class");
+    let number = fit(&Candidate::Column(Representative::Int64), &filter).expect("a class");
     let allowance = number.verdict().allowance().expect("it may stand");
     let refusal = allowance
         .can_end()
@@ -96,7 +96,7 @@ fn a_candidate_that_begins_an_expression_is_judged_by_the_context_it_is_in() {
         refusal.source(),
         RefusalSource::Rule(Rule::FilterPredicateIsBoolean)
     );
-    let boolean = fit(&Candidate::Field(Representative::Boolean), &filter).expect("a class");
+    let boolean = fit(&Candidate::Column(Representative::Boolean), &filter).expect("a class");
     assert!(
         boolean
             .verdict()
@@ -109,21 +109,24 @@ fn a_candidate_that_begins_an_expression_is_judged_by_the_context_it_is_in() {
     // values of another table, which are not this table's rows.
     let value = Candidate::Input {
         dtype: Representative::Boolean,
-        shape: Shape::One,
+        result_length: ResultLength::Scalar,
     };
     let list = Candidate::Input {
         dtype: Representative::Boolean,
-        shape: Shape::Counted,
+        result_length: ResultLength::Counted,
     };
-    let shapes = [value, list].map(|candidate| {
+    let result_lengths = [value, list].map(|candidate| {
         fit(&candidate, &filter)
             .expect("a class")
             .verdict()
             .allowance()
             .expect("it may stand")
-            .shape()
+            .result_length()
     });
-    assert_eq!(shapes, [Shape::One, Shape::Counted]);
+    assert_eq!(
+        result_lengths,
+        [ResultLength::Scalar, ResultLength::Counted]
+    );
 }
 
 #[test]
@@ -143,7 +146,7 @@ fn a_candidate_that_stands_and_is_an_argument_must_fit_both() {
         )),
     )
     .expect("a slot");
-    let found = fit(&Candidate::Field(Representative::String), &key).expect("a class");
+    let found = fit(&Candidate::Column(Representative::String), &key).expect("a class");
     assert!(found.verdict().is_allowed(), "{found:?}");
 }
 
@@ -398,12 +401,15 @@ fn a_candidate_that_stands_and_is_an_argument_has_the_verdict_of_the_argument_wh
     let root_only = verdict_in(Slot::new(Some(select()), None).expect("a slot"));
     let both = verdict_in(Slot::new(Some(select()), Some(as_argument)).expect("a slot"));
     assert_eq!(
-        root_only.allowance().expect("it may stand").shape(),
-        Shape::One
+        root_only.allowance().expect("it may stand").result_length(),
+        ResultLength::Scalar
     );
     assert_eq!(
-        argument_only.allowance().expect("it may stand").shape(),
-        Shape::Many
+        argument_only
+            .allowance()
+            .expect("it may stand")
+            .result_length(),
+        ResultLength::FrameLength
     );
     assert_eq!(both, argument_only);
     assert_ne!(both, root_only);
@@ -424,11 +430,11 @@ fn a_candidate_that_stands_and_is_an_argument_is_refused_where_either_refuses() 
     // column in it; an input there is refused by the function, whatever the argument says.
     let pivot = Context::step(Outer::PivotAggregate);
     let by_start = Slot::new(Some(pivot), None).expect("a slot");
-    let column = fit(&Candidate::Field(Representative::Int64), &by_start).expect("a class");
+    let column = fit(&Candidate::Column(Representative::Int64), &by_start).expect("a class");
     assert!(column.verdict().refusal().is_some(), "{column:?}");
     let allowed_argument = ArgumentSlot::new(entry("Expr.shift"), "n", insertion_point);
     let both = Slot::new(Some(pivot), Some(allowed_argument)).expect("a slot");
-    let refused = fit(&Candidate::Field(Representative::Int64), &both).expect("a class");
+    let refused = fit(&Candidate::Column(Representative::Int64), &both).expect("a class");
     assert!(refused.verdict().refusal().is_some(), "{refused:?}");
 }
 
@@ -465,7 +471,7 @@ fn a_candidate_that_stands_and_is_an_argument_may_end_as_the_expression_it_begin
     );
     // Both: what the call gives is the argument's, and whether the expression may end is that
     // expression's.
-    assert_eq!(both.shape(), argument_only.shape());
+    assert_eq!(both.result_length(), argument_only.result_length());
     assert_eq!(both.result(), argument_only.result());
     assert_eq!(both.can_end(), root_only.can_end());
 }
@@ -488,7 +494,7 @@ fn a_candidate_fits_the_operand_of_and_and_or_only_where_some_operand_suits_the_
                 Representative::Float64,
             ] {
                 let slot = argument(id, "others", receiver);
-                let found = fit(&Candidate::Field(candidate), &slot).expect("a class");
+                let found = fit(&Candidate::Column(candidate), &slot).expect("a class");
                 assert!(
                     found.verdict().refusal().is_some(),
                     "{candidate} after {receiver} for {id}: {found:?}"
@@ -497,7 +503,7 @@ fn a_candidate_fits_the_operand_of_and_and_or_only_where_some_operand_suits_the_
         }
         for dtype in [Representative::Boolean, Representative::Int64] {
             let slot = argument(id, "others", dtype);
-            let found = fit(&Candidate::Field(dtype), &slot).expect("a class");
+            let found = fit(&Candidate::Column(dtype), &slot).expect("a class");
             assert!(found.verdict().is_allowed(), "{dtype} for {id}: {found:?}");
         }
     }

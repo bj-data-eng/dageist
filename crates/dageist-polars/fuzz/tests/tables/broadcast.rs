@@ -1,7 +1,7 @@
-//! Whether a method gives one value or many where its receiver is one value and an operand is
+//! Whether a method gives one value or many where its receiver is a scalar and an operand is
 //! many, against what Polars gives, for every method of the catalogue that takes an expression.
 //!
-//! Polars meets a receiver of one value with each value of an operand of many, so the call gives
+//! Polars meets a receiver of a scalar with each value of an operand of many, so the call gives
 //! many. The catalogue holds that for each parameter, apart from how a numeric literal without an
 //! explicit dtype adapts, and the walk reads it: a method added without saying so is found here.
 
@@ -12,7 +12,7 @@ use super::local::offer;
 use polars::prelude::{DataFrame, DataType, IntoLazy, NamedFrom, Series};
 
 use dageist_catalog::allowed::Representative;
-use dageist_catalog::allowed::table::Shape;
+use dageist_catalog::allowed::table::ResultLength;
 use dageist_catalog::allowed::{Context, Outer};
 use dageist_catalog::{Applies, Entry, Kind, Shape as ParameterShape};
 use dageist_editor::allowed::{After, Chosen, InsertionPoint};
@@ -26,14 +26,14 @@ use super::probe::measure;
 use super::sample::Frames;
 
 /// Whether the method gives a count of values that the data or its arguments decide, which the walk
-/// states from the arguments and these measurements of one value and many cannot: `is_in` is given
+/// states from the arguments and these measurements of a scalar and many cannot: `is_in` is given
 /// a list, which a column of the dtype these measurements give is not, so the lists it is met row
 /// by row with are measured below.
 fn gives_a_count(entry: &Entry) -> bool {
     dageist_catalog::Counting::of(entry, &[]).is_some() || entry.id().as_str() == "Expr.is_in"
 }
 
-/// A value of `dtype` that is one value: the number 1 where it can be, and a null where not.
+/// A value of `dtype` that is a scalar: the number 1 where it can be, and a null where not.
 fn literal_of(dtype: &DataType) -> polars::prelude::Expr {
     one_of(dtype)
         .or_else(|_| null_of(dtype))
@@ -83,12 +83,12 @@ fn gives(
     name: &str,
     receivers: (Representative, bool),
     operand: Representative,
-) -> Option<Shape> {
+) -> Option<ResultLength> {
     let (receiver, one_valued) = receivers;
     let aggregated = AGGREGATE_RECEIVER.contains(&(entry.id().as_str(), name));
     let frames = Frames::new(receiver, operand, &DataType::Int64);
     let plan = |frames: &Frames, empty: bool| {
-        // A receiver of one value is a literal and the operand a column; a receiver of many is a
+        // A receiver of a scalar is a literal and the operand a column; a receiver of many is a
         // column and the operand a literal.
         let call = method(
             entry,
@@ -123,12 +123,15 @@ fn gives(
     measure(&plan, &frames)
         .ok()
         .and_then(|measured| measured.produces())
-        .map(|produces| produces.shape)
+        .map(|produces| produces.result_length)
 }
 
 /// The first receiver and operand dtypes with which Polars allows the method with the parameter
 /// `name` a column beside a literal receiver, and what it gives.
-fn found(entry: &'static Entry, name: &str) -> Option<(Representative, Representative, Shape)> {
+fn found(
+    entry: &'static Entry,
+    name: &str,
+) -> Option<(Representative, Representative, ResultLength)> {
     // A parameter that takes no operand of many is measured on the dtypes that are no list or
     // array: Python Polars 2.2.0 takes a list literal beside a column of what a replacement lists,
     // which it refuses for every other dtype.
@@ -147,8 +150,8 @@ fn found(entry: &'static Entry, name: &str) -> Option<(Representative, Represent
     })
 }
 
-/// The parameters measured with an aggregate of the column `a` as the receiver of one value, and
-/// not a literal: Polars meets a string of one value that is an aggregate with each value of what
+/// The parameters measured with an aggregate of the column `a` as the receiver of a scalar, and
+/// not a literal: Polars meets a string of a scalar that is an aggregate with each value of what
 /// replaces it, and refuses a string literal beside them for a table with no rows, which the tables
 /// count as refused, so a literal receiver measures nothing of them. A list or an array of one
 /// value is the first of a column of them, for the tables make no literal of one.
@@ -184,17 +187,17 @@ const NOT_MEASURED: [(&str, &str, &str); 33] = [
     (
         "Expr.str.contains_any",
         "patterns",
-        "Polars takes one list of texts for the whole column, not one for each value",
+        "Polars takes one list of strings for the whole column, not one for each value",
     ),
     (
         "Expr.str.replace_many",
         "patterns",
-        "Polars takes one list of texts for the whole column, not one for each value",
+        "Polars takes one list of strings for the whole column, not one for each value",
     ),
     (
         "Expr.str.replace_many",
         "replace_with",
-        "Polars takes one list of texts for the whole column, not one for each value",
+        "Polars takes one list of strings for the whole column, not one for each value",
     ),
     (
         "Expr.dt.add_business_days",
@@ -239,12 +242,12 @@ const NOT_MEASURED: [(&str, &str, &str); 33] = [
     (
         "Expr.str.split_exact",
         "by",
-        "Polars refuses a text of one value beside a column of separators where the table has no rows",
+        "Polars refuses a string of a scalar beside a column of separators where the table has no rows",
     ),
     (
         "Expr.str.splitn",
         "by",
-        "Polars refuses a text of one value beside a column of separators where the table has no rows",
+        "Polars refuses a string of a scalar beside a column of separators where the table has no rows",
     ),
     ("Expr.shift", "n", "Polars takes one value only"),
     ("Expr.shift", "fill_value", "Polars takes one value only"),
@@ -341,9 +344,16 @@ fn the_catalogue_says_for_each_expression_parameter_whether_polars_meets_a_recei
                         // On one thread Polars does not meet a literal with each value of a
                         // column in some calls, where it does on more: it never gives many
                         // where the catalogue says there is one.
-                        assert!(shape != Shape::Many || parameter.broadcasts(), "{message}");
+                        assert!(
+                            shape != ResultLength::FrameLength || parameter.broadcasts(),
+                            "{message}"
+                        );
                     } else {
-                        assert_eq!(parameter.broadcasts(), shape == Shape::Many, "{message}");
+                        assert_eq!(
+                            parameter.broadcasts(),
+                            shape == ResultLength::FrameLength,
+                            "{message}"
+                        );
                     }
                     measured += 1;
                 }
@@ -368,8 +378,8 @@ fn the_catalogue_says_for_each_expression_parameter_whether_polars_meets_a_recei
 
 #[test]
 fn a_method_given_a_literal_beside_a_column_receiver_gives_what_the_tables_say() {
-    // The other way round, a receiver of many and an operand of one value: what the method gives
-    // is what the table of its dtypes says, so the widening of a receiver of one value is the only
+    // The other way round, a receiver of many and an operand of a scalar: what the method gives
+    // is what the table of its dtypes says, so the widening of a receiver of a scalar is the only
     // thing the walk adds.
     for entry in dageist_catalog::entries()
         .iter()
@@ -391,7 +401,7 @@ fn a_method_given_a_literal_beside_a_column_receiver_gives_what_the_tables_say()
                 Context::step(Outer::Select),
                 After::Value {
                     dtype: receiver,
-                    shape: Shape::Many,
+                    result_length: ResultLength::FrameLength,
                 },
             );
             let verdict = offer(
@@ -403,7 +413,7 @@ fn a_method_given_a_literal_beside_a_column_receiver_gives_what_the_tables_say()
                 continue;
             };
             assert_eq!(
-                allowance.shape(),
+                allowance.result_length(),
                 polars,
                 "{} {}: a column {receiver} given a literal {operand}",
                 entry.id().as_str(),
@@ -480,8 +490,8 @@ fn the_parameters_of_a_method_that_gives_a_count_say_what_polars_does_with_one_v
             "{id} {parameter} broadcasts"
         );
     }
-    // The counts and the indices a method takes are one value, which Polars does not meet a
-    // receiver of one value with each of many for.
+    // The counts and the indices a method takes are a scalar, which Polars does not meet a
+    // receiver of a scalar with each of many for.
     for method_entry in dageist_catalog::entries()
         .iter()
         .filter(|candidate| dageist_catalog::Counting::of(candidate, &[]).is_some())

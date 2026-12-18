@@ -138,7 +138,7 @@ pub(super) fn rank(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError
 
 /// The count of values a method that slices a column takes, as Python passes it on: an
 /// expression that is an integer literal or another one, and 10 where it is not given.
-fn cut_by(
+fn count_or_default(
     arguments: &Arguments,
     parameter: &'static str,
     default: i32,
@@ -149,13 +149,13 @@ fn cut_by(
 }
 
 pub(super) fn head(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
-    Ok(expr.slice(lit(0), cut_by(arguments, "n", 10)?))
+    Ok(expr.slice(lit(0), count_or_default(arguments, "n", 10)?))
 }
 
 /// Python takes `tail` of an expression as a slice that starts as many values before the end as
 /// the count is, which it makes an unsigned count signed to negate.
 pub(super) fn tail(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
-    let n = cut_by(arguments, "n", 10)?;
+    let n = count_or_default(arguments, "n", 10)?;
     let offset = -n
         .clone()
         .cast_with_options(DataType::Int64, CastOptions::Overflowing);
@@ -173,11 +173,11 @@ pub(super) fn slice(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildErro
 }
 
 pub(super) fn top_k(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
-    Ok(expr.top_k(cut_by(arguments, "k", 5)?))
+    Ok(expr.top_k(count_or_default(arguments, "k", 5)?))
 }
 
 pub(super) fn bottom_k(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
-    Ok(expr.bottom_k(cut_by(arguments, "k", 5)?))
+    Ok(expr.bottom_k(count_or_default(arguments, "k", 5)?))
 }
 
 /// The keys `top_k_by`, `bottom_k_by` and the steps `top_k` and `bottom_k` rank by, and whether
@@ -196,12 +196,12 @@ pub(super) fn ranked_by(arguments: &Arguments) -> Result<(Vec<Expr>, Vec<bool>),
 
 pub(super) fn top_k_by(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     let (by, reverse) = ranked_by(arguments)?;
-    Ok(expr.top_k_by(cut_by(arguments, "k", 5)?, by, reverse))
+    Ok(expr.top_k_by(count_or_default(arguments, "k", 5)?, by, reverse))
 }
 
 pub(super) fn bottom_k_by(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     let (by, reverse) = ranked_by(arguments)?;
-    Ok(expr.bottom_k_by(cut_by(arguments, "k", 5)?, by, reverse))
+    Ok(expr.bottom_k_by(count_or_default(arguments, "k", 5)?, by, reverse))
 }
 
 /// The row of the first value that is the element, which is one value.

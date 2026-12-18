@@ -19,7 +19,7 @@ use polars::prelude::{DataType, Expr, IntoLazy, col};
 
 use dageist_catalog::allowed::Representative;
 use dageist_catalog::allowed::table::{DtypeLine, Outcome, lines};
-use dageist_catalog::allowed::{Context, Outer, Shape, forbids_receiver, rule_statement};
+use dageist_catalog::allowed::{Context, Outer, ResultLength, forbids_receiver, rule_statement};
 use dageist_editor::allowed::{After, Chosen, InsertionPoint, Verdict};
 use dageist_engine_contract::RefusalSource;
 use dageist_engine_contract::Rule;
@@ -128,7 +128,7 @@ fn verdict(entry: &str, class: Representative) -> Verdict {
             Context::step(Outer::Select),
             After::Value {
                 dtype: class,
-                shape: Shape::Many,
+                result_length: ResultLength::FrameLength,
             },
         ),
         &Chosen::default(),
@@ -447,7 +447,7 @@ fn combinations() -> Vec<Combination> {
             null_in: Some("select"),
             panics: [false, true, false],
         },
-        // A null that a condition of one value gives, and one that a call keeps, panic as the null
+        // A null that a condition of a scalar gives, and one that a call keeps, panic as the null
         // does; a condition on a column gives a null for each row, which Polars takes as it takes a
         // list.
         null_in(
@@ -475,12 +475,12 @@ fn polars_dtype(dtype: &dageist_engine_contract::Dtype) -> DataType {
 }
 
 /// One value of the dtype `dtype`, as the probe fills a list with.
-fn one_value(dtype: &dageist_engine_contract::Dtype) -> polars::prelude::AnyValue<'static> {
+fn scalar(dtype: &dageist_engine_contract::Dtype) -> polars::prelude::AnyValue<'static> {
     use dageist_engine_contract::Dtype;
     use polars::prelude::{AnyValue, Series};
     let of = |value: AnyValue<'static>, inner: &Dtype| {
         Series::from_any_values_and_dtype("".into(), &[value], &polars_dtype(inner), true)
-            .expect("a series of one value")
+            .expect("a series of a scalar")
     };
     match dtype {
         Dtype::Int64 => AnyValue::Int64(1),
@@ -488,11 +488,11 @@ fn one_value(dtype: &dageist_engine_contract::Dtype) -> polars::prelude::AnyValu
         Dtype::Boolean => AnyValue::Boolean(true),
         Dtype::String => AnyValue::StringOwned("x".into()),
         Dtype::Null => AnyValue::Null,
-        Dtype::List(inner) => AnyValue::List(of(one_value(inner), inner)),
+        Dtype::List(inner) => AnyValue::List(of(scalar(inner), inner)),
         Dtype::Array(inner, width) => AnyValue::Array(
             Series::from_any_values_and_dtype(
                 "".into(),
-                &vec![one_value(inner); *width],
+                &vec![scalar(inner); *width],
                 &polars_dtype(inner),
                 true,
             )
@@ -500,10 +500,7 @@ fn one_value(dtype: &dageist_engine_contract::Dtype) -> polars::prelude::AnyValu
             *width,
         ),
         Dtype::Struct(fields) => AnyValue::StructOwned(Box::new((
-            fields
-                .iter()
-                .map(|field| one_value(field.dtype()))
-                .collect(),
+            fields.iter().map(|field| scalar(field.dtype())).collect(),
             fields
                 .iter()
                 .map(|field| {
@@ -524,7 +521,7 @@ fn lists_of(
     use polars::prelude::{AnyValue, Series};
     let held = Series::from_any_values_and_dtype(
         "".into(),
-        &[one_value(element)],
+        &[scalar(element)],
         &polars_dtype(element),
         true,
     )

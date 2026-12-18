@@ -79,14 +79,16 @@ impl Connection {
         let missing = || {
             WorkerError::Protocol(match kind {
                 StoppableCall::WorkingRows => "stop does not name an admitted working rows request",
-                StoppableCall::Plan => "stop does not name an admitted Plan request",
+                StoppableCall::SchemaResolution => {
+                    "stop does not name an admitted schema resolution request"
+                }
             })
         };
         let record = self.requests.get_mut(&id).ok_or_else(missing)?;
         let stop = match &record.phase {
             Phase::Queued(operation) => stop_of(kind, operation),
             Phase::Active { stop, .. }
-                if record.document.is_some() == (kind == StoppableCall::Plan) =>
+                if record.document.is_some() == (kind == StoppableCall::SchemaResolution) =>
             {
                 stop.as_ref()
             }
@@ -104,17 +106,17 @@ impl Connection {
         let Some(stop) = stop else {
             return Err(WorkerError::Protocol(match kind {
                 StoppableCall::WorkingRows => "only working rows can be stopped",
-                StoppableCall::Plan => "only a Plan can be stopped",
+                StoppableCall::SchemaResolution => "only a schema resolution can be stopped",
             }));
         };
         if !stop.request() {
             return Err(WorkerError::Protocol(match kind {
                 StoppableCall::WorkingRows => "working rows has already received a stop",
-                StoppableCall::Plan => "Plan has already received a stop",
+                StoppableCall::SchemaResolution => "schema resolution has already received a stop",
             }));
         }
         if let Some(document) = &mut record.document {
-            document.stop_plan();
+            document.stop_schema_resolution();
         }
         Ok(())
     }
@@ -131,7 +133,9 @@ impl Connection {
         let missing_scope = || {
             WorkerError::Protocol(match kind {
                 StoppableCall::WorkingRows => "settlement does not name unsettled working rows",
-                StoppableCall::Plan => "settlement does not name an unsettled Plan",
+                StoppableCall::SchemaResolution => {
+                    "settlement does not name an unsettled schema resolution"
+                }
             })
         };
         let id = control.request_id().ok_or_else(missing_scope)?;
@@ -155,7 +159,9 @@ impl Connection {
                 StoppableCall::WorkingRows => {
                     "settlement arrived before the working rows reply write"
                 }
-                StoppableCall::Plan => "settlement arrived before the Plan reply write",
+                StoppableCall::SchemaResolution => {
+                    "settlement arrived before the schema resolution reply write"
+                }
             }));
         }
         if let Phase::Writing { settlement, .. } = &mut record.phase {

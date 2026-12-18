@@ -25,7 +25,7 @@ import literalUnreadFixture from '../fixtures/literal-unread.json';
 import literalIntegerFixture from '../fixtures/literal-integer.json';
 import wrapsRootFixture from '../fixtures/wraps-root.json';
 import wrapsValueFixture from '../fixtures/wraps-value.json';
-import { replaced, withField, without } from '../test-support/tamper';
+import { replaced, withProperty, without } from '../test-support/tamper';
 
 // The fixtures are written from Rust by the host's snapshot test. They are read as `unknown`,
 // as the host's answer is, and the decoder is what says what they are.
@@ -65,15 +65,15 @@ function entryAt(value: unknown, id: string): number {
 }
 
 describe('the functions that may hold an expression', () => {
-  it('say the position of the expression they were asked at, as the engine took it', () => {
+  it('say the context position of the expression they were asked at, as the engine took it', () => {
     expect(decodeWraps(wrapsValue).insertionPoint).toEqual({
       context: { outer: 'select', nested: null },
-      after: { kind: 'value', dtype: 'Int64', shape: 'many' },
+      after: { kind: 'value', dtype: 'Int64', resultLength: 'frameLength' },
     });
     expect(decodeWraps(wrapsRoot).insertionPoint.after).toEqual({ kind: 'root' });
   });
 
-  it('are every function an expression begins with, and no method', () => {
+  it('are every root function of an expression, and no method', () => {
     const entries = decodeWraps(wrapsValue).entries;
     expect(entries.map((entry) => entry.entry)).toContain('polars.coalesce');
     expect(entries.some((entry) => entry.entry.startsWith('Expr.'))).toBe(false);
@@ -82,11 +82,11 @@ describe('the functions that may hold an expression', () => {
 
   it('give what a function that may hold the expression gives, and why the others may not', () => {
     const entries = decodeWraps(wrapsValue).entries;
-    // An integer is a count since 1970, which is a `Datetime`.
+    // An integer is a count since the Unix epoch, which is a `Datetime`.
     expect(entries.find((entry) => entry.entry === 'polars.from_epoch')?.verdict).toMatchObject({
       kind: 'allowed',
       result: 'Datetime(us)',
-      shape: 'many',
+      resultLength: 'frameLength',
     });
     // A column is picked by its name, so it holds no expression.
     expect(entries.find((entry) => entry.entry === 'polars.col')?.verdict).toMatchObject({
@@ -101,22 +101,24 @@ describe('the functions that may hold an expression', () => {
     expect(entries.every((entry) => entry.verdict.kind === 'refused')).toBe(true);
   });
 
-  it('are refused where the answer is not the functions of a position', () => {
+  it('are refused where the answer is not the functions of a context position', () => {
     expect(refusal(decodeWraps, without(wrapsValue, [], 'entries')).message).toContain('entries');
-    expect(refusal(decodeWraps, withField(wrapsValue, [], 'extra', 1)).message).toContain('extra');
+    expect(refusal(decodeWraps, withProperty(wrapsValue, [], 'extra', 1)).message).toContain(
+      'extra',
+    );
   });
 });
 
-describe('the offers at a position', () => {
-  it('say the position they were asked at, as the engine took it', () => {
+describe('the offers at a context position', () => {
+  it('say the context position they were asked at, as the engine took it', () => {
     expect(decodeOffers(offersValue).insertionPoint).toEqual({
       context: { outer: 'select', nested: null },
-      after: { kind: 'value', dtype: 'Datetime(us)', shape: 'many' },
+      after: { kind: 'value', dtype: 'Datetime(us)', resultLength: 'frameLength' },
     });
     expect(decodeOffers(offersRoot).insertionPoint.after).toEqual({ kind: 'root' });
   });
 
-  it('offer every entry that stands in an expression, and no step', () => {
+  it('offer every entry of the catalogue that is an expression, and no step', () => {
     const entries = decodeOffers(offersValue).entries;
     expect(entries).toHaveLength(417);
     expect(entries.some((entry) => entry.entry.startsWith('LazyFrame.'))).toBe(false);
@@ -128,14 +130,14 @@ describe('the offers at a position', () => {
     expect(entries.find((entry) => entry.entry === 'Expr.dt.date')?.verdict).toEqual({
       kind: 'allowed',
       result: 'Date',
-      shape: 'many',
+      resultLength: 'frameLength',
       ending: { kind: 'allowed' },
     });
     // The first of the timestamps is one timestamp.
     expect(entries.find((entry) => entry.entry === 'Expr.first')?.verdict).toMatchObject({
       kind: 'allowed',
       result: 'Datetime(us)',
-      shape: 'one',
+      resultLength: 'scalar',
     });
   });
 
@@ -143,7 +145,7 @@ describe('the offers at a position', () => {
     const sum = decodeOffers(offersValue).entries.find((entry) => entry.entry === 'Expr.sum');
     expect(sum?.verdict).toMatchObject({
       kind: 'refused',
-      refusal: { source: { by: 'polars', stage: 'schema' } },
+      refusal: { source: { by: 'polars', stage: 'schemaResolution' } },
     });
     expect(sum?.verdict.kind === 'refused' ? sum.verdict.refusal.reason : null).toContain(
       'datetime',
@@ -166,15 +168,16 @@ describe('the offers at a position', () => {
     expect(entries.find((entry) => entry.entry === 'Expr.dt.date')?.argument).toBeNull();
   });
 
-  it('give the slots a method is added with, which a step must give and Polars gives no default', () => {
+  it('give the unset parameters a method is added with, which a step must give and Polars gives no default', () => {
     const entries = decodeOffers(offersValue).entries;
-    const slots = (id: string) => entries.find((entry) => entry.entry === id)?.slots;
+    const unsetParametersOf = (id: string) =>
+      entries.find((entry) => entry.entry === id)?.unsetParameters;
     // A cast gives the dtype it is told, and `is_between` a bound besides the one it takes first.
-    expect(slots('Expr.cast')).toEqual(['dtype']);
-    expect(slots('Expr.is_between')).toEqual(['upper_bound']);
+    expect(unsetParametersOf('Expr.cast')).toEqual(['dtype']);
+    expect(unsetParametersOf('Expr.is_between')).toEqual(['upper_bound']);
     // A parameter with a default is an option, and a method the engine refuses is added with none.
-    expect(slots('Expr.shift')).toEqual([]);
-    expect(slots('Expr.str.replace')).toEqual([]);
+    expect(unsetParametersOf('Expr.shift')).toEqual([]);
+    expect(unsetParametersOf('Expr.str.replace')).toEqual([]);
   });
 
   it('continue an unfinished condition with the methods that follow it', () => {
@@ -201,7 +204,7 @@ describe('the offers at a position', () => {
     expect(refusal(decodeOffers, without(offersValue, ['entries', at], 'verdict')).message).toBe(
       `$.entries[${String(at)}]: is missing the key "verdict"`,
     );
-    expect(refusal(decodeOffers, withField(offersValue, [], 'extra', 1)).message).toBe(
+    expect(refusal(decodeOffers, withProperty(offersValue, [], 'extra', 1)).message).toBe(
       '$: has the key "extra", which the contract lacks',
     );
     expect(
@@ -223,7 +226,7 @@ describe('the fits of candidates for a slot', () => {
     expect(dtypes).toEqual(['Boolean', 'Int64', 'Boolean', 'Date', null]);
   });
 
-  it('say whether a candidate may end where it stands', () => {
+  it('say whether a candidate may end the expression at its insertion point', () => {
     const [boolean, number] = decodeFits(fitsRoot).fits;
     expect(boolean).toMatchObject({
       kind: 'judged',
@@ -283,14 +286,14 @@ describe('the parsings of an entered string', () => {
     });
   });
 
-  it('say what the tables allow of each reading in the slot that was asked about', () => {
+  it('say what the tables allow of each reading in the literal target that was asked about', () => {
     // `dt.offset_by` takes a duration as a string: the float is refused when Polars runs rows.
     const [number, stringReading] = decodeReadings(literalExpression).readings;
     expect(number).toMatchObject({
       fit: {
         kind: 'judged',
         dtype: 'Float64',
-        verdict: { kind: 'refused', refusal: { source: { by: 'polars', stage: 'rows' } } },
+        verdict: { kind: 'refused', refusal: { source: { by: 'polars', stage: 'execution' } } },
       },
     });
     expect(stringReading).toMatchObject({
@@ -298,7 +301,7 @@ describe('the parsings of an entered string', () => {
     });
   });
 
-  it('say nothing of the slot where none was asked about', () => {
+  it('say nothing of the literal target where none was asked about', () => {
     expect(decodeReadings(literalInteger).readings).toEqual([
       {
         kind: 'read',
@@ -393,7 +396,7 @@ describe('the parsings of an entered string', () => {
         replaced(literalList, ['readings', 0, 'literal', 'items', 1, 'value'], 'x'),
       ).message,
     ).toBe('$.readings[0].literal.items[1].value: must be an integer, not a string');
-    expect(refusal(decodeReadings, withField(literalUnread, [], 'extra', 1)).message).toBe(
+    expect(refusal(decodeReadings, withProperty(literalUnread, [], 'extra', 1)).message).toBe(
       '$: has the key "extra", which the contract lacks',
     );
   });
@@ -421,7 +424,7 @@ describe('the options of an entry', () => {
   it('say why an option cannot be added, with the refusal that stops it, where it has no starter', () => {
     const decoded = decodeOptions(options).options;
     const named = (name: string) => decoded.find((option) => option.parameter === name);
-    expect(named('validate')?.stuck?.source).toEqual({ by: 'polars', stage: 'schema' });
+    expect(named('validate')?.stuck?.source).toEqual({ by: 'polars', stage: 'schemaResolution' });
     expect(named('how')?.stuck).toBeNull();
   });
 
@@ -431,7 +434,7 @@ describe('the options of an entry', () => {
       (option) => option.parameter === 'validate',
     );
     for (const word of validate?.words ?? []) {
-      expect(word.refusal?.source).toEqual({ by: 'polars', stage: 'schema' });
+      expect(word.refusal?.source).toEqual({ by: 'polars', stage: 'schemaResolution' });
     }
     const how = decodeOptions(options).options.find((option) => option.parameter === 'how');
     expect(how?.words.every((word) => word.refusal === null)).toBe(true);
@@ -441,7 +444,7 @@ describe('the options of an entry', () => {
     expect(refusal(decodeOptions, replaced(options, ['options', 0, 'words'], 'none')).message).toBe(
       '$.options[0].words: must be an array, not a string',
     );
-    expect(refusal(decodeOptions, withField(options, ['options', 0], 'extra', 1)).message).toBe(
+    expect(refusal(decodeOptions, withProperty(options, ['options', 0], 'extra', 1)).message).toBe(
       '$.options[0]: has the key "extra", which the contract lacks',
     );
   });
@@ -508,10 +511,11 @@ describe('which steps can be added', () => {
       refusal(decodeStepEntries, replaced(stepEntries, ['entries', 0, 'entry'], 1)).message,
     ).toBe('$.entries[0].entry: must be a string, not a number');
     expect(
-      refusal(decodeStepEntries, withField(stepEntries, ['entries', 0], 'extra', 1)).message,
+      refusal(decodeStepEntries, withProperty(stepEntries, ['entries', 0], 'extra', 1)).message,
     ).toBe('$.entries[0]: has the key "extra", which the contract lacks');
     expect(
-      refusal(decodeStepEntries, withField(stepEntries, ['entries', 0], 'arguments', [])).message,
+      refusal(decodeStepEntries, withProperty(stepEntries, ['entries', 0], 'arguments', []))
+        .message,
     ).toBe('$.entries[0]: has the key "arguments", which the contract lacks');
   });
 });

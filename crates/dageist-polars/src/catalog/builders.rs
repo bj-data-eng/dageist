@@ -40,7 +40,7 @@ pub enum Build {
     /// one call of [`Build::GroupedEnd`], which gives a lazy frame.
     Grouping(fn(LazyFrame, &Arguments) -> Result<LazyGroupBy, BuildError>),
     /// Continues the group by it follows: `having`.
-    GroupedStep(fn(LazyGroupBy, &Arguments) -> Result<LazyGroupBy, BuildError>),
+    GroupedMethod(fn(LazyGroupBy, &Arguments) -> Result<LazyGroupBy, BuildError>),
     /// Finishes the group by it follows, in a lazy frame: `agg`, its shortcuts, `head` and `tail`.
     GroupedEnd(fn(LazyGroupBy, &Arguments) -> Result<LazyFrame, BuildError>),
     /// Makes an expression from its arguments alone.
@@ -49,7 +49,7 @@ pub enum Build {
     Condition(fn(&Arguments) -> Result<Conditional, BuildError>),
     /// Continues the condition it follows: `then`, or a further `when`. The
     /// method that cannot follow the condition's state is refused.
-    ConditionStep(fn(Conditional, &Arguments) -> Result<Conditional, BuildError>),
+    ConditionMethod(fn(Conditional, &Arguments) -> Result<Conditional, BuildError>),
     /// Ends the condition it follows in an expression: `otherwise`. The
     /// method that cannot follow the condition's state is refused.
     ConditionEnd(fn(Conditional, &Arguments) -> Result<Expr, BuildError>),
@@ -61,11 +61,11 @@ impl std::fmt::Debug for Build {
             Self::Expression(_) => "Build::Expression",
             Self::Frame(_) => "Build::Frame",
             Self::Grouping(_) => "Build::Grouping",
-            Self::GroupedStep(_) => "Build::GroupedStep",
+            Self::GroupedMethod(_) => "Build::GroupedMethod",
             Self::GroupedEnd(_) => "Build::GroupedEnd",
             Self::Function(_) => "Build::Function",
             Self::Condition(_) => "Build::Condition",
-            Self::ConditionStep(_) => "Build::ConditionStep",
+            Self::ConditionMethod(_) => "Build::ConditionMethod",
             Self::ConditionEnd(_) => "Build::ConditionEnd",
         })
     }
@@ -78,11 +78,11 @@ impl Build {
             Self::Expression(_) => EntryKind::Expression,
             Self::Frame(_) => EntryKind::Frame,
             Self::Grouping(_) => EntryKind::Grouping,
-            Self::GroupedStep(_) => EntryKind::GroupedStep,
+            Self::GroupedMethod(_) => EntryKind::GroupedStep,
             Self::GroupedEnd(_) => EntryKind::GroupedEnd,
             Self::Function(_) => EntryKind::Function,
             Self::Condition(_) => EntryKind::Condition,
-            Self::ConditionStep(_) => EntryKind::ConditionStep,
+            Self::ConditionMethod(_) => EntryKind::ConditionStep,
             Self::ConditionEnd(_) => EntryKind::ConditionEnd,
         }
     }
@@ -104,11 +104,11 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ),
     (
         "ChainedThen.when",
-        Build::ConditionStep(conditions::chained_then_when),
+        Build::ConditionMethod(conditions::chained_then_when),
     ),
     (
         "ChainedWhen.then",
-        Build::ConditionStep(conditions::chained_when_then),
+        Build::ConditionMethod(conditions::chained_when_then),
     ),
     ("Expr.abs", Build::Expression(arithmetic::abs)),
     ("Expr.add", Build::Expression(arithmetic::add)),
@@ -933,7 +933,7 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ("LazyGroupBy.first", Build::GroupedEnd(groups::group_first)),
     (
         "LazyGroupBy.having",
-        Build::GroupedStep(groups::group_having),
+        Build::GroupedMethod(groups::group_having),
     ),
     ("LazyGroupBy.head", Build::GroupedEnd(groups::group_head)),
     ("LazyGroupBy.last", Build::GroupedEnd(groups::group_last)),
@@ -959,8 +959,8 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
         "Then.otherwise",
         Build::ConditionEnd(conditions::then_otherwise),
     ),
-    ("Then.when", Build::ConditionStep(conditions::then_when)),
-    ("When.then", Build::ConditionStep(conditions::when_then)),
+    ("Then.when", Build::ConditionMethod(conditions::then_when)),
+    ("When.then", Build::ConditionMethod(conditions::when_then)),
     (
         "polars.all_horizontal",
         Build::Function(horizontal::polars_all_horizontal),

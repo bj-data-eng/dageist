@@ -5,28 +5,28 @@ use std::io::{Read, Write};
 use std::num::NonZeroU64;
 use std::path::Path;
 
-use dageist_engine_contract::polars::DateReadError;
+use dageist_engine_contract::polars::DateParseError;
 use dageist_engine_contract::wire::{
-    ControlBody, Epoch, HandleKind, RequestId, WireControl, WireDateReadError, WireDecision,
+    ControlBody, Epoch, HandleKind, RequestId, WireControl, WireDateParseError, WireDecision,
     WireDocumentExecution, WireDocumentMode, WireDocumentTurn, WireHandle, WireOperation,
     WireQuery, WireQueryAnswer, WireReply, WireRequest, WireResult, WireSchema, WireStepId,
     WireWalkTurn,
 };
 use dageist_engine_contract::{Schema, StepId};
 
-use super::wire::{expect_plan_settle, read_control, send_control};
+use super::wire::{expect_schema_resolution_settle, read_control, send_control};
 use crate::scenarios::epoch_marker;
 use crate::scenarios::pure_cache::{
     Case, DISTINCT, REBUILT_ANSWER, REJECT_REASON, REJECTED, REPEATED, RETIRE,
 };
 
-pub(crate) fn record(root: &Path, epoch: Epoch, text: &str) {
+pub(crate) fn record(root: &Path, epoch: Epoch, string: &str) {
     let mut trace = OpenOptions::new()
         .create(true)
         .append(true)
         .open(epoch_marker(root, "pure-cache-wire", epoch))
         .unwrap();
-    writeln!(trace, "{text}").unwrap();
+    writeln!(trace, "{string}").unwrap();
 }
 
 pub(crate) fn request(control: WireControl, epoch: Epoch) -> (RequestId, WireRequest) {
@@ -40,23 +40,23 @@ pub(crate) fn request(control: WireControl, epoch: Epoch) -> (RequestId, WireReq
 }
 
 pub(crate) fn date_string(operation: WireOperation) -> String {
-    let WireOperation::Ask(WireQuery::ReadDate { date: text }) = operation else {
+    let WireOperation::Ask(WireQuery::ParseDate { date: string }) = operation else {
         panic!("expected a date question");
     };
-    text
+    string
 }
 
 pub(crate) fn answer_date(
     output: &mut impl Write,
     epoch: Epoch,
     id: RequestId,
-    text: &str,
+    string: &str,
     rebuilt: bool,
 ) {
-    let result = match text {
+    let result = match string {
         REPEATED if rebuilt => WireResult::Value(REBUILT_ANSWER.to_owned()),
-        REPEATED | DISTINCT => WireResult::Value(text.to_owned()),
-        REJECTED => WireResult::Rejected(WireDateReadError::from_model(&DateReadError::new(
+        REPEATED | DISTINCT => WireResult::Value(string.to_owned()),
+        REJECTED => WireResult::Rejected(WireDateParseError::from_model(&DateParseError::new(
             REJECT_REASON.to_owned(),
         ))),
         other => panic!("unexpected fixture question {other:?}"),
@@ -65,7 +65,7 @@ pub(crate) fn answer_date(
         output,
         epoch,
         Some(id),
-        ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ReadDate(result))),
+        ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ParseDate(result))),
     );
 }
 
@@ -84,13 +84,13 @@ pub(crate) fn serve(
     while let Some(open) = read_control(input) {
         let (id, question) = request(open, epoch);
         assert!(question.parent_document.is_none());
-        let text = date_string(question.operation);
-        record(root, epoch, &text);
-        if text == RETIRE {
+        let string = date_string(question.operation);
+        record(root, epoch, &string);
+        if string == RETIRE {
             assert!(matches!(case, Case::Rebuilt | Case::SameBuild) && first);
             return;
         }
-        answer_date(output, epoch, id, &text, case == Case::Rebuilt && !first);
+        answer_date(output, epoch, id, &string, case == Case::Rebuilt && !first);
     }
 }
 
@@ -121,13 +121,13 @@ pub(crate) fn serve_parent_turn(
     let (id, parent) = request(read_control(input).unwrap(), epoch);
     assert!(parent.parent_document.is_none());
     let WireOperation::Document(document) = parent.operation else {
-        panic!("expected the Plan parent");
+        panic!("expected the schema resolution parent");
     };
     let step = WireStepId::from_model(&StepId::new("head").unwrap());
-    assert_eq!(document.mode, WireDocumentMode::Plan { source });
+    assert_eq!(document.mode, WireDocumentMode::SchemaResolution { source });
     assert_eq!(document.steps.as_slice(), std::slice::from_ref(&step));
     assert!(document.inputs.0.is_empty());
-    let schema = WireSchema::from_model(&Schema::try_from_fields(vec![]).unwrap()).unwrap();
+    let schema = WireSchema::from_model(&Schema::try_from_columns(vec![]).unwrap()).unwrap();
     send_control(
         output,
         epoch,
@@ -166,7 +166,7 @@ pub(crate) fn serve_parent_turn(
     }
     assert_eq!((next.epoch(), next.request_id()), (epoch, Some(id)));
     let ControlBody::Decide(decide) = next.into_body() else {
-        panic!("the addressed Plan has its Decide after the borrowed question");
+        panic!("the addressed schema resolution has its Decide after the borrowed question");
     };
     assert_eq!(decide.ordinal, 0);
     assert_eq!(decide.decision, WireDecision::Stop {});
@@ -181,7 +181,7 @@ pub(crate) fn serve_parent_turn(
         Some(id),
         ControlBody::Reply(WireReply::Document(WireResult::Value(Some(report)))),
     );
-    expect_plan_settle(input, epoch, id);
+    expect_schema_resolution_settle(input, epoch, id);
     fs::write(epoch_marker(root, "pure-cache-settled", epoch), []).unwrap();
     assert!(read_control(input).is_none());
 }

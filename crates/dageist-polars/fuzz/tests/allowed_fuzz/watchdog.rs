@@ -98,7 +98,7 @@ impl Watchdog {
         let previous = std::panic::take_hook();
         std::panic::set_hook(Box::new(move |information| {
             // A blocking lock could wait for a thread that is itself waiting on this one, so
-            // take it without blocking, and try again for a moment if the timer has it.
+            // take it without blocking, and try again for a datetime if the timer has it.
             for _ in 0..100 {
                 if let Ok(timing) = noted.timing.try_lock() {
                     let ran = timing

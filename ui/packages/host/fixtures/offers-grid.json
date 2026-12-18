@@ -607,1007 +607,1007 @@
     {
       "kind": "value",
       "dtype": "Int8",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "Int8",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "Int8",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "Int16",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "Int16",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "Int16",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "Int32",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "Int32",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "Int32",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "Int64",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "Int64",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "Int64",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "Int128",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "Int128",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "Int128",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "UInt8",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "UInt8",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "UInt8",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "UInt16",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "UInt16",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "UInt16",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "UInt32",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "UInt32",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "UInt32",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "UInt64",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "UInt64",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "UInt64",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "UInt128",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "UInt128",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "UInt128",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "Float16",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "Float16",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "Float16",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "Float32",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "Float32",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "Float32",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "Float64",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "Float64",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "Float64",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "String",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "String",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "String",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "Boolean",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "Boolean",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "Boolean",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "Date",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "Date",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "Date",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "Time",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "Time",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "Time",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "Datetime(us)",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "Datetime(us)",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "Datetime(us)",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "Datetime(us, UTC)",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "Datetime(us, UTC)",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "Datetime(us, UTC)",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "Duration(us)",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "Duration(us)",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "Duration(us)",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "Null",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "Null",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "Null",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "List(Int64)",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "List(Int64)",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "List(Int64)",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "List(String)",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "List(String)",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "List(String)",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "Struct(x: Int64, y: String)",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "Struct(x: Int64, y: String)",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "Struct(x: Int64, y: String)",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "Array(Int64, 2)",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "Array(Int64, 2)",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "Array(Int64, 2)",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "Decimal(10, 2)",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "Decimal(10, 2)",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "Decimal(10, 2)",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "List(Int8)",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "List(Int8)",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "List(Int8)",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "List(Int16)",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "List(Int16)",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "List(Int16)",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "List(Int32)",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "List(Int32)",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "List(Int32)",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "List(Int128)",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "List(Int128)",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "List(Int128)",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "List(UInt8)",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "List(UInt8)",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "List(UInt8)",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "List(UInt16)",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "List(UInt16)",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "List(UInt16)",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "List(UInt32)",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "List(UInt32)",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "List(UInt32)",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "List(UInt64)",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "List(UInt64)",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "List(UInt64)",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "List(UInt128)",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "List(UInt128)",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "List(UInt128)",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "List(Float16)",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "List(Float16)",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "List(Float16)",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "List(Float32)",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "List(Float32)",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "List(Float32)",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "List(Float64)",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "List(Float64)",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "List(Float64)",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "List(Boolean)",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "List(Boolean)",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "List(Boolean)",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "List(Date)",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "List(Date)",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "List(Date)",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "List(Time)",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "List(Time)",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "List(Time)",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "List(Datetime(us))",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "List(Datetime(us))",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "List(Datetime(us))",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "List(Datetime(us, UTC))",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "List(Datetime(us, UTC))",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "List(Datetime(us, UTC))",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "List(Duration(us))",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "List(Duration(us))",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "List(Duration(us))",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "List(Null)",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "List(Null)",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "List(Null)",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "List(Decimal(10, 2))",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "List(Decimal(10, 2))",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "List(Decimal(10, 2))",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "Array(Int8, 2)",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "Array(Int8, 2)",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "Array(Int8, 2)",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "Array(Int16, 2)",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "Array(Int16, 2)",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "Array(Int16, 2)",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "Array(Int32, 2)",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "Array(Int32, 2)",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "Array(Int32, 2)",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "Array(Int128, 2)",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "Array(Int128, 2)",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "Array(Int128, 2)",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "Array(UInt8, 2)",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "Array(UInt8, 2)",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "Array(UInt8, 2)",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "Array(UInt16, 2)",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "Array(UInt16, 2)",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "Array(UInt16, 2)",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "Array(UInt32, 2)",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "Array(UInt32, 2)",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "Array(UInt32, 2)",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "Array(UInt64, 2)",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "Array(UInt64, 2)",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "Array(UInt64, 2)",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "Array(UInt128, 2)",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "Array(UInt128, 2)",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "Array(UInt128, 2)",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "Array(Float16, 2)",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "Array(Float16, 2)",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "Array(Float16, 2)",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "Array(Float32, 2)",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "Array(Float32, 2)",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "Array(Float32, 2)",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "Array(Float64, 2)",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "Array(Float64, 2)",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "Array(Float64, 2)",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "Array(String, 2)",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "Array(String, 2)",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "Array(String, 2)",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "Array(Boolean, 2)",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "Array(Boolean, 2)",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "Array(Boolean, 2)",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "Array(Date, 2)",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "Array(Date, 2)",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "Array(Date, 2)",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "Array(Time, 2)",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "Array(Time, 2)",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "Array(Time, 2)",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "Array(Datetime(us), 2)",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "Array(Datetime(us), 2)",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "Array(Datetime(us), 2)",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "Array(Datetime(us, UTC), 2)",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "Array(Datetime(us, UTC), 2)",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "Array(Datetime(us, UTC), 2)",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "Array(Duration(us), 2)",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "Array(Duration(us), 2)",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "Array(Duration(us), 2)",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "Array(Null, 2)",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "Array(Null, 2)",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "Array(Null, 2)",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "value",
       "dtype": "Array(Decimal(10, 2), 2)",
-      "shape": "one"
+      "resultLength": "scalar"
     },
     {
       "kind": "value",
       "dtype": "Array(Decimal(10, 2), 2)",
-      "shape": "many"
+      "resultLength": "frameLength"
     },
     {
       "kind": "value",
       "dtype": "Array(Decimal(10, 2), 2)",
-      "shape": "counted"
+      "resultLength": "counted"
     },
     {
       "kind": "condition",

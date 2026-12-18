@@ -199,7 +199,7 @@ fn the_groups_of_a_pattern_are_the_fields_the_step_reports_and_the_walk_says_no_
 
 #[test]
 fn a_replacement_of_a_string_literal_by_many_values_runs_and_polars_refuses_it_for_no_rows() {
-    // A string literal of one value, given a replacement that is a column of many. Polars refuses
+    // A string literal of a scalar, given a replacement that is a column of many. Polars refuses
     // it for a table with no rows, where the column has no values and the literal one, and for the
     // rows too where it does not process them in chunks: the tables, which count a combination
     // refused when the empty table refuses it, measured a column beside it and not a literal.
@@ -207,7 +207,7 @@ fn a_replacement_of_a_string_literal_by_many_values_runs_and_polars_refuses_it_f
         "root": crate::support::string_lit_call("a_b"),
         "methods": [call(
             "Expr.str.replace",
-            json!({ "pattern": pattern("_"), "value": crate::support::field("owner") }),
+            json!({ "pattern": pattern("_"), "value": crate::support::column_argument("owner") }),
         )],
     } }));
     let report = report_of(&written);
@@ -235,7 +235,7 @@ fn a_replacement_of_a_string_literal_by_many_values_runs_and_polars_refuses_it_f
 
 #[test]
 fn a_replacement_of_an_aggregate_by_many_values_is_met_by_each_as_polars_meets_it() {
-    // The first owner is one value, `Company A`, and what replaces its capital `A` is the owner
+    // The first owner is a scalar, `Company A`, and what replaces its capital `A` is the owner
     // of each of the seven rows: Polars meets the one with each of the many, for the rows and for
     // a table with no rows, and the rule for the number of values of a replacement has no say.
     let written = selecting(json!({ "expression": {
@@ -244,7 +244,7 @@ fn a_replacement_of_an_aggregate_by_many_values_is_met_by_each_as_polars_meets_i
             call("Expr.first", json!({})),
             call(
                 "Expr.str.replace",
-                json!({ "pattern": pattern("A"), "value": crate::support::field("owner") }),
+                json!({ "pattern": pattern("A"), "value": crate::support::column_argument("owner") }),
             ),
         ],
     } }));
@@ -321,7 +321,10 @@ fn a_separator_given_as_a_pattern_is_refused_at_its_method_where_literal_is_fals
         );
     }
     // A separator that is a column is no string literal: Polars checks each row at execution.
-    let report = report_of(&split(crate::support::field("owner"), Some(false)));
+    let report = report_of(&split(
+        crate::support::column_argument("owner"),
+        Some(false),
+    ));
     assert!(matches!(report.steps()[0].outcome(), Outcome::Valid { .. }));
     assert_eq!(report.steps()[0].walk().refusal(), None);
 }

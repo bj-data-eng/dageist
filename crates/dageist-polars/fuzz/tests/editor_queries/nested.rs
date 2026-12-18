@@ -1,4 +1,4 @@
-//! The classes of lists and arrays: one for each scalar element dtype the tables cover.
+//! The classes of lists and arrays: one for each scalar inner dtype the tables cover.
 
 use dageist_polars::polars_types::polars_example_dtype;
 
@@ -85,7 +85,7 @@ fn a_list_and_an_array_of_each_scalar_dtype_is_a_class_of_its_own() {
 fn a_cast_is_allowed_as_polars_allows_it_and_gives_the_dtype_it_is_given_after_any_list_or_array() {
     use polars::prelude::{DataType, Expr, col};
 
-    use dageist_catalog::allowed::{Context, Outer, Shape};
+    use dageist_catalog::allowed::{Context, Outer, ResultLength};
     use dageist_editor::allowed::{After, Chosen, InsertionPoint, Verdict};
     use dageist_engine_contract::RefusalSource;
 
@@ -101,7 +101,7 @@ fn a_cast_is_allowed_as_polars_allows_it_and_gives_the_dtype_it_is_given_after_a
             Context::step(Outer::Select),
             After::Value {
                 dtype: receiver,
-                shape: Shape::Many,
+                result_length: ResultLength::FrameLength,
             },
         );
         // The dtypes the tables hold a word for: a cast to an array needs rows of its width, which
@@ -158,7 +158,7 @@ fn a_cast_is_allowed_as_polars_allows_it_and_gives_the_dtype_it_is_given_after_a
 
 #[test]
 fn a_refusal_read_from_the_class_that_stands_for_a_list_names_the_dtype_that_was_asked() {
-    use dageist_catalog::allowed::{Context, Outer, Shape};
+    use dageist_catalog::allowed::{Context, Outer, ResultLength};
     use dageist_editor::allowed::{After, Chosen, InsertionPoint, Verdict};
     // Polars refuses `approx_n_unique` of an array, in words that name the dtype of the array.
     let entry = dageist_catalog::entry("Expr.approx_n_unique").expect("an entry");
@@ -171,7 +171,7 @@ fn a_refusal_read_from_the_class_that_stands_for_a_list_names_the_dtype_that_was
             Context::step(Outer::Select),
             After::Value {
                 dtype: asked,
-                shape: Shape::Many,
+                result_length: ResultLength::FrameLength,
             },
         );
         let Verdict::Refused(refusal) = offer(entry, &insertion_point, &Chosen::default()) else {
@@ -196,7 +196,7 @@ fn measured_refusal_restoration_matches_both_pinned_dtype_spellings() {
 
     let reason = |class: Representative| {
         Outcome::Refused(Reason {
-            stage: Stage::Schema,
+            stage: Stage::SchemaResolution,
             text: format!("{} ({})", polars_example_dtype(class), class.name()),
         })
     };

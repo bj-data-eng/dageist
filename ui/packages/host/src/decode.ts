@@ -27,14 +27,14 @@ export class DecodeError extends Error {
 /** Reads `value`, found at `path`, as a `T`, or refuses it with a `DecodeError`. */
 export type Decode<T> = (value: unknown, path: string) => T;
 
-/** The fields of a JSON object, each one still unread. */
-export type Fields = Readonly<Record<string, unknown>>;
+/** The properties of a JSON object, each one still unread. */
+export type Properties = Readonly<Record<string, unknown>>;
 
 /** The path of the whole value. */
 export const ROOT = '$';
 
-/** The path of the field `name` of the object at `path`. */
-export function fieldPath(path: string, name: string): string {
+/** The path of the property `name` of the object at `path`. */
+export function propertyPath(path: string, name: string): string {
   return `${path}.${name}`;
 }
 
@@ -43,7 +43,7 @@ export function itemPath(path: string, index: number): string {
   return `${path}[${String(index)}]`;
 }
 
-function isObject(value: unknown): value is Fields {
+function isObject(value: unknown): value is Properties {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
@@ -138,8 +138,8 @@ export function readWord<W extends string>(words: readonly W[]): Decode<W> {
   };
 }
 
-/** Reads an object that has exactly the fields `names`. */
-export function readFields(value: unknown, path: string, names: readonly string[]): Fields {
+/** Reads an object that has exactly the properties `names`. */
+export function readProperties(value: unknown, path: string, names: readonly string[]): Properties {
   if (!isObject(value)) return refuseShape(path, 'an object', value);
   for (const name of names) {
     if (!Object.hasOwn(value, name)) {
@@ -154,22 +154,27 @@ export function readFields(value: unknown, path: string, names: readonly string[
   return value;
 }
 
-/** Reads the field `name` of `fields`, found under `path`, with `each`. */
-export function readField<T>(fields: Fields, path: string, name: string, each: Decode<T>): T {
-  return each(fields[name], fieldPath(path, name));
+/** Reads the property `name` of `properties`, found under `path`, with `each`. */
+export function readProperty<T>(
+  properties: Properties,
+  path: string,
+  name: string,
+  each: Decode<T>,
+): T {
+  return each(properties[name], propertyPath(path, name));
 }
 
 /** One way an object tagged with a word can be, and how it is read. */
 export interface Variant<T> {
-  /** The fields it has besides the tag. */
-  readonly fields: readonly string[];
-  /** Reads it, once its fields are known to be exactly those. */
-  readonly read: (fields: Fields, path: string) => T;
+  /** The properties it has besides the tag. */
+  readonly properties: readonly string[];
+  /** Reads it, once its properties are known to be exactly those. */
+  readonly read: (properties: Properties, path: string) => T;
 }
 
 /**
- * Reads an object whose field `tag` names which of `variants` it is, and
- * which then has exactly that variant's fields.
+ * Reads an object whose property `tag` names which of `variants` it is, and
+ * which then has exactly that variant's properties.
  */
 export function readTagged<T>(
   tag: string,
@@ -181,19 +186,19 @@ export function readTagged<T>(
     if (!Object.hasOwn(value, tag)) {
       throw new DecodeError(path, `is missing the key ${JSON.stringify(tag)}`);
     }
-    const word = readWord(names)(value[tag], fieldPath(path, tag));
+    const word = readWord(names)(value[tag], propertyPath(path, tag));
     const variant = variants[word];
     if (variant === undefined) {
       throw new DecodeError(path, `has no variant ${JSON.stringify(word)}`);
     }
-    return variant.read(readFields(value, path, [tag, ...variant.fields]), path);
+    return variant.read(readProperties(value, path, [tag, ...variant.properties]), path);
   };
 }
 
-/** Reads an object that has exactly the fields `names`, with `read`. */
+/** Reads an object that has exactly the properties `names`, with `read`. */
 export function readRecord<T>(
   names: readonly string[],
-  read: (fields: Fields, path: string) => T,
+  read: (properties: Properties, path: string) => T,
 ): Decode<T> {
-  return (value, path) => read(readFields(value, path, names), path);
+  return (value, path) => read(readProperties(value, path, names), path);
 }

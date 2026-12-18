@@ -10,40 +10,43 @@ import {
   ROOT,
   readBoolean,
   readCount,
-  readField,
+  readProperty,
   readList,
   readRecord,
   readString,
 } from './decode';
 
-const readIdentity: Decode<IdentityView> = readRecord(['name', 'version'], (fields, path) => ({
-  name: readField(fields, path, 'name', readString),
-  version: readField(fields, path, 'version', readString),
+const readIdentity: Decode<IdentityView> = readRecord(['name', 'version'], (properties, path) => ({
+  name: readProperty(properties, path, 'name', readString),
+  version: readProperty(properties, path, 'version', readString),
 }));
 
 const readColumn: Decode<ColumnView> = readRecord(
-  ['name', 'dataType', 'numeric'],
-  (fields, path) => ({
-    name: readField(fields, path, 'name', readString),
-    dataType: readField(fields, path, 'dataType', readString),
-    numeric: readField(fields, path, 'numeric', readBoolean),
+  ['name', 'dtype', 'numeric'],
+  (properties, path) => ({
+    name: readProperty(properties, path, 'name', readString),
+    dtype: readProperty(properties, path, 'dtype', readString),
+    numeric: readProperty(properties, path, 'numeric', readBoolean),
   }),
 );
 
 const readFigures: Decode<FiguresView> = readRecord(
   ['rows', 'columns', 'opened'],
-  (fields, path) => ({
-    rows: readField(fields, path, 'rows', readString),
-    columns: readField(fields, path, 'columns', readString),
-    opened: readField(fields, path, 'opened', readString),
+  (properties, path) => ({
+    rows: readProperty(properties, path, 'rows', readString),
+    columns: readProperty(properties, path, 'columns', readString),
+    opened: readProperty(properties, path, 'opened', readString),
   }),
 );
 
-const readTable: Decode<TableView> = readRecord(['rows', 'columns', 'figures'], (fields, path) => ({
-  rows: readField(fields, path, 'rows', readCount),
-  columns: readField(fields, path, 'columns', readList(readColumn)),
-  figures: readField(fields, path, 'figures', readFigures),
-}));
+const readTable: Decode<TableView> = readRecord(
+  ['rows', 'columns', 'figures'],
+  (properties, path) => ({
+    rows: readProperty(properties, path, 'rows', readCount),
+    columns: readProperty(properties, path, 'columns', readList(readColumn)),
+    figures: readProperty(properties, path, 'figures', readFigures),
+  }),
+);
 
 /**
  * Reads what the host's `core_identity` command sent.
