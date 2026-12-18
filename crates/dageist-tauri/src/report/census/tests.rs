@@ -414,8 +414,8 @@ fn a_literal_is_a_number_string_boolean_or_list_and_the_host_parses_each_of_them
 #[test]
 fn an_entered_string_is_parsed_as_a_boolean_only_as_python_writes_one_and_never_as_a_datetime_the_document_cannot_hold()
  {
-    // What the host parses of the words that would be a `Datetime` is a string, in every slot, and
-    // of a Boolean written in any case but Python's.
+    // What the host parses of the words that would be a `Datetime` is a string, in every literal
+    // target, and of a Boolean written in any case but Python's.
     for entered in ["true", "TRUE", "2026-03-10T10:00:00", "10:00:00"] {
         for reading in literal_readings_of(entered) {
             assert!(
@@ -429,30 +429,30 @@ fn an_entered_string_is_parsed_as_a_boolean_only_as_python_writes_one_and_never_
 #[test]
 fn an_entered_string_parses_as_a_boolean_where_python_writes_one_and_a_list_where_python_writes_one()
  {
-    for slot in ["expression", "any", "anyorlist"] {
+    for target in ["expression", "any", "anyorlist"] {
         assert!(
-            literal_readings_of_in("True", slot).contains(&"boolean".to_owned()),
-            "{slot}"
+            literal_readings_of_in("True", target).contains(&"boolean".to_owned()),
+            "{target}"
         );
     }
     assert!(literal_readings_of_in("[1, 2]", "expression").contains(&"list".to_owned()));
     assert!(literal_readings_of_in("[1, 2]", "anyorlist").contains(&"list".to_owned()));
-    // A value of any type takes no list, and a slot of one kind parses neither.
+    // A value of any type takes no list, and a target of one kind parses neither.
     assert!(!literal_readings_of_in("[1, 2]", "any").contains(&"list".to_owned()));
-    for slot in ["integer", "float", "string", "date"] {
-        let read = literal_readings_of_in("True", slot);
-        assert!(!read.contains(&"boolean".to_owned()), "{slot}: {read:?}");
+    for target in ["integer", "float", "string", "date"] {
+        let read = literal_readings_of_in("True", target);
+        assert!(!read.contains(&"boolean".to_owned()), "{target}: {read:?}");
     }
 }
 
-/// How the slot named `slot` parses `entered`: the kind of literal, or `unread`.
-fn literal_readings_of_in(entered: &str, slot: &str) -> Vec<String> {
+/// How the target named `target` parses `entered`: the kind of literal, or `unread`.
+fn literal_readings_of_in(entered: &str, target: &str) -> Vec<String> {
     use crate::offers::{LiteralTargetRequest, ValueTypeRequest, read_view};
 
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(crate::test_support::fixture_engine().as_ref(), &request);
     let value = |value_type| LiteralTargetRequest::Value { value_type };
-    let slot = match slot {
+    let target = match target {
         "expression" => LiteralTargetRequest::Expression,
         "any" => value(ValueTypeRequest::Any),
         "anyorlist" => value(ValueTypeRequest::AnyOrList),
@@ -460,9 +460,9 @@ fn literal_readings_of_in(entered: &str, slot: &str) -> Vec<String> {
         "float" => value(ValueTypeRequest::Float),
         "string" => value(ValueTypeRequest::String),
         "date" => value(ValueTypeRequest::Date),
-        other => panic!("no slot {other}"),
+        other => panic!("no target {other}"),
     };
-    let readings = read_view(entered, slot, None, None, questions).expect("read");
+    let readings = read_view(entered, target, None, None, questions).expect("read");
     let readings = serde_json::to_value(readings).expect("readings serialize");
     readings["readings"]
         .as_array()
@@ -481,13 +481,13 @@ fn literal_readings_of_in(entered: &str, slot: &str) -> Vec<String> {
         .collect()
 }
 
-/// How each slot parses `entered`: the kind of literal, or `unread`.
+/// How each target parses `entered`: the kind of literal, or `unread`.
 fn literal_readings_of(entered: &str) -> Vec<String> {
     use crate::offers::{LiteralTargetRequest, ValueTypeRequest, read_view};
 
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(crate::test_support::fixture_engine().as_ref(), &request);
-    let slots = [
+    let targets = [
         LiteralTargetRequest::Expression,
         LiteralTargetRequest::Value {
             value_type: ValueTypeRequest::Any,
@@ -497,10 +497,10 @@ fn literal_readings_of(entered: &str) -> Vec<String> {
         },
         LiteralTargetRequest::Pattern,
     ];
-    slots
+    targets
         .into_iter()
-        .flat_map(|slot| {
-            let readings = read_view(entered, slot, None, None, questions).expect("read");
+        .flat_map(|target| {
+            let readings = read_view(entered, target, None, None, questions).expect("read");
             let readings = serde_json::to_value(readings).expect("readings serialize");
             readings["readings"]
                 .as_array()

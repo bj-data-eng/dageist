@@ -751,11 +751,11 @@ key, and reads the sum of two such literals as open too, which a key does not ye
 for Polars makes it on the dtype the number falls back to. A call that keeps the list, as the tables say of a list of
 integers, leaves it open: the sort, the shift, the first value, the fills and the drops of a list panic as the list
 does, and the walk carries the list through each of them. The list calls `list.reverse` and `list.unique` give a list
-Polars looks the number up in as it should, and the walk refuses a numeric expression made of literals alone beside them all the same, for
-which call settles the list is its evaluator's. `concat_list` is not catalogued, so that it is not part of the rule yet;
-a catalogue entry for it is held to the lookup by the grid's axis of the calls after a list, which the catalogue draws,
-and `explode` and `list.explode` give a count, which that axis leaves out as it does every call that counts. The grid of
-the lookup holds it to Polars in every context.
+Polars looks the value up in as it should, and the walk refuses a numeric expression made of literals alone beside them
+all the same, for which call settles the list is its evaluator's. `concat_list` is not catalogued, so that it is not
+part of the rule yet; a catalogue entry for it is held to the lookup by the grid's axis of the calls after a list, which
+the catalogue draws, and `explode` and `list.explode` give a count, which that axis leaves out as it does every call
+that counts. The grid of the lookup holds it to Polars in every context.
 
 A numeric literal without an explicit dtype that Polars keeps open, or one that the calls that keep it open make of it,
 divided by a null that has no numeric dtype with `floordiv` or `truncdiv`, panics Polars in its in-memory and streaming
@@ -1794,8 +1794,9 @@ and no more.
 
 `cum_sum_horizontal` gives a struct with a field for each expression, named as the expression is, and Polars refuses a
 name given twice: the walk names the fields as it names those of `polars.struct`, refuses a name that two expressions
-write by `field-names-fit-the-struct`, and does not follow the dtype of each field, which is the dtype of their sum, taken at the supertype of the dtypes of the expressions. Where the values of a pivot's group make the struct the walk does not know what they are named,
-and the grid names the call there as one it cannot tell.
+write by `field-names-fit-the-struct`, and does not follow the dtype of each field, which is the dtype of their sum,
+taken at the supertype of the dtypes of the expressions. Where the values of a pivot's group make the struct the walk
+does not know what they are named, and the grid names the call there as one it cannot tell.
 
 `sum_horizontal` of a list, an array or a struct fills the nulls it skips where it ignores them, which Polars refuses
 ("fill null strategy not yet supported") only where the values hold a null: the tables measure a column of rows that do,

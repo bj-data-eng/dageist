@@ -849,7 +849,7 @@ impl Limit {
                 "a format writes the fields a dtype has and Polars refuses one it has none for, where the tables measured the format iso, which every dtype takes"
             }
             Self::AFormatPolarsInfersInAJoinKey => {
-                "a parse of a string given no format reads it from the first value it meets, which is no elementwise call, so Polars refuses it in a join's key, where the tables measured the casts given a format (#421)"
+                "a parse of a string given no format reads it from the first value it meets, which is no elementwise call, so Polars refuses it in a join's key, where the tables measured the parses given a format (#421)"
             }
             Self::AReplacementOfAnAggregateInAWindowKey => {
                 "Polars' streaming engine does not meet a string of a scalar with each value of a replacement in the order key of a window, which it does in a select, where the tables measured it"
