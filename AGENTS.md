@@ -5,14 +5,16 @@ focused PISCT skill. Follow higher-priority instructions.
 
 ## Authority Split
 
-This file owns repository discovery, product boundaries and command inventory.
+This file owns repository discovery, product boundaries, the administration
+conventions and command inventory.
 Crate-local `AGENTS.md` files, when present, supplement it with domain facts and
 focused checks; they do not establish separate ownership or delivery workflows.
 Keep guides as concise discovery maps. Detailed contracts belong with their
 owning documentation/source; load only material relevant to the current task.
 
-Use [dageist-admin](.agents/skills/dageist-admin/SKILL.md) for issues and labels,
-pull requests, local working material and pause/resume handoffs. TypeScript
+Use `pisct:tracking` for issues and labels, `pisct:pull-requests` for pull
+requests and `pisct:pause-resume` for pause/resume handoffs, with the
+conventions under [Administration](#administration). TypeScript
 follows the Pragmatic TypeScript Guidelines (`pisct:pragmatic-typescript`);
 its type check, lint and format check are required gates for every change
 under `ui/`. The view is built with React, Tailwind CSS and Vite.
@@ -46,6 +48,9 @@ content; never edit files inside it. The engine builds Polars from it with the
 same features, crate patches, dependency versions and toolchain as that
 release, checked by the API generator's release check. Moving it to another
 release follows [the how-to](docs/how-to.md#move-polars-to-a-new-release).
+Build with the toolchain in [rust-toolchain.toml](rust-toolchain.toml): the
+nightly that Polars release is built with, moved with each Polars release. Keep
+the workspace's declared Rust version at or below that toolchain's version.
 
 This repository is public, so an issue or pull request body that names
 another project's issue or pull request (`owner/repo#N` or its URL) adds an
@@ -176,10 +181,70 @@ Before the root `dageist` public API reaches v1.x.x, do not add or retain
 compatibility/migration shims or machinery in any crate, the IPC protocol or
 the view. Reaching v1 permits consideration, not automatic authorization.
 
-## Subagent Models
+## Administration
 
-Use a GPT-6.x Sol model, in any available version, for the coordinator and
-every subagent.
+`pisct:tracking`, `pisct:pull-requests` and `pisct:pause-resume` supply the
+method for issues and labels, pull requests and pause/resume handoffs. This
+section holds this repository's conventions for them.
+
+### Issues And Labels
+
+[GitHub issues](https://github.com/bj-data-eng/dageist/issues), their labels,
+state and native relationships are the progress record for completed work and
+actionable future work in `bj-data-eng/dageist`. Use module → crate
+contributions → bounded properties or tasks where that grouping fits the work.
+A write through the API names `bj-data-eng/dageist` explicitly.
+
+Labels are authoritative for crate names, ownership, accepted review and
+priority.
+
+| Dimension | Labels and assignment |
+| --- | --- |
+| Crates | Exact crate-name labels, including `dageist` for the root core crate. Work on the TypeScript view in `ui/` takes `dageist-tauri`, the host that owns it. Tag crates with actual work in scope, including removal, rather than every dependency mentioned. Preserve legitimate historical crate labels on closed issues. |
+| Ownership | One of `crate-owned`, `cross-crate`, or `root-owned`. A consumer's direct adapter can be crate-owned; work requiring changes across owners is cross-crate. Workspace wiring and shared root tooling are root-owned unless the scope also spans other owners. |
+| Review | `review-clean` records accepted required review for the issue's scope. The coordinator alone maintains it. |
+| Priority | At most one of `P0`, `P1`, `P2`, `P3`, highest to lowest. |
+
+Within authorized issue work, creating a missing label for a new implemented or
+planned crate is authorized. Establish its exact name from the package manifest
+or the accepted crate scope, use red `#b60205`, and give it a concise one-line
+description of its responsibility. This authorizes the label, not implementation
+of the crate or creation of unrelated label categories.
+
+Close explicitly excluded work as **not planned** and apply `not-planned`. The
+Architecture Coordinator thread is the current contact for architecture
+questions.
+
+### Pull Requests
+
+Changes land on `main` through pull requests, by the branch, landing and
+readback convention of `pisct:pull-requests`. Apply `review-clean` before
+creating the pull request that closes an issue.
+
+Pull request text, commit messages and tracked files name no development
+tools and carry no "Generated with" lines or co-author trailers. The required
+check "No tool names in text, commits or files" also rejects a short list of
+banned words anywhere in them, test data and identifiers included;
+[pr-hygiene.yml](.github/workflows/pr-hygiene.yml) holds both lists and the
+paths each exempts. Before creating the pull request, match the same patterns,
+case-insensitively, against the files (`git grep`), the paths (`git ls-files`)
+and the branch's commit messages (`git log`).
+
+The default-branch ruleset requires a pull request, allows merge commits only,
+rejects direct and non-fast-forward pushes to `main`, and requires the branch
+to be up to date with `main` with its required status checks passing: "Branch
+follows branch/<topic>", "One closing keyword per issue", and "No tool names in
+text, commits or files". Code scanning is not configured.
+
+### Working Material
+
+Keep owned drafts, captured output, API inputs and local handoffs in ignored
+`tmp/`, using a topic or issue subdirectory for related work. The method for
+scratch files, build caches and cleanup is the working-material reference of
+`pisct:coordination`. Preserve required
+standards provenance and raw source-fixture data. The pause and resume rules
+cover pauses in the work only; they do not affect technical requirements for
+paused animations or other modeled states.
 
 ## Generated Artifacts
 
