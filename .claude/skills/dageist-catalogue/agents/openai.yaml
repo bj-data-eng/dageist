@@ -1,0 +1,4 @@
+interface:
+  display_name: "Dageist Catalogue"
+  short_description: "Change and verify what the engine allows against Polars"
+  default_prompt: "Use $dageist-catalogue for this change to what the engine allows, refuses or reports."

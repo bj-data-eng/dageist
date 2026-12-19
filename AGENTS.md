@@ -19,6 +19,12 @@ follows the Pragmatic TypeScript Guidelines (`pisct:pragmatic-typescript`);
 its type check, lint and format check are required gates for every change
 under `ui/`. The view is built with React, Tailwind CSS and Vite.
 
+This repository's own skills are in [.agents/skills/](.agents/skills/):
+`dageist-catalogue` for any change to what the engine allows, refuses or
+reports, `dageist-polars` for the pinned Polars and findings about Polars, and
+`dageist-view` for work under `ui/`. `.claude/skills/` holds identical copies
+of them; a change to a skill changes both copies.
+
 Every text dageist shows or holds follows [TERMINOLOGY.md](TERMINOLOGY.md): the
 view, refusals and errors, documentation, comments, test names and identifiers.
 It sets the standard terms, dageist's own terms and the parts of a message. New
@@ -221,10 +227,11 @@ Changes land on `main` through pull requests, by the branch, landing and
 readback convention of `pisct:pull-requests`. Apply `review-clean` before
 creating the pull request that closes an issue.
 
-Pull request text, commit messages and tracked files name no development
-tools and carry no "Generated with" lines or co-author trailers. The required
-check "No tool names in text, commits or files" also rejects a short list of
-banned words anywhere in them, test data and identifiers included;
+Pull request text, commit messages and tracked files other than README and
+`AGENTS.md` files name no development tools and carry no "Generated with"
+lines or co-author trailers. The required check "No tool names in text,
+commits or files" also rejects a short list of banned words anywhere in them,
+test data and identifiers included;
 [pr-hygiene.yml](.github/workflows/pr-hygiene.yml) holds both lists and the
 paths each exempts. Before creating the pull request, match the same patterns,
 case-insensitively, against the files (`git grep`), the paths (`git ls-files`)
@@ -281,71 +288,11 @@ maintenance, separate from normal product checks.
 
 ## Verifying A Change
 
-The goal now is a complete catalogue. Grids run at quick scale so that each
-catalogue batch lands, and edge cases wait for their own work. Verification
-has no time limit: each check runs to its end. These hold for every change to
-what the engine allows, refuses or reports, in every brief, whatever a brief
-leaves out.
-
-- **A grid judged by Polars is the evidence.** Every rule, and every context
-  in which the walk judges a call, is held by a grid in
-  [`crates/dageist-polars/fuzz/tests/grids/`](crates/dageist-polars/fuzz/tests/grids/main.rs),
-  asserted both ways. A grid is built only from the framework's axes: the
-  catalogue's entries, parameters and calls, the classes and the table of
-  the world, the literals at the edges of every class and the contexts,
-  in `dageist-polars-fuzz`, on the mechanics of
-  `dageist_fuzz::grid`. What a grid leaves out of an axis is named on the
-  axis with why. Build or extend it before the fix: the grid's failing
-  cells are the test-only commit, and the fix follows. A new entry has no
-  failing cells to show, as no cell of it can be built before it exists: its
-  grid is committed with it or before it, no failing run is claimed, the
-  report says so, and mutants of the entry, its rules and its builder show
-  that for each mutant a grid fails, or a test fails where no grid can see
-  the difference. A change to an existing entry, rule or the
-  harness in the same batch keeps the order. Every outcome other
-  than agreement is a `Known` line with a true reason, scoped no wider than
-  what it names. A change to a grid keeps or widens its coverage, shown by
-  its tally before and after. How to write one is in
-  [the how-to](docs/how-to.md#hold-a-rule-to-polars-with-a-grid).
-- **Grids run quick, never full.** Every run of the grids during a batch,
-  between edits and at its end, is at `DAGEIST_GRID_SCALE=quick`, the grids
-  that ask the rows of every cell included. A full run of every cell runs
-  only when the user asks for one.
-- **Fuzz campaigns run only when the user asks.** A disagreement a campaign
-  finds becomes a grid axis or cell first, then a walk fix or a `Known`
-  line. A fuzz limit is only for what a grid cannot hold (what the data
-  decide on rows, refusals Polars names in no fixed order, a cause in the
-  harness), and always has a Polars control, never a match of the
-  refusal's words alone.
-- **Edge cases wait.** A batch fixes what its own entries need. A
-  disagreement beyond them gets a `Known` line that cites the issue
-  tracking it, and the batch goes on; the fix is later work.
-- **Run what the change touches.** Between edits, run the grid being
-  extended and the focused tests of the code changed. After the last code
-  change, run the checks of each changed package, the host, the view and
-  the API once, with quick grids.
-- **That one run is the evidence.** Whoever made the change runs the checks
-  after the last change. The coordinator runs no check of its own and reruns
-  none: a reviewer reads that run's logs, a gap or a failure in them is a
-  finding, and whoever made the change fixes it and runs the checks again.
-- **Reviews judge the grid.** A reviewer reads whether the grid's axes cover
-  the rule and whether each `Known` line and limit is true and narrow, and
-  probes Polars where in doubt. A small fix after an accepted review gets a
-  review of that fix alone.
-- **The engine stays strict where Polars skips a part.** A refusal of a part
-  Polars does not evaluate is stricter by design, not a gap to close;
-  [the explanation](docs/explanation.md#what-the-tables-are-checked-against)
-  gives the rule. Where Polars panics in some contexts on a form it is meant to
-  refuse, the walk may require the safe form everywhere, such as a literal
-  with an explicit dtype, and a grid names it with a `Known` line.
-- **The walk models what Polars is meant to accept, not its bugs.** An
-  expression Polars is meant to accept is allowed, even where it panics
-  whatever its values: the worker reports "Polars panicked", and the grid
-  names the cells with a `Known` line as a Polars bug candidate. An
-  expression Polars is meant to refuse but panics on instead, such as a
-  string given as an offset, is refused by a rule. Polars' documentation and
-  typing, the same expression in another context or engine, and upstream's
-  answer show what it is meant to accept.
+Every change to what the engine allows, refuses or reports, and every brief
+that implements or reviews one, follows `dageist-catalogue`, in
+[.agents/skills/](.agents/skills/dageist-catalogue/SKILL.md): grids judged by
+Polars as the evidence, quick grids, one run after the last change, and what
+review rounds have found.
 
 ## Command Inventory
 
