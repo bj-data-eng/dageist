@@ -111,7 +111,7 @@ jobs:
             report "Banned word in a path" "$path"
           done < <(git ls-files | grep -avE '^references/' | grep -aiE "$words" || true)
 
-          # Files named README may name tools. So may the two .gitignore
+          # Files named README or AGENTS.md may name tools. So may the two .gitignore
           # lines that ignore the local tooling folder except its skill links.
           while IFS= read -r match; do
             file=${match%%:*}
@@ -119,11 +119,11 @@ jobs:
             number=${rest%%:*}
             echo "::error file=$file,line=$number,title=Tool name in a file::${rest#*:}"
             found=1
-          done < <(git grep -I -n -i -E "$pattern" -- . ':(exclude,glob)**/README' ':(exclude,glob)**/README.*' \
+          done < <(git grep -I -n -i -E "$pattern" -- . ':(exclude,glob)**/README' ':(exclude,glob)**/README.*' ':(exclude,glob)**/AGENTS.md' \
             | grep -avE '^\.gitignore:[0-9]+:(/\.[c]laude/\*|!/\.[c]laude/skills/)$' || true)
 
-          # Retained specification captures and README files are exempt.
-          word_paths=(. ':(exclude)references' ':(exclude,glob)**/README' ':(exclude,glob)**/README.*')
+          # Retained specification captures, README files and AGENTS.md files are exempt.
+          word_paths=(. ':(exclude)references' ':(exclude,glob)**/README' ':(exclude,glob)**/README.*' ':(exclude,glob)**/AGENTS.md')
           while IFS= read -r match; do
             file=${match%%:*}
             rest=${match#*:}
