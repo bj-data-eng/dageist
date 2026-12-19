@@ -29,8 +29,8 @@ const INTEGERS: [Representative; 10] = [
 
 /// Whether a dtype of integers holds `number`: it casts to the dtype and keeps its value.
 /// `Int128` holds every integer that fits 128 signed bits, and `UInt128` every one from zero
-/// up to that, the ones above it being [`ComparedLiteral::AboveSigned`], which a string or a float given the
-/// dtype of `UInt128` can be.
+/// up to that, the ones above it being [`ComparedLiteral::AboveSigned`], which a string or a float
+/// given the dtype of `UInt128` can be.
 const fn holds_strictly(dtype: Representative, number: i128) -> bool {
     match dtype {
         Representative::Int8 => number >= i8::MIN as i128 && number <= i8::MAX as i128,
@@ -135,8 +135,8 @@ pub(super) fn integer_value(value: &ScalarValue) -> Option<i128> {
 /// - A literal of integers is decided where the column cannot hold it. It is never for a column of
 ///   `UInt128`, which has no supertype with a signed literal, and not where it has the dtype of the
 ///   column.
-/// - A literal that is no dtype of its own is the number it is: an integer of a dtype that
-///   adapts to the column, or a float that is a 64 bit float.
+/// - A literal that is no dtype of its own is the number it is: an integer of a dtype that adapts
+///   to the column, or a float that is a 64 bit float.
 ///
 /// A comparison with `UInt128` of an integer given as a float literal is decided where it is
 /// negative, as it is not where it is given as an integer literal.

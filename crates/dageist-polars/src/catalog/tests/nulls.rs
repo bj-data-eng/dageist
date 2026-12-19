@@ -62,7 +62,8 @@ fn each_strategy_fills_the_nulls_as_its_name_says() {
     let frame = gaps();
     let filled =
         |strategy: &str| integers(&run_on(&frame, "Expr.fill_null", &fill(strategy)), "out");
-    // The value before, the value after, the lowest, the highest, the mean of 1 and 5, zero and one.
+    // The value before, the value after, the lowest, the highest, the mean of 1 and 5, zero and
+    // one.
     assert_eq!(
         filled("forward"),
         [None, Some(1), Some(1), Some(1), Some(5), Some(5)]

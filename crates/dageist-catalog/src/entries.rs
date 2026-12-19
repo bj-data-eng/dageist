@@ -36,8 +36,8 @@ const CUM_MAX: &[Dtypes] = &[
     Dtypes::String,
     Dtypes::Boolean,
 ];
-// What Polars replaces the values of: every dtype it orders, and a list, an array and a struct, whose
-// values it compares as a whole.
+// What Polars replaces the values of: every dtype it orders, and a list, an array and a struct,
+// whose values it compares as a whole.
 const REPLACEABLE: &[Dtypes] = &[
     Dtypes::Numeric,
     Dtypes::Temporal,
@@ -219,9 +219,9 @@ const CLOSED_WINDOW: Parameter =
     optional("closed", Kind::Choice(CLOSED), Shape::One, "'right'").keyword_only();
 
 /// One of the four ways of telling an exponentially weighted method over the rows how fast its
-/// weights fall, of which Python takes exactly one: `_prepare_alpha` checks it against its range and
-/// turns it into the smoothing factor Polars is asked with, as [`Decay`] says. A step that gives none
-/// is given the centre of mass.
+/// weights fall, of which Python takes exactly one: `_prepare_alpha` checks it against its range
+/// and turns it into the smoothing factor Polars is asked with, as [`Decay`] says. A step that
+/// gives none is given the centre of mass.
 const fn decay(way: Decay) -> Parameter {
     optional(
         way.parameter(),
@@ -388,16 +388,16 @@ const FILL_BY_STRATEGY: Parameter =
         .given_in_place_of("value");
 
 /// The key `min_by` and `max_by` pick the value by: another column of the same rows. The one value
-/// they give is the same for a literal beside a column as for two columns, so no value of the receiver
-/// is broadcast to the many values of the key.
+/// they give is the same for a literal beside a column as for two columns, so no value of the
+/// receiver is broadcast to the many values of the key.
 const BY_KEY: Parameter = required("by", EXPRESSION, Shape::One).not_broadcasting();
 
 /// The parameter every comparison and every method of arithmetic or logic on two values takes.
 const OTHER: Parameter = required("other", EXPRESSION, Shape::One).with_role(Role::Operand);
 
-/// The parameter `dot` takes, which is multiplied by the value it follows and summed: the one value it
-/// gives is that of a literal beside a column as it is of two columns, so no value of it is met with
-/// each of the many values of the operand.
+/// The parameter `dot` takes, which is multiplied by the value it follows and summed: the one value
+/// it gives is that of a literal beside a column as it is of two columns, so no value of it is met
+/// with each of the many values of the operand.
 const DOT_OTHER: Parameter = OTHER.not_broadcasting();
 
 /// The parameter `is_close` takes, which only a numeric value adapts to the one it follows.
@@ -445,12 +445,12 @@ const fn a_length(name: &'static str) -> Parameter {
     required(name, EXPRESSION, Shape::One).with_role(Role::Length)
 }
 
-/// `other`: the list a method sets beside the one it follows, as a set of its elements: a column, an
-/// expression, or a list literal, whose elements Polars meets with the receiver's.
+/// `other`: the list a method sets beside the one it follows, as a set of its elements: a column,
+/// an expression, or a list literal, whose elements Polars meets with the receiver's.
 const PEER: Parameter = required("other", EXPRESSION, Shape::One).with_role(Role::Peer);
 
-/// `item`: what `contains` looks for in each sub-list or sub-array, which Polars takes as the value it is
-/// and does not adapt to the inner dtype.
+/// `item`: what `contains` looks for in each sub-list or sub-array, which Polars takes as the value
+/// it is and does not adapt to the inner dtype.
 const ITEM: Parameter = required("item", EXPRESSION, Shape::One).with_role(Role::Member);
 
 /// `element`: what `count_matches` counts in each sub-list or sub-array, which is compared with the
@@ -2788,8 +2788,9 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     // `reinterpret` reads the bits of an integer, a float or a `Decimal` as another numeric dtype
     // of the same width. `accepts` claims the numeric dtypes `Dtypes::Numeric` holds, which leaves
-    // `Decimal` unclaimed, as no group of dtypes holds it, and Polars takes it. A step always gives
-    // `signed`, and `dtype` is given in its place: Python refuses a call that gives neither or both.
+    // `Decimal` unclaimed, as no group of dtypes holds it, and Polars takes it. A step always
+    // gives `signed`, and `dtype` is given in its place: Python refuses a call that gives
+    // neither or both.
     Entry {
         id: EntryId("Expr.reinterpret"),
         family: Family::Conversion,
@@ -3547,8 +3548,8 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Substrings,
         accepts: STRING,
         parameters: &[
-            // A column of separators is Polars' to check, row by row; a string literal is a pattern
-            // where `literal` is false, and is refused as one.
+            // A column of separators is Polars' to check, row by row; a string literal is a
+            // pattern where `literal` is false, and is refused as one.
             required("by", EXPRESSION, Shape::One).with_literal_parameter("literal"),
             boolean("inclusive", "False").keyword_only(),
             boolean("literal", "True").keyword_only(),

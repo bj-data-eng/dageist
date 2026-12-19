@@ -9,8 +9,8 @@
 //!   workspace that the adapter's, the harness's, the editor's and the host's tests read.
 //! - [`document_json`] builds the JSON of a step document, so a test says what a step does and not
 //!   how it is spelled.
-//! - [`questions`] answers the editor's questions from a script, and records the range questions
-//!   it is asked.
+//! - [`questions`] answers the editor's questions from a script, and records the range questions it
+//!   is asked.
 //! - [`engine`] is an engine that holds frames of a schema alone, for tests of the step editor.
 //! - [`authored`] makes a document as the step editor makes it, by its edits.
 //! - [`process`] runs a test body in a process of its own.

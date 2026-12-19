@@ -1,20 +1,20 @@
 //! What Polars' error loses where a refusal is read from the tables.
 //!
 //! The tables record what Polars said on a small frame of its own: a column `a` of the receiver and
-//! a column `b` of the argument, three rows, the strings `1d` and `2d`. Where a refusal is read from
-//! them, its error is shown as the refusal of the person's own step, so it keeps no name of a column
-//! or a series of that frame, no count of the frame's values and none of its sample values.
+//! a column `b` of the argument, three rows, the strings `1d` and `2d`. Where a refusal is read
+//! from them, its error is shown as the refusal of the person's own step, so it keeps no name of a
+//! column or a series of that frame, no count of the frame's values and none of its sample values.
 //!
 //! [`without_the_measuring_frame`] is the one place that says so. Each shape of error that names
-//! the frame has a rewrite of its own, which trims a suffix where the frame's words are one and removes
-//! only the words where they stand inside, and changes nothing else of Polars' words. An error that
-//! names nothing of the frame is read as it was recorded. The dtypes of the frame inside Polars'
-//! words, such as the fields of a struct, are Polars' own spelling of a dtype and stay.
+//! the frame has a rewrite of its own, which trims a suffix where the frame's words are one and
+//! removes only the words where they stand inside, and changes nothing else of Polars' words. An
+//! error that names nothing of the frame is read as it was recorded. The dtypes of the frame inside
+//! Polars' words, such as the fields of a struct, are Polars' own spelling of a dtype and stay.
 
 use std::borrow::Cow;
 
-/// A rewrite of one shape of error: the error without the frame's words, or `None` where the error is
-/// not of that shape.
+/// A rewrite of one shape of error: the error without the frame's words, or `None` where the error
+/// is not of that shape.
 type Rewrite = fn(&str) -> Option<String>;
 
 /// The rewrites, one for each shape of error that names the frame. The shapes do not overlap, so
@@ -124,9 +124,9 @@ fn the_operands_of_an_arithmetic_refused(error: &str) -> Option<String> {
         .then(|| format!("{said} is not allowed; try an explicit cast first"))
 }
 
-/// `duplicate: column with name 'literal' has more than one occurrence`, and `duplicate: projections
-/// contained duplicate output name 'f'. It's possible that …`: the name goes, and what Polars says
-/// after it stays.
+/// `duplicate: column with name 'literal' has more than one occurrence`, and `duplicate:
+/// projections contained duplicate output name 'f'. It's possible that …`: the name goes, and what
+/// Polars says after it stays.
 fn the_name_of_a_duplicate(error: &str) -> Option<String> {
     if let Some(rest) = error.strip_prefix("duplicate: column with name '") {
         let name = rest.strip_suffix("' has more than one occurrence")?;

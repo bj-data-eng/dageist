@@ -17,8 +17,8 @@
 //! - four rows that tie, the second and third twice: the values that differ and the values that
 //!   occur most are then two, where the sample's columns leave one value, or all of them;
 //! - three rows with a null in the middle one of every column that holds none: a test of a column,
-//!   a comparison and a length, which the sample's rows leave as a scalar, give two then, and so
-//!   do the values that differ of them;
+//!   a comparison and a length, which the sample's rows leave as a scalar, give two then, and so do
+//!   the values that differ of them;
 //! - the number of `head`, `tail`, `limit`, `top_k`, `bottom_k`, `gather_every`, `slice` and
 //!   `repeat` made 2 values, which is neither a scalar, which Polars broadcasts, nor the three
 //!   rows.
@@ -29,8 +29,8 @@
 //! none. Another count's refusal for lengths says nothing of the refused one's.
 //!
 //! A refusal that stays when the count differs is not this: a sort key that Polars drops for
-//! being one value, and a subexpression it folds, are allowed with any rows, which the probes ask about
-//! apart from the case.
+//! being one value, and a subexpression it folds, are allowed with any rows, which the probes ask
+//! about apart from the case.
 
 use dageist_catalog::Counting;
 use dageist_editor::document::{Document, Step};
@@ -326,8 +326,8 @@ pub fn is_a_count_no_rows_change(
     if !is_a_count_refusal(refused) {
         return false;
     }
-    // A count that a control makes another, or a subexpression that Polars does not evaluate, which a probe
-    // of the subexpression alone shows, is settled by that evidence and is no limit.
+    // A count that a control makes another, or a subexpression that Polars does not evaluate, which
+    // a probe of the subexpression alone shows, is settled by that evidence and is no limit.
     if settle(case, refused).is_some()
         || super::probe::settle(case, refused).is_some()
         || super::probe::settle_apart(case, refused, prediction, observed).is_some()
@@ -370,10 +370,10 @@ pub fn is_a_count_no_rows_change(
 /// every count the case holds, so it is asked of the item of the step that holds the refused
 /// location, and of nothing where that holds a count in more than one location, or none, or Polars
 /// refuses it on the sample's rows, or the tables do not refuse it for a count: another count's
-/// refusal for lengths is no sign of the refused one's. Where Polars drops the subexpression in the case, as
-/// a sort key of a scalar, it is the subexpression alone, allowed on the sample's rows and holding one
-/// count, that is asked the same. `None` where the tables' refusal is not of a count, or Polars
-/// allows the case then too, panics on it, or refuses it for another reason than lengths.
+/// refusal for lengths is no sign of the refused one's. Where Polars drops the subexpression in the
+/// case, as a sort key of a scalar, it is the subexpression alone, allowed on the sample's rows and
+/// holding one count, that is asked the same. `None` where the tables' refusal is not of a count,
+/// or Polars allows the case then too, panics on it, or refuses it for another reason than lengths.
 pub fn settle(case: &Case, refused: &Refused) -> Option<Settled> {
     if !is_a_count_refusal(refused) {
         return None;
@@ -595,9 +595,9 @@ mod tests {
 
     #[test]
     fn a_part_is_asked_alone_only_where_it_is_allowed_on_the_sample() {
-        // The subexpression of the sort key that Polars drops is asked apart from the case, and said to be
-        // so, where it is allowed on the sample's rows: a subexpression that is refused there is no count
-        // by chance, but one the probes settle.
+        // The subexpression of the sort key that Polars drops is asked apart from the case, and
+        // said to be so, where it is allowed on the sample's rows: a subexpression that is
+        // refused there is no count by chance, but one the probes settle.
         let case = kept("by-design-a-count-by-chance-in-a-sort-key-that-is-one-value.case");
         let refused = refusal(&case);
         let settled = settle(&case, &refused).expect("a count by chance");

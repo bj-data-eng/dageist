@@ -214,8 +214,8 @@ impl Filler {
     }
 
     /// Whether Python's `fill_null` fills a column of `dtype` with it where `matches_supertype` is
-    /// `supertype`, as `lazyframe/frame.py` of the release picks them: the dtypes the Python type of
-    /// the value lists, and the dtype Null; every column for an expression.
+    /// `supertype`, as `lazyframe/frame.py` of the release picks them: the dtypes the Python type
+    /// of the value lists, and the dtype Null; every column for an expression.
     fn python_fills(self, dtype: &DataType, supertype: bool) -> bool {
         if !self.is_python_scalar() || matches!(dtype, DataType::Null) {
             return true;
@@ -1125,7 +1125,8 @@ fn same_dtypes(point: &Point) -> Result<(), String> {
     Ok(())
 }
 
-/// A cell the walk and Polars both allow is held to the dtypes and the values Polars' own methods give.
+/// A cell the walk and Polars both allow is held to the dtypes and the values Polars' own methods
+/// give.
 fn judged_with_dtypes(point: &Point, question: &Question) -> Judged<Outcome> {
     let judged = question.judge(case(point));
     if !matches!(judged.outcome(), Outcome::BothAllow) {
@@ -1137,7 +1138,8 @@ fn judged_with_dtypes(point: &Point, question: &Question) -> Judged<Outcome> {
     }
 }
 
-/// A step the dtype grids hold: the entry, its arguments, and for `fill_null` the value it is given.
+/// A step the dtype grids hold: the entry, its arguments, and for `fill_null` the value it is
+/// given.
 type Step = (&'static str, Value, Option<Filler>);
 
 /// The steps whose dtypes the grid holds: the default shift and one that fills, `fill_null` given
@@ -1478,8 +1480,8 @@ const NO_CLASS_AND_NESTED: [&str; 6] = [
     "empty lists",
 ];
 
-/// Why the walk refuses a shift whose fill has no dtype in common with what it shifts, where Polars'
-/// streaming engine, which is the one it picks, runs it on some counts and tables.
+/// Why the walk refuses a shift whose fill has no dtype in common with what it shifts, where
+/// Polars' streaming engine, which is the one it picks, runs it on some counts and tables.
 const NO_SUPERTYPE: &str = "Polars' streaming engine, which is the one it picks, does not \
      refuse a shift whose fill has no dtype in common with what it shifts at schema resolution, \
      and panics at execution where the shift keeps some of the rows and fills the others, and \

@@ -1,5 +1,5 @@
-//! The frame steps `LazyFrame.remove`, `gather`, `select_seq` and `with_columns_seq`, held to Polars
-//! over grids, both ways.
+//! The frame steps `LazyFrame.remove`, `gather`, `select_seq` and `with_columns_seq`, held to
+//! Polars over grids, both ways.
 //!
 //! What Python does before it asks Polars, as `lazyframe/frame.py` of the release reads:
 //!
@@ -239,7 +239,8 @@ struct Point {
     then: Option<Option<&'static str>>,
     /// Why the cell cannot be made, where an axis could not build its part.
     unbuildable: Option<String>,
-    /// Which of the helpers' three rows the step keeps, said by hand, held on the table of three rows.
+    /// Which of the helpers' three rows the step keeps, said by hand, held on the table of three
+    /// rows.
     kept: Option<[bool; 3]>,
 }
 
@@ -405,12 +406,12 @@ struct Several {
     label: &'static str,
     predicates: Option<Vec<Value>>,
     constraints: Option<Vec<(&'static str, Value)>>,
-    /// The expression Polars' own `remove` is given, built with Polars' own functions: `None` where
-    /// the step is given no predicate or constraint, which Python clears the table of.
+    /// The expression Polars' own `remove` is given, built with Polars' own functions: `None`
+    /// where the step is given no predicate or constraint, which Python clears the table of.
     own: Option<Expr>,
-    /// Which of the helpers' three rows the step keeps, as it is said by hand from their values: `f`
-    /// is true, false and null, `n` is 1, 1 and 2, and `m` is 3, 4 and 5; a row a condition is null of
-    /// is kept.
+    /// Which of the helpers' three rows the step keeps, as it is said by hand from their values:
+    /// `f` is true, false and null, `n` is 1, 1 and 2, and `m` is 3, 4 and 5; a row a
+    /// condition is null of is kept.
     kept: [bool; 3],
 }
 
@@ -1404,7 +1405,8 @@ fn same_dtypes(point: &Point) -> Result<(), String> {
     Ok(())
 }
 
-/// A cell the walk and Polars both allow is held to the dtypes and the rows Polars' own method gives.
+/// A cell the walk and Polars both allow is held to the dtypes and the rows Polars' own method
+/// gives.
 ///
 /// Where the walk cannot tell the step and Polars allows it, it is held to them as well, so that
 /// what a step gives is checked where the walk reads none of its arguments. Where Polars refuses an

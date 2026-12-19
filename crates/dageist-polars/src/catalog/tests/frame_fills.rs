@@ -1,6 +1,7 @@
-//! The frame steps `shift`, `fill_null`, `clear` and `unique`, built through the catalogue and run on
-//! a table of four rows. The expected dtypes and values are what Python Polars 2.2.0 gives of the same
-//! table, recorded here by hand: `LazyFrame.shift()` and its kin, each called as the test says.
+//! The frame steps `shift`, `fill_null`, `clear` and `unique`, built through the catalogue and run
+//! on a table of four rows. The expected dtypes and values are what Python Polars 2.2.0 gives of
+//! the same table, recorded here by hand: `LazyFrame.shift()` and its kin, each called as the test
+//! says.
 //!
 //! | row | i    | f    | s    | b     | u    |
 //! | --- | ---- | ---- | ---- | ----- | ---- |
@@ -349,8 +350,8 @@ fn a_fill_of_a_table_of_no_columns_keeps_its_rows() {
     assert_eq!(frame.height(), 3);
 }
 
-/// Python's `clear()` is `limit(0)`, and `clear(n)` is a table of the same schema whose `n` rows are
-/// all null.
+/// Python's `clear()` is `limit(0)`, and `clear(n)` is a table of the same schema whose `n` rows
+/// are all null.
 #[test]
 fn clear_keeps_the_schema_and_holds_no_rows_or_n_rows_of_nulls() {
     let empty = stepped("LazyFrame.clear", &no_arguments());
@@ -423,9 +424,9 @@ fn a_boolean_given_a_dtype_fills_every_column_as_an_expression_does() {
     );
 }
 
-/// A numeric literal given a dtype fills every column too, where one written without a dtype fills those of
-/// numeric dtypes: Python's `pl.lit(0.5, dtype=pl.Float64)` makes the numeric columns floats and the string
-/// column a string.
+/// A numeric literal given a dtype fills every column too, where one written without a dtype fills
+/// those of numeric dtypes: Python's `pl.lit(0.5, dtype=pl.Float64)` makes the numeric columns
+/// floats and the string column a string.
 #[test]
 fn a_number_given_a_dtype_fills_every_column_as_an_expression_does() {
     let literal_with_dtype = function(
@@ -453,8 +454,8 @@ fn a_number_given_a_dtype_fills_every_column_as_an_expression_does() {
 }
 
 /// Python's `fill_null(strategy=...)` of the numbers of the table, each strategy at the rows it
-/// fills: the least, the greatest and the mean of the column, a zero, a one, and the value before or
-/// after.
+/// fills: the least, the greatest and the mean of the column, a zero, a one, and the value before
+/// or after.
 #[test]
 fn every_strategy_fills_the_nulls_with_what_its_word_says() {
     let numbers = || table().select([col("i"), col("f"), col("u")]);
@@ -533,8 +534,8 @@ fn every_strategy_fills_the_nulls_with_what_its_word_says() {
     );
 }
 
-/// A `limit` fills at most that many nulls in a row, after a value going forward and before one going
-/// backward.
+/// A `limit` fills at most that many nulls in a row, after a value going forward and before one
+/// going backward.
 #[test]
 fn a_limit_bounds_the_run_of_nulls_a_direction_fills_each_way() {
     let nulls = || df!("i" => [Some(1_i64), None, None, None]).unwrap().lazy();

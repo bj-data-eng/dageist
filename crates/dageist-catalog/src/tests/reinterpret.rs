@@ -4,8 +4,8 @@ use crate::allowed::{ReinterpretGiven, forbids_reinterpret_given};
 use crate::call::reinterpret_given_refused;
 use crate::entry;
 
-/// Python refuses a call that gives neither `signed` nor a `dtype`, and one that gives both, with its
-/// own words, and takes each of the two alone.
+/// Python refuses a call that gives neither `signed` nor a `dtype`, and one that gives both, with
+/// its own words, and takes each of the two alone.
 #[test]
 fn reinterpret_given_neither_or_both_is_refused_with_pythons_words() {
     let words = "reinterpret requires exactly one of `signed` or `dtype` to be specified";

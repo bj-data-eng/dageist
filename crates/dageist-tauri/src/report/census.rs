@@ -20,8 +20,8 @@
 //! A word in a list is, where the view type is serialized, the word the host serializes for the
 //! variant, read from the serialized sample. The words of a few engine types are written here by
 //! an exhaustive `match`, which a test holds against the committed fixtures of the host:
-//! `kind_word`, `value_type_word`, `shape_word`, `held_literal_word`, `literal_word`, `before_word` and
-//! `target_json`.
+//! `kind_word`, `value_type_word`, `shape_word`, `held_literal_word`, `literal_word`, `before_word`
+//! and `target_json`.
 
 use dageist_editor::document::{checked_call, column_expression};
 use std::collections::BTreeSet;
@@ -524,7 +524,8 @@ fn target_json(target: LiteralTargetRequest) -> Value {
     }
 }
 
-/// Strings typed into a literal target, one for each way the target can parse, or fail to parse, what is typed.
+/// Strings typed into a literal target, one for each way the target can parse, or fail to parse,
+/// what is typed.
 const fn texts(target: LiteralTargetRequest) -> &'static [&'static str] {
     match target {
         LiteralTargetRequest::Expression
@@ -550,8 +551,8 @@ const fn texts(target: LiteralTargetRequest) -> &'static [&'static str] {
     }
 }
 
-/// How each literal target that takes a typed string parses it: the kind of literal and the class of dtype of
-/// each reading, or `None` for a string it does not parse.
+/// How each literal target that takes a typed string parses it: the kind of literal and the class
+/// of dtype of each reading, or `None` for a string it does not parse.
 fn literal_readings(questions: QuestionContext<'_>) -> Vec<Value> {
     let mut found: Vec<Value> = Vec::new();
     for target in literal_targets() {
@@ -638,8 +639,8 @@ fn kind_json(kind: Kind) -> Value {
 }
 
 fn kinds() -> Vec<Kind> {
-    // `ColumnDtypes` is named so that a new kind is not left out, and is no kind the view is sent: the
-    // host shows it as the pairs of a column and a dtype.
+    // `ColumnDtypes` is named so that a new kind is not left out, and is no kind the view is sent:
+    // the host shows it as the pairs of a column and a dtype.
     let every = every_variant!(Kind;
         Expression => [Kind::Expression(&[])],
         Column => [Kind::Column],

@@ -1091,9 +1091,10 @@ fn the_functions_that_name_a_column_or_select_it_by_index_are_written_as_python_
     }
 }
 
-/// `eager` of `ones` and `zeros` is in the signature, as it is for `repeat`, so the text form reads and
-/// writes it as any other keyword, and the step that holds it is refused where it is built, not where it
-/// is read: `lf.select(pl.ones(2, eager=True))` is read back as the document it was written from.
+/// `eager` of `ones` and `zeros` is in the signature, as it is for `repeat`, so the text form reads
+/// and writes it as any other keyword, and the step that holds it is refused where it is built, not
+/// where it is read: `lf.select(pl.ones(2, eager=True))` is read back as the document it was
+/// written from.
 #[test]
 fn eager_of_ones_and_zeros_is_read_and_written_as_a_keyword_and_left_to_the_step_to_refuse() {
     for text in [

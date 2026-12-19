@@ -339,7 +339,8 @@ fn a_connected_list_given_to_is_in_makes_no_warning_of_polars() {
 
 #[test]
 fn a_list_column_looked_up_in_a_collection_of_lists_is_left_to_polars_and_not_refused() {
-    // Python Polars 2.2.0 takes `l.is_in(l.implode())`: a list is looked up in a list of lists. No class of the tables is a list of lists, so the walk cannot tell, and leaves the call
+    // Python Polars 2.2.0 takes `l.is_in(l.implode())`: a list is looked up in a list of lists. No
+    // class of the tables is a list of lists, so the walk cannot tell, and leaves the call
     // to the step's run: it is not refused, and the method is offered after the list.
     let looked_up = col_then("l", vec![is_in(col_then("l", vec![implode()]))]);
     assert_eq!(walk_of(looked_up.clone()).refusal(), None);

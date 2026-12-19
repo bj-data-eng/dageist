@@ -3,10 +3,10 @@
 //!
 //! An expression stands at a position of a step, and may stand inside another expression there:
 //! what a window groups or orders by, a condition's predicate or value. A nested context is built
-//! around the expression by an enclosing expression of the world's columns that fits the position: a Boolean column
-//! where the position takes a predicate (a filter, a group's `having`), an integer column
-//! elsewhere. The branches of a condition always differ, for Polars drops the predicate of one
-//! whose branches are the same without reading it.
+//! around the expression by an enclosing expression of the world's columns that fits the position:
+//! a Boolean column where the position takes a predicate (a filter, a group's `having`), an integer
+//! column elsewhere. The branches of a condition always differ, for Polars drops the predicate of
+//! one whose branches are the same without reading it.
 
 use dageist_catalog::allowed::{Context, Nested, Outer};
 use dageist_fuzz::grid::Choices;
@@ -55,8 +55,8 @@ pub fn step_contexts(name: &'static str) -> Choices<Context> {
     })
 }
 
-/// The column of the world an enclosing expression built around a nested context reads: a Boolean column where the
-/// position of the step takes a predicate, and an integer column elsewhere.
+/// The column of the world an enclosing expression built around a nested context reads: a Boolean
+/// column where the position of the step takes a predicate, and an integer column elsewhere.
 const fn enclosing_column(outer: Outer) -> &'static str {
     match outer {
         Outer::Filter | Outer::Having => "f",
@@ -64,8 +64,8 @@ const fn enclosing_column(outer: Outer) -> &'static str {
     }
 }
 
-/// The other branch of a condition whose predicate is judged: another column of the enclosing column's dtype,
-/// so that the branches differ.
+/// The other branch of a condition whose predicate is judged: another column of the enclosing
+/// column's dtype, so that the branches differ.
 fn other_branch(outer: Outer) -> Value {
     match outer {
         Outer::Filter | Outer::Having => column_then("f", vec![call("Expr.not_", json!({}))]),

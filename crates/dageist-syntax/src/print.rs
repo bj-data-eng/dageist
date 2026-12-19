@@ -39,9 +39,9 @@ pub fn print_line(expression: &Expr) -> Option<String> {
     flat(expression)
 }
 
-/// Whether the outermost [`Trailed`] is written broken at its [`Trailer`]s, which Python parses across
-/// lines only in brackets: where it has more than one call or a comment, or does not fit on a line
-/// and has more than one segment to break at.
+/// Whether the outermost [`Trailed`] is written broken at its [`Trailer`]s, which Python parses
+/// across lines only in brackets: where it has more than one call or a comment, or does not fit on
+/// a line and has more than one segment to break at.
 fn top_broken(expression: &Expr, trailed: &Trailed) -> bool {
     if calls(trailed) > 1 || has_comments(trailed) {
         return true;
@@ -225,8 +225,8 @@ fn last_line(text: &str) -> &str {
     text.rsplit('\n').next().unwrap_or(text)
 }
 
-/// The [`Trailer`]s of a [`Trailed`] split where a line may start: at an attribute that is the first
-/// `Trailer`, follows a call or has a comment, and at a call that follows a call or the head.
+/// The [`Trailer`]s of a [`Trailed`] split where a line may start: at an attribute that is the
+/// first `Trailer`, follows a call or has a comment, and at a call that follows a call or the head.
 fn segments(trailed: &Trailed) -> Vec<&[Trailer]> {
     let mut cuts = Vec::new();
     for (at, trailer) in trailed.trailers.iter().enumerate() {

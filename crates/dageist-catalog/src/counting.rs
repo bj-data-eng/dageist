@@ -3,8 +3,9 @@
 //!
 //! The tables of allowed combinations measure a call on three rows and cannot say a count such as
 //! the first two values, or the values of a column that differ, or the values of a range, for the
-//! count is what the data and the arguments make it, and three rows decide it by chance. The catalogue says which methods
-//! decide it, and by what; the walk works the count out of the arguments a call is given.
+//! count is what the data and the arguments make it, and three rows decide it by chance. The
+//! catalogue says which methods decide it, and by what; the walk works the count out of the
+//! arguments a call is given.
 
 use super::Entry;
 
@@ -12,7 +13,8 @@ use super::Entry;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Counting {
     /// The first or last values, as many as the count the named parameter holds, or fewer where
-    /// the value it follows has fewer: `head`, `tail`, `limit`, `top_k`, `bottom_k`, `top_k_by` and `bottom_k_by`.
+    /// the value it follows has fewer: `head`, `tail`, `limit`, `top_k`, `bottom_k`, `top_k_by` and
+    /// `bottom_k_by`.
     AtMost(&'static str),
     /// The values from an offset, for a length: `slice`. Without a length, every value after the
     /// offset.
@@ -28,8 +30,8 @@ pub enum Counting {
     /// of a window. `rle` is counted so.
     TheRuns,
     /// The values where a condition holds, as many as the condition's values that are true: the
-    /// predicate broadcasts even one value to each of its own. `arg_where` gives the indices of them,
-    /// as `arg_true` does.
+    /// predicate broadcasts even one value to each of its own. `arg_where` gives the indices of
+    /// them, as `arg_true` does.
     TheCondition,
     /// As many as the values of an argument: the indices `gather` takes, the elements that
     /// `search_sorted` looks for, one index for each.

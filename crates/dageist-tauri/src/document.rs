@@ -75,8 +75,8 @@ pub struct PairView {
     value: ArgumentView,
 }
 
-/// What an argument is. An integer or a float is not sent as a JSON number: the view draws the words the
-/// engine shows it as, and never needs to read it.
+/// What an argument is. An integer or a float is not sent as a JSON number: the view draws the
+/// words the engine shows it as, and never needs to read it.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum ArgumentView {

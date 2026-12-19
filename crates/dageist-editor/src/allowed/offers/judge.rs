@@ -570,9 +570,9 @@ pub(super) fn judge(
     } else {
         id
     };
-    // The columns an unnest writes are the keys of a join as many as the other side's keys are, which
-    // the tables measured as one, and are named by the fields, which the keys' names are asked of
-    // by what the document says: where it is a join's key, they do not say.
+    // The columns an unnest writes are the keys of a join as many as the other side's keys are,
+    // which the tables measured as one, and are named by the fields, which the keys' names are
+    // asked of by what the document says: where it is a join's key, they do not say.
     let unnested_in_key = id == "Expr.struct.unnest"
         && matches!(
             insertion_point.context.outer(),
@@ -587,8 +587,8 @@ pub(super) fn judge(
         && struct_gives
             .columns()
             .is_some_and(|columns| columns.is_empty());
-    // Beside another predicate of a filter an unnest is taken, which the tables, measured with it as
-    // the only one, refuse.
+    // Beside another predicate of a filter an unnest is taken, which the tables, measured with it
+    // as the only one, refuse.
     let unnested_among_predicates = id == "Expr.struct.unnest"
         && insertion_point.context.outer() == Outer::Filter
         && insertion_point.context.nested().is_none()
@@ -668,9 +668,10 @@ pub(super) fn judge(
         result_length = given;
     }
     // Where the values are evaluated on the rows of each group, a method that takes some of the
-    // values of one value, as `drop_nulls`, `unique`, `head` and `mode` do, gives a list of them for
-    // each group, which is many values and not the one value it takes them of: Polars keeps one value
-    // that a method keeps whole, as `sort` and `abs` do, and gathers what is taken into a list.
+    // values of one value, as `drop_nulls`, `unique`, `head` and `mode` do, gives a list of them
+    // for each group, which is many values and not the one value it takes them of: Polars keeps
+    // one value that a method keeps whole, as `sort` and `abs` do, and gathers what is taken
+    // into a list.
     if matches!(
         insertion_point.context.outer(),
         Outer::Aggregate | Outer::Having

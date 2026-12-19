@@ -112,8 +112,8 @@ fn kept_the_table(frame: &DataFrame) {
 
 // ---- remove ----------------------------------------------------------------
 
-/// Python's `remove(pl.col("b"))`: the rows where the predicate is true go, and the rows where it is
-/// false or null stay.
+/// Python's `remove(pl.col("b"))`: the rows where the predicate is true go, and the rows where it
+/// is false or null stay.
 #[test]
 fn remove_drops_the_rows_a_predicate_is_true_of_and_keeps_the_false_and_the_null() {
     let frame = stepped(
@@ -127,8 +127,8 @@ fn remove_drops_the_rows_a_predicate_is_true_of_and_keeps_the_false_and_the_null
     assert_eq!(uint8_values(&frame, "u"), [Some(2), Some(3)]);
 }
 
-/// The reverse of `filter(pl.col("i") > 2)`, which Python keeps the rows `3` and `4` of: `remove` keeps
-/// the row of the null too, which a comparison of a null gives as null.
+/// The reverse of `filter(pl.col("i") > 2)`, which Python keeps the rows `3` and `4` of: `remove`
+/// keeps the row of the null too, which a comparison of a null gives as null.
 #[test]
 fn remove_is_not_the_filter_of_the_rows_left_out_where_a_predicate_is_null() {
     let given = predicates(vec![expression_arg(col("i").gt(lit(2)))]);
@@ -140,8 +140,8 @@ fn remove_is_not_the_filter_of_the_rows_left_out_where_a_predicate_is_null() {
     assert_eq!(integers(&filtered, "i"), [Some(3), Some(4)]);
 }
 
-/// Python's `remove(pl.col("b"), pl.col("i") > 1)`: the predicates are combined with and, so only the
-/// row both are true of goes, and a row of a null stays.
+/// Python's `remove(pl.col("b"), pl.col("i") > 1)`: the predicates are combined with and, so only
+/// the row both are true of goes, and a row of a null stays.
 #[test]
 fn several_predicates_remove_the_rows_all_of_them_are_true_of() {
     let given = predicates(vec![
@@ -376,8 +376,8 @@ fn select_seq_gives_the_columns_it_is_asked_for_in_order() {
     );
 }
 
-/// Python's `select_seq(pl.col("u") + 1, y=pl.col("i").sum())`: a value of one row beside a column is
-/// repeated to its rows, as `select` does.
+/// Python's `select_seq(pl.col("u") + 1, y=pl.col("i").sum())`: a value of one row beside a column
+/// is repeated to its rows, as `select` does.
 #[test]
 fn select_seq_repeats_the_scalar_beside_a_column() {
     let given = Arguments::new()
@@ -432,8 +432,8 @@ fn with_columns_seq_replaces_a_column_of_the_same_name_and_adds_the_others_after
     );
 }
 
-/// Python's `with_columns_seq(t=pl.col("i").sum())`: the one value fills the rows of the new column;
-/// and `with_columns_seq()` keeps the table as it is.
+/// Python's `with_columns_seq(t=pl.col("i").sum())`: the one value fills the rows of the new
+/// column; and `with_columns_seq()` keeps the table as it is.
 #[test]
 fn with_columns_seq_repeats_the_scalar_and_of_no_expressions_keeps_the_table() {
     let given = Arguments::new().with(

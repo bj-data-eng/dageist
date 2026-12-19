@@ -131,15 +131,17 @@ pub(super) struct Cell {
     pub(super) other: DataFrame,
     /// The query written for Polars by hand, where the cell has one, and otherwise Polars is asked
     /// of the document by the harness's asker, which builds through the catalogue's functions and
-    /// holds none of the engine's refusals of what Polars panics on in the context a call is built.
+    /// holds none of the engine's refusals of what Polars panics on in the context a call is
+    /// built.
     pub(super) native: Option<LazyFrame>,
-    /// Whether the rows both give are compared in their values, which the engine's own query of the
-    /// document makes: not where Polars is given a query written by hand that the document's does
-    /// not match, as a list the engine takes as a literal series is.
+    /// Whether the rows both give are compared in their values, which the engine's own query of
+    /// the document makes: not where Polars is given a query written by hand that the
+    /// document's does not match, as a list the engine takes as a literal series is.
     pub(super) compares_values: bool,
-    /// The step that makes the keys of a group by a column, with how many keys there are, where the
-    /// cell holds Polars' keys to what Polars gives of the same keys as a column of a table: a
-    /// key of a group by that is not the values of that column is a value Polars never wrote.
+    /// The step that makes the keys of a group by a column, with how many keys there are, where
+    /// the cell holds Polars' keys to what Polars gives of the same keys as a column of a
+    /// table: a key of a group by that is not the values of that column is a value Polars
+    /// never wrote.
     pub(super) reference: Option<Reference>,
 }
 
@@ -330,8 +332,9 @@ pub(super) enum Came {
 }
 
 impl Came {
-    /// Whether the engine refused the document by a rule of the walk or by a limit, which Polars was
-    /// not asked to pass: not in words of Polars' own, which may be a panic made into an error.
+    /// Whether the engine refused the document by a rule of the walk or by a limit, which Polars
+    /// was not asked to pass: not in words of Polars' own, which may be a panic made into an
+    /// error.
     pub(super) fn refused_before_polars(&self) -> bool {
         matches!(self, Self::Walk(_) | Self::Limit(..))
     }
@@ -380,7 +383,8 @@ fn came(report: &Report) -> Came {
             other => format!("{other:?}: {}", refusal.refusal().reason()),
         });
     }
-    // The engine refuses a call by a rule where it builds the call, which the worker's gate allowed.
+    // The engine refuses a call by a rule where it builds the call, which the worker's gate
+    // allowed.
     if let RunOutcome::Refused(refused) = step.outcome()
         && let RunCause::NotAllowed(refusal) = refused.cause()
     {
@@ -800,10 +804,10 @@ pub(super) fn sort(cell: &Cell, context: Context, engine: &Came, polars: Option<
     }
 }
 
-/// What the worker, which the run may ask of the cell's document, says of it: the judgement as it was
-/// where the worker says what the engine says in this process, and a difference where it does not.
-/// A cell the engine's run panicked on in this process is asked of the worker alone, and only to
-/// say whether it ends it.
+/// What the worker, which the run may ask of the cell's document, says of it: the judgement as it
+/// was where the worker says what the engine says in this process, and a difference where it does
+/// not. A cell the engine's run panicked on in this process is asked of the worker alone, and only
+/// to say whether it ends it.
 pub(super) fn with_worker(cell: &Cell, engine: &Came, judged: Judged<Verdict>) -> Judged<Verdict> {
     let case = Case {
         document: cell.document.clone(),

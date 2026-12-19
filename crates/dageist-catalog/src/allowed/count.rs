@@ -49,8 +49,8 @@ impl Count {
     }
 
     /// How many values two columns hold that are put one after the other: the numbers added where
-    /// both are fixed, the most they can add up to where either is only a bound, and not known where
-    /// either is not.
+    /// both are fixed, the most they can add up to where either is only a bound, and not known
+    /// where either is not.
     #[must_use]
     pub const fn plus(self, other: Self) -> Self {
         match (self, other) {

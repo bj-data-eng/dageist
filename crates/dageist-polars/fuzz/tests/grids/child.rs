@@ -2,9 +2,9 @@
 //! asked.
 //!
 //! A segmentation fault ends a process and no `catch_unwind` reaches it, and a call may never
-//! return. A grid whose cells can make Polars read memory it does not own, or make it wait, asks the
-//! engine and Polars in a child: the test starts its own test binary again, to serve cells over its
-//! standard input and output, and reads one answer for each. Where the child ends, the cell is
+//! return. A grid whose cells can make Polars read memory it does not own, or make it wait, asks
+//! the engine and Polars in a child: the test starts its own test binary again, to serve cells over
+//! its standard input and output, and reads one answer for each. Where the child ends, the cell is
 //! sorted as what it did: the process the engine was asked in ended, or, where the engine had
 //! answered, the process Polars was asked in did, which is the outcome
 //! [`ChildEnded`](Kind::ChildEnded). Where the child does not answer in time, it is ended, and the
@@ -327,8 +327,8 @@ fn answer(words: &str) -> Verdict {
     Verdict(kind, said.to_owned())
 }
 
-/// How a child ended: by a signal or fatal Windows exception, by not answering in time, or otherwise,
-/// which is no end of a cell.
+/// How a child ended: by a signal or fatal Windows exception, by not answering in time, or
+/// otherwise, which is no end of a cell.
 enum Ending {
     Abnormal(String),
     /// It gave no answer in this long, and was ended.
@@ -337,8 +337,8 @@ enum Ending {
 }
 
 /// How a child whose output has closed ended. It is waited for no longer than [`WAIT`], and ended
-/// where it is still alive, which is no end of a cell's: a child that closes its output and lives on
-/// is a failure of the harness.
+/// where it is still alive, which is no end of a cell's: a child that closes its output and lives
+/// on is a failure of the harness.
 fn how_it_ended(child: &mut Child) -> Ending {
     let until = Instant::now() + WAIT;
     loop {

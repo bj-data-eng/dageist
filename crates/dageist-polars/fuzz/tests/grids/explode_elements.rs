@@ -1,5 +1,5 @@
-//! `Expr.explode`, `Expr.list.explode` and `Expr.arr.explode`, which give each element of a list or an
-//! array as a value of its own, held to Polars over grids, both ways.
+//! `Expr.explode`, `Expr.list.explode` and `Expr.arr.explode`, which give each element of a list or
+//! an array as a value of its own, held to Polars over grids, both ways.
 //!
 //! Each takes two Boolean keyword parameters, `empty_as_null` and `keep_nulls`, which Python takes
 //! as a `bool` and passes on as they are, and refuses one given `None`, or a value that is no
@@ -34,8 +34,8 @@
 //!   added to a column, as the key of `sort_by`, `top_k_by`, `min_by` and `max_by`, and as the key
 //!   of a group by whose aggregate reads a column, where the count the data decide meets the
 //!   table's rows, with no method after the explode, an aggregate and a call that keeps the values,
-//!   as the column and as a scalar of it, over the same receivers with four settings of the
-//!   Boolean parameters.
+//!   as the column and as a scalar of it, over the same receivers with four settings of the Boolean
+//!   parameters.
 //!
 //! Every grid asks each engine of Polars, the one it picks, the in-memory engine and the streaming
 //! engine, on a table of three rows and, beside it, on an empty table, as the tables count a
@@ -406,8 +406,8 @@ fn receivers() -> Choices<Receiver> {
 /// beside: one integer, string, date, datetime in a time zone, list of integers, of strings and of
 /// datetimes, array of integers and of dates, and a struct, so that the dtypes the methods read
 /// differently are each met; no float. Every other column of the world is left out by name, with
-/// the column of its dtype group (`Column::dtype_group`) that stands for it where there is one; the grid of the
-/// receivers crosses every column.
+/// the column of its dtype group (`Column::dtype_group`) that stands for it where there is one; the
+/// grid of the receivers crosses every column.
 const OWN_RECEIVERS: [&str; 10] = [
     "Int64",
     "String",
@@ -674,8 +674,8 @@ fn afters() -> Choices<After> {
 }
 
 /// The calls after each method in the grid of the values beside a column: an aggregate, which gives
-/// one value, and a call that keeps the values it follows, as the framework's axes say of the classes
-/// of numbers ([`axes::calls_that_do`]), each that needs no parameter.
+/// one value, and a call that keeps the values it follows, as the framework's axes say of the
+/// classes of numbers ([`axes::calls_that_do`]), each that needs no parameter.
 fn afters_beside() -> Choices<After> {
     Choices::new("call after")
         .with("nothing", After::nothing())
@@ -995,8 +995,8 @@ fn boolean_parameters_grid() -> Verdicts<Outcome> {
 }
 
 /// The grid of every context, for each method, over the receivers `own_receivers` names, as a
-/// column and as a scalar of it, with the four settings of the Boolean parameters `boolean_parameter_pairs`
-/// names, in each engine.
+/// column and as a scalar of it, with the four settings of the Boolean parameters
+/// `boolean_parameter_pairs` names, in each engine.
 fn contexts_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("explode-elements-contexts")
@@ -1067,8 +1067,8 @@ fn after_grid() -> Verdicts<Outcome> {
 /// and as the key of a group by whose aggregate reads a column, with each call after the explode
 /// the axis `call after` names (no method, an aggregate and a call that keeps the values, each as a
 /// plain call; none given arguments), over the receivers `own_receivers` names, as a column and as
-/// one value of it, with the four settings of the Boolean parameters `boolean_parameter_pairs` names, in each
-/// engine.
+/// one value of it, with the four settings of the Boolean parameters `boolean_parameter_pairs`
+/// names, in each engine.
 fn beside_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("explode-elements-beside")
@@ -1806,8 +1806,8 @@ pub(super) fn by_in_memory_engine(
     ]
 }
 
-/// What the walk and Polars say apart where a condition gives a filter its predicate: the one line of
-/// the list the grids of the methods share that these cells need.
+/// What the walk and Polars say apart where a condition gives a filter its predicate: the one line
+/// of the list the grids of the methods share that these cells need.
 fn known_of_a_filter() -> Vec<Known<Kind>> {
     [Known::new(
         Kind::WalkRefusesOnly,

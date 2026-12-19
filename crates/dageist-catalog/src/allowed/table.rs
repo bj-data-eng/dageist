@@ -455,8 +455,8 @@ impl OptionLine {
     }
 }
 
-/// One line of the table of counts: an expression of a [`ResultLength`] standing in a context, with the
-/// expression ending there.
+/// One line of the table of counts: an expression of a [`ResultLength`] standing in a context, with
+/// the expression ending there.
 ///
 /// The context table measures each entry as the entry gives it. How many values an expression
 /// gives is not the entry's alone, since a method that follows a count keeps it, so this table
@@ -763,11 +763,11 @@ pub fn has_a_subject(entry: &catalog::Entry) -> bool {
     is_method(entry) || subject_of(entry).is_some()
 }
 
-/// The methods whose answer depends on the inner dtype of a list or an array, where Polars coerces it
-/// with another operand or fills, orders or compares by it: arithmetic finds the supertype of the
-/// inner dtype and the other operand, a comparison of lists compares elements that may have no
-/// common supertype, and a fill, a replacement, a search and a shift broadcast the value they are given
-/// to the elements. `to_physical` gives the elements of a list or an array the dtype Polars
+/// The methods whose answer depends on the inner dtype of a list or an array, where Polars coerces
+/// it with another operand or fills, orders or compares by it: arithmetic finds the supertype of
+/// the inner dtype and the other operand, a comparison of lists compares elements that may have no
+/// common supertype, and a fill, a replacement, a search and a shift broadcast the value they are
+/// given to the elements. `to_physical` gives the elements of a list or an array the dtype Polars
 /// stores them as, which is another for a `Date` or a `Datetime` than for an integer. The
 /// business-day calls are here too: their holidays are a list of dates, and Polars refuses a list
 /// of any other inner dtype. A test that runs Polars on every class holds this list to the methods
@@ -852,7 +852,8 @@ pub const COERCING: [&str; 16] = [
     "polars.sum_horizontal",
 ];
 
-/// Whether the function `entry` coerces the expressions it is given in one dtype, as [`COERCING`] says.
+/// Whether the function `entry` coerces the expressions it is given in one dtype, as [`COERCING`]
+/// says.
 #[must_use]
 pub fn coerces(entry: &str) -> bool {
     COERCING.contains(&entry)
@@ -1291,9 +1292,9 @@ impl fmt::Display for ResultDtype {
     }
 }
 
-// How a refusal writes a class of dtypes where it holds no dtype of the class in full. This is not how
-// the tables write a dtype, which is above: a class stands for every dtype it holds, so it is written
-// with no parameter that a dtype of it has.
+// How a refusal writes a class of dtypes where it holds no dtype of the class in full. This is not
+// how the tables write a dtype, which is above: a class stands for every dtype it holds, so it is
+// written with no parameter that a dtype of it has.
 
 impl Inner {
     /// The name of the class of it that a refusal writes: Polars' name for the dtype, with no
@@ -1312,10 +1313,10 @@ impl Representative {
     /// The class as a refusal writes it where it holds no dtype of the class in full: Polars' name
     /// for the dtype with no time unit, time zone, precision, scale, field or width that the class
     /// does not say, such as `Datetime`, `Duration`, `Decimal`, `Struct`, `List(Datetime)` and
-    /// `Array(Int64)`; the caller sets it in code font. A class that is one dtype is written as that
-    /// dtype, such as `Int64`, `String` and `Date`. [`name`](Self::name) writes the one example of
-    /// the class that the tables were measured on, which is the key of a line of the tables and no
-    /// dtype that a case was given.
+    /// `Array(Int64)`; the caller sets it in code font. A class that is one dtype is written as
+    /// that dtype, such as `Int64`, `String` and `Date`. [`name`](Self::name) writes the one
+    /// example of the class that the tables were measured on, which is the key of a line of the
+    /// tables and no dtype that a case was given.
     #[must_use]
     pub fn class_name(self) -> String {
         match self {

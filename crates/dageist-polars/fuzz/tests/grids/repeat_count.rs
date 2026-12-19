@@ -45,8 +45,9 @@ struct Point {
     rows: Option<usize>,
 }
 
-/// Every entry that makes values by a count `n` that its arguments fix, from the catalogue: `repeat` and
-/// those the catalogue counts as it does, which a range is not, for it has no count `n`.
+/// Every entry that makes values by a count `n` that its arguments fix, from the catalogue:
+/// `repeat` and those the catalogue counts as it does, which a range is not, for it has no count
+/// `n`.
 fn entries() -> Choices<&'static str> {
     Choices::of(
         "entry",

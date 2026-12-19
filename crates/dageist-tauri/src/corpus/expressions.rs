@@ -70,8 +70,8 @@ impl<'a> Planner<'a> {
     }
 
     /// The contexts and classes, in the order of the grid, where the engine allows the entry
-    /// numbered `entry` after a value of `result_length` that an expression can be brought to: first those
-    /// where an expression may end at it, then the others, at most `most` of each.
+    /// numbered `entry` after a value of `result_length` that an expression can be brought to:
+    /// first those where an expression may end at it, then the others, at most `most` of each.
     pub(super) fn insertion_points(
         &mut self,
         entry: usize,
@@ -168,8 +168,8 @@ fn result_length_of(after: After) -> Option<ResultLength> {
     }
 }
 
-/// The expression that holds the method `target` after a value of `class` and `result_length` in the
-/// `context`th context, and as many methods after it as the engine allows and no expression has
+/// The expression that holds the method `target` after a value of `class` and `result_length` in
+/// the `context`th context, and as many methods after it as the engine allows and no expression has
 /// held yet, up to [`MOST_METHODS`].
 fn long_expression(
     planner: &mut Planner<'_>,
@@ -210,10 +210,10 @@ fn long_expression(
             break;
         }
         // The values of a column that holds the lists of a `list.diff` are not read by Polars'
-        // streaming engine once a method takes a value out of the `List` of each row, on the all-null columns
-        // the corpus runs on, though the walk allows it: any reduction of them panics at the check
-        // of the dtype of its values, or at an `Option::unwrap` (a Polars bug candidate, #292). The
-        // expression ends at that method.
+        // streaming engine once a method takes a value out of the `List` of each row, on the
+        // all-null columns the corpus runs on, though the walk allows it: any reduction of
+        // them panics at the check of the dtype of its values, or at an `Option::unwrap` (a
+        // Polars bug candidate, #292). The expression ends at that method.
         if methods
             .iter()
             .any(|(method, _)| *method == "Expr.list.diff")

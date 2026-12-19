@@ -71,8 +71,8 @@ fn only_a_numeric_or_boolean_literal_without_an_explicit_dtype_is_a_scalar_witho
 
 /// The columns Python's `LazyFrame.fill_null` fills of each Python type, as `lazyframe/frame.py` of
 /// Python Polars 2.2.0 picks them: a bool fills the Boolean columns, an int the integers, the
-/// floats and the decimals where `matches_supertype` is set and `Int64` where it is not, a float the
-/// same and `Float64`, and each the columns of the dtype Null.
+/// floats and the decimals where `matches_supertype` is set and `Int64` where it is not, a float
+/// the same and `Float64`, and each the columns of the dtype Null.
 #[test]
 fn a_scalar_without_dtype_fills_the_columns_of_its_python_type_and_the_dtype_null() {
     use Representative as R;
@@ -321,8 +321,9 @@ fn a_shift_is_refused_a_fill_that_has_no_dtype_in_common_and_the_rest_is_left_to
         .expect("a `Binary` shifted with an `Int64` fill is refused")
         .1;
     assert_eq!(said, "`fill_value` is `Int64`");
-    // A fill held as a dtype is judged as its class: a `String` and a `Null` are taken by a `Binary`,
-    // another dtype is not, and a dtype that no class stands for is left to the tables.
+    // A fill held as a dtype is judged as its class: a `String` and a `Null` are taken by a
+    // `Binary`, another dtype is not, and a dtype that no class stands for is left to the
+    // tables.
     let binary = Shifted::Opaque(Opaque::Binary);
     assert!(forbids_shift_fill(binary, ShiftFill::Dtype(&Dtype::Int64)).is_some());
     assert!(forbids_shift_fill(binary, ShiftFill::Dtype(&Dtype::String)).is_none());
@@ -334,9 +335,9 @@ fn a_shift_is_refused_a_fill_that_has_no_dtype_in_common_and_the_rest_is_left_to
     assert!(forbids_shift_fill(binary, ShiftFill::Dtype(&unclassified)).is_none());
 }
 
-/// The clause of a shifted `Binary` names the fill by the dtype given where the caller holds it, and
-/// by its class alone where it does not, with no time unit, time zone, precision, scale, field or
-/// width that was not given.
+/// The clause of a shifted `Binary` names the fill by the dtype given where the caller holds it,
+/// and by its class alone where it does not, with no time unit, time zone, precision, scale, field
+/// or width that was not given.
 #[test]
 fn the_clause_of_a_shift_fill_names_the_dtype_given_or_the_class_alone() {
     use Representative as R;

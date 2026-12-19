@@ -489,7 +489,9 @@ cargo fmt --all -- --check
 ```
 
 The command prints nothing and exits successfully when all Rust sources are
-formatted.
+formatted. [rustfmt.toml](../rustfmt.toml) also holds comments to 100 characters,
+with options that need the pinned nightly toolchain; the API tool's own check
+reads the same file.
 
 ## Check The Public API Audits
 

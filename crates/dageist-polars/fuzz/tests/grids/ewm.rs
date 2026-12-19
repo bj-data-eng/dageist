@@ -2,10 +2,10 @@
 //!
 //! An exponentially weighted method takes a statistic of the values before each row, each weighted
 //! by how long ago it came. The methods are the catalogue's entries whose names begin with
-//! `Expr.ewm_`: four that weigh by the rows, `ewm_mean`, `ewm_sum`, `ewm_std` and `ewm_var`, and two
-//! that weigh by the time between the rows of a key, `ewm_mean_by` and `ewm_sum_by`. A method that
-//! the left-out list still waits to catalogue fails the grids as they are built, so that none is
-//! missed.
+//! `Expr.ewm_`: four that weigh by the rows, `ewm_mean`, `ewm_sum`, `ewm_std` and `ewm_var`, and
+//! two that weigh by the time between the rows of a key, `ewm_mean_by` and `ewm_sum_by`. A method
+//! that the left-out list still waits to catalogue fails the grids as they are built, so that none
+//! is missed.
 //!
 //! The four methods over the rows are given their decay by one of `com`, `span`, `half_life` and
 //! `alpha`, as Python's `_prepare_alpha` reads them: exactly one of the four is given, each in the
@@ -42,9 +42,8 @@
 //!   JSON, which holds neither;
 //! - the settings are crossed with a decay of `com` of one half, which every range takes, so that
 //!   the one parameter a cell varies is the only one that differs from cell to cell;
-//! - the half-lives of a method of `_by` are crossed with a receiver of `Int64` only:
-//!   the half-life is read of the key and not of the values, and the grid of the keys crosses every
-//!   receiver.
+//! - the half-lives of a method of `_by` are crossed with a receiver of `Int64` only: the half-life
+//!   is read of the key and not of the values, and the grid of the keys crosses every receiver.
 
 use dageist_catalog::{Entry, Reason as LeftOutReason};
 use dageist_engine_contract::DocumentDtype;
@@ -356,8 +355,8 @@ fn expression(spec: &Spec) -> Result<Value, String> {
         let (key_start, mut key_methods) =
             given(key, *form, spec.expression_context, "as the key")?;
         if spec.expression_context == ExpressionContext::PivotAggregate {
-            // The group's values are all a pivot's aggregate reads, so its key is those values, cast
-            // to the dtype of the key.
+            // The group's values are all a pivot's aggregate reads, so its key is those values,
+            // cast to the dtype of the key.
             let word = DocumentDtype::new(
                 from_polars_dtype(&key.dtype),
                 dageist_polars_fuzz::asked_policy(),

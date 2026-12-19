@@ -6,9 +6,9 @@
 //! its own list is its `exprs`. A case of a condition is a `when` and a `then` after the
 //! first; the first case is the `when` that begins the expression.
 //!
-//! The `Location` of a list is the way to the argument of its parameter, and the `Location` of an item
-//! that of the list and one more segment. The `Location` of a group, or of a condition, is that of
-//! the expression that holds it.
+//! The `Location` of a list is the way to the argument of its parameter, and the `Location` of an
+//! item that of the list and one more segment. The `Location` of a group, or of a condition, is
+//! that of the expression that holds it.
 
 use dageist_engine_contract::{Call, Expression, Root, Value};
 
@@ -66,8 +66,8 @@ impl Document {
     ///
     /// When `entry` is not in the catalogue ([`EditProblem::UnknownEntry`]), makes no group
     /// ([`EditProblem::NotAGroup`]) or cannot begin an expression, or the group cannot be made
-    /// ([`EditProblem::Refused`]); when the `Location` names no argument ([`EditProblem::Absent`]) or
-    /// no list ([`EditProblem::WrongLocation`]), or the list holds no item to group
+    /// ([`EditProblem::Refused`]); when the `Location` names no argument ([`EditProblem::Absent`])
+    /// or no list ([`EditProblem::WrongLocation`]), or the list holds no item to group
     /// ([`EditProblem::Absent`]). Whether the items are conditions is the walk's to judge, as for
     /// any other edit.
     pub fn group_items(&self, list: &Location, entry: &str) -> Result<Self, EditError> {
@@ -142,9 +142,9 @@ impl Document {
     /// The document with a further case put into the condition at `condition`, an expression
     /// that begins with `polars.when`, as the `at`th of its further cases, counted from the case
     /// after the first. `at` is the number of further cases to add it at the end, before the
-    /// `otherwise`. The case is a test, as [`insert_predicate`](Self::insert_predicate) makes one, and a
-    /// value still to be given. The methods of the condition are named again for where they now
-    /// stand: a first further case follows `then` with `Then.when`, any other with
+    /// `otherwise`. The case is a test, as [`insert_predicate`](Self::insert_predicate) makes one,
+    /// and a value still to be given. The methods of the condition are named again for where
+    /// they now stand: a first further case follows `then` with `Then.when`, any other with
     /// `ChainedThen.when`, and the `otherwise` is that of the last case.
     ///
     /// # Errors

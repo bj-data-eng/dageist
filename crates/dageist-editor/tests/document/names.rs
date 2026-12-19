@@ -1,5 +1,5 @@
-//! What the walk says of the names an expression is written under: `alias` and the methods of `name`
-//! follow the name along an expression, and the walk says no name where it cannot tell. The
+//! What the walk says of the names an expression is written under: `alias` and the methods of
+//! `name` follow the name along an expression, and the walk says no name where it cannot tell. The
 //! independent Polars plan for these cases is in the `output_names` grid of the engine's harness.
 
 use dageist_editor::document::{Document, Walk, WalkedExpression};

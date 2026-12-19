@@ -19,8 +19,8 @@ pub(super) fn arrays_of_other_widths(values: &[Valued], widths: &[Option<usize>]
             .all(|width| width.is_some() && *width == arrays[0])
 }
 
-/// The widths of the values of a condition that are arrays, as a clause names them: `widths 2 and 3`,
-/// a width that is not known said so.
+/// The widths of the values of a condition that are arrays, as a clause names them: `widths 2 and
+/// 3`, a width that is not known said so.
 pub(super) fn array_widths(values: &[Valued], widths: &[Option<usize>]) -> String {
     let named: Vec<String> = values
         .iter()
@@ -36,7 +36,8 @@ pub(super) fn array_widths(values: &[Valued], widths: &[Option<usize>]) -> Strin
     }
 }
 
-/// Whether the values of a condition that are structs are not all of one set of fields that is known.
+/// Whether the values of a condition that are structs are not all of one set of fields that is
+/// known.
 pub(super) fn structs_of_other_fields(values: &[Valued], structs: &[Option<Fields>]) -> bool {
     let held: Vec<&Option<Fields>> = values
         .iter()

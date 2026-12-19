@@ -1445,7 +1445,8 @@ fn full_credit_parks_only_after_settle_and_pins_only_after_the_exact_ack() {
             .acknowledge(WriteScope::Request(first), Ok(WriteStatus::Flushed))
             .unwrap()
     );
-    // If the dispatcher had resolved the prospective token earlier, the job would be a typed rejection.
+    // If the dispatcher had resolved the prospective token earlier, the job would be a typed
+    // rejection.
     let owner = HandleOwner::new();
     connection
         .resources

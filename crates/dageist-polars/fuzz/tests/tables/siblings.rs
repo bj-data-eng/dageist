@@ -100,7 +100,8 @@ fn measure_the_siblings() {
         .collect();
     let found = in_parallel(&jobs, |job| {
         let line = dtype_line(job);
-        // What a panic of Polars' says is no judgment of the element, and what refuses it is a rule.
+        // What a panic of Polars' says is no judgment of the element, and what refuses it is a
+        // rule.
         let panicked = matches!(
             &line.outcome,
             Outcome::Refused(reason) if reason.text.starts_with("Polars panicked")

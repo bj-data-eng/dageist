@@ -177,12 +177,12 @@ pub struct Observed {
     pub expressions: Vec<SeenExpression>,
     /// Whether a column of the other table is paired with keys that Polars gives different dtypes,
     /// or with a key of a dtype that no column can have, a struct with two fields of one name.
-    /// Polars refuses the join for that when no dtype of the column fits them all, which the tables
-    /// are not asked about, and joins integers of different widths.
+    /// Polars refuses the join for that when no dtype of the column fits them all, which the
+    /// tables are not asked about, and joins integers of different widths.
     pub keys_conflict: bool,
     /// Where the step engine and [`asked`] differ in what they say of a step the walk allows, when
-    /// the case was observed with that check: they must say the same, or what the target takes of a
-    /// step the walk refuses, which only [`asked`] runs, is not what the engine would say.
+    /// the case was observed with that check: they must say the same, or what the target takes of
+    /// a step the walk refuses, which only [`asked`] runs, is not what the engine would say.
     pub drift: Option<String>,
 }
 
@@ -263,10 +263,11 @@ fn run_on(document: &Document, frames: &Frames, check: bool) -> Observed {
 /// not seen (the issue 234).
 pub const NAMINGS: usize = 8;
 
-/// A step that groups may hold two refusals of the rows, as two subexpressions of its keys that Polars
-/// evaluates at once, and it names either from run to run. The step is run again and the refusal
-/// it is said to give is the smallest in words of those it named, as its shape and then as it is written, so that the engine, the asker and
-/// the limits that ask again say the same of it (the issue 234).
+/// A step that groups may hold two refusals of the rows, as two subexpressions of its keys that
+/// Polars evaluates at once, and it names either from run to run. The step is run again and the
+/// refusal it is said to give is the smallest in words of those it named, as its shape and then as
+/// it is written, so that the engine, the asker and the limits that ask again say the same of it
+/// (the issue 234).
 fn name_one_refusal(
     document: &Document,
     observed: &mut Observed,
@@ -755,8 +756,8 @@ pub fn refused_in_memory(case: &Case) -> Option<String> {
     refused_in_memory_on(case, Tables::default())
 }
 
-/// As [`refused_in_memory`], on the tables `tables` changes: a subexpression of a join's right key stands
-/// on the other table's columns, which are the left ones where that is asked.
+/// As [`refused_in_memory`], on the tables `tables` changes: a subexpression of a join's right key
+/// stands on the other table's columns, which are the left ones where that is asked.
 pub fn refused_in_memory_on(case: &Case, tables: Tables) -> Option<String> {
     let frames = tables.of(case, &[DataType::Int64]);
     let tables = |name: &str| frames.table(name, false);
@@ -864,9 +865,10 @@ mod tests {
 
     #[test]
     fn a_case_a_derived_case_makes_past_what_a_sample_may_ask_stops_before_polars_is_asked() {
-        // The case `evaluate` accepted has subexpressions, and literals made columns, that `observe` asks
-        // as cases of their own; one of them past the bound is a defect of the harness. 1,001
-        // values on three rows is past it, and few enough to ask if the guard were not wired.
+        // The case `evaluate` accepted has subexpressions, and literals made columns, that
+        // `observe` asks as cases of their own; one of them past the bound is a defect of
+        // the harness. 1,001 values on three rows is past it, and few enough to ask if the
+        // guard were not wired.
         let frames = Frames::new(
             Representative::Int64,
             Representative::Int64,
@@ -1271,7 +1273,8 @@ mod tests {
         let (rule, location) = refused_by(&truncating("Date", "2d12h"));
         assert_eq!(rule, "duration-is-valid");
         assert!(parameter(&location, "every"), "{location:?}");
-        // A date in a time zone is a `Datetime` made of subexpressions, as `polars.datetime` makes one.
+        // A date in a time zone is a `Datetime` made of subexpressions, as `polars.datetime` makes
+        // one.
         let (rule, location) = refused_by(&kept(
             "fixed-a-length-of-days-and-hours-for-a-moment-in-a-zone.case",
         ));

@@ -1,6 +1,6 @@
 //! The nine methods that follow another column, look for a value or ask what a dtype holds, built
-//! through the catalogue and run on small tables. The expected values are written here by hand: each
-//! is arithmetic or what Python Polars 2.2.0 gives, and the test says which.
+//! through the catalogue and run on small tables. The expected values are written here by hand:
+//! each is arithmetic or what Python Polars 2.2.0 gives, and the test says which.
 
 use polars::prelude::{DataFrame, DataType, Expr, IntoLazy, NULL, TimeUnit, col, df, lit};
 
@@ -105,12 +105,12 @@ fn min_by_and_max_by_give_the_value_where_the_key_is_lowest_and_highest() {
     ));
 }
 
-/// The rows whose key is the highest are the ones it gives: with the keys 3, 1, 2, 5 the two largest
-/// are the rows 40 and 10, and the two smallest 20 and 30, which Python Polars 2.2.0 gives for
-/// `top_k_by("by", 2)` and `bottom_k_by("by", 2)`. The order of the rows it gives is not what Polars
-/// promises, and the in-memory and the streaming engines give it differently, so the rows are
-/// compared sorted. A reversed key ranks the other way, so the two calls swap what they give, and a
-/// count that is not given is 5, which is all four rows.
+/// The rows whose key is the highest are the ones it gives: with the keys 3, 1, 2, 5 the two
+/// largest are the rows 40 and 10, and the two smallest 20 and 30, which Python Polars 2.2.0 gives
+/// for `top_k_by("by", 2)` and `bottom_k_by("by", 2)`. The order of the rows it gives is not what
+/// Polars promises, and the in-memory and the streaming engines give it differently, so the rows
+/// are compared sorted. A reversed key ranks the other way, so the two calls swap what they give,
+/// and a count that is not given is 5, which is all four rows.
 #[test]
 fn top_k_by_and_bottom_k_by_give_the_values_of_the_highest_and_lowest_keys() {
     let frame = ranked();
@@ -159,7 +159,8 @@ fn top_k_by_and_bottom_k_by_give_the_values_of_the_highest_and_lowest_keys() {
 }
 
 /// A count that is not given is 5, as Python Polars 2.2.0 gives of `top_k_by("k")` and
-/// `bottom_k_by("k")` on a column of seven rows: the five rows of the highest keys and of the lowest.
+/// `bottom_k_by("k")` on a column of seven rows: the five rows of the highest keys and of the
+/// lowest.
 #[test]
 fn top_k_by_and_bottom_k_by_give_five_rows_where_no_count_is_given() {
     let frame = df!("x" => [1i64, 2, 3, 4, 5, 6, 7], "by" => [1i64, 2, 3, 4, 5, 6, 7]).unwrap();
@@ -361,8 +362,8 @@ fn top_k_and_bottom_k_keep_the_rows_of_the_highest_and_lowest_keys() {
 }
 
 /// A list of no key is a call that Python passes on as it is: the steps keep the first rows of the
-/// table in its order, as Python Polars 2.2.0 gives of `top_k(2, by=[])` and `bottom_k(2, by=[])` of
-/// the rows 10, 20 and 30 (10 and 20, in both engines), and the ranking methods of an expression
+/// table in its order, as Python Polars 2.2.0 gives of `top_k(2, by=[])` and `bottom_k(2, by=[])`
+/// of the rows 10, 20 and 30 (10 and 20, in both engines), and the ranking methods of an expression
 /// build the call, which Polars panics on where it runs rows (a Polars bug candidate, #292), so it
 /// is not run.
 #[test]

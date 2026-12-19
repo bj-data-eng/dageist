@@ -638,8 +638,8 @@ fn an_operator_of_a_struct_and_a_list_names_the_list_given_and_not_the_operator(
 
 #[test]
 fn a_struct_with_a_field_that_is_not_numeric_is_refused_with_the_field_and_its_dtype() {
-    // The clause is Polars' own error, with the name and the dtype of the field, which the rule draws
-    // as dageist's words.
+    // The clause is Polars' own error, with the name and the dtype of the field, which the rule
+    // draws as dageist's words.
     let refusal = refused_by(
         Rule::StructArithmeticNeedsNumbers,
         method(

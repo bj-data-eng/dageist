@@ -796,9 +796,10 @@ fn a_zero_interval_is_refused_where_polars_gives_no_values_for_the_end_before_th
 
 #[test]
 fn a_count_of_exactly_one_is_refused_as_every_argument_that_polars_broadcasts_it_to() {
-    // Stricter by design, as for a select beside the rows: the streaming engine meets a count of one
-    // with each of the values of an operand, a fill and an exponent, where Python's in-memory
-    // engine refuses it. A count is not one value, and the editor refuses all of them.
+    // Stricter by design, as for a select beside the rows: the streaming engine meets a count of
+    // one with each of the values of an operand, a fill and an exponent, where Python's
+    // in-memory engine refuses it. A count is not one value, and the editor refuses all of
+    // them.
     let one = || {
         int_range(vec![
             ("start", integer_literal(0)),
@@ -992,7 +993,8 @@ fn a_repeat_of_a_list_or_an_array_is_taken_as_polars_takes_it() {
     // Python Polars 2.2.0: `repeat(l.first(), 3)` of a column of lists gives three lists, and so do
     // arrays. The tables made one value of a dtype by casting a number to it, which no list, array
     // or struct takes, and refused them with a reason that is not true of the value. A struct is
-    // measured with the first value of a column of two fields, and a column of one field is taken too.
+    // measured with the first value of a column of two fields, and a column of one field is taken
+    // too.
     let mut found = Vec::new();
     for column in ["l", "arr", "st"] {
         let value = on_column(column, vec![call("Expr.first", json!({}))]);

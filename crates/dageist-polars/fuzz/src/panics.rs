@@ -107,7 +107,8 @@ static NEXT: AtomicU64 = AtomicU64::new(0);
 static GATE: RwLock<()> = RwLock::new(());
 
 thread_local! {
-    /// Whether this thread is in a [`watch`], which an ask made inside another is not given its own.
+    /// Whether this thread is in a [`watch`], which an ask made inside another is not given its
+    /// own.
     static WATCHING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     /// Whether this thread is in a [`beside`], which holds the gate an ask would hold.
     static BESIDE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };

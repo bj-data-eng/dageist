@@ -141,9 +141,9 @@ fn integer_literal(value: i64) -> Value {
     share(json!({ "integer": value }))
 }
 
-/// Python runs the method of an expression of `shift` over every column, so the walk asks the tables
-/// of `Expr.shift` for each column with the count and the fill the step is given, and refuses where
-/// the method does, at the argument of the step.
+/// Python runs the method of an expression of `shift` over every column, so the walk asks the
+/// tables of `Expr.shift` for each column with the count and the fill the step is given, and
+/// refuses where the method does, at the argument of the step.
 #[test]
 fn the_walk_judges_the_count_and_the_fill_of_a_shift_for_each_column() {
     let shifted = |given: Value| walked(&one("LazyFrame.shift", given));
@@ -175,10 +175,10 @@ fn literal(value: Value, word: Option<&str>) -> Value {
     expression_from(call("polars.lit", arguments), vec![])
 }
 
-/// Whether the walk of `LazyFrame.fill_null` of `value`, with `matches_supertype` as given, asks the
-/// tables of `Expr.fill_null` of the column of `dtype`, which a refusal at the step shows where the
-/// tables refuse the value beside the dtype: a date has no supertype with a Boolean, and a list is
-/// filled with no number.
+/// Whether the walk of `LazyFrame.fill_null` of `value`, with `matches_supertype` as given, asks
+/// the tables of `Expr.fill_null` of the column of `dtype`, which a refusal at the step shows where
+/// the tables refuse the value beside the dtype: a date has no supertype with a Boolean, and a list
+/// is filled with no number.
 fn fills(value: Value, supertype: Option<bool>, dtype: Dtype) -> bool {
     let mut given = json!({ "value": value });
     if let Some(supertype) = supertype {
@@ -221,8 +221,8 @@ fn the_walk_asks_a_fill_of_the_columns_python_fills() {
             );
         }
     }
-    // Which numbers' columns a bare number fills is the pick the catalogue tests, and the grids of the
-    // dtypes hold to Polars; a table of numbers takes the number written or given a dtype.
+    // Which numbers' columns a bare number fills is the pick the catalogue tests, and the grids of
+    // the dtypes hold to Polars; a table of numbers takes the number written or given a dtype.
     let numbers = schema([
         ("a", Dtype::Int64),
         ("f", Dtype::Float64),
@@ -239,7 +239,8 @@ fn the_walk_asks_a_fill_of_the_columns_python_fills() {
         );
         assert!(walk.refusal().is_none());
     }
-    // A strategy fills every column, and a column that Polars cannot fill by it is refused at the step.
+    // A strategy fills every column, and a column that Polars cannot fill by it is refused at the
+    // step.
     let by = |word: &str, source: &dageist_engine_contract::Schema| {
         walked_over(
             &one(
@@ -388,8 +389,8 @@ fn a_shift_of_a_nested_or_unclassified_column_refuses_a_numeric_fill() {
             );
         }
     }
-    // A fill of a dtype of its own is the rule's where the shifted dtype has no class, and the tables'
-    // where it has one.
+    // A fill of a dtype of its own is the rule's where the shifted dtype has no class, and the
+    // tables' where it has one.
     for (label, source) in &opaque {
         for fill in [
             literal(json!({ "boolean": true }), None),
@@ -511,8 +512,8 @@ fn a_clear_holds_a_count_and_no_expression() {
     );
 }
 
-/// The rule a refusal comes from and the `Location` it is at, as `rule_of` reads them, for a step of
-/// the table of `source`.
+/// The rule a refusal comes from and the `Location` it is at, as `rule_of` reads them, for a step
+/// of the table of `source`.
 fn rule_over(text: &str, source: &dageist_engine_contract::Schema) -> Option<(String, String)> {
     rule_of(&walked_over(text, source))
 }
@@ -524,8 +525,8 @@ fn pairs_of(entries: &[(&str, &str)]) -> Value {
         .collect::<Vec<_>>() })
 }
 
-/// A cast is judged for each pair by what the tables say of `Expr.cast` of that column to that dtype,
-/// at the pair that is refused.
+/// A cast is judged for each pair by what the tables say of `Expr.cast` of that column to that
+/// dtype, at the pair that is refused.
 #[test]
 fn a_cast_is_judged_for_each_pair_by_the_cast_of_its_column() {
     let table = schema([
@@ -563,9 +564,9 @@ fn a_cast_is_judged_for_each_pair_by_the_cast_of_its_column() {
         "{}",
         refusal.refusal().reason()
     );
-    // A list is a target a document writes: a list is cast to a list of another element, and a whole
-    // number is refused one, as Python Polars 2.2.0 does (`casting from Int64 to list type is not
-    // supported`).
+    // A list is a target a document writes: a list is cast to a list of another element, and a
+    // whole number is refused one, as Python Polars 2.2.0 does (`casting from Int64 to list
+    // type is not supported`).
     let lists = schema([
         ("a", Dtype::Int64),
         ("l", Dtype::List(Box::new(Dtype::Int64))),
@@ -616,8 +617,8 @@ fn a_cast_of_one_dtype_is_judged_for_every_column() {
     assert!(cast("Boolean", Some(false)).refusal().is_some());
 }
 
-/// A string column cast to `Float64` is refused for the conversion in Polars' words, in either form of
-/// `dtypes`, with nothing of the frame the tables were measured on: no column `a`, no count of
+/// A string column cast to `Float64` is refused for the conversion in Polars' words, in either form
+/// of `dtypes`, with nothing of the frame the tables were measured on: no column `a`, no count of
 /// values and no sample values.
 #[test]
 fn a_string_column_cast_to_float64_is_refused_without_the_frame_the_tables_were_measured_on() {
@@ -775,8 +776,8 @@ fn an_unnest_is_refused_a_column_that_is_no_struct_and_a_name_it_makes_twice() {
     );
 }
 
-/// The names an unpivot gives are two names, and no column of the table, whether the step reads it as
-/// `on`, as `index` or leaves it out.
+/// The names an unpivot gives are two names, and no column of the table, whether the step reads it
+/// as `on`, as `index` or leaves it out.
 #[test]
 fn an_unpivot_is_refused_a_name_that_is_a_column_or_the_name_of_the_other() {
     let table = schema([
@@ -937,8 +938,8 @@ fn an_explode_is_refused_no_column_and_reads_a_name_written_twice_as_one() {
     assert_eq!(explode(json!({ "columns": columns(&["^k$"]) })), None);
 }
 
-/// An unnest reads a struct written twice as one, a list of none as unnesting none, and a pattern as
-/// picking columns the walk does not read.
+/// An unnest reads a struct written twice as one, a list of none as unnesting none, and a pattern
+/// as picking columns the walk does not read.
 #[test]
 fn an_unnest_reads_a_name_written_twice_as_one_and_a_list_of_none_as_none() {
     let fields = |names: &[&str]| {
@@ -1116,7 +1117,8 @@ fn an_unpivot_of_any_number_of_columns_is_refused_where_polars_folds_their_dtype
     for on in [["i", "u", "d"], ["u", "i", "t"]] {
         assert!(refuses(&on), "{on:?}");
     }
-    // The same three in the order that has one, and in another that gives another: the order decides.
+    // The same three in the order that has one, and in another that gives another: the order
+    // decides.
     for on in [["d", "u", "i"], ["i", "d", "u"]] {
         assert!(!refuses(&on), "{on:?}");
     }
@@ -1198,8 +1200,8 @@ fn an_unpivot_of_arrays_of_other_widths_or_structs_of_other_fields_is_not_known(
         (vec!["s1", "s2"], "fields"),
         (vec!["s1", "s2", "i"], "fields"),
         // The supertype of an integer and a decimal is a decimal of a precision the tables do not
-        // say: Polars gives 38 digits for an integer of 64 bits and the decimal's own for one of 8,
-        // and resolves no dtype for it and a date after it.
+        // say: Polars gives 38 digits for an integer of 64 bits and the decimal's own for one of
+        // 8, and resolves no dtype for it and a date after it.
         (vec!["i", "m"], "`unpivot` combines"),
         (vec!["i", "m", "d"], "`unpivot` combines"),
     ] {
@@ -1225,9 +1227,9 @@ fn an_unpivot_of_arrays_of_other_widths_or_structs_of_other_fields_is_not_known(
     }
 }
 
-/// How strict a cast is changes what the tables say of it: the same pair is judged as the cast of an
-/// expression that is strict where `strict` is not given or is true, and as one that is not where
-/// it is false.
+/// How strict a cast is changes what the tables say of it: the same pair is judged as the cast of
+/// an expression that is strict where `strict` is not given or is true, and as one that is not
+/// where it is false.
 #[test]
 fn a_cast_is_judged_as_strict_or_not_as_it_is_given() {
     let table = schema([("s", Dtype::String)]);

@@ -190,9 +190,9 @@ fn calls_of(document: &Document) -> Vec<&Call> {
 /// list of many values is refused by the rule that the values a call meets meet in count, and the
 /// argument that `is_in` is allowed is a collection imploded, which the corpus does not give; the
 /// other array of `arr.dot` and the indices of `list.gather` are in the same case, a column of many
-/// values or an integer that Polars refuses as no `Array` and no `List`. A field read after a count of
-/// structs is the other: the values that differ are counted by `value_counts`, whose fields are the
-/// column's own name and the count, so the one name the corpus gives a field is no field of it.
+/// values or an integer that Polars refuses as no `Array` and no `List`. A field read after a count
+/// of structs is the other: the values that differ are counted by `value_counts`, whose fields are
+/// the column's own name and the count, so the one name the corpus gives a field is no field of it.
 /// Renaming the fields is the third: a method added to an expression is given no names, and a
 /// struct is refused names that are not as many as its fields.
 const NOT_REACHED: [(&str, &str); 7] = [
@@ -332,7 +332,8 @@ fn every_context_where_the_engine_allows_a_method_holds_one() {
 
 #[test]
 fn every_step_of_the_catalogue_is_held() {
-    // A step is held by the call that makes it, and by the calls on a group by that follow `group_by`.
+    // A step is held by the call that makes it, and by the calls on a group by that follow
+    // `group_by`.
     let held_steps: HashSet<&str> = documents()
         .iter()
         .flat_map(|held| held.model.steps())
@@ -480,8 +481,8 @@ fn the_corpus_holds_each_outcome_of_a_step_each_state_of_its_rows_and_each_cause
 }
 
 /// The rules that no document of the corpus is refused by, each with why. The offers give a call
-/// three rules at its insertion point and the walk the others the corpus meets, among them those of a
-/// pattern, a duration, a time zone, a range, a join's keys, a window given a count of values, a
+/// three rules at its insertion point and the walk the others the corpus meets, among them those of
+/// a pattern, a duration, a time zone, a range, a join's keys, a window given a count of values, a
 /// replacement and two `Datetime`s of different time zones, for each of which a document is made by
 /// editing one that is allowed. These are the rest.
 const NOT_HELD: &[(&str, &str)] = &[

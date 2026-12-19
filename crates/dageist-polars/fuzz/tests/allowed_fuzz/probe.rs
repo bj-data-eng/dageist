@@ -10,34 +10,34 @@
 //! about the subexpression or the call when it is evaluated, which the target takes for a
 //! subexpression Polars skips; it is said in [`Settled::said`] as what it was.
 //!
-//! [`settle`] asks about the subexpression as written, alone: the expression through a refused method
-//! selected on its own, a condition with a refused predicate and literal values selected on its
-//! own, either in the same input and, for a subexpression of a pivot's aggregate, in the same pivot. It
-//! settles the case when Polars refuses it for the reason the tables gave (the objection and the
-//! call it names, not the dtypes and the column names), at the refused call, and the subexpression before
-//! the refused call alone is not refused for that reason ([`Showing::TheSameReason`]).
+//! [`settle`] asks about the subexpression as written, alone: the expression through a refused
+//! method selected on its own, a condition with a refused predicate and literal values selected on
+//! its own, either in the same input and, for a subexpression of a pivot's aggregate, in the same
+//! pivot. It settles the case when Polars refuses it for the reason the tables gave (the objection
+//! and the call it names, not the dtypes and the column names), at the refused call, and the
+//! subexpression before the refused call alone is not refused for that reason
+//! ([`Showing::TheSameReason`]).
 //!
 //! Polars folds some expressions as they are written, so what follows is not evaluated in that
-//! probe either. [`settle_apart`] asks about the refused subexpression apart from what surrounds it, in four
-//! ways, after the limits (which say what Polars evaluates and accepts, as a literal it broadcasts
-//! or the nulls the sample's rows leave, which these cannot tell from what it skips). The first
-//! three are settled for the tables' reason as well ([`Showing::TheSameReason`]):
+//! probe either. [`settle_apart`] asks about the refused subexpression apart from what surrounds
+//! it, in four ways, after the limits (which say what Polars evaluates and accepts, as a literal it
+//! broadcasts or the nulls the sample's rows leave, which these cannot tell from what it skips).
+//! The first three are settled for the tables' reason as well ([`Showing::TheSameReason`]):
 //!
-//! - [`settle_on_a_value`]: the refused call, with its arguments, selected on a
-//!   column of the dtype that Polars gave what reaches it, which Polars cannot fold;
-//!   and again with each literal it is given a column of its dtype too, for a
-//!   literal hides what Polars skips as it hides what it evaluates.
-//!   And once more with the receiver and every argument a column of the dtype that reaches it,
-//!   so that nothing an argument holds is refused before the call is. In a pivot's aggregate the
-//!   call stands on `element`, which holds the values of the column `a`, where that is the dtype
-//!   the tables say reaches the call.
+//! - [`settle_on_a_value`]: the refused call, with its arguments, selected on a column of the dtype
+//!   that Polars gave what reaches it, which Polars cannot fold; and again with each literal it is
+//!   given a column of its dtype too, for a literal hides what Polars skips as it hides what it
+//!   evaluates. And once more with the receiver and every argument a column of the dtype that
+//!   reaches it, so that nothing an argument holds is refused before the call is. In a pivot's
+//!   aggregate the call stands on `element`, which holds the values of the column `a`, where that
+//!   is the dtype the tables say reaches the call.
 //! - [`settle_as_a_key`]: a refusal that a join's key is not elementwise is of the position, so the
-//!   subexpression that holds the refused call is the whole key of the same join, and what comes before the
-//!   call as a key is not refused for it: the expression that holds the key before the call that
-//!   holds the refused call, and, for a refused call in an argument, the key with that argument
-//!   truncated before it.
-//! - [`settle_on_a_value_as_a_key`]: a subexpression that is a scalar is allowed as a key
-//!   whatever it holds, so the refused call is asked on a column as the key.
+//!   subexpression that holds the refused call is the whole key of the same join, and what comes
+//!   before the call as a key is not refused for it: the expression that holds the key before the
+//!   call that holds the refused call, and, for a refused call in an argument, the key with that
+//!   argument truncated before it.
+//! - [`settle_on_a_value_as_a_key`]: a subexpression that is a scalar is allowed as a key whatever
+//!   it holds, so the refused call is asked on a column as the key.
 //!
 //! The fourth, [`settle_given_no_known_dtype`], is for a call the tables refused
 //! without knowing the dtype of an argument: they refuse it for every dtype that
@@ -58,10 +58,11 @@
 //! A refusal in a predicate of a condition whose values are one expression, which Polars drops
 //! and never evaluates, is asked of the case itself ([`settle_by_values_that_differ`]): the last
 //! value of each condition is made a fill forward of what it was, so that the values differ, and
-//! Polars refusing that case for the tables' reason, or, for a call the tables judge by its subexpressions,
-//! for any reason where the same case with the predicate that holds the refused call made `false`
-//! is allowed, shows the predicate is one it skips ([`Showing::WhereTheValuesDiffer`]). A probe
-//! of the subexpression alone is no better, for an argument of it may be refused first.
+//! Polars refusing that case for the tables' reason, or, for a call the tables judge by its
+//! subexpressions, for any reason where the same case with the predicate that holds the refused
+//! call made `false` is allowed, shows the predicate is one it skips
+//! ([`Showing::WhereTheValuesDiffer`]). A probe of the subexpression alone is no better, for an
+//! argument of it may be refused first.
 //!
 //! A predicate that the rule that it be a `Boolean` refused where no column of its dtype can be
 //! asked (Polars refuses it on its own for another call it holds, or it is in a pivot's aggregate)
@@ -109,12 +110,12 @@ pub enum Showing {
     /// know might have, and Polars refuses the subexpression as written at the call, for
     /// the dtype the argument has.
     ForAnyDtypeOfTheArgument,
-    /// The tables refused a subexpression of a predicate of a condition that Polars allows, because the
-    /// values of the condition are one expression and Polars drops its predicates. The case with
-    /// the values made to differ is refused by Polars for the tables' reason, or, for a call the
-    /// tables judge by its subexpressions, for the subexpression it meets first where the case with the predicate
-    /// that holds the call made `false` is allowed, so the predicate is evaluated there, and it is
-    /// the dropping that Polars allows the case for.
+    /// The tables refused a subexpression of a predicate of a condition that Polars allows, because
+    /// the values of the condition are one expression and Polars drops its predicates. The case
+    /// with the values made to differ is refused by Polars for the tables' reason, or, for a
+    /// call the tables judge by its subexpressions, for the subexpression it meets first where
+    /// the case with the predicate that holds the call made `false` is allowed, so the
+    /// predicate is evaluated there, and it is the dropping that Polars allows the case for.
     WhereTheValuesDiffer,
     /// The rule that a condition's predicate be a `Boolean` refused a predicate that Polars allows
     /// because it never evaluates it: a call that follows the condition makes it one value that
@@ -621,7 +622,8 @@ struct Probe {
     /// The subexpression before the refused call, which must not be refused for the same
     /// reason, for the call is then not why the probe is.
     before: Option<Expression>,
-    /// The locations of the subexpression, in the probe's document, that are the refused call or predicate.
+    /// The locations of the subexpression, in the probe's document, that are the refused call or
+    /// predicate.
     at: Vec<Location>,
 }
 
@@ -819,8 +821,8 @@ fn probe_of_the_subexpression(found: &Found, source: &Source) -> Option<Probe> {
 }
 
 /// Whether Polars refuses a rolling statistic of a value of no dtype, a null of the dtype `Null`,
-/// for its dtype, before it meets the window or the key, whatever they are: the subexpression is refused
-/// where it is evaluated, though not for the reason a rule of the window names.
+/// for its dtype, before it meets the window or the key, whatever they are: the subexpression is
+/// refused where it is evaluated, though not for the reason a rule of the window names.
 fn is_a_rolling_statistic_of_no_dtype(probe: &str) -> bool {
     probe.contains("rolling_") && probe.contains("operation not supported for dtype `null`")
 }
@@ -968,9 +970,9 @@ fn expression_probe(found: &Found) -> Option<Probe> {
     })
 }
 
-/// Whether a refusal lies where the probe's subexpression is refused. Polars says where only when it refused
-/// while it built the step, and then not always: no location, or the step as a whole, says nothing
-/// against it.
+/// Whether a refusal lies where the probe's subexpression is refused. Polars says where only when
+/// it refused while it built the step, and then not always: no location, or the step as a whole,
+/// says nothing against it.
 fn lies_at(refusal: &Refusal, at: &[Location]) -> bool {
     refusal
         .location
@@ -1035,10 +1037,11 @@ fn refused_anywhere_as(probed: &Case, tables: Tables, refused: &Refused) -> bool
     })
 }
 
-/// Asks Polars about the subexpression the tables refused at `refused`, alone. `None` when there is nothing
-/// to ask, Polars allows the probe, it refuses it for another reason than the tables did, or not at
-/// the refused call: a refusal at an earlier call, or one that is not at any location while the
-/// subexpression before the call is refused for the same reason, is not the refused call's.
+/// Asks Polars about the subexpression the tables refused at `refused`, alone. `None` when there is
+/// nothing to ask, Polars allows the probe, it refuses it for another reason than the tables did,
+/// or not at the refused call: a refusal at an earlier call, or one that is not at any location
+/// while the subexpression before the call is refused for the same reason, is not the refused
+/// call's.
 pub fn settle(case: &Case, refused: &Refused) -> Option<Settled> {
     let found = find(case, &refused.location)?;
     let mut probes = vec![probe_of_the_subexpression(&found, &refused.source)];
@@ -1052,8 +1055,8 @@ pub fn settle(case: &Case, refused: &Refused) -> Option<Settled> {
     if matches!(&refused.source, Source::Rule(rule) if *rule == DURATION_RULE) {
         probes.push(rolling_window_probe(&found, case));
     }
-    // A struct that holds a subexpression Polars refuses first is refused whole for that, and not for the
-    // names alike the rule found, which the inputs that write the name show alone.
+    // A struct that holds a subexpression Polars refuses first is refused whole for that, and not
+    // for the names alike the rule found, which the inputs that write the name show alone.
     if matches!(&refused.source, Source::Rule(rule) if *rule == FIELD_NAMES_RULE) {
         probes.push(writers_of_a_name_probe(&found, refused));
     }
@@ -1101,10 +1104,10 @@ pub fn expression_through_the_refused_call(
     Some((expression, last))
 }
 
-/// The cases that ask Polars about the subexpression the tables refused, alone, as [`settle`] does, without
-/// asking: the case of the subexpression, and the case of what stands before the refused call in it, which
-/// is `None` where the call is the first call of the expression. `None` where the subexpression has no
-/// probe.
+/// The cases that ask Polars about the subexpression the tables refused, alone, as [`settle`] does,
+/// without asking: the case of the subexpression, and the case of what stands before the refused
+/// call in it, which is `None` where the call is the first call of the expression. `None` where the
+/// subexpression has no probe.
 pub fn cases_of_the_subexpression(case: &Case, refused: &Refused) -> Option<Subexpression> {
     let found = find(case, &refused.location)?;
     let probe = probe_of_the_subexpression(&found, &refused.source)?;
@@ -1128,9 +1131,9 @@ pub fn cases_of_the_subexpression(case: &Case, refused: &Refused) -> Option<Sube
     })
 }
 
-/// The subexpression the tables refused, asked alone: its case, the case of what stands before the refused
-/// call, and the tables it is asked on, which are the other table's where the subexpression is a join's
-/// right key.
+/// The subexpression the tables refused, asked alone: its case, the case of what stands before the
+/// refused call, and the tables it is asked on, which are the other table's where the subexpression
+/// is a join's right key.
 #[derive(Debug)]
 pub struct Subexpression {
     pub subexpression: Case,
@@ -1138,11 +1141,11 @@ pub struct Subexpression {
     pub tables: Tables,
 }
 
-/// The cases that ask Polars about the subexpression a count was refused at, alone, as [`settle`] does,
-/// where it is allowed on the sample's rows: the expression through the refused call, and the
-/// expression of the call that takes it. `None` for a subexpression of a pivot's aggregate or of a join's
-/// right key, which stand on columns of their own. The subexpression is allowed as it is, so that what
-/// Polars refuses of it once its count is made another is the count's.
+/// The cases that ask Polars about the subexpression a count was refused at, alone, as [`settle`]
+/// does, where it is allowed on the sample's rows: the expression through the refused call, and the
+/// expression of the call that takes it. `None` for a subexpression of a pivot's aggregate or of a
+/// join's right key, which stand on columns of their own. The subexpression is allowed as it is, so
+/// that what Polars refuses of it once its count is made another is the count's.
 pub fn counts_alone(case: &Case, refused: &Refused) -> Vec<Case> {
     let Some(found) = find(case, &refused.location) else {
         return Vec::new();
@@ -1367,14 +1370,14 @@ pub fn settle_on_a_value(
 }
 
 /// Asks Polars about a function that begins an expression, which the tables refused for what it is
-/// given, with a column of the dtype of each argument that Polars cannot fold, skip or leave null as
-/// it can the argument: first with each literal it is given a column of its dtype, which Polars
+/// given, with a column of the dtype of each argument that Polars cannot fold, skip or leave null
+/// as it can the argument: first with each literal it is given a column of its dtype, which Polars
 /// folds when the call is asked alone, and then with every argument a column of the dtype that
-/// reaches it, which a condition that no row takes and a subexpression that a length hides are not. The subexpression
-/// as written may be allowed because of what an argument is, and a column of the dtype is refused as
-/// the tables say. `None` for a refusal of a rule or of a method, for a pivot's aggregate, which
-/// reads no column to stand in, when no argument has a dtype Polars gave, and when Polars allows
-/// the probe, refuses it for another reason or not at the call.
+/// reaches it, which a condition that no row takes and a subexpression that a length hides are not.
+/// The subexpression as written may be allowed because of what an argument is, and a column of the
+/// dtype is refused as the tables say. `None` for a refusal of a rule or of a method, for a pivot's
+/// aggregate, which reads no column to stand in, when no argument has a dtype Polars gave, and when
+/// Polars allows the probe, refuses it for another reason or not at the call.
 pub fn settle_a_root_given_columns(
     case: &Case,
     refused: &Refused,
@@ -1563,10 +1566,10 @@ fn call_without_unknowns(
 /// The parameters of a join that hold its keys.
 const KEYS: [&str; 3] = ["on", "left_on", "right_on"];
 
-/// The join of the case with the key that `parameter` holds replaced by `subexpression`, which is then the
-/// only key of the join. The other side's key is the bare `key` column, so that the refusal can
-/// only be the subexpression's: it is kept where it is that, and where the case has several keys it is
-/// put in the place of them all.
+/// The join of the case with the key that `parameter` holds replaced by `subexpression`, which is
+/// then the only key of the join. The other side's key is the bare `key` column, so that the
+/// refusal can only be the subexpression's: it is kept where it is that, and where the case has
+/// several keys it is put in the place of them all.
 fn join_on(case: &Case, parameter: &str, subexpression: &Expression) -> Option<Document> {
     let original = case.document.steps()[0].call();
     if original.entry_id() != "LazyFrame.join" {
@@ -1654,15 +1657,15 @@ fn replaced_inside(
     checked_expression(expression.root().clone(), methods).ok()
 }
 
-/// Asks Polars about the subexpression of a join's key that the tables refused as not elementwise, standing
-/// alone as the key. The refusal is of the position, which no column or value shows, and Polars
-/// does not meet the subexpression as a key where it folds what it is in away, as a comparison with a null:
-/// the subexpression that holds the refused call, with the arguments as written, is the whole key of the
-/// same join. As with [`settle_on_a_value`], what this shows is that the tables are right about the
-/// subexpression as a key. A refusal is the refused call's only when what comes before it is not refused
-/// alone for the same reason: for a call in an argument of another call, the key expression before
-/// that call, and the subexpression with the argument truncated before the refused call, whose own methods
-/// are not the key's.
+/// Asks Polars about the subexpression of a join's key that the tables refused as not elementwise,
+/// standing alone as the key. The refusal is of the position, which no column or value shows, and
+/// Polars does not meet the subexpression as a key where it folds what it is in away, as a
+/// comparison with a null: the subexpression that holds the refused call, with the arguments as
+/// written, is the whole key of the same join. As with [`settle_on_a_value`], what this shows is
+/// that the tables are right about the subexpression as a key. A refusal is the refused call's only
+/// when what comes before it is not refused alone for the same reason: for a call in an argument of
+/// another call, the key expression before that call, and the subexpression with the argument
+/// truncated before the refused call, whose own methods are not the key's.
 pub fn settle_as_a_key(case: &Case, refused: &Refused) -> Option<Settled> {
     if !matches!(refused.source, Source::Polars) || !refused.reason.contains("elementwise") {
         return None;
@@ -1695,9 +1698,9 @@ pub fn settle_as_a_key(case: &Case, refused: &Refused) -> Option<Settled> {
     };
     // Where the refused call is in an argument of the call that holds it, what comes
     // before it in that argument is a subexpression of its own, which must not be refused for
-    // the same reason either: the subexpression that holds the argument has it whole, and the expression
-    // that holds the key does not show it. The subexpression with that argument truncated before the refused
-    // call is that subexpression.
+    // the same reason either: the subexpression that holds the argument has it whole, and the
+    // expression that holds the key does not show it. The subexpression with that argument
+    // truncated before the refused call is that subexpression.
     let inner_before = match (found.levels.as_slice(), found.rest) {
         ([.., (_, entered), (_, inner)], [Segment::Method(method)]) => {
             let held = found.expression;
@@ -1861,13 +1864,14 @@ fn ties_the_refusal_to_the_mismatch(
 ///
 /// - Polars' schema and rows for the call on a column of the dtype that reaches it, selected on its
 ///   own, differ exactly as the tables' reason says (the same dtypes);
-/// - Polars refuses the call on that column in the position, which a refusal of the
-///   target's own comparison alone does not;
+/// - Polars refuses the call on that column in the position, which a refusal of the target's own
+///   comparison alone does not;
 /// - the call on a column of a dtype whose schema and rows agree is allowed in the position, and so
 ///   is the column alone.
 ///
 /// A refusal that the control meets too, as a filter's predicate that is not a `Boolean`, or a
-/// panic that has no subexpression in the mismatch, settles nothing, as does Polars allowing the position.
+/// panic that has no subexpression in the mismatch, settles nothing, as does Polars allowing the
+/// position.
 pub fn settle_in_the_position(
     case: &Case,
     refused: &Refused,
@@ -1986,13 +1990,14 @@ fn case_with_values_that_differ(case: &Case) -> Option<Case> {
 
 /// Asks Polars about a refusal of Polars' own words, at a call inside a predicate of a condition
 /// that has an `otherwise`, which Polars allows: it takes a condition whose values are one
-/// expression for that expression and drops the predicates, so it never evaluates the subexpression. The
-/// case is run again with the last value of each condition made a fill forward of what it was,
-/// so that the values differ and the predicates are evaluated, and Polars refusing it for the
-/// tables' reason shows that the subexpression is one it skips. A probe of the subexpression alone cannot ask it,
-/// for what the subexpression holds may be refused first for another reason. `None` where the refusal is
-/// a rule's, is not in a predicate, or the case has no `otherwise` to make differ, and where
-/// Polars allows the control or refuses it for another reason.
+/// expression for that expression and drops the predicates, so it never evaluates the
+/// subexpression. The case is run again with the last value of each condition made a fill forward
+/// of what it was, so that the values differ and the predicates are evaluated, and Polars refusing
+/// it for the tables' reason shows that the subexpression is one it skips. A probe of the
+/// subexpression alone cannot ask it, for what the subexpression holds may be refused first for
+/// another reason. `None` where the refusal is a rule's, is not in a predicate, or the case has no
+/// `otherwise` to make differ, and where Polars allows the control or refuses it for another
+/// reason.
 pub fn settle_by_values_that_differ(case: &Case, refused: &Refused) -> Option<Settled> {
     if !matches!(refused.source, Source::Polars)
         || !refused
@@ -2004,10 +2009,11 @@ pub fn settle_by_values_that_differ(case: &Case, refused: &Refused) -> Option<Se
         return None;
     }
     let control = changed(case_with_values_that_differ(case), case)?;
-    // A call that the tables judge by its subexpressions is refused by Polars for the first it meets, which
-    // is not always the one the tables refused first, so a refusal of the case where the values
-    // differ is the subexpression's where it is the predicate that holds it that Polars refuses: with that
-    // predicate made `false`, and no other, the same case is allowed.
+    // A call that the tables judge by its subexpressions is refused by Polars for the first it
+    // meets, which is not always the one the tables refused first, so a refusal of the case
+    // where the values differ is the subexpression's where it is the predicate that holds it
+    // that Polars refuses: with that predicate made `false`, and no other, the same case is
+    // allowed.
     let by_parts = judges_its_values_apart(case, &refused.location);
     let refusal = (0..RUNS).find_map(|_| {
         observe(&control).refusal.filter(|refusal| {
@@ -2317,8 +2323,8 @@ pub fn settle_by_evaluating_the_condition(case: &Case, refused: &Refused) -> Opt
     })
 }
 
-/// Whether Polars' refusal is in the predicate at `location`: it names no location, as when the rows
-/// are refused, or a location within the predicate.
+/// Whether Polars' refusal is in the predicate at `location`: it names no location, as when the
+/// rows are refused, or a location within the predicate.
 fn lies_in(refusal: &Refusal, location: &Location) -> bool {
     refusal
         .location
@@ -2358,8 +2364,8 @@ pub fn is_a_predicate_rule(rule: &str) -> bool {
 /// no dtype the argument might have lets it stand, and say the reason Polars gave
 /// for one of them, so Polars refusing the probe for the argument's own dtype is
 /// in other words: the reason is not compared. What shows the tables right is that
-/// Polars refuses the subexpression for itself at the refused call, and that the subexpression before
-/// the call alone is allowed, for a refusal of that is another call's. `None` when
+/// Polars refuses the subexpression for itself at the refused call, and that the subexpression
+/// before the call alone is allowed, for a refusal of that is another call's. `None` when
 /// the tables knew every dtype, the reason is the target's own comparison, there is
 /// nothing to ask, or Polars allows the probe, refuses it elsewhere or refuses the
 /// subexpression before the call.
@@ -2438,7 +2444,8 @@ mod tests {
         Case::decode(&std::fs::read(path).expect("a kept case")).expect("a case")
     }
 
-    /// Where a case is kept that is no disagreement and so no kept case: the case a probe is tried on.
+    /// Where a case is kept that is no disagreement and so no kept case: the case a probe is tried
+    /// on.
     fn path_of_a_probe(name: &str) -> std::path::PathBuf {
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("tests/allowed_fuzz/probes")
@@ -2492,8 +2499,8 @@ mod tests {
         assert!(found.probe.contains("Expr.or_"), "{}", found.probe);
     }
 
-    /// What the probe of a refused subexpression apart from the case settles: the tables' refusal of the
-    /// kept case, and what Polars gave it.
+    /// What the probe of a refused subexpression apart from the case settles: the tables' refusal
+    /// of the kept case, and what Polars gave it.
     fn settled_apart(name: &str) -> Option<Settled> {
         let case = kept(name);
         settle_apart(&case, &refusal(&case), &predict(&case), &observe(&case))
@@ -2776,8 +2783,9 @@ mod tests {
 
     #[test]
     fn two_fields_named_alike_are_probed_by_the_inputs_that_write_the_name_alone() {
-        // The struct holds a subexpression that Polars refuses first, a field read of a string, so the whole
-        // of it is refused for another reason: the two literals that write one name are the probe.
+        // The struct holds a subexpression that Polars refuses first, a field read of a string, so
+        // the whole of it is refused for another reason: the two literals that write one
+        // name are the probe.
         let found =
             settled("stricter-two-fields-named-alike-in-a-struct-with-a-part-no-table-judges.case");
         assert!(
@@ -2787,8 +2795,8 @@ mod tests {
         );
     }
 
-    /// A case that selects the expression `a` followed by the `methods` (calls with no arguments) on
-    /// columns of `receiver`.
+    /// A case that selects the expression `a` followed by the `methods` (calls with no arguments)
+    /// on columns of `receiver`.
     fn case_of_expression(receiver: &str, root: &str, methods: &[&str]) -> Case {
         let methods: Vec<String> = methods
             .iter()
@@ -2862,8 +2870,8 @@ mod tests {
     fn an_earlier_call_that_polars_refuses_at_execution_settles_nothing() {
         // Taking the days of a `Boolean` is refused at execution, which has no location, so the
         // probe through a second call that takes them is refused and nothing says at which call.
-        // The subexpression before it is refused alone for the same reason, so the second call is not the
-        // cause.
+        // The subexpression before it is refused alone for the same reason, so the second call is
+        // not the cause.
         let case = case_of_expression(
             "Boolean",
             "a",
@@ -3522,10 +3530,10 @@ mod tests {
 
     #[test]
     fn an_arithmetic_given_no_known_dtype_is_settled_by_polars_refusing_it() {
-        // `sort(by=g.over(order_by=[g - h.first().over(order_by=[k], mapping_strategy=join)]).sum())`:
-        // the tables do not know the dtype of the window that joins after one value, which is
-        // subtracted from a string column, and refuse the subtraction for every dtype it might
-        // give.
+        // `sort(by=g.over(order_by=[g - h.first().over(order_by=[k],
+        // mapping_strategy=join)]).sum())`: the tables do not know the dtype of the window
+        // that joins after one value, which is subtracted from a string column, and refuse
+        // the subtraction for every dtype it might give.
         let case =
             kept("stricter-an-arithmetic-given-no-known-dtype-in-a-sort-key-of-one-value.case");
         let refused = refusal(&case);
@@ -3988,8 +3996,8 @@ mod tests {
     }
 
     /// `sort(by=[when(predicate).then(value) methods])` on a `String` and a `List(Int64)`, the
-    /// condition being the first call of the key. `methods` follow it, each written as a call without
-    /// arguments, and `otherwise` ends the condition when there is one.
+    /// condition being the first call of the key. `methods` follow it, each written as a call
+    /// without arguments, and `otherwise` ends the condition when there is one.
     fn sorted_by_a_condition(
         predicate: &str,
         value: &str,
@@ -4320,9 +4328,9 @@ mod tests {
 
     #[test]
     fn a_count_that_polars_allows_alone_is_not_settled_by_the_part() {
-        // The count is a scalar where the rows are three, and Polars allows the subexpression alone: it is
-        // the position, a filter's predicate, that the tables refuse a count in, and which takes
-        // a count that is one by chance. The probe shows nothing.
+        // The count is a scalar where the rows are three, and Polars allows the subexpression
+        // alone: it is the position, a filter's predicate, that the tables refuse a count
+        // in, and which takes a count that is one by chance. The probe shows nothing.
         let case = Case::decode(A_COUNT_OF_ONE_BY_CHANCE.as_bytes()).expect("a case");
         let refused = refusal(&case);
         assert!(matches!(refused.source, Source::Polars));

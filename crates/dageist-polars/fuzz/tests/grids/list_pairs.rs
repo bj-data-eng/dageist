@@ -23,8 +23,8 @@
 //! - the other list as a list literal: every sequence of element classes, the list of one element
 //!   of each class with the dtype of a list of it, and a list given every dtype word, and the same
 //!   list made an array by `to_array`, beside a list and an array receiver and one that is neither;
-//! - the other list made of expressions: a list that `concat_list` makes of a column of every class,
-//!   and an array that `concat_arr` makes of one, of every width one to three;
+//! - the other list made of expressions: a list that `concat_list` makes of a column of every
+//!   class, and an array that `concat_arr` makes of one, of every width one to three;
 //! - the receiver and the other list of every time unit, time zone and precision, each stored and
 //!   built, which Polars reads at every depth of the lists and the arrays;
 //! - the indices of `gather`, with `null_on_oob` not set, true and false;
@@ -35,11 +35,12 @@
 //!   receiver, of the second list and of the third;
 //! - the `set_*` methods beside structs: the lists of a struct the world holds and the lists built
 //!   of them, beside a receiver of every class and as the receiver, which are the pairs whose
-//!   elements Polars makes a struct, and which it panics on only where it makes them one of a field.
-//!   The tables have no class for a list of structs, so the walk cannot tell what the call gives of
-//!   one and a refusal of Polars stands as a panic does: the grid cannot tell the one from the other
-//!   there, and the evidence of the rule `element-dtype-is-implemented` for these pairs is the test
-//!   of `tables/panics.rs`, which runs each pair in a process of its own, in each engine;
+//!   elements Polars makes a struct, and which it panics on only where it makes them one of a
+//!   field. The tables have no class for a list of structs, so the walk cannot tell what the call
+//!   gives of one and a refusal of Polars stands as a panic does: the grid cannot tell the one from
+//!   the other there, and the evidence of the rule `element-dtype-is-implemented` for these pairs
+//!   is the test of `tables/panics.rs`, which runs each pair in a process of its own, in each
+//!   engine;
 //! - the `set_*` methods given a null as the other list, a null literal given each dtype word or
 //!   none and a typed null of each class, beside a receiver of every class, in every context, a
 //!   group and a window and the order of a window among them (the grid `list-set-null-classes`):
@@ -172,8 +173,8 @@ enum Held {
     ArrayLiteral(Listed, Option<String>),
     /// A column gathered into a list, or into an array, by the function that makes one.
     Built(Column, Wrap),
-    /// A column made the one field of a struct by `polars.struct`, and the struct gathered into a list
-    /// or an array.
+    /// A column made the one field of a struct by `polars.struct`, and the struct gathered into a
+    /// list or an array.
     Structed(Column, Wrap),
 }
 
@@ -236,7 +237,8 @@ fn expression_of(held: &Held, expression_context: ExpressionContext) -> Result<V
     }
 }
 
-/// `item` gathered into a list, or into an array of that many of it, by the function that makes one.
+/// `item` gathered into a list, or into an array of that many of it, by the function that makes
+/// one.
 fn gathered(item: Value, wrap: Wrap) -> Value {
     match wrap {
         Wrap::List => expression_from(

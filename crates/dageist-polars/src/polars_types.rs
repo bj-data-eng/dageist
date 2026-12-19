@@ -232,9 +232,9 @@ mod tests {
         );
     }
 
-    /// The rule `shift-fill-meets-the-shifted-dtype` reads a binary, a categorical and an enum by the
-    /// short name of the unclassified dtype, which is Polars' own: a name it spelled otherwise would
-    /// switch the rule off for that dtype without a word.
+    /// The rule `shift-fill-meets-the-shifted-dtype` reads a binary, a categorical and an enum by
+    /// the short name of the unclassified dtype, which is Polars' own: a name it spelled
+    /// otherwise would switch the rule off for that dtype without a word.
     #[test]
     fn a_binary_a_categorical_and_an_enum_are_named_as_the_shift_rule_reads_them() {
         use dageist_catalog::allowed::Opaque;

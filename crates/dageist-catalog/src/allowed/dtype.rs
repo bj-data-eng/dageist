@@ -390,8 +390,8 @@ pub struct ResultDtype {
 /// What a result holds of its dtype.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Form {
-    /// A dtype, judged as its class unless it is dynamic. It is dynamic only where it has a class to
-    /// lose, so that two results that have none are equal when their dtypes are.
+    /// A dtype, judged as its class unless it is dynamic. It is dynamic only where it has a class
+    /// to lose, so that two results that have none are equal when their dtypes are.
     Dtype { dtype: Dtype, dynamic: bool },
     /// A class and no dtype: a struct whose fields are not known, or a `Datetime`, a `Duration`
     /// or a `Decimal` whose time unit, time zone or precision the walk does not follow.
@@ -433,7 +433,8 @@ impl ResultDtype {
     }
 
     /// The same dtype with no class: where the walk holds a numeric literal without an explicit
-    /// dtype, which Polars keeps dynamic, so that what the tables say of the class is not said of it.
+    /// dtype, which Polars keeps dynamic, so that what the tables say of the class is not said of
+    /// it.
     #[must_use]
     pub fn without_class(self) -> Self {
         match self.form {

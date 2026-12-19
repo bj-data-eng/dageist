@@ -126,8 +126,8 @@ impl Supertype {
     }
 
     /// The width of the array that the expressions of `arguments` are gathered into: the sum of the
-    /// widths of the arrays among them, and 1 for each that is not an array, where the width of each
-    /// array is known.
+    /// widths of the arrays among them, and 1 for each that is not an array, where the width of
+    /// each array is known.
     fn gathered_width(arguments: &[(String, Operand)]) -> Option<usize> {
         let mut width = 0_usize;
         for (_, operand) in arguments {
@@ -431,10 +431,11 @@ pub(super) fn is_folded_into_a_literal(
     })
 }
 
-/// Why the two bounds of a linear space are of dtypes that have none in common, where both are known:
-/// the supertype of two numbers is a float, and a `Datetime`, a `Time` or a `Duration` has one only
-/// with its own dtype. Each bound is named as the dtype `given` of it, where the walk holds it, and as
-/// its class where it does not; a literal without an explicit dtype is named so, which is no dtype.
+/// Why the two bounds of a linear space are of dtypes that have none in common, where both are
+/// known: the supertype of two numbers is a float, and a `Datetime`, a `Time` or a `Duration` has
+/// one only with its own dtype. Each bound is named as the dtype `given` of it, where the walk
+/// holds it, and as its class where it does not; a literal without an explicit dtype is named so,
+/// which is no dtype.
 pub(super) fn incompatible_bounds(
     root: &Call,
     arguments: &[(String, Operand)],

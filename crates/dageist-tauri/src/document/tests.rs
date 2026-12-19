@@ -383,8 +383,8 @@ fn a_literal_that_begins_an_expression_with_methods_is_retyped_with_its_methods_
             "insertionPoint": null
         }),
     );
-    // The integer literal is entered again at its location: the first call is another literal and the method
-    // stays.
+    // The integer literal is entered again at its location: the first call is another literal and
+    // the method stays.
     make(
         2,
         json!({
@@ -908,7 +908,8 @@ fn a_dtype_in_a_zone_outside_the_database_is_read_under_the_policy_the_engine_wa
     }
 }
 
-/// A sort by `document_id` then `timestamp`, descending the first only, and a rename of two columns.
+/// A sort by `document_id` then `timestamp`, descending the first only, and a rename of two
+/// columns.
 fn ordered_text() -> String {
     json!({ "version": 1, "steps": [
         { "id": "sort", "call": { "entry": "LazyFrame.sort", "arguments": {

@@ -235,12 +235,12 @@ fn the_share_of_a_quantile_takes_numbers_only() {
 
 #[test]
 fn only_the_parameters_polars_reads_as_a_scalar_say_how_they_must_be_given_it() {
-    // Python Polars 2.2.0, in a select: `shift`'s count and fill, `diff`'s count, a percentage change's
-    // count, a quantile's and an approximate quantile's share, `top_k`'s and `bottom_k`'s count and
-    // the offset and the length of `slice` refuse the rows, a count of values and the one value that
-    // `head` took of one value, with "must be a scalar value", and so do the patterns of
-    // `contains_any` and of `replace_many` and what the latter replaces them by, which refuse a list
-    // for each row. A count of values that `head` takes
+    // Python Polars 2.2.0, in a select: `shift`'s count and fill, `diff`'s count, a percentage
+    // change's count, a quantile's and an approximate quantile's share, `top_k`'s and
+    // `bottom_k`'s count and the offset and the length of `slice` refuse the rows, a count of
+    // values and the one value that `head` took of one value, with "must be a scalar value",
+    // and so do the patterns of `contains_any` and of `replace_many` and what the latter
+    // replaces them by, which refuse a list for each row. A count of values that `head` takes
     // takes any of them. Every expression a range or a repeat takes is taken as one value, and
     // refuses the rows, a count and the value that `head` took of one value alike, with "non-scalar
     // start passed" or "must be a scalar value".

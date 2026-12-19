@@ -408,11 +408,12 @@ fn a_window_key_that_is_a_scalar_or_in_a_join_is_refused_before_the_call_that_gi
     let head = || vec![call("Expr.head", json!({ "n": integer_literal(1) }))];
     let parameter = |name: &str| Segment::Parameter(name.to_owned());
     for (entry, receiver) in ENTRIES {
-        // In what `group_by` evaluates, the key of a window that is one value is refused for what it
-        // follows, before the walk reaches the call, and a key that is a column is not: the call
-        // is refused for giving both. The refusal of the key stands at the call that makes it one
-        // value, which the sample follows, and says Polars' words for a key that is not
-        // elementwise; the refusal for giving both stands at the `fraction` of the sample.
+        // In what `group_by` evaluates, the key of a window that is one value is refused for what
+        // it follows, before the walk reaches the call, and a key that is a column is not:
+        // the call is refused for giving both. The refusal of the key stands at the call
+        // that makes it one value, which the sample follows, and says Polars' words for a
+        // key that is not elementwise; the refusal for giving both stands at the `fraction`
+        // of the sample.
         for location in [
             "aggregate > over.partition_by",
             "having > over.partition_by",

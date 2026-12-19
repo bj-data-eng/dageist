@@ -246,8 +246,8 @@ pub(super) fn str_normalize(expr: Expr, arguments: &Arguments) -> Result<Expr, B
     Ok(expr.str().normalize(form))
 }
 
-/// Python's `encode`, which dispatches on its required `encoding` to the method of Polars that writes
-/// hexadecimal or base64, and refuses any other word before it asks Polars.
+/// Python's `encode`, which dispatches on its required `encoding` to the method of Polars that
+/// writes hexadecimal or base64, and refuses any other word before it asks Polars.
 pub(super) fn str_encode(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     if arguments.get("encoding").is_none() {
         return Err(BuildError::Missing {

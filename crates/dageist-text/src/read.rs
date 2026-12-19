@@ -33,8 +33,8 @@ use crate::spans::{self, CallSpans, ExpressionSpans, Parts, ValueSpans};
 /// # Errors
 ///
 /// When the source text is not in the notation, names what the catalogue lacks or leaves out,
-/// gives an argument the catalogue refuses, or puts a call in a context where it is not valid. The error has
-/// the span of the part of the source text refused, and the reason.
+/// gives an argument the catalogue refuses, or puts a call in a context where it is not valid. The
+/// error has the span of the part of the source text refused, and the reason.
 pub fn read(text: &str, policy: TimeZonePolicy) -> Result<Document, ReadError> {
     let source = dageist_syntax::parse(text)
         .map_err(|error| ReadError::new(error.span(), Problem::Syntax(error.problem().clone())))?;
@@ -178,8 +178,8 @@ impl<'a> Group<'a> {
     }
 }
 
-/// The `Trailer`s of a `Trailed` as groups, each of attributes and the call after them. Attributes at
-/// the end with no call are a group with no call.
+/// The `Trailer`s of a `Trailed` as groups, each of attributes and the call after them. Attributes
+/// at the end with no call are a group with no call.
 fn groups(trailers: &[Trailer]) -> Result<Vec<Group<'_>>, ReadError> {
     let mut groups = Vec::new();
     let mut current: Option<Group<'_>> = None;

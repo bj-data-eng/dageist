@@ -98,8 +98,8 @@ fn over_the_owners() -> Value {
 
 #[test]
 fn a_date_of_one_row_that_a_part_widens_is_no_input_of_a_window() {
-    // Polars broadcasts the one date to each of the parts where it is selected, and refuses it when a
-    // window must map it to as many values as the table has rows.
+    // Polars broadcasts the one date to each of the parts where it is selected, and refuses it when
+    // a window must map it to as many values as the table has rows.
     let widened = selecting(a_date_then(vec![
         replaced_by_the_days_open(),
         over_the_owners(),
@@ -130,9 +130,9 @@ fn a_date_of_one_row_that_a_part_widens_is_no_input_of_a_window() {
 
 #[test]
 fn datetimes_in_different_zones_are_no_operands_of_a_comparison_a_difference_or_a_fill() {
-    // 02:00 in Berlin and in UTC are not the same dtype to Polars, which finds no dtype the two have
-    // in common, so it refuses to compare, subtract or fill them, as it does for any two dtypes that
-    // have none.
+    // 02:00 in Berlin and in UTC are not the same dtype to Polars, which finds no dtype the two
+    // have in common, so it refuses to compare, subtract or fill them, as it does for any two
+    // dtypes that have none.
     let berlin = || {
         vec![
             in_zone("Expr.dt.replace_time_zone", Some("UTC")),

@@ -537,8 +537,8 @@ pub fn key_count(call: &Call, entry: &Entry, of: &str) -> usize {
     items_of(call, of) + starred_after(entry, of).map_or(0, |next| items_of(call, next))
 }
 
-/// How many items the parameter `name` of `call` holds: those of a list, one for any other argument,
-/// and none when it is not given.
+/// How many items the parameter `name` of `call` holds: those of a list, one for any other
+/// argument, and none when it is not given.
 #[must_use]
 pub fn items_of(call: &Call, name: &str) -> usize {
     match call.argument(name) {
@@ -926,7 +926,8 @@ pub fn names<'a>(call: &'a Call, entry: &Entry) -> Vec<(&'static str, &'a str)> 
 }
 
 /// The JSON paths the call was given, each by its parameter's name and the string as written: the
-/// parameters that [hold one](Parameter::is_json_path), which Polars compiles before it reads a row.
+/// parameters that [hold one](Parameter::is_json_path), which Polars compiles before it reads a
+/// row.
 pub fn json_paths<'a>(call: &'a Call, entry: &Entry) -> Vec<(&'static str, &'a str)> {
     entry
         .parameters()

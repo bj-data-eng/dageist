@@ -14,9 +14,9 @@
 //! the cell did.
 //!
 //! The engine refuses a group by whose keys make values with no key that reads the table, where an
-//! aggregate or the condition of `having` holds a window, by the rule `group-window-reads-the-table`
-//! before Polars is asked: it cannot say what the keys' count is against the table's rows, which
-//! the table decides.
+//! aggregate or the condition of `having` holds a window, by the rule
+//! `group-window-reads-the-table` before Polars is asked: it cannot say what the keys' count is
+//! against the table's rows, which the table decides.
 
 use std::sync::{LazyLock, Mutex, PoisonError};
 

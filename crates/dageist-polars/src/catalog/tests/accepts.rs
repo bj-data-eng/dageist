@@ -108,8 +108,8 @@ const TAKEN_OF_NESTED_VALUES: [&str; 5] = [
 ];
 
 /// The methods that give a column for each field of a struct, which the one column `out` the
-/// sample is asked for cannot hold: `unnest` is `field("*")`, and what Polars takes of it is asked of
-/// documents, in `tests/document/structs.rs`.
+/// sample is asked for cannot hold: `unnest` is `field("*")`, and what Polars takes of it is asked
+/// of documents, in `tests/document/structs.rs`.
 const GIVE_SEVERAL_COLUMNS: [&str; 1] = ["Expr.struct.unnest"];
 
 /// The methods of the `struct` and the `list` namespaces that Polars takes a column of any dtype
@@ -222,9 +222,9 @@ fn arguments_for(entry: &Entry, column: &str, operand: &str) -> Arguments {
                 Kind::Expression(_) if matches!(parameter.role(), Role::Element | Role::Member) => {
                     expression_arg(lit(1))
                 }
-                // What Polars reads as one value, as the count of `top_k` and `bottom_k` and the offset
-                // and the length of `slice`, is one number, and Polars refuses a column. A quantile
-                // is a single share from 0 to 1.
+                // What Polars reads as one value, as the count of `top_k` and `bottom_k` and the
+                // offset and the length of `slice`, is one number, and Polars
+                // refuses a column. A quantile is a single share from 0 to 1.
                 Kind::Expression(_)
                     if parameter.scalar_form().is_some() && parameter.name() == "quantile" =>
                 {

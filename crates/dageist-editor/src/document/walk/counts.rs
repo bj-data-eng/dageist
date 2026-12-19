@@ -84,10 +84,11 @@ impl Walker<'_> {
         broadcast
     }
 
-    /// Asks whether the items of a select, or of the columns a step adds, are as many as one another:
-    /// one value is broadcast by each of the others, and the others are as many as one another. A step that
-    /// adds columns to a table gives them as many values as the table has rows, so none is a count
-    /// of values that the data or the arguments decide, as the first values of a column are.
+    /// Asks whether the items of a select, or of the columns a step adds, are as many as one
+    /// another: one value is broadcast by each of the others, and the others are as many as one
+    /// another. A step that adds columns to a table gives them as many values as the table has
+    /// rows, so none is a count of values that the data or the arguments decide, as the first
+    /// values of a column are.
     pub(super) fn selected_items_broadcast(&mut self) {
         let adds = matches!(
             self.step.entry_id(),
@@ -111,7 +112,8 @@ impl Walker<'_> {
             match next {
                 Some(next) => broadcast = next,
                 None => {
-                    // A list among the items so far, or this one, is what the others are broadcast with.
+                    // A list among the items so far, or this one, is what the others are broadcast
+                    // with.
                     let listed = self.selected[..=at]
                         .iter()
                         .any(|(held, _, _)| self.of_lists.contains(held));
@@ -136,8 +138,9 @@ impl Walker<'_> {
 
     /// How many values the call of a method gives, from the count of the value it follows, what it
     /// is given and what the tables offered of it. `receiver` is the shape and the count of what it
-    /// follows, and `receiver_dtype` the class of its dtype. The refusal is where the values it meets
-    /// are not as many as one another, or the window it is cannot be given what it follows.
+    /// follows, and `receiver_dtype` the class of its dtype. The refusal is where the values it
+    /// meets are not as many as one another, or the window it is cannot be given what it
+    /// follows.
     pub(super) fn counted_after(
         &self,
         method: &Call,
@@ -215,8 +218,8 @@ impl Walker<'_> {
             }
             if counting == Counting::TheCondition {
                 // The values it follows and the tests of them are as many as one another, and
-                // what holds is a count, however few values the receiver has: one value is broadcast
-                // by each test.
+                // what holds is a count, however few values the receiver has: one value is
+                // broadcast by each test.
                 let (result_length, _) = broadcast_with_receiver(receiver)?;
                 let most = match (receiver.0, result_length) {
                     (ResultLength::Scalar, ResultLength::Scalar) => Some(1),
@@ -228,8 +231,9 @@ impl Walker<'_> {
                     most.map_or(Count::NotKnown, Count::AtMost),
                 ));
             }
-            // What it follows is broadcast by what it ranks by, as the keys of a sort are, so a receiver of
-            // one value ranked by many is as many as they, and by counts that differ is refused.
+            // What it follows is broadcast by what it ranks by, as the keys of a sort are, so a
+            // receiver of one value ranked by many is as many as they, and by counts
+            // that differ is refused.
             let receiver = broadcast_with_receiver(receiver)?;
             let held = match receiver.0 {
                 ResultLength::Scalar => Some(Count::Exactly(1)),
@@ -238,8 +242,9 @@ impl Walker<'_> {
             };
             let count = counted_by(method, counting, held);
             // What is taken of one value is one value where it leaves it, and a count where it
-            // leaves none or does not say. The runs of one value are one run, a count of exactly one:
-            // Polars takes it for a column of one row, which it does not take for one value.
+            // leaves none or does not say. The runs of one value are one run, a count of exactly
+            // one: Polars takes it for a column of one row, which it does not take for
+            // one value.
             return Ok(
                 if receiver.0 == ResultLength::Scalar
                     && count == Count::Exactly(1)
@@ -268,8 +273,9 @@ impl Walker<'_> {
                 _ => Err(rule_refusal(Rule::WindowInputIsNotCounted)),
             };
         }
-        // The offer of a method that follows a count says the count where the tables say a value for
-        // each of the values it follows; a count that the tables themselves say is not that.
+        // The offer of a method that follows a count says the count where the tables say a value
+        // for each of the values it follows; a count that the tables themselves say is not
+        // that.
         let table = match (offered.result_length(), receiver.0) {
             (ResultLength::Counted, ResultLength::Counted) => ResultLength::FrameLength,
             (ResultLength::Counted, _) => return Ok((ResultLength::Counted, Count::NotKnown)),
@@ -277,9 +283,10 @@ impl Walker<'_> {
         };
         let widened = broadcast(method, arguments, table, in_group);
         // An aggregate reduces what it follows, wherever the tables measured it, and a method that
-        // gives a value for each of the values it follows keeps them, which one value broadcast by many
-        // widens, and one value broadcast by a count is. What an aggregate follows is broadcast by what it is
-        // given beside it, and the values are as many as one another where they are many.
+        // gives a value for each of the values it follows keeps them, which one value broadcast by
+        // many widens, and one value broadcast by a count is. What an aggregate follows is
+        // broadcast by what it is given beside it, and the values are as many as one
+        // another where they are many.
         if is_an_aggregation(method) {
             broadcast_with_receiver(receiver)?;
             return Ok((widened, Count::NotKnown));
@@ -309,8 +316,8 @@ fn values_held(held: (ResultLength, Count)) -> Count {
 
 /// Whether the one value a call gives is one that a method took of one value, or that meets such a
 /// value: a method that takes some of the values gives one, an aggregate gives one that is not, and
-/// a method that gives a value for each of the values it follows gives one where what it follows, or
-/// an operand it meets, is. No row of a group takes it as the value of the group, so a window
+/// a method that gives a value for each of the values it follows gives one where what it follows,
+/// or an operand it meets, is. No row of a group takes it as the value of the group, so a window
 /// refuses it.
 pub(super) fn taken_after(
     method: &Call,
@@ -347,7 +354,8 @@ pub(super) fn taken_after(
     if is_counting(method) {
         return Taken::ALL.or(ranked);
     }
-    // An aggregate reduces what it follows, and keeps what it is given to read, as a statistic its share.
+    // An aggregate reduces what it follows, and keeps what it is given to read, as a statistic its
+    // share.
     if is_an_aggregation(method) {
         return read.or(ranked);
     }
@@ -355,12 +363,13 @@ pub(super) fn taken_after(
 }
 
 /// Whether a value that a method took of one value, given to the parameter `name` of `entry`, makes
-/// what the call gives one that a window refuses. It does wherever the call reads the value, as a part
-/// of a `Datetime`, a bound, a fill, a statistic's share or a strict replacement's default, and
-/// whether or not Polars broadcasts it to the values the call follows. It does not where the
+/// what the call gives one that a window refuses. It does wherever the call reads the value, as a
+/// part of a `Datetime`, a bound, a fill, a statistic's share or a strict replacement's default,
+/// and whether or not Polars broadcasts it to the values the call follows. It does not where the
 /// call only looks up in it or by it: the keys of a sort order the values and are no part of them,
 /// and what a replacement lists is a table of values it looks up. The lists `is_in` looks up in are
-/// broadcast row by row with the values it follows, so they are carried where they are known to be lists.
+/// broadcast row by row with the values it follows, so they are carried where they are known to be
+/// lists.
 fn carries_to_a_window(entry: &Entry, name: &str, operand: &Operand) -> bool {
     match (entry.id().as_str(), name) {
         // The keys of a sort order the values, and the key of a call that picks a value by it, or
@@ -390,9 +399,9 @@ fn carries_to_a_scalar(entry: &Entry, name: &str) -> bool {
     )
 }
 
-/// What two values that a call broadcasts give together: one value is broadcast by each of the other, and
-/// the others are as many as one another. `None` where they are not: the table's rows are not a
-/// count, and two counts that are fixed and differ are not the same.
+/// What two values that a call broadcasts give together: one value is broadcast by each of the
+/// other, and the others are as many as one another. `None` where they are not: the table's rows
+/// are not a count, and two counts that are fixed and differ are not the same.
 pub(super) fn broadcast_pair(
     first: (ResultLength, Count),
     second: (ResultLength, Count),
@@ -410,9 +419,9 @@ pub(super) fn broadcast_pair(
     }
 }
 
-/// Whether the parameter `name` of the method `entry` is broadcast with the value the method follows, as
-/// the other side of an operation is, and so must give as many values as it, or one. What the
-/// method takes the values of, and what a window keys by, are not.
+/// Whether the parameter `name` of the method `entry` is broadcast with the value the method
+/// follows, as the other side of an operation is, and so must give as many values as it, or one.
+/// What the method takes the values of, and what a window keys by, are not.
 fn broadcasts_with_receiver(entry: &Entry, name: &str, operand: &Operand) -> bool {
     let id = entry.id().as_str();
     if id == "Expr.over" {
@@ -428,10 +437,11 @@ fn broadcasts_with_receiver(entry: &Entry, name: &str, operand: &Operand) -> boo
             .any(|parameter| parameter.name() == name)
 }
 
-/// Whether the operand `name` of `entry` is broadcast with each value of the value the method follows, as
-/// the catalogue says of the parameter, except where the dtype of the operand decides it: `is_in` meets
-/// a list or an array row by row with the values it follows, and is given no other operand but what
-/// its rule refuses, so an operand that is not known to be one is not broadcast.
+/// Whether the operand `name` of `entry` is broadcast with each value of the value the method
+/// follows, as the catalogue says of the parameter, except where the dtype of the operand decides
+/// it: `is_in` meets a list or an array row by row with the values it follows, and is given no
+/// other operand but what its rule refuses, so an operand that is not known to be one is not
+/// broadcast.
 fn is_broadcast_by_its_dtype(entry: &Entry, name: &str, operand: &Operand) -> bool {
     if entry.id().as_str() == "Expr.is_in" && name == "other" {
         return operand.dtype.is_some_and(Representative::is_nested);
@@ -642,9 +652,9 @@ fn integer_literal(method: &Call, parameter: &str) -> Option<i64> {
     }
 }
 
-/// The integer a sample is given as `n`, where it is the count of its values: a literal with no dtype
-/// or an integer dtype. A literal given another dtype is cast to it before it is read as a count,
-/// which gives another number or none: 2 given the dtype `Boolean` is `true`, a count of 1.
+/// The integer a sample is given as `n`, where it is the count of its values: a literal with no
+/// dtype or an integer dtype. A literal given another dtype is cast to it before it is read as a
+/// count, which gives another number or none: 2 given the dtype `Boolean` is `true`, a count of 1.
 fn sampled_integer(method: &Call) -> Option<i64> {
     if let Some(Value::Expression(expression)) = method.argument("n")
         && let Root::Call(root) = expression.root()
@@ -771,8 +781,8 @@ fn counted_by(method: &Call, counting: Counting, held: Option<Count>) -> Count {
 }
 
 /// The number of values a method gives, which is many where it gives one value of the value it
-/// follows and is given an operand of many: the one value is broadcast by each of them, as the count of
-/// nulls is by the base of a logarithm that is a column.
+/// follows and is given an operand of many: the one value is broadcast by each of them, as the
+/// count of nulls is by the base of a logarithm that is a column.
 pub(super) fn broadcast(
     method: &Call,
     arguments: &[(String, Operand)],
@@ -859,8 +869,8 @@ pub(super) fn gives_other_numbers_of_values(
 }
 
 /// The first parameter of `entry` that Polars reads as one value and is given another, with what it
-/// was given: "an expression as long as the table", "an expression whose length depends on the data"
-/// or, for a parameter that must be a scalar, "a value selected by a method such as `head` or
+/// was given: "an expression as long as the table", "an expression whose length depends on the
+/// data" or, for a parameter that must be a scalar, "a value selected by a method such as `head` or
 /// `filter`". An expression that was not walked to its end is not judged.
 pub(super) fn given_other_than_a_scalar<'a>(
     entry: &'a Entry,
@@ -889,7 +899,8 @@ pub(super) fn given_other_than_a_scalar<'a>(
 
 /// Whether the call `entry` is given values for a parameter that gives as many as another, or one,
 /// of a count that is not as many as that: a count is not the rows, two counts that are fixed and
-/// differ are not the same, and a count of more than one value is not one. Values of one and of many are judged by [`gives_other_numbers_of_values`].
+/// differ are not the same, and a count of more than one value is not one. Values of one and of
+/// many are judged by [`gives_other_numbers_of_values`].
 pub(super) fn replaces_by_another_count(
     entry: &Entry,
     arguments: &[(String, Operand)],
@@ -917,9 +928,10 @@ pub(super) fn replaces_by_another_count(
         other.is_some_and(|other| {
             let apart = (mine.0 == ResultLength::Counted || other.0 == ResultLength::Counted)
                 && broadcast_pair(mine, other).is_none();
-            // What is broadcast is not broadcast by one value alone: Polars broadcasts the one value of what
-            // it meets to the values it is given, and not the values to the one, so a count of
-            // more than one value beside one is as many as it is not.
+            // What is broadcast is not broadcast by one value alone: Polars broadcasts the one
+            // value of what it meets to the values it is given, and not the values to
+            // the one, so a count of more than one value beside one is as many as it is
+            // not.
             let more_than_one = mine.0 == ResultLength::Counted
                 && other.0 == ResultLength::Scalar
                 && mine.1.most().is_none_or(|most| most > 1);
@@ -928,10 +940,11 @@ pub(super) fn replaces_by_another_count(
     })
 }
 
-/// Whether the call `entry` is given, for a parameter that gives exactly as many values as the value
-/// it follows, values that are not as many: one value beside many, many beside one, a count of values
-/// that is not the rows, or two counts that are not known to be the same. A rolling window's key is
-/// broadcast with the values it follows one by one, and is not broadcast to them nor they to it.
+/// Whether the call `entry` is given, for a parameter that gives exactly as many values as the
+/// value it follows, values that are not as many: one value beside many, many beside one, a count
+/// of values that is not the rows, or two counts that are not known to be the same. A rolling
+/// window's key is broadcast with the values it follows one by one, and is not broadcast to them
+/// nor they to it.
 pub(super) fn differs_from_the_receiver_in_number(
     entry: &Entry,
     arguments: &[(String, Operand)],
@@ -1143,8 +1156,8 @@ fn beside_a_literal(entry: &str, parameter: &str) -> Option<Beside> {
     }
 }
 
-/// The first parameter of `entry` that a literal receiver is given values beside, in what a group by
-/// evaluates in `outer`, standing alone or not, which Polars refuses, with what it was given:
+/// The first parameter of `entry` that a literal receiver is given values beside, in what a group
+/// by evaluates in `outer`, standing alone or not, which Polars refuses, with what it was given:
 /// `the values of the group`, or `an aggregation`.
 pub(super) fn given_values_beside_a_literal<'a>(
     entry: &Entry,

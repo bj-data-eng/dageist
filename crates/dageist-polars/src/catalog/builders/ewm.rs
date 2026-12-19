@@ -8,8 +8,8 @@ use dageist_catalog::{Decay, KindName, alpha_of};
 use polars::prelude::{Duration, EWMOptions, Expr, PolarsError};
 
 /// The smoothing factor of the decay given, as Python's `_prepare_alpha` works it out of the one of
-/// `com`, `span`, `half_life` and `alpha` it is given, or Python's refusal of none, of more than one
-/// and of one outside its range, in the words Python gives it.
+/// `com`, `span`, `half_life` and `alpha` it is given, or Python's refusal of none, of more than
+/// one and of one outside its range, in the words Python gives it.
 fn alpha(arguments: &Arguments) -> Result<f64, BuildError> {
     let mut given = Vec::new();
     for way in Decay::ALL {

@@ -144,7 +144,8 @@ fn what_follows_a_datetime_is_what_polars_allows_of_it_with_the_reason_for_the_r
     );
     assert_eq!(result("Expr.len"), (json!("UInt32"), json!("scalar")));
     // A running sum of timestamps and a length in days of what is no duration are refused by
-    // Polars, which says so when it runs rows, and the sum of timestamps when it resolves the schema.
+    // Polars, which says so when it runs rows, and the sum of timestamps when it resolves the
+    // schema.
     for id in ["Expr.cum_sum", "Expr.sum", "Expr.dt.total_days"] {
         let verdict = &offered(&answer, id)["verdict"];
         assert_eq!(verdict["kind"], "refused", "{id}");
@@ -1253,9 +1254,9 @@ fn after_request(after: After) -> AfterRequest {
 
 /// Every call the engine allows in every context after every value, as the offers
 /// command answers them: for each context and each of what an expression may
-/// have, words of 32 bits that hold one bit for each entry, in the order of `entries`, set when that entry is allowed there. A
-/// word is no more than an integer the view reads exactly, and an entry's bit is
-/// the bit `entry % 32` of the word `entry / 32`.
+/// have, words of 32 bits that hold one bit for each entry, in the order of `entries`, set when
+/// that entry is allowed there. A word is no more than an integer the view reads exactly, and an
+/// entry's bit is the bit `entry % 32` of the word `entry / 32`.
 fn grid() -> Value {
     // One request asks every cell of the grid, which takes longer than a command's budget.
     let request = RequestContext::within(std::time::Duration::from_secs(3600));
@@ -1532,8 +1533,8 @@ fn the_snapshots_are_what_the_commands_return() {
             ),
         ),
         (
-            // A Boolean, which a slot that takes an integer, a float or a string parses as a Boolean and as a
-            // string.
+            // A Boolean, which a slot that takes an integer, a float or a string parses as a
+            // Boolean and as a string.
             "literal-boolean.json",
             json_of(
                 &read_view(
@@ -1547,7 +1548,8 @@ fn the_snapshots_are_what_the_commands_return() {
             ),
         ),
         (
-            // A list, read where it is what `is_in` looks up, with what the tables say of it there.
+            // A list, read where it is what `is_in` looks up, with what the tables say of it
+            // there.
             "literal-list.json",
             json_of(
                 &read_view(

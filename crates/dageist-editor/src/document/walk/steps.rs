@@ -21,8 +21,8 @@ use dageist_engine_contract::{
     Segment, StepId, Value,
 };
 
-/// The column names a step's parameters pick together: each name once, with the parameter it is first
-/// written in.
+/// The column names a step's parameters pick together: each name once, with the parameter it is
+/// first written in.
 #[derive(Debug, Default)]
 struct Selected {
     names: Vec<(&'static str, String)>,
@@ -66,8 +66,8 @@ impl Walker<'_> {
                 .then(Segment::Parameter("name".to_owned()));
             given.push((location, Some(name)));
         }
-        // Where the order of the groups is kept a key is one value or as many as the rows, and a key
-        // that takes some of the values is not either, but by chance of the data.
+        // Where the order of the groups is kept a key is one value or as many as the rows, and a
+        // key that takes some of the values is not either, but by chance of the data.
         if matches!(
             step.call().argument("maintain_order"),
             Some(Value::Boolean(Some(true)))
@@ -280,13 +280,14 @@ impl Walker<'_> {
         Ok(())
     }
 
-    /// Walks the method of an expression that Python runs over the columns of the table for `shift` and
-    /// `fill_null`: a select of `col(name).method(...)` of each column it picks, with the arguments the
-    /// step is given. Python's `shift` takes every column, and its `fill_null` the columns of the dtypes
-    /// that the Python type of its value lists where that is a number or a Boolean written alone,
-    /// and every column where it is any other expression or a strategy. What the tables say of the
-    /// method for the dtype of each column, and what the walk of an expression says of the
-    /// arguments it meets there, is said of the step, at the argument that is refused.
+    /// Walks the method of an expression that Python runs over the columns of the table for `shift`
+    /// and `fill_null`: a select of `col(name).method(...)` of each column it picks, with the
+    /// arguments the step is given. Python's `shift` takes every column, and its `fill_null`
+    /// the columns of the dtypes that the Python type of its value lists where that is a number
+    /// or a Boolean written alone, and every column where it is any other expression or a
+    /// strategy. What the tables say of the method for the dtype of each column, and what the
+    /// walk of an expression says of the arguments it meets there, is said of the step, at the
+    /// argument that is refused.
     pub(super) fn run_over_columns(&mut self) -> Result<(), EngineError> {
         let (method, parameters): (&str, &[&str]) = match self.step.entry_id() {
             "LazyFrame.shift" => ("Expr.shift", &["n", "fill_value"]),
@@ -345,8 +346,9 @@ impl Walker<'_> {
             .step_id()
             .cloned()
             .unwrap_or_else(|| StepId::new("step").expect("nonempty step ID"));
-        // `Step::new` refuses a call that is no catalogued method of a lazy frame and a group by that
-        // is not finished. A select is neither, so the select of the columns picked is always a step.
+        // `Step::new` refuses a call that is no catalogued method of a lazy frame and a group by
+        // that is not finished. A select is neither, so the select of the columns picked is
+        // always a step.
         let step = Step::new(id, select).expect("a select of columns is a step");
         let index = self.base.step_index().unwrap_or(0);
         let walk = step.walk(index, self.source, self.inputs, self.questions)?;
@@ -398,8 +400,8 @@ impl Walker<'_> {
         )
     }
 
-    /// Walks a select of `items` against the table `source`, as Python builds a step as one. The select
-    /// is no step of the document.
+    /// Walks a select of `items` against the table `source`, as Python builds a step as one. The
+    /// select is no step of the document.
     fn walk_select(&self, source: &Schema, items: Vec<Value>) -> Result<Walk, EngineError> {
         let select = Call::from_parts(
             "LazyFrame.select",
@@ -410,17 +412,18 @@ impl Walker<'_> {
             .step_id()
             .cloned()
             .unwrap_or_else(|| StepId::new("step").expect("nonempty step ID"));
-        // `Step::new` refuses a call that is no catalogued method of a lazy frame and a group by that
-        // is not finished. A select is neither, so a select of columns is always a step.
+        // `Step::new` refuses a call that is no catalogued method of a lazy frame and a group by
+        // that is not finished. A select is neither, so a select of columns is always a
+        // step.
         let step = Step::new(id, select).expect("a select of columns is a step");
         let index = self.base.step_index().unwrap_or(0);
         step.walk(index, source, self.inputs, self.questions)
     }
 
-    /// Refuses the step at `location` with what the walk of a select refuses, where it refuses one, and
-    /// keeps the first reason the walk could not tell, where it could not. The select is no step of
-    /// the document, so a refusal of it is the step's own; `column` is the column it is applied to,
-    /// where the select is of one the document does not write.
+    /// Refuses the step at `location` with what the walk of a select refuses, where it refuses one,
+    /// and keeps the first reason the walk could not tell, where it could not. The select is no
+    /// step of the document, so a refusal of it is the step's own; `column` is the column it is
+    /// applied to, where the select is of one the document does not write.
     fn take_what_a_select_refuses(
         &mut self,
         walk: &Walk,
@@ -446,8 +449,8 @@ impl Walker<'_> {
         false
     }
 
-    /// Walks a select of `items` as Python builds a step as one, and refuses the step at `location` with
-    /// what the walk of the select refuses, as applied to `column`.
+    /// Walks a select of `items` as Python builds a step as one, and refuses the step at `location`
+    /// with what the walk of the select refuses, as applied to `column`.
     fn refuse_what_a_select_refuses(
         &mut self,
         items: Vec<Value>,
@@ -458,9 +461,10 @@ impl Walker<'_> {
         Ok(self.take_what_a_select_refuses(&walk, location, Some(column)))
     }
 
-    /// The names the parameters `parameters` name together, as Python reads them: each parameter is a
-    /// selector of the names it holds, and the parameters are the union of their selectors, so that a
-    /// name written twice is one. Each name is kept once, at the parameter it is first written in.
+    /// The names the parameters `parameters` name together, as Python reads them: each parameter is
+    /// a selector of the names it holds, and the parameters are the union of their selectors,
+    /// so that a name written twice is one. Each name is kept once, at the parameter it is
+    /// first written in.
     fn selected_names(&self, parameters: &[&'static str]) -> Selected {
         let mut names: Vec<(&'static str, String)> = Vec::new();
         for parameter in parameters {
@@ -485,8 +489,8 @@ impl Walker<'_> {
         Selected { names }
     }
 
-    /// The checks of the steps that reshape a table: what Python and Polars refuse of a column whatever
-    /// the rows, as the step is built.
+    /// The checks of the steps that reshape a table: what Python and Polars refuse of a column
+    /// whatever the rows, as the step is built.
     pub(super) fn reshape_columns(&mut self) -> Result<(), EngineError> {
         match self.step.entry_id() {
             "LazyFrame.cast" => self.cast_columns(),
@@ -527,8 +531,8 @@ impl Walker<'_> {
         }
     }
 
-    /// An explode takes at least one column, each a list or an array. A name that is a pattern picks
-    /// the columns it matches, which the walk does not read, and is left to Polars.
+    /// An explode takes at least one column, each a list or an array. A name that is a pattern
+    /// picks the columns it matches, which the walk does not read, and is left to Polars.
     fn explode_columns(&mut self) {
         let selected = self.selected_names(&["columns", "more_columns"]);
         let given = self.step.argument("columns").is_some();
@@ -550,10 +554,10 @@ impl Walker<'_> {
         }
     }
 
-    /// A cast is judged for each pair by what the tables say of `Expr.cast` of the column to the dtype,
-    /// as Python builds it: the native `cast` of each pair, and `cast_all` of one dtype for every
-    /// column. Python collects the pairs in one mapping, so that a column given more than one pair is
-    /// cast by the last of them.
+    /// A cast is judged for each pair by what the tables say of `Expr.cast` of the column to the
+    /// dtype, as Python builds it: the native `cast` of each pair, and `cast_all` of one dtype
+    /// for every column. Python collects the pairs in one mapping, so that a column given more
+    /// than one pair is cast by the last of them.
     fn cast_columns(&mut self) -> Result<(), EngineError> {
         let dtypes = self.step.argument("dtypes");
         let strict = self.step.argument("strict").cloned();
@@ -607,10 +611,11 @@ impl Walker<'_> {
         Ok(())
     }
 
-    /// An unnest takes struct columns, and gives each field a column named by it, or by the name of the
-    /// struct and the separator and the name of the field, which no other column the step keeps and no
-    /// other field has. A list of no column unnests none. Where a name is a pattern the columns the step
-    /// keeps and gives are not known, and the names are left to Polars.
+    /// An unnest takes struct columns, and gives each field a column named by it, or by the name of
+    /// the struct and the separator and the name of the field, which no other column the step
+    /// keeps and no other field has. A list of no column unnests none. Where a name is a
+    /// pattern the columns the step keeps and gives are not known, and the names are left to
+    /// Polars.
     fn unnest_columns(&mut self) {
         let selected = self.selected_names(&["columns", "more_columns"]);
         let given = !selected.names.is_empty() || self.step.argument("columns").is_some();
@@ -742,9 +747,10 @@ impl Walker<'_> {
         } else {
             Vec::new()
         };
-        // Polars finds the dtype of the one column of values by taking the dtype of each column in the
-        // order the step names them with the dtype it found for the columns before it, from the dtype
-        // Null, so that any number of columns is judged one at a time, whatever they are.
+        // Polars finds the dtype of the one column of values by taking the dtype of each column in
+        // the order the step names them with the dtype it found for the columns before it,
+        // from the dtype Null, so that any number of columns is judged one at a time,
+        // whatever they are.
         let mut held = Dtype::Null;
         for name in &on {
             let Some(next) = self.source.get(name) else {
@@ -771,8 +777,8 @@ impl Walker<'_> {
 
     /// The supertype of `held` and `next` as the tables say of `polars.coalesce` of two columns of
     /// them, as exact as the tables follow it. `None` where the walk refuses them, which it does at
-    /// `location`, or cannot say their supertype, which marks the step not known and ends the walk of
-    /// the columns: what is not known is not guessed.
+    /// `location`, or cannot say their supertype, which marks the step not known and ends the walk
+    /// of the columns: what is not known is not guessed.
     fn supertype_as_coalesce(
         &mut self,
         held: &Dtype,
@@ -799,8 +805,8 @@ impl Walker<'_> {
         if self.take_what_a_select_refuses(&walk, location.to_vec(), None) {
             return Ok(None);
         }
-        // The expressions of the select are those inside another's arguments first, and the select's
-        // own is the last.
+        // The expressions of the select are those inside another's arguments first, and the
+        // select's own is the last.
         let supertype = walk
             .expressions()
             .last()

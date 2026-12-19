@@ -8,8 +8,8 @@
 //! - every aggregate of the catalogue ([`axes::aggregates`]) over every class, given by position
 //!   and by name;
 //! - every call that does not aggregate ([`axes::not_aggregating`]) over every class, alone and
-//!   before and after the first value, which gives a list for each group whose dtype the walk
-//!   holds to Polars';
+//!   before and after the first value, which gives a list for each group whose dtype the walk holds
+//!   to Polars';
 //! - every finishing call of a group by with every setting of its options ([`axes::settings`]),
 //!   over every class, grouped by a column of integers and by the column itself;
 //! - a `having` predicate of every class: the column, its first value and a null and a literal of

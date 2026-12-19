@@ -1,6 +1,6 @@
-//! `polars.row_index`, `ones`, `zeros`, `first`, `last` and `nth` built through the catalogue and run on
-//! small tables, against the names, dtypes and values that Python Polars 2.2.0 gives the same calls,
-//! which are written here by hand from running them there.
+//! `polars.row_index`, `ones`, `zeros`, `first`, `last` and `nth` built through the catalogue and
+//! run on small tables, against the names, dtypes and values that Python Polars 2.2.0 gives the
+//! same calls, which are written here by hand from running them there.
 //!
 //! The table of the tests, as Python writes it, is
 //! `pl.DataFrame({"a": [1, 2, 3], "b": ["x", "y", "z"], "c": [1.5, None, 2.5]})`.
@@ -47,7 +47,8 @@ fn count(number: i64) -> Argument {
     expression_arg(polars::prelude::lit(number))
 }
 
-/// The `number` ones or zeros of `dtype`, which no table decides the length of: a frame of no column.
+/// The `number` ones or zeros of `dtype`, which no table decides the length of: a frame of no
+/// column.
 fn made(id: &str, number: i64, dtype: Option<DataType>) -> Result<DataFrame, BuildError> {
     let mut arguments = given("n", count(number));
     if let Some(dtype) = dtype {
@@ -218,8 +219,8 @@ fn the_one_of_a_list_is_a_list_of_one_and_of_an_array_as_wide_as_it_is() {
     assert!(inner_floats(&column(&ones, "ones"), 0).is_empty());
 }
 
-/// Python gives `[[['1']]]` of `List(List(String))`, and a list of a dtype it has no one for, a date,
-/// holds a null: `[[None], [None]]`.
+/// Python gives `[[['1']]]` of `List(List(String))`, and a list of a dtype it has no one for, a
+/// date, holds a null: `[[None], [None]]`.
 #[test]
 fn a_list_of_lists_holds_the_value_of_its_elements_and_a_list_of_no_value_holds_a_null() {
     let nested = DataType::List(Box::new(DataType::List(Box::new(DataType::String))));
@@ -256,9 +257,10 @@ fn leaves(series: &Series, row: usize) -> Vec<String> {
 }
 
 /// Python Polars 2.2.0, for `ones(2, dtype)` and `zeros(2, dtype)`:
-/// `Array(Date, 2)` is `[[None, None], [None, None]]`; `Array(Array(Int64, 2), 3)` is six values of the
-/// number in each row; `Array(String, 2)` is `['1', '1']` and `['0', '0']`; `Array(Int64, 1)` is `[1]`
-/// and `[0]`; `Array(Boolean, 3)` is three of `True` and of `False`. The dtype is the one given.
+/// `Array(Date, 2)` is `[[None, None], [None, None]]`; `Array(Array(Int64, 2), 3)` is six values of
+/// the number in each row; `Array(String, 2)` is `['1', '1']` and `['0', '0']`; `Array(Int64, 1)`
+/// is `[1]` and `[0]`; `Array(Boolean, 3)` is three of `True` and of `False`. The dtype is the one
+/// given.
 #[test]
 fn an_array_holds_the_value_of_its_elements_as_many_times_as_it_is_wide_and_nulls_where_they_have_none()
  {
@@ -394,8 +396,8 @@ fn first_and_last_are_the_first_and_the_last_column_of_the_table() {
     assert!(resolved_schema("polars.first", &none).is_ok());
 }
 
-/// Python gives one value of each column named, `a` as `1` and `c` as `1.5`, for `pl.first("a", "c")`, and
-/// `3` and `2.5` for `pl.last("a", "c")`: `col("a", "c").first()`.
+/// Python gives one value of each column named, `a` as `1` and `c` as `1.5`, for `pl.first("a",
+/// "c")`, and `3` and `2.5` for `pl.last("a", "c")`: `col("a", "c").first()`.
 #[test]
 fn given_names_first_and_last_are_the_first_and_the_last_value_of_the_columns() {
     let arguments = given("columns", column_names(&["a", "c"]));
@@ -434,8 +436,8 @@ fn nth_gives_the_columns_at_the_indices_in_the_order_written_counted_from_the_en
 }
 
 /// Python refuses an index out of bounds, `cannot get the 5-th column when schema has 3
-/// columns`, where `strict` is set, which it is unless it is said not to be, and leaves it out where it
-/// is not, down to no column: `nth(5, 0, strict=False)` is `a`.
+/// columns`, where `strict` is set, which it is unless it is said not to be, and leaves it out
+/// where it is not, down to no column: `nth(5, 0, strict=False)` is `a`.
 #[test]
 fn an_index_out_of_bounds_is_refused_where_strict_and_left_out_where_it_is_not() {
     for strict in [Argument::Boolean(None), boolean(true)] {

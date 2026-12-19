@@ -1,5 +1,5 @@
-//! The angle of a point, `arctan2`, of a struct column as the `y` and as the `x`, beside a column of
-//! another class and beside the struct itself.
+//! The angle of a point, `arctan2`, of a struct column as the `y` and as the `x`, beside a column
+//! of another class and beside the struct itself.
 //!
 //! Polars reads the `y` as numerics and overflows its stack where a row of a struct holds a value,
 //! which ends the process in the in-memory and the streaming engine, whatever the fields are; it

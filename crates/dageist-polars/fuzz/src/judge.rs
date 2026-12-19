@@ -13,9 +13,9 @@
 //! - Polars refuses it for another reason than the one the grid asks about, which sets it aside.
 //!
 //! Most refusals happen at schema resolution, so a cell is judged from the schema Polars resolves
-//! for its query, with no row read. A question that asks for [`Depth::Execution`] executes the query
-//! too, which is where a strict cast of a value, a length and a panic of Polars show. So does a
-//! cell the walk refuses by a rule, which names no stage, or by what the tables recorded at
+//! for its query, with no row read. A question that asks for [`Depth::Execution`] executes the
+//! query too, which is where a strict cast of a value, a length and a panic of Polars show. So does
+//! a cell the walk refuses by a rule, which names no stage, or by what the tables recorded at
 //! execution; a cell the walk says Polars refuses at schema resolution is held to schema
 //! resolution. A panic of Polars or of the walk is a cell's outcome, and a cell on which Polars
 //! panicked is followed by a question Polars is known to answer, in each Polars engine, so that no
@@ -227,13 +227,13 @@ pub struct Question {
     /// question: a walk that refuses nothing and cannot tell a step for them does not allow it, as
     /// one that refuses nothing and tells nothing does.
     pub cannot_tell_counts: fn(&str) -> bool,
-    /// Whether Polars is asked of a table with no rows as well, and a refusal there is its refusal:
-    /// the tables count a combination as allowed only where Polars executes it on the rows of a
-    /// table and on a table with no rows.
+    /// Whether Polars is asked of a table with no rows as well, and a refusal there is its
+    /// refusal: the tables count a combination as allowed only where Polars executes it on the
+    /// rows of a table and on a table with no rows.
     pub empty_table: bool,
-    /// Whether the class the walk gives is held to the dtype Polars gives where Polars resolved the
-    /// schema of a step the walk allows and then refused or panicked at execution, on the rows or
-    /// on the table with no rows: the schema is what Polars said before it read them.
+    /// Whether the class the walk gives is held to the dtype Polars gives where Polars resolved
+    /// the schema of a step the walk allows and then refused or panicked at execution, on the
+    /// rows or on the table with no rows: the schema is what Polars said before it read them.
     pub dtypes_beyond_the_rows: bool,
     /// The Polars engine that executes the step: the one Polars picks for the query, unless a grid
     /// asks for a call to be executed by the in-memory or the streaming engine, as the grid of a
@@ -597,8 +597,8 @@ fn panic_words(payload: &(dyn std::any::Any + Send)) -> String {
 
 /// Judges the case by the walk and by Polars, and says whether either panicked on it.
 ///
-/// The second answer says that Polars or the walk panicked, which the worker is given the cell alone
-/// for, to say whether it ends it.
+/// The second answer says that Polars or the walk panicked, which the worker is given the cell
+/// alone for, to say whether it ends it.
 fn judge_case(case: &Case, question: &Question) -> (Judged<Outcome>, bool) {
     let step = &case.document.steps()[0];
     let inputs = case.connections.inputs();

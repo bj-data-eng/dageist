@@ -349,7 +349,8 @@ impl WireControl {
         WireFrame::new(kind, payload).map_err(ControlError::Frame)
     }
 
-    /// Encodes a control frame, sampling a request's remaining budget after its operation is serialized.
+    /// Encodes a control frame, sampling a request's remaining budget after its operation is
+    /// serialized.
     ///
     /// Other control bodies use their ordinary encoding without sampling the budget.
     ///

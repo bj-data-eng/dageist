@@ -13,8 +13,8 @@ pub(super) enum Picked {
     /// No column, for this reason: Polars refuses an index the table does not hold, whatever the
     /// rows.
     Refused(String),
-    /// In a pivot's aggregate, the values the pivot aggregates: Polars takes `first()` and `nth(0)`,
-    /// `strict` set or not, there as it takes `element()`.
+    /// In a pivot's aggregate, the values the pivot aggregates: Polars takes `first()` and
+    /// `nth(0)`, `strict` set or not, there as it takes `element()`.
     Element,
     /// In a pivot's aggregate, a column selected by its index or by its name, which Polars refuses.
     ReadsAColumn,

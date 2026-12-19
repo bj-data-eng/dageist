@@ -58,8 +58,8 @@ fn source() -> Schema {
     ])
 }
 
-/// The arguments of `function` given `expressions`: all of them as the starred `exprs`, or the first
-/// by itself and the others after it, as `coalesce` and `concat_str` take them.
+/// The arguments of `function` given `expressions`: all of them as the starred `exprs`, or the
+/// first by itself and the others after it, as `coalesce` and `concat_str` take them.
 fn arguments(function: &str, expressions: Vec<Value>) -> Value {
     if matches!(function, "polars.coalesce" | "polars.concat_str") {
         let mut expressions = expressions.into_iter();

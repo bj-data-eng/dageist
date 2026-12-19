@@ -435,8 +435,8 @@ fn every_step_over_no_rows_gives_one_row_with_the_sum_and_the_counts_zero() {
     assert_eq!(physical_float(&frame, "i"), None);
 }
 
-/// A table whose every value is null: the sum is zero, the number of values is zero and the number of
-/// nulls is the number of rows, and the rest are null.
+/// A table whose every value is null: the sum is zero, the number of values is zero and the number
+/// of nulls is the number of rows, and the rest are null.
 #[test]
 fn every_step_over_all_nulls_counts_the_nulls_and_gives_no_value() {
     let nulls = || {
@@ -462,8 +462,8 @@ fn every_step_over_all_nulls_counts_the_nulls_and_gives_no_value() {
 
 /// A table of no column but five rows, as a table is that has every column dropped: Python builds
 /// each of the ten as `_height_preserving`, so each gives the table of one row and no column, the
-/// shape `(1, 0)` that Python 2.2.0 gives them in both of its engines, where the native method gives
-/// it as many rows as it had, or none.
+/// shape `(1, 0)` that Python 2.2.0 gives them in both of its engines, where the native method
+/// gives it as many rows as it had, or none.
 #[test]
 fn every_step_over_a_table_of_no_column_gives_the_one_row_python_gives() {
     let without_columns = || table().drop(by_name(["i", "f", "b", "s", "d", "dur"], true, true));

@@ -245,14 +245,14 @@ impl Plain {
     }
 }
 
-/// The weight of each step that is drawn for itself, beside the hundred and eight that the drawn_contexts of
-/// an expression weigh together.
+/// The weight of each step that is drawn for itself, beside the hundred and eight that the
+/// drawn_contexts of an expression weigh together.
 const PLAIN_WEIGHT: usize = 2;
 
 impl DrawnContext {
-    /// The drawn_contexts a case is drawn for where no focus names a step: the grouping is drawn only where
-    /// `DAGEIST_FUZZ_FOCUS` names `LazyFrame.group_by`, for a campaign without a focus finds
-    /// disagreements that the grids and the limits of the grouping do not settle.
+    /// The drawn_contexts a case is drawn for where no focus names a step: the grouping is drawn
+    /// only where `DAGEIST_FUZZ_FOCUS` names `LazyFrame.group_by`, for a campaign without a
+    /// focus finds disagreements that the grids and the limits of the grouping do not settle.
     const ALL: [(usize, Self); 43] = [
         (22, Self::Select),
         (8, Self::WithColumns),
@@ -383,9 +383,9 @@ struct Gen<'a> {
     context: DrawnContext,
     /// How many more calls may be added.
     budget: usize,
-    /// Whether a numeric literal without an explicit dtype may be drawn. It is not among the values
-    /// of a condition: alone there Polars cannot resolve it at execution, in a sort key, for one,
-    /// which the tables cannot say.
+    /// Whether a numeric literal without an explicit dtype may be drawn. It is not among the
+    /// values of a condition: alone there Polars cannot resolve it at execution, in a sort
+    /// key, for one, which the tables cannot say.
     numeric_literals_without_dtype: bool,
     /// What the tables said of the function that makes a temporal value that an expression just
     /// began with: how many values it gives, or `None` where they refused it.
@@ -541,13 +541,14 @@ fn methods() -> Vec<&'static Entry> {
 /// Whether a method gives a count of values that the data or the arguments decide, which a
 /// campaign draws only where a focus names it: the shape of such a count is the first of several
 /// that the catalogue gains, and the campaigns that check them are not a gate of the engine's tests
-/// until every shape exists. [`Counting`](dageist_catalog::Counting) says which methods, and `is_in`, whose
-/// count follows the dtype of the values it is given, is one too, and so is `implode`, which gives
-/// a list of the values that a campaign not focused on lists does not follow. `set_sorted` is one
-/// too: Polars checks no claim of an order, and what a call after it does of rows that the claim is
-/// false of is the data's, which a campaign's random rows make false, so that some calls panic
-/// where a build asserts the claim and a key of a rolling method slices past its window; the grids
-/// of `set_sorted` cross each such call on rows the claim is true of and false of.
+/// until every shape exists. [`Counting`](dageist_catalog::Counting) says which methods, and
+/// `is_in`, whose count follows the dtype of the values it is given, is one too, and so is
+/// `implode`, which gives a list of the values that a campaign not focused on lists does not
+/// follow. `set_sorted` is one too: Polars checks no claim of an order, and what a call after it
+/// does of rows that the claim is false of is the data's, which a campaign's random rows make
+/// false, so that some calls panic where a build asserts the claim and a key of a rolling method
+/// slices past its window; the grids of `set_sorted` cross each such call on rows the claim is true
+/// of and false of.
 fn is_held_back(entry: &Entry) -> bool {
     dageist_catalog::Counting::of(entry, &[]).is_some()
         || matches!(
@@ -559,8 +560,8 @@ fn is_held_back(entry: &Entry) -> bool {
 }
 
 /// Whether a call reads, names or makes a struct: the methods of the `struct` namespace, the calls
-/// that give a struct of what they are given, `value_counts` and `rle`, and `to_physical`, which gives a
-/// struct the dtypes its fields are stored as. A campaign draws them only where a
+/// that give a struct of what they are given, `value_counts` and `rle`, and `to_physical`, which
+/// gives a struct the dtypes its fields are stored as. A campaign draws them only where a
 /// focus names them: what they say depends on the fields of a struct, which the walk carries, and
 /// the campaigns that check them are those that focus on them.
 fn makes_or_reads_structs(entry: &Entry) -> bool {
@@ -579,10 +580,11 @@ fn makes_or_reads_structs(entry: &Entry) -> bool {
         )
 }
 
-/// The classes a column under test may have: the measured ones, and where the focus holds a method of
-/// lists or arrays, the lists and arrays of every inner dtype too. Where it holds a method that reads,
-/// names or makes a struct, the struct is among them often: twice as often as every other class
-/// together where the method reads one, and twice as often as another class where it does not.
+/// The classes a column under test may have: the measured ones, and where the focus holds a method
+/// of lists or arrays, the lists and arrays of every inner dtype too. Where it holds a method that
+/// reads, names or makes a struct, the struct is among them often: twice as often as every other
+/// class together where the method reads one, and twice as often as another class where it does
+/// not.
 fn receivers(focus: Option<&Focus>) -> Vec<Representative> {
     let mut classes = if focus.is_some_and(|focus| {
         focus
@@ -658,9 +660,9 @@ const FOCUS_PERCENT: usize = 25;
 /// How often, in a hundred, a campaign focused on steps draws one of them for the case.
 const FOCUS_STEP_PERCENT: usize = 60;
 
-/// The steps drawn for themselves that the catalogue holds, which are all of [`Plain::ALL`] once the
-/// catalogue holds each, and the ones before a step is catalogued, so that the generator stands at a
-/// commit that has not catalogued a step it knows.
+/// The steps drawn for themselves that the catalogue holds, which are all of [`Plain::ALL`] once
+/// the catalogue holds each, and the ones before a step is catalogued, so that the generator stands
+/// at a commit that has not catalogued a step it knows.
 fn plains() -> Vec<Plain> {
     Plain::ALL
         .into_iter()
@@ -668,7 +670,8 @@ fn plains() -> Vec<Plain> {
         .collect()
 }
 
-/// The drawn_contexts a case is drawn for, of the steps the catalogue holds, as [`plains`] keeps them.
+/// The drawn_contexts a case is drawn for, of the steps the catalogue holds, as [`plains`] keeps
+/// them.
 fn drawn_contexts() -> Vec<(usize, DrawnContext)> {
     DrawnContext::ALL
         .into_iter()
@@ -703,8 +706,8 @@ fn focus_steps() -> Vec<&'static Entry> {
 pub struct Focus {
     /// In the catalogue's order, each once.
     methods: Vec<&'static Entry>,
-    /// The steps that are drawn for themselves and the pivot, in the order of [`focus_steps`], each
-    /// once.
+    /// The steps that are drawn for themselves and the pivot, in the order of [`focus_steps`],
+    /// each once.
     steps: Vec<&'static Entry>,
     /// The functions that begin an expression, in the catalogue's order, each once.
     roots: Vec<&'static Entry>,
@@ -899,11 +902,11 @@ pub fn generate(bytes: &[u8], focus: Option<&Focus>) -> Option<Case> {
         }
         _ => context,
     };
-    // An explode takes a list or an array. Polars refuses any other column only where the table has a
-    // row, and the walk refuses it for every table, as stricter than Polars by design, so the case is
-    // drawn for a list or an array and is a select where the column is another dtype. An unnest of a
-    // column that is no struct is refused by Polars as the walk refuses it, whatever the rows, and is
-    // drawn as it is.
+    // An explode takes a list or an array. Polars refuses any other column only where the table has
+    // a row, and the walk refuses it for every table, as stricter than Polars by design, so the
+    // case is drawn for a list or an array and is a select where the column is another dtype.
+    // An unnest of a column that is no struct is refused by Polars as the walk refuses it,
+    // whatever the rows, and is drawn as it is.
     let context = match context {
         DrawnContext::Plain(Plain::Explode)
             if !matches!(receiver, Representative::List(_) | Representative::Array(_)) =>
@@ -1093,9 +1096,10 @@ impl Gen<'_> {
     // -----------------------------------------------------------------------
     // A step that groups
 
-    /// The document of a grouping whose expressions are `held`, in the position `context` names: its
-    /// keys, or its aggregates, or its predicates, in a grouping that is by `k` and finished by an
-    /// `agg` that holds no expression where the expressions are not the aggregates.
+    /// The document of a grouping whose expressions are `held`, in the position `context` names:
+    /// its keys, or its aggregates, or its predicates, in a grouping that is by `k` and
+    /// finished by an `agg` that holds no expression where the expressions are not the
+    /// aggregates.
     fn grouped_document(&mut self, context: DrawnContext, held: Vec<Expression>) -> Document {
         let many = |expressions: Vec<Expression>| {
             Value::List(expressions.into_iter().map(Value::Expression).collect())
@@ -1970,9 +1974,9 @@ impl Gen<'_> {
         }
     }
 
-    /// What `parameter` of a sample is given: a count of at most 12 or a fraction of at most 3.0, as
-    /// a literal without an explicit dtype. A document of two samples with replacement may still
-    /// draw more than the guard of the harness holds, and is drawn again.
+    /// What `parameter` of a sample is given: a count of at most 12 or a fraction of at most 3.0,
+    /// as a literal without an explicit dtype. A document of two samples with replacement may
+    /// still draw more than the guard of the harness holds, and is drawn again.
     fn sample_size(&mut self, parameter: &str) -> Built {
         let value = if parameter == "n" {
             Value::Integer(self.draw.pick(&SAMPLED_COUNTS))
@@ -2654,8 +2658,9 @@ impl Gen<'_> {
         held: (Option<&Fields>, Option<&str>),
     ) -> Option<(Call, Next)> {
         let (fields, output_name) = held;
-        // The methods of lists and arrays are drawn only where a focus names them, and are not in the
-        // pool otherwise, so that the cases of a campaign without one are what they were.
+        // The methods of lists and arrays are drawn only where a focus names them, and are not in
+        // the pool otherwise, so that the cases of a campaign without one are what they
+        // were.
         let methods: Vec<&Entry> = methods()
             .into_iter()
             .filter(|entry| {
@@ -3198,8 +3203,8 @@ impl Gen<'_> {
                 "offset" if entry.id().as_str() == "Expr.gather_every" => {
                     Value::Integer(self.draw.pick(&[0, 0, 1, 2, 4]))
                 }
-                // How many subexpressions a string is split into: zero, some, and many, which Polars refuses
-                // below zero as a number of parts.
+                // How many subexpressions a string is split into: zero, some, and many, which
+                // Polars refuses below zero as a number of parts.
                 "n" if matches!(
                     entry.id().as_str(),
                     "Expr.str.split_exact" | "Expr.str.splitn"
@@ -3293,7 +3298,8 @@ impl Gen<'_> {
                 "delimiter" | "separator" => self.draw.pick(&["", "-", ", ", "é", "ab"]),
                 "fill_char" => self.draw.pick(&["*", "0", " ", "é", "-"]),
                 // How a `Datetime` is formatted: ISO in its two forms, and the formats of the
-                // calendar and of the clock, some of which a `Date` or a `Time` has no subexpression for.
+                // calendar and of the clock, some of which a `Date` or a `Time` has no
+                // subexpression for.
                 "format" => self.draw.pick(&FORMATS),
                 // The path of a JSON match: paths Polars reads, and some it cannot compile, which
                 // it refuses whatever the string.
@@ -3653,8 +3659,9 @@ impl Gen<'_> {
                 let count = self
                     .draw
                     .weighted(&[(4, 0_usize), (25, 1), (35, 2), (25, 3), (11, 4)]);
-                // A name given twice is never drawn: Polars' plan makes one field of it and its rows
-                // make two of one name, which no column can hold, where the editor refuses it.
+                // A name given twice is never drawn: Polars' plan makes one field of it and its
+                // rows make two of one name, which no column can hold, where the
+                // editor refuses it.
                 let names = self.field_names(count, None, 0);
                 vec![(
                     "fields",
@@ -4932,9 +4939,10 @@ mod tests {
     /// looks up in.
     #[derive(Clone, Copy, Default)]
     struct Collections {
-        /// An allowed row of the call, whose receiver and argument are neither a list nor an array,
-        /// gives a list or an array; for `str.find_many` and `str.extract_many`, whose rows
-        /// are of strings and a list of patterns, the argument may be that list.
+        /// An allowed row of the call, whose receiver and argument are neither a list nor an
+        /// array, gives a list or an array; for `str.find_many` and `str.extract_many`,
+        /// whose rows are of strings and a list of patterns, the argument may be that
+        /// list.
         makes: bool,
         /// An allowed row of the call takes a list or an array as its receiver and gives what is
         /// neither.
@@ -4946,8 +4954,9 @@ mod tests {
         dtype.starts_with("List(") || dtype.starts_with("Array(")
     }
 
-    /// What every call's allowed rows say, whatever parameter they are keyed by. A call with no row,
-    /// as a step of a frame and a subexpression of a condition are, makes nothing and gives nothing up.
+    /// What every call's allowed rows say, whatever parameter they are keyed by. A call with no
+    /// row, as a step of a frame and a subexpression of a condition are, makes nothing and
+    /// gives nothing up.
     fn collections_of(id: &str) -> Collections {
         static COLLECTIONS: std::sync::LazyLock<
             std::collections::HashMap<&'static str, Collections>,
@@ -4997,7 +5006,8 @@ mod tests {
      {
         // `col(text).str.split(by)`, whose rows are keyed by the parameter `by`.
         assert!(makes_a_collection(&["Expr.str.split"]));
-        // `col(text).str.find_many(patterns)` and `str.extract_many(patterns)`, of a list of patterns.
+        // `col(text).str.find_many(patterns)` and `str.extract_many(patterns)`, of a list of
+        // patterns.
         assert!(makes_a_collection(&["Expr.str.find_many"]));
         assert!(makes_a_collection(&["Expr.str.extract_many"]));
         // `col(text).str.extract_all(p)`, whose rows are keyed by no parameter, and `implode`.
@@ -5005,7 +5015,8 @@ mod tests {
         assert!(makes_a_collection(&["Expr.implode"]));
         // `col(text).str.extract_all(p).add(x)`: an `add` of a list keeps a list.
         assert!(makes_a_collection(&["Expr.str.extract_all", "Expr.add"]));
-        // `col(text).str.split(by).otherwise`: a subexpression of a condition has no row and keeps it.
+        // `col(text).str.split(by).otherwise`: a subexpression of a condition has no row and keeps
+        // it.
         assert!(makes_a_collection(&["Expr.str.split", "Then.otherwise"]));
         // A call that gives up a list after a maker: a Boolean, and the values of the lists.
         assert!(!makes_a_collection(&[
@@ -5083,8 +5094,9 @@ mod tests {
                         .as_str()
                         .and_then(Representative::from_name)
                         .is_some_and(Representative::is_nested);
-                // Or the element of a body or of a pivot's aggregate, alone: it stands for the values of
-                // a group or of a list and names no column whose class the header could say.
+                // Or the element of a body or of a pivot's aggregate, alone: it stands for the
+                // values of a group or of a list and names no column whose class
+                // the header could say.
                 let element = root["entry"] == "polars.element" && then.is_empty();
                 // Or an expression that makes a list or an array of what is neither at some call,
                 // which the generator tracks as the class it gives and no column of the header

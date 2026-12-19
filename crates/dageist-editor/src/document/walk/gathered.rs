@@ -107,9 +107,9 @@ impl Walker<'_> {
 
     /// The dtype `operand` is, as the walk follows it, where it follows every part of it: the dtype
     /// in full where the operand holds it, and otherwise the class of it with the time unit, the
-    /// time zone, the width, the precision and the scale, or the fields, that it holds. `None` where
-    /// the class has a part that the walk does not follow, as a `Datetime` of no known time unit
-    /// does, or an `Array` or a `List` of a dtype that has a part.
+    /// time zone, the width, the precision and the scale, or the fields, that it holds. `None`
+    /// where the class has a part that the walk does not follow, as a `Datetime` of no known
+    /// time unit does, or an `Array` or a `List` of a dtype that has a part.
     pub(super) fn dtype_given(&self, operand: &Operand) -> Option<Dtype> {
         if let Some(at) = operand.full {
             return Some(self.fulls[at.0].clone());

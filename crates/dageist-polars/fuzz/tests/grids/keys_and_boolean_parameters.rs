@@ -40,8 +40,8 @@
 //! - the count `k`: the forms of an expression (a column, one value, the first row, a literal, a
 //!   typed null and a numeric literal) for the ranking methods, and the integers at their edges for
 //!   the frame steps, which take an integer and no expression;
-//! - the table: three rows with a null among them, and every column all null, and no rows, which
-//!   a call of no key is asked on as a table of its own, in the engine Polars picks, in memory and
+//! - the table: three rows with a null among them, and every column all null, and no rows, which a
+//!   call of no key is asked on as a table of its own, in the engine Polars picks, in memory and
 //!   streaming, for the engines differ on a ranking of a column given no key;
 //! - the dtype each entry gives: the receiver of every time unit, time zone and precision, stored
 //!   and made by `concat_list` and `concat_arr`, nested ones included, and a datetime of every time
@@ -504,7 +504,8 @@ struct Point {
     after: Vec<Value>,
     table: Option<Table>,
     expression_context: Option<ExpressionContext>,
-    /// The engine that executes the query, where a grid asks for one: Polars' own choice otherwise.
+    /// The engine that executes the query, where a grid asks for one: Polars' own choice
+    /// otherwise.
     engine: Option<Engine>,
 }
 
@@ -997,7 +998,8 @@ fn every_descending_and_nulls_last_beside_three_keys_is_what_polars_says() {
 // ---------------------------------------------------------------------------
 // The count
 
-/// The count of the ranking methods of a column: every form of an expression, beside one key and two.
+/// The count of the ranking methods of a column: every form of an expression, beside one key and
+/// two.
 fn expression_counts() -> Choices<Count> {
     let mut axis = Choices::new("k").with("omitted", Count::Omitted);
     for (label, operand) in operands("k").iter() {

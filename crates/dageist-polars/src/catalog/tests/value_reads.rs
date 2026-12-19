@@ -1,6 +1,7 @@
 //! The five methods that ask whether the values are in order, read one, shorten them to runs, give
 //! the values as they are stored or reverse each array, built through the catalogue and run on
-//! small tables. The expected values are written here by hand, each as Python Polars 2.2.0 gives it.
+//! small tables. The expected values are written here by hand, each as Python Polars 2.2.0 gives
+//! it.
 
 use polars::prelude::{
     DataFrame, DataType, Expr, IntoLazy, IntoSeries, ListChunked, NamedFrom, Series, TimeUnit, col,
@@ -41,8 +42,8 @@ fn unset() -> Argument {
 }
 
 /// `descending` and `nulls_last` are passed on as Python passes them: absent is `False`, none asks
-/// whether the values are in order under either setting, and true and false ask for one. Each of the
-/// three answers differently over the same frames, as Python Polars 2.2.0 gives:
+/// whether the values are in order under either setting, and true and false ask for one. Each of
+/// the three answers differently over the same frames, as Python Polars 2.2.0 gives:
 ///
 /// | `descending` | `[3, 2, 1]` | `[1, 2, 3]` |
 /// | --- | --- | --- |
@@ -370,8 +371,8 @@ fn to_physical_gives_the_values_as_they_are_stored() {
     assert_eq!(stored("d").null_count(), 1);
 }
 
-/// A decimal of scale 2 is stored as 128 bits of its digits: 1.50 as 150 and -0.25 as -25, as Python
-/// Polars 2.2.0 gives.
+/// A decimal of scale 2 is stored as 128 bits of its digits: 1.50 as 150 and -0.25 as -25, as
+/// Python Polars 2.2.0 gives.
 #[test]
 fn to_physical_gives_the_digits_of_a_decimal_as_a_number_of_128_bits() {
     let decimals = Series::new("c".into(), [Some(1.5_f64), None, Some(-0.25)])

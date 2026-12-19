@@ -41,19 +41,21 @@
 //! refused, with an argument left out that Polars needs; the report of the
 //! document says so.
 //!
-//! An edit names where it is made by a [`Location`](dageist_engine_contract::Location), as reports and offers name
-//! them: a step by its number and, if it has one, its identifier; then the
+//! An edit names where it is made by a [`Location`](dageist_engine_contract::Location), as reports
+//! and offers name them: a step by its number and, if it has one, its identifier; then the
 //! way down through the step's arguments. The segments mean:
 //!
-//! - [`Segment::Parameter`](dageist_engine_contract::Segment::Parameter): the argument given for a parameter of the call
-//!   the way has come to, which is the step's own at first;
+//! - [`Segment::Parameter`](dageist_engine_contract::Segment::Parameter): the argument given for a
+//!   parameter of the call the way has come to, which is the step's own at first;
 //! - [`Segment::Item`](dageist_engine_contract::Segment::Item): an item of a list;
-//! - [`Segment::Key`](dageist_engine_contract::Segment::Key) and [`Segment::Value`](dageist_engine_contract::Segment::Value): the key or the value of an entry
+//! - [`Segment::Key`](dageist_engine_contract::Segment::Key) and
+//!   [`Segment::Value`](dageist_engine_contract::Segment::Value): the key or the value of an entry
 //!   of pairs;
-//! - [`Segment::Root`](dageist_engine_contract::Segment::Root) and [`Segment::Method`](dageist_engine_contract::Segment::Method): the root an expression has
-//!   with, and one of the methods after it; and, first in the way into a step that
-//!   groups, [`Segment::Method`](dageist_engine_contract::Segment::Method) is one of the calls after `group_by`, counted from
-//!   the first, and the way after it goes into that call's arguments.
+//! - [`Segment::Root`](dageist_engine_contract::Segment::Root) and
+//!   [`Segment::Method`](dageist_engine_contract::Segment::Method): the root an expression has
+//!   with, and one of the methods after it; and, first in the way into a step that groups,
+//!   [`Segment::Method`](dageist_engine_contract::Segment::Method) is one of the calls after
+//!   `group_by`, counted from the first, and the way after it goes into that call's arguments.
 //!
 //! ## What a `Location` does not guard against
 //!
@@ -62,17 +64,17 @@
 //! [`EditProblem::StepChanged`] when they differ. That catches a step that was
 //! moved, or taken away so that another took its number. It does not catch:
 //!
-//! - **A reused identifier.** An identifier is made from the entry's name, and
-//!   a name is free again once a step is taken away: a document where a `sort`
-//!   was removed and another added gives the new step the identifier `sort`. A
-//!   `Location` made for the old step then names the new one, and the check passes.
-//! - **A `Location` with no identifier.** [`Location::of_step`](dageist_engine_contract::Location::of_step) given `None` is checked
+//! - **A reused identifier.** An identifier is made from the entry's name, and a name is free again
+//!   once a step is taken away: a document where a `sort` was removed and another added gives the
+//!   new step the identifier `sort`. A `Location` made for the old step then names the new one, and
+//!   the check passes.
+//! - **A `Location` with no identifier.**
+//!   [`Location::of_step`](dageist_engine_contract::Location::of_step) given `None` is checked
 //!   against the step's number alone.
-//! - **A way that leads somewhere else.** The way down through the arguments is
-//!   followed as it stands. It is refused where it leads nowhere
-//!   ([`EditProblem::Absent`], [`EditProblem::DoesNotFit`]), but not where
-//!   what it leads to is another item, argument or method than the one it was
-//!   made for.
+//! - **A way that leads somewhere else.** The way down through the arguments is followed as it
+//!   stands. It is refused where it leads nowhere ([`EditProblem::Absent`],
+//!   [`EditProblem::DoesNotFit`]), but not where what it leads to is another item, argument or
+//!   method than the one it was made for.
 //!
 //! A host guards against a stale `Location` by keeping a revision of the document
 //! with each edit it makes, and refusing an edit that was made against an older
@@ -103,8 +105,9 @@
 //!
 //! What the engine decides a new part is added with, a step, a method, an option
 //! or a test, comes from the catalogue's initial settings and the tables of allowed
-//! combinations, so no host or view repeats it. [`Expression::hole`](dageist_engine_contract::Expression::hole),
-//! [`column_expression`], [`literal_expression`] and [`Expression::input`](dageist_engine_contract::Expression::input)
+//! combinations, so no host or view repeats it.
+//! [`Expression::hole`](dageist_engine_contract::Expression::hole), [`column_expression`],
+//! [`literal_expression`] and [`Expression::input`](dageist_engine_contract::Expression::input)
 //! make the expressions of one word that an edit puts where an expression goes.
 //! [`value_from_literal`] makes a literal the argument of a parameter.
 //!

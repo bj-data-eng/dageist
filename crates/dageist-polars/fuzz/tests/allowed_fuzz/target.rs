@@ -341,10 +341,11 @@ fn refused_in_memory_for_lengths(case: &Case, tables: Tables) -> Option<String> 
 
 /// The outcome of a case where the rule that a replacement is given as many values as it takes
 /// refuses what Polars' streaming engine runs, which the in-memory engine, asked as a control of
-/// the subexpression the rule refused on its own, refuses for those lengths. The in-memory and the streaming
-/// engine may both drop the subexpression where it stands, a sort key of a scalar as it is, so the control
-/// asks of the subexpression alone, not of the step; a subexpression the in-memory engine also runs settles nothing,
-/// nor does a subexpression whose first calls the in-memory engine refuses for the same lengths.
+/// the subexpression the rule refused on its own, refuses for those lengths. The in-memory and the
+/// streaming engine may both drop the subexpression where it stands, a sort key of a scalar as it
+/// is, so the control asks of the subexpression alone, not of the step; a subexpression the
+/// in-memory engine also runs settles nothing, nor does a subexpression whose first calls the
+/// in-memory engine refuses for the same lengths.
 fn by_in_memory_engine(case: &Case, refused: &Refused, rule: &str) -> Option<Result<CaseOutcome>> {
     if strict() || rule != REPLACEMENT_RULE {
         return None;
@@ -374,17 +375,18 @@ fn by_in_memory_engine(case: &Case, refused: &Refused, rule: &str) -> Option<Res
 }
 
 /// Why the in-memory engine refuses the item of the step that holds the refused location for the
-/// lengths of a replacement, on rows of which every column holds a null, where it allows the subexpression
-/// alone. A replacement of a scalar by columns gives a row for each value of `old` that equals it
-/// once `old` is cast to its dtype, which the check for duplicates in `old` does not see, so what
-/// follows it is given as many values as the data leave: the sample's rows make them the rows,
-/// where a null in each column makes them fewer. The streaming engine runs what the in-memory
-/// engine refuses for the same lengths.
+/// lengths of a replacement, on rows of which every column holds a null, where it allows the
+/// subexpression alone. A replacement of a scalar by columns gives a row for each value of `old`
+/// that equals it once `old` is cast to its dtype, which the check for duplicates in `old` does not
+/// see, so what follows it is given as many values as the data leave: the sample's rows make them
+/// the rows, where a null in each column makes them fewer. The streaming engine runs what the
+/// in-memory engine refuses for the same lengths.
 ///
-/// The refusal is the refused subexpression's only where the subexpression is a replacement, the item holds no other
-/// replacement than those of the subexpression, and the refusal names the call the subexpression ends in: another
-/// replacement of the item, in its first call, its arguments or what follows the subexpression, may be what
-/// the in-memory engine refuses, which says nothing of the subexpression.
+/// The refusal is the refused subexpression's only where the subexpression is a replacement, the
+/// item holds no other replacement than those of the subexpression, and the refusal names the call
+/// the subexpression ends in: another replacement of the item, in its first call, its arguments or
+/// what follows the subexpression, may be what the in-memory engine refuses, which says nothing of
+/// the subexpression.
 fn refused_in_memory_where_the_data_leave_fewer(case: &Case, refused: &Refused) -> Option<String> {
     let (subexpression, last) = expression_through_the_refused_call(case, refused)?;
     if !matches!(last.as_str(), "Expr.replace" | "Expr.replace_strict") {
@@ -522,8 +524,8 @@ fn is_inside_an_expression_that_may_not_end_for_all_the_tables_know(
             .is_some_and(|inside| inside.starts_with(", "))
 }
 
-/// How the difference of a dtype says that the tables allow a subexpression and Polars refuses it, which
-/// the limits excuse where they are the cause, as they do the refusal of the whole case.
+/// How the difference of a dtype says that the tables allow a subexpression and Polars refuses it,
+/// which the limits excuse where they are the cause, as they do the refusal of the whole case.
 const A_PREFIX_POLARS_REFUSES: &str = "the tables allow it, Polars refuses it";
 
 /// What the tables predict of the dtypes, compared with what Polars says: the
@@ -644,7 +646,8 @@ fn polars_words(rule: &str) -> &'static [&'static str] {
             "failed to determine supertype",
             "is incompatible with expected type",
         ],
-        // Polars refuses a window the value that a subexpression widened with the length of its output.
+        // Polars refuses a window the value that a subexpression widened with the length of its
+        // output.
         "window-input-is-not-widened" => &["output length of `map`"],
         _ => &[],
     }
@@ -709,7 +712,8 @@ fn extension_is_past_what_is_asked(case: &Case) -> bool {
 
 /// Whether a sample with replacement in the case asks Polars for more values than the grids and the
 /// campaigns count, on the rows of any of the tables the case is run on: the sample, its rows
-/// again, with a null in each and tied. Polars draws such a sample at once and refuses no size first.
+/// again, with a null in each and tied. Polars draws such a sample at once and refuses no size
+/// first.
 pub(super) fn sample_is_past_what_is_asked(case: &Case) -> bool {
     let text = case.document.write();
     [Rows::Sample, Rows::Repeated, Rows::Nulled, Rows::Tied]
@@ -1011,8 +1015,9 @@ impl CaseTarget for AllowedTarget {
                         if let Some(outcome) = stricter(probe_of(case, &refused), rule) {
                             return outcome;
                         }
-                        // What Polars does with the subexpression that the tables did not measure, which a
-                        // limit names, as a rule is the tables' own.
+                        // What Polars does with the subexpression that the tables did not measure,
+                        // which a limit names, as a rule is the tables'
+                        // own.
                         if let Some(outcome) = excused("refused by a rule, Polars allows") {
                             return outcome;
                         }
@@ -1045,9 +1050,10 @@ impl CaseTarget for AllowedTarget {
                         {
                             return outcome;
                         }
-                        // A key that drops the nulls or the NaNs it reads gives as many values as the
-                        // data leave, which the sample's rows, that hold none to drop, make the rows'
-                        // by chance: the count is the data's, as a filter's is.
+                        // A key that drops the nulls or the NaNs it reads gives as many values as
+                        // the data leave, which the sample's rows, that
+                        // hold none to drop, make the rows' by chance: the
+                        // count is the data's, as a filter's is.
                         if !case.document.steps()[0].methods().is_empty()
                             && ["values-meet-in-count", "window-input-is-not-counted"]
                                 .contains(&rule)
@@ -1182,8 +1188,9 @@ mod tests {
 
     #[test]
     fn a_case_that_both_engines_run_is_not_refused_by_the_control() {
-        // `lit(null).over(lit(null))` and what follows it: Polars runs it in memory as it does on the
-        // streaming engine, so the control says nothing and a refusal by a rule stays a disagreement.
+        // `lit(null).over(lit(null))` and what follows it: Polars runs it in memory as it does on
+        // the streaming engine, so the control says nothing and a refusal by a rule stays a
+        // disagreement.
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(
             "tests/allowed_fuzz/regressions/fixed-a-window-over-a-literal-gives-the-rows.case",
         );
@@ -1216,8 +1223,8 @@ mod tests {
     }
 
     /// The kept case of a replacement of a scalar that the data leave a number of values of, and
-    /// the same with a replacement after the refused subexpression, which the in-memory engine may refuse
-    /// for itself.
+    /// the same with a replacement after the refused subexpression, which the in-memory engine may
+    /// refuse for itself.
     fn a_replacement_the_data_leave_fewer_values_of(more_after: bool) -> Case {
         let name = "by-in-memory-engine-a-replacement-of-one-value-broadcast-by-the-values-a-cast-leaves.case";
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -1246,8 +1253,9 @@ mod tests {
 
     #[test]
     fn a_replacement_elsewhere_in_the_item_settles_nothing_of_the_refused_part() {
-        // The refused subexpression is the same; a replacement follows it, which the in-memory engine
-        // refuses for its own lengths on the same rows, and which excuses nothing of the subexpression.
+        // The refused subexpression is the same; a replacement follows it, which the in-memory
+        // engine refuses for its own lengths on the same rows, and which excuses nothing of
+        // the subexpression.
         let case = a_replacement_the_data_leave_fewer_values_of(true);
         let Verdict::Refuses(refused) = predict(&case).verdict else {
             panic!("the tables refuse the case");
@@ -1609,9 +1617,9 @@ mod tests {
     fn a_predicate_that_polars_drops_is_a_part_it_does_not_evaluate_and_no_limit() {
         // `when(f.clip(..)).then(a).when(..).then(a).otherwise(a)`: the values are one expression,
         // so Polars drops the predicates and never evaluates the clip of a `Boolean`, which the
-        // tables refuse. The editor holds every subexpression to its types, so the tables are stricter
-        // where Polars does not evaluate the subexpression, which is shown by the case with the values
-        // made to differ, and no limit says Polars accepts it.
+        // tables refuse. The editor holds every subexpression to its types, so the tables are
+        // stricter where Polars does not evaluate the subexpression, which is shown by the
+        // case with the values made to differ, and no limit says Polars accepts it.
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("tests/allowed_fuzz/regressions/stricter-a-predicate-that-is-dropped.case");
         let case = Case::decode(&std::fs::read(path).expect("a kept case")).expect("a case");
@@ -1909,7 +1917,8 @@ mod tests {
     #[test]
     fn a_field_read_of_a_struct_column_of_the_fields_a_case_names_is_checked_against_polars() {
         // Polars is given a column `a` whose fields are the ones the case names, so what it says of
-        // the read is what it says of that struct, and the walk says the same: the dtype of the field.
+        // the read is what it says of that struct, and the walk says the same: the dtype of the
+        // field.
         for (fields, name) in [
             (r#"[["k","Int64"],["s","String"]]"#, "s"),
             (r#"[["only","Boolean"]]"#, "only"),
@@ -1936,8 +1945,9 @@ mod tests {
 
     #[test]
     fn a_name_that_is_no_field_of_the_struct_a_case_names_is_refused_by_both() {
-        // `x` is a field of the struct the tables measured and of no struct here: the rule names the
-        // fields, Polars the name it did not find, and they refuse it for the same reason.
+        // `x` is a field of the struct the tables measured and of no struct here: the rule names
+        // the fields, Polars the name it did not find, and they refuse it for the same
+        // reason.
         let (outcome, tally) = evaluated_and_tallied(reads_a_field(r#"[["k","Int64"]]"#, "x"));
         assert_eq!(
             outcome.kind(),

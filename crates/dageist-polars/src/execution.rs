@@ -482,7 +482,8 @@ struct Builder<'a> {
     /// The dtypes of the values a pivot aggregates, which an expression that begins with `element`
     /// is evaluated against.
     elements: Vec<DataType>,
-    /// The dtypes of the expressions the call built last was given, by the names of its parameters.
+    /// The dtypes of the expressions the call built last was given, by the names of its
+    /// parameters.
     given: Vec<(String, Dtype)>,
     base: Location,
     path: Vec<Segment>,
@@ -498,7 +499,8 @@ struct Builder<'a> {
     /// The conditions the calls of `having` after the group by keep its groups for, each with the
     /// path to the call it was given in.
     conditions: Vec<(Vec<Segment>, Expr)>,
-    /// The schema of the table the step reads, against which Polars resolves the keys of a group by.
+    /// The schema of the table the step reads, against which Polars resolves the keys of a group
+    /// by.
     schema: SchemaRef,
 }
 
@@ -750,11 +752,11 @@ impl Builder<'_> {
         })
     }
 
-    /// Refuses a group by that counts its groups where Polars' own analysis of its keys says its streaming
-    /// engine panics on the plan of the groups, at the key that makes it: no key depends on the table
-    /// and one is not one value, as Polars resolves it against the schema the step reads. `positional`
-    /// is how many keys are given by position, which are placed under `by`, and the rest under
-    /// `named_by`.
+    /// Refuses a group by that counts its groups where Polars' own analysis of its keys says its
+    /// streaming engine panics on the plan of the groups, at the key that makes it: no key
+    /// depends on the table and one is not one value, as Polars resolves it against the schema
+    /// the step reads. `positional` is how many keys are given by position, which are placed
+    /// under `by`, and the rest under `named_by`.
     fn keys_make_values(&self, positional: usize) -> Result<(), Stop> {
         let Some(keys) = &self.grouping else {
             return Ok(());

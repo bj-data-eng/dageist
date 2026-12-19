@@ -44,8 +44,8 @@
 //!
 //! - The worker catches a panic of Polars at the question that set it off and answers it, "Polars
 //!   panicked", with the panic's message and where it was raised, and finishes. The cell is the
-//!   [`PolarsPanicked`](crate::judge::Outcome::PolarsPanicked) outcome, the outcome a cell has where
-//!   Polars panicked in this process too, and the worker is started again.
+//!   [`PolarsPanicked`](crate::judge::Outcome::PolarsPanicked) outcome, the outcome a cell has
+//!   where Polars panicked in this process too, and the worker is started again.
 //! - An abort, a fault, the end of the memory the worker is allowed and a panic it cannot answer
 //!   end the worker, which the client sees as its exit. The cell is the
 //!   [`WorkerEnded`](crate::judge::Outcome::WorkerEnded) outcome, with the way it ended kept: the
@@ -59,9 +59,9 @@
 //! A cell on which Polars or the walk panicked in this process is asked of the worker alone, since
 //! the worker may end on it, and only to say what it does. The threads of a grid share one worker,
 //! so a cell that ends it takes the cells being answered at that time with it: each of them is
-//! given again, to the worker that replaces it, with no other cell beside it. A cell the first judge
-//! saw panic keeps the outcome it has, and the tally says what the worker did of it: answered that
-//! Polars panicked ([`CRASHED_PANICKS_TOO`]), ended on a panic of Polars
+//! given again, to the worker that replaces it, with no other cell beside it. A cell the first
+//! judge saw panic keeps the outcome it has, and the tally says what the worker did of it: answered
+//! that Polars panicked ([`CRASHED_PANICKS_TOO`]), ended on a panic of Polars
 //! ([`CRASHED_ENDS_ON_POLARS`]) or answered ([`CRASHED_ANSWERS`]). An end in any other way is
 //! [`Difference::Ended`], and one that is a panic of dageist's own code is a difference that keeps
 //! the status, the location of the panic and what the worker printed. The tally also counts the
@@ -171,9 +171,9 @@ pub const NOT_PARQUET: &str =
 pub const PANICKED: &str = "worker parity skipped: Polars or the walk panicked on the cell";
 
 /// How long each request to the worker has. A cell makes several, and waits for the worker's turn
-/// among the threads that judge, so the grid's own deadline for a cell (`DAGEIST_GRID_DEADLINE_SECS`,
-/// 60 seconds unless it is set) is what bounds a cell, and ends the process with the cell's name
-/// where a worker that does not answer holds it for longer than that.
+/// among the threads that judge, so the grid's own deadline for a cell
+/// (`DAGEIST_GRID_DEADLINE_SECS`, 60 seconds unless it is set) is what bounds a cell, and ends the
+/// process with the cell's name where a worker that does not answer holds it for longer than that.
 const REQUEST: Duration = Duration::from_secs(30);
 /// How long the worker has to say it is ready.
 const STARTUP: Duration = Duration::from_secs(30);
@@ -685,8 +685,8 @@ impl Worker {
         match first {
             Err(Failure::Stopped(_)) => {}
             // The worker answered, or the client gave up on it, and either finished the worker:
-            // the cell is not given again, and the worker that replaces it is started before another
-            // cell meets it.
+            // the cell is not given again, and the worker that replaces it is started before
+            // another cell meets it.
             Err(failure @ (Failure::WorkerPanicked(_) | Failure::NotAnswered)) => {
                 let _alone = self.gate.write().expect("no thread panics holding it");
                 let _ = self.restart();

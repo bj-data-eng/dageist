@@ -313,8 +313,8 @@ impl<'a> IntoIterator for &'a Fields {
     }
 }
 
-/// One input of a call that makes a struct of what it is given, as `polars.struct` does: the name it
-/// writes, where that is known, and the dtype it has, where that is.
+/// One input of a call that makes a struct of what it is given, as `polars.struct` does: the name
+/// it writes, where that is known, and the dtype it has, where that is.
 #[derive(Debug, Clone, Copy)]
 pub struct StructArgument<'a> {
     name: Option<&'a str>,
@@ -358,7 +358,8 @@ impl<'a> StructArgument<'a> {
                 .is_some_and(Fields::has_a_literal_without_dtype_field)
     }
 
-    /// The same input, which is a numeric literal without an explicit dtype where `literal_without_dtype`.
+    /// The same input, which is a numeric literal without an explicit dtype where
+    /// `literal_without_dtype`.
     #[must_use]
     pub const fn literal_without_dtype_if(mut self, literal_without_dtype: bool) -> Self {
         self.literal_without_dtype = literal_without_dtype;
@@ -696,8 +697,8 @@ pub(super) fn gives(
                 .map(|fields| Gives::Struct(Some(fields)))
                 .map_err(|error| duplicate_field_name(error.name()))
         }
-        // The runs of equal values: how many values in each, a `UInt32`, and the value, of the dtype
-        // of what it follows, in that order.
+        // The runs of equal values: how many values in each, a `UInt32`, and the value, of the
+        // dtype of what it follows, in that order.
         "Expr.rle" => {
             let mut value = value_field("value", receiver, chosen);
             value.from_literal_without_dtype = chosen.follows_a_literal_without_dtype;
@@ -773,8 +774,8 @@ pub(super) fn pattern_gives(
     }
 }
 
-/// The first argument of a class that `is`, as a clause names it: the parameter it was given for and
-/// its dtype, in full where the fields of a struct are known, and its class otherwise.
+/// The first argument of a class that `is`, as a clause names it: the parameter it was given for
+/// and its dtype, in full where the fields of a struct are known, and its class otherwise.
 fn argument_given(chosen: &Chosen<'_>, is: impl Fn(Representative) -> bool) -> Option<String> {
     let (name, class) = chosen.arguments.iter().find(|(_, class)| is(*class))?;
     let in_full = chosen

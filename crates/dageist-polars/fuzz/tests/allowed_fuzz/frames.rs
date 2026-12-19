@@ -189,9 +189,9 @@ pub struct Frames {
 }
 
 impl Frames {
-    /// The tables with `a` of the class `receiver`, `b` of `argument`, the fields `structs` names for
-    /// those that are structs, and a column for each of the dtypes `keys`, named by [`key_column`],
-    /// all null.
+    /// The tables with `a` of the class `receiver`, `b` of `argument`, the fields `structs` names
+    /// for those that are structs, and a column for each of the dtypes `keys`, named by
+    /// [`key_column`], all null.
     pub fn new(
         receiver: Representative,
         argument: Representative,

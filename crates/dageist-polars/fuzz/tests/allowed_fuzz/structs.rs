@@ -2,8 +2,8 @@
 //!
 //! The tables hold one class for every struct, measured on `Struct(x: Int64, y: String)`, and the
 //! walk carries the fields of a struct beside it, read from the schema of the table. A case that is
-//! to check what depends on the fields gives Polars a column of fields of its own: the header of the
-//! case names them, under `a_struct` and `b_struct` for the columns `a` and `b`, and the sample
+//! to check what depends on the fields gives Polars a column of fields of its own: the header of
+//! the case names them, under `a_struct` and `b_struct` for the columns `a` and `b`, and the sample
 //! tables are made with them, so that the walk and Polars see the same schema.
 //!
 //! A field is a name and a dtype: a scalar, a list of a scalar, or a struct of fields of its own.
@@ -188,8 +188,8 @@ impl Fieldset {
 }
 
 /// The fields of the struct columns of the tables a case runs on: those of `a` and of `b`, for the
-/// column that is a struct and names them. A struct column that names none has the struct the tables
-/// measured.
+/// column that is a struct and names them. A struct column that names none has the struct the
+/// tables measured.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Structs {
     pub receiver: Option<Fieldset>,

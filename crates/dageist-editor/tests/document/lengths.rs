@@ -391,7 +391,8 @@ fn extend_constant_reads_its_count_as_an_unsigned_integer() {
     // A negative integer, and a float of -1 or below.
     assert_eq!(counted(integer_literal(-1)), rule);
     assert_eq!(counted(number(-1.0)), rule);
-    // A float from 2^64 up, which Polars casts to null: Python reads 2^64 as the float 1.8446744073709552e19.
+    // A float from 2^64 up, which Polars casts to null: Python reads 2^64 as the float
+    // 1.8446744073709552e19.
     assert_eq!(counted(number(18_446_744_073_709_551_616.0)), rule);
     assert_eq!(counted(number(3.402_823_466_385_288_6e38)), rule);
     // A string that is no integer, and a null.
@@ -460,7 +461,8 @@ fn the_indices_of_the_true_values_of_a_boolean_are_a_count_the_data_decide() {
 
 #[test]
 fn two_counted_expressions_that_are_not_as_many_are_refused_where_one_is_a_scalar() {
-    // The rows of `a` beside the rows of `k` are as many; one value beside a column is met by each row.
+    // The rows of `a` beside the rows of `k` are as many; one value beside a column is met by each
+    // row.
     let beside = |first: Value, second: Value| {
         walked(expression_from(
             call("polars.arctan2", json!({ "y": first, "x": second })),

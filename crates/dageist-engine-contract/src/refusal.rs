@@ -108,9 +108,10 @@ pub enum Rule {
     /// cast to a `Boolean` at execution.
     HavingGivesOneValue,
     /// A `having`'s predicate is a value Polars casts to a `Boolean` to keep a group or not where
-    /// it is the whole predicate: a `Boolean`, a numeric value, or null. A `String`, a `Date`, a `List`, a
-    /// `Struct` and the other dtypes it refuses at execution, and beside another predicate, which
-    /// Polars combines it with as it combines a filter's predicates, it must be a `Boolean`.
+    /// it is the whole predicate: a `Boolean`, a numeric value, or null. A `String`, a `Date`, a
+    /// `List`, a `Struct` and the other dtypes it refuses at execution, and beside another
+    /// predicate, which Polars combines it with as it combines a filter's predicates, it must
+    /// be a `Boolean`.
     HavingCastsToBoolean,
     /// The columns a group by gives have distinct names: its keys and its aggregations, each named
     /// by the column its expression reads or by the name it is given, and Polars refuses a name
@@ -224,9 +225,9 @@ pub enum Rule {
     /// where one applies another operator, as a sum or a product of literals does, or is a
     /// difference beyond the integer range.
     ArrayCutIsOfAConstant,
-    /// An integer literal index that `arr.get` reads of the `Array` in each row, without `null_on_oob`, is
-    /// within the width of the `Array`: Polars refuses an index out of bounds, as `get(3)` and
-    /// `get(-4)` of arrays of width 3, at schema resolution.
+    /// An integer literal index that `arr.get` reads of the `Array` in each row, without
+    /// `null_on_oob`, is within the width of the `Array`: Polars refuses an index out of
+    /// bounds, as `get(3)` and `get(-4)` of arrays of width 3, at schema resolution.
     ArrayPlaceIsInTheWidth,
     /// `arr.head`, `arr.tail` and `arr.slice` of an `Array` whose inner dtype is `Datetime`,
     /// `Date`, `Time`, `Duration` or `Decimal` do not set `as_array`: Polars gives the `Array` it
@@ -374,10 +375,10 @@ pub enum Rule {
     /// Polars, whatever the rows. A literal given a dtype is an expression, and so is one that does
     /// not stand alone.
     UniqueKeyIsNotABareValue,
-    /// `fill_null` is given a value or a strategy, and not both and not neither: Python refuses both,
-    /// `cannot specify both `value` and `strategy``, and neither, `must specify either a fill `value` or
-    /// `strategy``, before it asks Polars, whatever the rows, in the method of an expression and in the
-    /// step alike. A `limit` given alone is neither, and is said so.
+    /// `fill_null` is given a value or a strategy, and not both and not neither: Python refuses
+    /// both, `cannot specify both `value` and `strategy``, and neither, `must specify either a
+    /// fill `value` or `strategy``, before it asks Polars, whatever the rows, in the method of
+    /// an expression and in the step alike. A `limit` given alone is neither, and is said so.
     FillNullTakesAValueOrAStrategy,
     /// A `limit` of `fill_null` is given beside the strategy `forward` or `backward`, which are the
     /// strategies it bounds: Python refuses it beside any other strategy, and beside a value,

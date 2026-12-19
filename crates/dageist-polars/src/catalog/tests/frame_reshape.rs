@@ -1,5 +1,5 @@
-//! The frame steps `cast`, `explode`, `unnest` and `unpivot`, built through the catalogue and run on
-//! small tables. The expected dtypes and values are what Python Polars 2.2.0 gives of the same
+//! The frame steps `cast`, `explode`, `unnest` and `unpivot`, built through the catalogue and run
+//! on small tables. The expected dtypes and values are what Python Polars 2.2.0 gives of the same
 //! table, recorded here by hand: `LazyFrame.cast()` and its kin, each called as the test says.
 //!
 //! | table    | columns                                                                    |
@@ -229,9 +229,9 @@ fn cast_of_no_pair_leaves_every_column_as_it_was() {
     assert_eq!(integers(&frame, "i"), [Some(1), None, Some(3)]);
 }
 
-/// Python's `cast({"s": pl.Int64})` and the same with `strict=False`: a string that is not an integer
-/// refuses the cast where it is strict, which it is where `strict` is not given, and gives a null
-/// where it is not.
+/// Python's `cast({"s": pl.Int64})` and the same with `strict=False`: a string that is not an
+/// integer refuses the cast where it is strict, which it is where `strict` is not given, and gives
+/// a null where it is not.
 #[test]
 fn cast_is_strict_unless_told_otherwise() {
     let given = |strict: Option<bool>| {

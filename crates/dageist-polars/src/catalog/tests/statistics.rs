@@ -293,8 +293,8 @@ fn rolling_statistics_refuse_a_window_a_count_does_not_hold() {
     }
 }
 
-/// `pl.cov` of the covariance with `ddof` is refused for a byte it does not hold in a rolling window
-/// too, which is `ddof` of `rolling_cov` and not of `rolling_corr`.
+/// `pl.cov` of the covariance with `ddof` is refused for a byte it does not hold in a rolling
+/// window too, which is `ddof` of `rolling_cov` and not of `rolling_corr`.
 #[test]
 fn rolling_cov_refuses_the_degrees_of_freedom_a_byte_does_not_hold() {
     let id = "polars.rolling_cov";

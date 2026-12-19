@@ -244,8 +244,9 @@ pub(super) fn frame_shift(
     height_preserving_select(frame, |columns| shift(columns, arguments))
 }
 
-/// The dtypes of the classes that Python's `fill_null` fills where its `value` is the Python `scalar`
-/// and `matches_supertype` is `supertype`, as the one catalogue of what it picks lists them.
+/// The dtypes of the classes that Python's `fill_null` fills where its `value` is the Python
+/// `scalar` and `matches_supertype` is `supertype`, as the one catalogue of what it picks lists
+/// them.
 fn picked_dtypes(scalar: fill::Scalar, supertype: bool) -> Result<DataTypeSelector, BuildError> {
     let mut selector: Option<DataTypeSelector> = None;
     for class in fill::filled_classes(scalar, supertype) {
@@ -349,9 +350,9 @@ pub(super) fn frame_unique(
     })
 }
 
-/// As Python's `cast` turns what it is given into the native step: pairs of a column and a dtype into
-/// `cast`, which casts each column as the method of an expression does, and one dtype into `cast_all`,
-/// which casts every column.
+/// As Python's `cast` turns what it is given into the native step: pairs of a column and a dtype
+/// into `cast`, which casts each column as the method of an expression does, and one dtype into
+/// `cast_all`, which casts every column.
 pub(super) fn frame_cast(frame: LazyFrame, arguments: &Arguments) -> Result<LazyFrame, BuildError> {
     let strict = arguments.boolean("strict", true)?;
     match arguments.get("dtypes") {

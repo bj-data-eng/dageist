@@ -55,8 +55,8 @@ impl Document {
     /// applied where the first `walk` segments of its way end. An error is for
     /// `location`.
     ///
-    /// A way that begins with a `Segment::Method` goes into that call of a step that groups, and any
-    /// other way into the step's own call.
+    /// A way that begins with a `Segment::Method` goes into that call of a step that groups, and
+    /// any other way into the step's own call.
     fn edited_at(
         &self,
         location: &Location,

@@ -85,7 +85,8 @@ impl Columns {
         Self::Named(BTreeMap::new())
     }
 
-    /// Whether the column holds values a free call gives, and if it does, whether a call follows it.
+    /// Whether the column holds values a free call gives, and if it does, whether a call follows
+    /// it.
     fn holds(&self, name: &str) -> Option<bool> {
         match self {
             Self::Named(names) => names.get(name).copied(),
@@ -343,10 +344,9 @@ pub(super) type Column<'a> = &'a [Option<String>];
 ///   columns that are held to an order, and none is shown but all of them, or the answers are the
 ///   same.
 /// - A column a free call feeds is held as the values it has, in any order. A list or a struct in
-///   it is held with its elements in any order too, since a call of a group that gives its
-///   values in no order gives a list of them. Where a call follows the free call, what it picks of
-///   the values is as free as their order, so that values that are not the same are left
-///   unchecked.
+///   it is held with its elements in any order too, since a call of a group that gives its values
+///   in no order gives a list of them. Where a call follows the free call, what it picks of the
+///   values is as free as their order, so that values that are not the same are left unchecked.
 pub(super) fn compare(
     freedom: &Freedom,
     names: &[&str],
@@ -447,9 +447,9 @@ pub(super) fn compare(
 }
 
 /// Whether the rows that tie on the key columns `keys` are the same rows in each answer, in any
-/// order within a run of rows that tie. The key columns are the same in both, so the runs are. Where
-/// only some of the rows are shown, the last run may be truncated where the other truncated it, and
-/// is not held.
+/// order within a run of rows that tie. The key columns are the same in both, so the runs are.
+/// Where only some of the rows are shown, the last run may be truncated where the other truncated
+/// it, and is not held.
 fn tied_rows_agree(
     expected: &[Column<'_>],
     found: &[Column<'_>],

@@ -4,8 +4,8 @@
 //! The framework mechanics are [`dageist_fuzz`]'s: its [`grid`](dageist_fuzz::grid) for grids
 //! and its property runner for campaigns. This package owns what they are about:
 //!
-//! - [`ask`] asks Polars of a step directly, built through the catalogue's own build functions
-//!   and without the engine's refusals, so a refusal the engine makes can be held to Polars.
+//! - [`ask`] asks Polars of a step directly, built through the catalogue's own build functions and
+//!   without the engine's refusals, so a refusal the engine makes can be held to Polars.
 //! - [`judge`] judges a grid's cell: the [`Case`](judge::Case) of one step, asked of the walk and
 //!   of Polars, and sorted into one [`Outcome`](judge::Outcome).
 //! - [`panics`] sees the panics of Polars in a grid's process, says which cell each is of, and asks
@@ -86,6 +86,6 @@ pub fn entry_of(call: &Call) -> &'static Entry {
     entry(call.entry_id()).expect("a checked fixture call has a catalogue entry")
 }
 
-/// Gives a measured class its native example dtype for direct Polars fixtures. The adapter holds
-/// the one definition, which its own tests use too.
+/// Gives a measured class its native example dtype for direct Polars fixtures. The adapter
+/// holds the one definition, which its own tests use too.
 pub use dageist_polars::polars_types::polars_example_dtype;

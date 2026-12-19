@@ -34,8 +34,8 @@ const HALF: [f64; 3] = [1.0, 2.5 / 1.5, 4.25 / 1.75];
 
 #[test]
 fn each_way_of_giving_the_decay_becomes_the_smoothing_factor_python_makes_of_it() {
-    // A centre of mass of one, a span of three, a half-life of one row and a factor of a half are the
-    // same decay.
+    // A centre of mass of one, a span of three, a half-life of one row and a factor of a half are
+    // the same decay.
     for (way, value) in [
         ("com", 1.0),
         ("span", 3.0),

@@ -85,9 +85,10 @@ fn refusal_source(walk: &Walk) -> RefusalSource {
 
 #[test]
 fn is_in_given_a_taken_array_is_refused_by_a_window_and_given_an_array_is_not() {
-    // Python Polars 2.2.0: the sum of `a` asked of the first array of a column of arrays is the value
-    // of every row of its group, and asked of the first one that `head` took of it is not. A list is
-    // the same, and a column of the values' own dtype is their set, which carries nothing.
+    // Python Polars 2.2.0: the sum of `a` asked of the first array of a column of arrays is the
+    // value of every row of its group, and asked of the first one that `head` took of it is
+    // not. A list is the same, and a column of the values' own dtype is their set, which
+    // carries nothing.
     let asked_of = |other: Value| {
         select_of(vec![on(
             "a",

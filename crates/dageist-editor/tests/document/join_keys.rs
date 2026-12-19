@@ -804,8 +804,8 @@ fn a_key_of_on_is_named_on_each_table_for_what_it_gives_there() {
     assert_eq!(refused(&walked), None);
 }
 
-/// `when(f).then(when(f).then(first).otherwise(m)).otherwise(m)`, the first value of a condition being
-/// a condition.
+/// `when(f).then(when(f).then(first).otherwise(m)).otherwise(m)`, the first value of a condition
+/// being a condition.
 fn condition_in_a_condition(first: Value) -> Value {
     let when = |value: Value| {
         expression_from(

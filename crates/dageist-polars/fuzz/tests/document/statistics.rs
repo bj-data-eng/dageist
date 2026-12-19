@@ -1,7 +1,7 @@
 //! What the aggregates of statistics, the arguments of a maximum and a minimum, the tests of
 //! truth, the approximations, the running minimum and product and the bitwise methods do in a
-//! step, on the document-timing sample, whose `row_days` column holds `0, 2, 2, 0, 2, 2, 1` and whose
-//! `step_to` column holds `Intake, Pending, Complete, Intake, Review, Complete, Review`. Each
+//! step, on the document-timing sample, whose `row_days` column holds `0, 2, 2, 0, 2, 2, 1` and
+//! whose `step_to` column holds `Intake, Pending, Complete, Intake, Review, Complete, Review`. Each
 //! expected cell is worked out by hand from the definition of the statistic, and the dtypes are
 //! what Python Polars documents for each method.
 
@@ -349,7 +349,8 @@ fn a_kurtosis_is_the_fourth_moment_over_the_square_of_the_second_less_three_for_
 
 #[test]
 fn an_entropy_is_minus_the_sum_of_each_share_times_its_logarithm() {
-    // The days plus one are `1, 3, 3, 1, 3, 3, 2`, of which the shares are a sixteenth each of them.
+    // The days plus one are `1, 3, 3, 1, 3, 3, 2`, of which the shares are a sixteenth each of
+    // them.
     let values = [1.0_f64, 3.0, 3.0, 1.0, 3.0, 3.0, 2.0];
     let total: f64 = values.iter().sum();
     let natural: f64 = -values

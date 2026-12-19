@@ -82,6 +82,7 @@ and current source establishes behavior.
 | --- | --- |
 | Root identity, MSRV, lints, workspace/default members, Polars' crate patches | [Cargo.toml](Cargo.toml) |
 | Rust toolchain | [rust-toolchain.toml](rust-toolchain.toml) |
+| Rust formatting, comments included | [rustfmt.toml](rustfmt.toml) |
 | Rust dependency resolution | [Cargo.lock](Cargo.lock) |
 | Host identity and dependencies | [crates/dageist-tauri/Cargo.toml](crates/dageist-tauri/Cargo.toml) |
 | Window, bundle, view location and content security policy | [crates/dageist-tauri/tauri.conf.json](crates/dageist-tauri/tauri.conf.json) |

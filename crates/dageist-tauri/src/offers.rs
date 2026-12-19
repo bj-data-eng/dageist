@@ -350,8 +350,8 @@ struct EntryOfferView {
     /// The first parameter a method that may stand starts without giving, which holds what
     /// Polars gives it when it is not given: the method is complete as it starts.
     left_out: Option<&'static str>,
-    /// The parameters a method that may stand starts with as parameters to give, besides its argument:
-    /// those a step must give and Polars gives no default.
+    /// The parameters a method that may stand starts with as parameters to give, besides its
+    /// argument: those a step must give and Polars gives no default.
     unset_parameters: Vec<&'static str>,
 }
 
@@ -527,8 +527,8 @@ pub fn offers_view(
 }
 
 /// Every function that begins an expression, offered or refused as the one that holds, as its
-/// first argument, the expression found by following `context_positions` as it stands so far: `after` is
-/// what it has so far.
+/// first argument, the expression found by following `context_positions` as it stands so far:
+/// `after` is what it has so far.
 pub fn wraps_view(
     context_positions: &[ContextPositionRequest],
     after: AfterRequest,
@@ -567,8 +567,8 @@ fn candidate_of(request: &CandidateRequest) -> Result<Candidate, String> {
     })
 }
 
-/// The slot that an expression found by following `root_context_positions` and the argument `argument` names
-/// stand in, or `None` where neither is given.
+/// The slot that an expression found by following `root_context_positions` and the argument
+/// `argument` names stand in, or `None` where neither is given.
 fn slot_of(
     root_context_positions: Option<&[ContextPositionRequest]>,
     argument: Option<&ArgumentRequest>,
@@ -643,8 +643,8 @@ pub fn fits_view(
 }
 
 /// How `entered` parses for `target`, each way the engine parses it, and for each that parses,
-/// what the tables say of it in the slot an expression found by following `root_context_positions` and the
-/// argument `argument` name, when either is given.
+/// what the tables say of it in the slot an expression found by following `root_context_positions`
+/// and the argument `argument` name, when either is given.
 pub fn read_view(
     entered: &str,
     target: LiteralTargetRequest,
@@ -737,8 +737,9 @@ pub fn step_entries_view(columns: &[String], tables: &[String]) -> StepEntriesVi
     StepEntriesView { entries }
 }
 
-/// Answers which calls may stand where an expression found by following `context_positions`, outermost
-/// first, has `after`, asking the engine of `workspace`. Both transports answer through it.
+/// Answers which calls may stand where an expression found by following `context_positions`,
+/// outermost first, has `after`, asking the engine of `workspace`. Both transports answer through
+/// it.
 pub fn offers_answer(
     workspace: &Workspace,
     context_positions: &[ContextPositionRequest],
@@ -752,8 +753,8 @@ pub fn offers_answer(
     )
 }
 
-/// Answers which functions may hold the expression so far, where `context_positions` and `after` name
-/// it, asking the engine of `workspace`. Both transports answer through it.
+/// Answers which functions may hold the expression so far, where `context_positions` and `after`
+/// name it, asking the engine of `workspace`. Both transports answer through it.
 pub fn wraps_answer(
     workspace: &Workspace,
     context_positions: &[ContextPositionRequest],
@@ -784,8 +785,8 @@ pub fn fits_answer(
     )
 }
 
-/// Answers how the string `entered` parses for `target`, asking the engine of `workspace`. Both transports
-/// answer through it.
+/// Answers how the string `entered` parses for `target`, asking the engine of `workspace`. Both
+/// transports answer through it.
 pub fn readings_answer(
     workspace: &Workspace,
     entered: &str,
@@ -851,8 +852,9 @@ pub async fn candidate_fits<R: Runtime>(
     .await
 }
 
-/// Answers how the string `text` parses entered for `target`, and where a slot is given, whether each reading
-/// fits it: an expression at the insertion point `root_context_positions` gives, the argument `argument` names, or both.
+/// Answers how the string `text` parses entered for `target`, and where a slot is given, whether
+/// each reading fits it: an expression at the insertion point `root_context_positions` gives, the
+/// argument `argument` names, or both.
 #[tauri::command]
 pub async fn read_literal<R: Runtime>(
     app: AppHandle<R>,

@@ -30,7 +30,8 @@ enum Context {
     Aggregate,
 }
 
-/// The two divisions: the one that rounds toward minus infinity and the one that rounds toward zero.
+/// The two divisions: the one that rounds toward minus infinity and the one that rounds toward
+/// zero.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Division {
     Floor,

@@ -807,8 +807,8 @@ fn every_entry_is_in_a_part_whose_hints_are_held() {
 
 /// Every family title, dtype hint, step head and summary word of a language file that holds a
 /// phrase or word of the lists, and every summary word that calls a frame's columns fields. A
-/// summary word is held as it is said, each placeholder filled by [`one_phrase_of_each`], so that the
-/// name of a placeholder such as `{fields}` is not read as a word.
+/// summary word is held as it is said, each placeholder filled by [`one_phrase_of_each`], so that
+/// the name of a placeholder such as `{fields}` is not read as a word.
 fn titles_heads_and_summary_out_of_standard_terms(words: &Words) -> Vec<String> {
     let mut texts = Vec::new();
     for family in Family::ALL {

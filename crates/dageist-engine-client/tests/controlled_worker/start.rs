@@ -72,7 +72,8 @@ fn healthy_idle_reaps_and_reopens() {
     assert_exited(&fixture, &launches[1]);
 }
 
-/// Marks the one test process that runs [`worker_environment_is_the_hosts`] with the inherited variables set.
+/// Marks the one test process that runs [`worker_environment_is_the_hosts`] with the inherited
+/// variables set.
 const ENVIRONMENT_CHILD: &str = "DAGEIST_CONTROLLED_ENVIRONMENT_CHILD";
 
 #[test]

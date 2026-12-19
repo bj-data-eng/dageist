@@ -171,7 +171,8 @@ fn every_refusal_and_outcome_the_host_hand_built_or_reported_is_in_the_census() 
     assert_eq!(causes, listed(&held, "causes"));
     assert_eq!(outcomes, listed(&held, "outcomes"));
     assert_eq!(counts, listed(&held, "rowsStates"));
-    // Polars, a rule, or the structure of an expression: the hand-built run holds a refusal of each.
+    // Polars, a rule, or the structure of an expression: the hand-built run holds a refusal of
+    // each.
     assert!(sources.is_subset(&listed(&held, "refusalSources")));
     assert_eq!(listed(&held, "refusalSources").len(), 3);
 }
@@ -710,9 +711,10 @@ fn every_resolution_default_and_answer_the_host_reported_is_in_the_census() {
 
 #[test]
 fn the_words_written_by_hand_are_those_the_host_wrote_in_its_snapshots() {
-    // `kind_word`, `value_type_word`, `shape_word`, `held_literal_word`, `literal_word`, `before_word`
-    // and `slot_json` are exhaustive matches that write a word; the snapshots of the catalogue,
-    // the readings of typed strings and the reports hold the words the host serializes.
+    // `kind_word`, `value_type_word`, `shape_word`, `held_literal_word`, `literal_word`,
+    // `before_word` and `slot_json` are exhaustive matches that write a word; the snapshots of
+    // the catalogue, the readings of typed strings and the reports hold the words the host
+    // serializes.
     let held = census();
     let catalogue = committed("catalogue.json");
     let mut kinds = BTreeSet::new();

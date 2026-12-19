@@ -29,13 +29,14 @@ pub const MAPPING_STRATEGY: &[&str] = &["group_to_rows", "join", "explode"];
 /// The words Python's binding takes for `mode`. Polars' enum also has `to_zero`, which the
 /// documentation lists and the binding refuses, as `truncate` does it.
 pub const ROUND_MODE: &[&str] = &["half_to_even", "half_away_from_zero"];
-/// The words Python's `is_between` takes for `closed`, which sides of the interval hold their bound.
+/// The words Python's `is_between` takes for `closed`, which sides of the interval hold their
+/// bound.
 pub const CLOSED: &[&str] = &["both", "left", "right", "none"];
 /// The words Python's `fill_null` takes for `strategy`, which `parse_fill_null_strategy` in the
 /// binding reads. `forward` and `backward` are the strategies `limit` bounds.
 pub const FILL_STRATEGY: &[&str] = &["forward", "backward", "min", "max", "mean", "zero", "one"];
-/// The words Python's `unique` takes for `keep`, which of the rows that repeat it keeps: the first or
-/// the last, any one, or none of them.
+/// The words Python's `unique` takes for `keep`, which of the rows that repeat it keeps: the first
+/// or the last, any one, or none of them.
 pub const UNIQUE_KEEP: &[&str] = &["first", "last", "any", "none"];
 /// The words Python's `rank` takes for `method`, which the binding reads.
 pub const RANK_METHOD: &[&str] = &["average", "min", "max", "dense", "ordinal", "random"];

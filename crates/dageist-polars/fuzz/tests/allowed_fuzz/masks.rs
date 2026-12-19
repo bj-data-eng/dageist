@@ -1,8 +1,8 @@
 //! The subexpression that Polars does not evaluate, and a refusal that it does.
 //!
 //! The tables refuse a subexpression, and Polars allows the step because it never evaluates
-//! the subexpression: the target asks Polars about the subexpression with a probe, and counts the case
-//! as refused where Polars does not evaluate it. That is so only with the cause that
+//! the subexpression: the target asks Polars about the subexpression with a probe, and counts the
+//! case as refused where Polars does not evaluate it. That is so only with the cause that
 //! makes Polars skip the subexpression. The same subexpression without the cause is evaluated, and
 //! Polars refuses it for the tables' reason, which is agreement, not a subexpression Polars
 //! does not evaluate. Each cause is shown here by a case that has it and one that
@@ -16,7 +16,8 @@ use super::case::Case;
 use super::limits::Limit;
 use super::target::{AllowedTarget, REFUSED_FOR_ANOTHER_REASON, STRICTER_WHERE_UNEVALUATED};
 
-/// `a.cum_sum().len()` of a `Date`, the only item of a `select`: Polars never reads what the length counts.
+/// `a.cum_sum().len()` of a `Date`, the only item of a `select`: Polars never reads what the length
+/// counts.
 const LEN_IN_A_SELECT_OF_ONE_VALUES: &str = r#"{"a":"Date","b":"Int64","revision":5}
 {"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"list":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"methods":[{"entry":"Expr.cum_sum","arguments":{}},{"entry":"Expr.len","arguments":{}}]}}]}}}}]}"#;
 
@@ -32,7 +33,8 @@ const LEN_IN_WITH_COLUMNS: &str = r#"{"a":"Date","b":"Int64","revision":5}
 const LEN_IN_A_FILTER: &str = r#"{"a":"Date","b":"Int64","revision":5}
 {"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.filter","arguments":{"predicates":{"list":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"methods":[{"entry":"Expr.cum_sum","arguments":{}},{"entry":"Expr.len","arguments":{}},{"entry":"Expr.gt","arguments":{"other":{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"integer":1},"dtype":{"dtype":"UInt32"}}},"methods":[]}}}}]}}]}}}}]}"#;
 
-/// A sort key that is a scalar, whose condition's predicate (a `Date`) Polars never meets: it drops the key.
+/// A sort key that is a scalar, whose condition's predicate (a `Date`) Polars never meets: it drops
+/// the key.
 const SORT_KEY_OF_ONE_VALUE: &str = r#"{"a":"Date","b":"Date","revision":5}
 {"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.sort","arguments":{"by":{"list":[{"expression":{"root":{"entry":"polars.when","arguments":{"predicates":{"list":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["b"]}}},"methods":[]}}]}}},"methods":[{"entry":"When.then","arguments":{"statement":{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["g"]}}},"methods":[]}}}},{"entry":"Expr.min","arguments":{}}]}}]}}}}]}"#;
 
@@ -40,7 +42,8 @@ const SORT_KEY_OF_ONE_VALUE: &str = r#"{"a":"Date","b":"Date","revision":5}
 const SORT_KEY_OF_A_CONDITION: &str = r#"{"a":"Date","b":"Date","revision":5}
 {"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.sort","arguments":{"by":{"list":[{"expression":{"root":{"entry":"polars.when","arguments":{"predicates":{"list":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["b"]}}},"methods":[]}}]}}},"methods":[{"entry":"When.then","arguments":{"statement":{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["g"]}}},"methods":[]}}}}]}}]}}}}]}"#;
 
-/// A condition whose two values are one expression, which Polars takes for that expression and drops the predicate of.
+/// A condition whose two values are one expression, which Polars takes for that expression and
+/// drops the predicate of.
 const BRANCHES_THAT_ARE_ONE: &str = r#"{"a":"Int64","b":"Int64","revision":5}
 {"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"list":[{"expression":{"root":{"entry":"polars.when","arguments":{"predicates":{"list":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["h"]}}},"methods":[{"entry":"Expr.dt.month_start","arguments":{}},{"entry":"Expr.is_not_null","arguments":{}}]}}]}}},"methods":[{"entry":"When.then","arguments":{"statement":{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["f"]}}},"methods":[]}}}},{"entry":"Then.otherwise","arguments":{"statement":{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["f"]}}},"methods":[]}}}}]}}]}}}}]}"#;
 
@@ -52,7 +55,8 @@ const BRANCHES_THAT_DIFFER: &str = r#"{"a":"Int64","b":"Int64","revision":5}
 const DECIDED_CONDITION: &str = r#"{"a":"Date","b":"Date","revision":5}
 {"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"list":[{"expression":{"root":{"entry":"polars.when","arguments":{"predicates":{"list":[{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"boolean":true}}},"methods":[]}}]}}},"methods":[{"entry":"When.then","arguments":{"statement":{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["g"]}}},"methods":[]}}}},{"entry":"Then.when","arguments":{"predicates":{"list":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["h"]}}},"methods":[{"entry":"Expr.dt.month_start","arguments":{}}]}}]}}},{"entry":"ChainedWhen.then","arguments":{"statement":{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["g"]}}},"methods":[]}}}},{"entry":"ChainedThen.otherwise","arguments":{"statement":{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["g"]}}},"methods":[]}}}}]}}]}}}}]}"#;
 
-/// The same condition where the first predicate is a column: Polars evaluates the predicates after it.
+/// The same condition where the first predicate is a column: Polars evaluates the predicates after
+/// it.
 const UNDECIDED_CONDITION: &str = r#"{"a":"Date","b":"Date","revision":5}
 {"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"list":[{"expression":{"root":{"entry":"polars.when","arguments":{"predicates":{"list":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["f"]}}},"methods":[]}}]}}},"methods":[{"entry":"When.then","arguments":{"statement":{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["g"]}}},"methods":[]}}}},{"entry":"Then.when","arguments":{"predicates":{"list":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["h"]}}},"methods":[{"entry":"Expr.dt.month_start","arguments":{}}]}}]}}},{"entry":"ChainedWhen.then","arguments":{"statement":{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["g"]}}},"methods":[]}}}},{"entry":"ChainedThen.otherwise","arguments":{"statement":{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["g"]}}},"methods":[]}}}}]}}]}}}}]}"#;
 
@@ -64,8 +68,9 @@ const PREDICATE_IN_BRANCHES_THAT_ARE_ONE: &str = r#"{"a":"Date","b":"Date","revi
 const PREDICATE_IN_BRANCHES_THAT_DIFFER: &str = r#"{"a":"Date","b":"Date","revision":5}
 {"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.with_columns","arguments":{"exprs":{"list":[{"expression":{"root":{"entry":"polars.when","arguments":{"predicates":{"list":[{"expression":{"root":{"entry":"polars.when","arguments":{"predicates":{"list":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["b"]}}},"methods":[]}}]}}},"methods":[{"entry":"When.then","arguments":{"statement":{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"boolean":null}}},"methods":[]}}}},{"entry":"Expr.le","arguments":{"other":{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"integer":1}}},"methods":[]}}}}]}}]}}},"methods":[{"entry":"When.then","arguments":{"statement":{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["h"]}}},"methods":[]}}}},{"entry":"Then.when","arguments":{"predicates":{"list":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["b"]}}},"methods":[{"entry":"Expr.ge","arguments":{"other":{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"methods":[]}}}}]}}]}}},{"entry":"ChainedWhen.then","arguments":{"statement":{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["h"]}}},"methods":[]}}}},{"entry":"ChainedThen.otherwise","arguments":{"statement":{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["g"]}}},"methods":[]}}}}]}}]}}}}]}"#;
 
-/// A comparison with a null literal of another dtype in a `then` that no row takes (`k > k` is false in
-/// each): Polars never meets the comparison, and the column of its dtype alone is refused as the tables say.
+/// A comparison with a null literal of another dtype in a `then` that no row takes (`k > k` is
+/// false in each): Polars never meets the comparison, and the column of its dtype alone is refused
+/// as the tables say.
 const LITERAL_IN_A_THEN_NO_ROW_TAKES: &str = r#"{"a":"Date","b":"Date","revision":5}
 {"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"list":[{"expression":{"root":{"entry":"polars.when","arguments":{"predicates":{"list":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"methods":[{"entry":"Expr.gt","arguments":{"other":{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"methods":[]}}}}]}}]}}},"methods":[{"entry":"When.then","arguments":{"statement":{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["f"]}}},"methods":[{"entry":"Expr.lt","arguments":{"other":{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"boolean":null},"dtype":{"dtype":"List(String)"}}},"methods":[]}}}}]}}}}]}}]}}}}]}"#;
 
@@ -78,8 +83,8 @@ const LITERAL_IN_A_THEN_SOME_ROW_TAKES: &str = r#"{"a":"Date","b":"Date","revisi
 const LITERAL_IN_A_SORT_KEY_OF_ONE_VALUE: &str = r#"{"a":"Date","b":"Date","revision":5}
 {"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.sort","arguments":{"by":{"list":[{"expression":{"root":{"entry":"polars.when","arguments":{"predicates":{"list":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["h"]}}},"methods":[{"entry":"Expr.le","arguments":{"other":{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"boolean":null},"dtype":{"dtype":"UInt8"}}},"methods":[]}}}}]}}]}}},"methods":[{"entry":"When.then","arguments":{"statement":{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"methods":[]}}}},{"entry":"Expr.max","arguments":{}}]}}]}}}}]}"#;
 
-/// The same sort key that is not one value: Polars evaluates it, and folds the comparison with the null
-/// literal, where a column of its dtype is refused. The literal is why.
+/// The same sort key that is not one value: Polars evaluates it, and folds the comparison with the
+/// null literal, where a column of its dtype is refused. The literal is why.
 const LITERAL_IN_A_SORT_KEY_OF_A_CONDITION: &str = r#"{"a":"Date","b":"Date","revision":5}
 {"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.sort","arguments":{"by":{"list":[{"expression":{"root":{"entry":"polars.when","arguments":{"predicates":{"list":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["h"]}}},"methods":[{"entry":"Expr.le","arguments":{"other":{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"boolean":null},"dtype":{"dtype":"UInt8"}}},"methods":[]}}}}]}}]}}},"methods":[{"entry":"When.then","arguments":{"statement":{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"methods":[]}}}}]}}]}}}}]}"#;
 
@@ -93,7 +98,8 @@ const A_SORT_KEY_OF_ONE_VALUE_WITH_A_NON_BOOLEAN_PREDICATE: &str = r#"{"a":"Date
 const A_SORT_KEY_WITH_A_NON_BOOLEAN_PREDICATE: &str = r#"{"a":"Date","b":"List(Int64)","revision":5}
 {"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.sort","arguments":{"by":{"list":[{"expression":{"root":{"entry":"polars.when","arguments":{"predicates":{"list":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["g"]}}},"methods":[{"entry":"Expr.ne","arguments":{"other":{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"float":1.5}}},"methods":[]}}}},{"entry":"Expr.truediv","arguments":{"other":{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["b"]}}},"methods":[]}}}}]}}]}}},"methods":[{"entry":"When.then","arguments":{"statement":{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["b"]}}},"methods":[]}}}}]}}]}}}}]}"#;
 
-/// The same predicate under `or_(true)`, which Polars folds to `true`: it never meets the predicate.
+/// The same predicate under `or_(true)`, which Polars folds to `true`: it never meets the
+/// predicate.
 const A_FOLD_BY_OR_TRUE_OVER_A_NON_BOOLEAN_PREDICATE: &str = r#"{"a":"Date","b":"List(Int64)","revision":5}
 {"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"list":[{"expression":{"root":{"entry":"polars.when","arguments":{"predicates":{"list":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["g"]}}},"methods":[{"entry":"Expr.ne","arguments":{"other":{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"float":1.5}}},"methods":[]}}}},{"entry":"Expr.truediv","arguments":{"other":{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["b"]}}},"methods":[]}}}}]}}]}}},"methods":[{"entry":"When.then","arguments":{"statement":{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["b"]}}},"methods":[]}}}},{"entry":"Expr.has_nulls","arguments":{}},{"entry":"Expr.or_","arguments":{"others":{"list":[{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"boolean":true}}},"methods":[]}}]}}}]}}]}}}}]}"#;
 
@@ -101,11 +107,13 @@ const A_FOLD_BY_OR_TRUE_OVER_A_NON_BOOLEAN_PREDICATE: &str = r#"{"a":"Date","b":
 const NO_FOLD_OVER_A_NON_BOOLEAN_PREDICATE: &str = r#"{"a":"Date","b":"List(Int64)","revision":5}
 {"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"list":[{"expression":{"root":{"entry":"polars.when","arguments":{"predicates":{"list":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["g"]}}},"methods":[{"entry":"Expr.ne","arguments":{"other":{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"float":1.5}}},"methods":[]}}}},{"entry":"Expr.truediv","arguments":{"other":{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["b"]}}},"methods":[]}}}}]}}]}}},"methods":[{"entry":"When.then","arguments":{"statement":{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["b"]}}},"methods":[]}}}},{"entry":"Expr.has_nulls","arguments":{}}]}}]}}}}]}"#;
 
-/// A pivot's aggregate that holds a non-Boolean predicate (`element().abs()`, an `Int16`) under `or_(true)`, which Polars folds to `true`: it never meets the predicate.
+/// A pivot's aggregate that holds a non-Boolean predicate (`element().abs()`, an `Int16`) under
+/// `or_(true)`, which Polars folds to `true`: it never meets the predicate.
 const A_PIVOT_AGGREGATE_FOLDED_BY_OR_TRUE: &str = r#"{"a":"Int16","b":"Date","revision":5}
 {"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.pivot","arguments":{"on":{"columns":["h"]},"on_columns":{"table":"on_h"},"values":{"columns":["a"]},"aggregate_function":{"expression":{"root":{"entry":"polars.when","arguments":{"predicates":{"list":[{"expression":{"root":{"entry":"polars.element","arguments":{}},"methods":[{"entry":"Expr.abs","arguments":{}}]}}]}}},"methods":[{"entry":"When.then","arguments":{"statement":{"expression":{"root":{"entry":"polars.element","arguments":{}},"methods":[]}}}},{"entry":"Expr.has_nulls","arguments":{}},{"entry":"Expr.or_","arguments":{"others":{"list":[{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"boolean":true}}},"methods":[]}}]}}}]}}}}}]}"#;
 
-/// The same aggregate without the fold: Polars evaluates the predicate for each group, and refuses it as a predicate that is not a `Boolean`.
+/// The same aggregate without the fold: Polars evaluates the predicate for each group, and refuses
+/// it as a predicate that is not a `Boolean`.
 const A_PIVOT_AGGREGATE_NOT_FOLDED: &str = r#"{"a":"Int16","b":"Date","revision":5}
 {"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.pivot","arguments":{"on":{"columns":["h"]},"on_columns":{"table":"on_h"},"values":{"columns":["a"]},"aggregate_function":{"expression":{"root":{"entry":"polars.when","arguments":{"predicates":{"list":[{"expression":{"root":{"entry":"polars.element","arguments":{}},"methods":[{"entry":"Expr.abs","arguments":{}}]}}]}}},"methods":[{"entry":"When.then","arguments":{"statement":{"expression":{"root":{"entry":"polars.element","arguments":{}},"methods":[]}}}},{"entry":"Expr.has_nulls","arguments":{}}]}}}}}]}"#;
 
@@ -132,8 +140,8 @@ fn assert_skipped(text: &'static str) {
     assert!(said.starts_with(STRICTER_WHERE_UNEVALUATED), "{said}");
 }
 
-/// The tables refuse a subexpression and Polars allows the step because a literal in it is a scalar, which
-/// Polars broadcasts and casts as it does not a column of its dtype.
+/// The tables refuse a subexpression and Polars allows the step because a literal in it is a
+/// scalar, which Polars broadcasts and casts as it does not a column of its dtype.
 fn assert_excused_by_the_literal(text: &'static str) {
     let (kind, said) = outcome_of(text);
     assert_eq!(kind, OutcomeKind::ExpectedRejection, "{text}: {said}");
@@ -146,8 +154,8 @@ fn assert_refused_by_polars(text: &'static str) {
     assert_eq!(kind, OutcomeKind::Evaluated, "{text}: {said}");
 }
 
-/// The tables refuse a subexpression by a rule and Polars refuses it too, in words that are not the rule's:
-/// it evaluates the subexpression, and meets a refusal inside it first.
+/// The tables refuse a subexpression by a rule and Polars refuses it too, in words that are not the
+/// rule's: it evaluates the subexpression, and meets a refusal inside it first.
 fn assert_refused_by_polars_for_another_reason(text: &'static str) {
     let (kind, said) = outcome_of(text);
     assert_eq!(kind, OutcomeKind::ExpectedRejection, "{text}: {said}");

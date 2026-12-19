@@ -83,8 +83,9 @@ impl Walker<'_> {
         self.expression_depth += 1;
         let walked = self.expression_inside(expression, held);
         self.expression_depth -= 1;
-        // What an expression gave the last time it was walked is what the names of what holds it follow:
-        // a join's `on` is walked twice, against each table, and the second walk says its own.
+        // What an expression gave the last time it was walked is what the names of what holds it
+        // follow: a join's `on` is walked twice, against each table, and the second walk
+        // says its own.
         if let Ok(operand) = &walked {
             let at = std::ptr::from_ref(expression) as usize;
             if operand.gives_none {
@@ -246,8 +247,8 @@ impl Walker<'_> {
                     .map(|(name, word)| (name.as_str(), word.as_str()))
                     .collect();
                 let time_zones = time_zones(root, entry);
-                // The fields of a column that is a struct, which its schema gives, and what a function
-                // that makes a struct is made of.
+                // The fields of a column that is a struct, which its schema gives, and what a
+                // function that makes a struct is made of.
                 let root_fields = self
                     .root_dtype(root)
                     .and_then(|dtype| Fields::of_dtype(&dtype));
@@ -339,8 +340,9 @@ impl Walker<'_> {
                     verdict = Verdict::Refused(rule_refusal_because(rule, &said));
                 }
                 // The holidays are a list of dates, whatever the call is given besides, which
-                // Polars finds when it works out the schema, and the rule says it before the tables,
-                // after a week mask that Python refuses before it asks Polars.
+                // Polars finds when it works out the schema, and the rule says it before the
+                // tables, after a week mask that Python refuses before it asks
+                // Polars.
                 if week_mask.is_none()
                     && let Some(said) = self.holidays_refused(entry, &root_arguments)
                 {
@@ -410,8 +412,9 @@ impl Walker<'_> {
                             self.is_given_a_list(root, &root_arguments),
                         )
                     });
-                // What it gives is a count where the values it gathers are, or the values that hold, and
-                // the contexts of the tables that a count may stand in are asked of that.
+                // What it gives is a count where the values it gathers are, or the values that
+                // hold, and the contexts of the tables that a count may stand in
+                // are asked of that.
                 if let Verdict::Allowed(allowance) = &verdict {
                     let counted = matches!(broadcast_in_count, Some((ResultLength::Counted, _)))
                         || held_by_condition.is_some();
@@ -487,9 +490,10 @@ impl Walker<'_> {
                         verdict = Verdict::Refused(refusal);
                     }
                 }
-                // The first or the last value of the columns named is what Python makes it: `col` of
-                // them followed by `first` or `last`, so the call it is made of stands where the
-                // first call does, which the tables of the call after a column say.
+                // The first or the last value of the columns named is what Python makes it: `col`
+                // of them followed by `first` or `last`, so the call it is made of
+                // stands where the first call does, which the tables of the call
+                // after a column say.
                 if verdict.is_allowed()
                     && is_a_value_of_named_columns(root)
                     && let Some(class) = class
@@ -636,8 +640,9 @@ impl Walker<'_> {
                                             })
                                             .flatten()
                                     }),
-                                // What a function that gathers its expressions gives is as many values
-                                // as they are where they are a count, which is a count beside the table
+                                // What a function that gathers its expressions gives is as many
+                                // values as they are where they are
+                                // a count, which is a count beside the table
                                 // and not the table's rows.
                                 result_length: match (broadcast_in_count, held_by_condition) {
                                     (Some((ResultLength::Counted, _)), _) | (_, Some(_)) => {
@@ -847,8 +852,9 @@ impl Walker<'_> {
                 continue;
             }
             let arguments = self.arguments(method, values_end)?;
-            // A call given what gives no expression is made as if it were not there, so what it gives
-            // is not told, nor is what follows it, unless it leaves that input out.
+            // A call given what gives no expression is made as if it were not there, so what it
+            // gives is not told, nor is what follows it, unless it leaves that input
+            // out.
             if gives_none_given(method, &arguments, true) {
                 gives_no_expression = true;
                 arguments_gave_none = true;
@@ -917,7 +923,8 @@ impl Walker<'_> {
                 arguments_gave_none = true;
             }
             let name_before = name.clone();
-            // The column whose name `name.keep` keeps: the first the expression reads up to this call.
+            // The column whose name `name.keep` keeps: the first the expression reads up to this
+            // call.
             let root = root_through(expression, at + 1, self.reading());
             let entry = admitted_entry(method);
             // The difference of one value is a null, as no value comes before it.
@@ -965,8 +972,8 @@ impl Walker<'_> {
             )?;
             // An aggregate that directly follows the literal that begins the expression is a value
             // Polars settles as it folds the literal, as it settles the number that stands alone
-            // as a key. An aggregate after a call that kept the literal dynamic keeps it open, as what
-            // gathers the values of a repeat or of a condition does.
+            // as a key. An aggregate after a call that kept the literal dynamic keeps it open, as
+            // what gathers the values of a repeat or of a condition does.
             let settled_by_an_aggregate = at == 0
                 && is_an_aggregation(method)
                 && matches!(expression.root(), Root::Call(root)
@@ -1027,8 +1034,9 @@ impl Walker<'_> {
                 .and_then(allowed::Allowance::width)
                 .or_else(|| width_after(width, &walked_call));
             zone = self.zone_after(entry, zone, &walked_call);
-            // A condition is named for its first value as that value is walked, where the walk gives the
-            // value a name; where it gives none the name taken at the first call stands.
+            // A condition is named for its first value as that value is walked, where the walk
+            // gives the value a name; where it gives none the name taken at the first
+            // call stands.
             if method.entry_id() == "When.then"
                 && matches!(expression.root(), Root::Call(root) if root.entry_id() == "polars.when")
                 && !gives_no_expression
@@ -1168,8 +1176,8 @@ impl Walker<'_> {
             let as_read = self
                 .read_against()
                 .and_then(|schema| with_null_columns_as_literals(expression, schema));
-            // A key that is wholly one value is taken whole, whatever the aggregate that makes it is
-            // given, as it is for the aggregate beside a column.
+            // A key that is wholly one value is taken whole, whatever the aggregate that makes it
+            // is given, as it is for the aggregate beside a column.
             let repeats = self.repeated_comparisons > repeated_before
                 && !wholly_single(expression, expression.methods().len(), true);
             let comparisons = if self.undecided_folds > undecided_before {
@@ -2164,9 +2172,10 @@ impl Walker<'_> {
                 ));
             }
         }
-        // An append that is told not to upcast joins columns of one dtype, which the class, the unit
-        // and the precision the walk follows say apart, and a numeric literal without an explicit
-        // dtype is none of them. Arrays of two widths are refused above, by the rule of widths.
+        // An append that is told not to upcast joins columns of one dtype, which the class, the
+        // unit and the precision the walk follows say apart, and a numeric literal without
+        // an explicit dtype is none of them. Arrays of two widths are refused above, by the
+        // rule of widths.
         if entry.id().as_str() == "Expr.append"
             && matches!(method.argument("upcast"), Some(Value::Boolean(Some(false))))
             && let Cur::Value { dtype, .. } = &cur
@@ -2210,9 +2219,9 @@ impl Walker<'_> {
         }
         *last_end = Some(allowance.can_end().clone());
         // How many values the call gives is what the shape of the call and the counts of what it
-        // follows and is given make of it, which the tables, measured with columns, do not say. Where
-        // it is not the shape that was offered, the expression may end where it does by the one it
-        // is.
+        // follows and is given make of it, which the tables, measured with columns, do not say.
+        // Where it is not the shape that was offered, the expression may end where it does
+        // by the one it is.
         let receiver = match &cur {
             Cur::Value {
                 result_length,
@@ -2242,8 +2251,8 @@ impl Walker<'_> {
                 },
             ));
         }
-        // A rolling window's key is as long as the values it follows, which Polars does not broadcast
-        // either way.
+        // A rolling window's key is as long as the values it follows, which Polars does not
+        // broadcast either way.
         if matches!(cur, Cur::Value { .. })
             && !branches_are_one
             && differs_from_the_receiver_in_number(entry, arguments, receiver)
@@ -2258,8 +2267,9 @@ impl Walker<'_> {
                 },
             ));
         }
-        // A parameter that Polars reads as one value is given one: not the rows, not a count, and, where it
-        // must be one that Polars can tell is one, not one that a method took of one value.
+        // A parameter that Polars reads as one value is given one: not the rows, not a count, and,
+        // where it must be one that Polars can tell is one, not one that a method took of
+        // one value.
         if matches!(cur, Cur::Value { .. })
             && let Some((parameter, given)) = given_other_than_a_scalar(entry, arguments)
             && let Err(refusal) =
@@ -2301,7 +2311,8 @@ impl Walker<'_> {
                 };
                 let (result_length, count) = match counted {
                     // What a key drops of the values it reads is how many the data decide, as what
-                    // a filter keeps is, where a group by coerces it with the other keys and the rows.
+                    // a filter keeps is, where a group by coerces it with the other keys and the
+                    // rows.
                     Ok(_)
                         if insertion_point.context() == Context::step(Outer::GroupKey)
                             && matches!(
@@ -2603,8 +2614,8 @@ fn gives_one_dtype(function: &str) -> bool {
     )
 }
 
-/// Whether two of the values a call gathers are known to be of other dtypes than one another, by what
-/// the class does not say: a unit, a precision, or a numeric literal without an explicit dtype
+/// Whether two of the values a call gathers are known to be of other dtypes than one another, by
+/// what the class does not say: a unit, a precision, or a numeric literal without an explicit dtype
 /// beside what is not one of the same type, which no dtype is.
 fn gathers_other_dtypes(arguments: &[(String, Operand)]) -> bool {
     let known: Vec<&Operand> = arguments
@@ -2629,16 +2640,16 @@ fn gathers_other_dtypes(arguments: &[(String, Operand)]) -> bool {
         })
 }
 
-/// What a clause says of the dtype of `other` where it is known to be of another dtype than the value
-/// that is followed, which is of the class `dtype`, counted in `unit`, of the precision and the scale
-/// `decimal`: the classes differ, a part of the dtype that both have differs, or `other` is a numeric
-/// literal without an explicit dtype, which no dtype is. `None` where it is not known to be, or is
-/// not. The expression's dtype is the case's, so only the operand's is named: a class that differs
-/// as the dtype `given` where the walk follows every part of it, and as the class alone where it does
-/// not; of one class, the first part that differs, the time unit or the precision and the scale. The
-/// zones of two `Datetime` values are not asked: `moments-share-a-zone` refuses two that differ before
-/// this is. The widths of two arrays are not asked either: `arrays-meet-at-one-width` refuses two
-/// that differ before this is.
+/// What a clause says of the dtype of `other` where it is known to be of another dtype than the
+/// value that is followed, which is of the class `dtype`, counted in `unit`, of the precision and
+/// the scale `decimal`: the classes differ, a part of the dtype that both have differs, or `other`
+/// is a numeric literal without an explicit dtype, which no dtype is. `None` where it is not known
+/// to be, or is not. The expression's dtype is the case's, so only the operand's is named: a class
+/// that differs as the dtype `given` where the walk follows every part of it, and as the class
+/// alone where it does not; of one class, the first part that differs, the time unit or the
+/// precision and the scale. The zones of two `Datetime` values are not asked:
+/// `moments-share-a-zone` refuses two that differ before this is. The widths of two arrays are not
+/// asked either: `arrays-meet-at-one-width` refuses two that differ before this is.
 fn words_of_another_dtype(
     dtype: Option<Representative>,
     (unit, decimal): (Option<TimeUnit>, Option<(usize, usize)>),
@@ -2674,8 +2685,8 @@ fn words_of_another_dtype(
 }
 
 /// Whether a rule refused the verdict: its words are the reason there, and no other rule's replace
-/// them, where the tables' own refusal, which only says what Polars said, is replaced by the rule that
-/// names the cause.
+/// them, where the tables' own refusal, which only says what Polars said, is replaced by the rule
+/// that names the cause.
 fn refused_by_a_rule(verdict: &Verdict) -> bool {
     matches!(
         verdict,
@@ -2714,8 +2725,8 @@ fn gives_none_given(call: &Call, operands: &[(String, Operand)], is_method: bool
 
 /// The operands of the call that it does not leave out, each as it stands in the call: one that is
 /// left out moves none of the others, but for the functions that take a first expression as `exprs`
-/// and the others as `more_exprs`, where the first that is left stands as the first, as Python's own
-/// call takes its inputs.
+/// and the others as `more_exprs`, where the first that is left stands as the first, as Python's
+/// own call takes its inputs.
 fn without_what_is_left_out(
     call: &Call,
     operands: Vec<(String, Operand)>,
@@ -2733,8 +2744,8 @@ fn without_what_is_left_out(
     kept
 }
 
-/// Whether the call leaves out what gives no expression of the arguments it takes as its predicates:
-/// it joins them, and is given more than one.
+/// Whether the call leaves out what gives no expression of the arguments it takes as its
+/// predicates: it joins them, and is given more than one.
 pub(super) fn leaves_none_out(call: &Call) -> bool {
     joins_its_predicates(call) && members_joined(call) > 1
 }

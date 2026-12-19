@@ -165,26 +165,29 @@ impl ContextPosition {
                 | "LazyFrame.with_columns_seq",
                 "exprs" | "named_exprs",
             ) => Self::Outer(Outer::Select),
-            // Python builds `remove` as the inverse of `filter`, whose predicates it combines the same
-            // way, and its documentation asks for predicates that give a Boolean, so the walk judges
-            // them as a filter's. Polars takes a predicate of `remove` that is numeric or a string,
-            // where it refuses one of a filter (#292).
+            // Python builds `remove` as the inverse of `filter`, whose predicates it combines the
+            // same way, and its documentation asks for predicates that give a Boolean,
+            // so the walk judges them as a filter's. Polars takes a predicate of
+            // `remove` that is numeric or a string, where it refuses one of a filter
+            // (#292).
             ("LazyFrame.filter" | "LazyFrame.remove", "predicates") => Self::Outer(Outer::Filter),
-            // Python builds `gather` as a select of its indices, which Polars takes the one column of.
+            // Python builds `gather` as a select of its indices, which Polars takes the one column
+            // of.
             ("LazyFrame.gather", "indices") => Self::Outer(Outer::Select),
-            // Polars plans `quantile` as the quantile of each column it computes, in a select, so its
-            // `quantile` stands as that of `Expr.quantile` in a select does.
+            // Polars plans `quantile` as the quantile of each column it computes, in a select, so
+            // its `quantile` stands as that of `Expr.quantile` in a select does.
             ("LazyFrame.quantile", "quantile") => Self::Outer(Outer::Select),
-            // Python builds `shift` and `fill_null` as a select of the method of an expression over the
-            // columns it picks, so `n`, `fill_value` and `value` stand as they do in a select.
+            // Python builds `shift` and `fill_null` as a select of the method of an expression over
+            // the columns it picks, so `n`, `fill_value` and `value` stand as they do
+            // in a select.
             ("LazyFrame.shift", "n" | "fill_value") | ("LazyFrame.fill_null", "value") => {
                 Self::Outer(Outer::Select)
             }
-            // The keys of `unique` are expressions Polars adds to the table as columns of their own,
-            // in a select, for the rows to be compared by.
+            // The keys of `unique` are expressions Polars adds to the table as columns of their
+            // own, in a select, for the rows to be compared by.
             ("LazyFrame.unique", "subset") => Self::Outer(Outer::Select),
-            // Polars plans `top_k` and `bottom_k` as a sort by the same keys of which the first rows
-            // are kept, so their keys stand as the keys of a sort do.
+            // Polars plans `top_k` and `bottom_k` as a sort by the same keys of which the first
+            // rows are kept, so their keys stand as the keys of a sort do.
             ("LazyFrame.sort" | "LazyFrame.top_k" | "LazyFrame.bottom_k", "by" | "more_by") => {
                 Self::Outer(Outer::Sort)
             }

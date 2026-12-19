@@ -177,7 +177,8 @@ impl RustApi {
         }
     }
 
-    /// Returns what `owner::method` returns, if the API has it: the type, when that is a type of the API.
+    /// Returns what `owner::method` returns, if the API has it: the type, when that is a type of
+    /// the API.
     fn method(&self, owner: &str, method: &str) -> Option<Option<&str>> {
         let returned = self.methods.get(owner)?.get(method)?;
         Some(

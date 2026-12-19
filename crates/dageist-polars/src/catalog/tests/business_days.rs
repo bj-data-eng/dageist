@@ -192,7 +192,8 @@ fn a_number_of_days_moves_back_or_stays() {
 
 #[test]
 fn the_holidays_and_the_week_mask_are_passed_over_when_days_are_moved() {
-    // Monday 4 is a holiday: Friday 1 moves to Tuesday 5, and Saturday 2 and Monday 4 to Wednesday 6.
+    // Monday 4 is a holiday: Friday 1 moves to Tuesday 5, and Saturday 2 and Monday 4 to Wednesday
+    // 6.
     let holiday = one()
         .with("roll", choice("forward"))
         .with("holidays", holidays(&[MONDAY_4]));

@@ -19,10 +19,10 @@ use super::expressions::Planner;
 use super::grid::Cell;
 use super::source::{OTHER, column_of, right_column_of};
 
-/// The documents of the causes that no call gives at its insertion point: a table that is not connected,
-/// an input that is no value or list, a step with something still to be picked, one that Polars
-/// accepts at schema resolution and fails on at execution, and the step that follows each step
-/// that is refused or fails.
+/// The documents of the causes that no call gives at its insertion point: a table that is not
+/// connected, an input that is no value or list, a step with something still to be picked, one that
+/// Polars accepts at schema resolution and fails on at execution, and the step that follows each
+/// step that is refused or fails.
 pub(super) fn cause_cases() -> Vec<Case> {
     let integer = column_of(Representative::Int64);
     let unknown_table = one_step(
@@ -159,8 +159,8 @@ fn list_literal_cases() -> Vec<Case> {
 }
 
 /// The document of a week mask of seven days that are all `False`, which Polars refuses at
-/// execution, on a table with rows or with none, and which no call gives at its insertion point, for the
-/// tables measure the mask at its default.
+/// execution, on a table with rows or with none, and which no call gives at its insertion point,
+/// for the tables measure the mask at its default.
 fn week_mask_cases() -> Vec<Case> {
     let date = column_of(Representative::Date);
     let root = call("polars.col", vec![("name", Value::Columns(vec![date]))]);
@@ -178,8 +178,8 @@ fn week_mask_cases() -> Vec<Case> {
 }
 
 /// The documents of keys and Boolean parameters that Python refuses before it asks Polars. No call
-/// gives them at its insertion point: the tables measure the Boolean parameters at their default and a
-/// ranking by one key.
+/// gives them at its insertion point: the tables measure the Boolean parameters at their default
+/// and a ranking by one key.
 fn key_cases() -> Vec<Case> {
     let integer = column_of(Representative::Int64);
     let key = || {
@@ -236,10 +236,10 @@ fn key_cases() -> Vec<Case> {
 
 /// The documents of a unique and a fill that Python refuses before it asks Polars, or Polars
 /// refuses at execution, whatever they are: a unique given a list of no key and one
-/// given a key that is an integer literal alone, a fill given a value and a strategy, neither, and a
-/// limit beside a value, and a shift of a `Struct` filled with an integer literal. No call gives them where it
-/// stands: the tables measure a step by its options and not by the keys, the value or the fill it
-/// is given.
+/// given a key that is an integer literal alone, a fill given a value and a strategy, neither, and
+/// a limit beside a value, and a shift of a `Struct` filled with an integer literal. No call gives
+/// them where it stands: the tables measure a step by its options and not by the keys, the value or
+/// the fill it is given.
 fn unique_cases() -> Vec<Case> {
     let number = || {
         Value::Expression(
@@ -341,12 +341,13 @@ fn unique_cases() -> Vec<Case> {
 /// whatever the rows: an explode of no column and of a column that is no list or array, an unnest
 /// of a column that is no struct and of a struct whose field meets the name of a column the step
 /// keeps, and an unpivot that names a column of the table, and a gather whose indices are a string
-/// column. No call gives them at its insertion point: the tables measure no step by the columns it names.
+/// column. No call gives them at its insertion point: the tables measure no step by the columns it
+/// names.
 fn reshape_cases() -> Vec<Case> {
     let integer = column_of(Representative::Int64);
     let struct_column = column_of(Representative::Struct);
-    // A column that is the name of the first field of the struct, which the unnest of the struct makes
-    // a second time.
+    // A column that is the name of the first field of the struct, which the unnest of the struct
+    // makes a second time.
     let beside = Step::new(
         StepId::new("beside").expect("an identifier"),
         call(
@@ -419,8 +420,8 @@ fn reshape_cases() -> Vec<Case> {
 }
 
 /// The document of holidays that are a date and not a list of dates, which Polars refuses at schema
-/// resolution and which no call gives at its insertion point, for the tables measure the holidays at their
-/// default.
+/// resolution and which no call gives at its insertion point, for the tables measure the holidays
+/// at their default.
 fn holidays_cases() -> Vec<Case> {
     let date = column_of(Representative::Date);
     let root = call(
@@ -606,9 +607,9 @@ fn refused_the_same(document: &Document, index: usize, source: RefusalSource) ->
 }
 
 /// A method of a select that the tables allow, given arguments that a rule of the walk, not of the
-/// offers at its insertion point, refuses: the expression brought to a value of `class` and `shape`, then
-/// `id`, with each of `arguments` set on it. It gives the document, the expression's location and
-/// how many methods the expression has.
+/// offers at its insertion point, refuses: the expression brought to a value of `class` and
+/// `shape`, then `id`, with each of `arguments` set on it. It gives the document, the expression's
+/// location and how many methods the expression has.
 fn method_expression(
     planner: &mut Planner<'_>,
     class: Representative,
@@ -664,9 +665,9 @@ fn literal_value(literal: &Literal) -> Value {
 }
 
 /// The documents refused by a rule that the walk applies to what a call is given or to the keys of
-/// a join, which the offers do not give a call at its insertion point: a pattern, a duration and a time
-/// zone that are not valid, a range that cannot be made, a string padded with zeros to a width the
-/// engine does not hold, a key that is no elementwise, two pairs of keys named alike, a window
+/// a join, which the offers do not give a call at its insertion point: a pattern, a duration and a
+/// time zone that are not valid, a range that cannot be made, a string padded with zeros to a width
+/// the engine does not hold, a key that is no elementwise, two pairs of keys named alike, a window
 /// given a count of values, and a value looked up in a column of its own dtype.
 pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
     let integer = column_of(Representative::Int64);
@@ -730,7 +731,8 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
         ),
     });
 
-    // A replacement of one old value by many new ones, which the rule asks to be as many as the old.
+    // A replacement of one old value by many new ones, which the rule asks to be as many as the
+    // old.
     cases.push(Case {
         name: "a replacement of one value by many".to_owned(),
         document: method_given(

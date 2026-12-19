@@ -135,12 +135,12 @@ fn argument_for(entry: &Entry, parameter: &str, value: Expr) -> Argument {
 /// So is the index `get` reads, which Polars refuses a column of at schema resolution: "'index'
 /// must be a scalar value in `get`".
 ///
-/// So is the element that `count_matches` of a list or of an array counts, which Polars reads as the
-/// first value it is given and refuses a column of, with "invalid series dtype".
+/// So is the element that `count_matches` of a list or of an array counts, which Polars reads as
+/// the first value it is given and refuses a column of, with "invalid series dtype".
 ///
-/// So are the bounds, the number of samples, the value and the number of times of the functions that
-/// make a range or a repeat, which Polars reads as a scalar and refuses a column of: "non-scalar start
-/// passed".
+/// So are the bounds, the number of samples, the value and the number of times of the functions
+/// that make a range or a repeat, which Polars reads as a scalar and refuses a column of:
+/// "non-scalar start passed".
 ///
 /// So are the patterns of `contains_any` and `replace_many`, and what `replace_many` replaces them
 /// by, which Polars reads as one list for the whole column and refuses a list for each row of:
@@ -190,8 +190,8 @@ pub(super) const SCALAR_ONLY: [(&str, &str); 42] = [
     ("Expr.str.replace_many", "replace_with"),
 ];
 
-/// The components of a date that the functions which make one take, whose calendar has no month and no
-/// day of 0, which a Boolean column holds as false.
+/// The components of a date that the functions which make one take, whose calendar has no month and
+/// no day of 0, which a Boolean column holds as false.
 const DATE_COMPONENTS: [(&str, &str); 4] = [
     ("polars.date", "month"),
     ("polars.date", "day"),
@@ -291,8 +291,9 @@ fn argument_expression(
             | ("Expr.str.replace_many", "patterns" | "replace_with")
     ) && (dtype.is_nested() || dtype == Representative::Struct)
     {
-        // No number casts to a list, an array or a struct, and Polars repeats, extends a column with
-        // and looks up a value of each: the first value of a column of the dtype is a scalar of it.
+        // No number casts to a list, an array or a struct, and Polars repeats, extends a column
+        // with and looks up a value of each: the first value of a column of the dtype is a
+        // scalar of it.
         method(
             super::build::entry("Expr.first"),
             column(scope.argument),
@@ -448,8 +449,8 @@ fn companions(
         // no rows has no index at all, so a call that refuses one is executed on none of them.
         ("Expr.gather" | "Expr.get", _) => vec![("null_on_oob", Argument::Boolean(Some(true)))],
         // A sample is drawn with replacement, which a table of no rows does not refuse: without it
-        // Polars refuses a sample larger than what it follows, as the rows decide, and the default of
-        // one value on no rows. A table of no rows has nothing to follow.
+        // Polars refuses a sample larger than what it follows, as the rows decide, and the default
+        // of one value on no rows. A table of no rows has nothing to follow.
         ("Expr.sample" | "Expr.list.sample", _) => {
             vec![("with_replacement", Argument::Boolean(Some(true)))]
         }
@@ -470,9 +471,9 @@ fn companions(
                 Argument::Duration(window_over(argument).to_owned()),
             )]
         }
-        // Two expressions that a function reads together: each that is not tested is a column of the
-        // dtype of the argument, so that the first alone is judged beside one of its own dtype, and a
-        // rolling one is given the window of two values.
+        // Two expressions that a function reads together: each that is not tested is a column of
+        // the dtype of the argument, so that the first alone is judged beside one of its
+        // own dtype, and a rolling one is given the window of two values.
         (
             "polars.arctan2"
             | "polars.corr"
@@ -497,8 +498,8 @@ fn companions(
             others
         }
         // The days to add beside the holidays that are tested, and a start that is no business day
-        // rolled forward: a date of the sample is a Sunday, which `raise` refuses where the rows are
-        // read, and no dtype decides that.
+        // rolled forward: a date of the sample is a Sunday, which `raise` refuses where the rows
+        // are read, and no dtype decides that.
         ("Expr.dt.add_business_days", Some("holidays")) => vec![
             ("n", expression(integer(1))),
             ("roll", Argument::Choice("forward".to_owned())),
@@ -781,8 +782,8 @@ fn refused_by_a_rule(
     }))
 }
 
-/// A function that takes the supertype of its expressions, given a column of the dtype of the receiver and one of
-/// the dtype of the argument, and what else it needs to run.
+/// A function that takes the supertype of its expressions, given a column of the dtype of the
+/// receiver and one of the dtype of the argument, and what else it needs to run.
 fn supertype_function(
     entry: &'static Entry,
     receiver: Representative,
@@ -1735,7 +1736,8 @@ fn context_line(
                 ),
                 // Two expressions that a function reads together, the column or the values of a
                 // group twice, and the window of two values of a rolling one.
-                // The days between two dates, which the column, or the values of a group, are cast to.
+                // The days between two dates, which the column, or the values of a group, are cast
+                // to.
                 "polars.business_day_count" => {
                     let dates = || {
                         method(
@@ -2275,8 +2277,9 @@ pub(super) fn option_line(
 ) -> OptionLine {
     let id = entry.id().as_str();
     let receiver = candidate.map(|candidate| candidate.receiver);
-    // What the call is given where it stands: the candidate's arguments, or the receiver's own dtype
-    // for each that must be given, which the option table measures a method on without a candidate.
+    // What the call is given where it stands: the candidate's arguments, or the receiver's own
+    // dtype for each that must be given, which the option table measures a method on without a
+    // candidate.
     let given: Vec<(&str, Representative)> = match candidate {
         Some(candidate) => candidate.arguments.clone(),
         None => Vec::new(),
@@ -2292,8 +2295,8 @@ pub(super) fn option_line(
             outcome,
         };
     }
-    // What Python refuses of the options before it asks Polars, as the dtype `strptime` is given, is
-    // never asked of Polars, and the line says what the rule does.
+    // What Python refuses of the options before it asks Polars, as the dtype `strptime` is given,
+    // is never asked of Polars, and the line says what the rule does.
     let words: Vec<(&str, &str)> = set
         .iter()
         .map(|(name, text, _)| (*name, text.as_str()))

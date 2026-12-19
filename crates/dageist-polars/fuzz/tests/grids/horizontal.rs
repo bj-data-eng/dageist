@@ -19,8 +19,9 @@
 //!
 //! - no expression, for the functions that Python lets be written so;
 //! - one expression: a column of every class and dtype of the world, lists, arrays and structs
-//!   included, and how it is given: the column, one value of it, its first row, which runs on a table
-//!   of no rows and has no null among its values, a literal of the class, and a null of its dtype;
+//!   included, and how it is given: the column, one value of it, its first row, which runs on a
+//!   table of no rows and has no null among its values, a literal of the class, and a null of its
+//!   dtype;
 //! - two expressions: every class beside every class, each a column, and the second of each form: a
 //!   column of every class in every form, a numeric literal at the edges of the integers and of the
 //!   floats given each dtype or no explicit dtype, and a null given each dtype or no explicit

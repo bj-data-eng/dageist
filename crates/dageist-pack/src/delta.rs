@@ -5,10 +5,10 @@
 //! starting with one byte:
 //!
 //! - **Copy** (high bit set): copy a range of the base. The low four bits say which bytes of the
-//!   offset follow, the next three which bytes of the size, least significant first; a byte
-//!   left out is zero, and a size of zero means `0x10000`.
-//! - **Insert** (high bit clear, not zero): the byte is a count, 1 to 127, of new bytes that
-//!   follow it and are written as they are.
+//!   offset follow, the next three which bytes of the size, least significant first; a byte left
+//!   out is zero, and a size of zero means `0x10000`.
+//! - **Insert** (high bit clear, not zero): the byte is a count, 1 to 127, of new bytes that follow
+//!   it and are written as they are.
 //!
 //! The encoder finds copies the way git's does: it indexes the base by blocks of [`BLOCK`]
 //! bytes, looks up every [`BLOCK`]-byte window of the target, and grows each match it finds

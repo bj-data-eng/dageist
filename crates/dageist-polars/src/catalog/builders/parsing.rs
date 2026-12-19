@@ -3,8 +3,8 @@
 //!
 //! Python's `strptime` is no method of its own: it reads its dtype and calls `to_date`,
 //! `to_datetime` or `to_time` with the format and the Booleans it was given. The catalogue's
-//! [`TemporalParse`] owns that dispatch, so the four methods are one build here, of the dtype the string
-//! is parsed as, and the walk and this build choose alike.
+//! [`TemporalParse`] owns that dispatch, so the four methods are one build here, of the dtype the
+//! string is parsed as, and the walk and this build choose alike.
 
 use super::super::timezone::check_time_zone;
 use super::super::{Arguments, BuildError};

@@ -1144,8 +1144,8 @@ fn operands_with_dtypes() -> Choices<Compared> {
             true,
         ),
         // The literal is the value cast to its dtype, as the step engine makes it, so a float or a
-        // string that casts to an integer dtype is an integer literal, and a string that casts to a
-        // float is a float.
+        // string that casts to an integer dtype is an integer literal, and a string that casts to
+        // a float is a float.
         (
             DataType::Int8,
             literal_of(float(300.0), Some("Int16")),

@@ -281,7 +281,8 @@ impl Session {
         )
     }
 
-    /// One walk of `order` through the cache, again once if the engine ended during it, but not for memory.
+    /// One walk of `order` through the cache, again once if the engine ended during it, but not for
+    /// memory.
     fn work_out_cached_in_order(
         &self,
         order: &[&NodeId],
