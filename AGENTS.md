@@ -19,6 +19,11 @@ follows the Pragmatic TypeScript Guidelines (`pisct:pragmatic-typescript`);
 its type check, lint and format check are required gates for every change
 under `ui/`. The view is built with React, Tailwind CSS and Vite.
 
+This repository's own skills are in [.agents/skills/](.agents/skills/):
+`dageist-catalogue` for any change to what the engine allows, refuses or
+reports, `dageist-polars` for the pinned Polars and findings about Polars, and
+`dageist-view` for work under `ui/`.
+
 Every text dageist shows or holds follows [TERMINOLOGY.md](TERMINOLOGY.md): the
 view, refusals and errors, documentation, comments, test names and identifiers.
 It sets the standard terms, dageist's own terms and the parts of a message. New
