@@ -1,8 +1,8 @@
 //! A refusal read from the tables says nothing of the frame they were measured on.
 //!
 //! The tables record what Polars said on a small frame of its own: its columns `a` and `b`, three
-//! rows, and the strings `1d` and `2d`. A refusal the walk reads from them is shown as the refusal of
-//! the person's own step, so it holds no name of a column or a series of that frame, no count of
+//! rows, and the strings `1d` and `2d`. A refusal the walk reads from them is shown as the refusal
+//! of the person's own step, so it holds no name of a column or a series of that frame, no count of
 //! its values and none of its sample values.
 //!
 //! The detector below is written by hand, from the names the tables' generator and the world give

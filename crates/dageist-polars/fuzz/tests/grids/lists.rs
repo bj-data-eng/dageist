@@ -698,8 +698,8 @@ impl Case {
 struct Found {
     polars: Said,
     /// Whether Polars accepted the document at the schema, where it then panicked on the rows or
-    /// failed on a table with no rows: what its schema says is held to the walk's whatever the rows
-    /// do.
+    /// failed on a table with no rows: what its schema says is held to the walk's whatever the
+    /// rows do.
     schema_accepted_before_a_panic: bool,
     walk: Said,
     /// Why the walk does not know, where it does not.

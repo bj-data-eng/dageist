@@ -34,8 +34,8 @@ fn meet(count: &AtomicUsize, expected: usize) {
     }
 }
 
-/// A panic raised on a thread that catches it and goes on, as Polars' own threads do where they turn
-/// a panic into an error.
+/// A panic raised on a thread that catches it and goes on, as Polars' own threads do where they
+/// turn a panic into an error.
 fn panic_caught_on_a_thread_of_its_own() {
     std::thread::spawn(|| {
         let _ = std::panic::catch_unwind(panic_of_the_library);
@@ -105,8 +105,8 @@ fn a_panic_on_another_thread_while_two_asks_are_made_is_the_panic_of_the_ask_tha
 
 #[test]
 fn a_panic_on_another_thread_that_does_not_come_again_is_not_the_panic_of_the_ask_even_alone() {
-    // Something else that uses Polars, which no ask names, raises a panic while this ask is the only
-    // one asking: asked again, the ask meets nothing, so the panic was never its own.
+    // Something else that uses Polars, which no ask names, raises a panic while this ask is the
+    // only one asking: asked again, the ask meets nothing, so the panic was never its own.
     let attempts = AtomicUsize::new(0);
     let answered = watch(|| {
         if attempts.fetch_add(1, Ordering::SeqCst) == 0 {

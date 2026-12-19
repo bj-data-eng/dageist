@@ -520,14 +520,15 @@ struct WalkedExpressionView {
     /// end would stand; absent where the context or what comes before is not
     /// known.
     insertion_points: Vec<Option<InsertionPointView>>,
-    /// The struct each of the `insertion_points` follows, in the same order, written as the engine writes
-    /// it with its fields where the walk knows them; `None` where the value there is no struct.
+    /// The struct each of the `insertion_points` follows, in the same order, written as the engine
+    /// writes it with its fields where the walk knows them; `None` where the value there is no
+    /// struct.
     fields: Vec<Option<StructView>>,
     ending: Option<EndingView>,
 }
 
-/// A struct one of the `insertion_points` follows: the dtype as the engine writes it, which is `Struct` alone
-/// where the walk does not know what it holds, and its fields.
+/// A struct one of the `insertion_points` follows: the dtype as the engine writes it, which is
+/// `Struct` alone where the walk does not know what it holds, and its fields.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 struct StructView {
     dtype: String,

@@ -426,8 +426,9 @@ fn truncated_in(zone: &str, every: &str) -> Walk {
 
 #[test]
 fn a_duration_of_days_and_hours_is_refused_for_a_datetime_in_a_zone_that_is_not_utc() {
-    // Polars truncates a `Datetime` in UTC by two days and a half, and refuses a `Datetime` in any other
-    // zone, for a day there is not always 24 hours, so a `Duration` of days cannot be mixed with hours.
+    // Polars truncates a `Datetime` in UTC by two days and a half, and refuses a `Datetime` in any
+    // other zone, for a day there is not always 24 hours, so a `Duration` of days cannot be
+    // mixed with hours.
     for zone in ["Europe/Berlin", "Australia/Lord_Howe", "Asia/Kolkata"] {
         let walk = truncated_in(zone, "2d12h");
         let refusal = walk.refusal().unwrap_or_else(|| panic!("{zone}"));

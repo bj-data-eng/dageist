@@ -51,8 +51,8 @@ struct Called {
 }
 
 impl Called {
-    /// The calls of the entries of `axis`, each given what a grid gives it, and what the axis leaves
-    /// out, with the entries whose call cannot be written.
+    /// The calls of the entries of `axis`, each given what a grid gives it, and what the axis
+    /// leaves out, with the entries whose call cannot be written.
     fn of<E>(axis: &Choices<E>, entry_of: impl Fn(&E) -> &'static Entry) -> Self {
         let mut calls = Vec::new();
         let mut left_out: Vec<(String, String)> = axis

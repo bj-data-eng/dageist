@@ -1,6 +1,6 @@
-//! What the walk knows of the methods that take another list: `list.concat`, `list.gather`, the four
-//! `list.set_*` methods and `arr.dot`. The grid of the adapter's harness holds the walk to Polars;
-//! these are the walk's own answers to a document, each with the rule it names.
+//! What the walk knows of the methods that take another list: `list.concat`, `list.gather`, the
+//! four `list.set_*` methods and `arr.dot`. The grid of the adapter's harness holds the walk to
+//! Polars; these are the walk's own answers to a document, each with the rule it names.
 
 use dageist_editor::document::{Document, Walk};
 use dageist_engine_contract::{
@@ -163,10 +163,10 @@ fn a_cast_null() -> Value {
 
 #[test]
 fn a_set_beside_a_null_is_allowed_in_every_context() {
-    // Polars means to accept a set beside a null, and panics where the null is one value met by many
-    // lists, which is a Polars bug (#292) the worker reports and the grid `list-set-nulls` names: the
-    // walk allows a null literal, with a dtype or without one, or cast, as the other list of each
-    // of the four sets, whatever the position and whatever follows.
+    // Polars means to accept a set beside a null, and panics where the null is one value met by
+    // many lists, which is a Polars bug (#292) the worker reports and the grid `list-set-nulls`
+    // names: the walk allows a null literal, with a dtype or without one, or cast, as the other
+    // list of each of the four sets, whatever the position and whatever follows.
     let nulls = [
         ("untyped", expression_from(a_null(), Vec::new())),
         ("typed", expression_from(a_null_with_dtype(), Vec::new())),

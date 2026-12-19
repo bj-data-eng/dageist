@@ -520,8 +520,8 @@ impl After {
 }
 
 /// The calls of the framework's axes as calls after a method: each that needs no parameter, as a
-/// plain call is made, with no argument. This leaves out, by name, the methods of the output's names
-/// and the bounds of a dtype.
+/// plain call is made, with no argument. This leaves out, by name, the methods of the output's
+/// names and the bounds of a dtype.
 fn plain_calls(calls: Choices<&'static Entry>) -> Choices<After> {
     calls
         .keep_unless(|_, entry| {
@@ -1012,9 +1012,9 @@ struct KeySpec {
 
 /// Whether a method of `_by` reads its key as sorted where it is claimed to be, and so stands where
 /// the keys of a rolling method do: the catalogue has no property that tells these methods, so they
-/// are the rolling methods of `_by`, which slice a window out of the key, and the weighted ones, which
-/// weigh each row by the time since the last, by their names. Every other method of `_by` is named by
-/// [`left_out_of_the_keys`].
+/// are the rolling methods of `_by`, which slice a window out of the key, and the weighted ones,
+/// which weigh each row by the time since the last, by their names. Every other method of `_by` is
+/// named by [`left_out_of_the_keys`].
 fn reads_a_key_as_sorted(id: &str) -> bool {
     id.ends_with("_by") && (id.starts_with("Expr.rolling_") || id.starts_with("Expr.ewm_"))
 }
@@ -1081,8 +1081,8 @@ fn left_out_of_the_keys(id: &str) -> String {
     }
 }
 
-/// The methods of `_by`, as an axis named `name`: those that Polars reads as sorted where its key is
-/// claimed to be, which the grid crosses, and each other, which it names as left out.
+/// The methods of `_by`, as an axis named `name`: those that Polars reads as sorted where its key
+/// is claimed to be, which the grid crosses, and each other, which it names as left out.
 fn by_methods(name: &'static str) -> Choices<&'static Entry> {
     let mut axis = Choices::new(name);
     for entry in dageist_catalog::entries()
@@ -1098,8 +1098,8 @@ fn by_methods(name: &'static str) -> Choices<&'static Entry> {
 const VALUES: &str = "values";
 
 /// The key of a method of `_by` that a method of the batch is called on: the case of a select that
-/// holds the method over values, by that key. A rolling method has a window of two rows or two days,
-/// and a weighted one a half-life of a day, as the grids of each hold them.
+/// holds the method over values, by that key. A rolling method has a window of two rows or two
+/// days, and a weighted one a half-life of a day, as the grids of each hold them.
 fn key_case_of(spec: &KeySpec) -> Result<Case, String> {
     let mut arguments = Map::new();
     for parameter in spec

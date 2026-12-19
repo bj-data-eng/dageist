@@ -1,5 +1,5 @@
-//! What the client tests and the controlled worker both name: scenario fixtures, their constants and
-//! the markers a worker leaves for the test that started it.
+//! What the client tests and the controlled worker both name: scenario fixtures, their constants
+//! and the markers a worker leaves for the test that started it.
 
 use std::io;
 use std::path::{Path, PathBuf};

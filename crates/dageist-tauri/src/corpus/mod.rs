@@ -95,8 +95,8 @@ fn reported(cases: Vec<Case>) -> Vec<Reported> {
         .collect()
 }
 
-/// The documents of the corpus as the planner makes them, by the file each is written to, before any
-/// of them is run.
+/// The documents of the corpus as the planner makes them, by the file each is written to, before
+/// any of them is run.
 fn planned() -> Vec<(&'static str, Vec<Case>)> {
     let mut planner = expressions::Planner::new(grid::grid());
     let mut coverage = expressions::Coverage::default();

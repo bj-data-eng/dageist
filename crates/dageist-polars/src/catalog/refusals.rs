@@ -269,8 +269,8 @@ pub(crate) fn key_that_panics_a_count_of_groups(keys: &[Expr], schema: &Schema) 
 }
 
 /// Whether `key` depends on the input as Polars' streaming engine takes it to: a column, a selector
-/// of columns, the length of the table, a window over the table's rows, a rolling window and a field
-/// of a struct that no expression of its own makes are in it.
+/// of columns, the length of the table, a window over the table's rows, a rolling window and a
+/// field of a struct that no expression of its own makes are in it.
 ///
 /// The streaming engine does not look into the body of an `eval`, and into the body of a struct
 /// evaluation only for a column or the length of the table.
@@ -609,7 +609,8 @@ mod tests {
         assert!(matches!(repeat_count(lit(3_i64)), Expr::Literal(_)));
     }
 
-    /// The keys written as a document's calls build them, and what Polars' own analysis says of each.
+    /// The keys written as a document's calls build them, and what Polars' own analysis says of
+    /// each.
     fn key_of(shape: &str) -> Expr {
         use polars::prelude::{DataType, Series, int_range, when};
         let range = || int_range(lit(0), lit(3), 1, DataType::Int64);
@@ -673,8 +674,8 @@ mod tests {
             (vec!["a literal's head"], true),
             (vec!["a condition of a range"], true),
             (vec!["lit", "range"], true),
-            // A connected list is read as a literal of its values, a series of three, and looked up
-            // as one list.
+            // A connected list is read as a literal of its values, a series of three, and looked
+            // up as one list.
             (vec!["a connected list"], true),
             (vec!["a literal looked up in a connected list"], false),
             // A window is planned from the table's rows, whatever it holds, so is a key that reads

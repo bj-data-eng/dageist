@@ -300,8 +300,8 @@ fn ones_and_zeros_are_of_the_dtype_they_are_given_in_full() {
 
 #[test]
 fn a_dtype_python_has_no_one_or_zero_of_is_refused_by_its_rule() {
-    // Python Polars 2.2.0: "invalid dtype for `ones`; found Date", whatever the rows; a list of such a
-    // dtype is taken by Python, which fills it with nulls.
+    // Python Polars 2.2.0: "invalid dtype for `ones`; found Date", whatever the rows; a list of
+    // such a dtype is taken by Python, which fills it with nulls.
     for word in [
         "Date",
         "Time",
@@ -803,12 +803,12 @@ fn a_struct_pairs_what_it_is_given_with_its_inputs_where_one_is_left_out() {
 
 #[test]
 fn a_constraint_beside_a_predicate_that_is_left_out_is_read_as_a_constraint() {
-    // Python Polars 2.2.0 (`n.filter(nth(), n=1)`, and the same with `lit(1, Int64)`): the predicate that
-    // picks no column is left out, the constraint stays one, and Polars takes it, filtering by `n == 1`.
-    // The walk holds no context for a constraint's value, so it cannot tell the numeric literal
-    // with no explicit dtype, and refuses one with a dtype by the structure of the tables (#179),
-    // where a constraint read as the predicate it stands beside would be refused by the rule that a
-    // predicate gives a Boolean.
+    // Python Polars 2.2.0 (`n.filter(nth(), n=1)`, and the same with `lit(1, Int64)`): the
+    // predicate that picks no column is left out, the constraint stays one, and Polars takes
+    // it, filtering by `n == 1`. The walk holds no context for a constraint's value, so it
+    // cannot tell the numeric literal with no explicit dtype, and refuses one with a dtype by
+    // the structure of the tables (#179), where a constraint read as the predicate it stands
+    // beside would be refused by the rule that a predicate gives a Boolean.
     let nothing = || expression_from(nth(&[], None), vec![]);
     let filtered = |value: Value| {
         expression_from(
@@ -842,9 +842,10 @@ fn a_constraint_beside_a_predicate_that_is_left_out_is_read_as_a_constraint() {
 
 #[test]
 fn a_condition_is_named_for_its_first_value_as_that_value_is_walked_whatever_follows_the_value() {
-    // Python Polars 2.2.0: a condition is named as its first value is named standing as an item of its own,
-    // so it takes the name of the first input of a function that flattens its inputs that gives an
-    // expression, with a call after the function, an input left out given as a call, or both.
+    // Python Polars 2.2.0: a condition is named as its first value is named standing as an item of
+    // its own, so it takes the name of the first input of a function that flattens its inputs
+    // that gives an expression, with a call after the function, an input left out given as a
+    // call, or both.
     let schema = schema([
         ("n", Dtype::Int64),
         ("m", Dtype::Int64),

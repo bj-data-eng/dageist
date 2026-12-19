@@ -233,8 +233,8 @@ fn a_decimal_is_its_unscaled_value_as_an_integer() {
 
 /// The two parameters are one and not the other: Python Polars 2.2.0 refuses a call that gives
 /// neither, one that gives both and one that gives `signed=None` alone with the `ValueError`
-/// `reinterpret requires exactly one of `signed` or `dtype` to be specified`, and takes `signed=None`
-/// beside a dtype as a call of the dtype alone.
+/// `reinterpret requires exactly one of `signed` or `dtype` to be specified`, and takes
+/// `signed=None` beside a dtype as a call of the dtype alone.
 #[test]
 fn a_call_gives_signed_or_a_dtype_and_not_both_and_not_neither() {
     const WORDS: &str = "reinterpret requires exactly one of `signed` or `dtype` to be specified";
@@ -262,8 +262,8 @@ fn a_call_gives_signed_or_a_dtype_and_not_both_and_not_neither() {
     );
 }
 
-/// An argument of the wrong kind is refused: a string where a Boolean is expected and a Boolean where a
-/// dtype is expected.
+/// An argument of the wrong kind is refused: a string where a Boolean is expected and a Boolean
+/// where a dtype is expected.
 #[test]
 fn an_argument_of_the_wrong_kind_is_refused() {
     let word = Arguments::new().with("signed", Argument::Choice("yes".to_owned()));

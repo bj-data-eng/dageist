@@ -2,8 +2,8 @@
 //! a target made from it by a run of edits, the way a file's next version is made from the one
 //! before. The checked properties:
 //!
-//! - **The delta makes the target:** applying the delta to the base, by git's rules as written
-//!   here apart from the encoder, gives the target exactly.
+//! - **The delta makes the target:** applying the delta to the base, by git's rules as written here
+//!   apart from the encoder, gives the target exactly.
 //! - **The delta is bounded:** a delta is never longer than its header and the target written as
 //!   inserts, the most an encoder that copies nothing would write.
 

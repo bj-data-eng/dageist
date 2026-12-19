@@ -101,10 +101,10 @@ pub enum Problem {
     /// A dtype the document cannot hold, or one written in no form of Python Polars.
     Dtype(DtypeError),
     /// What the engine's constructors refuse, which an edit in the step editor is refused for too:
-    /// an argument the catalogue does not take, a call that is not valid in its context, a method of
-    /// a `pl.when` expression out of its order, a step name given twice. The refusal's location is
-    /// within the call, expression or document the constructor was making; the span says where in
-    /// the source text.
+    /// an argument the catalogue does not take, a call that is not valid in its context, a method
+    /// of a `pl.when` expression out of its order, a step name given twice. The refusal's
+    /// location is within the call, expression or document the constructor was making; the span
+    /// says where in the source text.
     Refused(DocumentRefusal),
 }
 

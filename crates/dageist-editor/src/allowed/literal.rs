@@ -28,15 +28,15 @@ impl Literal {
     /// elsewhere:
     ///
     /// - an integer as its digits;
-    /// - a float as Python writes it, so that an integral one keeps its decimal point,
-    ///   `1.0`, and is not taken for an integer, and one below 1e-4 or from 1e16 on is
-    ///   written with an exponent, `1e+20`, as a summary writes it;
-    /// - a string as it is, with no quotation marks and no character escaped. The editor
-    ///   draws a string between quotation marks of its own, and a summary, which has no
-    ///   such drawing, writes it as a Python string literal;
+    /// - a float as Python writes it, so that an integral one keeps its decimal point, `1.0`, and
+    ///   is not taken for an integer, and one below 1e-4 or from 1e16 on is written with an
+    ///   exponent, `1e+20`, as a summary writes it;
+    /// - a string as it is, with no quotation marks and no character escaped. The editor draws a
+    ///   string between quotation marks of its own, and a summary, which has no such drawing,
+    ///   writes it as a Python string literal;
     /// - a Boolean as Python writes it, `True` or `False`;
-    /// - a list in square brackets, each item written as a summary writes it, so that a
-    ///   string in a list is quoted and escaped, which the editor draws no quotation marks for.
+    /// - a list in square brackets, each item written as a summary writes it, so that a string in a
+    ///   list is quoted and escaped, which the editor draws no quotation marks for.
     #[must_use]
     pub fn shown(&self) -> String {
         match self {
@@ -105,7 +105,6 @@ impl Literal {
 
     /// The dtype Python gives a list of `items`, or the rule and the words that refuse it where
     /// it gives it none. `None` for what is no list.
-    ///
     pub(crate) fn list_dtype(
         &self,
     ) -> Option<Result<dageist_engine_contract::Dtype, (dageist_engine_contract::Rule, String)>>

@@ -121,8 +121,8 @@ pub enum Family {
     /// Rounding a numeric value: `round`, `ceil`, `floor`, `truncate` and `round_sig_figs`, which
     /// give the dtype they are given.
     Rounding,
-    /// One value for a whole group: `sum`, `min`, `max`, `len`, `mean`, `median`, `std`, `quantile`,
-    /// `arg_max`, `any`, `bitwise_and`.
+    /// One value for a whole group: `sum`, `min`, `max`, `len`, `mean`, `median`, `std`,
+    /// `quantile`, `arg_max`, `any`, `bitwise_and`.
     Aggregate,
     /// Dates and times: the `dt` namespace.
     Temporal,
@@ -674,9 +674,10 @@ impl Parameter {
     }
 
     /// The same parameter, a pattern that Polars takes as a literal string where the Boolean option
-    /// `literal_parameter` of the same entry is true, as `literal` makes it: the string is then no regular
-    /// expression, whatever it holds. An expression parameter that has one, as the separator of a
-    /// split has, is a pattern where it is a string literal and the option is not true.
+    /// `literal_parameter` of the same entry is true, as `literal` makes it: the string is then no
+    /// regular expression, whatever it holds. An expression parameter that has one, as the
+    /// separator of a split has, is a pattern where it is a string literal and the option is
+    /// not true.
     const fn with_literal_parameter(mut self, literal_parameter: &'static str) -> Self {
         assert!(
             matches!(self.kind, Kind::Pattern | Kind::Expression(_)),
@@ -686,9 +687,9 @@ impl Parameter {
         self
     }
 
-    /// The same parameter, which the editor does not offer: it is in Python's signature and so in the
-    /// catalogue, but setting it changes nothing here, as `strict` of a method that takes a pattern
-    /// as a literal, which is refused when it is no pattern whatever `strict` says.
+    /// The same parameter, which the editor does not offer: it is in Python's signature and so in
+    /// the catalogue, but setting it changes nothing here, as `strict` of a method that takes a
+    /// pattern as a literal, which is refused when it is no pattern whatever `strict` says.
     const fn not_offered(mut self) -> Self {
         self.offered = false;
         self
@@ -903,9 +904,10 @@ impl Parameter {
         self.broadcasts
     }
 
-    /// Whether the editor offers the parameter: it lists it among the options a method can be given,
-    /// and the engine says what words it may be set to. A parameter that is not offered is in the
-    /// catalogue for Python's signature alone, and nothing that sets it changes what a step does.
+    /// Whether the editor offers the parameter: it lists it among the options a method can be
+    /// given, and the engine says what words it may be set to. A parameter that is not offered
+    /// is in the catalogue for Python's signature alone, and nothing that sets it changes what
+    /// a step does.
     #[must_use]
     pub const fn offered(&self) -> bool {
         self.offered

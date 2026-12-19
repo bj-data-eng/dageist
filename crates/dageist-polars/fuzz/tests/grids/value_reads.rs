@@ -35,8 +35,8 @@
 //!   and two it does not, and, in the grids of the indexes, not set and true;
 //! - the `index` of `get`: a column of every class in each form, a numeric literal at the edges of
 //!   the integers and of the floats given each dtype or none, a null given each dtype or none, and
-//!   the expressions that are a scalar before execution, which Polars accepts, and those that
-//!   slice one value from values, which it refuses;
+//!   the expressions that are a scalar before execution, which Polars accepts, and those that slice
+//!   one value from values, which it refuses;
 //! - a struct made of each column, and a struct made of that struct.
 //!
 //! Polars is asked as a step, in the rows of a table of three and of a table of zero rows, as the
@@ -56,8 +56,8 @@
 //! - the contexts and the calls after a method cross eight columns, which `own_receivers` names one
 //!   by one with the column of its group that stands for each other, and the grid of the receivers
 //!   crosses every column;
-//! - no column of the world holds two equal neighbours, so no cell shows Polars refusing a count
-//!   of runs of `rle` that differs from the rows: the axis of the tables says so;
+//! - no column of the world holds two equal neighbours, so no cell shows Polars refusing a count of
+//!   runs of `rle` that differs from the rows: the axis of the tables says so;
 //! - a column of no class (Binary, Categorical, Enum) is a receiver of the grids that cross every
 //!   column, where the tables have no class for it and the walk says it cannot tell (#237).
 

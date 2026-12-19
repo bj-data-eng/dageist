@@ -4,10 +4,10 @@
 //! the Python around it inserted somewhere, so that many cases parse and the rest are refused in
 //! many ways. The checked properties:
 //!
-//! - **Refusals lie within the text:** source text that is refused is refused at a span of it
-//!   whose lines and columns agree with its byte offsets, counted here apart from the parser.
-//! - **Printing is a fixed point:** source text that parses prints as source text that parses,
-//!   and printing what that parses gives the same source text again.
+//! - **Refusals lie within the text:** source text that is refused is refused at a span of it whose
+//!   lines and columns agree with its byte offsets, counted here apart from the parser.
+//! - **Printing is a fixed point:** source text that parses prints as source text that parses, and
+//!   printing what that parses gives the same source text again.
 
 use dageist_fuzz::coverage_engine::{PropertyConfig, run_property};
 use dageist_fuzz::generation::property;

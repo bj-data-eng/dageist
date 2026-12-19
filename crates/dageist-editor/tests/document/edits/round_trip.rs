@@ -312,9 +312,9 @@ fn key_count(call: &Call, of: &str) -> usize {
     items(of) + starred.map_or(0, |next| items(next.name()))
 }
 
-/// Takes the values that a call keeps for each key out of both documents' JSON when the edit changed
-/// how many keys the call nearest to `location` has, since the edit then changes those values too,
-/// which have tests of their own. When it changed no key, everything is compared.
+/// Takes the values that a call keeps for each key out of both documents' JSON when the edit
+/// changed how many keys the call nearest to `location` has, since the edit then changes those
+/// values too, which have tests of their own. When it changed no key, everything is compared.
 fn mask_per_key_values(
     before: &Document,
     after: &Document,

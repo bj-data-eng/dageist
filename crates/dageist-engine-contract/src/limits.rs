@@ -5,15 +5,16 @@
 //! the requests that follow. A limit is a fixed number, so it is the same for every client:
 //! the host does not repeat it, it asks the engine's own functions.
 //!
-//! One limit is of a call and not of what the engine keeps: [`Limit::ZfillCharacters`], the width of
-//! `str.zfill`, which the engine holds to 65,535 characters where Polars panics on a padding past it.
-//! How much memory a request may take is the engine's settings and Polars' own to bound, so no limit
-//! here counts the memory of a call.
+//! One limit is of a call and not of what the engine keeps: [`Limit::ZfillCharacters`], the width
+//! of `str.zfill`, which the engine holds to 65,535 characters where Polars panics on a padding
+//! past it. How much memory a request may take is the engine's settings and Polars' own to bound,
+//! so no limit here counts the memory of a call.
 //!
 //! The limits on what the engine keeps for its caller (leases, windows and working-row bytes) are
 //! checked against what is live when a request is admitted, and requests in flight are not
 //! counted. The engine can therefore pass each of them, by at most one lease, one window or one
-//! worst-case set of working rows for each of its [`MAX_OUTSTANDING_REQUESTS`](crate::wire::MAX_OUTSTANDING_REQUESTS) outstanding requests.
+//! worst-case set of working rows for each of its
+//! [`MAX_OUTSTANDING_REQUESTS`](crate::wire::MAX_OUTSTANDING_REQUESTS) outstanding requests.
 //! The limits on bytes are checked as the data is built or announced: they bound what the engine
 //! streams and holds, not the allocation of the one request that builds it.
 

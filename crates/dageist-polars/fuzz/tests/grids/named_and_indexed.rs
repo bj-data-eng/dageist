@@ -22,8 +22,8 @@
 //!   expression is resolved on and refuses an index out of bounds where `strict` is set, and an
 //!   index written twice as a duplicate.
 //!
-//! The grids are named `named-and-indexed-` and what follows. What they cross, each on the tables of
-//! three rows with a null among them, of zero rows and of every column all null, and of zero
+//! The grids are named `named-and-indexed-` and what follows. What they cross, each on the tables
+//! of three rows with a null among them, of zero rows and of every column all null, and of zero
 //! columns where a cell can be built on it, and in the in-memory and the streaming engine, where
 //! the grid says no other:
 //!
@@ -55,9 +55,10 @@
 //!   false, on tables of five, two and one columns;
 //! - `starts-on-every-table`: each function with each form of the parameters that decides what it
 //!   gives, on every table, the table of zero columns included;
-//! - `contexts` and `contexts-of-no-column`: each function in every context, with no method after, a
-//!   method that keeps the dtype, an aggregation, a `name` method and `name.keep`, on the tables of
-//!   columns, and for the contexts that read no column of the table, on the table of zero columns;
+//! - `contexts` and `contexts-of-no-column`: each function in every context, with no method after,
+//!   a method that keeps the dtype, an aggregation, a `name` method and `name.keep`, on the tables
+//!   of columns, and for the contexts that read no column of the table, on the table of zero
+//!   columns;
 //! - `beside-other-items` and `beside-other-items-of-no-column`: each function beside other items
 //!   of a select and of `with_columns`, on the tables of columns, and for the items that read no
 //!   column, on the table of zero columns;
@@ -226,8 +227,8 @@ fn nth(indices: &[i64], strict: Option<bool>) -> Value {
     call("polars.nth", arguments)
 }
 
-/// The number of columns of the table that the grids of the columns read: the held column and the four
-/// helpers `k`, `n`, `m` and `f`.
+/// The number of columns of the table that the grids of the columns read: the held column and the
+/// four helpers `k`, `n`, `m` and `f`.
 const WIDTH: i64 = 5;
 
 /// Where the column of a cell stands in a table of five columns: the helpers `k`, `n`, `m` and `f`
@@ -581,8 +582,8 @@ fn question() -> Question {
         .cannot_tell(|_| true)
 }
 
-/// The question a cell asks: the names of what a pivot's aggregate gives are those of the columns the
-/// pivot makes, which no name of an expression decides, so a pivot compares none.
+/// The question a cell asks: the names of what a pivot's aggregate gives are those of the columns
+/// the pivot makes, which no name of an expression decides, so a pivot compares none.
 fn question_of(point: &Point) -> Question {
     let asked = if point.holds.is_some() {
         question().holding_none()
@@ -1639,8 +1640,8 @@ const BUILT_ELSEWHERE: [(&str, &str); 8] = [
     ("LazyFrame.pivot", "aggregate_function"),
 ];
 
-/// Whether the parameter holds expressions in pairs, each under a name that is made up: `named_exprs`
-/// and `named_by`.
+/// Whether the parameter holds expressions in pairs, each under a name that is made up:
+/// `named_exprs` and `named_by`.
 fn holds_pairs_of_expressions(parameter: &dageist_catalog::Parameter) -> bool {
     matches!(
         parameter.kind(),
@@ -1651,8 +1652,8 @@ fn holds_pairs_of_expressions(parameter: &dageist_catalog::Parameter) -> bool {
     )
 }
 
-/// Every parameter of a step of the list that takes an expression, alone or in pairs under a name, from
-/// the catalogue, that no other grid builds.
+/// Every parameter of a step of the list that takes an expression, alone or in pairs under a name,
+/// from the catalogue, that no other grid builds.
 fn step_parameters() -> Choices<Param> {
     let mut axis = Choices::new("parameter");
     let held = World::get().column("Int64");
@@ -1673,8 +1674,8 @@ fn step_parameters() -> Choices<Param> {
                 );
                 continue;
             }
-            // These are built by hand: a join's `on` keys both tables, which hold the same columns, and
-            // `more_by` stands beside the `by` of a sort.
+            // These are built by hand: a join's `on` keys both tables, which hold the same columns,
+            // and `more_by` stands beside the `by` of a sort.
             if pairs
                 || matches!(
                     (entry.id().as_str(), parameter.name()),
@@ -1833,8 +1834,8 @@ impl Holder {
     }
 }
 
-/// The entries of the catalogue that flatten their inputs, which the catalogue does not say: the list
-/// of the grids of `output_names.rs` and `horizontal.rs`, each looked up in the catalogue.
+/// The entries of the catalogue that flatten their inputs, which the catalogue does not say: the
+/// list of the grids of `output_names.rs` and `horizontal.rs`, each looked up in the catalogue.
 const FLATTENING: [&str; 12] = [
     "polars.all_horizontal",
     "polars.any_horizontal",
@@ -2507,7 +2508,8 @@ fn several_columns(pattern: Pattern) -> Known<Kind> {
     .saying_one_of(&NO_DTYPE)
 }
 
-/// A name `first` or `last` is given that the table has no column of, which the walk does not look up.
+/// A name `first` or `last` is given that the table has no column of, which the walk does not look
+/// up.
 fn a_name_the_table_lacks(pattern: Pattern) -> Known<Kind> {
     Known::new(
         Kind::PolarsRefusesOnly,

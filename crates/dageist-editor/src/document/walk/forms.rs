@@ -39,8 +39,8 @@ impl Walker<'_> {
             ..
         } = around;
         let entry = admitted_entry(method);
-        // `name.keep` keeps the name of the first column the expression reads, and Polars refuses an
-        // expression that reads none, whatever the rows.
+        // `name.keep` keeps the name of the first column the expression reads, and Polars refuses
+        // an expression that reads none, whatever the rows.
         if reads_no_column
             && entry.id().as_str() == "Expr.name.keep"
             && let Err(refusal) = rule_forbids_a_name_kept_of_no_column()
@@ -89,9 +89,9 @@ impl Walker<'_> {
         // A window takes a value as long as its group. One value that a method took of one value is
         // that of no row of it, where the aggregate of one value is the value of the group, unless
         // the window joins the values of a group or explodes them.
-        // A call that ranks the rows of the group by such a value is refused by it whatever the window
-        // makes of the values, as the key of the ranking is one value where the group has many, so
-        // its refusal names no `mapping_strategy`.
+        // A call that ranks the rows of the group by such a value is refused by it whatever the
+        // window makes of the values, as the key of the ranking is one value where the
+        // group has many, so its refusal names no `mapping_strategy`.
         let ranked = matches!(
             cur,
             Cur::Value {
@@ -143,10 +143,10 @@ impl Walker<'_> {
         }
         // A value that `is_in` looks up in a list gathered from numeric literals without an
         // explicit dtype, which is made of literals alone or reads an integer other than an
-        // `Int32`: Polars makes the set to look in as a series of the dynamic dtype, and panics where
-        // the value is made of literals, and where it is the other, which is the dtype the open
-        // numbers fall back to, as a group by or a window evaluates it, in the engine that runs it
-        // in memory.
+        // `Int32`: Polars makes the set to look in as a series of the dynamic dtype, and panics
+        // where the value is made of literals, and where it is the other, which is the
+        // dtype the open numbers fall back to, as a group by or a window evaluates it, in
+        // the engine that runs it in memory.
         if ((matches!(*cur, Cur::Value { .. }) && receiver_is_literal)
             || reads_another_integer(cur))
             && method.entry_id() == "Expr.is_in"
@@ -165,15 +165,15 @@ impl Walker<'_> {
         }
         // A number that Polars keeps open, reinterpreted: Polars refuses it for a `dtype` at schema
         // resolution, and for `signed` at execution, as the dtype it resolves is the
-        // one the literal falls back to and the rows are made of the dynamic one. The tables read such
-        // a number as the dtype it falls back to and would say it is allowed.
+        // one the literal falls back to and the rows are made of the dynamic one. The tables read
+        // such a number as the dtype it falls back to and would say it is allowed.
         if follows_a_dynamic_value && method.entry_id() == "Expr.reinterpret" {
             return Ok(Some(rule_refusal(Rule::OpenNumberIsNotReinterpreted)));
         }
         // A number that Polars keeps open, divided by a null that has no dtype of a number, floor
         // divided or with the quotient rounded toward zero: Polars divides it through a kernel that
-        // borrows the null as a series of the dtype the dynamic literal falls back to, and panics where
-        // it is none.
+        // borrows the null as a series of the dtype the dynamic literal falls back to, and panics
+        // where it is none.
         if matches!(*cur, Cur::Value { .. })
             && follows_dynamic_in_supertype
             && matches!(method.entry_id(), "Expr.floordiv" | "Expr.truncdiv")
@@ -218,14 +218,15 @@ impl Walker<'_> {
                 },
             ));
         }
-        // A shift filled with a value that has no dtype in common with what it shifts: a list, an array,
-        // a struct, a binary, a categorical or an enum filled with a numeric literal without an
-        // explicit dtype, a binary, a categorical or an enum filled with a value of another dtype
-        // than a string, the dtype Null and its own, or a value of one of those dtypes filling
-        // another. Polars' development branch refuses such a pair at the schema resolution of the
-        // shift, all but a struct filled with a numeric literal without an explicit dtype, an
-        // upcast it marks to raise an error in 3.0; Polars 2.2.0 does not refuse them at schema
-        // resolution, and refuses some, panics on some and gives a column for others at execution.
+        // A shift filled with a value that has no dtype in common with what it shifts: a list, an
+        // array, a struct, a binary, a categorical or an enum filled with a numeric literal
+        // without an explicit dtype, a binary, a categorical or an enum filled with a value
+        // of another dtype than a string, the dtype Null and its own, or a value of one of
+        // those dtypes filling another. Polars' development branch refuses such a pair at
+        // the schema resolution of the shift, all but a struct filled with a numeric
+        // literal without an explicit dtype, an upcast it marks to raise an error in 3.0;
+        // Polars 2.2.0 does not refuse them at schema resolution, and refuses some, panics
+        // on some and gives a column for others at execution.
         if method.entry_id() == "Expr.shift"
             && let Some((_, fill)) = arguments.iter().find(|(name, _)| name == "fill_value")
             && let Some(shifted) = receiver_opaque.map(Shifted::Opaque).or(match cur {
@@ -252,9 +253,9 @@ impl Walker<'_> {
         {
             return Ok(Some(rule_refusal_because(rule, &said)));
         }
-        // A literal clipped by a struct: Polars reads the struct as the bound of the number it clips
-        // through a kernel that borrows the number's series from it, and panics, where it refuses
-        // the clip of a string, a Boolean or a null as no dtype it takes.
+        // A literal clipped by a struct: Polars reads the struct as the bound of the number it
+        // clips through a kernel that borrows the number's series from it, and panics,
+        // where it refuses the clip of a string, a Boolean or a null as no dtype it takes.
         if matches!(*cur, Cur::Value { .. })
             && receiver_is_literal
             && method.entry_id() == "Expr.clip"

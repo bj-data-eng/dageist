@@ -15,8 +15,8 @@
 //!
 //! What the grids cross:
 //!
-//! - the receiver of each method: a column of every class and dtype of the world, lists, arrays
-//!   and structs included, and how it is given: the column, one value of it, its first row and a
+//! - the receiver of each method: a column of every class and dtype of the world, lists, arrays and
+//!   structs included, and how it is given: the column, one value of it, its first row and a
 //!   literal of the class;
 //! - every context: those of the tables, a window that does not join and one that does, and a
 //!   pivot's aggregate;

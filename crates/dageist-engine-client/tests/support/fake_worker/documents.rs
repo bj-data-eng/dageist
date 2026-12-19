@@ -1,4 +1,5 @@
-//! The controlled worker's document scenarios: plans, walks, multipart transfers and working documents.
+//! The controlled worker's document scenarios: plans, walks, multipart transfers and working
+//! documents.
 
 use std::collections::BTreeMap;
 use std::fs;

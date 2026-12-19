@@ -51,7 +51,8 @@ use dageist_engine_contract::{Call, Value};
 use dageist_engine_contract::{InputFacts, Location, Segment};
 use dageist_engine_contract::{Schema, TimeUnit};
 
-/// A call of an expression as the walk found it: what it follows, and whether it may be added there.
+/// A call of an expression as the walk found it: what it follows, and whether it may be added
+/// there.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WalkedCall {
     follows: Option<After>,
@@ -147,8 +148,9 @@ impl WalkedExpression {
             .collect()
     }
 
-    /// The fields of the struct that each of [`insertion_points`](Self::insertion_points) follows, in the same order,
-    /// and none where the value there is no struct or the walk does not know what it holds.
+    /// The fields of the struct that each of [`insertion_points`](Self::insertion_points) follows,
+    /// in the same order, and none where the value there is no struct or the walk does not know
+    /// what it holds.
     #[must_use]
     pub fn fields(&self) -> &[Option<Fields>] {
         &self.fields
@@ -344,10 +346,10 @@ impl Step {
     }
 }
 
-/// What a value that a method took of one value is to Polars. It is one value that no row of a group
-/// takes as the value of the group, which a window refuses, and one that Polars cannot tell is one
-/// before execution, which the parameters that must be a scalar refuse. The two are carried by
-/// what a call reads, and not by the same parameters of it.
+/// What a value that a method took of one value is to Polars. It is one value that no row of a
+/// group takes as the value of the group, which a window refuses, and one that Polars cannot tell
+/// is one before execution, which the parameters that must be a scalar refuse. The two are carried
+/// by what a call reads, and not by the same parameters of it.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 struct Taken {
     /// Whether a window refuses it.
@@ -416,8 +418,8 @@ struct Operand {
     /// Whether it is made of literals alone: a value that no column and no aggregate of the table
     /// is part of.
     literal: bool,
-    /// How many values it gives where its result length is [`ResultLength::Counted`], as far as the arguments
-    /// fix it.
+    /// How many values it gives where its result length is [`ResultLength::Counted`], as far as
+    /// the arguments fix it.
     count: Count,
     /// Where it is one value that a method took of one value, or one that meets such a value (the
     /// first zero or one values of it, which no row of a group takes as the value of the group):
@@ -432,8 +434,8 @@ struct Operand {
     reliable: bool,
     /// The time zone it is a `Datetime` in, where the expression knows it.
     zone: Option<Zone>,
-    /// The unit it is counted in, where it is a `Datetime` or a `Duration` and the expression knows
-    /// it.
+    /// The unit it is counted in, where it is a `Datetime` or a `Duration` and the expression
+    /// knows it.
     unit: Option<TimeUnit>,
     /// The width of the array it is, where the expression knows it.
     width: Option<usize>,
@@ -446,14 +448,15 @@ struct Operand {
     /// expressions into a list or an array as it is, which no call that follows it keeps.
     full: Option<FullAt>,
     /// The dtype of no class of the tables it is, where it is a column of one, or one value of it
-    /// that the calls that give back the dtype they follow took: a binary, a categorical or an enum.
+    /// that the calls that give back the dtype they follow took: a binary, a categorical or an
+    /// enum.
     opaque: Option<Opaque>,
     /// The name it is written under, where the expression knows it.
     name: Option<NameAt>,
-    /// Whether it is what gives no expression: what picks no column, an unnest of a struct of no field, a
-    /// call given what gives none that is not left out, a root function
-    /// that flattens its inputs and is given only what gives none, and what follows any of them. What
-    /// stands at a position no context names is not told, and is false.
+    /// Whether it is what gives no expression: what picks no column, an unnest of a struct of no
+    /// field, a call given what gives none that is not left out, a root function
+    /// that flattens its inputs and is given only what gives none, and what follows any of them.
+    /// What stands at a position no context names is not told, and is false.
     gives_none: bool,
 }
 
@@ -498,9 +501,9 @@ struct Around<'a> {
     /// method keep of it.
     follows_dynamic: bool,
     /// Whether the value the method follows is a dynamic literal as a function that
-    /// finds the supertype of it does, which a cumulative sum settles and a function that finds the
-    /// supertype of numeric literals without an explicit dtype keeps open, as [`ForLookup::Dynamic`]
-    /// says.
+    /// finds the supertype of it does, which a cumulative sum settles and a function that finds
+    /// the supertype of numeric literals without an explicit dtype keeps open, as
+    /// [`ForLookup::Dynamic`] says.
     follows_dynamic_in_supertype: bool,
     /// Whether the value the method follows is a numeric literal that Polars keeps without an
     /// explicit dtype at the schema resolution of the call: the literal that begins the expression
@@ -523,8 +526,8 @@ struct Around<'a> {
     zone: Option<Zone>,
     /// The fields of the struct the method follows, where they are known.
     fields: Option<FieldsAt>,
-    /// The dtype of no class of the tables that the method follows, where it is a column read as it
-    /// is: a binary, a categorical or an enum.
+    /// The dtype of no class of the tables that the method follows, where it is a column read as
+    /// it is: a binary, a categorical or an enum.
     opaque: Option<Opaque>,
     /// Whether the expression the method is part of begins with a connected list.
     from_a_list: bool,
@@ -535,8 +538,8 @@ struct Around<'a> {
     null_kept: bool,
     /// Whether the value the method follows is made of literals alone.
     literal: bool,
-    /// Whether the expression the method is part of stands alone where it is held, as what `agg` or
-    /// `having` is given, and is no operand of another call.
+    /// Whether the expression the method is part of stands alone where it is held, as what `agg`
+    /// or `having` is given, and is no operand of another call.
     alone: bool,
     /// Whether the method after it is an aggregate, which takes one value of what it gives.
     followed_by_an_aggregation: bool,
@@ -558,8 +561,8 @@ enum Cur {
     Condition {
         state: ConditionState,
         values: Vec<Valued>,
-        /// What the predicates and values seen so far give together: one value is broadcast to each of them,
-        /// and the others are as many as one another.
+        /// What the predicates and values seen so far give together: one value is broadcast to
+        /// each of them, and the others are as many as one another.
         broadcast_length: (ResultLength, Count),
         /// Where a predicate or a value so far is one that a method took of one value: which a
         /// window refuses and which a parameter read as one value refuses.
@@ -567,7 +570,8 @@ enum Cur {
         /// The zone of each value, where it is a `Datetime` whose zone is known, in the order of
         /// `values`.
         zones: Vec<Option<Zone>>,
-        /// The width of each value, where it is an array whose width is known, in the order of `values`.
+        /// The width of each value, where it is an array whose width is known, in the order of
+        /// `values`.
         widths: Vec<Option<usize>>,
         /// The fields of each value, where it is a struct whose fields are known, in the order of
         /// `values`.
@@ -611,19 +615,20 @@ struct Walker<'a> {
     /// The addresses of the expressions of the document that gave no expression, which the names
     /// of what flattens its inputs follow, as the arguments it leaves out do.
     gave_none: std::collections::HashSet<usize>,
-    /// Whether the call whose arguments are walked leaves out what gives no expression: a condition, a
-    /// filter or a step that joins its predicates and constraints and is given more than one.
+    /// Whether the call whose arguments are walked leaves out what gives no expression: a
+    /// condition, a filter or a step that joins its predicates and constraints and is given
+    /// more than one.
     none_is_left_out: bool,
-    /// How many comparisons of missing values with a number that some dtype cannot hold the walk met
-    /// whose dtype of what is compared it could not use, as that is one value, whose dtype decides
-    /// what Polars does and which a limit of the fuzz tests covers, or is not known.
+    /// How many comparisons of missing values with a number that some dtype cannot hold the walk
+    /// met whose dtype of what is compared it could not use, as that is one value, whose dtype
+    /// decides what Polars does and which a limit of the fuzz tests covers, or is not known.
     undecided_folds: usize,
     /// How many comparisons of missing values of a column the walk met that Polars decides for no
     /// value of the column, and that end with values for each row: what each leaves is
     /// a constant repeated to the length of the column, wherever it stands in a key.
     repeated_comparisons: usize,
-    /// How many unnests stood in a join's key, whose columns are written by how many keys the other
-    /// table expands to.
+    /// How many unnests stood in a join's key, whose columns are written by how many keys the
+    /// other table expands to.
     keyed_unnests: usize,
     /// The names the walk has met expressions written under, which a [`NameAt`] points into.
     names: Vec<String>,

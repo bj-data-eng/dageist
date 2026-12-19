@@ -155,8 +155,8 @@ pub(super) fn by_rules(
     {
         return Some(rule_refusal(rule));
     }
-    // What Polars deprecates in an argument is refused before it is asked, in the words of its rule:
-    // a collection nested as deeply as the value `is_in` follows.
+    // What Polars deprecates in an argument is refused before it is asked, in the words of its
+    // rule: a collection nested as deeply as the value `is_in` follows.
     // A numeric literal without an explicit dtype is a scalar of the dtype it adapts to, so it is
     // nested as a value that is no list is.
     if let After::Value { dtype, .. } = insertion_point.after {

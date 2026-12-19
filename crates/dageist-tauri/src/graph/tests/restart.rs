@@ -1,6 +1,6 @@
 //! A worker that ends during the walk of the graph is started again, through the real engine
-//! client and a controlled worker that speaks the real protocol, and the command that met the end is
-//! answered as it would have been had the worker not ended. Where the worker ends again, the
+//! client and a controlled worker that speaks the real protocol, and the command that met the end
+//! is answered as it would have been had the worker not ended. Where the worker ends again, the
 //! command says that the engine stopped, and the next walk after the engine is started again
 //! succeeds. A worker that ends while it is idle leaves the frame it issued stale, and the walk
 //! that meets the stale frame is made again too.
@@ -599,8 +599,8 @@ impl StoredTables for AfterAnIdleEnd {
 }
 
 /// A frame of a worker that failed is refused with the failure that ended the worker, a stopped
-/// engine, and not as a stale handle, which the client keeps for a worker that retired in order. The
-/// walk that meets the refusal is made again all the same.
+/// engine, and not as a stale handle, which the client keeps for a worker that retired in order.
+/// The walk that meets the refusal is made again all the same.
 #[test]
 fn a_frame_a_worker_issued_before_it_ended_idle_is_refused_as_a_stop_and_the_walk_is_made_again() {
     let observed: Arc<Mutex<Option<Arc<AfterAnIdleEnd>>>> = Arc::default();

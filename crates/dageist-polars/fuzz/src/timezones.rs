@@ -182,8 +182,8 @@ pub fn database_names() -> Choices<String> {
 ///   grid listed;
 /// - `Z`, `UTC+1` and `GMT-5` are the ways other standards write UTC and an offset, which the
 ///   database does not spell;
-/// - every `Etc/GMT` offset from -15 to +15 that the database lacks is the edge of what its
-///   fixed offsets reach.
+/// - every `Etc/GMT` offset from -15 to +15 that the database lacks is the edge of what its fixed
+///   offsets reach.
 #[must_use]
 pub fn probes() -> Choices<String> {
     let mut axis = Choices::new("probe");

@@ -1,6 +1,7 @@
 //! What the walk knows of the `str` methods that match many patterns at once: the rules that
-//! refuse what Python or Polars refuse whatever the rows are. The grids of the adapter's harness hold
-//! the rules to Polars; these are the walk's own answers to a document, each with the rule it names.
+//! refuse what Python or Polars refuse whatever the rows are. The grids of the adapter's harness
+//! hold the rules to Polars; these are the walk's own answers to a document, each with the rule it
+//! names.
 
 use dageist_editor::document::{Document, Walk};
 use dageist_engine_contract::{Dtype, Field, Inputs, RefusalSource, Schema, TimeZonePolicy};
@@ -205,8 +206,9 @@ fn what_replaces_a_list_of_strings_is_one_string_or_as_many_as_they_are() {
 
 #[test]
 fn no_string_replaces_a_list_of_strings_and_an_empty_list_is_replaced_by_none_or_one() {
-    // Polars refuses a list of no replacement beside any pattern, since none broadcasts to them, and
-    // a list of two beside none, since two do not broadcast to none, but takes none beside none.
+    // Polars refuses a list of no replacement beside any pattern, since none broadcasts to them,
+    // and a list of two beside none, since two do not broadcast to none, but takes none beside
+    // none.
     let rule = Some("replacement-list-meets-the-patterns");
     assert_eq!(
         refused_by(replacing(listed(&[Some("a")]), listed(&[]))).as_deref(),

@@ -115,7 +115,8 @@ pub enum ScalarValue {
     Date(i32),
     /// Nanoseconds since midnight, from zero to one nanosecond before the next day.
     Time(i64),
-    /// Ticks since the Unix epoch. The dtype carries the time unit and, if there is one, the time zone.
+    /// Ticks since the Unix epoch. The dtype carries the time unit and, if there is one, the time
+    /// zone.
     Datetime(i64),
     /// Signed elapsed ticks. The dtype carries the unit.
     Duration(i64),

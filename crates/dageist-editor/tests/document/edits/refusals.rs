@@ -303,7 +303,8 @@ fn an_argument_the_entry_does_not_take_is_refused_by_the_model_at_its_parameter(
 #[test]
 fn a_step_nested_deeper_than_a_document_may_be_written_is_refused_at_the_step() {
     let document = document();
-    // Each shift holds the expression before it as its argument, which opens more arrays and objects.
+    // Each shift holds the expression before it as its argument, which opens more arrays and
+    // objects.
     let mut deep = column_expression("a").expect("a");
     for _ in 0..70 {
         let shift = checked_call(

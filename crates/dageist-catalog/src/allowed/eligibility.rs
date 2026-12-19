@@ -16,8 +16,8 @@ use super::table::{
     measured_as, measured_classes,
 };
 
-/// How the statement of the refusal of a count of values begins; [`count_statement`] adds the context
-/// the expression may not end in.
+/// How the statement of the refusal of a count of values begins; [`count_statement`] adds the
+/// context the expression may not end in.
 const COUNT_WORDS: &str = "An expression whose length the data or the arguments decide, neither 1 \
      nor the height of the table, cannot end in";
 
@@ -427,8 +427,8 @@ pub fn rule_forbids_a_range_that_cannot_be_made(said: &str) -> Result<(), Refusa
 }
 
 /// The refusal of the dtype that `ones` or `zeros` is given, where Python has no one or zero of it,
-/// which Python refuses whatever the rows. `entry` is the function that is given it, and `dtype` the
-/// dtype given.
+/// which Python refuses whatever the rows. `entry` is the function that is given it, and `dtype`
+/// the dtype given.
 ///
 /// Python makes the value of an integer, a float, `Boolean`, `String` or `Decimal` dtype as that
 /// number, and of a `List` or an `Array` as a list of the value of its inner dtype, which is a null
@@ -928,8 +928,8 @@ pub fn on_receiver(
     {
         return Err(rule_refusal(Rule::ElementDtypeIsMeasured));
     }
-    // The supertype of two expressions is what the pair says: the lines of one alone say nothing of a
-    // pair, which Polars may refuse where each runs alone.
+    // The supertype of two expressions is what the pair says: the lines of one alone say nothing of
+    // a pair, which Polars may refuse where each runs alone.
     if receiver.is_none() && coerces(id) && (arguments.len() > 1 || !unclassed.is_empty()) {
         return coerce_pairs(entry, arguments, unclassed, options);
     }
@@ -1116,12 +1116,12 @@ fn is_coerced_after_the_first(
         && super::table::subject_of(entry) != Some(parameter)
 }
 
-/// What a function that [coerces](super::table::COERCING) the expressions it is given says of them, the
-/// dtypes of two or more by the names of the parameters that hold them, in the order they are
-/// written: the supertype of the first and the second, as the pairs of the dtype table say. Of more than
-/// two, only those of one class are judged, as a pair of it; of more classes, their supertype is
-/// not said. Where an expression's dtype is not known, no pair is judged and what the call gives is
-/// not known.
+/// What a function that [coerces](super::table::COERCING) the expressions it is given says of them,
+/// the dtypes of two or more by the names of the parameters that hold them, in the order they are
+/// written: the supertype of the first and the second, as the pairs of the dtype table say. Of more
+/// than two, only those of one class are judged, as a pair of it; of more classes, their supertype
+/// is not said. Where an expression's dtype is not known, no pair is judged and what the call gives
+/// is not known.
 ///
 /// # Errors
 ///
@@ -1186,10 +1186,10 @@ fn coerce_pairs(
     }
 }
 
-/// Whether the correlation of ranks of two expressions of the classes `first_class` and `class` casts one
-/// to the supertype of both, which Polars 2.2.0 cannot: a list, an array, a struct or a `Duration`
-/// to `String`, a `Duration` to `Date` or `Datetime`, and a numeric value to `Struct`. A numeric
-/// value is cast to a struct of one field alone, which the class does not tell, so a struct
+/// Whether the correlation of ranks of two expressions of the classes `first_class` and `class`
+/// casts one to the supertype of both, which Polars 2.2.0 cannot: a list, an array, a struct or a
+/// `Duration` to `String`, a `Duration` to `Date` or `Datetime`, and a numeric value to `Struct`. A
+/// numeric value is cast to a struct of one field alone, which the class does not tell, so a struct
 /// beside one is refused.
 fn the_ranks_are_of_a_cast_that_fails(first_class: Representative, class: Representative) -> bool {
     let a_cast_to_string_fails = |held: Representative| {
@@ -1211,7 +1211,8 @@ fn the_ranks_are_of_a_cast_that_fails(first_class: Representative, class: Repres
         })
 }
 
-/// What `is_in` gives where the tables do not judge what it looks up in: a `Boolean` for each value.
+/// What `is_in` gives where the tables do not judge what it looks up in: a `Boolean` for each
+/// value.
 fn is_in_gives() -> ReceiverFit {
     ReceiverFit {
         result: Some(ResultDtype::of_class(Representative::Boolean)),
@@ -1234,14 +1235,14 @@ fn stood_in_for(entry: &Entry, options: &[(&str, &str)]) -> Vec<&'static str> {
         .collect()
 }
 
-/// The refusal of a call that a rule or the tables refuse of the dtype `receiver` given `arguments`,
-/// the dtypes of the expressions it is given by the names of its parameters, where the walk lost the
-/// dtypes. A rule refuses an argument for the dtypes it is given, as `is_in` is refused a collection
-/// nested as the value it follows is, whether or not the dtypes have a class. The tables refuse a
-/// call after a list or an array, or a method of lists or arrays: Polars plans such a call
-/// nevertheless where it does not work it out, as where both branches of a condition share it, and
-/// panics on the plan. The walk refuses the same call where it knows the dtypes, whatever it is
-/// given; this is asked where it lost them. An argument of no class is left to
+/// The refusal of a call that a rule or the tables refuse of the dtype `receiver` given
+/// `arguments`, the dtypes of the expressions it is given by the names of its parameters, where the
+/// walk lost the dtypes. A rule refuses an argument for the dtypes it is given, as `is_in` is
+/// refused a collection nested as the value it follows is, whether or not the dtypes have a class.
+/// The tables refuse a call after a list or an array, or a method of lists or arrays: Polars plans
+/// such a call nevertheless where it does not work it out, as where both branches of a condition
+/// share it, and panics on the plan. The walk refuses the same call where it knows the dtypes,
+/// whatever it is given; this is asked where it lost them. An argument of no class is left to
 /// [`refuse_an_argument_not_judged`], and the options the call is given are not asked.
 ///
 /// # Errors
@@ -1251,7 +1252,8 @@ pub fn refuse_a_call_the_tables_refuse_after_lists(
     receiver: &Dtype,
     arguments: &[(&str, Dtype)],
 ) -> Result<(), Refusal> {
-    // What Polars deprecates, whatever the dtypes are: the nesting of a dtype with no class is known.
+    // What Polars deprecates, whatever the dtypes are: the nesting of a dtype with no class is
+    // known.
     for (name, argument) in arguments {
         if let Some((rule, said)) =
             rules::forbids_argument(entry.id().as_str(), name, receiver, argument)

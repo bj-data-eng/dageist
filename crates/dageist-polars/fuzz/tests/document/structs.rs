@@ -1165,8 +1165,9 @@ fn an_unnest_of_a_struct_with_no_field_is_refused_in_a_filter_as_polars_does() {
 
 #[test]
 fn an_unnest_of_a_struct_with_no_field_is_left_out_by_what_flattens_its_inputs() {
-    // Polars makes a struct of what is left, a column of the one literal, named `literal`, and the walk
-    // does the same where the call flattens its inputs; any other call given it gives no expression.
+    // Polars makes a struct of what is left, a column of the one literal, named `literal`, and the
+    // walk does the same where the call flattens its inputs; any other call given it gives no
+    // expression.
     let found = a_struct_of(
         vec![
             integer_literal(1),
@@ -2039,8 +2040,9 @@ fn a_struct_made_of_a_field_of_the_counts_of_a_literal_without_dtype_is_as_dynam
 #[test]
 fn an_unnest_inside_a_condition_of_a_join_key_is_named_by_its_field_and_the_repeated_pair_is_refused()
  {
-    // The condition is named by the field of the unnest that its values are, `v`, as the other key is, and
-    // Polars refuses the join for the repeated names ("joining with repeated key names"), as the walk does.
+    // The condition is named by the field of the unnest that its values are, `v`, as the other key
+    // is, and Polars refuses the join for the repeated names ("joining with repeated key
+    // names"), as the walk does.
     let unnested = || {
         expression_from(
             call(

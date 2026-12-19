@@ -145,8 +145,8 @@ pub(super) fn host(outer: Outer, values: Representative) -> Hosted {
     }
 }
 
-/// The document with a step that groups as the editor adds it: a key and an aggregate, each still to
-/// be picked.
+/// The document with a step that groups as the editor adds it: a key and an aggregate, each still
+/// to be picked.
 fn added_group() -> Document {
     super::steps::added("LazyFrame.group_by")
 }
@@ -345,8 +345,8 @@ pub(super) fn call_at<'a>(document: &'a Document, location: &Location) -> &'a Ca
 }
 
 /// The document with the method `id` added as the `at`th method of the expression at `expression`,
-/// at its insertion point at `insertion_point`, given what it must be given, and each argument of it that is
-/// still to be picked given what the walk allows it with.
+/// at its insertion point at `insertion_point`, given what it must be given, and each argument of
+/// it that is still to be picked given what the walk allows it with.
 pub(super) fn with_method(
     document: &Document,
     expression: &Location,

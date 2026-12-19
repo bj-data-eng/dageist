@@ -142,9 +142,9 @@ fn every_default_the_catalogue_writes_is_parsed_as_the_value_its_argument_kind_h
             let context = format!("{} {}", entry.id().as_str(), parameter.name());
             let value = parameter.default().value();
             match (parameter.kind(), &value) {
-                // The dtype that `int_range`, `to_integer`, `ones` and `zeros` give is the name Python
-                // writes, `Int64` or `Float64`, which is no value the engine reads: the build gives
-                // it where the parameter is not.
+                // The dtype that `int_range`, `to_integer`, `ones` and `zeros` give is the name
+                // Python writes, `Int64` or `Float64`, which is no value the engine
+                // reads: the build gives it where the parameter is not.
                 (Kind::Dtype, DefaultValue::Other) => {
                     assert!(
                         matches!(
@@ -301,7 +301,8 @@ fn only_the_rows_a_method_counts_and_the_bases_of_log_and_to_integer_are_express
     // base of `log` defaults to Euler's number, and an expression of that number is not judged
     // to be at it: the editor draws the base inline, where "same as the default" is not said.
     // Another expression parameter that gets a default has to be looked at there first: the first
-    // bound of `int_range`, which is 0 and is the end where only one bound is given, is drawn inline too.
+    // bound of `int_range`, which is 0 and is the end where only one bound is given, is drawn
+    // inline too.
     let mut found: Vec<(&str, &str, Role, DefaultValue)> = entries()
         .iter()
         .flat_map(|entry| {

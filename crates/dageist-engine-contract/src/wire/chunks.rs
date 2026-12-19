@@ -254,7 +254,8 @@ impl TryFrom<RawBlockStream> for WireBlockStream {
 }
 
 impl WireBlockStream {
-    /// Returns the positive stream length when both a byte vector and the chunk ordinals can represent it.
+    /// Returns the positive stream length when both a byte vector and the chunk ordinals can
+    /// represent it.
     pub fn length_usize(&self) -> Result<usize, ModelError> {
         let chunks = u64::from(u32::MAX) + 1;
         let chunk_span = chunks * WireChunk::data_limit() as u64;

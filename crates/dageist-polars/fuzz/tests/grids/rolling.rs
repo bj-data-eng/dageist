@@ -484,8 +484,8 @@ fn expression(spec: &Spec) -> Result<Value, String> {
         let (key_start, mut key_methods) =
             given(key, *form, spec.expression_context, "as the key")?;
         if spec.expression_context == ExpressionContext::PivotAggregate {
-            // The group's values are all a pivot's aggregate reads, so its key is those values, cast
-            // to the dtype of the key.
+            // The group's values are all a pivot's aggregate reads, so its key is those values,
+            // cast to the dtype of the key.
             let word = DocumentDtype::new(
                 from_polars_dtype(&key.dtype),
                 dageist_polars_fuzz::asked_policy(),

@@ -130,9 +130,9 @@ pub fn takes_only_nested(entry: &Entry) -> bool {
             .all(|dtypes| matches!(dtypes, Dtypes::List | Dtypes::Array))
 }
 
-/// The dtype group of a class a quick run keeps one of: [`dtype_group_of_class`], with each temporal class
-/// a group of its own, since a `Date`, a `Time`, a naive `Datetime`, a time-zone-aware `Datetime`
-/// and a `Duration` are not one family to Polars.
+/// The dtype group of a class a quick run keeps one of: [`dtype_group_of_class`], with each
+/// temporal class a group of its own, since a `Date`, a `Time`, a naive `Datetime`, a
+/// time-zone-aware `Datetime` and a `Duration` are not one family to Polars.
 #[must_use]
 pub fn dtype_group_of_run(class: Representative) -> &'static str {
     use Representative as R;

@@ -2,10 +2,10 @@
 //! whatever the string is.
 //!
 //! Python's `strptime` is no method of its own: it reads its dtype and calls `to_date`,
-//! `to_datetime` or `to_time`. The catalogue holds that dispatch once, as a [`TemporalParse`], which the
-//! build of each of the four methods and the walk read alike, so that the dtype a call makes, the
-//! time unit and the time zone of a `Datetime` among them, and the dtypes `strptime` refuses are
-//! the same for both.
+//! `to_datetime` or `to_time`. The catalogue holds that dispatch once, as a [`TemporalParse`],
+//! which the build of each of the four methods and the walk read alike, so that the dtype a call
+//! makes, the time unit and the time zone of a `Datetime` among them, and the dtypes `strptime`
+//! refuses are the same for both.
 //!
 //! The refusals here hold whatever the values are, on a table with rows and on one with none, in
 //! the in-memory and the streaming engine, or are Python's own, made before Polars is asked. What
@@ -103,14 +103,14 @@ impl TemporalParse {
     }
 }
 
-/// The words of why a `Datetime` that a call parses as `parse_target` with `format` is refused whatever
-/// the string is, where it is, for a call that is `exact`: Polars parses a format of directives of
-/// the year, the month, the day, the clock and a fraction of a second of 3, 6 or 9 digits with a
-/// parser of its own, which begins every `Datetime` at the first of January of the year 1 and sets
-/// another year only where the format holds `%Y` or `%y`. A `Datetime` of the year 1 is none that
-/// an `i64` of nanoseconds holds: a build of Polars that checks overflow panics at execution, and
-/// the release wraps the value into another. A format that parser does not read, and a call that is
-/// not exact, are parsed by chrono, which needs a year.
+/// The words of why a `Datetime` that a call parses as `parse_target` with `format` is refused
+/// whatever the string is, where it is, for a call that is `exact`: Polars parses a format of
+/// directives of the year, the month, the day, the clock and a fraction of a second of 3, 6 or 9
+/// digits with a parser of its own, which begins every `Datetime` at the first of January of the
+/// year 1 and sets another year only where the format holds `%Y` or `%y`. A `Datetime` of the year
+/// 1 is none that an `i64` of nanoseconds holds: a build of Polars that checks overflow panics at
+/// execution, and the release wraps the value into another. A format that parser does not read, and
+/// a call that is not exact, are parsed by chrono, which needs a year.
 #[must_use]
 pub(crate) fn forbids_nanoseconds_without_a_year(
     parse_target: &Dtype,

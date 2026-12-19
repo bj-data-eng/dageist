@@ -2,8 +2,8 @@
 //!
 //! The functions are `polars.corr` and `polars.cov`, which give the correlation and the covariance
 //! of two expressions as a scalar, `polars.rolling_corr` and `polars.rolling_cov`, which give them
-//! over a window that slides along the rows, a value for each row, and `polars.arctan2`, which gives
-//! the angle of each pair of values.
+//! over a window that slides along the rows, a value for each row, and `polars.arctan2`, which
+//! gives the angle of each pair of values.
 //!
 //! Python parses each argument as an expression, and a string as a column, so a document holds the
 //! two as expressions. `corr` takes `method`, `pearson` or `spearman`, and `propagate_nans`, which
@@ -40,8 +40,8 @@
 //!
 //! What the axes leave out, and why:
 //!
-//! - `eager` of `corr` and `cov` is in Python's signature and is not offered: it takes Series, which
-//!   a step does not hold;
+//! - `eager` of `corr` and `cov` is in Python's signature and is not offered: it takes Series,
+//!   which a step does not hold;
 //! - a window of more than 70,000 values: Polars reserves a buffer of the width of the window for
 //!   some of the kernels, so a width of millions asks it for memory, which the worker's settings
 //!   bound and no grid asks;
@@ -720,9 +720,9 @@ fn calls(name: &'static str) -> Choices<(Which, Settings)> {
 }
 
 /// The grid of the settings, each beside a first expression and a second of every column of the
-/// world, not thinned by a quick run: a setting changes what a call takes of a pair (the `method` of
-/// `corr` ranks the values, so it takes dtypes that `pearson` does not), so each is crossed with every
-/// class beside every class.
+/// world, not thinned by a quick run: a setting changes what a call takes of a pair (the `method`
+/// of `corr` ranks the values, so it takes dtypes that `pearson` does not), so each is crossed with
+/// every class beside every class.
 fn settings_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("two-expressions-settings")

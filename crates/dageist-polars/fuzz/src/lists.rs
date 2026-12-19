@@ -1,12 +1,12 @@
 //! The list literals a document writes: `polars.lit` of a list of values, which is a scalar of the
 //! dtype `List(T)`, and the axes the grids of them are built from.
 //!
-//! A list literal is made of the elements the editor writes, the value types of [`InnerDtype`], each a
-//! literal the framework gives ([`literals::one_of`]). The sequences of value types are every order
-//! of them, since Python infers the dtype of a list from the first element that is not null and
-//! from what follows it, and the first is not the last. The values at the edges of every class are
-//! the single elements of [`of_each_value`], which a dtype that the value does not fit refuses at
-//! execution.
+//! A list literal is made of the elements the editor writes, the value types of [`InnerDtype`],
+//! each a literal the framework gives ([`literals::one_of`]). The sequences of value types are
+//! every order of them, since Python infers the dtype of a list from the first element that is not
+//! null and from what follows it, and the first is not the last. The values at the edges of every
+//! class are the single elements of [`of_each_value`], which a dtype that the value does not fit
+//! refuses at execution.
 //!
 //! What the axes leave out, they say: lists of lists, which a document does not hold.
 

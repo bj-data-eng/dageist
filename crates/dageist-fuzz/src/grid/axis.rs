@@ -1,8 +1,9 @@
 //! The choices of one axis.
 
 /// How much of a grid a run judges. A run judges every cell of a grid unless it asks for a quick
-/// one, which keeps of each thinned axis the choices its thinning keeps; a grid says by [`Choices::thin`]
-/// and [`Choices::one_of_each`] how an axis is thinned, and the tally says how it was.
+/// one, which keeps of each thinned axis the choices its thinning keeps; a grid says by
+/// [`Choices::thin`] and [`Choices::one_of_each`] how an axis is thinned, and the tally says how it
+/// was.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Scale {
     /// Every choice of every axis.

@@ -5,8 +5,8 @@
 //! session's, held in the host's [`Workspace`]; what its steps run on is what working the graph
 //! out binds to its inputs, and its working rows are the first rows of the table its steps start
 //! from. The commands are thin: the functions beside them answer, so that a host other than
-//! Tauri can serve the same views. The shapes mirror `NodeView`, `DocumentStateView`, `EditAnswerView` and
-//! `RowsView` in `ui/packages/host/src/contract.ts`.
+//! Tauri can serve the same views. The shapes mirror `NodeView`, `DocumentStateView`,
+//! `EditAnswerView` and `RowsView` in `ui/packages/host/src/contract.ts`.
 
 use dageist::{Bindings, Request, Session, WORKING_ROWS, WorkedCacheStage, Workings};
 use dageist_editor::document::{Document, RowsError};

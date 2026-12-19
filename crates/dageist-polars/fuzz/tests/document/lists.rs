@@ -289,8 +289,8 @@ fn step_of(context: Context, column: &str, methods: Vec<Value>) -> (Value, Vec<S
 // The sweeps
 
 /// A call of a method whose answer depends on the element, after a list or an array that the tables
-/// are not measured on for it, is not run: Polars panics on some of them, as it does on `diff` of an
-/// array of `Null` and on arithmetic of a list of `Null` with a null or a `true`.
+/// are not measured on for it, is not run: Polars panics on some of them, as it does on `diff` of
+/// an array of `Null` and on arithmetic of a list of `Null` with a null or a `true`.
 #[test]
 fn a_call_the_tables_do_not_measure_is_refused_before_polars_is_asked() {
     let boolean = |value: Option<bool>| {
@@ -408,8 +408,8 @@ fn followers() -> Vec<(String, Value)> {
 
 /// No method of these, followed by any call, is run into a panic of Polars': a combination that
 /// panics is refused before Polars is asked, by a rule or by what the tables say, or the method is
-/// not offered. A panic on a thread of Polars' own can leave its streaming executor broken for every
-/// query after it, and the host does not catch one.
+/// not offered. A panic on a thread of Polars' own can leave its streaming executor broken for
+/// every query after it, and the host does not catch one.
 #[test]
 fn no_method_followed_by_any_call_is_run_into_a_panic_of_polars() {
     let classes: Vec<Representative> = [
@@ -1066,9 +1066,9 @@ fn no_argument_of_two_levels_is_run_into_a_panic_of_polars() {
                             .or_default()
                             .push(format!("{receiver} in {context:?}")),
                         Ok(Ok(report))
-                            // `is_in` is looked up in a collection of lists, which Polars accepts or
-                            // refuses and does not panic on, as this test shows: the engine leaves
-                            // such a collection to it.
+                            // `is_in` is looked up in a collection of lists, which Polars accepts
+                            // or refuses and does not panic on, as this test shows: the engine
+                            // leaves such a collection to it.
                             if sensitive
                                 && *has_no_class
                                 && !what.starts_with("Expr.is_in")
@@ -1107,9 +1107,9 @@ fn no_argument_of_two_levels_is_run_into_a_panic_of_polars() {
 // ---------------------------------------------------------------------------
 // A refused call of lists or arrays is not built
 
-/// The expression `when(g is not) .then(inner) .otherwise(inner) is null` as the second predicate of
-/// a condition whose values are strings without the suffix an array holds, where the shared `inner`
-/// is a call that Polars refuses and that its optimizer then derives the schema of again.
+/// The expression `when(g is not) .then(inner) .otherwise(inner) is null` as the second predicate
+/// of a condition whose values are strings without the suffix an array holds, where the shared
+/// `inner` is a call that Polars refuses and that its optimizer then derives the schema of again.
 fn a_condition_that_holds_twice(inner: &Value, array: &str) -> Value {
     let value = || {
         expression_from(

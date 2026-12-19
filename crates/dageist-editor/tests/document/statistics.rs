@@ -89,8 +89,8 @@ fn the_walk_gives_a_value_for_each_row_after_the_running_and_bitwise_methods_tha
 
 #[test]
 fn an_aggregate_beside_a_column_is_refused_in_a_join_key_as_any_aggregate_is() {
-    // Each aggregate is one value, which a join's key may not hold beside the column `k`; it is cast
-    // to an integer first, so that the refusal is for the key and not for the comparison.
+    // Each aggregate is one value, which a join's key may not hold beside the column `k`; it is
+    // cast to an integer first, so that the refusal is for the key and not for the comparison.
     for (entry, arguments, _) in aggregates() {
         let key = col_then(
             "a",

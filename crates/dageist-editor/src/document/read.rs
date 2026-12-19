@@ -21,8 +21,8 @@ impl Document {
     ///
     /// The JSON is an object of the fields `version`, which is 1, and `steps`.
     /// A step is `{ "id": …, "call": … }`, and, for a step that groups, whose call is
-    /// `group_by`, `{ "id": …, "call": …, "methods": [<call>, …] }` with the calls on the group by that
-    /// follow it, the last of which finishes the grouping. A call is
+    /// `group_by`, `{ "id": …, "call": …, "methods": [<call>, …] }` with the calls on the group by
+    /// that follow it, the last of which finishes the grouping. A call is
     /// `{ "entry": "<catalogue identifier>", "arguments": { "<parameter>": <argument> } }`.
     /// An argument is an object of one key, which says what it is: `expression`,
     /// `columns`, `integer`, `float`, `string`, `boolean`, `choice`, `dtype`,

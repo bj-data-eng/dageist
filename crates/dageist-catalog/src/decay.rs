@@ -2,10 +2,10 @@
 //!
 //! Python's `ewm_mean`, `ewm_sum`, `ewm_std` and `ewm_var` take the decay as one of four numbers,
 //! `com`, `span`, `half_life` and `alpha`, of which exactly one is given, and `_prepare_alpha`
-//! checks the one given against its range and turns it into the smoothing factor `alpha` that Polars
-//! is asked with. Python raises each refusal before Polars runs, so it is the catalogue's to state,
-//! once, in Python's own words: the ranges, the formulas and the refusals here are what the rule of
-//! the walk and the builder of the engine both read.
+//! checks the one given against its range and turns it into the smoothing factor `alpha` that
+//! Polars is asked with. Python raises each refusal before Polars runs, so it is the catalogue's to
+//! state, once, in Python's own words: the ranges, the formulas and the refusals here are what the
+//! rule of the walk and the builder of the engine both read.
 
 use std::fmt::Write as _;
 
@@ -182,8 +182,8 @@ mod tests {
         }
     }
 
-    /// What `_prepare_alpha` of Python's Polars 2.2.0 gave for one parameter, as `python -I` printed
-    /// it.
+    /// What `_prepare_alpha` of Python's Polars 2.2.0 gave for one parameter, as `python -I`
+    /// printed it.
     #[test]
     fn the_decay_becomes_the_smoothing_factor_python_makes_of_it() {
         for (way, number, alpha) in [

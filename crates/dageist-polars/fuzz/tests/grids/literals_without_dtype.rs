@@ -16,9 +16,9 @@
 //! join's key on either side against a key of the literal with an explicit dtype, against a key of
 //! it unresolved too, and against a key of it with an explicit dtype on both sides, which is the
 //! control. The walk has to tell a key that holds an unresolved literal, in the words of
-//! `a-literal-without-dtype-in-a-key`, where Polars refuses it, and to tell the control without them. The
-//! grid of the other contexts puts the same expressions in a select, a filter and a sort key,
-//! unresolved and with an explicit dtype, where Polars refuses none of them for the literal.
+//! `a-literal-without-dtype-in-a-key`, where Polars refuses it, and to tell the control without
+//! them. The grid of the other contexts puts the same expressions in a select, a filter and a sort
+//! key, unresolved and with an explicit dtype, where Polars refuses none of them for the literal.
 //!
 //! The methods are the catalogue's, by what the tables say each does after every class a literal
 //! falls back to ([`axes::does`]): every one that keeps it, aggregates it, changes it or keeps it

@@ -54,8 +54,8 @@ pub struct Chosen<'a> {
     /// The arguments that are a numeric literal without an explicit dtype, which adapts to what it
     /// is combined with.
     pub(in crate::allowed) literals_without_dtype: &'a [&'a str],
-    /// The call follows a numeric literal without an explicit dtype, which it keeps open in what it
-    /// makes.
+    /// The call follows a numeric literal without an explicit dtype, which it keeps open in what
+    /// it makes.
     pub(in crate::allowed) follows_a_literal_without_dtype: bool,
     /// How many other expressions stand beside this one in the list it is an item of: the other
     /// predicates of a filter.
@@ -63,16 +63,16 @@ pub struct Chosen<'a> {
     /// The expression is a null literal, which a `having` casts to a `Boolean` whatever its dtype,
     /// as every value of it is null.
     pub(in crate::allowed) null_literal: bool,
-    /// The names the call is given, each by the parameter that holds it: the name of a field to read
-    /// or drop, the new names of the fields, the name of a count.
+    /// The names the call is given, each by the parameter that holds it: the name of a field to
+    /// read or drop, the new names of the fields, the name of a count.
     pub(in crate::allowed) names: &'a [(&'a str, &'a str)],
     /// The integers the call is given, each by the parameter that holds it.
     pub(in crate::allowed) integers: &'a [(&'a str, i64)],
     /// The floats the call is given, each by the parameter that holds it, where the call is a call
     /// of a document; `None` where the call is an offer, which is given no float yet.
     pub(in crate::allowed) floats: Option<&'a [(&'a str, f64)]>,
-    /// What Polars reads of each expression the call is given, each by the parameter that holds it:
-    /// the indices and the counts, as constant integers or as null.
+    /// What Polars reads of each expression the call is given, each by the parameter that holds
+    /// it: the indices and the counts, as constant integers or as null.
     pub(in crate::allowed) constants: &'a [(&'a str, Constant)],
     /// The dtype a call that parses a string as a temporal value makes, where the call decides it:
     /// a `Date`, a `Time`, or a `Datetime` in the time unit and the time zone the call or its
@@ -351,10 +351,11 @@ impl<'a> Chosen<'a> {
         self.giving_result_length(ResultLength::FrameLength)
     }
 
-    /// That the values the call gives have the `result_length`, where the arguments it is given decide it
-    /// and the tables, which measured one receiver and arguments of columns, do not: a method that
-    /// is given an operand of many values gives many of one, and one that takes the values of its
-    /// argument gives as many as it does. It decides whether the expression may end where it does.
+    /// That the values the call gives have the `result_length`, where the arguments it is given
+    /// decide it and the tables, which measured one receiver and arguments of columns, do not:
+    /// a method that is given an operand of many values gives many of one, and one that takes
+    /// the values of its argument gives as many as it does. It decides whether the expression
+    /// may end where it does.
     #[must_use]
     pub const fn giving_result_length(mut self, result_length: ResultLength) -> Self {
         self.result_length = Some(result_length);

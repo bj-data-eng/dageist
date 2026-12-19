@@ -84,8 +84,8 @@ fn calendar_outside(root: &Path) -> PathBuf {
 
 /// A graph with a node of every kind and a reference of every kind: two sources, one whose file
 /// lies inside `root` and one outside it, a Parameters node, a transform reading all three and
-/// an output of the transform's table, with node bounds set with and without a width and a height, and the
-/// transform's document.
+/// an output of the transform's table, with node bounds set with and without a width and a height,
+/// and the transform's document.
 fn sample(root: &Path) -> (Saved, Nodes) {
     let (graph, source) = add(&Graph::new(), Kind::Source, "Documents");
     let graph = edit(

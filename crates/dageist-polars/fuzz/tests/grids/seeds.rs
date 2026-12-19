@@ -10,8 +10,8 @@
 //!
 //! What the grid crosses:
 //!
-//! - the method, as each call it makes: its entry, and for a rank the method of the rank beside
-//!   it, `random`, which draws by the seed, and the one left to its default, which does not;
+//! - the method, as each call it makes: its entry, and for a rank the method of the rank beside it,
+//!   `random`, which draws by the seed, and the one left to its default, which does not;
 //! - the seed: not set; the integers a quick run keeps one of each group of, which are each sign
 //!   and the smallest integer class that holds them; the edges of the integers a document holds,
 //!   each side of zero and of the largest `Int64`; and, as what the editor does not build, a float
@@ -231,9 +231,9 @@ struct Spec {
 }
 
 impl Spec {
-    /// The column the call follows: the one the cell gives, and for the sample of each list a column
-    /// of lists, since a column of any other class is refused whatever the seed is, and the rule of
-    /// the seed is held on a receiver the method takes.
+    /// The column the call follows: the one the cell gives, and for the sample of each list a
+    /// column of lists, since a column of any other class is refused whatever the seed is, and
+    /// the rule of the seed is held on a receiver the method takes.
     fn receiver(&self) -> &Column {
         if self.method.id() == "Expr.list.sample" {
             World::get().column("List(Int64)")

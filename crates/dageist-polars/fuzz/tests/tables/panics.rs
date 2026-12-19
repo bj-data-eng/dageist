@@ -415,8 +415,8 @@ fn combinations() -> Vec<Combination> {
         // The kernel names the element it has no code for in one place: a list of `Boolean` is
         // refused with an error ("boolean type not yet supported in list 'set' operations"), which
         // shows that an element the kernel lacks is meant to be refused, and the structs and the
-        // nulls above, which fall to the `not implemented for dtype` panic of the macro that picks the
-        // code, are the same refusal reached as a panic.
+        // nulls above, which fall to the `not implemented for dtype` panic of the macro that picks
+        // the code, are the same refusal reached as a panic.
         pair(
             "booleans-beside-booleans",
             Dtype::Boolean,
@@ -448,8 +448,8 @@ fn combinations() -> Vec<Combination> {
             panics: [false, true, false],
         },
         // A null that a condition of a scalar gives, and one that a call keeps, panic as the null
-        // does; a condition on a column gives a null for each row, which Polars takes as it takes a
-        // list.
+        // does; a condition on a column gives a null for each row, which Polars takes as it takes
+        // a list.
         null_in(
             "a-condition-on-a-literal-of-nulls-beside-the-lists-of-a-group",
             "group-literal-condition",
@@ -535,8 +535,8 @@ fn lists_of(
     .expect("a column of lists")
 }
 
-/// Runs the probe named by `SET_PROBE`: it exits 0 if Polars panicked, 1 if it ran, 2 if it refused.
-/// It does nothing without it.
+/// Runs the probe named by `SET_PROBE`: it exits 0 if Polars panicked, 1 if it ran, 2 if it
+/// refused. It does nothing without it.
 #[test]
 fn probe_a_set_of_two_lists_that_polars_panics_on() {
     use polars::prelude::{Series, WindowMapping, lit};

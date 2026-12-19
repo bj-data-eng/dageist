@@ -1,8 +1,8 @@
-//! What the walk says of the six functions that count the rows, gather expressions into a list or an
-//! array, write a string from them, and give the indices where a condition holds or the order the
-//! rows would take: the dtype and the number of values each gives, the refusals that are its own,
-//! and the name it gives its column. The expected values are what Python Polars 2.2.0 gives; the
-//! engine-fuzz grids hold the same calls to Polars cell by cell.
+//! What the walk says of the six functions that count the rows, gather expressions into a list or
+//! an array, write a string from them, and give the indices where a condition holds or the order
+//! the rows would take: the dtype and the number of values each gives, the refusals that are its
+//! own, and the name it gives its column. The expected values are what Python Polars 2.2.0 gives;
+//! the engine-fuzz grids hold the same calls to Polars cell by cell.
 
 use crate::support::{
     RequestContext, call, col_then, column_argument, document, engine_context, expression_from,
@@ -224,8 +224,8 @@ fn an_index_of_the_rows_is_a_value_for_each_row_whatever_the_keys_are() {
 #[test]
 fn an_array_gathered_is_as_wide_as_all_that_is_gathered_into_it() {
     // Python Polars 2.2.0: `pl.concat_arr("r3", "r4")` is `Array(Int64, 7)`, `("a", "a")`
-    // `Array(Int64, 2)` and `("a", "r3")` `Array(Int64, 4)`, `("r2", "r3", "r4")` `Array(Int64, 9)`: an array adds its width, any other
-    // value one.
+    // `Array(Int64, 2)` and `("a", "r3")` `Array(Int64, 4)`, `("r2", "r3", "r4")` `Array(Int64,
+    // 9)`: an array adds its width, any other value one.
     for (columns, width) in [
         (vec!["r3", "r4"], 7),
         (vec!["a", "a"], 2),
@@ -273,7 +273,8 @@ fn an_array_is_gathered_of_one_dtype_to_the_unit_and_a_number_beside_a_float_is_
 #[test]
 fn a_list_gathered_has_the_supertype_of_its_expressions_as_its_inner_dtype() {
     // Python Polars 2.2.0: `pl.concat_list("a", "x")` is `List(Float64)`, `("a", "a")`
-    // `List(Int64)`, `("t_ms", "t_us")` `List(Datetime("ms"))`, the coarser unit, and `("r3", "r3")` `List(Array(Int64, 3))`.
+    // `List(Int64)`, `("t_ms", "t_us")` `List(Datetime("ms"))`, the coarser unit, and `("r3",
+    // "r3")` `List(Array(Int64, 3))`.
     let ints = gathering("polars.concat_list", &["a", "a"]);
     assert_eq!(ints.refusal(), None);
     assert_eq!(
@@ -551,9 +552,10 @@ fn the_functions_name_their_column_as_python_does() {
 
 #[test]
 fn a_window_refuses_the_ranking_of_its_rows_by_a_scalar_a_method_took_of_a_scalar() {
-    // Python Polars 2.2.0: `pl.arg_sort_by(a.sum().head(1)).over(b)` is refused with "expressions in
-    // 'sort_by' must have matching group lengths", whatever the window joins, whatever follows the
-    // call and wherever it is the key; the key `a.sum()` is one value of each group, which it takes.
+    // Python Polars 2.2.0: `pl.arg_sort_by(a.sum().head(1)).over(b)` is refused with "expressions
+    // in 'sort_by' must have matching group lengths", whatever the window joins, whatever
+    // follows the call and wherever it is the key; the key `a.sum()` is one value of each
+    // group, which it takes.
     let sum = || call("Expr.sum", json!({}));
     let taken = || {
         col_then(

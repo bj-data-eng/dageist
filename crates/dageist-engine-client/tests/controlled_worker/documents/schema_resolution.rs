@@ -1,4 +1,5 @@
-//! Documents in `SchemaResolution` mode: borrowed gates, terminals, held gates and cooperative stops.
+//! Documents in `SchemaResolution` mode: borrowed gates, terminals, held gates and cooperative
+//! stops.
 
 use std::cell::Cell;
 use std::rc::Rc;

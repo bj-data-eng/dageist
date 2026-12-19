@@ -306,17 +306,17 @@ fn a_group_that_both_refuse_is_no_difference_of_dtypes() {
 
 /// Every kept case replays, and no longer disagrees. A file named `fixed-*.case` was a
 /// disagreement the tables or a named rule now settle, and replays as checked; a file named
-/// `stricter-<what it shows>.case` is a case where the tables refuse a subexpression Polars does not
-/// evaluate, and a probe of that subexpression shows the tables right; a file named
+/// `stricter-<what it shows>.case` is a case where the tables refuse a subexpression Polars does
+/// not evaluate, and a probe of that subexpression shows the tables right; a file named
 /// `by-design-<what it shows>.case` is a case where the tables refuse a count that Polars allows
 /// because the count is the table's rows, or one value, by chance, which the case on more rows
-/// shows; a file named `by-in-memory-engine-<what it shows>.case` is a case where a named rule refuses what
-/// Polars' streaming engine runs and its in-memory engine refuses, for what the rule names; a
-/// file named `by-rule-<what it shows>.case` is a case where a named rule that is stricter than Polars
-/// by design refuses what Polars allows; a file named `uncovered-<limit>.case` is a case the tables state they do not cover, and replays
-/// as excused by that limit, and every limit has one. A limit may have others, named
-/// `uncovered-<limit>--<what it shows>.case`. Every case is replayed before the ones that are
-/// not settled are reported, so one run names all of them.
+/// shows; a file named `by-in-memory-engine-<what it shows>.case` is a case where a named rule
+/// refuses what Polars' streaming engine runs and its in-memory engine refuses, for what the rule
+/// names; a file named `by-rule-<what it shows>.case` is a case where a named rule that is stricter
+/// than Polars by design refuses what Polars allows; a file named `uncovered-<limit>.case` is a
+/// case the tables state they do not cover, and replays as excused by that limit, and every limit
+/// has one. A limit may have others, named `uncovered-<limit>--<what it shows>.case`. Every case is
+/// replayed before the ones that are not settled are reported, so one run names all of them.
 #[test]
 fn every_kept_case_replays_as_settled() {
     on_the_stack_of_a_case(kept_cases_replay_as_settled);
@@ -442,8 +442,8 @@ impl Settled {
 }
 
 /// The most threads at which Polars still gives some cases another outcome than it gives on more:
-/// those of [`settled_on_few_threads`], and a sort key of a scalar whose subexpression it evaluates there
-/// and never evaluates on more.
+/// those of [`settled_on_few_threads`], and a sort key of a scalar whose subexpression it evaluates
+/// there and never evaluates on more.
 const FEW_THREADS: usize = 2;
 
 /// What a kept case is settled as where Polars runs on few threads, if that is not what its name

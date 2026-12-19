@@ -71,10 +71,10 @@ pub fn check_duration(
 pub(crate) const TOO_LARGE: &str =
     "Polars holds a `Duration` of at most `2^63 - 1` nanoseconds; write a shorter duration string";
 
-/// The time unit of the `Datetime`, where Polars' round of it by `duration` divides by the duration in
-/// that time unit and the duration is zero. A `Datetime` with no time zone, or in UTC, is rounded
-/// by integer arithmetic where the duration has no months and no weeks, and a duration of less
-/// than one of its units, or of zero, is zero to it, whatever the amounts: `round` is the only
+/// The time unit of the `Datetime`, where Polars' round of it by `duration` divides by the duration
+/// in that time unit and the duration is zero. A `Datetime` with no time zone, or in UTC, is
+/// rounded by integer arithmetic where the duration has no months and no weeks, and a duration of
+/// less than one of its units, or of zero, is zero to it, whatever the amounts: `round` is the only
 /// method that divides by it.
 fn rounding_by_zero(duration: &str, using: DurationUse, on: &DataType) -> Option<&'static str> {
     let DataType::Datetime(unit, zone) = on else {

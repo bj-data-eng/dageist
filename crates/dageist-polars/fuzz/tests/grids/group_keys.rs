@@ -219,7 +219,8 @@ fn on_literal(entry: &str, arguments: Value) -> Value {
     with_method(&one(), entry, arguments)
 }
 
-/// The condition of `predicate`, which gives `then` where it holds and `otherwise` where it does not.
+/// The condition of `predicate`, which gives `then` where it holds and `otherwise` where it does
+/// not.
 fn when_json(predicate: Value, then: Value, otherwise: Value) -> Value {
     expression_from(
         call(

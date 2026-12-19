@@ -32,9 +32,10 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
             "The predicate of `when` must be `Boolean`. Cast it to `Boolean`, or compare it with a value."
         }
         // Polars takes them as constants when it builds the expression, a difference within the
-        // integer range among them: it refuses a column, a float literal without an integer dtype, a
-        // String or a null, saying that the offset or the length must be a constant integer, and
-        // panics where one applies another operator, or is a difference beyond the integer range.
+        // integer range among them: it refuses a column, a float literal without an integer dtype,
+        // a String or a null, saying that the offset or the length must be a constant
+        // integer, and panics where one applies another operator, or is a difference beyond
+        // the integer range.
         Rule::ArrayCutIsOfAConstant => {
             "`n`, `offset` and `length` of `arr.head`, `arr.tail` and `arr.slice` with `as_array=True` must be integer constants: an integer literal, a literal with an integer dtype, a cast of one to an integer dtype, or a difference of them. Write the number, or set `as_array=False`."
         }
@@ -931,8 +932,8 @@ pub fn forbids_unique_key_without_dtype(kind: &str) -> (Rule, String) {
     )
 }
 
-/// Whether a column name is a pattern, as Polars and Python read it: a name that starts with `^` and
-/// ends with `$` picks the columns it matches, and is no column's name.
+/// Whether a column name is a pattern, as Polars and Python read it: a name that starts with `^`
+/// and ends with `$` picks the columns it matches, and is no column's name.
 #[must_use]
 pub fn is_a_pattern(name: &str) -> bool {
     name.starts_with('^') && name.ends_with('$')
@@ -1015,8 +1016,8 @@ pub fn forbids_unnest_name(name: &str) -> (Rule, String) {
     )
 }
 
-/// The rule that forbids the step `unpivot` a name for the column it adds that is a column of the table
-/// or the name of the other.
+/// The rule that forbids the step `unpivot` a name for the column it adds that is a column of the
+/// table or the name of the other.
 #[must_use]
 pub fn forbids_unpivot_name(name: &str) -> (Rule, String) {
     (
@@ -1031,13 +1032,13 @@ pub fn forbids_unpivot_name(name: &str) -> (Rule, String) {
 /// tables judge as `polars.coalesce` of the two. Polars finds the dtype of the one column of values
 /// by taking the dtype of each column, in the order the step names them, with the dtype it found
 /// for the columns before it, beginning with `Null`, so that a step of any number of columns is
-/// judged one column at a time. The supertype of `Null` and any dtype is that dtype. `Binary`, `Categorical` and
-/// `Enum` have a supertype only with `String`, `Null` and their own dtype: `String` beside `Binary` gives `Binary`
-/// and `String` beside `Categorical` or `Enum` gives `String`, whichever comes first, and a
-/// numeric, `Boolean`, `Date`, `Datetime`, `Decimal`, `List`, `Array` or `Struct` dtype, or another
-/// of the three, has no supertype with them. Two enums, and two categoricals, are left to Polars,
-/// which tells them apart by categories the walk does not read (#237). A dtype the walk does not
-/// know is judged by no rule: `None`.
+/// judged one column at a time. The supertype of `Null` and any dtype is that dtype. `Binary`,
+/// `Categorical` and `Enum` have a supertype only with `String`, `Null` and their own dtype:
+/// `String` beside `Binary` gives `Binary` and `String` beside `Categorical` or `Enum` gives
+/// `String`, whichever comes first, and a numeric, `Boolean`, `Date`, `Datetime`, `Decimal`,
+/// `List`, `Array` or `Struct` dtype, or another of the three, has no supertype with them. Two
+/// enums, and two categoricals, are left to Polars, which tells them apart by categories the walk
+/// does not read (#237). A dtype the walk does not know is judged by no rule: `None`.
 ///
 /// # Errors
 ///
@@ -1148,8 +1149,8 @@ pub struct SampleGiven {
     pub fraction: bool,
 }
 
-/// The rule that forbids `sample` what it is given, if one does, with Python's words: both `n` and a
-/// `fraction`.
+/// The rule that forbids `sample` what it is given, if one does, with Python's words: both `n` and
+/// a `fraction`.
 #[must_use]
 pub fn forbids_sample_given(given: SampleGiven) -> Option<(Rule, String)> {
     (given.n && given.fraction).then(|| {
@@ -1245,7 +1246,8 @@ pub fn forbids_shift_fill(shifted: Shifted, fill: ShiftFill<'_>) -> Option<(Rule
     let refused = match fill {
         ShiftFill::LiteralWithoutDtype => nested_or_opaque(shifted),
         ShiftFill::Class(_) | ShiftFill::Dtype(_) => {
-            // A dtype that has no class is not one the tables judge, and the rule leaves it to them.
+            // A dtype that has no class is not one the tables judge, and the rule leaves it to
+            // them.
             let class = match fill {
                 ShiftFill::Dtype(dtype) => Representative::of(dtype),
                 ShiftFill::Class(class) => Some(class),
@@ -1279,10 +1281,10 @@ pub fn forbids_shift_fill(shifted: Shifted, fill: ShiftFill<'_>) -> Option<(Rule
 }
 
 /// The rule that forbids a call the Booleans it is given for each key, if one does, with Python's
-/// words: `booleans` are those written as a list literal, each true, false or unset, for `keys` keys,
-/// and `parameter` and `of` the names of the parameter of Booleans and of the parameter that holds
-/// the keys. A list of another length is refused by `extend_bool`, and one that holds a Boolean
-/// that is unset by the binding, before Polars is asked.
+/// words: `booleans` are those written as a list literal, each true, false or unset, for `keys`
+/// keys, and `parameter` and `of` the names of the parameter of Booleans and of the parameter that
+/// holds the keys. A list of another length is refused by `extend_bool`, and one that holds a
+/// Boolean that is unset by the binding, before Polars is asked.
 #[must_use]
 pub fn forbids_per_key_booleans(
     parameter: &str,
@@ -1425,14 +1427,14 @@ pub fn forbids_decay(entry: &str, floats: Option<&[(&str, f64)]>) -> Option<(Rul
 /// string is, on a table with rows or none, or is Python's own, made before Polars is asked:
 ///
 /// - an exact format of a `Date` or a `Datetime`, which Polars compiles before it reads a row;
-/// - the dtype `strptime` is given, which Python reads to choose the method it calls, and the format
-///   it passes to that method;
+/// - the dtype `strptime` is given, which Python reads to choose the method it calls, and the
+///   format it passes to that method;
 /// - the scale of a `Decimal`, which Python passes on as an unsigned integer and Polars holds to
 ///   the 38 digits of the `Decimal` it makes;
 /// - the base of an integer, where it is a literal, which Polars casts to `UInt32`;
 /// - `*` as the time zone of a `Datetime` parsed with a format that holds no offset, which Polars
-///   refuses, whatever the string, at schema resolution where the format is given, and at
-///   execution where it infers the format.
+///   refuses, whatever the string, at schema resolution where the format is given, and at execution
+///   where it infers the format.
 ///
 /// `options` are the words of the Boolean options and of the dtype, by their parameters, as the
 /// walk reads them of the call, where a Boolean option not given is its default.
@@ -1537,8 +1539,8 @@ pub fn is_a_set_of_lists(entry: &str) -> bool {
     )
 }
 
-/// Whether a set of two lists, which gives the list of the elements both are made of, finds a supertype of
-/// its inner dtypes that its kernel has no implementation for, so that it panics at
+/// Whether a set of two lists, which gives the list of the elements both are made of, finds a
+/// supertype of its inner dtypes that its kernel has no implementation for, so that it panics at
 /// execution: `first` and `second` are the inner dtypes of the two lists, and a null column is a
 /// list of nulls as it stands. Polars casts the inner dtypes of two lists to their supertype. The
 /// kernel has none for a struct, and one is met where a numeric value meets a struct of one field,
@@ -1652,7 +1654,8 @@ fn forbids_argument_naming(
         ));
     }
     // The kernel of the sets of two lists has no implementation for the inner dtypes `Null` and
-    // `Struct`: it panics at execution when the supertype of the inner dtypes of the two lists is one.
+    // `Struct`: it panics at execution when the supertype of the inner dtypes of the two lists is
+    // one.
     if is_a_set_of_lists(entry)
         && parameter == "other"
         && matches!(receiver, Dtype::List(_))

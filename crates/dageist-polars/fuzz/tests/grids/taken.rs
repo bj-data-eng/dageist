@@ -7,12 +7,12 @@
 //! same call given `k.first()`. This builds, for each
 //! expression parameter of each method and each function that begins an expression, the call of one
 //! value given the taken value for that parameter and the one value `k.first()`-like for the rest,
-//! windows it over `k`, and asks Polars and the walk. They must agree. The keys of `sort_by` are asked
-//! of the rows of their receiver, which a window sorts by them, and the keys that rank rows, those
-//! of `sort_by` and of `arg_sort_by`, are asked again under each way a window gives its values, which
-//! a window that joins them or explodes them does not change. A parameter whose call cannot be
-//! built, or does not execute in Polars even given one value, is listed with why and checked by
-//! name, and a case is never skipped without being said.
+//! windows it over `k`, and asks Polars and the walk. They must agree. The keys of `sort_by` are
+//! asked of the rows of their receiver, which a window sorts by them, and the keys that rank rows,
+//! those of `sort_by` and of `arg_sort_by`, are asked again under each way a window gives its
+//! values, which a window that joins them or explodes them does not change. A parameter whose call
+//! cannot be built, or does not execute in Polars even given one value, is listed with why and
+//! checked by name, and a case is never skipped without being said.
 
 use dageist_catalog::{Applies, Counting, Dtypes, Entry, Kind, Parameter};
 use dageist_editor::document::{Document, Step};
@@ -44,8 +44,8 @@ fn sample() -> DataFrame {
             Series::new("q".into(), [0.1_f64, 0.5, 0.9]).into(),
             Series::new("s".into(), ["1d", "2d", "3d"]).into(),
             Series::new("f".into(), [true, false, true]).into(),
-            // Two rows in a group of two and one in a group of one, so a value of one row is not the
-            // length of every group.
+            // Two rows in a group of two and one in a group of one, so a value of one row is not
+            // the length of every group.
             Series::new("k".into(), [1_i64, 1, 2]).into(),
             cast("ts", DataType::Datetime(TimeUnit::Microseconds, None)).into(),
             cast("d", DataType::Date).into(),
@@ -92,7 +92,8 @@ fn expression_from(root: Call, methods: Vec<Call>) -> Expression {
     checked_expression(Root::Call(root), methods).expect("an expression")
 }
 
-/// One value that stands for a value of a dtype: the first value of a column, or an integer literal.
+/// One value that stands for a value of a dtype: the first value of a column, or an integer
+/// literal.
 fn scalar(column_name: Option<&str>) -> Expression {
     match column_name {
         Some(name) => expression_from(column(name), vec![call("Expr.first", Vec::new())]),

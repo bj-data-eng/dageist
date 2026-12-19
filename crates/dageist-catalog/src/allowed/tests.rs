@@ -124,9 +124,9 @@ fn the_quantile_parameter_of_the_frame_quantile_is_in_a_select() {
     }
 }
 
-/// Python builds `shift` and `fill_null` as a select of the method of an expression over the columns
-/// it picks, and Polars adds the keys of `unique` to the table as columns, so what these steps are
-/// given as an expression stands in a select, and no other parameter of them is held.
+/// Python builds `shift` and `fill_null` as a select of the method of an expression over the
+/// columns it picks, and Polars adds the keys of `unique` to the table as columns, so what these
+/// steps are given as an expression stands in a select, and no other parameter of them is held.
 #[test]
 fn what_the_frame_fills_and_shifts_and_uniques_are_given_is_in_a_select() {
     for (id, parameter) in [
@@ -1003,8 +1003,9 @@ fn a_set_of_lists_is_refused_the_structs_polars_makes_the_elements_of_both_of_an
     assert!(panics(Dtype::Null, one.clone()));
     assert!(panics(Dtype::Null, two.clone()));
     assert!(panics(two.clone(), Dtype::Null));
-    // Two structs of the same fields, of one or of two, in either order, and of other dtypes: Polars
-    // merges them by their names (probed: {x, y} beside {y, x} panics as {x, y} beside itself).
+    // Two structs of the same fields, of one or of two, in either order, and of other dtypes:
+    // Polars merges them by their names (probed: {x, y} beside {y, x} panics as {x, y} beside
+    // itself).
     let reordered = records(&[("y", Dtype::String), ("x", Dtype::Int64)]);
     let other_dtypes = records(&[("x", Dtype::Float32), ("y", Dtype::Int64)]);
     assert!(panics(one.clone(), one_of_string));
@@ -1120,10 +1121,10 @@ fn the_elements_of_a_set_of_lists_are_refused_what_the_rule_names_and_nothing_el
     assert!(forbids_argument("Expr.list.concat", "other", &numbers, &list_of(one)).is_none());
 }
 
-/// The supertype of `Binary`, `Categorical`, `Enum` or `Null` and another dtype in an unpivot's values,
-/// which Polars 2.2.0 finds by `get_supertype` of the dtype found so far and the next one: `Binary`
-/// with `String` is `Binary`, `Categorical` or `Enum` with `String` is `String`, a dtype with
-/// `Null` is itself, and one with another dtype has no supertype.
+/// The supertype of `Binary`, `Categorical`, `Enum` or `Null` and another dtype in an unpivot's
+/// values, which Polars 2.2.0 finds by `get_supertype` of the dtype found so far and the next one:
+/// `Binary` with `String` is `Binary`, `Categorical` or `Enum` with `String` is `String`, a dtype
+/// with `Null` is itself, and one with another dtype has no supertype.
 #[test]
 fn the_dtypes_an_unpivot_coerces_without_a_class_coerce_as_polars_finds() {
     use crate::allowed::rules::unpivot_opaque_supertype;

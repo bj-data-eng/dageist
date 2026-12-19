@@ -1353,8 +1353,8 @@ struct BaseLabels {
     /// An integer literal given the dtype Date, Datetime, Duration, Time, Float16 or String, which
     /// Polars casts to `UInt32` strictly.
     cast_by_polars: Vec<String>,
-    /// An integer literal given the dtype Date, Time, `Int8` or `UInt8`, which the catalogue builds
-    /// by casting it strictly.
+    /// An integer literal given the dtype Date, Time, `Int8` or `UInt8`, which the catalogue
+    /// builds by casting it strictly.
     cast_by_the_build: Vec<String>,
     /// An integer literal without an explicit dtype.
     without_dtype: Vec<String>,

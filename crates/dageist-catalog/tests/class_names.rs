@@ -1,6 +1,6 @@
-//! How a refusal writes a class of dtypes where it holds no dtype of the class in full: Polars' name
-//! for it with no time unit, time zone, precision, scale, field or width that the class does not say.
-//! The spellings are written here by hand, one for every class.
+//! How a refusal writes a class of dtypes where it holds no dtype of the class in full: Polars'
+//! name for it with no time unit, time zone, precision, scale, field or width that the class does
+//! not say. The spellings are written here by hand, one for every class.
 
 use dageist_catalog::allowed::{Inner, Representative as R};
 

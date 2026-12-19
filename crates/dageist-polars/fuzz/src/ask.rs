@@ -122,9 +122,9 @@ pub struct Traced {
     pub root: Said,
     pub methods: Vec<Said>,
     /// The names of the columns the expression gives after what begins it (its first call or a
-    /// connected input), as Polars resolves its schema: `None` where it is asked in the groups of a
-    /// group by, where a name that the keys hold is not the expression's, or from `element()`,
-    /// which gives no schema of its own.
+    /// connected input), as Polars resolves its schema: `None` where it is asked in the groups of
+    /// a group by, where a name that the keys hold is not the expression's, or from
+    /// `element()`, which gives no schema of its own.
     pub root_output_names: Option<Vec<String>>,
     /// The same after each method, in the order of `methods`.
     pub method_output_names: Vec<Option<Vec<String>>>,
@@ -471,10 +471,11 @@ struct Asking<'a> {
     /// being built, outermost first.
     positions: Vec<ContextPosition>,
     traces: Vec<Traced>,
-    /// The keys of the group by the step makes, once its call is built: an aggregate and a predicate
-    /// after it are evaluated on the rows of each group.
+    /// The keys of the group by the step makes, once its call is built: an aggregate and a
+    /// predicate after it are evaluated on the rows of each group.
     grouping: Option<Vec<Expr>>,
-    /// The dtypes of the expressions the call built last was given, by the names of its parameters.
+    /// The dtypes of the expressions the call built last was given, by the names of its
+    /// parameters.
     given: Vec<(String, DataType)>,
 }
 
@@ -880,9 +881,9 @@ impl<'a> Asking<'a> {
         }
     }
 
-    /// What `state` has where a report says it: what it gives where it stands, which in an aggregate
-    /// or a predicate of a group by is what it gives for each group, a value for an expression that
-    /// aggregates and a list of the values of the group for one that does not.
+    /// What `state` has where a report says it: what it gives where it stands, which in an
+    /// aggregate or a predicate of a group by is what it gives for each group, a value for an
+    /// expression that aggregates and a list of the values of the group for one that does not.
     fn traced(&self, state: &Built, from_element: bool) -> Option<Said> {
         let in_a_group = matches!(
             Context::from_context_positions(&self.positions).map(|context| context.outer()),
@@ -1020,8 +1021,8 @@ fn string_literal(expression: &Expression) -> Option<&String> {
 
 /// The patterns `call` was given that are regular expressions, each by its parameter's name and as
 /// written: a value of `Kind::Pattern`, and the separator of a split, which is an expression, where
-/// it is a string literal alone, unless the Boolean parameter that `literal_parameter` names makes it
-/// a literal string.
+/// it is a string literal alone, unless the Boolean parameter that `literal_parameter` names makes
+/// it a literal string.
 fn patterns_of(call: &Call) -> Vec<(&'static str, &str)> {
     let entry = entry_of(call);
     entry

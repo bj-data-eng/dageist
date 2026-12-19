@@ -312,7 +312,8 @@ pub fn table_block_bytes(
 }
 
 /// Opens a working window of `keys` whole keys of the sample table, held in
-/// memory, and reports its shape. A working window holds at most [`limits::MAX_WORKING_WINDOW_KEYS`].
+/// memory, and reports its shape. A working window holds at most
+/// [`limits::MAX_WORKING_WINDOW_KEYS`].
 ///
 /// The first call generates the sample into the application cache.
 #[tauri::command]

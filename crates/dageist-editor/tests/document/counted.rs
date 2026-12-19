@@ -1305,8 +1305,8 @@ fn refused_by_the_bound_rule(walk: &Walk) -> bool {
 /// schema resolution of a call that asks for the dtype, and cannot name the least or the greatest
 /// value of it: "cannot determine lower bound for dtype `dyn int`", at the schema, in the in-memory
 /// and the streaming engine and on a table of no rows. It does the same through the calls that keep
-/// the literal dynamic and through a condition whose values are such literals, which the walk's tracker
-/// of a literal without an explicit dtype follows: `abs` keeps it open.
+/// the literal dynamic and through a condition whose values are such literals, which the walk's
+/// tracker of a literal without an explicit dtype follows: `abs` keeps it open.
 #[test]
 fn the_bound_of_a_numeric_literal_without_an_explicit_dtype_is_refused_by_its_own_rule() {
     let numbers = [json!({ "integer": 1 }), json!({ "float": 1.5 })];
@@ -1323,8 +1323,9 @@ fn the_bound_of_a_numeric_literal_without_an_explicit_dtype_is_refused_by_its_ow
                 refused_by_the_bound_rule(&kept_dynamic),
                 "{bound_id} of {number} through abs"
             );
-            // A sum of two such numbers is open too, which the walk does not follow: it says it cannot
-            // tell the dtype before the bound, and does not offer it, where Polars refuses it.
+            // A sum of two such numbers is open too, which the walk does not follow: it says it
+            // cannot tell the dtype before the bound, and does not offer it, where
+            // Polars refuses it.
             let summed = walk_of_expression(
                 literal_without_dtype(number.clone()),
                 vec![
@@ -1360,11 +1361,12 @@ fn the_bound_of_a_numeric_literal_without_an_explicit_dtype_is_refused_by_its_ow
 }
 
 /// What gives the number a dtype settles it, so that the bound has one to say: a cumulative sum,
-/// which Polars makes on the dtype the number falls back to, a cast, a literal with an explicit dtype,
-/// a fill with a value, which is the supertype of the two, and a condition that has a column among its
-/// values, which Polars gives the dtype of the column. Python Polars 2.2.0 gives
+/// which Polars makes on the dtype the number falls back to, a cast, a literal with an explicit
+/// dtype, a fill with a value, which is the supertype of the two, and a condition that has a column
+/// among its values, which Polars gives the dtype of the column. Python Polars 2.2.0 gives
 /// `pl.lit(1).cum_sum().lower_bound()` the dtype `Int32`, `pl.lit(1).cast(pl.Int64).lower_bound()`
-/// `Int64`, `pl.lit(1).cum_sum().abs().lower_bound()` `Int32`, `pl.lit(1).fill_null(0).lower_bound()` `Int32` and `pl.lit(1, dtype=pl.Int64).lower_bound()`
+/// `Int64`, `pl.lit(1).cum_sum().abs().lower_bound()` `Int32`,
+/// `pl.lit(1).fill_null(0).lower_bound()` `Int32` and `pl.lit(1, dtype=pl.Int64).lower_bound()`
 /// `Int64`; and a condition of `1` and a column of `Int64` gives `Int64`.
 #[test]
 fn the_bound_of_a_number_that_has_a_dtype_is_no_refusal_of_the_rule() {
@@ -1452,11 +1454,11 @@ fn a_bound_asked_of_a_condition_that_is_not_ended_is_refused_for_its_structure()
 /// The two methods that are the native explode of the expression.
 const COLUMN_EXPLODES: [&str; 2] = ["Expr.explode", "Expr.list.explode"];
 
-/// `explode`, `list.explode` and `arr.explode` give a value for each element of what they follow, which is a
-/// count the data decide whether the receiver is the column, one value of it or the first rows of
-/// it, and whatever Boolean options they are given: a list of two and an empty list give two values
-/// and none or, with `empty_as_null`, one null, and a null list gives one null or, without
-/// `keep_nulls`, none, so no count the walk could say is more than a count not known.
+/// `explode`, `list.explode` and `arr.explode` give a value for each element of what they follow,
+/// which is a count the data decide whether the receiver is the column, one value of it or the
+/// first rows of it, and whatever Boolean options they are given: a list of two and an empty list
+/// give two values and none or, with `empty_as_null`, one null, and a null list gives one null or,
+/// without `keep_nulls`, none, so no count the walk could say is more than a count not known.
 #[test]
 fn the_elements_of_lists_and_arrays_are_a_count_not_known_whatever_they_follow_and_are_given() {
     let explode = |id: &str, arguments: Value| call(id, arguments);

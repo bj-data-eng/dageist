@@ -5,28 +5,28 @@
 //! least or greatest, `top_k_by` and `bottom_k_by`, which give the `k` values that another column
 //! ranks highest or lowest, `dot`, which gives the dot product of two columns, `index_of`, which
 //! gives the index of the first row that holds a value, `is_empty`, which says whether a column
-//! holds no rows, and `lower_bound` and `upper_bound`, which give the least and the greatest value a
-//! dtype holds.
+//! holds no rows, and `lower_bound` and `upper_bound`, which give the least and the greatest value
+//! a dtype holds.
 //!
 //! Python refuses no argument of these before Polars is asked, as `expr.py` reads: `by` of the four
 //! methods that follow another column is one expression or a list of them. `by` of `min_by` and
 //! `max_by` is one expression, and that of `top_k_by` and `bottom_k_by` a list of keys, of one key
 //! here and with one Boolean `reverse`: the grids of lists of keys and Booleans in
-//! `keys_and_boolean_parameters.rs` cross the lists, and the Boolean for each key. Polars refuses, whatever the
-//! values, a `by` of another length than what it follows, an `element` that is not one value, one
-//! that is no dtype the values hold, and the receivers that hold no bound.
+//! `keys_and_boolean_parameters.rs` cross the lists, and the Boolean for each key. Polars refuses,
+//! whatever the values, a `by` of another length than what it follows, an `element` that is not one
+//! value, one that is no dtype the values hold, and the receivers that hold no bound.
 //!
 //! What the grids cross:
 //!
-//! - the receiver of each method: a column of every class and dtype of the world, lists, arrays
-//!   and structs included, and how it is given: the column, one value of it, its first row, which
-//!   runs on a table of no rows and has no null among its values, and a literal of the class;
+//! - the receiver of each method: a column of every class and dtype of the world, lists, arrays and
+//!   structs included, and how it is given: the column, one value of it, its first row, which runs
+//!   on a table of no rows and has no null among its values, and a literal of the class;
 //! - the key `by` of the four methods that follow one, and the `other` of `dot`: a column of every
 //!   class and dtype of the world in each form, a typed null of the class, a numeric literal at the
 //!   edges of the integers and of the floats given each dtype or no explicit dtype, and a null
 //!   given each dtype or no explicit dtype, beside a receiver of each class in every form;
-//! - the `element` of `index_of`: the same, beside a receiver of every class, with the value of
-//!   the class of the receiver as the one it is held to;
+//! - the `element` of `index_of`: the same, beside a receiver of every class, with the value of the
+//!   class of the receiver as the one it is held to;
 //! - the count `k` of `top_k_by` and `bottom_k_by`: the same forms, at the edges of the integers
 //!   and the floats;
 //! - each class of `other` beside each class of receiver of `dot`, a column in each of the forms;
@@ -197,8 +197,8 @@ struct Spec {
     arguments: Map<String, Value>,
     receiver: Column,
     form: Form,
-    /// The key, the other expression, the element or the count that the cell gives, and the name of
-    /// the parameter it is given as.
+    /// The key, the other expression, the element or the count that the cell gives, and the name
+    /// of the parameter it is given as.
     operands: Vec<(&'static str, Given)>,
     expression_context: ExpressionContext,
     /// The methods between the receiver and the call: no method, or a bound and what follows it.

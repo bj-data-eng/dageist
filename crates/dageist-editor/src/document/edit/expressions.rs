@@ -80,18 +80,18 @@ impl Document {
     /// takes of an expression, as [`allowed::wrapped_parameter`](crate::allowed::wrapped_parameter)
     /// says: the one item of its list of values, or its first argument, such as the `year` of
     /// `polars.date`. The other expressions the function must be given are added as holes, as
-    /// [`set_root_function`](Self::set_root_function) makes them, and `polars.when` also gets the `then` and
-    /// `otherwise` it needs, which come before the methods that were kept. What dtype the
-    /// function can take there is for the report to say; see
+    /// [`set_root_function`](Self::set_root_function) makes them, and `polars.when` also gets the
+    /// `then` and `otherwise` it needs, which come before the methods that were kept. What
+    /// dtype the function can take there is for the report to say; see
     /// [`allowed::wrap`](crate::allowed::wrap).
     ///
     /// # Errors
     ///
     /// When the `Location` names no method or first call of an expression, `entry` is not in the
     /// catalogue or is not a root function, the function takes no expression
-    /// to wrap the expression in ([`EditProblem::TakesNoExpression`]), or the model refuses the result:
-    /// the expression up to `location` is not a whole expression, as a condition truncated before its
-    /// `otherwise` is not.
+    /// to wrap the expression in ([`EditProblem::TakesNoExpression`]), or the model refuses the
+    /// result: the expression up to `location` is not a whole expression, as a condition
+    /// truncated before its `otherwise` is not.
     pub fn wrap_expression(&self, location: &Location, entry: &str) -> Result<Self, EditError> {
         let (expression, through) = wrapped_through(location)?;
         let entry = entry_named(entry, location)?;

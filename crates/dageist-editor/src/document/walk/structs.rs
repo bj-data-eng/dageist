@@ -70,8 +70,8 @@ impl Walker<'_> {
         FieldsAt(at)
     }
 
-    /// The fields of the struct the expression has after a call whose standing is `walked_call`, where
-    /// the call gave a struct and the tables and the rules know its fields.
+    /// The fields of the struct the expression has after a call whose standing is `walked_call`,
+    /// where the call gave a struct and the tables and the rules know its fields.
     pub(super) fn fields_after(&mut self, walked_call: &WalkedCall) -> Option<FieldsAt> {
         let fields = walked_call.verdict()?.allowance()?.fields()?.clone();
         Some(self.hold(fields))
@@ -80,8 +80,8 @@ impl Walker<'_> {
     /// What a call of `polars.struct` is made of, one for each value in order: the name it is
     /// written under, its class, and the fields it has where it is a struct. The operands are all
     /// those of the call, in the order the arguments were walked, which is the document's, and each
-    /// is paired with its value by position, the listed ones first, as Python makes them in; a value
-    /// that gives no expression is left out.
+    /// is paired with its value by position, the listed ones first, as Python makes them in; a
+    /// value that gives no expression is left out.
     pub(super) fn struct_inputs_made(
         &self,
         root: &Call,
@@ -168,9 +168,9 @@ impl Walker<'_> {
         function: &str,
         arguments: &[(String, Operand)],
     ) -> Option<&'static str> {
-        // The values gathered into an array are of one dtype, an array holding it or not, and arrays
-        // of any widths are gathered into one as wide as all of them: the class that decides their
-        // supertype is the element's.
+        // The values gathered into an array are of one dtype, an array holding it or not, and
+        // arrays of any widths are gathered into one as wide as all of them: the class that
+        // decides their supertype is the element's.
         let gathering = function == "polars.concat_arr";
         let classes: Vec<Representative> = arguments
             .iter()
@@ -231,8 +231,8 @@ impl Walker<'_> {
     }
 
     /// The dtype of no class of the tables an expression gives, where it is a column of one read as
-    /// it is, or taken one value, a first or a last, or some rows, a head or a tail, of it: the calls
-    /// that give back the dtype they follow, which is all the walk reads of it.
+    /// it is, or taken one value, a first or a last, or some rows, a head or a tail, of it: the
+    /// calls that give back the dtype they follow, which is all the walk reads of it.
     pub(super) fn kept_opaque(&self, expression: &Expression) -> Option<Opaque> {
         let Root::Call(root) = expression.root() else {
             return None;

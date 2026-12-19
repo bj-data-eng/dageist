@@ -5,44 +5,40 @@
 //! needs from the engine is which of them the string it was given is. A string is read as each
 //! parameter that takes a literal would read it:
 //!
-//! - **A number** as the document's own JSON reader reads one, so what it reads
-//!   here is what the document holds once it is written: an integer an
-//!   `i64` holds is an [`Integer`](Literal::Integer), a number written with a
-//!   decimal point or an exponent is a [`Float`](Literal::Float), and `01`, `.5` and
-//!   `+1` are no numbers. An integer beyond [`MAX_SAFE_INTEGER`] is read
-//!   as the float it is nearest to: a host writes a number as
-//!   JSON, which does not carry it exactly past that, and the document is not
-//!   to read back another number than the one that was read. A parameter that
-//!   takes a float reads an integer as a float.
+//! - **A number** as the document's own JSON reader reads one, so what it reads here is what the
+//!   document holds once it is written: an integer an `i64` holds is an
+//!   [`Integer`](Literal::Integer), a number written with a decimal point or an exponent is a
+//!   [`Float`](Literal::Float), and `01`, `.5` and `+1` are no numbers. An integer beyond
+//!   [`MAX_SAFE_INTEGER`] is read as the float it is nearest to: a host writes a number as JSON,
+//!   which does not carry it exactly past that, and the document is not to read back another number
+//!   than the one that was read. A parameter that takes a float reads an integer as a float.
 //! - **A Boolean** as Python writes one, `True` or `False`, with white space around it left out:
 //!   the text form of a step document reads no other word as one. It is a `Boolean`.
-//! - **A list** as Python writes a list of numbers, strings and Booleans, one deep: square
-//!   brackets around items apart by commas, each a number as above, a string between double or
-//!   single quotation marks, or a Boolean. It has the dtype Python gives a list of its items,
-//!   `List` of the dtype that types them, and is refused, with Python's words, where Python
-//!   cannot read its items as one dtype. A string that is no such list is read as a string only.
-//!   Only an expression and the `value` of `lit` read one.
-//! - **A date** as Polars parses a string as a date when it is given no format:
-//!   `str.to_date` infers it from a fixed list of patterns, and so does this.
-//!   The document holds no date, so the date is carried as the ISO 8601 string of the
-//!   day Polars parsed.
-//! - **A duration** as Polars parses a duration string: the string given to
-//!   `dt.offset_by`, integer amounts of units one after another,
-//!   such as `1mo` or `2d12h`. A string entered for an expression that takes a
-//!   duration is a `String` literal like any other, which Polars parses at
-//!   execution; only a parameter that takes a duration itself reads the string as one.
-//!   A duration whose months, weeks, days and nanoseconds do not fit an `i64` of
-//!   nanoseconds, in the length Polars gives it and in the longest it may be, is
-//!   refused in every build, for Polars converts them to nanoseconds without an overflow check.
-//! - **A pattern** as it is entered, with no dtype: it is not a value of any dtype, but the
-//!   regular expression a method searches for. Whether it is one, which depends on the Boolean
-//!   parameter that may make it a literal string, is for the step to say where it is built, with
-//!   the reason, at the pattern's location.
-//! - **A time zone** as it is entered, with no dtype: it is the name of a time zone and not a
-//!   value of any dtype. Whether Polars reads it is for the step to say where it is built, with
-//!   the reason, at the parameter.
-//! - **A string** as it is, with the dtype `String`, or no dtype where the string is a
-//!   path, which is not a value of any dtype.
+//! - **A list** as Python writes a list of numbers, strings and Booleans, one deep: square brackets
+//!   around items apart by commas, each a number as above, a string between double or single
+//!   quotation marks, or a Boolean. It has the dtype Python gives a list of its items, `List` of
+//!   the dtype that types them, and is refused, with Python's words, where Python cannot read its
+//!   items as one dtype. A string that is no such list is read as a string only. Only an expression
+//!   and the `value` of `lit` read one.
+//! - **A date** as Polars parses a string as a date when it is given no format: `str.to_date`
+//!   infers it from a fixed list of patterns, and so does this. The document holds no date, so the
+//!   date is carried as the ISO 8601 string of the day Polars parsed.
+//! - **A duration** as Polars parses a duration string: the string given to `dt.offset_by`, integer
+//!   amounts of units one after another, such as `1mo` or `2d12h`. A string entered for an
+//!   expression that takes a duration is a `String` literal like any other, which Polars parses at
+//!   execution; only a parameter that takes a duration itself reads the string as one. A duration
+//!   whose months, weeks, days and nanoseconds do not fit an `i64` of nanoseconds, in the length
+//!   Polars gives it and in the longest it may be, is refused in every build, for Polars converts
+//!   them to nanoseconds without an overflow check.
+//! - **A pattern** as it is entered, with no dtype: it is not a value of any dtype, but the regular
+//!   expression a method searches for. Whether it is one, which depends on the Boolean parameter
+//!   that may make it a literal string, is for the step to say where it is built, with the reason,
+//!   at the pattern's location.
+//! - **A time zone** as it is entered, with no dtype: it is the name of a time zone and not a value
+//!   of any dtype. Whether Polars reads it is for the step to say where it is built, with the
+//!   reason, at the parameter.
+//! - **A string** as it is, with the dtype `String`, or no dtype where the string is a path, which
+//!   is not a value of any dtype.
 //!
 //! An empty string reads as no value.
 

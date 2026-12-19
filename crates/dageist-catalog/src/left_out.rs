@@ -59,20 +59,20 @@ pub fn left_out() -> &'static [LeftOut] {
 
 // Items marked `NeverOffered`, and why each is not an operation a step could use:
 //
-// - `LazyFrame.__eq__`, `__ne__`, `__lt__`, `__le__`, `__gt__` and `__ge__` only raise
-//   a `TypeError`: a lazy frame has no value to compare until it is collected.
-// - `LazyFrame.__contains__` is Python's `in`: it asks whether a column name is in the
-//   schema and gives a bool, not a table or an expression.
-// - `LazyFrame.__getitem__` is Python's subscript syntax for `LazyFrame.slice`, which has its
-//   own entry; it supports no other subscript.
+// - `LazyFrame.__eq__`, `__ne__`, `__lt__`, `__le__`, `__gt__` and `__ge__` only raise a
+//   `TypeError`: a lazy frame has no value to compare until it is collected.
+// - `LazyFrame.__contains__` is Python's `in`: it asks whether a column name is in the schema and
+//   gives a bool, not a table or an expression.
+// - `LazyFrame.__getitem__` is Python's subscript syntax for `LazyFrame.slice`, which has its own
+//   entry; it supports no other subscript.
 // - `LazyFrame.clone` and `LazyFrame.lazy` return the frame they are given, unchanged.
-// - `LazyFrame.collect`, `collect_async`, `collect_batches`, `execute`, and
-//   `polars.collect_all` and `collect_all_async` run a query and hand the rows to
-//   Python. The host runs queries and reads their rows itself.
-// - `LazyFrame.collect_schema`, `columns`, `dtypes`, `schema` and `width` read a
-//   schema, which the host reads itself to know what each step gives.
-// - `LazyFrame.explain`, `show`, `show_graph`, `inspect` and `polars.explain_all` print,
-//   draw or describe a plan or its rows and leave the table as it was.
+// - `LazyFrame.collect`, `collect_async`, `collect_batches`, `execute`, and `polars.collect_all`
+//   and `collect_all_async` run a query and hand the rows to Python. The host runs queries and
+//   reads their rows itself.
+// - `LazyFrame.collect_schema`, `columns`, `dtypes`, `schema` and `width` read a schema, which the
+//   host reads itself to know what each step gives.
+// - `LazyFrame.explain`, `show`, `show_graph`, `inspect` and `polars.explain_all` print, draw or
+//   describe a plan or its rows and leave the table as it was.
 // - `LazyFrame.describe` runs a query and hands Python a table of statistics of its rows, and
 //   `LazyFrame.remote` hands a query to a client that exists in Python alone, which runs it on a
 //   cluster.
@@ -94,21 +94,20 @@ pub fn left_out() -> &'static [LeftOut] {
 // - `Expr.inspect` prints the values of an expression and gives them back as they were, as
 //   `LazyFrame.inspect` does the rows of a table. Python builds it from a Python function.
 // - The dunder methods of `Expr` are Python's operator syntax, `+`, `~`, `<` and the rest. Each
-//   spells an operation that has its own entry, and offering both would show one operation
-//   twice:
-//   - `__add__`, `__sub__`, `__mul__`, `__truediv__`, `__floordiv__`, `__mod__` and `__pow__`
-//     spell `Expr.add`, `sub`, `mul`, `truediv`, `floordiv`, `mod` and `pow`;
+//   spells an operation that has its own entry, and offering both would show one operation twice:
+//   - `__add__`, `__sub__`, `__mul__`, `__truediv__`, `__floordiv__`, `__mod__` and `__pow__` spell
+//     `Expr.add`, `sub`, `mul`, `truediv`, `floordiv`, `mod` and `pow`;
 //   - `__neg__` spells `Expr.neg` and `__abs__`, which is Python's `abs(expr)`, `Expr.abs`;
 //   - `__and__`, `__or__` and `__xor__` spell `Expr.and_`, `or_` and `xor`, and `__invert__`,
 //     Python's `~`, spells `Expr.not_`;
-//   - `__eq__`, `__ne__`, `__lt__`, `__le__`, `__gt__` and `__ge__` spell `Expr.eq`, `ne`,
-//     `lt`, `le`, `gt` and `ge`;
+//   - `__eq__`, `__ne__`, `__lt__`, `__le__`, `__gt__` and `__ge__` spell `Expr.eq`, `ne`, `lt`,
+//     `le`, `gt` and `ge`;
 //   - the reflected forms, `__radd__`, `__rsub__`, `__rmul__`, `__rtruediv__`, `__rfloordiv__`,
-//     `__rmod__`, `__rpow__`, `__rand__`, `__ror__` and `__rxor__`, are the same operations
-//     with the sides swapped, which is what Python does when the value on the left of the
-//     operator is not an expression. A step puts a value on the left by beginning its expression
-//     with that value, as `lit(2)` and then `Expr.sub`, so each reflected form is the entry of
-//     its own operation with the expression on the other side;
+//     `__rmod__`, `__rpow__`, `__rand__`, `__ror__` and `__rxor__`, are the same operations with
+//     the sides swapped, which is what Python does when the value on the left of the operator is
+//     not an expression. A step puts a value on the left by beginning its expression with that
+//     value, as `lit(2)` and then `Expr.sub`, so each reflected form is the entry of its own
+//     operation with the expression on the other side;
 //   - `__pos__` returns the expression it is given, as `LazyFrame.clone` returns its frame.
 // - `Expr.list.__getitem__` is Python's subscript for `Expr.list.get`, which has its own entry; a
 //   subscript by an expression or an index is the same call as `get`.
@@ -129,12 +128,12 @@ pub fn left_out() -> &'static [LeftOut] {
 //   stay `NotYetCatalogued`: given no name, `all()` reads the columns of the table as a whole, as
 //   the wildcard `col("*")`, and `exclude` is always the wildcard without the names it is given.
 //   `polars.first` and `last` are entries: given no name, each is the selector of the first or the
-//   last column of the table, which `polars.col` and `Expr.first` have no form for, and given
-//   names Python writes `col(*names).first()` or `.last()`, which the entry builds the same way
-//   and does not offer, for the two entries it is made of are offered already.
+//   last column of the table, which `polars.col` and `Expr.first` have no form for, and given names
+//   Python writes `col(*names).first()` or `.last()`, which the entry builds the same way and does
+//   not offer, for the two entries it is made of are offered already.
 // - `polars.arange` is Python's `int_range` under another name: it takes the same `start`, `end`,
-//   `step`, `dtype` and `eager` with the same defaults and returns `int_range` of them, so
-//   offering both would show one operation twice.
+//   `step`, `dtype` and `eager` with the same defaults and returns `int_range` of them, so offering
+//   both would show one operation twice.
 //
 // Items marked `NotYetCatalogued` that wait for something, and what:
 //
@@ -148,47 +147,48 @@ pub fn left_out() -> &'static [LeftOut] {
 //   arrays, where the tables measured the sample's rows, which hold a null, and refuse them. A
 //   column that holds no null is accepted by Polars and refused by the tables, so it waits for a
 //   way to say that a column holds no null.
-// - `Expr.interpolate_by` refuses a key that holds a null at execution, with "null values in
-//   `by` column are not yet supported", which no dtype tells, and `Expr.interpolate` is accepted or
+// - `Expr.interpolate_by` refuses a key that holds a null at execution, with "null values in `by`
+//   column are not yet supported", which no dtype tells, and `Expr.interpolate` is accepted or
 //   refused by the rows alike, as the note before it says: they wait for a way to say that a column
 //   holds no null.
 // - `Expr.repeat_by` gives a list for each value, as long as the count the column it is given holds
 //   for that row, and refuses a negative count at execution, with "conversion from `i64` to `u32`
-//   failed": how long each sub-list is and whether a row is refused are for the rows to say, which no
-//   table of the walk measures, so it waits for a way to say what a column holds.
+//   failed": how long each sub-list is and whether a row is refused are for the rows to say, which
+//   no table of the walk measures, so it waits for a way to say what a column holds.
 // - `Expr.item` gives the single value of an expression and refuses one that has none or more than
-//   one, with "aggregation 'item' expected a single value, got 4 values". The shapes of the walk say
-//   when it is accepted without the rows: after one value, which it gives again, and after a count of
-//   exactly one; and when it is refused: after a count of more than one, and after none unless
-//   `allow_empty` says so. What it is for is to find out that a table holds one row, and the rows are
-//   no shape of the walk: the editor, which is strict where the data decide, would refuse it there,
-//   so what it would accept is a call that gives back the value it is given. It waits for a way to
-//   say how many rows a table has; `allow_empty` only admits a table of no rows.
+//   one, with "aggregation 'item' expected a single value, got 4 values". The shapes of the walk
+//   say when it is accepted without the rows: after one value, which it gives again, and after a
+//   count of exactly one; and when it is refused: after a count of more than one, and after none
+//   unless `allow_empty` says so. What it is for is to find out that a table holds one row, and the
+//   rows are no shape of the walk: the editor, which is strict where the data decide, would refuse
+//   it there, so what it would accept is a call that gives back the value it is given. It waits for
+//   a way to say how many rows a table has; `allow_empty` only admits a table of no rows.
 // - `Expr.struct.with_fields`, `Expr.struct.eval` and `polars.field` take a body whose `field(...)`
 //   reads the fields of the one struct it is a body of, the shape that `list.eval` is of lists: a
-//   position that no table is measured in and that gives what its body gives. They wait for the body
-//   shape, which the walk does not have, though it now carries the fields of a struct for the body to
-//   read. `polars.struct_with_fields` builds a dtype expression, which is no expression of a step,
-//   and `Expr.struct.__getitem__` is Python's subscript for `field` that also takes an index, which
-//   `Expr.struct.field` does not: a field by its index waits for a way to say which index.
+//   position that no table is measured in and that gives what its body gives. They wait for the
+//   body shape, which the walk does not have, though it now carries the fields of a struct for the
+//   body to read. `polars.struct_with_fields` builds a dtype expression, which is no expression of
+//   a step, and `Expr.struct.__getitem__` is Python's subscript for `field` that also takes an
+//   index, which `Expr.struct.field` does not: a field by its index waits for a way to say which
+//   index.
 // - The methods of `Expr.list` and `Expr.arr` that are left take more than the list or the array
 //   they follow, and wait for what each takes. The methods that take no expression argument, a
 //   value, an index, a count, a separator or another list are catalogued, on a column of every
 //   inner dtype:
-//   - `list.agg`, `eval` and `filter` and `arr.agg` and `eval` take a body whose `element()` is
-//     one list's elements, a position that no table is measured in and that gives what its body
-//     gives; `list.item` is the body `element().item()`;
+//   - `list.agg`, `eval` and `filter` and `arr.agg` and `eval` take a body whose `element()` is one
+//     list's elements, a position that no table is measured in and that gives what its body gives;
+//     `list.item` is the body `element().item()`;
 //   - `list.to_map` gives a dtype that is not a class.
-// - `polars.concat` takes several tables, which are no receiver of a step: a step is a method
-//   of the table before it, and a function that gives a table from a list of them is not an
-//   entry of any applies-to the catalogue has.
+// - `polars.concat` takes several tables, which are no receiver of a step: a step is a method of
+//   the table before it, and a function that gives a table from a list of them is not an entry of
+//   any applies-to the catalogue has.
 //
 // Forms of a catalogued parameter that wait:
 //
-// - `ambiguous` of `Expr.str.strptime` and `to_datetime`, as of `Expr.dt.replace`, `replace_time_zone`
-//   and `polars.datetime`, takes in Python one of its words or an expression, which reads a word
-//   for each row. The catalogue takes the word, a choice, and the expression waits for a way to give
-//   a column of words where a choice stands.
+// - `ambiguous` of `Expr.str.strptime` and `to_datetime`, as of `Expr.dt.replace`,
+//   `replace_time_zone` and `polars.datetime`, takes in Python one of its words or an expression,
+//   which reads a word for each row. The catalogue takes the word, a choice, and the expression
+//   waits for a way to give a column of words where a choice stands.
 const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("Expr.__abs__", Reason::NeverOffered),
     LeftOut::new("Expr.__add__", Reason::NeverOffered),

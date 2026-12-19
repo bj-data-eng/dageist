@@ -92,9 +92,10 @@ pub(crate) fn refused_for_every_literal_without_dtype(
 /// Why Polars refuses a call that follows a numeric literal without an explicit dtype and is given
 /// a `Date`, a `Datetime`, a `Duration` or a `Time` as `argument`, where no dtype the number could
 /// take lets the call stand: the number is the other operand of temporal arithmetic, and has no
-/// dtype beside it, whichever of the two the other is given to. As [`refused_for_every_literal_without_dtype`]
-/// says it for the number that is given, this says it for the number that is followed. `None`
-/// where some dtype lets the call stand, as a `Duration` multiplied by a number does.
+/// dtype beside it, whichever of the two the other is given to. As
+/// [`refused_for_every_literal_without_dtype`] says it for the number that is given, this says it
+/// for the number that is followed. `None` where some dtype lets the call stand, as a `Duration`
+/// multiplied by a number does.
 pub(crate) fn refused_for_every_receiver_without_dtype(
     entry: &'static Entry,
     context: Context,

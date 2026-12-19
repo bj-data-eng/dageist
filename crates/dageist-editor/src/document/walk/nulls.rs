@@ -7,8 +7,8 @@ use crate::document::model::{admitted_entry, checked_call, checked_expression};
 use dageist_catalog::Comparison;
 use dageist_engine_contract::{Call, Dtype, Expression, Root, Schema, Value};
 
-/// Whether `method` is a comparison, which with a null literal gives a null. `is_between` is two: the
-/// value compared with each of its bounds, so a bound that is a null literal with no dtype is a
+/// Whether `method` is a comparison, which with a null literal gives a null. `is_between` is two:
+/// the value compared with each of its bounds, so a bound that is a null literal with no dtype is a
 /// comparison with one. A null bound of a dtype is one Polars folds for some dtypes of what it
 /// bounds and not for others, which the document does not decide, so it is left to a limit.
 /// `eq_missing` and `ne_missing` are not comparisons: they take a null as a value.

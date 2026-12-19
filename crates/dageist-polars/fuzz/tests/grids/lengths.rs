@@ -3,9 +3,9 @@
 //!
 //! The methods are `Expr.append`, which gives the values of its receiver followed by the values of
 //! another expression, `Expr.extend_constant`, which gives them followed by a value repeated a
-//! number of times, and `Expr.arg_true`, which gives the positions of the values that are true. Each
-//! gives a column that is as long as the data it follows and what it adds, so that it stands beside
-//! the columns of a table only where Polars takes the length.
+//! number of times, and `Expr.arg_true`, which gives the positions of the values that are true.
+//! Each gives a column that is as long as the data it follows and what it adds, so that it stands
+//! beside the columns of a table only where Polars takes the length.
 //!
 //! Python parses each argument as an expression, and a string as a column, except the `value` of
 //! `extend_constant`, which it reads as a literal, a string among them. `append` takes `upcast`,
@@ -19,8 +19,9 @@
 //! What the grids cross:
 //!
 //! - the receiver: a column of every class and dtype of the world, lists, arrays and structs
-//!   included, and how it is given: the column, one value of it, its first row, which runs on a table
-//!   of no rows and has no null among its values, a literal of the class, and a null of its dtype;
+//!   included, and how it is given: the column, one value of it, its first row, which runs on a
+//!   table of no rows and has no null among its values, a literal of the class, and a null of its
+//!   dtype;
 //! - for `append`, the other expression: a column of every class beside every class, `upcast` set
 //!   each way and unset; the other in every form of every class, a numeric literal at the edges of
 //!   the integers and of the floats given each dtype or no explicit dtype, and a null given each
@@ -43,13 +44,13 @@
 //!
 //! What the axes leave out, and why:
 //!
-//! - a count of `extend_constant` of more than 70,000 values: Polars builds a column of the count at
-//!   once and refuses no size first, so a count of millions asks it for memory, which the worker's
-//!   settings bound and no grid asks; the axis writes no count past it, and `Case` reads each count
-//!   that a case writes or calculates, a count that calls a function included, before the case is
-//!   asked (`dageist_polars_fuzz::extension::past_what_is_asked`), so a cell beyond it, or one with
-//!   a count that calculates in a group or a window, is unbuildable and is named by the `Known`
-//!   line of the literals' grids;
+//! - a count of `extend_constant` of more than 70,000 values: Polars builds a column of the count
+//!   at once and refuses no size first, so a count of millions asks it for memory, which the
+//!   worker's settings bound and no grid asks; the axis writes no count past it, and `Case` reads
+//!   each count that a case writes or calculates, a count that calls a function included, before
+//!   the case is asked (`dageist_polars_fuzz::extension::past_what_is_asked`), so a cell beyond it,
+//!   or one with a count that calculates in a group or a window, is unbuildable and is named by the
+//!   `Known` line of the literals' grids;
 //! - `Count::plus`, which adds what two columns hold and stops at the largest count, and the bound
 //!   of 2^64 of the count literal: `Count::plus` is held by its unit test in `dageist-catalog`, for
 //!   no grid builds a column of that many values, and the bound by the grid of the counts of
@@ -77,7 +78,8 @@ use super::two_expressions::{
 };
 use super::value_methods::{Operand, operand_forms, operands};
 
-/// The most values `extend_constant` is asked to add: Polars builds the column of its count at once.
+/// The most values `extend_constant` is asked to add: Polars builds the column of its count at
+/// once.
 const MOST_COUNT: f64 = dageist_polars_fuzz::doc::MOST_EXTENSION;
 
 /// A method of the batch.
@@ -100,7 +102,8 @@ impl Which {
     }
 }
 
-/// Every method as an axis named `name`, with those that `keep` kept and the rest left out for `why`.
+/// Every method as an axis named `name`, with those that `keep` kept and the rest left out for
+/// `why`.
 fn methods(name: &'static str, keep: impl Fn(Which) -> bool, why: &'static str) -> Choices<Which> {
     let mut axis = Choices::new(name);
     for which in Which::ALL {
@@ -670,8 +673,8 @@ fn values_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// Whether the number is a count that Polars is asked of: no more than the values of a column that a
-/// grid builds.
+/// Whether the number is a count that Polars is asked of: no more than the values of a column that
+/// a grid builds.
 fn is_asked(written: &Written) -> bool {
     match written {
         Written::Integer(number) => (*number as f64).abs() <= MOST_COUNT,

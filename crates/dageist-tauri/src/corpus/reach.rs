@@ -29,8 +29,9 @@ pub(super) const fn root_entry(outer: Outer) -> &'static str {
     }
 }
 
-/// The classes and result lengths an expression in `context` can be brought to, by the way the engine's
-/// offers lead from its first call, shortest first and, among equals, in the catalogue's order.
+/// The classes and result lengths an expression in `context` can be brought to, by the way the
+/// engine's offers lead from its first call, shortest first and, among equals, in the catalogue's
+/// order.
 pub(super) fn reach(
     grid: &Grid,
     context: Context,

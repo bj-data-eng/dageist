@@ -324,8 +324,8 @@ fn the_other_names_of_a_step_are_held_where_an_item_gives_no_expression_and_pola
         asked.holding_none().judge(filtered()).outcome(),
         &Outcome::BothAllow
     );
-    // A select of two items, the first of which gives no expression: the names of the second are held,
-    // and with the walk as it is none of them is wrong, so the step agrees.
+    // A select of two items, the first of which gives no expression: the names of the second are
+    // held, and with the walk as it is none of them is wrong, so the step agrees.
     let two = Case::of_step(
         "LazyFrame.select",
         json!({ "exprs": many(vec![
@@ -673,9 +673,9 @@ fn a_panic_polars_catches_on_a_thread_of_its_own_is_the_outcome_polars_panicked_
     );
 }
 
-/// Needs `DAGEIST_GRID_WORKER`: the built worker, which this test has finish and the run starts again.
-/// It is ignored, so that a run that names no worker does not pass it without running it; run it
-/// with `--ignored`.
+/// Needs `DAGEIST_GRID_WORKER`: the built worker, which this test has finish and the run starts
+/// again. It is ignored, so that a run that names no worker does not pass it without running it;
+/// run it with `--ignored`.
 #[test]
 #[ignore = "needs DAGEIST_GRID_WORKER"]
 fn a_cell_that_panics_polars_in_the_worker_is_answered_as_a_panic_and_the_next_cell_is_served() {

@@ -193,8 +193,8 @@ fn sum_of_an_integer_and_a_float_is_a_float() {
 }
 
 /// The mean of a row is the sum over the count of the values it has: 5.5 is (1 + 10) / 2, and 20 is
-/// the mean of the one value the second row has. With `ignore_nulls` false the rows that have a null
-/// give a null, and the others are the same.
+/// the mean of the one value the second row has. With `ignore_nulls` false the rows that have a
+/// null give a null, and the others are the same.
 #[test]
 fn mean_is_over_the_values_a_row_has_unless_a_null_is_not_skipped() {
     let arguments = starred(&["a", "b"]);
@@ -241,8 +241,8 @@ fn coalesce_gives_the_first_value_that_is_not_null_in_the_order_written() {
     );
 }
 
-/// An integer and a float have a float as their supertype, and a last value that is a literal fills the row
-/// where all the others are null: the second row is -1.
+/// An integer and a float have a float as their supertype, and a last value that is a literal fills
+/// the row where all the others are null: the second row is -1.
 #[test]
 fn coalesce_coerces_its_values_in_one_dtype_and_ends_on_a_literal() {
     let arguments = first_and_more(col("a"), vec![col("f"), lit(-1)]);

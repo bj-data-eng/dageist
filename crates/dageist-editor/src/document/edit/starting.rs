@@ -402,8 +402,8 @@ pub(super) fn root_calls(entry: &'static Entry) -> Result<(Call, Vec<Call>), Fau
 
 /// The call of the function `entry` as the root of an expression that holds `expression` as its
 /// first value, and the methods that complete what it begins, as [`root_calls`] gives them.
-/// `expression` is the one item of the list the first parameter that takes an expression holds, or its
-/// one value; the other parameters the function must be given are added as holes. `None` where
+/// `expression` is the one item of the list the first parameter that takes an expression holds, or
+/// its one value; the other parameters the function must be given are added as holes. `None` where
 /// the function has no such parameter.
 pub(super) fn wrapping_calls(
     entry: &'static Entry,

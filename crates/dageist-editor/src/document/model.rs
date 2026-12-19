@@ -259,8 +259,8 @@ impl Step {
     ///
     /// # Errors
     ///
-    /// When the call's entry is not a method of a lazy frame, a call in `methods` is not a call of a
-    /// group by, those calls do not follow one another as Python's calls do, with at most one
+    /// When the call's entry is not a method of a lazy frame, a call in `methods` is not a call of
+    /// a group by, those calls do not follow one another as Python's calls do, with at most one
     /// `having` and then exactly one call that finishes the grouping, or `group_by` is not
     /// finished. The `Location` is that call, or the last call when the step stops before it is
     /// finished.

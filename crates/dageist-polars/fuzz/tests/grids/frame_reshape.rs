@@ -5,17 +5,19 @@
 //!
 //! - `cast` turns a mapping into the native `cast` of each pair, which is `with_columns` of
 //!   `col(name).strict_cast(dtype)` where `strict` is true and `col(name).cast(dtype)` where it is
-//!   not, and a dtype that is no mapping into the native `cast_all`, which is the same of `col("*")`:
-//!   each column is cast as the method of an expression casts it, so a step is judged for each pair
-//!   by what the tables say of `Expr.cast` of that column to that dtype. The pairs are collected in
-//!   one mapping, so that a column given two pairs is cast by the last of them. A key that is a dtype
-//!   or a selector expands to the columns it picks before the native method is asked;
+//!   not, and a dtype that is no mapping into the native `cast_all`, which is the same of
+//!   `col("*")`: each column is cast as the method of an expression casts it, so a step is judged
+//!   for each pair by what the tables say of `Expr.cast` of that column to that dtype. The pairs
+//!   are collected in one mapping, so that a column given two pairs is cast by the last of them. A
+//!   key that is a dtype or a selector expands to the columns it picks before the native method is
+//!   asked;
 //! - `explode` is the native step over the columns it names, as the union of the selectors of
 //!   `columns` and `more_columns`, and its two Boolean parameters;
 //! - `unnest` is the native step over the struct columns it names, as the union of the selectors of
-//!   `columns` and `more_columns`, or over every struct column where it names none, and its separator;
-//! - `unpivot` is the native step over `on` and `index`, each a union of selectors of names, with the
-//!   names of the two columns it adds.
+//!   `columns` and `more_columns`, or over every struct column where it names none, and its
+//!   separator;
+//! - `unpivot` is the native step over `on` and `index`, each a union of selectors of names, with
+//!   the names of the two columns it adds.
 //!
 //! What the grids cross:
 //!
@@ -29,10 +31,10 @@
 //!   true and false each; every column of the world exploded, with both Boolean parameters; two
 //!   columns exploded together, with both Boolean parameters, given in `columns` or the second in
 //!   `more_columns`, a column named twice, and a list of no column;
-//! - `unnest` of a column of every class, of a struct whose fields meet another column, its own name,
-//!   the fields of another struct or the name another field is given with a separator, with and
-//!   without a separator, of a struct named twice, in `columns`, in `more_columns` and in both, of a
-//!   list of no column, and of a struct of one field of every class;
+//! - `unnest` of a column of every class, of a struct whose fields meet another column, its own
+//!   name, the fields of another struct or the name another field is given with a separator, with
+//!   and without a separator, of a struct named twice, in `columns`, in `more_columns` and in both,
+//!   of a list of no column, and of a struct of one field of every class;
 //! - `unpivot` of a column of every class as `on` beside an index, of one as the `index` beside
 //!   another `on`, of two columns of every pair of classes as `on`, given or left to every column
 //!   but the index, of three columns of the dtypes the fold of the values reads apart, an integer
@@ -52,8 +54,8 @@
 //!
 //! - a column that is not in the table, a selector or a dtype as a key of `cast`'s mapping, a
 //!   `Schema` or a dtype expression as its dtype, and a selector as the columns of the other steps:
-//!   the step names its columns, as `drop` does, and the walk does not check that a name is a column
-//!   of the table for any step;
+//!   the step names its columns, as `drop` does, and the walk does not check that a name is a
+//!   column of the table for any step;
 //! - a pattern that picks a column the step refuses, an `explode` of a pattern that picks no
 //!   column, and a pattern that picks the columns of an unpivot that have no dtype in common: the
 //!   walk does not read which columns a pattern picks (#412), and leaves them to Polars, which
@@ -152,8 +154,8 @@ fn engines() -> Choices<Engine> {
     )
 }
 
-/// A column a grid fixes beside the one it crosses, as an axis of the one choice, which names what it
-/// leaves out and why, so that the tally says it.
+/// A column a grid fixes beside the one it crosses, as an axis of the one choice, which names what
+/// it leaves out and why, so that the tally says it.
 fn fixed(
     axis: &'static str,
     held: &'static str,
@@ -174,8 +176,8 @@ fn helper_n(axis: &'static str, grid_of_every_class: &'static str) -> Choices<()
     )
 }
 
-/// What the native method Python calls is given, which a cell holds beside the arguments of the step
-/// to hold the dtypes and the rows to.
+/// What the native method Python calls is given, which a cell holds beside the arguments of the
+/// step to hold the dtypes and the rows to.
 #[derive(Debug, Clone)]
 enum Native {
     /// Pairs of a column and its dtype, or one dtype for every column, and `strict`.
@@ -380,10 +382,10 @@ fn dtype_words() -> Vec<(String, Target)> {
     words
 }
 
-/// Every dtype word a document writes, as an axis named `name`, at every scale: a wrong dtype for one
-/// target would pass a grid that kept some, as one given a float of 32 bits does, so no run thins it.
-/// An array and a struct are left out: a document has no word for either, since the grammar writes
-/// `List(...)` and the scalar words alone.
+/// Every dtype word a document writes, as an axis named `name`, at every scale: a wrong dtype for
+/// one target would pass a grid that kept some, as one given a float of 32 bits does, so no run
+/// thins it. An array and a struct are left out: a document has no word for either, since the
+/// grammar writes `List(...)` and the scalar words alone.
 fn targets_named(name: &'static str) -> Choices<Target> {
     let mut axis = Choices::new(name);
     for (label, target) in dtype_words() {
@@ -885,9 +887,9 @@ fn names_of(label: &'static str, held: Vec<Series>, names: &[&'static str]) -> N
 }
 
 /// The tables `unnest` is asked of, whose fields meet the other columns: no field does, a field
-/// meets the column `n` beside, a field meets the name of its own struct, two structs share a field,
-/// a field meets a column once the separator is joined to the name of its struct, the joined names of
-/// two structs meet, and a field meets the name of a struct that is unnested too or kept.
+/// meets the column `n` beside, a field meets the name of its own struct, two structs share a
+/// field, a field meets a column once the separator is joined to the name of its struct, the joined
+/// names of two structs meet, and a field meets the name of a struct that is unnested too or kept.
 fn name_tables() -> Choices<Names> {
     let tables = vec![
         names_of(
@@ -1793,8 +1795,8 @@ fn added_names() -> Choices<(Option<&'static str>, Option<&'static str>)> {
     )
 }
 
-/// The tables the names are asked of: the columns `a`, `b` and `c`, and the same with a column called
-/// as a default name.
+/// The tables the names are asked of: the columns `a`, `b` and `c`, and the same with a column
+/// called as a default name.
 fn name_columns() -> Choices<DataFrame> {
     let base = || {
         vec![
@@ -1879,9 +1881,9 @@ fn pattern_of(name: &str) -> String {
     format!("^{name}$")
 }
 
-/// A pattern for the column of each class the step takes, so that each cell is one the walk and Polars
-/// are both to allow: the walk reads no column a pattern picks, so a pattern that picks a column the
-/// step refuses is left out of the axis.
+/// A pattern for the column of each class the step takes, so that each cell is one the walk and
+/// Polars are both to allow: the walk reads no column a pattern picks, so a pattern that picks a
+/// column the step refuses is left out of the axis.
 fn patterned() -> Choices<Patterned> {
     let mut axis = Choices::new("step and the column a pattern picks");
     for (label, held) in every_column().iter() {
@@ -2120,7 +2122,8 @@ fn same_dtypes(point: &Point) -> Result<(), String> {
     Ok(())
 }
 
-/// A cell the walk and Polars both allow is held to the dtypes and the rows Polars' own method gives.
+/// A cell the walk and Polars both allow is held to the dtypes and the rows Polars' own method
+/// gives.
 fn judged_with_dtypes(point: &Point, question: &Question) -> Judged<Outcome> {
     let judged = question.judge(case(point));
     if !matches!(judged.outcome(), Outcome::BothAllow) {
@@ -2137,7 +2140,8 @@ fn judged_with_dtypes(point: &Point, question: &Question) -> Judged<Outcome> {
 
 /// A step whose result a select reads: the step, and what it is given of a column.
 struct Reshape {
-    /// What the step leaves out of its forms, and why, named on the axis of the grid that holds it.
+    /// What the step leaves out of its forms, and why, named on the axis of the grid that holds
+    /// it.
     left_out: (&'static str, &'static str),
     label: &'static str,
     entry: &'static str,
@@ -2296,9 +2300,9 @@ fn step_point(step: &Reshape, held: &Column, table: Table, engine: Engine) -> Po
 }
 
 /// The columns a step takes on every table and in every engine: only for those has the step a table
-/// for the select after it to read. A column the step is refused for or panics on makes no table, so
-/// no cell is made of it. Where the catalogue holds no entry for the step, every column is kept, and
-/// each cell says so.
+/// for the select after it to read. A column the step is refused for or panics on makes no table,
+/// so no cell is made of it. Where the catalogue holds no entry for the step, every column is kept,
+/// and each cell says so.
 fn taken_by(step: &Reshape) -> Choices<Column> {
     let all = every_column();
     let mut axis = Choices::new("column");
@@ -2627,7 +2631,8 @@ fn known_where_the_rows_decide() -> Vec<Known<Kind>> {
 }
 
 /// Where the tables have no class for the dtype, so the walk does not tell what a step gives of it.
-/// Where Polars refuses the cast, the walk's not knowing is not allowing, and the cell counts as agreed.
+/// Where Polars refuses the cast, the walk's not knowing is not allowing, and the cell counts as
+/// agreed.
 fn known_no_class() -> Vec<Known<Kind>> {
     vec![
         Known::new(

@@ -2,21 +2,22 @@
 //! those of each list, at random, held to Python and Polars over five grids, both ways.
 //!
 //! Python takes `n`, `fraction`, `with_replacement`, `shuffle` and `seed`, and refuses a call that
-//! gives both `n` and `fraction` with a `ValueError` before it asks Polars, whatever the values, the
-//! receiver, the table and the engine; a call that gives neither takes one value. Polars casts `n`
-//! to `UInt32` and reads `fraction` as a fraction, and draws the values at random, so the cells
+//! gives both `n` and `fraction` with a `ValueError` before it asks Polars, whatever the values,
+//! the receiver, the table and the engine; a call that gives neither takes one value. Polars casts
+//! `n` to `UInt32` and reads `fraction` as a fraction, and draws the values at random, so the cells
 //! compare the dtypes and the refusals and not the values: a seeded and an unseeded sample are the
 //! same cell. `Expr.sample` reads `n` and `fraction` as a scalar; a list's sample may be given a
 //! column, a count for each list.
 //!
-//! With replacement Polars draws all the values of a sample at once and refuses no size first, so no
-//! cell asks one that the guard of `dageist_polars_fuzz::sample` holds: samples that can draw more
-//! than 16 times the values they follow, a fraction above 3, a size the guard cannot read (it reads
-//! a literal of at most 16, and in a document of one step the length of the table and a column or
-//! one of its ends) or a third such sample in a document. An axis leaves each such cell out by name,
-//! with the reason `SAMPLE_NOT_ASKED`, which is about the harness and not about Polars, exactly
-//! where the guard holds the cell's document, and asks the same sizes without replacement, where
-//! Polars refuses a size past what it follows before it makes anything and no cell is left out.
+//! With replacement Polars draws all the values of a sample at once and refuses no size first, so
+//! no cell asks one that the guard of `dageist_polars_fuzz::sample` holds: samples that can draw
+//! more than 16 times the values they follow, a fraction above 3, a size the guard cannot read (it
+//! reads a literal of at most 16, and in a document of one step the length of the table and a
+//! column or one of its ends) or a third such sample in a document. An axis leaves each such cell
+//! out by name, with the reason `SAMPLE_NOT_ASKED`, which is about the harness and not about
+//! Polars, exactly where the guard holds the cell's document, and asks the same sizes without
+//! replacement, where Polars refuses a size past what it follows before it makes anything and no
+//! cell is left out.
 //!
 //! What the grids cross, each in its own grid:
 //!
@@ -47,13 +48,13 @@
 //! What the grids leave out, and why:
 //!
 //! - the counts of the two branches of a condition and of the values of a replacement, where the
-//!   walk also compares counts (`Rule::ValuesMeetInCount`, in `walk/expressions.rs`): the grid of the
-//!   contexts puts one sample at the value of a condition and at its predicate, against a column or
-//!   a null, and no grid of the samples puts two samples, or a sample and another counted value, in
-//!   the branches of a condition or among the values of a replacement. Other grids hold counted
-//!   values there: `group_keys.rs`, `ranges.rs` and `literals_without_dtype.rs` put counted values in the branches of
-//!   a condition, and `replace.rs` crosses a column, one value and a count of two values as the
-//!   `old`, `new` and `default` of a replacement.
+//!   walk also compares counts (`Rule::ValuesMeetInCount`, in `walk/expressions.rs`): the grid of
+//!   the contexts puts one sample at the value of a condition and at its predicate, against a
+//!   column or a null, and no grid of the samples puts two samples, or a sample and another counted
+//!   value, in the branches of a condition or among the values of a replacement. Other grids hold
+//!   counted values there: `group_keys.rs`, `ranges.rs` and `literals_without_dtype.rs` put counted
+//!   values in the branches of a condition, and `replace.rs` crosses a column, one value and a
+//!   count of two values as the `old`, `new` and `default` of a replacement.
 //!
 //! What the axes leave out, and why, each on its axis:
 //!
@@ -1569,8 +1570,9 @@ fn the_count_of_a_sample_is_what_polars_says_beside_a_column_a_head_and_another_
 }
 
 /// How many cells of `verdicts` Polars refuses only for a sample larger than what it follows, which
-/// a count literal fixes: those of the method `Expr.sample` that `named` says, and no other, so that
-/// a count the rows decide (the length of the table, the first value of a column, a sum) is not one.
+/// a count literal fixes: those of the method `Expr.sample` that `named` says, and no other, so
+/// that a count the rows decide (the length of the table, the first value of a column, a sum) is
+/// not one.
 fn cells_where_a_count_literal_is_beyond_what_a_sample_follows(
     verdicts: &Verdicts<Outcome>,
     named: impl Fn(&dageist_fuzz::grid::Cell<Outcome>) -> bool,

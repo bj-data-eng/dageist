@@ -8,24 +8,26 @@
 //! allowed only when the schema and both executions succeed. There are three,
 //! each a text file under `api/catalogue/`, one combination to a line, sorted:
 //!
-//! - the **dtype table**: each expression method on a receiver of each
-//!   [representative dtype](dageist_catalog::allowed::Representative), and, for each expression
-//!   parameter, with an argument of each of them;
-//! - the **context table**: each entry in each [context](dageist_catalog::allowed::Context), up
-//!   to two levels deep, twice: with the expression continuing after the
-//!   entry, which says whether it may stand there, and with the expression
-//!   ending at it, which says whether it may end an expression there;
-//! - the **option table**: each entry with each pair of its options, the
-//!   Booleans and the words of a choice.
+//! - the **dtype table**: each expression method on a receiver of each [representative
+//!   dtype](dageist_catalog::allowed::Representative), and, for each expression parameter, with an
+//!   argument of each of them;
+//! - the **context table**: each entry in each [context](dageist_catalog::allowed::Context), up to
+//!   two levels deep, twice: with the expression continuing after the entry, which says whether it
+//!   may stand there, and with the expression ending at it, which says whether it may end an
+//!   expression there;
+//! - the **option table**: each entry with each pair of its options, the Booleans and the words of
+//!   a choice.
 //!
-//! Some rules are not Polars' to hold, and are named in [`Rule`](dageist_engine_contract::Rule) and applied
-//! beside the tables. [`offers`] and [`offer`] answer, from the committed
+//! Some rules are not Polars' to hold, and are named in [`Rule`](dageist_engine_contract::Rule) and
+//! applied beside the tables. [`offers`] and [`offer`] answer, from the committed
 //! tables the catalogue embeds and those rules, whether an entry may stand
 //! at a [`InsertionPoint`], and give a reason for each refusal. Chosen arguments that
 //! require a probe are checked through the engine's question interface.
-//! [`rule_forbids`](dageist_catalog::allowed::rule_forbids) answers from the rules alone, [`rule_forbids_a_key_known_not_elementwise`](dageist_catalog::allowed::rule_forbids_a_key_known_not_elementwise)
+//! [`rule_forbids`](dageist_catalog::allowed::rule_forbids) answers from the rules alone,
+//! [`rule_forbids_a_key_known_not_elementwise`](dageist_catalog::allowed::rule_forbids_a_key_known_not_elementwise)
 //! for a join's key whose whole expression holds an aggregate beside a column,
-//! or a column compared with a null, and [`rule_forbids_a_repeated_pair_of_key_names`](dageist_catalog::allowed::rule_forbids_a_repeated_pair_of_key_names)
+//! or a column compared with a null, and
+//! [`rule_forbids_a_repeated_pair_of_key_names`](dageist_catalog::allowed::rule_forbids_a_repeated_pair_of_key_names)
 //! for a join's key that makes a pair of output names again.
 //!
 //! [`read_literal`] answers what a string entered for an argument is: a number, a Boolean, a list

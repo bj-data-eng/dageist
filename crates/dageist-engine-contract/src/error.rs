@@ -12,8 +12,8 @@ use crate::limits::LimitExceeded;
 /// A stopped engine, one that ran out of memory, an unavailable engine and a stale handle are
 /// conclusions of the client of the engine about its worker, and only the client creates them. A
 /// worker that reports one on the wire violates the protocol, and its message is refused when it
-/// is read. The wire's error type cannot hold one, so a worker cannot write it. A panic of Polars is
-/// the worker's own report, which it sends as the answer to the question that set it off.
+/// is read. The wire's error type cannot hold one, so a worker cannot write it. A panic of Polars
+/// is the worker's own report, which it sends as the answer to the question that set it off.
 #[derive(Debug)]
 pub struct EngineError {
     context: Cow<'static, str>,
@@ -49,9 +49,9 @@ const PANIC_LOCATION_CHARS: usize = 500;
 /// A panic of Polars that the worker caught at the question that set it off: what it said and where
 /// it was raised.
 ///
-/// The worker answers the question with it and then finishes, since a panic can leave Polars' shared
-/// state broken, and the client starts another. Asking the same question again meets the same panic,
-/// so it is asked again only by a person who chooses to.
+/// The worker answers the question with it and then finishes, since a panic can leave Polars'
+/// shared state broken, and the client starts another. Asking the same question again meets the
+/// same panic, so it is asked again only by a person who chooses to.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PolarsPanic {
     message: String,

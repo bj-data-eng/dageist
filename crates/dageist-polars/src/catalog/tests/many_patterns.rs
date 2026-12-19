@@ -183,8 +183,8 @@ fn find_many_gives_the_offsets_of_the_matches_as_asked() {
     );
 }
 
-// pl.col("t").str.find_many(["b", "abc"]) gives [[1], [2], [], None, [2]], where "b" ends before "abc"
-// does; with leftmost=True, [[0], [2], [], None, [2]], where "abc" starts first; with
+// pl.col("t").str.find_many(["b", "abc"]) gives [[1], [2], [], None, [2]], where "b" ends before
+// "abc" does; with leftmost=True, [[0], [2], [], None, [2]], where "abc" starts first; with
 // ascii_case_insensitive=True, [[1], [2], [1], None, [2]]; with both, [[0], [1], [0], None, [2]];
 // with overlapping=True, [[1, 0], [2], [], None, [2]]
 #[test]

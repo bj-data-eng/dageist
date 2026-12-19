@@ -130,7 +130,8 @@ fn concat_list_gathers_each_row_into_a_list() {
     );
 }
 
-/// An integer and a float have the supertype `Float64` in the `List`, as Python's `List(Float64)` does.
+/// An integer and a float have the supertype `Float64` in the `List`, as Python's `List(Float64)`
+/// does.
 #[test]
 fn concat_list_coerces_to_the_supertype_of_its_elements() {
     assert_eq!(

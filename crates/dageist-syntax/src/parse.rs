@@ -192,7 +192,8 @@ impl Parser {
         }
         let span = head.span.to(end);
         let (head, trailers) = match head.kind {
-            // A `Trailed` in brackets that is followed by more attributes or calls is one `Trailed`.
+            // A `Trailed` in brackets that is followed by more attributes or calls is one
+            // `Trailed`.
             ExprKind::Trailed(mut trailed) => {
                 trailed.trailers.extend(trailers);
                 (trailed.head, trailed.trailers)

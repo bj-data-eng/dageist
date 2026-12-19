@@ -1,6 +1,6 @@
-//! `Expr.explode`, `Expr.list.explode` and `Expr.arr.explode`, built through the catalogue and run on
-//! small tables. The expected values are written here by hand, each as Python Polars 2.2.0 gives it
-//! of `pl.col("a").explode(...)`, `pl.col("a").list.explode(...)` and
+//! `Expr.explode`, `Expr.list.explode` and `Expr.arr.explode`, built through the catalogue and run
+//! on small tables. The expected values are written here by hand, each as Python Polars 2.2.0 gives
+//! it of `pl.col("a").explode(...)`, `pl.col("a").list.explode(...)` and
 //! `pl.col("a").arr.explode(...)`, the first two of which are one native call.
 
 use polars::prelude::{

@@ -27,11 +27,12 @@ fn left_is_many(step: &Call, parameter: &str) -> bool {
 #[derive(Clone, Copy)]
 pub(super) struct Reading<'a> {
     pub(super) questions: QuestionContext<'a>,
-    /// The expressions of the document that gave no expression, by address, as the walk found them.
+    /// The expressions of the document that gave no expression, by address, as the walk found
+    /// them.
     pub(super) gave_none: &'a std::collections::HashSet<usize>,
     pub(super) schema: Option<&'a Schema>,
-    /// Whether the expression stands in the aggregate of a pivot, where Polars reads the rows of the
-    /// group as the values `element()` stands for.
+    /// Whether the expression stands in the aggregate of a pivot, where Polars reads the rows of
+    /// the group as the values `element()` stands for.
     pub(super) pivot: bool,
 }
 
@@ -60,7 +61,8 @@ fn key_name(key: &Expression, reading: Reading<'_>) -> Result<Option<String>, En
 pub(super) enum RootName {
     /// The first column read is this one.
     Named(String),
-    /// The first node is a `col` that names several columns, which Polars expands: each keeps its own.
+    /// The first node is a `col` that names several columns, which Polars expands: each keeps its
+    /// own.
     Several(Vec<String>),
     /// The expression reads columns the walk cannot name the first of: a pattern, a connected list
     /// or a first call not chosen yet.
@@ -82,17 +84,18 @@ impl RootName {
 /// Whether a call makes one function of every column its expressions expand into, where a call
 /// that is not one is made of each of them, as many outputs as there are columns. Polars decides it
 /// where it expands an expression, in `function_input_wildcard_expansion` of
-/// `polars-plan/src/plans/conversion/dsl_to_ir/expr_expansion.rs`: the horizontal functions, `coalesce`,
-/// `concat_str`, `concat_list`, `concat_arr`, `struct`, the running sums across columns and the
-/// concatenation of lists take the columns of all their inputs as their inputs, one output named for
-/// the first of them. Every other call, `fill_null`, an operator, `sort_by`, `over`, `corr`, `format`
-/// and `datetime` among them, is made again for each column an input expands into.
+/// `polars-plan/src/plans/conversion/dsl_to_ir/expr_expansion.rs`: the horizontal functions,
+/// `coalesce`, `concat_str`, `concat_list`, `concat_arr`, `struct`, the running sums across columns
+/// and the concatenation of lists take the columns of all their inputs as their inputs, one output
+/// named for the first of them. Every other call, `fill_null`, an operator, `sort_by`, `over`,
+/// `corr`, `format` and `datetime` among them, is made again for each column an input expands into.
 ///
 /// The list holds the calls the catalogue has. Polars' function also flattens `AsList`
-/// (`polars.list`, which is not `concat_list`: `as_list` in `polars-plan/src/dsl/functions/concat.rs`
-/// makes it), `ConcatExpr` (`concat` of expressions), `RowEncode`, `fold`, `reduce` and their
-/// cumulative forms, which the catalogue leaves out; a batch that catalogues one adds it here, with a
-/// first call in the grid of the names that holds it.
+/// (`polars.list`, which is not `concat_list`: `as_list` in
+/// `polars-plan/src/dsl/functions/concat.rs` makes it), `ConcatExpr` (`concat` of expressions),
+/// `RowEncode`, `fold`, `reduce` and their cumulative forms, which the catalogue leaves out; a
+/// batch that catalogues one adds it here, with a first call in the grid of the names that holds
+/// it.
 pub(super) fn flattens_its_inputs(entry: &str) -> bool {
     matches!(
         entry,
@@ -127,7 +130,8 @@ pub(super) fn root_of(expression: &Expression, reading: Reading<'_>) -> RootName
     root_through(expression, expression.methods().len(), reading)
 }
 
-/// Whether the call of `entry` makes a condition: what follows `polars.when`, up to its `otherwise`.
+/// Whether the call of `entry` makes a condition: what follows `polars.when`, up to its
+/// `otherwise`.
 fn makes_a_condition(entry: &str) -> bool {
     matches!(
         entry,
@@ -188,9 +192,9 @@ pub(super) fn root_through(
     let methods = &expression.methods()[..methods.min(expression.methods().len())];
     match expression.root() {
         Root::Call(call) if call.entry_id() == "polars.when" => {
-            // A condition is a ternary, which Polars goes through as its `then`, its `otherwise` and
-            // its predicate, so the values come in the order they are written, then the predicates,
-            // the last one first.
+            // A condition is a ternary, which Polars goes through as its `then`, its `otherwise`
+            // and its predicate, so the values come in the order they are written, then
+            // the predicates, the last one first.
             let made = methods
                 .iter()
                 .position(|method| !makes_a_condition(method.entry_id()))
@@ -267,9 +271,9 @@ pub(super) fn root_through(
     }
 }
 
-/// The first column read among the arguments of a call, in the order of the parameters of its entry,
-/// which is the order Python gives them to the function it calls: the expressions it is given, and
-/// the names of columns.
+/// The first column read among the arguments of a call, in the order of the parameters of its
+/// entry, which is the order Python gives them to the function it calls: the expressions it is
+/// given, and the names of columns.
 fn root_in_arguments(call: &Call, reading: Reading<'_>) -> RootName {
     let Some(entry) = dageist_catalog::entry(call.entry_id()) else {
         return call
@@ -351,10 +355,11 @@ fn replaced(method: &Call, name: &str) -> Option<String> {
     (literal || is_plain(pattern, value)).then(|| name.replace(pattern, value))
 }
 
-/// The name an expression is written under after `method`, which `before` is the name it was written
-/// under before it: reading a field names the value by the field, an unnest of a struct of one
-/// field by that field and of several by none, for it writes a column for each, and any other call
-/// keeps the name. `followed` is the fields of the struct the call follows, where they are known.
+/// The name an expression is written under after `method`, which `before` is the name it was
+/// written under before it: reading a field names the value by the field, an unnest of a struct of
+/// one field by that field and of several by none, for it writes a column for each, and any other
+/// call keeps the name. `followed` is the fields of the struct the call follows, where they are
+/// known.
 pub(super) fn name_after(
     method: &Call,
     before: Option<String>,
@@ -547,7 +552,8 @@ pub(super) fn root_output_name(
         }
         "polars.duration" => first_part_name(root, "weeks", &DURATION_PARTS, true, reading)?,
         // A range is named as the first of the expressions it is given, which Python makes of
-        // 0 where `int_range` is given one bound and where a bound is left to its default: `literal`.
+        // 0 where `int_range` is given one bound and where a bound is left to its default:
+        // `literal`.
         "polars.int_range" if root.argument("end").is_none() => Some("literal".to_owned()),
         "polars.int_range"
         | "polars.date_range"
@@ -741,7 +747,8 @@ impl Walker<'_> {
 
     /// The output names of the keys the parameter `parameter` of the join holds, before the first
     /// whose name is not known, in order, as the walk found them: Polars expands each side's keys
-    /// before it pairs them, so a key that may expand, or is not picked yet, shifts every pair after it.
+    /// before it pairs them, so a key that may expand, or is not picked yet, shifts every pair
+    /// after it.
     fn known_key_names(&self, parameter: &str, value: &Value, side: Outer) -> Vec<String> {
         let items = match value {
             Value::List(items) => items.len(),

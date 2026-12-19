@@ -23,8 +23,9 @@
 //!
 //! - no expression, for the functions that Python lets be written so, which are `len` and `format`;
 //! - one expression: a column of every class and dtype of the world, lists, arrays and structs
-//!   included, and how it is given: the column, one value of it, its first row, which runs on a table
-//!   of no rows and has no null among its values, a literal of the class, and a null of its dtype;
+//!   included, and how it is given: the column, one value of it, its first row, which runs on a
+//!   table of no rows and has no null among its values, a literal of the class, and a null of its
+//!   dtype;
 //! - two expressions: every class beside every class, each a column, and the second of each form: a
 //!   column of every class in every form, a numeric literal at the edges of the integers and of the
 //!   floats given each dtype or no explicit dtype, and a null given each dtype or no explicit
@@ -819,8 +820,9 @@ fn nested_known() -> Vec<Known<Kind>> {
     known
 }
 
-/// The grid of two expressions that hold a unit, a zone or a precision at some depth of a list or an
-/// array, each beside each: what `concat_list` and `concat_arr` meet in is held to Polars in full.
+/// The grid of two expressions that hold a unit, a zone or a precision at some depth of a list or
+/// an array, each beside each: what `concat_list` and `concat_arr` meet in is held to Polars in
+/// full.
 fn nested_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("gathering-nested")

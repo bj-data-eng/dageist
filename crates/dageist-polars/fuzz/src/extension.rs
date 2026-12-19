@@ -25,8 +25,8 @@
 //!   worked out and the case is held back, whatever number the count would be. A count of a
 //!   literal, a column and a cast is worth the same wherever it stands
 //!   ([`doc::is_worth_the_same_in_every_context`]) and is read as the next item says;
-//! - the count calls more than `polars.lit`, is held back by no item above, and Polars, asked what it
-//!   is alone in a `select` of the same rows, gives a value of more than that.
+//! - the count calls more than `polars.lit`, is held back by no item above, and Polars, asked what
+//!   it is alone in a `select` of the same rows, gives a value of more than that.
 //!
 //! Where the count itself holds a call of `extend_constant`, that call is read first, so that no
 //! count is asked beyond what is already known to be asked. A count that Polars refuses, or panics
@@ -65,8 +65,8 @@ pub enum Held {
 /// Why the first count of `extend_constant` in the document `text` holds the case back, where one
 /// does, reading the rows of `working` with `connected` as what the step is given; `None` where
 /// none does and the case is asked. It is exact for a document of one step: in a document of
-/// several, a count that calls more than `polars.lit` reads the rows that the steps before it leave,
-/// which are not `working`, and holds the case back.
+/// several, a count that calls more than `polars.lit` reads the rows that the steps before it
+/// leave, which are not `working`, and holds the case back.
 #[must_use]
 pub fn past_what_is_asked(
     text: &str,
@@ -424,8 +424,8 @@ mod tests {
     #[test]
     fn a_count_that_holds_a_call_of_extend_constant_is_read_after_that_call() {
         // The count of the outer call is the last value of a column that the inner call extends,
-        // and the inner call extends it by 90,000: that is the count that is past what is asked, and
-        // the outer count, which is 80,000,000, is never worked out.
+        // and the inner call extends it by 90,000: that is the count that is past what is asked,
+        // and the outer count, which is 80,000,000, is never worked out.
         let inner = expression_from(
             column_call("a"),
             vec![

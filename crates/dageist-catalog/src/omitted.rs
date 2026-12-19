@@ -1,7 +1,7 @@
 //! The forms of a parameter that the catalogue omits although the entry is catalogued, each with
-//! the reason. [`left_out`](super::left_out::left_out) lists whole items; this lists a way of giving a
-//! parameter that Polars deprecates, which the engine refuses where it stands, with a rule whose
-//! words say what to give instead.
+//! the reason. [`left_out`](super::left_out::left_out) lists whole items; this lists a way of
+//! giving a parameter that Polars deprecates, which the engine refuses where it stands, with a rule
+//! whose words say what to give instead.
 //!
 //! A form is omitted because Polars deprecates it, and where it has one because the form has a bug
 //! besides, which Polars does not fix for a deprecated form. The deprecation and the bug are the

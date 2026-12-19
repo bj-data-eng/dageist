@@ -43,8 +43,8 @@ struct Shape {
     /// The time unit of the `Datetime` bounds, which is `unit` unless it says otherwise.
     bounds: Option<TimeUnit>,
     zone: Option<&'static str>,
-    /// The time zone the `Datetime` bounds are made in, which is `zone` unless it says otherwise: a
-    /// naive bound, or one in UTC, is cast to the time zone of the range.
+    /// The time zone the `Datetime` bounds are made in, which is `zone` unless it says otherwise:
+    /// a naive bound, or one in UTC, is cast to the time zone of the range.
     bounds_zone: Option<&'static str>,
 }
 

@@ -1,0 +1,7 @@
+# Comments stay within the code's width of 100 characters: rustfmt wraps them,
+# except inside macro bodies and some match arms, where they are wrapped by hand.
+# String literals are not wrapped, because rustfmt's string formatting splits
+# escape sequences. These options are unstable and need the nightly toolchain in
+# rust-toolchain.toml.
+wrap_comments = true
+comment_width = 100

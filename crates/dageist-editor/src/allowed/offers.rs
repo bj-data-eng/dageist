@@ -68,10 +68,10 @@ pub fn offer(
 /// Execution makes a connected input a literal of its dtype, so the tables'
 /// lines of `polars.lit` judge it, as they judge a literal given a dtype: where
 /// a literal may stand and may end, so may the input. A value gives one value, and a list gives a
-/// count of values of its own, [`ResultLength::Counted`]: the values of another table, as many as it
-/// has, which are not the rows of the table the expression is read against. `result_length` says which;
-/// [`ResultLength::FrameLength`] makes it as many values as a column has. An `insertion_point` that is not the beginning of
-/// an expression refuses it.
+/// count of values of its own, [`ResultLength::Counted`]: the values of another table, as many as
+/// it has, which are not the rows of the table the expression is read against. `result_length` says
+/// which; [`ResultLength::FrameLength`] makes it as many values as a column has. An
+/// `insertion_point` that is not the beginning of an expression refuses it.
 ///
 /// # Errors
 ///
@@ -206,8 +206,8 @@ pub fn wrap(
 }
 
 /// Every root function, offered or refused as the one that holds the
-/// expression so far, `expression`, as its first argument. A step and a method are not offered: they
-/// stand elsewhere.
+/// expression so far, `expression`, as its first argument. A step and a method are not offered:
+/// they stand elsewhere.
 ///
 /// # Errors
 ///

@@ -51,8 +51,9 @@ fn a_method_that_gives_a_scalar_in_the_tables_is_one_the_walk_counts_so() {
     for entry in dageist_catalog::entries()
         .iter()
         .filter(|entry| entry.applies() == dageist_catalog::Applies::Expression)
-        // The count of what `gather` and `search_sorted` give is their argument's, which is measured
-        // with one value; the others that take some of the values give counts, which are not one.
+        // The count of what `gather` and `search_sorted` give is their argument's, which is
+        // measured with one value; the others that take some of the values give counts,
+        // which are not one.
         .filter(|entry| {
             !matches!(
                 dageist_catalog::Counting::of(entry, &[]),

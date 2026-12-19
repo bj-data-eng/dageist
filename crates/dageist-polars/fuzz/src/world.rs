@@ -48,8 +48,9 @@ impl Column {
     }
 
     /// The group of the column a quick run keeps one of: the dtype group of its class, as
-    /// [`dtype_group_of_run`](crate::axes::dtype_group_of_run) says, that of a list or an array by the dtype
-    /// group of its inner dtype, and its own label where the tables have no class of its dtype.
+    /// [`dtype_group_of_run`](crate::axes::dtype_group_of_run) says, that of a list or an array by
+    /// the dtype group of its inner dtype, and its own label where the tables have no class of
+    /// its dtype.
     #[must_use]
     pub fn dtype_group(&self) -> String {
         match self.class {

@@ -165,7 +165,8 @@ impl Refusal {
         }
     }
 
-    /// The stop signal of a refused collection, which its caller settles as it does an admitted one.
+    /// The stop signal of a refused collection, which its caller settles as it does an admitted
+    /// one.
     fn stop(&self) -> Option<&StopSignal> {
         match self {
             Self::WorkingRows(_, stop) => Some(stop),

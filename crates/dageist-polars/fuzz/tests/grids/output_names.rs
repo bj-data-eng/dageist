@@ -1,7 +1,8 @@
 //! `Expr.alias` and the methods of `Expr.name`, held to Polars over grids, both ways, with the
 //! names and dtypes each resolves to.
 //!
-//! What Python does before it asks Polars, as `expr/expr.py` and `expr/name.py` of the release read:
+//! What Python does before it asks Polars, as `expr/expr.py` and `expr/name.py` of the release
+//! read:
 //!
 //! - `alias(name)` is the native `alias` of the string, and every method of `name` but two is the
 //!   native method of the same name: `keep`, `prefix`, `suffix`, `to_lowercase`, `to_uppercase`,
@@ -1874,7 +1875,8 @@ fn key_of(held: &Column, shape: &KeyShape) -> Value {
     )
 }
 
-/// The join of the table with itself, which both sides hold the columns of, on the keys of the cell.
+/// The join of the table with itself, which both sides hold the columns of, on the keys of the
+/// cell.
 fn join_case(base: &DataFrame, arguments: serde_json::Map<String, Value>) -> Result<Case, String> {
     let mut arguments = arguments;
     arguments.insert("other".to_owned(), json!({ "table": "other" }));

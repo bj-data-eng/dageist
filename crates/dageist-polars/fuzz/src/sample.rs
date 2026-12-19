@@ -1,9 +1,10 @@
 //! The size of a sample with replacement, read before Polars is asked of a case that holds one.
 //!
 //! With replacement Polars draws all the values of a sample at once, from the count it is given,
-//! and refuses no size first: `n` is cast to an unsigned 32-bit integer, so a count of billions asks
-//! it for gigabytes, and a `fraction` makes the length times the fraction. Without replacement it
-//! refuses a size past what it follows before it makes anything, so no size without it is held back.
+//! and refuses no size first: `n` is cast to an unsigned 32-bit integer, so a count of billions
+//! asks it for gigabytes, and a `fraction` makes the length times the fraction. Without replacement
+//! it refuses a size past what it follows before it makes anything, so no size without it is held
+//! back.
 //!
 //! # The rule
 //!
@@ -30,8 +31,8 @@
 //! A size is read only as one of these two forms, and every other expression is a size the guard
 //! cannot read:
 //!
-//! 1. `polars.lit` with a `value` and at most a `dtype` and no method after it, where the `value` is
-//!    an integer, a float, a Boolean or null and the `dtype` is absent or an integer, float,
+//! 1. `polars.lit` with a `value` and at most a `dtype` and no method after it, where the `value`
+//!    is an integer, a float, a Boolean or null and the `dtype` is absent or an integer, float,
 //!    Boolean, `Date`, `Time`, `Datetime` or `Duration` dtype. The size is the number itself where
 //!    its absolute value is at most [`doc::MOST_GROWTH_OF_SAMPLES`] (a Boolean and a null count as
 //!    1); a larger number, a number that is not finite and any other dtype (`String`, `Null`, a
@@ -44,17 +45,17 @@
 //!    the tables, the connected lists and the lists and arrays of their columns hold, and
 //!    `polars.col` of exactly one name that is neither `*` nor a regular expression, alone or
 //!    followed by exactly one of `Expr.first`, `Expr.last`, `Expr.min` and `Expr.max`, read as the
-//!    largest number any column of the tables and lists holds (an infinity included, which holds the
-//!    document). In a document of several steps a size that is not a literal is unread, because a
-//!    step before it can make any column and any length.
+//!    largest number any column of the tables and lists holds (an infinity included, which holds
+//!    the document). In a document of several steps a size that is not a literal is unread, because
+//!    a step before it can make any column and any length.
 //!
 //! The text is read as one JSON value, indented or not, and only where it is not one value, line by
 //! line (a string of several JSON values, one to a line); a string that parses whole holds every
 //! fragment a line of it would. Where a line cannot be read, the text is held back if it contains
-//! `sample` or a backslash followed by `u`, since the document reader decodes `\u` escapes and takes
-//! deeper nesting than `serde_json` does, so the text may name a sample in a way the guard cannot
-//! see: the guard fails closed. A case that is held back is no cell to run, and `Case` makes it
-//! unbuildable.
+//! `sample` or a backslash followed by `u`, since the document reader decodes `\u` escapes and
+//! takes deeper nesting than `serde_json` does, so the text may name a sample in a way the guard
+//! cannot see: the guard fails closed. A case that is held back is no cell to run, and `Case` makes
+//! it unbuildable.
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
@@ -149,7 +150,8 @@ fn is_one_step(text: &str) -> bool {
         == Some(1)
 }
 
-/// What the tables a case runs on say of a size: the most elements one holds and its largest number.
+/// What the tables a case runs on say of a size: the most elements one holds and its largest
+/// number.
 struct Sizes {
     elements: usize,
     largest: f64,
@@ -301,7 +303,8 @@ fn literal_size(arguments: &Value) -> Option<f64> {
 }
 
 /// Whether the document `text`, run on `tables` and with `lists` connected, holds samples with
-/// replacement that can draw more than the grids and the campaigns ask of Polars. It asks no Polars.
+/// replacement that can draw more than the grids and the campaigns ask of Polars. It asks no
+/// Polars.
 #[must_use]
 pub fn past_what_is_asked(text: &str, tables: &[&DataFrame], lists: &[&Series]) -> bool {
     let Some(calls) = samples_that_replace(text) else {

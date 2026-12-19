@@ -427,8 +427,8 @@ fn after(dtype: Representative) -> InsertionPoint {
     )
 }
 
-/// The names and the dtypes the walk writes of the fields of what `rle` gives after `insertion_point`, told
-/// what it follows.
+/// The names and the dtypes the walk writes of the fields of what `rle` gives after
+/// `insertion_point`, told what it follows.
 fn rle_fields(insertion_point: &InsertionPoint, chosen: &Chosen<'_>) -> Vec<(String, String)> {
     let verdict = offer(entry("Expr.rle"), insertion_point, chosen);
     let fields = allowed(&verdict).fields().expect("rle gives a struct");
@@ -671,7 +671,8 @@ fn an_unnest_among_the_predicates_of_a_filter_is_refused_for_the_first_field_tha
         refusal.source(),
         RefusalSource::Rule(Rule::FilterPredicateIsBoolean)
     );
-    // The field is named with its dtype, which is the dtype of a predicate and not of the expression.
+    // The field is named with its dtype, which is the dtype of a predicate and not of the
+    // expression.
     assert_eq!(
         dageist_catalog::allowed::reason_parts(refusal).detail(),
         Some("field `x` is `Float64`")
