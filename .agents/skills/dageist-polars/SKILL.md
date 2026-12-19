@@ -35,10 +35,12 @@ they leave to judgement.
 
 - The oracle is the verified environment that
   [the how-to](../../../docs/how-to.md#set-up-the-python-polars-oracle) sets up
-  from the release's wheels. Installing anything else into the oracle
-  environment, or deleting it, needs the user's approval.
+  from the release's wheels.
+- `tmp/python` of the main checkout holds the release's Python Polars for
+  quick experiments. Installing anything else into it, or deleting it, needs
+  the user's approval.
 - Run a Python probe with `python -I`, under `pisct run --timeout-seconds N`,
-  and only [a size you have counted](../../../docs/how-to.md#ask-polars-only-a-size-you-have-counted).
+  and ask Polars only [a size you have counted](../../../docs/how-to.md#ask-polars-only-a-size-you-have-counted).
   A probe that may hang gets a timeout of a few seconds: a hang in Polars can
   take gigabytes in seconds.
 - The engine's own Polars stays the oracle for the tables, the grids and the

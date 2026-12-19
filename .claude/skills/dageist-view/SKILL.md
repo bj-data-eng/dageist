@@ -64,5 +64,5 @@ at a time, as the user names it.
 
 The view's data layers are tested and its drawing is not, as
 [checking the view](../../../docs/how-to.md#check-the-view) describes. A
-correction to a tested layer starts with its failing test, as in Rust. Keep
-what can be tested out of components: they only consume prepared values.
+correction to a tested layer starts with its failing test, as in Rust.
+Components only consume prepared values.
