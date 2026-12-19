@@ -58,7 +58,7 @@ repository, and no fix is sent upstream.
   draft script in `tmp/polars-issues/` of the main checkout, which a worktree
   does not share, bounded as any probe is, with a short header comment naming
   the panic and its source location in Polars. The
-  work stops there: writing a draft up for Polars' tracker is separate work,
+  work stops there: writing a draft for Polars' tracker is separate work,
   done only when asked.
 - Before numbering a new draft, check whether it is already one: the drafts'
   index in `tmp/polars-issues/` and the `Known` lines of the grids.
@@ -69,3 +69,34 @@ repository, and no fix is sent upstream.
 - A deprecated form's bug is not drafted by default:
   [omit the form](../../../docs/how-to.md#omit-a-deprecated-form) where the
   current form covers it.
+
+## Write A Draft
+
+Only when asked:
+
+- Search Polars' tracker for duplicates, and the fixes merged since the
+  release, before writing. Check the draft on the release and on a build of
+  Polars' main branch, and recheck its wider claims.
+- Keep it short: one minimal main case, at most two minimal supplementary
+  cases, a description of two or three short paragraphs (the cause, with its
+  file and function, and in one sentence what else it reaches), and a
+  one-line expected behavior. Coverage tables, dtype lists, engine tables,
+  caveats and reviews stay in local notes.
+- The title names the engine, "streaming engine" or "in-memory engine", never
+  "default engine": Polars' labeller reads the title.
+- The description names related Polars issues and pull requests, dageist's
+  earlier reports included. Its last line before the footer that
+  `make_ready.py` adds is "Reproduced on <release> and main at
+  [<short sha>](https://github.com/pola-rs/polars/commit/<full sha>) (<commit
+  date>)."
+- The "Log output" field takes the whole stderr of the example run with
+  `POLARS_VERBOSE=1`, with the Python traceback cut down to its final error
+  line, since its paths show local names.
+- The user posts each issue through Polars' issue form, whose template
+  applies the triage labels. No agent posts, and nothing is posted with `gh`.
+  A prefilled form link makes the form revert to its defaults, so
+  `tmp/polars-issues/make_ready.py` of the main checkout writes
+  `ready/<name>/`, one file per form field in form order, and
+  `ready/<name>.md`, the whole body as it will read.
+- Filing is paced so as not to flood Polars' tracker. A held draft is checked
+  again on a current main build before it is filed.

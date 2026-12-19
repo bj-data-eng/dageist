@@ -242,14 +242,21 @@ The default-branch ruleset requires a pull request, allows merge commits only,
 rejects direct and non-fast-forward pushes to `main`, and requires the branch
 to be up to date with `main` with its required status checks passing: "Branch
 follows branch/<topic>", "One closing keyword per issue", and "No tool names in
-text, commits or files". Code scanning is not configured.
+text, commits or files". The checks stay those of the pull request hygiene
+workflow: add no code scanning, build, test or other job unless the user asks,
+since testing is local.
 
 ### Working Material
 
 Keep owned drafts, captured output, API inputs and local handoffs in ignored
 `tmp/`, using a topic or issue subdirectory for related work. The method for
 scratch files, build caches and cleanup is the working-material reference of
-`pisct:coordination`. Preserve required
+`pisct:coordination`. A worktree's `target/` grows to hundreds of gigabytes over
+several [batches](.agents/skills/dageist-catalogue/SKILL.md). Within cleanup
+authority and only for targets you own, after a batch lands, delete that
+worktree's `incremental` folders and the `build/` folders older than the batch,
+and delete the targets of your merged or idle worktrees and review copies. Ask
+before deleting any other target. Preserve required
 standards provenance and raw source-fixture data. The pause and resume rules
 cover pauses in the work only; they do not affect technical requirements for
 paused animations or other modeled states.

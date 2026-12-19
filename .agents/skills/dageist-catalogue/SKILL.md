@@ -12,6 +12,9 @@ what the engine allows, refuses or reports, in every brief, whatever a brief
 leaves out. The commands are in the repository guide's command inventory and
 in [the how-to](../../../docs/how-to.md); this skill does not repeat them.
 
+A batch is a group of Polars operations catalogued together under one issue
+and landed as one pull request.
+
 ## Verify A Change
 
 - **A grid judged by Polars is the evidence.** Every rule, and every context
