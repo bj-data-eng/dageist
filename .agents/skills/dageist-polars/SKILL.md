@@ -18,12 +18,15 @@ they leave to judgement.
   the engine needs today. The feature list comes from the release itself, as
   [moving Polars](../../../docs/how-to.md#move-polars-to-a-new-release)
   derives it, and is derived again whenever the pin moves.
-- A departure from the release build is the user's decision. The
+- A departure from the release's features, crate patches, dependency
+  versions or toolchain is the user's decision. The
   [release check](../../../docs/how-to.md#check-the-build-against-the-polars-release)
   lists each expected one with its reason.
-- Every profile unwinds on a panic. Work on the size or speed of a build uses
-  strip, LTO, codegen units and the optimisation level only, never
-  `panic = "abort"`, not even for a build kept only for comparison.
+- Work on the size or speed of a build uses strip, LTO, codegen units and the
+  optimisation level only. The guide's rule against `panic = "abort"` holds
+  for a build kept only for comparison too.
+  [The explanation](../../../docs/explanation.md#how-dageist-is-built) has the
+  measurements of each setting.
 - After the pin moves, the notes that keep items out of the catalogue in
   [`left_out.rs`](../../../crates/dageist-catalog/src/left_out.rs) are checked
   against the new release: a panic a note records may be fixed.
@@ -32,14 +35,12 @@ they leave to judgement.
 
 - The oracle is the verified environment that
   [the how-to](../../../docs/how-to.md#set-up-the-python-polars-oracle) sets up
-  from the release's wheels. Installing anything else into a Python
-  environment under `tmp/`, or deleting one, needs the user's approval.
+  from the release's wheels. Installing anything else into the oracle
+  environment, or deleting it, needs the user's approval.
 - Run a Python probe with `python -I`, under `pisct run --timeout-seconds N`,
-  and within the size bound of `dageist-catalogue`. A probe that may hang
-  gets a timeout of a few seconds: a hang in Polars can take gigabytes in
-  seconds.
-- dageist writes no Python: do not propose Python output for steps or for
-  dageist's own functions.
+  and only [a size you have counted](../../../docs/how-to.md#ask-polars-only-a-size-you-have-counted).
+  A probe that may hang gets a timeout of a few seconds: a hang in Polars can
+  take gigabytes in seconds.
 - The engine's own Polars stays the oracle for the tables, the grids and the
   campaigns.
 
@@ -50,8 +51,9 @@ reproduction. No agent files, comments on or posts to Polars' tracker or
 repository, and no fix is sent upstream.
 
 - A Polars panic or bug met in dageist work becomes a numbered, standalone
-  draft script in `tmp/polars-issues/`, bounded as any probe is, with a short
-  header comment naming the panic and its source location in Polars. The
+  draft script in `tmp/polars-issues/` of the main checkout, which a worktree
+  does not share, bounded as any probe is, with a short header comment naming
+  the panic and its source location in Polars. The
   work stops there: writing a draft up for Polars' tracker is separate work,
   done only when asked.
 - Before numbering a new draft, check whether it is already one: the drafts'

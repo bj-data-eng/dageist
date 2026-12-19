@@ -76,13 +76,9 @@ in [the how-to](../../../docs/how-to.md); this skill does not repeat them.
 
 ## Probe Polars Within A Bound
 
-Polars builds a range, a repeat, a padding or a column of any requested size
-at once and refuses none up front, and a timeout does not stop it before
-memory fills. Before asking Polars anything a count or a length sizes
-(ranges, `repeat`, `linear_space`, padding and fill lengths), work the size
-out arithmetically and ask only under about a million values. This holds for
-Python probes, grids and tests alike. Run probes in parallel only within that
-bound.
+Before a probe, a grid or a test asks Polars anything a count or a length
+sizes, [count the size first](../../../docs/how-to.md#ask-polars-only-a-size-you-have-counted).
+A timeout is no substitute: memory fills before it ends the probe.
 
 ## Offer What Polars Offers
 
@@ -95,8 +91,7 @@ bound.
   rows are `Known` lines decided by the data.
 - Progress is the falling count of `NotYetCatalogued` items in
   [`left_out.rs`](../../../crates/dageist-catalog/src/left_out.rs); a batch
-  report gives it before and after. When the Polars pin moves, the notes
-  there are checked against the new release.
+  report gives it before and after.
 
 ## What Review Rounds Have Found
 
@@ -113,12 +108,13 @@ bound.
 - A check that fails once and passes on a rerun is a finding, not a pass.
 - New walk state reaches calls the batch does not name. The first brief
   lists every reader of it, each with a grid axis.
-- A claim about an engine names the engine: Polars' default engine for a
-  lazy frame is the streaming one. Every grid of a step on a table has an
-  engine axis.
+- A claim about one of Polars' engines names it, the in-memory engine or the
+  streaming engine. The streaming engine runs a lazy frame by default. Every
+  grid of a step on a table has an engine axis.
 - A panic met in a new grid may already be a known Polars bug: search the
-  other grids' `Known` lines and the drafts in `tmp/polars-issues/` before
-  calling it a new candidate. Findings about Polars itself follow
+  other grids' `Known` lines and the drafts in `tmp/polars-issues/` of the
+  main checkout, which a worktree does not share, before calling it a new
+  candidate. Findings about Polars itself follow
   `dageist-polars`.
 - When `main` moves and its lock names crates the offline cache lacks, the
   work stops and the user is asked before anything is fetched.
