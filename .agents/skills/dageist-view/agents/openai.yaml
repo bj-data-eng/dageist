@@ -1,0 +1,4 @@
+interface:
+  display_name: "Dageist View"
+  short_description: "Build and check the React view, in a browser first"
+  default_prompt: "Use $dageist-view for this work on the view under ui/."
