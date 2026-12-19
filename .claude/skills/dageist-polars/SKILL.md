@@ -69,3 +69,31 @@ repository, and no fix is sent upstream.
 - A deprecated form's bug is not drafted by default:
   [omit the form](../../../docs/how-to.md#omit-a-deprecated-form) where the
   current form covers it.
+
+## Write A Draft Up
+
+Only when asked:
+
+- Search Polars' tracker for duplicates, and the fixes merged since the
+  release, before writing. Check the draft on the release and on a build of
+  Polars' main branch, and recheck its wider claims.
+- Keep it short: one minimal main case, at most two minimal supplementary
+  cases, a description of two or three short paragraphs (the cause, with its
+  file and function, and in one sentence what else it reaches), and a
+  one-line expected behaviour. Coverage tables, dtype lists and caveats stay
+  in local notes.
+- The title names the engine, "streaming engine" or "in-memory engine", never
+  "default engine": Polars' labeller reads the title.
+- The description names related Polars issues and pull requests, dageist's
+  earlier reports included, and ends with "Reproduced on <release> and main at
+  [<short sha>](https://github.com/pola-rs/polars/commit/<full sha>) (<commit
+  date>)."
+- The "Log output" field takes the whole stderr of the example run with
+  `POLARS_VERBOSE=1`, with local paths cut from the traceback.
+- Issues are posted through Polars' issue form, whose template applies the
+  triage labels; nothing is posted with `gh`, and prefilled form links do not
+  hold. `tmp/polars-issues/make_ready.py` writes `ready/<name>/`, one file per
+  form field in form order, and `ready/<name>.md`, the whole body as it will
+  read.
+- Filing is paced so as not to flood Polars' tracker. A held draft is checked
+  again on a current main build before it is filed.

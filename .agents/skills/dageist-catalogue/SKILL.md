@@ -78,6 +78,25 @@ in [the how-to](../../../docs/how-to.md); this skill does not repeat them.
   valid expression fail, such as a date out of the range of `Date`, is not
   refused.
 
+## Review A Batch
+
+- A review of a batch, first or focused, has several reviewers read the range
+  in parallel, each through one lens: rules true to Python Polars, grid
+  coverage both ways, `Known` lines true and narrow, builder value tests, and
+  docs, generated artifacts and commit hygiene. One verifier per lens tries to
+  refute that lens's findings against the source and Polars, with one verdict
+  per finding. A heavier review, such as three refuters for each finding, runs
+  only when the user asks for it.
+- Reviewers read the code and run bounded Python probes. At most one agent
+  builds the branch for them.
+- A brief, an issue text or a pull request text is checked once before it is
+  sent or posted, and a second time only if the first check found a false
+  claim about Polars.
+- Blocking findings and cheap advisories are fixed on the branch. Other
+  advisories go to their tracking issue without a fix round.
+- One agent implements a batch: its entries share files, and the machine does
+  not hold parallel builds of Polars.
+
 ## Probe Polars Within A Bound
 
 Polars builds a range, a repeat, a padding, a linear space and any column that a count or a length decides at once, and

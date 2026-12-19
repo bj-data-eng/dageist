@@ -160,7 +160,13 @@ table is a node connected to the step. Sample data stays out of code as well:
 code added to a crate or the view holds no sample's names, rows or steps, which
 belong in a sample workspace such as `samples/orders/` or in a test's corpus;
 [#194](https://github.com/bj-data-eng/dageist/issues/194) moves out what
-remains.
+remains. A tool that needs rows to test against, such as a pattern designer,
+works on rows chosen in the table window; where the table window cannot choose
+them yet, the work is to make it more configurable, not to store rows
+elsewhere.
+
+A feature is designed around what dageist has. The view holds nothing that
+explains or compares what the product leaves out.
 
 The view is an npm workspace. The shell in `ui/apps/desktop` is the only place
 features are composed. `ui/packages/host` is the only package that knows Tauri
@@ -174,7 +180,8 @@ the wrong shape instead of trusting a type assertion.
 Tauri is the host. Design for the best application on Tauri, not for how a
 choice would move to another host. The core still never depends on the host,
 because Rust owns the application's behavior, not because a host change is
-planned.
+planned. Another native interface, such as egui, is not proposed: bringing one
+to the Tauri view's visual parity costs far more than it gains.
 
 Dageist is developed and tested on macOS. Code that touches files, locks, paths,
 processes, dialogs or window chrome records any assumption that may not hold on
@@ -242,14 +249,19 @@ The default-branch ruleset requires a pull request, allows merge commits only,
 rejects direct and non-fast-forward pushes to `main`, and requires the branch
 to be up to date with `main` with its required status checks passing: "Branch
 follows branch/<topic>", "One closing keyword per issue", and "No tool names in
-text, commits or files". Code scanning is not configured.
+text, commits or files". Code scanning is not configured. Add no code
+scanning and no build or test job to the checks unless the user asks: testing
+is local.
 
 ### Working Material
 
 Keep owned drafts, captured output, API inputs and local handoffs in ignored
 `tmp/`, using a topic or issue subdirectory for related work. The method for
 scratch files, build caches and cleanup is the working-material reference of
-`pisct:coordination`. Preserve required
+`pisct:coordination`. A worktree's `target/` grows to hundreds of gigabytes over
+several batches: after a batch lands, delete that worktree's `incremental`
+folders and the `build/` folders older than the batch, and delete the targets
+of merged or idle worktrees and of review copies. Preserve required
 standards provenance and raw source-fixture data. The pause and resume rules
 cover pauses in the work only; they do not affect technical requirements for
 paused animations or other modeled states.
@@ -294,6 +306,12 @@ that implements or reviews one, follows `dageist-catalogue`, in
 [.agents/skills/](.agents/skills/dageist-catalogue/SKILL.md): grids judged by
 Polars as the evidence, quick grids, one run after the last change, and what
 review rounds have found.
+
+Rewording and renaming work, which changes no behaviour, runs as parallel
+agents on disjoint areas, each deciding a term by reading its definition first,
+with focused checks between rounds. Fixes are commits on top, no commit in
+between has to pass its tests, the history is not rewritten to place fixes, and
+one full check run at the end is the evidence.
 
 ## Command Inventory
 
