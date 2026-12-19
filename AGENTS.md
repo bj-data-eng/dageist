@@ -310,9 +310,7 @@ The root manifest's profiles: a debug build is optimised lightly, with debug
 assertions and overflow checks on, and runs the tests about as fast as a
 release build; `--release` builds as Polars builds its wheels and takes the
 longest; `--profile measure` is Polars as its release runs, for the tables and
-the campaigns. Every profile unwinds on a panic: never build or measure with
-`panic = "abort"`, since Polars' streaming executor and the engine catch
-panics.
+the campaigns. Every profile unwinds on a panic, as `dageist-polars` requires.
 [The explanation](docs/explanation.md#how-dageist-is-built) gives the reasons
 and the measurements.
 
@@ -429,10 +427,7 @@ cargo clippy --offline --locked -p dageist-polars-fuzz --all-targets --no-deps -
 
 A grid's cells can also be judged a second time by the real worker, the process the application runs, which
 `DAGEIST_GRID_WORKER` asks for and names by absolute path: an optional check on request, which no change requires.
-A grid not wired for it says `worker parity: not wired into this grid` in its tally. The walk
-refuses, by a rule, an expression Polars is meant to refuse, also where Polars panics on it instead; it allows an expression
-Polars is meant to accept even where it panics whatever its values, which is a Polars bug, and does not refuse a value
-that makes an otherwise valid expression fail. What a panic or a value
+A grid not wired for it says `worker parity: not wired into this grid` in its tally. What a panic or a value
 sets off is the cell's outcome, which a `Known` line names with its reason like any other: the worker answers a panic
 of Polars as the typed failure "Polars panicked" and is replaced, a grid in process records "Polars panicked" for a
 panic Polars catches on its own threads too and stops, naming the cell, where Polars answers a known question otherwise

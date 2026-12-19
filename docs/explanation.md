@@ -415,10 +415,7 @@ optimisation, one codegen unit, no debug information, and the SQL parser
 optimised for size. Its symbols are stripped. Panics still unwind: Polars'
 streaming executor catches the panics of its tasks, and so does the engine worker, which answers a panic of Polars as
 the typed failure "Polars panicked" with its message and where it was raised, and then finishes, since a panic can
-leave what Polars shares broken. The walk refuses an expression Polars is meant to refuse before Polars is asked, also
-where Polars panics on it instead, and allows an expression Polars is meant to accept even where it panics whatever
-its values, which is a Polars bug the worker answers as any panic, as [what the tables are checked
-against](#what-the-tables-are-checked-against) says. A value that makes an otherwise valid expression fail, such as a
+leave what Polars shares broken. A value that makes an otherwise valid expression fail, such as a
 date out of the range of `Date`, is not refused: the worker answers the panic, the client starts another worker and
 asks again the calls that were beside it, and the grids hold the cells in a
 `Known` line that names the outcome "Polars panicked".
@@ -2103,7 +2100,8 @@ These refusals are about what Polars panics on, not about how much a call may ma
 threads it may use, are settings the worker is started with (issue #343) and are Polars' own to bound, so the engine
 estimates no memory of a call and refuses no range, repeat, padding, split or sample with replacement for its size, `str.zfill`
 alone holding its width to the 65,535 characters Polars writes the zeros of, as it panics past them. What follows from that
-for a probe is in [the how-to](how-to.md#ask-polars-only-a-size-you-have-counted).
+for a probe is in the repository's
+[catalogue skill](../.agents/skills/dageist-catalogue/SKILL.md#probe-polars-within-a-bound).
 
 ### The Names An Expression Is Written Under
 
@@ -4465,17 +4463,11 @@ on the dtype it was measured on, the options chosen not told, and a single value
 beside a column in a key offered. Their cases are kept, as replays that check.
 
 **Where Polars panics.** The walk models what Polars is meant to accept, not its
-bugs. An expression Polars is meant to accept is allowed even where it panics whatever its
-values: the worker answers "Polars panicked", the step is avoided, and a grid names
-the cells with a `Known` line as a Polars bug candidate. An expression Polars is meant to
-refuse but panics on instead is refused by a rule. What Polars is meant to accept is
-read from its documentation and typing, from the same expression in another context or
-engine, and from upstream's answer. A second, narrow kind of strictness is allowed:
-where Polars panics in some contexts on a form it is meant to refuse, the walk may
-require the safe form with an explicit dtype everywhere, and a grid names the cells Polars answers
-with a `Known` line, so that the walk need not follow the form to each context and
-call that reads it; the shift of a temporal value filled with a numeric literal without an
-explicit dtype is one.
+bugs, by the rules of the repository's
+[catalogue skill](../.agents/skills/dageist-catalogue/SKILL.md#verify-a-change).
+The shift of a temporal value filled with a numeric literal without an explicit
+dtype is a form the walk requires everywhere in its safe form, with an explicit
+dtype, because Polars panics on it in some contexts.
 
 **Where Polars does not evaluate a part.** The editor holds every part of an
 expression to its dtypes, whether or not Polars evaluates it. Polars skips parts: it
