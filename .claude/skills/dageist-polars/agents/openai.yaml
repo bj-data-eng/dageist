@@ -1,0 +1,4 @@
+interface:
+  display_name: "Dageist Polars"
+  short_description: "Build, probe and report on the pinned Polars"
+  default_prompt: "Use $dageist-polars for this work on the pinned Polars or this finding about Polars."
