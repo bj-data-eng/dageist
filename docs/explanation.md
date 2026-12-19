@@ -2010,7 +2010,7 @@ wait for a list kind, and `Expr.item` is not catalogued; `left_out.rs` gives the
 ### What Polars Panics On Of A Size Or A Count
 
 A panic of Polars is answered by the worker as the failure "Polars panicked" and the worker is replaced, and the handles it
-held go stale. An expression Polars is meant to refuse is refused by a rule, also where Polars panics on it instead.
+held go stale.
 Three calls panic on a size or a count that a document can give, which is a value and no expression, and the engine
 refuses each before Polars is asked, so that the refusal names the part the view can name and no worker is replaced for
 it:

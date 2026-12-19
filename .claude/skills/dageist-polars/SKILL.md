@@ -23,8 +23,8 @@ they leave to judgement.
   [release check](../../../docs/how-to.md#check-the-build-against-the-polars-release)
   lists each expected one with its reason.
 - Every profile unwinds on a panic: never build or measure with
-  `panic = "abort"`, since Polars' streaming executor and the engine catch
-  panics, not even for a build kept only for comparison. Work on the size or
+  `panic = "abort"`, not even for a build kept only for comparison, since
+  Polars' streaming executor and the engine catch panics. Work on the size or
   speed of a build uses strip, LTO, codegen units and the optimisation level
   only.
   [The explanation](../../../docs/explanation.md#how-dageist-is-built) has the

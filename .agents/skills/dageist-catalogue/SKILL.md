@@ -64,10 +64,12 @@ in [the how-to](../../../docs/how-to.md); this skill does not repeat them.
   [the explanation](../../../docs/explanation.md#what-the-tables-are-checked-against)
   gives the rule. Where Polars panics in some contexts on a form it is meant to
   refuse, the walk may require the safe form everywhere, such as a literal
-  with an explicit dtype, and a grid names it with a `Known` line.
+  with an explicit dtype, so that the walk need not follow the form to each
+  context and call that reads it, and a grid names it with a `Known` line.
 - **The walk models what Polars is meant to accept, not its bugs.** An
   expression Polars is meant to accept is allowed, even where it panics
-  whatever its values: the worker reports "Polars panicked", and the grid
+  whatever its values: the worker reports "Polars panicked", the step is
+  avoided, and the grid
   names the cells with a `Known` line as a Polars bug candidate. An
   expression Polars is meant to refuse but panics on instead, such as a
   string given as an offset, is refused by a rule. Polars' documentation and
