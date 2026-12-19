@@ -160,13 +160,7 @@ table is a node connected to the step. Sample data stays out of code as well:
 code added to a crate or the view holds no sample's names, rows or steps, which
 belong in a sample workspace such as `samples/orders/` or in a test's corpus;
 [#194](https://github.com/bj-data-eng/dageist/issues/194) moves out what
-remains. A tool that needs rows to test against, such as a pattern designer,
-works on rows chosen in the table viewer; where the table viewer cannot choose
-them yet, the work is to make it more configurable, not to store rows
-elsewhere.
-
-A feature is designed around what dageist has. The view holds nothing that
-explains or compares what the product leaves out.
+remains.
 
 The view is an npm workspace. The shell in `ui/apps/desktop` is the only place
 features are composed. `ui/packages/host` is the only package that knows Tauri
@@ -180,8 +174,7 @@ the wrong shape instead of trusting a type assertion.
 Tauri is the host. Design for the best application on Tauri, not for how a
 choice would move to another host. The core still never depends on the host,
 because Rust owns the application's behavior, not because a host change is
-planned. Another native interface, such as egui, is not proposed: bringing one
-to the Tauri view's visual parity costs far more than it gains.
+planned.
 
 Dageist is developed and tested on macOS. Code that touches files, locks, paths,
 processes, dialogs or window chrome records any assumption that may not hold on
