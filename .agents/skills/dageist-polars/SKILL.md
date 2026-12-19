@@ -58,7 +58,7 @@ repository, and no fix is sent upstream.
   draft script in `tmp/polars-issues/` of the main checkout, which a worktree
   does not share, bounded as any probe is, with a short header comment naming
   the panic and its source location in Polars. The
-  work stops there: writing a draft up for Polars' tracker is separate work,
+  work stops there: writing a draft for Polars' tracker is separate work,
   done only when asked.
 - Before numbering a new draft, check whether it is already one: the drafts'
   index in `tmp/polars-issues/` and the `Known` lines of the grids.
@@ -70,7 +70,7 @@ repository, and no fix is sent upstream.
   [omit the form](../../../docs/how-to.md#omit-a-deprecated-form) where the
   current form covers it.
 
-## Write A Draft Up
+## Write A Draft
 
 Only when asked:
 
