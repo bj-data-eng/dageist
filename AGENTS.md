@@ -161,7 +161,7 @@ code added to a crate or the view holds no sample's names, rows or steps, which
 belong in a sample workspace such as `samples/orders/` or in a test's corpus;
 [#194](https://github.com/bj-data-eng/dageist/issues/194) moves out what
 remains. A tool that needs rows to test against, such as a pattern designer,
-works on rows chosen in the table window; where the table window cannot choose
+works on rows chosen in the table viewer; where the table viewer cannot choose
 them yet, the work is to make it more configurable, not to store rows
 elsewhere.
 
