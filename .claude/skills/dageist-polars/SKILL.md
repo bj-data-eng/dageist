@@ -80,20 +80,23 @@ Only when asked:
 - Keep it short: one minimal main case, at most two minimal supplementary
   cases, a description of two or three short paragraphs (the cause, with its
   file and function, and in one sentence what else it reaches), and a
-  one-line expected behaviour. Coverage tables, dtype lists and caveats stay
-  in local notes.
+  one-line expected behavior. Coverage tables, dtype lists, engine tables,
+  caveats and reviews stay in local notes.
 - The title names the engine, "streaming engine" or "in-memory engine", never
   "default engine": Polars' labeller reads the title.
 - The description names related Polars issues and pull requests, dageist's
-  earlier reports included, and ends with "Reproduced on <release> and main at
+  earlier reports included. Its last line before the footer that
+  `make_ready.py` adds is "Reproduced on <release> and main at
   [<short sha>](https://github.com/pola-rs/polars/commit/<full sha>) (<commit
   date>)."
 - The "Log output" field takes the whole stderr of the example run with
-  `POLARS_VERBOSE=1`, with local paths cut from the traceback.
-- Issues are posted through Polars' issue form, whose template applies the
-  triage labels; nothing is posted with `gh`, and prefilled form links do not
-  hold. `tmp/polars-issues/make_ready.py` writes `ready/<name>/`, one file per
-  form field in form order, and `ready/<name>.md`, the whole body as it will
-  read.
+  `POLARS_VERBOSE=1`, with the Python traceback cut down to its final error
+  line, since its paths show local names.
+- The user posts each issue through Polars' issue form, whose template
+  applies the triage labels. No agent posts, and nothing is posted with `gh`.
+  A prefilled form link makes the form revert to its defaults, so
+  `tmp/polars-issues/make_ready.py` of the main checkout writes
+  `ready/<name>/`, one file per form field in form order, and
+  `ready/<name>.md`, the whole body as it will read.
 - Filing is paced so as not to flood Polars' tracker. A held draft is checked
   again on a current main build before it is filed.
