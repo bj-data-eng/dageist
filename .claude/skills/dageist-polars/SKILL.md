@@ -22,9 +22,11 @@ they leave to judgement.
   versions or toolchain is the user's decision. The
   [release check](../../../docs/how-to.md#check-the-build-against-the-polars-release)
   lists each expected one with its reason.
-- Work on the size or speed of a build uses strip, LTO, codegen units and the
-  optimisation level only. The guide's rule against `panic = "abort"` holds
-  for a build kept only for comparison too.
+- Every profile unwinds on a panic: never build or measure with
+  `panic = "abort"`, not even for a build kept only for comparison, since
+  Polars' streaming executor and the engine catch panics. Work on the size or
+  speed of a build uses strip, LTO, codegen units and the optimisation level
+  only.
   [The explanation](../../../docs/explanation.md#how-dageist-is-built) has the
   measurements of each setting.
 - After the pin moves, the notes that keep items out of the catalogue in
@@ -40,7 +42,7 @@ they leave to judgement.
   quick experiments. Installing anything else into it, or deleting it, needs
   the user's approval.
 - Run a Python probe with `python -I`, under `pisct run --timeout-seconds N`,
-  and ask Polars only [a size you have counted](../../../docs/how-to.md#ask-polars-only-a-size-you-have-counted).
+  and ask Polars only [a size you have counted](../dageist-catalogue/SKILL.md#probe-polars-within-a-bound).
   A probe that may hang gets a timeout of a few seconds: a hang in Polars can
   take gigabytes in seconds.
 - The engine's own Polars stays the oracle for the tables, the grids and the

@@ -76,8 +76,7 @@ opt-level = 1
 # vendor/polars/Cargo.toml): fat link-time optimisation, one codegen unit and no debug
 # information. Its symbols are stripped. Panics still unwind: Polars' streaming executor catches
 # the panics of its tasks. The engine worker answers a panic raised in Polars as the failure
-# "Polars panicked" and is replaced after it, so what Polars panics on whatever its values are is
-# refused by a rule before it is asked, and a panic that a value sets off is answered.
+# "Polars panicked" and is replaced after it.
 [profile.release]
 lto = "fat"
 codegen-units = 1

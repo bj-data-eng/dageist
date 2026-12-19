@@ -1612,17 +1612,9 @@ neighbour of it, and the campaign need not find the next one.
 
 ### Ask Polars Only A Size You Have Counted
 
-Polars builds a range, a repeat, a padding, a linear space and any column that a count or a length decides at once, and
-refuses no size first. A probe that asks for a range of `Datetime` values by an interval that is too fine, or for a padding to a
-length that is too long, can fill the memory of the machine it runs on. So before a probe, a grid or a test asks Polars of
-such a call, in Python or through the engine:
-
-1. Compute how many values, characters or fields the call makes, from the arguments, with no call to Polars: a
-   range from its bounds and its step, a repeat or a padding from its count or its length, over the rows or the groups
-   that evaluate it.
-2. Ask only where that is under about a million values. A cell that makes more is judged from its count, and says so: in a
-   grid it is a cell that is not asked, with a `Known` line that gives the reason.
-3. Never run a batch of probes in parallel unless each of them is bounded this way.
+What a probe, a grid or a test may ask Polars of a call that a count or a length sizes is in the repository's
+[catalogue skill](../.agents/skills/dageist-catalogue/SKILL.md#probe-polars-within-a-bound). This section holds the
+harness's own bounds.
 
 A sample with replacement draws all its values at once, from the count it is given, and refuses no size first: `n` is cast
 to a 32-bit count, so billions of values, and a `fraction` makes the length times the fraction. Without replacement Polars
