@@ -1,0 +1,65 @@
+---
+name: dageist-polars
+description: Work on the Polars that dageist builds - the release pinned in vendor/polars, how it is built, the Python Polars it is compared with - and on findings about Polars itself. Use when moving the pin, changing manifests or build profiles, probing Python Polars, or meeting a Polars panic or bug.
+---
+
+# Dageist Polars
+
+The repository guide says what `vendor/polars` is and which checks a change to
+a manifest, `Cargo.lock`, `rust-toolchain.toml` or `vendor/polars` runs. The
+procedures are in [the how-to](../../../docs/how-to.md); this skill holds what
+they leave to judgement.
+
+## Build Polars As Its Release Does
+
+- dageist builds Polars with exactly the features, crate patches, dependency
+  versions and toolchain of the Python Polars release in `vendor/polars`, so
+  the two can be compared. Never choose a subset of Polars' features by what
+  the engine needs today. The feature list comes from the release itself, as
+  [moving Polars](../../../docs/how-to.md#move-polars-to-a-new-release)
+  derives it, and is derived again whenever the pin moves.
+- A departure from the release build is the user's decision. The
+  [release check](../../../docs/how-to.md#check-the-build-against-the-polars-release)
+  lists each expected one with its reason.
+- Every profile unwinds on a panic. Work on the size or speed of a build uses
+  strip, LTO, codegen units and the optimisation level only, never
+  `panic = "abort"`, not even for a build kept only for comparison.
+- After the pin moves, the notes that keep items out of the catalogue in
+  [`left_out.rs`](../../../crates/dageist-catalog/src/left_out.rs) are checked
+  against the new release: a panic a note records may be fixed.
+
+## Ask Python Polars
+
+- The oracle is the verified environment that
+  [the how-to](../../../docs/how-to.md#set-up-the-python-polars-oracle) sets up
+  from the release's wheels. Installing anything else into a Python
+  environment under `tmp/`, or deleting one, needs the user's approval.
+- Run a Python probe with `python -I`, under `pisct run --timeout-seconds N`,
+  and within the size bound of `dageist-catalogue`. A probe that may hang
+  gets a timeout of a few seconds: a hang in Polars can take gigabytes in
+  seconds.
+- dageist writes no Python: do not propose Python output for steps or for
+  dageist's own functions.
+- The engine's own Polars stays the oracle for the tables, the grids and the
+  campaigns.
+
+## Findings About Polars
+
+Polars' contribution policy requires whoever files an issue to have run its
+reproduction. No agent files, comments on or posts to Polars' tracker or
+repository, and no fix is sent upstream.
+
+- A Polars panic or bug met in dageist work becomes a numbered, standalone
+  draft script in `tmp/polars-issues/`, bounded as any probe is, with a short
+  header comment naming the panic and its source location in Polars. The
+  work stops there: writing a draft up for Polars' tracker is separate work,
+  done only when asked.
+- Before numbering a new draft, check whether it is already one: the drafts'
+  index in `tmp/polars-issues/` and the `Known` lines of the grids.
+- In tracked files, a Polars bug candidate is a `Known` line that names it so
+  and cites [#292](https://github.com/bj-data-eng/dageist/issues/292); it
+  never cites a `tmp/` draft. A Polars issue is named only as the repository
+  guide allows, from the one dageist issue that tracks it.
+- A deprecated form's bug is not drafted by default:
+  [omit the form](../../../docs/how-to.md#omit-a-deprecated-form) where the
+  current form covers it.
