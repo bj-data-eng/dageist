@@ -300,12 +300,6 @@ that implements or reviews one, follows `dageist-catalogue`, in
 Polars as the evidence, quick grids, one run after the last change, and what
 review rounds have found.
 
-Rewording and renaming work, which changes no behaviour, runs as parallel
-agents on disjoint areas, each deciding a term by reading its definition first,
-with focused checks between rounds. Fixes are commits on top, no commit in
-between has to pass its tests, the history is not rewritten to place fixes, and
-one full check run at the end is the evidence.
-
 ## Command Inventory
 
 `default-members = ["."]` limits unqualified Cargo commands to the core.
