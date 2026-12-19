@@ -22,9 +22,8 @@ under `ui/`. The view is built with React, Tailwind CSS and Vite.
 This repository's own skills are in [.agents/skills/](.agents/skills/):
 `dageist-catalogue` for any change to what the engine allows, refuses or
 reports, `dageist-polars` for the pinned Polars and findings about Polars, and
-`dageist-view` for work under `ui/`. Each has an identical copy in the other
-development tool's skills folder, a copy rather than a link because links do
-not work in every checkout on Windows; a change to a skill changes both copies.
+`dageist-view` for work under `ui/`. `.claude/skills/` holds identical copies
+of them; a change to a skill changes both copies.
 
 Every text dageist shows or holds follows [TERMINOLOGY.md](TERMINOLOGY.md): the
 view, refusals and errors, documentation, comments, test names and identifiers.
@@ -228,10 +227,11 @@ Changes land on `main` through pull requests, by the branch, landing and
 readback convention of `pisct:pull-requests`. Apply `review-clean` before
 creating the pull request that closes an issue.
 
-Pull request text, commit messages and tracked files name no development
-tools and carry no "Generated with" lines or co-author trailers. The required
-check "No tool names in text, commits or files" also rejects a short list of
-banned words anywhere in them, test data and identifiers included;
+Pull request text, commit messages and tracked files other than README and
+`AGENTS.md` files name no development tools and carry no "Generated with"
+lines or co-author trailers. The required check "No tool names in text,
+commits or files" also rejects a short list of banned words anywhere in them,
+test data and identifiers included;
 [pr-hygiene.yml](.github/workflows/pr-hygiene.yml) holds both lists and the
 paths each exempts. Before creating the pull request, match the same patterns,
 case-insensitively, against the files (`git grep`), the paths (`git ls-files`)
