@@ -1497,11 +1497,9 @@ fn known_of_get_and_rle(axis: &'static str) -> Vec<Known<Kind>> {
     ]
     .map(Known::shared)
     .into();
-    // A check of the debug build alone: a release build does not make it. On a release build of
-    // Polars 2.2.0 the streaming engine gives the key of a group made of the runs wrong values, and
-    // panics on the partition of a window made of them in another context, which the grids do not
-    // meet, since they are built as a debug build; `unique` and `mode` of the runs in a select,
-    // which fail the check here, give the rows in the other order, which the line below names.
+    // A check of the debug build alone: a release build does not make it. Where the check fails
+    // for `unique` and `mode` of the runs in a select, a release build gives the rows in the other
+    // order, which the release line below names.
     if cfg!(debug_assertions) {
         known.push(
             Known::new(
