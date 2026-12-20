@@ -389,7 +389,7 @@ left out for other reasons:
 The engine's [start-up module](../crates/dageist-polars/src/startup.rs) lists
 each part with its reason. When `vendor/polars` moves to a new release, that
 module is checked against the new release's `on_startup.rs`; see
-[Move Polars To A New Release](how-to.md#move-polars-to-a-new-release).
+[Move Polars To A New Release](../.agents/skills/dageist-polars/references/move-polars.md).
 
 ## How Dageist Is Built
 
@@ -4055,7 +4055,7 @@ rewrites them. The test runs
 Polars on one thread in a process of its own, because Polars runs two sides of
 some operations in parallel and reports whichever fails first, which would
 give a different reason from run to run. The
-[refresh procedure](how-to.md#refresh-the-tables-of-allowed-combinations)
+[refresh procedure](../.agents/skills/dageist-catalogue/references/refresh-the-tables.md)
 says how to read the diff.
 
 Some rules are not Polars' to hold, and are named in `dageist_engine_contract::Rule`

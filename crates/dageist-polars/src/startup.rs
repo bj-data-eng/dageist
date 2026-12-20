@@ -56,7 +56,8 @@
 //! - Flushing at exit through Python's `atexit`, which [`PolarsSession`] replaces.
 //!
 //! When `vendor/polars` moves to a new release, the start-up code here is
-//! checked against that release's `on_startup.rs`; the how-to says so.
+//! checked against that release's `on_startup.rs`; the move procedure of the
+//! `dageist-polars` skill says so.
 
 use std::sync::Once;
 

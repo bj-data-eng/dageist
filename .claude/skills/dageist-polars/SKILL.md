@@ -7,8 +7,16 @@ description: Work on the Polars that dageist builds - the release pinned in vend
 
 The repository guide says what `vendor/polars` is and which checks a change to
 a manifest, `Cargo.lock`, `rust-toolchain.toml` or `vendor/polars` runs. The
-procedures are in [the how-to](../../../docs/how-to.md); this skill holds what
-they leave to judgement.
+procedures are in this skill's references; this skill holds what they leave to
+judgement:
+
+- [set-up-the-python-oracle.md](references/set-up-the-python-oracle.md): set up
+  the verified Python Polars environment.
+- [check-builder-results.md](references/check-builder-results.md): check the
+  builders' results against Python Polars.
+- [check-against-the-release.md](references/check-against-the-release.md):
+  check the build against the Polars release.
+- [move-polars.md](references/move-polars.md): move Polars to a new release.
 
 ## Build Polars As Its Release Does
 
@@ -16,11 +24,11 @@ they leave to judgement.
   versions and toolchain of the Python Polars release in `vendor/polars`, so
   the two can be compared. Never choose a subset of Polars' features by what
   the engine needs today. The feature list comes from the release itself, as
-  [moving Polars](../../../docs/how-to.md#move-polars-to-a-new-release)
+  [moving Polars](references/move-polars.md)
   derives it, and is derived again whenever the pin moves.
 - A departure from the release's features, crate patches, dependency
   versions or toolchain is the user's decision. The
-  [release check](../../../docs/how-to.md#check-the-build-against-the-polars-release)
+  [release check](references/check-against-the-release.md)
   lists each expected one with its reason.
 - Every profile unwinds on a panic: never build or measure with
   `panic = "abort"`, not even for a build kept only for comparison, since
@@ -41,7 +49,7 @@ they leave to judgement.
 ## Ask Python Polars
 
 - The oracle is the verified environment that
-  [the how-to](../../../docs/how-to.md#set-up-the-python-polars-oracle) sets up
+  [the oracle reference](references/set-up-the-python-oracle.md) sets up
   from the release's wheels.
 - `tmp/python` of the main checkout holds the release's Python Polars for
   quick experiments. Installing anything else into it, or deleting it, needs
@@ -77,7 +85,7 @@ repository, and no fix is sent upstream.
 - A report lists each Polars finding it adds, with the grid and `Known` line
   that name it and its draft's number, so that #292 can record it.
 - A deprecated form's bug is not drafted by default:
-  [omit the form](../../../docs/how-to.md#omit-a-deprecated-form) where the
+  [omit the form](../dageist-catalogue/references/omit-a-deprecated-form.md) where the
   current form covers it.
 
 ## Write A Draft
