@@ -32,6 +32,11 @@ they leave to judgement.
 - After the pin moves, the notes that keep items out of the catalogue in
   [`left_out.rs`](../../../crates/dageist-catalog/src/left_out.rs) are checked
   against the new release: a panic a note records may be fixed.
+- A branch's history is rebuilt only with commands that act on commits, such
+  as `rebase` and `cherry-pick`, never with a reset, clean or checkout over
+  `vendor/polars`. Afterwards the new tip's tree equals the old tip's, and
+  `git ls-tree <commit> vendor/polars .gitmodules` shows the same gitlink and
+  `.gitmodules` blob in every new commit.
 
 ## Ask Python Polars
 
@@ -47,6 +52,9 @@ they leave to judgement.
   take gigabytes in seconds.
 - The engine's own Polars stays the oracle for the tables, the grids and the
   campaigns.
+- A claim about what Polars accepts, refuses or gives, in an issue, a brief, a
+  review or a note, is probed in the pinned release before work rests on it.
+  A claim that is wrong is reported, not built on.
 
 ## Findings About Polars
 
@@ -66,6 +74,8 @@ repository, and no fix is sent upstream.
   and cites [#292](https://github.com/bj-data-eng/dageist/issues/292); it
   never cites a `tmp/` draft. A Polars issue is named only as the repository
   guide allows, from the one dageist issue that tracks it.
+- A report lists each Polars finding it adds, with the grid and `Known` line
+  that name it and its draft's number, so that #292 can record it.
 - A deprecated form's bug is not drafted by default:
   [omit the form](../../../docs/how-to.md#omit-a-deprecated-form) where the
   current form covers it.
