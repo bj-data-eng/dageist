@@ -10,7 +10,8 @@ catalogue batch lands, and edge cases wait for their own work. Verification
 has no time limit: each check runs to its end. These hold for every change to
 what the engine allows, refuses or reports, in every brief, whatever a brief
 leaves out. The commands are in the repository guide's command inventory and
-in [the how-to](../../../docs/how-to.md); this skill does not repeat them.
+in [the how-to](../../../docs/how-to.md); this skill does not repeat them. How a
+grid or a campaign is built, run and judged is in `dageist-fuzz`.
 
 A batch is a group of Polars operations catalogued together under one issue
 and landed as one pull request.
@@ -35,18 +36,14 @@ and landed as one pull request.
   harness in the same batch keeps the order. Every outcome other
   than agreement is a `Known` line with a true reason, scoped no wider than
   what it names. A change to a grid keeps or widens its coverage, shown by
-  its tally before and after. How to write one is in
-  [the how-to](../../../docs/how-to.md#hold-a-rule-to-polars-with-a-grid).
+  its tally before and after. How to write one is in `dageist-fuzz`.
 - **Grids run quick, never full.** Every run of the grids during a batch,
   between edits and at its end, is at `DAGEIST_GRID_SCALE=quick`, the grids
   that ask the rows of every cell included. A full run of every cell runs
   only when the user asks for one.
 - **Fuzz campaigns run only when the user asks.** A disagreement a campaign
   finds becomes a grid axis or cell first, then a walk fix or a `Known`
-  line. A fuzz limit is only for what a grid cannot hold (what the data
-  decide on rows, refusals Polars names in no fixed order, a cause in the
-  harness), and always has a Polars control, never a match of the
-  refusal's words alone.
+  line. What a fuzz limit may hold is in `dageist-fuzz`.
 - **Edge cases wait.** A batch fixes what its own entries need. A
   disagreement beyond them gets a `Known` line that cites the issue
   tracking it, and the batch goes on; the fix is later work.
@@ -112,13 +109,6 @@ A timeout is no substitute: memory fills before it ends the probe.
 
 ## What Review Rounds Have Found
 
-- A `Known` line's reason, and a comment on an axis, is checked against every
-  cell of its own grid, with each literal as the document builds it. A
-  reason carried over from another grid's line is checked again. Its pattern
-  names the table, class and form the reason speaks of, and does not rely on
-  Polars' behaviour to stay narrow.
-- Every branch the code tells apart has a cell, the default arm included; a
-  quick scale that thins an axis keeps one of each, shown by mutating each.
 - A new entry reaches every grid that iterates the catalogue, so the final
   run covers the whole `grids` and `tables` targets and the host, never a
   filter of them.
@@ -126,12 +116,6 @@ A timeout is no substitute: memory fills before it ends the probe.
 - New walk state reaches calls the batch does not name. The first brief
   lists every reader of it, each with a grid axis.
 - A claim about one of Polars' engines names it, the in-memory engine or the
-  streaming engine. The streaming engine runs a lazy frame by default. Every
-  grid of a step on a table has an engine axis.
-- A panic met in a new grid may already be a known Polars bug: search the
-  other grids' `Known` lines and the drafts in `tmp/polars-issues/` of the
-  main checkout, which a worktree does not share, before calling it a new
-  candidate. Findings about Polars itself follow
-  `dageist-polars`.
+  streaming engine. The streaming engine runs a lazy frame by default.
 - When `main` moves and its lock names crates the offline cache lacks, the
   work stops and the user is asked before anything is fetched.

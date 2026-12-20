@@ -13,7 +13,8 @@
 //!
 //! The fixed seed below runs with the engine's tests. [`a_campaign`] runs more
 //! on request, focused on chosen methods where it is asked to be, and
-//! [`replay_a_case`] replays one kept case; the how-to guide says how.
+//! [`replay_a_case`] replays one kept case; the campaigns reference of
+//! the `dageist-fuzz` skill says how.
 
 dageist_polars::declare_polars_allocator!();
 

@@ -21,7 +21,8 @@ under `ui/`. The view is built with React, Tailwind CSS and Vite.
 
 This repository's own skills are in [.agents/skills/](.agents/skills/):
 `dageist-catalogue` for any change to what the engine allows, refuses or
-reports, `dageist-polars` for the pinned Polars and findings about Polars, and
+reports, `dageist-fuzz` for building, running and judging grids and campaigns,
+`dageist-polars` for the pinned Polars and findings about Polars, and
 `dageist-view` for work under `ui/`. `.claude/skills/` holds identical copies
 of them; a change to a skill changes both copies.
 
@@ -419,13 +420,13 @@ it; it builds Polars. The editor, adapter and text integration targets are
 the longest; `DAGEIST_GRID_SAMPLE` projects a full run's time) and the
 campaign target's fixed seed and kept cases (`allowed_fuzz`); the
 campaigns are ignored and run on request, as
-[the how-to](docs/how-to.md#hold-a-rule-to-polars-with-a-grid) says.
+[the campaigns reference](.agents/skills/dageist-fuzz/references/campaigns.md) says.
 `python_builder_oracle` runs generated documents through the released
 Python Polars; it is ignored and runs on request in a verified Python
 environment, as [the how-to](docs/how-to.md#check-builder-results-against-python-polars)
 says. The campaign target's fixed seed and kept cases run in the profile
 `measure` too, and the debug run is a stricter pass, as
-[the how-to](docs/how-to.md#check-the-tables-against-polars) says:
+[the campaigns reference](.agents/skills/dageist-fuzz/references/campaigns.md) says:
 
 ```sh
 DAGEIST_GRID_SCALE=quick cargo test --offline --locked -p dageist-polars-fuzz
@@ -442,7 +443,7 @@ of Polars as the typed failure "Polars panicked" and is replaced, a grid in proc
 panic Polars catches on its own threads too and stops, naming the cell, where Polars answers a known question otherwise
 after one, a worker that ends or a child ended by a signal is an outcome, and a cell asked of the worker or in a child
 that does not answer in time is "Polars did not answer" and the run goes on. Their names, the cost and the tally's
-words are in [the how-to](docs/how-to.md#hold-a-grid-to-the-real-worker); the code is
+words are in [the worker parity reference](.agents/skills/dageist-fuzz/references/worker-parity.md); the code is
 [parity.rs](crates/dageist-polars/fuzz/src/parity.rs) and [panics.rs](crates/dageist-polars/fuzz/src/panics.rs).
 
 ```sh
