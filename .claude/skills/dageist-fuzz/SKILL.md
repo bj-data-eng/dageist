@@ -160,7 +160,11 @@ The procedures and commands are in this skill's references:
   `shared`, with a reason that says what varies.
 - A `Known` line for a check only a debug build of Polars makes, such as a
   `debug_assert!` or an overflow check, is pushed under
-  `cfg!(debug_assertions)`, and says what a release build does there.
+  `cfg!(debug_assertions)`, and says what a release build does there. An
+  outcome only a release build of Polars gives, as a wrap where a debug build
+  panics, is a line of its own under `cfg!(not(debug_assertions))`, which says
+  what a debug build does there, so that a run in the `measure` profile names
+  every cell too.
 - A panic met in a new grid may already be a known Polars bug: search the
   other grids' `Known` lines and the drafts in `tmp/polars-issues/` of the
   main checkout, which a worktree does not share, before calling it a new
