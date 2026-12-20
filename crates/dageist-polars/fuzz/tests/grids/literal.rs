@@ -48,6 +48,7 @@
 //! an issue is a difference this repository has not settled, and one that names a Polars bug
 //! candidate is Polars' own.
 
+use super::rolling::where_a_literal_does_not_cast;
 use dageist_catalog::allowed::{Context, Nested, Outer, Representative};
 use dageist_catalog::{Applies, Family, Kind as ParameterKind, ValueType};
 use dageist_fuzz::grid::{Choices, Grid, Known, Pattern, Scale, Verdicts};
@@ -674,18 +675,17 @@ fn temporal_function_against_column_grid() -> Verdicts<dageist_polars_fuzz::judg
 /// before the walk is asked, and every step that holds it is refused the same. A float with a
 /// fraction given an integer dtype is truncated, and is no such value.
 fn known_casts() -> Vec<Known<Kind>> {
-    vec![
-        Known::new(
+    [].into_iter()
+        .chain(where_a_literal_does_not_cast(
             Kind::BuildRefusesOnly,
-            Pattern::new(),
             "the value does not cast to the dtype it is given: an integer past its edges, a string \
              that is no number of it, a string given Boolean, a float that overflows it. The \
              engine refuses the step when it builds the literal, as Python's lit does, and the \
              walk allows it, though it could foretell it by casting the value as the catalogue \
              does (#225)",
-        )
-        .saying_one_of(&["conversion from `", "casting from ", "cannot cast "]),
-    ]
+            &["conversion from `", "casting from ", "cannot cast "],
+        ))
+        .collect::<Vec<_>>()
 }
 
 /// The integer literals that the catalogue, Polars or the rows refuse and the walk does not read.
@@ -693,7 +693,21 @@ fn known_integers() -> Vec<Known<Kind>> {
     vec![
         Known::new(
             Kind::BuildRefusesOnly,
-            Pattern::new(),
+            Pattern::new().contains_one_of(
+                "parameter",
+                [
+                    "(min_samples)",
+                    "(window_size)",
+                    "(ddof)",
+                    "(n)",
+                    "(offset)",
+                    "(limit)",
+                    "(decimals)",
+                    "(k)",
+                    "(digits)",
+                    "(length)",
+                ],
+            ),
             "the catalogue holds an integer literal to the range the parameter of Python's binding \
              takes, a count or an index that is negative or past an index of 32 bits, and refuses \
              one outside it when it builds the step, as Python does; the walk reads no literal's \
@@ -716,7 +730,10 @@ fn known_integers() -> Vec<Known<Kind>> {
         .saying("overflows on dataframe with height"),
         Known::new(
             Kind::Unbuildable,
-            Pattern::new(),
+            Pattern::new().one_of(
+                "parameter",
+                ["Expr.str.split_exact(n)", "Expr.str.splitn(n)"],
+            ),
             "a call that splits a string into a struct makes a field for each part it is told to \
              make, so a count above what memory holds is no cell to run",
         )
@@ -1046,7 +1063,14 @@ fn known_counts() -> Vec<Known<Kind>> {
         .saying("to `null` failed"),
         Known::new(
             Kind::Unbuildable,
-            Pattern::new(),
+            Pattern::new().one_of(
+                "parameter",
+                [
+                    "Expr.str.pad_end(length)",
+                    "Expr.str.pad_start(length)",
+                    "Expr.str.zfill(length)",
+                ],
+            ),
             "Polars never ends: it pads a string to the length it is given, so a length of \
              millions of characters is no cell to run within a cell's deadline",
         )
@@ -1077,7 +1101,14 @@ fn known_overflows() -> Vec<Known<Kind>> {
     vec![
         Known::new(
             Kind::PolarsPanicked,
-            Pattern::new(),
+            Pattern::new().one_of(
+                "parameter",
+                [
+                    "Expr.dot(other)",
+                    "Expr.pct_change(n)",
+                    "Expr.pow(exponent)",
+                ],
+            ),
             "Polars panics in a debug build where the arithmetic it does with a literal overflows: \
              a check that only a debug build makes, which a release build does not",
         )
@@ -1413,7 +1444,26 @@ fn known_panics_the_walk_does_not_refuse_yet() -> Vec<Known<Kind>> {
 fn known_strings_measured_as_1d() -> Known<Kind> {
     Known::new(
         Kind::WalkRefusesOnly,
-        Pattern::new(),
+        Pattern::new().one_of(
+            "parameter",
+            [
+                "Expr.and_(others)",
+                "Expr.clip(lower_bound)",
+                "Expr.clip(upper_bound)",
+                "Expr.or_(others)",
+                "Expr.replace(new)",
+                "Expr.replace(old)",
+                "Expr.replace_strict(default)",
+                "Expr.replace_strict(old)",
+                "Expr.str.head(n)",
+                "Expr.str.pad_end(length)",
+                "Expr.str.pad_start(length)",
+                "Expr.str.slice(length)",
+                "Expr.str.tail(n)",
+                "Expr.str.zfill(length)",
+                "Expr.xor(other)",
+            ],
+        ),
         "the tables were measured with the string 1d, which is no number, so they refuse at \
          execution a string of a number that Polars casts to the dtype it meets (#226)",
     )
@@ -1426,7 +1476,16 @@ fn known_strings_measured_as_1d() -> Known<Kind> {
 fn known_literal_cast_as_a_scalar() -> Known<Kind> {
     Known::new(
         Kind::WalkRefusesOnly,
-        Pattern::new(),
+        Pattern::new().one_of(
+                "parameter",
+                [
+                    "Expr.and_(others)",
+                    "Expr.is_between(upper_bound)",
+                    "Expr.replace_strict(default)",
+                    "Expr.replace_strict(new)",
+                    "Expr.replace_strict(old)",
+                ],
+            ),
         "a literal is a scalar, which Polars casts or broadcasts as it does not a column, and the \
          tables measure the argument as a column of its dtype: a Boolean met by a bitwise \
          operation with a list or an array, a string read as a bound of an interval of datetimes, \
@@ -1452,7 +1511,7 @@ fn known_nulls_beside_a_boolean() -> Known<Kind> {
 fn known_shift_filled_with_another_dtype() -> Known<Kind> {
     Known::new(
         Kind::WalkRefusesOnly,
-        Pattern::new(),
+        Pattern::new().is("parameter", "Expr.shift(fill_value)"),
         "the table of rows measured a shift filled with a value of another dtype than what it \
          shifts, on which Polars panics there, where Polars casts a typed literal to the dtype \
          of what it fills (#258)",
