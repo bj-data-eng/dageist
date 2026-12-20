@@ -60,9 +60,7 @@ A run can also have the real worker judge the cells a second time, with `DAGEIST
 
 A new grid lists no method, parameter, class, table or literal by hand. Some existing grids still do, such as
 the entry ids in `group_keys.rs` (`CUM_SUM_CALLS`), `named_and_indexed.rs`, `group.rs` and `kernels.rs`
-(`ROLLING_BY`), the classes in `horizontal.rs` and `gathering.rs` (`OF_EACH_DTYPE`), and the literals and units in
-`two_expressions.rs` and its copy in `horizontal.rs`
-([#560](https://github.com/bj-data-eng/dageist/issues/560) tracks those copies). Each axis comes from the
+(`ROLLING_BY`), and the classes in `horizontal.rs` and `gathering.rs` (`OF_EACH_DTYPE`). Each axis comes from the
 framework, and what an axis leaves out it names, with why:
 
 | What varies | Where it comes from |

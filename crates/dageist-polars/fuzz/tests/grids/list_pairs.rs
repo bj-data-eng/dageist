@@ -82,7 +82,7 @@ use polars::prelude::df;
 use serde_json::{Map, Value, json};
 
 use super::rolling::{ExpressionContext, Form, NO_CLASS, given, known_unbuildable, select};
-use super::two_expressions::{OF_EVERY_UNIT, SELECT_ONLY_ARGUMENTS, question as asked};
+use super::two_expressions::{SELECT_ONLY_ARGUMENTS, of_every_unit, question as asked};
 use super::value_methods::{Operand, known_operands, operand_forms, operands};
 
 /// A method of the batch.
@@ -651,9 +651,9 @@ fn units_grid() -> Verdicts<Outcome> {
 /// The lists and the arrays of every unit, zone and precision, stored in the world and built from
 /// the column of the unit.
 fn stored_units(name: &'static str) -> Choices<Held> {
+    let units = of_every_unit(name);
     let mut axis = Choices::new(name);
-    for label in OF_EVERY_UNIT {
-        let column = World::get().column(label);
+    for (label, column) in units.iter() {
         axis = axis.with(
             format!("built list of {label}"),
             Held::Built(column.clone(), Wrap::List),
@@ -668,7 +668,7 @@ fn stored_units(name: &'static str) -> Choices<Held> {
             .strip_prefix("List(")
             .or_else(|| label.strip_prefix("Array("));
         if column.depth() == 1
-            && inner.is_some_and(|inner| OF_EVERY_UNIT.iter().any(|unit| inner.starts_with(unit)))
+            && inner.is_some_and(|inner| units.labels().any(|unit| inner.starts_with(unit)))
         {
             axis = axis.with(format!("stored {label}"), Held::column(column));
         }

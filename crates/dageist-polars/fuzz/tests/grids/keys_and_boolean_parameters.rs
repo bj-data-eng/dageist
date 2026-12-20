@@ -81,7 +81,7 @@ use polars::prelude::{DataFrame, Engine, Series, df};
 use serde_json::{Map, Value, json};
 
 use super::rolling::{ExpressionContext, Form, NO_CLASS, given, known_unbuildable, select};
-use super::two_expressions::{OF_EVERY_UNIT, SELECT_ONLY_ARGUMENTS, question as asked};
+use super::two_expressions::{SELECT_ONLY_ARGUMENTS, of_every_unit, question as asked};
 use super::value_methods::{Operand, operand_forms, operands};
 
 /// An entry of the batch, or a control.
@@ -1111,8 +1111,8 @@ fn every_table_is_what_polars_says() {
 /// database holds at quick scale and in every name of it at full scale.
 fn receivers_of_every_unit() -> Choices<Receiver> {
     let mut axis = Choices::new("receiver");
-    for label in OF_EVERY_UNIT {
-        let held = World::get().column(label).clone();
+    for (label, held) in of_every_unit("receiver").iter() {
+        let held = held.clone();
         axis = axis
             .with(label, Receiver::Column(held.clone(), Form::Column))
             .with(format!("a list of {label}"), Receiver::List(held.clone()))

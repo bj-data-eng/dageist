@@ -89,7 +89,7 @@ use serde_json::{Map, Value, json};
 
 use super::rolling::{ExpressionContext, Form, NO_CLASS, given, known_unbuildable, select};
 use super::two_expressions::{
-    OF_EVERY_UNIT, SELECT_ONLY_ARGUMENTS, counts, of_every_unit, own_receivers, question as asked,
+    SELECT_ONLY_ARGUMENTS, counts, of_every_unit, own_receivers, question as asked,
     second_of_every_unit,
 };
 use super::value_methods::{Operand, operand_forms, operands};
@@ -754,8 +754,7 @@ fn nestings() -> [(&'static str, Vec<Wrap>); 5] {
 /// the other: the dtype that a list or an array gathers has them at every depth.
 fn nested(name: &'static str) -> Choices<Argument> {
     let mut axis = Choices::new(name);
-    for label in OF_EVERY_UNIT {
-        let column = World::get().column(label);
+    for (label, column) in of_every_unit(name).iter() {
         for (how, wraps) in nestings() {
             axis = axis.with(
                 format!("{label} {how}"),

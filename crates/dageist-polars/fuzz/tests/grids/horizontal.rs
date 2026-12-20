@@ -71,6 +71,7 @@ use polars::prelude::df;
 use serde_json::{Map, Value, json};
 
 use super::rolling::{ExpressionContext, Form, NO_CLASS, given, known_unbuildable, select};
+use super::two_expressions::{of_every_unit, second_of_every_unit};
 use super::value_methods::{Operand, operand_forms, operands};
 
 /// The functions a call of no expression is written for: Python takes all their expressions as
@@ -674,67 +675,6 @@ fn names_grid() -> Verdicts<Outcome> {
             |point, beside| point.beside = *beside,
         )
         .judge(|point| question.judge(point.case()))
-}
-
-/// The datetimes, the durations, the dates and the decimals the functions give a dtype of that
-/// differs with the time unit, the time zone or the precision of what they are given: each time
-/// unit of a datetime with and without a time zone, each time unit of a duration, a date, a decimal
-/// of two precisions, and an integer and a float, beside which a datetime or a decimal is met.
-const OF_EVERY_UNIT: [&str; 14] = [
-    "Datetime(ms)",
-    "Datetime(us)",
-    "Datetime(ns)",
-    "Datetime(ms, UTC)",
-    "Datetime(us, UTC)",
-    "Datetime(ns, UTC)",
-    "Duration(ms)",
-    "Duration(us)",
-    "Duration(ns)",
-    "Date",
-    "Decimal(10, 2)",
-    "Decimal(38, 10)",
-    "Int64",
-    "Float64",
-];
-
-/// The columns of every time unit, time zone and precision, each as the first or the second
-/// expression.
-fn of_every_unit(name: &'static str) -> Choices<Column> {
-    let mut axis = Choices::new(name);
-    for label in OF_EVERY_UNIT {
-        axis = axis.with(label, World::get().column(label).clone());
-    }
-    axis.leave_out(
-        "every other class",
-        "the grid crosses the time units, the time zones and the precisions a dtype of a call \
-         differs with: the grid of the pairs crosses every class beside every class, one of each \
-         time unit",
-    )
-}
-
-/// The second expression of the grid of the units: a column of every time unit, time zone and
-/// precision, and the literals with an explicit dtype: an integer, a float and a null.
-fn second_of_every_unit() -> Choices<Operand> {
-    let mut axis = Choices::new("operand");
-    for label in OF_EVERY_UNIT {
-        axis = axis.with(
-            label,
-            Operand::Column(World::get().column(label).clone(), Form::Column),
-        );
-    }
-    for (label, written, word) in [
-        ("2 as Int64", literals::Written::Integer(2), "Int64"),
-        ("1.5 as Float64", literals::Written::Float(1.5), "Float64"),
-        ("null as Int64", literals::Written::Null, "Int64"),
-    ] {
-        axis = axis.with(label, Operand::Literal(written, Some(word.to_owned())));
-    }
-    axis.leave_out(
-        "a literal without an explicit dtype",
-        "the walk gives such a number no class to meet a time unit, a time zone or a precision \
-         with, so it cannot tell what the call gives (#227): the grid of the forms of the second \
-         expression crosses it beside a column",
-    )
 }
 
 /// The grid of two expressions of every time unit, time zone and precision, the second also a
