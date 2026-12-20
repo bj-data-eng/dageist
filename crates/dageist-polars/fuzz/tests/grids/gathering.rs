@@ -601,9 +601,10 @@ const OF_EACH_DTYPE: [&str; 13] = [
 fn of_each_dtype(name: &'static str) -> Choices<Column> {
     World::get().classes(name).keep_unless(|label, _| {
         (!OF_EACH_DTYPE.contains(&label)).then(|| {
-            "three expressions are crossed with a class of each kind: the grid of the pairs crosses \
-             every class beside every class"
-                .to_owned()
+            format!(
+                "three expressions are crossed with a class of each kind: \
+                 {THE_PAIRS_CROSS_EVERY_COLUMN}"
+            )
         })
     })
 }
@@ -778,7 +779,7 @@ fn left_out_of_the_nestings(axis: Choices<Argument>) -> Choices<Argument> {
     )
     .leave_out(
         "an element of another class",
-        "it carries no unit, zone or precision, and the pairs grid crosses every class",
+        format!("it carries no unit, zone or precision, and {THE_PAIRS_CROSS_EVERY_COLUMN}"),
     )
     .leave_out(
         "an array of another width",
@@ -1365,8 +1366,8 @@ fn counted_conditions(name: &'static str) -> Choices<Argument> {
         .with("a typed null", held(Form::NullWithDtype, Vec::new()))
         .leave_out(
             "eager",
-            "`eager` of `arg_where` is in Python's signature and is not offered: it takes a Series, \
-             which a step does not hold",
+            "`eager` of `arg_where` is in Python's signature and is not offered: it takes a \
+             Series, which a step does not hold",
         )
 }
 

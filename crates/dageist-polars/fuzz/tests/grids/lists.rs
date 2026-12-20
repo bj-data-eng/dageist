@@ -2158,8 +2158,8 @@ fn known_literals() -> Vec<Known<Kind>> {
                             "-9.223372036854776e18",
                         ],
                     ),
-                "a count at the least `Int64` value is negated or taken from a length unchecked where \
-                 Polars resolves or executes the step, which panics in a build that checks \
+                "a count at the least `Int64` value is negated or taken from a length unchecked \
+                 where Polars resolves or executes the step, which panics in a build that checks \
                  overflow, as this one does, and wraps in a release build, which runs the step; \
                  the walk reads no value of a count (#229)",
             )
@@ -2447,20 +2447,17 @@ fn known_values() -> Vec<Known<Kind>> {
     // A check of the debug build alone: a release build does not make it, and the reason says what
     // it does instead.
     if cfg!(debug_assertions) {
-        known.push(
-            shared(
-                Known::new(
-                    Kind::PolarsRefusesOnly,
-                    Pattern::new()
-                        .contains_one_of("call", ["diff(n) null_behavior drop"]),
-                    "`diff` that drops the values it cannot make takes the count off the length of each \
-                     list unchecked: where a list is shorter than the count, a build that checks \
-                     overflow, as this one does, panics, and a release build refuses with a \
-                     difference of lengths; the data decide it",
-                )
-                .saying("Polars panicked"),
-            ),
-        );
+        known.push(shared(
+            Known::new(
+                Kind::PolarsRefusesOnly,
+                Pattern::new().contains_one_of("call", ["diff(n) null_behavior drop"]),
+                "`diff` that drops the values it cannot make takes the count off the length of \
+                 each list unchecked: where a list is shorter than the count, a build that checks \
+                 overflow, as this one does, panics, and a release build refuses with a difference \
+                 of lengths; the data decide it",
+            )
+            .saying("Polars panicked"),
+        ));
     }
     known
 }

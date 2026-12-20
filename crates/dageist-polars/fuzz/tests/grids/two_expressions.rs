@@ -398,7 +398,8 @@ pub(super) fn receivers() -> Choices<Column> {
 
 /// The columns that stand as the first expression where a grid crosses what follows it: an integer,
 /// a float, a string, a Boolean, a date and a `Datetime`, so that the classes the functions give a
-/// number for, refuse or cast are each met. The grid of the pairs crosses every class.
+/// number for, refuse or cast are each met. The grid of the pairs crosses every column of the world
+/// in a full run, and one column of each dtype group in a quick run.
 pub(super) fn own_receivers() -> Choices<Column> {
     let mut axis = Choices::new("receiver");
     for label in [
@@ -413,8 +414,10 @@ pub(super) fn own_receivers() -> Choices<Column> {
     }
     axis.leave_out(
         "every other class",
-        "the grid crosses what follows the first expression with an integer, a float, a string, a \
-         Boolean, a date and a Datetime: the grid of the pairs crosses every class",
+        format!(
+            "the grid crosses what follows the first expression with an integer, a float, a \
+             string, a Boolean, a date and a Datetime: {THE_PAIRS_CROSS_EVERY_COLUMN}"
+        ),
     )
 }
 
