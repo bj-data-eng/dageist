@@ -166,11 +166,13 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::FoldedFunctionIsNoJoinKey => {
             "A join key must not hold `pl.datetime` or `pl.duration` of literals only. Read a column in one of its arguments, or add the column with `with_columns` in a step before the join."
         }
-        // Polars' streaming engine plans such a `group_by` from a table pruned to no column and
-        // sizes the window from it: with the window in an aggregation or a `having` predicate and
-        // more groups than rows it reads out of bounds and the process ends with a segmentation
-        // fault, and with the window as a key it gives the window's value once and uninitialized
-        // memory for the rest (Python Polars 2.2.0). The engine asks Polars' own expression
+        // Polars plans such a `group_by` from a table pruned to no column and sizes the window
+        // from it: with the window in an aggregation or a `having` predicate and more groups than
+        // rows it reads out of bounds, in its in-memory engine and its streaming engine, and the
+        // process ends with a signal, a segmentation fault among them, or the group by gives its
+        // groups, by what the memory holds, which differs by build profile and from run to run;
+        // with the window as a key it gives the window's value once and uninitialized memory for
+        // the rest (Python Polars 2.2.0). The engine asks Polars' own expression
         // analysis, against the table the step reads, whether each key, predicate and aggregation
         // reads a column and whether each key is one value.
         Rule::GroupWindowReadsTheTable => {

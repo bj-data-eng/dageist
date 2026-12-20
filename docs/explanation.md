@@ -2064,8 +2064,9 @@ it:
 - **A window in a group by that reads no column of the table.** Where no key, condition of `having` or aggregate reads a
   column and one key is not one value, Polars plans the groups from a table it has pruned to no column, and sizes the
   rows of a window from no column. A window in an aggregate or in a condition, where the keys make more groups than the
-  table has rows, reads past what it holds and ends Polars' process with a segmentation fault in its in-memory and
-  streaming engines (the engine's own process aborts), so `group_by(pl.int_range(0,
+  table has rows, reads past what it holds in Polars' in-memory and streaming engines, and its process ends with a
+  signal, a segmentation fault among them, or the group by gives its groups, by what the memory holds, which differs by
+  build profile and from run to run (the engine's own process aborts), so `group_by(pl.int_range(0,
   3)).agg(x=pl.lit(1).sum().over(pl.lit(2)))` of a table of no rows ends it. A key that is a window which gives one
   value of values that are not one value, as the sum, the first or the largest of a range over a literal partition does,
   is given that value once and the bytes of memory that held nothing for the rest:
