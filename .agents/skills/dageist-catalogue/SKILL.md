@@ -10,7 +10,8 @@ catalogue batch lands, and edge cases wait for their own work. Verification
 has no time limit: each check runs to its end. These hold for every change to
 what the engine allows, refuses or reports, in every brief, whatever a brief
 leaves out. The commands are in the repository guide's command inventory and
-in [the how-to](../../../docs/how-to.md); this skill does not repeat them.
+in [the how-to](../../../docs/how-to.md); this skill does not repeat them. How a
+grid or a campaign is built, run and judged is in `dageist-fuzz`.
 
 A batch is a group of Polars operations catalogued together under one issue
 and landed as one pull request.
@@ -35,18 +36,14 @@ and landed as one pull request.
   harness in the same batch keeps the order. Every outcome other
   than agreement is a `Known` line with a true reason, scoped no wider than
   what it names. A change to a grid keeps or widens its coverage, shown by
-  its tally before and after. How to write one is in
-  [the how-to](../../../docs/how-to.md#hold-a-rule-to-polars-with-a-grid).
+  its tally before and after. How to write one is in `dageist-fuzz`.
 - **Grids run quick, never full.** Every run of the grids during a batch,
   between edits and at its end, is at `DAGEIST_GRID_SCALE=quick`, the grids
   that ask the rows of every cell included. A full run of every cell runs
   only when the user asks for one.
 - **Fuzz campaigns run only when the user asks.** A disagreement a campaign
   finds becomes a grid axis or cell first, then a walk fix or a `Known`
-  line. A fuzz limit is only for what a grid cannot hold (what the data
-  decide on rows, refusals Polars names in no fixed order, a cause in the
-  harness), and always has a Polars control, never a match of the
-  refusal's words alone.
+  line. What a fuzz limit may hold is in `dageist-fuzz`.
 - **Edge cases wait.** A batch fixes what its own entries need. A
   disagreement beyond them gets a `Known` line that cites the issue
   tracking it, and the batch goes on; the fix is later work.
@@ -77,9 +74,74 @@ and landed as one pull request.
   expression Polars is meant to refuse but panics on instead, such as a
   string given as an offset, is refused by a rule. Polars' documentation and
   typing, the same expression in another context or engine, and upstream's
-  answer show what it is meant to accept. A value that makes an otherwise
-  valid expression fail, such as a date out of the range of `Date`, is not
-  refused.
+  answer show what it is meant to accept, and so do neighbouring methods
+  that take the same argument. A value that makes an otherwise valid
+  expression fail, such as a date out of the range of `Date`, is not refused.
+- **A value that is wrong whatever the rows is refused.** An expression whose
+  value is wrong whatever the rows, such as a silent wrap in a release build,
+  is refused by a rule, like one Polars panics on. A cell that panics in a
+  debug build is probed in the release wheel too, and a difference only the
+  debug build makes is named so in its `Known` line.
+
+## Write A Rule
+
+- A rule's statement names what it refuses and one reason that is true in
+  both Polars engines, on a table with rows and on one with none. A clause
+  that holds for some cases, or for one engine, goes in a `Known` line scoped
+  to those cells; the rest of a message follows `TERMINOLOGY.md`.
+- Where a rule judges several parts of one call, it follows the order in
+  which Polars checks them: read that order in the native code in
+  `vendor/polars`, probe each branch, and give the first check that answers,
+  such as a null list answering with nulls, before the later ones.
+- A rule judges only what the document writes, such as a list literal. What
+  depends on the value of an expression is left to Polars, with a `Known` line
+  where Polars refuses.
+- A rule that reads a time unit, a time zone or a precision reads it inside
+  `List` and `Array` at every depth.
+- The walk claims a dtype in full only where it knows its time unit, time
+  zone, precision and scale, width and fields, and otherwise claims the class
+  alone.
+
+## Test A Change
+
+- For each new or changed entry, rule or builder, apply two mutations in
+  place, such as a wrong result dtype in one builder and one new rule turned
+  off. Run the grids at quick scale on each, keep each diff beside its log
+  with the number of failing cells and tests, and revert it with `git
+  checkout` of the files it changed before the final run. A mutation is never
+  committed.
+- Grids compare what is allowed, refused and planned, not values, so each new
+  builder has a value test in `crates/dageist-polars/src/catalog/tests/`. Its
+  expected values are derived independently, by hand or from the Python
+  Polars release, with the derivation in the test's comment, and mutating the
+  builder makes it fail.
+- Build each entry as Python Polars builds it: read Python's wrapper of the
+  method in `vendor/polars/py-polars` (`api/polars/python.txt` shows which
+  methods are built in Python) and give the builder the same behavior, what
+  the wrapper changes included, such as one row for a table of no column. A
+  value test covers each case the wrapper changes.
+- A value test of a parameter with options uses inputs on which each option
+  gives a different result, and mutating each option makes it fail.
+- A new engine question and each new branch of the editor get an
+  editor-level test of every arm, an engine failure (`QueryError::Engine`)
+  included. A new question is also added to the contract's wire tests in
+  `crates/dageist-engine-contract/tests/`.
+
+## Commit And Report
+
+- The test-only commit holds the grids and no `Known` line that excuses a
+  failing cell. The commit that adds an entry or a fix carries the `Known`
+  lines its cells need, and generated files go in the commit of their source.
+- A commit's `Refs:` lines name the issue it serves and each issue its own
+  added lines cite, and no other.
+- Every check of the final run exits 0 in that run; a check rerun alone after
+  a fix does not replace it. The report lists each command of that run with
+  its exit code and log path, and quotes tally counts from its log
+  (`-- --nocapture` for the `grids` target).
+- After the last refresh, recount every number in `docs/` that the change
+  moves (entries, rules, contexts, classes, the corpus's documents and its
+  size, grids) from the refreshed fixtures, and give the command in the
+  report.
 
 ## Probe Polars Within A Bound
 
@@ -106,32 +168,25 @@ A timeout is no substitute: memory fills before it ends the probe.
 - A method is not held back because a promise it makes about the data can be
   false, as `set_sorted`'s can. Grid cells whose outcome then depends on the
   rows are `Known` lines decided by the data.
+- A note in `left_out.rs` that keeps an item out is checked, before it is
+  written or kept, against the walk (does a mechanism already do what it says
+  is missing?) and against Polars (does the panic or refusal it names still
+  happen in the pinned release?).
 - Progress is the falling count of `NotYetCatalogued` items in
   [`left_out.rs`](../../../crates/dageist-catalog/src/left_out.rs); a batch
   report gives it before and after.
 
 ## What Review Rounds Have Found
 
-- A `Known` line's reason, and a comment on an axis, is checked against every
-  cell of its own grid, with each literal as the document builds it. A
-  reason carried over from another grid's line is checked again. Its pattern
-  names the table, class and form the reason speaks of, and does not rely on
-  Polars' behaviour to stay narrow.
-- Every branch the code tells apart has a cell, the default arm included; a
-  quick scale that thins an axis keeps one of each, shown by mutating each.
 - A new entry reaches every grid that iterates the catalogue, so the final
   run covers the whole `grids` and `tables` targets and the host, never a
   filter of them.
 - A check that fails once and passes on a rerun is a finding, not a pass.
 - New walk state reaches calls the batch does not name. The first brief
-  lists every reader of it, each with a grid axis.
+  lists every reader of it, including each expression walked twice (a join's
+  `on`) and each named before it is walked (a condition), each with a grid
+  axis or a test.
 - A claim about one of Polars' engines names it, the in-memory engine or the
-  streaming engine. The streaming engine runs a lazy frame by default. Every
-  grid of a step on a table has an engine axis.
-- A panic met in a new grid may already be a known Polars bug: search the
-  other grids' `Known` lines and the drafts in `tmp/polars-issues/` of the
-  main checkout, which a worktree does not share, before calling it a new
-  candidate. Findings about Polars itself follow
-  `dageist-polars`.
+  streaming engine. The streaming engine runs a lazy frame by default.
 - When `main` moves and its lock names crates the offline cache lacks, the
   work stops and the user is asked before anything is fetched.

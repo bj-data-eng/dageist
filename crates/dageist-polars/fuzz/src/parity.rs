@@ -19,11 +19,13 @@
 //! column cuts build documents that select but compare the walk with Polars' acceptance of a cut or
 //! a count without running their rows, so the worker would be given a document that makes a range
 //! no one has counted. The other three, the grids of windows in a group by and of window keys, ask
-//! each cell in a child process, because a cell may end the process it is asked in. The how-to
+//! each cell in a child process, because a cell may end the process it is asked in. The
+//! [worker parity reference](../../../../.agents/skills/dageist-fuzz/references/worker-parity.md)
 //! names them.
 //!
 //! `DAGEIST_GRID_WORKER` names the built worker by absolute path, which asks for it; the
-//! [how-to](../../../../docs/how-to.md#hold-a-grid-to-the-real-worker) builds it. A run without the
+//! [worker parity reference](../../../../.agents/skills/dageist-fuzz/references/worker-parity.md)
+//! builds it. A run without the
 //! variable gives no cell to the worker and the tally says so. `DAGEIST_GRID_WORKER_EVERY=<n>`
 //! gives the worker one cell in `n`, the cells being chosen by a hash of the cell's document, so a
 //! run gives it the same cells at any number of threads. Each cell the worker did not judge is

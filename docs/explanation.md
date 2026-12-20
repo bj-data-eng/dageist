@@ -4436,7 +4436,7 @@ to run. A difference is the finding `asker-differs-from-the-engine`. The case is
 document's own text, so a kept case replays exactly. A campaign draws its methods
 evenly, or focused on chosen methods so that every case holds one of them, which keeps
 a batch of new methods checked against the rest as deeply however many the catalogue
-holds. The [how-to](how-to.md#check-the-tables-against-polars) says how to run it for
+holds. The [campaigns reference](../.agents/skills/dageist-fuzz/references/campaigns.md) of the `dageist-fuzz` skill says how to run it for
 longer, to focus it and to replay a case.
 
 Each case of a campaign is timed, in the campaign's own process, because a case that Polars
@@ -5085,7 +5085,7 @@ after the call to Polars'.
 
 A grid is cheap to run, so it is a gate of the engine's tests and a campaign is not one for each change: the
 campaigns explore how calls compose, in the background, and a finding becomes a new choice or a new axis of a grid,
-as [the how-to](how-to.md#hold-a-rule-to-polars-with-a-grid) says. A run judges every choice of every axis unless it asks for a quick one, and a sample of each grid projects
+as [the grids reference](../.agents/skills/dageist-fuzz/references/grids.md) of the `dageist-fuzz` skill says. A run judges every choice of every axis unless it asks for a quick one, and a sample of each grid projects
 how long the whole would take; five grids of the literals ask the rows of every cell too.
 
 ## What The Step Editor Storyboard Has Settled

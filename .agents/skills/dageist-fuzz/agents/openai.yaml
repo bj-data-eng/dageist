@@ -1,0 +1,4 @@
+interface:
+  display_name: "Dageist Fuzz"
+  short_description: "Build, run and judge the grids and campaigns"
+  default_prompt: "Use $dageist-fuzz for this grid or campaign work."
