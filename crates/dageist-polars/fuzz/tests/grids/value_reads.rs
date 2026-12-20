@@ -1500,7 +1500,8 @@ fn known_of_get_and_rle(axis: &'static str) -> Vec<Known<Kind>> {
     // A check of the debug build alone: a release build does not make it. On a release build of
     // Polars 2.2.0 the streaming engine gives the key of a group made of the runs wrong values, and
     // panics on the partition of a window made of them in another context, which the grids do not
-    // meet, since they are built as a debug build.
+    // meet, since they are built as a debug build; `unique` and `mode` of the runs in a select,
+    // which fail the check here, give the rows in the other order, which the line below names.
     if cfg!(debug_assertions) {
         known.push(
             Known::new(
@@ -1512,6 +1513,28 @@ fn known_of_get_and_rle(axis: &'static str) -> Vec<Known<Kind>> {
                  makes of the dtypes of the keys; Polars' main branch answers both (#292)",
             )
             .saying("df.columns().iter().zip(self.schema.iter_values())")
+            .shared(),
+        );
+    }
+    // An outcome of a release build alone: a build with debug assertions fails the check of the
+    // line above where this one gives the rows.
+    if cfg!(not(debug_assertions)) {
+        known.push(
+            Known::new(
+                Kind::DtypeDiffers,
+                Pattern::new()
+                    .contains_one_of(axis, ["Expr.rle then unique", "Expr.rle then mode"])
+                    .one_of("engine", STREAMS)
+                    .is("context", "select")
+                    .is("form", "a column"),
+                "the streaming engine of Polars 2.2.0 executes `rle` with the fields of its struct \
+                 in the other order, `value` before `len`, so `unique` and `mode` of the runs of a \
+                 column in a select, which keep the struct, give the rows with `value` before \
+                 `len` where Polars resolves `len` before `value`, and the in-memory engine gives \
+                 them as it resolves them; a build with debug assertions fails a check of the \
+                 dtypes of the keys of both (a Polars bug candidate, #292)",
+            )
+            .saying("the rows give Struct(value:")
             .shared(),
         );
     }
