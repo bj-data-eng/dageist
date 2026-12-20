@@ -702,16 +702,17 @@ fn known_nested_values(axis: &'static str) -> Vec<Known<Kind>> {
             Known::new(
                 Kind::PolarsPanicked,
                 Pattern::new().contains_one_of(axis, ["list.concat"]),
-                "`concat` of a column and a numeric literal without an explicit dtype resolves to \
-                 lists of the column's dtype, where the result of execution holds the supertype \
-                 with the number's, and a key made of it fails Polars' own check of the resolved \
-                 schema's dtype, the `debug_assert!` of `polars-expr/src/hash_keys.rs`, which \
-                 fires only in a build with debug assertions, as this one is, and a release build \
-                 does not check, so that the step runs on the engine the grid asks, the streaming \
-                 engine that Polars picks for the query, but where the class is `Date`, `Time`, \
-                 `Datetime` or `Duration`, or a list of one of them: there the streaming engine \
-                 panics in the row encoding of the key, \"Unsupported in row encoding\" (a \
-                 Polars bug candidate, #292)",
+                "`concat` of a column and a numeric literal without an explicit dtype is planned \
+                 with lists of Unknown where the column is a date, a time, a datetime, a duration \
+                 or a list of one of them, and with lists of another dtype than the rows hold \
+                 elsewhere, since the result of execution holds the supertype with the number's: \
+                 a key made of it fails Polars' own check of the resolved schema's dtype, the \
+                 `debug_assert!` of `polars-expr/src/hash_keys.rs`, which fires only in a build \
+                 with debug assertions, as this one is, and a release build does not check, so \
+                 that the step runs on the engine the grid asks, the streaming engine that Polars \
+                 picks for the query, except for those classes, where the streaming engine panics \
+                 in the row encoding of the key, \"Unsupported in row encoding\" (a Polars bug \
+                 candidate, #292)",
             )
             .saying("df.columns().iter().zip(self.schema.iter_values())")
             .shared(),
