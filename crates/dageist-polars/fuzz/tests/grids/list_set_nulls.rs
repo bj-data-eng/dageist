@@ -706,7 +706,8 @@ fn known() -> Vec<Known<Kind>> {
             "the tables measure a set method in a pivot's aggregate on the rows of the table, where \
              Polars' kernel asserts that the two lists are as many as one another and panics on the \
              group of one beside the lists of the table, and the walk keeps the refusal the tables \
-             record: the data decide, and the panic is a Polars bug candidate (#292)",
+             record: the data decide whether the two lists are as many, and Polars panics where \
+             they are not (a Polars bug candidate, #292)",
         )
         .saying("Polars panicked"),
         Known::new(

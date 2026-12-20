@@ -1105,8 +1105,8 @@ fn known() -> Vec<Known<Kind>> {
                 "Polars resolves the strict replacement of a struct as the dtype it is asked for \
                  at schema resolution and executes it as a struct, so that its schema and its rows \
                  disagree, which the walk reports as the refusal at execution, as it does where \
-                 Polars resolves a schema of another dtype than the rows give: stricter by design, \
-                 and a candidate to report to Polars",
+                 Polars resolves a schema of another dtype than the rows give: stricter by design \
+                 (a Polars bug candidate, #292)",
             )
             .saying("and the rows give Struct"),
         ]
@@ -1228,8 +1228,8 @@ fn known_stricter() -> Vec<Known<Kind>> {
             "Polars resolves the strict replacement of an array of strings as String at schema \
              resolution and executes it as an array of strings, so that its schema and its rows \
              disagree, which the walk reports as the refusal at execution, as it does where Polars \
-             resolves a schema of another dtype than the rows give: stricter by design, and a \
-             candidate to report to Polars",
+             resolves a schema of another dtype than the rows give: stricter by design (a Polars \
+             bug candidate, #292)",
         )
         .saying("the schema says String and the rows give Array(String"),
         Known::new(
@@ -1442,14 +1442,15 @@ fn known_literal_values() -> Vec<Known<Kind>> {
             Kind::PolarsPanicked,
             Pattern::new().is("dtype", "Date"),
             "Polars panics where a date literal is out of the range of dates it holds, when it \
-             makes the value to meet the column (a Polars bug candidate)",
+             makes the value to meet the column (a Polars bug candidate, #292)",
         )
         .saying("Polars panicked: out-of-range date"),
         Known::new(
             Kind::PolarsPanicked,
             Pattern::new().one_of("dtype", ["Datetime(us)", "Datetime(us, UTC)"]),
             "Polars panics when a replacement casts a Datetime at the edge of the physical i64 \
-             range to a string, which is outside the range it can format (a Polars bug candidate)",
+             range to a string, which is outside the range it can format (a Polars bug candidate, \
+             #292)",
         )
         .saying("Polars panicked: invalid or out-of-range datetime"),
         Known::new(

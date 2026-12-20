@@ -1071,8 +1071,8 @@ fn known_polars() -> Vec<Known<Kind>> {
              the variance of a Date, a Datetime and a Time, and each of the five of a narrow \
              float, of strings and of nulls, as Float64, so that its schema and its rows disagree, \
              which the walk reports as the refusal at execution, as it does where Polars resolves \
-             a schema of another dtype than the rows give: stricter by design, and a candidate to \
-             report to Polars (a build of its main branch has fixed all but the nulls)",
+             a schema of another dtype than the rows give: stricter by design; a build of its main \
+             branch has fixed all but the nulls (a Polars bug candidate, #292)",
         )
         .saying("and the rows give Float"),
     ]

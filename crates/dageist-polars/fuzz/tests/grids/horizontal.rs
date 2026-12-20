@@ -59,7 +59,8 @@
 //!   function with its base arguments;
 //! - three expressions are crossed with a class of each kind, and a call of more with the classes
 //!   that decide what the functions give of integers, floats, strings and datetimes: the grid of
-//!   the pairs crosses every class beside every class.
+//!   the pairs crosses every column of the world beside every column in a full run, and one column
+//!   of each dtype group beside one of each in a quick run.
 
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
 use dageist_polars_fuzz::contexts;
@@ -71,6 +72,7 @@ use polars::prelude::df;
 use serde_json::{Map, Value, json};
 
 use super::rolling::{ExpressionContext, Form, NO_CLASS, given, known_unbuildable, select};
+use super::two_expressions::{THE_PAIRS_CROSS_EVERY_COLUMN, of_every_unit, second_of_every_unit};
 use super::value_methods::{Operand, operand_forms, operands};
 
 /// The functions a call of no expression is written for: Python takes all their expressions as
@@ -368,7 +370,8 @@ fn receivers() -> Choices<Column> {
 /// The columns that stand as the first expression where a grid crosses what follows it: an integer,
 /// a float, a string, a Boolean, a date and a datetime, so that the classes the functions give an
 /// integer, a float, a string, a Boolean and a datetime for are each met. The grid of the pairs
-/// crosses every class.
+/// crosses every column of the world in a full run, and one column of each dtype group in a quick
+/// run.
 fn own_receivers() -> Choices<Column> {
     let mut axis = Choices::new("receiver");
     for label in [
@@ -383,8 +386,10 @@ fn own_receivers() -> Choices<Column> {
     }
     axis.leave_out(
         "every other class",
-        "the grid crosses what follows the first expression with an integer, a float, a string, a \
-         Boolean, a date and a datetime: the grid of the pairs crosses every class",
+        format!(
+            "the grid crosses what follows the first expression with an integer, a float, a \
+             string, a Boolean, a date and a datetime: {THE_PAIRS_CROSS_EVERY_COLUMN}"
+        ),
     )
 }
 
@@ -411,9 +416,10 @@ const OF_EACH_DTYPE: [&str; 12] = [
 fn of_each_dtype(name: &'static str) -> Choices<Column> {
     World::get().classes(name).keep_unless(|label, _| {
         (!OF_EACH_DTYPE.contains(&label)).then(|| {
-            "three expressions are crossed with a class of each kind: the grid of the pairs crosses \
-             every class beside every class"
-                .to_owned()
+            format!(
+                "three expressions are crossed with a class of each kind: \
+                 {THE_PAIRS_CROSS_EVERY_COLUMN}"
+            )
         })
     })
 }
@@ -676,67 +682,6 @@ fn names_grid() -> Verdicts<Outcome> {
         .judge(|point| question.judge(point.case()))
 }
 
-/// The datetimes, the durations, the dates and the decimals the functions give a dtype of that
-/// differs with the time unit, the time zone or the precision of what they are given: each time
-/// unit of a datetime with and without a time zone, each time unit of a duration, a date, a decimal
-/// of two precisions, and an integer and a float, beside which a datetime or a decimal is met.
-const OF_EVERY_UNIT: [&str; 14] = [
-    "Datetime(ms)",
-    "Datetime(us)",
-    "Datetime(ns)",
-    "Datetime(ms, UTC)",
-    "Datetime(us, UTC)",
-    "Datetime(ns, UTC)",
-    "Duration(ms)",
-    "Duration(us)",
-    "Duration(ns)",
-    "Date",
-    "Decimal(10, 2)",
-    "Decimal(38, 10)",
-    "Int64",
-    "Float64",
-];
-
-/// The columns of every time unit, time zone and precision, each as the first or the second
-/// expression.
-fn of_every_unit(name: &'static str) -> Choices<Column> {
-    let mut axis = Choices::new(name);
-    for label in OF_EVERY_UNIT {
-        axis = axis.with(label, World::get().column(label).clone());
-    }
-    axis.leave_out(
-        "every other class",
-        "the grid crosses the time units, the time zones and the precisions a dtype of a call \
-         differs with: the grid of the pairs crosses every class beside every class, one of each \
-         time unit",
-    )
-}
-
-/// The second expression of the grid of the units: a column of every time unit, time zone and
-/// precision, and the literals with an explicit dtype: an integer, a float and a null.
-fn second_of_every_unit() -> Choices<Operand> {
-    let mut axis = Choices::new("operand");
-    for label in OF_EVERY_UNIT {
-        axis = axis.with(
-            label,
-            Operand::Column(World::get().column(label).clone(), Form::Column),
-        );
-    }
-    for (label, written, word) in [
-        ("2 as Int64", literals::Written::Integer(2), "Int64"),
-        ("1.5 as Float64", literals::Written::Float(1.5), "Float64"),
-        ("null as Int64", literals::Written::Null, "Int64"),
-    ] {
-        axis = axis.with(label, Operand::Literal(written, Some(word.to_owned())));
-    }
-    axis.leave_out(
-        "a literal without an explicit dtype",
-        "the walk gives such a number no class to meet a time unit, a time zone or a precision \
-         with, so it cannot tell what the call gives (#227): the grid of the forms of the second \
-         expression crosses it beside a column",
-    )
-}
-
 /// The grid of two expressions of every time unit, time zone and precision, the second also a
 /// literal.
 fn units_grid() -> Verdicts<Outcome> {
@@ -891,8 +836,10 @@ fn own_receivers_again() -> Choices<Column> {
     }
     axis.leave_out(
         "every other class",
-        "the separators are crossed with the classes that decide what `concat_str` gives of an \
-         integer, a string, a Boolean and a null: the grid of the pairs crosses every class",
+        format!(
+            "the separators are crossed with the classes that decide what `concat_str` gives of \
+             an integer, a string, a Boolean and a null: {THE_PAIRS_CROSS_EVERY_COLUMN}"
+        ),
     )
 }
 

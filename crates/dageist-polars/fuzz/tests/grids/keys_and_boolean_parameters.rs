@@ -81,7 +81,9 @@ use polars::prelude::{DataFrame, Engine, Series, df};
 use serde_json::{Map, Value, json};
 
 use super::rolling::{ExpressionContext, Form, NO_CLASS, given, known_unbuildable, select};
-use super::two_expressions::{OF_EVERY_UNIT, SELECT_ONLY_ARGUMENTS, question as asked};
+use super::two_expressions::{
+    SELECT_ONLY_ARGUMENTS, THE_PAIRS_CROSS_EVERY_COLUMN, of_every_unit, question as asked,
+};
 use super::value_methods::{Operand, operand_forms, operands};
 
 /// An entry of the batch, or a control.
@@ -618,8 +620,10 @@ fn kinds(name: &'static str) -> Choices<Operand> {
     }
     axis.leave_out(
         "every other class",
-        "the grid crosses a key of an integer, a float, a string, a Boolean, a date, a datetime, a \
-         list, a struct and a null: the grid of the pairs crosses every class beside every class",
+        format!(
+            "the grid crosses a key of an integer, a float, a string, a Boolean, a date, a \
+             datetime, a list, a struct and a null: {THE_PAIRS_CROSS_EVERY_COLUMN}"
+        ),
     )
 }
 
@@ -650,7 +654,9 @@ fn own_receivers() -> Choices<Receiver> {
     axis.leave_out(
         "every other class",
         "the grid crosses a receiver of an integer, a float, a string, a Boolean, a date and a \
-         datetime: the grid of the receivers crosses every class beside a key of every class",
+         datetime: the grid of the receivers crosses every column of the world beside a key of \
+         every column in a full run, and one column of each dtype group beside one of each in a \
+         quick run",
     )
 }
 
@@ -889,8 +895,10 @@ fn forms_verdicts() -> Verdicts<Outcome> {
     }
     let firsts = firsts.leave_out(
         "every other class",
-        "the grid crosses the forms of a first key of an integer, a string, a datetime and a list: \
-         the grid of the pairs crosses every class as a column",
+        format!(
+            "the grid crosses the forms of a first key of an integer, a string, a datetime and a \
+             list: {THE_PAIRS_CROSS_EVERY_COLUMN}, each key as a column"
+        ),
     );
     Grid::<Point>::new("keys-forms")
         .axis(
@@ -1111,8 +1119,8 @@ fn every_table_is_what_polars_says() {
 /// database holds at quick scale and in every name of it at full scale.
 fn receivers_of_every_unit() -> Choices<Receiver> {
     let mut axis = Choices::new("receiver");
-    for label in OF_EVERY_UNIT {
-        let held = World::get().column(label).clone();
+    for (label, held) in of_every_unit("receiver").iter() {
+        let held = held.clone();
         axis = axis
             .with(label, Receiver::Column(held.clone(), Form::Column))
             .with(format!("a list of {label}"), Receiver::List(held.clone()))
@@ -1162,7 +1170,8 @@ fn receivers_of_every_unit() -> Choices<Receiver> {
          list or an array of datetimes in a time zone other than UTC is left out, for the walk \
          gives the class alone of a list or an \
          array of datetimes, which the lists and arrays of datetimes in UTC and in no time zone \
-         hold; the grid of the receivers crosses every class, one of each time unit",
+         hold; the grid of the receivers crosses every column of the world in a full run, and one \
+         column of each dtype group in a quick run",
     )
 }
 

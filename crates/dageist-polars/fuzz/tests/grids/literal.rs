@@ -1368,8 +1368,8 @@ fn known_panics_the_walk_does_not_refuse_yet() -> Vec<Known<Kind>> {
                 .one_of("dtype", ["Datetime(us)", "Datetime(us, UTC)"])
                 .is("parameter", "Expr.list.concat(other)"),
             "a number given the dtype of a datetime that `concat` joins to a string, which Polars \
-             panics on where it builds a datetime out of range from them: a Polars bug candidate \
-             (#292)",
+             panics on where it builds a datetime out of range from them (a Polars bug candidate, \
+             #292)",
         )
         .saying("invalid or out-of-range datetime")
         .shared(),
@@ -1692,7 +1692,7 @@ fn known_date_out_of_bounds() -> Known<Kind> {
         Kind::PolarsPanicked,
         Pattern::new().is("dtype", "Date"),
         "Polars panics where a date literal is out of the range of `Date`, when it makes the value \
-         to meet the column (a Polars bug candidate)",
+         to meet the column (a Polars bug candidate, #292)",
     )
     .saying("out-of-range date")
 }
@@ -1848,7 +1848,7 @@ fn known_datetime_out_of_range_in_string_fill() -> Known<Kind> {
             ),
         "Polars panics when the fill or the replacement casts a datetime at the edge of the physical i64 \
          range to String. The timestamp is outside the range Polars can format, even in a \
-         release build (a Polars bug candidate)",
+         release build (a Polars bug candidate, #292)",
     )
     .saying("Polars panicked: invalid or out-of-range datetime")
 }

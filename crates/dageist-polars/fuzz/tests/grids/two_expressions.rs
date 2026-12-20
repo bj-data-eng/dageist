@@ -385,13 +385,21 @@ pub(super) const SELECT_ONLY_ARGUMENTS: &str = "every argument is crossed in a s
      of every context crosses each function with the arguments it is given where a cell varies \
      nothing";
 
+/// Where the grid of the pairs crosses what a grid leaves out of a class axis: every column of the
+/// world beside every column in a full run, and one column of each dtype group beside one of each
+/// in a quick run, as `World::columns_of_run` keeps them.
+pub(super) const THE_PAIRS_CROSS_EVERY_COLUMN: &str = "the grid of the pairs crosses every column \
+     of the world beside every column in a full run, and one column of each dtype group beside \
+     one of each in a quick run";
+
 pub(super) fn receivers() -> Choices<Column> {
     World::get().columns_of_run("receiver")
 }
 
 /// The columns that stand as the first expression where a grid crosses what follows it: an integer,
 /// a float, a string, a Boolean, a date and a `Datetime`, so that the classes the functions give a
-/// number for, refuse or cast are each met. The grid of the pairs crosses every class.
+/// number for, refuse or cast are each met. The grid of the pairs crosses every column of the world
+/// in a full run, and one column of each dtype group in a quick run.
 pub(super) fn own_receivers() -> Choices<Column> {
     let mut axis = Choices::new("receiver");
     for label in [
@@ -406,8 +414,10 @@ pub(super) fn own_receivers() -> Choices<Column> {
     }
     axis.leave_out(
         "every other class",
-        "the grid crosses what follows the first expression with an integer, a float, a string, a \
-         Boolean, a date and a Datetime: the grid of the pairs crosses every class",
+        format!(
+            "the grid crosses what follows the first expression with an integer, a float, a \
+             string, a Boolean, a date and a Datetime: {THE_PAIRS_CROSS_EVERY_COLUMN}"
+        ),
     )
 }
 
@@ -496,58 +506,56 @@ fn zones_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The `Datetime`s, the `Duration`s, the dates and the decimals the functions give a dtype of that
-/// differs with the time unit, the time zone or the precision of what they are given: each time
-/// unit of a `Datetime`, naive and time-zone-aware, each time unit of a `Duration`, a date, a
-/// decimal of two precisions, and an integer and a float, beside which a `Datetime` or a decimal is
-/// met.
-pub(super) const OF_EVERY_UNIT: [&str; 14] = [
-    "Datetime(ms)",
-    "Datetime(us)",
-    "Datetime(ns)",
-    "Datetime(ms, UTC)",
-    "Datetime(us, UTC)",
-    "Datetime(ns, UTC)",
-    "Duration(ms)",
-    "Duration(us)",
-    "Duration(ns)",
-    "Date",
-    "Decimal(10, 2)",
-    "Decimal(38, 10)",
-    "Int64",
-    "Float64",
-];
-
-/// The columns of every time unit, time zone and precision, each as the first expression.
+/// The columns of the world whose dtype a call gives a dtype of that differs with the time unit,
+/// the time zone or the precision of what it is given, each as the first expression: a `Datetime`
+/// of each time unit, naive and time-zone-aware, a `Duration` of each time unit, a `Date` and a
+/// `Decimal` of each precision, and an `Int64` and a `Float64`, beside which a `Datetime` or a
+/// `Decimal` is met. A column of another dtype is left out, each with why.
 pub(super) fn of_every_unit(name: &'static str) -> Choices<Column> {
-    let mut axis = Choices::new(name);
-    for label in OF_EVERY_UNIT {
-        axis = axis.with(label, World::get().column(label).clone());
-    }
-    axis.leave_out(
-        "every other class",
-        "the grid crosses the time units, the time zones and the precisions a dtype of a call \
-         differs with: the grid of the pairs crosses every class beside every class, one of each \
-         time unit",
-    )
+    World::get()
+        .columns(name)
+        .keep_unless(|_, column| match column.dtype {
+            DataType::Datetime(..)
+            | DataType::Duration(_)
+            | DataType::Date
+            | DataType::Decimal(..)
+            | DataType::Int64
+            | DataType::Float64 => None,
+            _ => Some(format!(
+                "the grid crosses the time units, the time zones and the precisions a dtype of a \
+                 call differs with: {THE_PAIRS_CROSS_EVERY_COLUMN}"
+            )),
+        })
+}
+
+/// The value labelled `label` on `values`, one of the framework's axes of literals.
+fn literal_of(values: &Choices<literals::Written>, label: &str) -> literals::Written {
+    values
+        .get(label)
+        .unwrap_or_else(|| panic!("the framework's values hold {label}"))
+        .clone()
 }
 
 /// The second expression of the grid of the time units: a column of every time unit, time zone and
-/// precision, and the literals with an explicit dtype: an integer, a float and a null.
+/// precision, and the literals with an explicit dtype: an integer, a float and a null, each a value
+/// of the framework's own axes (`2` of `literals::edge_integers`, `1.5` of `literals::edge_floats`
+/// and the null of `literals::booleans_and_null`) given a dtype word of `literals::dtype_words`.
 pub(super) fn second_of_every_unit() -> Choices<Operand> {
-    let mut axis = Choices::new("operand");
-    for label in OF_EVERY_UNIT {
-        axis = axis.with(
-            label,
-            Operand::Column(World::get().column(label).clone(), Form::Column),
-        );
-    }
-    for (label, written, word) in [
-        ("2 as Int64", literals::Written::Integer(2), "Int64"),
-        ("1.5 as Float64", literals::Written::Float(1.5), "Float64"),
-        ("null as Int64", literals::Written::Null, "Int64"),
+    let words = literals::dtype_words();
+    let mut axis = of_every_unit("operand").map(|column| Operand::Column(column, Form::Column));
+    for (written, word) in [
+        (literal_of(&literals::edge_integers(), "2"), "Int64"),
+        (literal_of(&literals::edge_floats(), "1.5"), "Float64"),
+        (literal_of(&literals::booleans_and_null(), "null"), "Int64"),
     ] {
-        axis = axis.with(label, Operand::Literal(written, Some(word.to_owned())));
+        let word = words
+            .get(word)
+            .unwrap_or_else(|| panic!("the framework's dtype words hold {word}"))
+            .clone();
+        axis = axis.with(
+            written.label_as(word.as_deref()),
+            Operand::Literal(written, word),
+        );
     }
     axis.leave_out(
         "a literal without an explicit dtype",

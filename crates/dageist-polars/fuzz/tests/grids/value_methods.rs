@@ -944,7 +944,7 @@ pub(super) fn known_operands() -> Vec<Known<Kind>> {
              another, as Booleans at schema resolution and divides them as Int32 at execution, so \
              that its schema and its rows disagree, as they do for `floordiv`, which the walk \
              reports as the refusal at execution, as it does where Polars resolves a schema of \
-             another dtype than the rows give: stricter by design (a Polars bug candidate)",
+             another dtype than the rows give: stricter by design (a Polars bug candidate, #292)",
         )
         .saying("and the rows give"),
         Known::new(

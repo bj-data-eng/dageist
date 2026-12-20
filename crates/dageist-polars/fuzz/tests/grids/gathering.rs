@@ -64,18 +64,22 @@
 //! - `eager` of `arg_where` is in Python's signature and is not offered: it takes a Series, which a
 //!   step does not hold, and `multithreaded` of `arg_sort_by` changes no result, so it is kept for
 //!   Python's signature and not offered;
-//! - the list form of `descending` and `nulls_last`, a Boolean for each expression, waits for a
-//!   typed list parameter kind, as `left_out.rs` says;
+//! - the list form of `descending` and `nulls_last`, a Boolean for each expression, is not crossed
+//!   here: the grids give one Boolean to every expression, and the `keys-boolean-parameters-*`
+//!   grids of `keys_and_boolean_parameters.rs` cross the list form;
 //! - the Boolean parameters, the templates, the widths and the number of expressions are crossed in
 //!   a select only, and with the receivers that the rule of each reads: a context does not read an
 //!   argument differently, and the grid of every context crosses each function with its base
 //!   arguments;
-//! - three expressions are crossed with a class of each kind, and a call of more with the classes
-//!   that decide what the functions give of integers, floats, strings and datetimes: the grid of
-//!   the pairs crosses every class beside every class;
+//! - three expressions are crossed with a class of each kind, and a call of more with `Int64`,
+//!   `Float64`, `String`, `Boolean`, `Datetime` of each time unit, naive and in UTC, `Duration` of
+//!   each time unit, `Decimal` of two precisions, `Array(Int64, 2)` and `List(Int64)`: the grid of
+//!   the pairs crosses every column of the world beside every column in a full run, and one column
+//!   of each dtype group beside one of each in a quick run;
 //! - the widths are crossed with integers, floats, strings and Booleans, a list and a null, which
-//!   decide what `concat_arr` and `concat_list` meet in: the grid of the pairs crosses every class
-//!   beside every class at the one width the world's arrays have;
+//!   decide what `concat_arr` and `concat_list` meet in: the grid of the pairs crosses every column
+//!   of the world beside every column in a full run, and one column of each dtype group beside one
+//!   of each in a quick run, at the one width the world's arrays have;
 //! - no step makes an array of no values, so no width of zero is written.
 
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
@@ -89,8 +93,8 @@ use serde_json::{Map, Value, json};
 
 use super::rolling::{ExpressionContext, Form, NO_CLASS, given, known_unbuildable, select};
 use super::two_expressions::{
-    OF_EVERY_UNIT, SELECT_ONLY_ARGUMENTS, counts, of_every_unit, own_receivers, question as asked,
-    second_of_every_unit,
+    SELECT_ONLY_ARGUMENTS, THE_PAIRS_CROSS_EVERY_COLUMN, counts, of_every_unit, own_receivers,
+    question as asked, second_of_every_unit,
 };
 use super::value_methods::{Operand, operand_forms, operands};
 
@@ -597,9 +601,10 @@ const OF_EACH_DTYPE: [&str; 13] = [
 fn of_each_dtype(name: &'static str) -> Choices<Column> {
     World::get().classes(name).keep_unless(|label, _| {
         (!OF_EACH_DTYPE.contains(&label)).then(|| {
-            "three expressions are crossed with a class of each kind: the grid of the pairs crosses \
-             every class beside every class"
-                .to_owned()
+            format!(
+                "three expressions are crossed with a class of each kind: \
+                 {THE_PAIRS_CROSS_EVERY_COLUMN}"
+            )
         })
     })
 }
@@ -754,8 +759,7 @@ fn nestings() -> [(&'static str, Vec<Wrap>); 5] {
 /// the other: the dtype that a list or an array gathers has them at every depth.
 fn nested(name: &'static str) -> Choices<Argument> {
     let mut axis = Choices::new(name);
-    for label in OF_EVERY_UNIT {
-        let column = World::get().column(label);
+    for (label, column) in of_every_unit(name).iter() {
         for (how, wraps) in nestings() {
             axis = axis.with(
                 format!("{label} {how}"),
@@ -775,7 +779,7 @@ fn left_out_of_the_nestings(axis: Choices<Argument>) -> Choices<Argument> {
     )
     .leave_out(
         "an element of another class",
-        "it carries no unit, zone or precision, and the pairs grid crosses every class",
+        format!("it carries no unit, zone or precision, and {THE_PAIRS_CROSS_EVERY_COLUMN}"),
     )
     .leave_out(
         "an array of another width",
@@ -850,7 +854,8 @@ fn nested_grid() -> Verdicts<Outcome> {
 }
 
 /// An expression for the grid of the widths: a column, an array of the world, an array of a width
-/// that `concat_arr` makes of copies of a column, a list and a null.
+/// that `concat_arr` makes of copies of a column, a list and a null. It holds the classes that
+/// decide what `concat_arr` and `concat_list` meet in, and no array of a width of zero.
 fn widths(name: &'static str) -> Choices<Argument> {
     let world = World::get();
     Choices::new(name)
@@ -888,6 +893,18 @@ fn widths(name: &'static str) -> Choices<Argument> {
             Argument::column(world.column("List(Int64)")),
         )
         .with("a null", Argument::column(world.column("Null")))
+        .leave_out(
+            "every other class",
+            format!(
+                "the widths are crossed with integers, floats, strings and Booleans, a list and a \
+                 null, which decide what `concat_arr` and `concat_list` meet in: \
+                 {THE_PAIRS_CROSS_EVERY_COLUMN}, at the one width the world's arrays have"
+            ),
+        )
+        .leave_out(
+            "an array of width 0",
+            "no step makes an array of no values, so no width of zero is written",
+        )
 }
 
 /// The grid of arrays of widths that differ, beside integers, arrays of other inner dtypes, a list
@@ -942,7 +959,9 @@ fn threes_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// How many expressions a call of more than three is given, and the classes of them.
+/// How many expressions a call of more than three is given, and the classes of them: `Int64`,
+/// `Float64`, `String`, `Boolean`, `Datetime` of each time unit, naive and in UTC, `Duration` of
+/// each time unit, `Decimal` of two precisions, `Array(Int64, 2)` and `List(Int64)`.
 fn many_expressions() -> Choices<Vec<&'static str>> {
     let mut axis = Choices::new("expressions");
     for count in [4_usize, 5, 8] {
@@ -980,7 +999,15 @@ fn many_expressions() -> Choices<Vec<&'static str>> {
             axis = axis.with(format!("{count} {label}"), held);
         }
     }
-    axis
+    axis.leave_out(
+        "every other class",
+        format!(
+            "a call of more than three expressions is crossed with `Int64`, `Float64`, `String`, \
+             `Boolean`, `Datetime` of each time unit, naive and in UTC, `Duration` of each time \
+             unit, `Decimal` of two precisions, `Array(Int64, 2)` and `List(Int64)`: \
+             {THE_PAIRS_CROSS_EVERY_COLUMN}"
+        ),
+    )
 }
 
 /// The grid of a call of more than three expressions.
@@ -1003,6 +1030,18 @@ fn many_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
+/// Why the grids of the Boolean parameters of `arg_sort_by` leave out the list form of
+/// `descending` and `nulls_last`.
+const NOT_A_LIST_OF_BOOLEANS: &str = "the grid gives one Boolean to every expression, and not a \
+     Boolean for each expression: the grids `keys-boolean-parameters-one`, \
+     `keys-boolean-parameters-two` and `keys-boolean-parameters-three` of \
+     `keys_and_boolean_parameters.rs` cross a list of Booleans for `descending` and \
+     `nulls_last` of `arg_sort_by`";
+
+/// Why the grids of the Boolean parameters of `arg_sort_by` leave out `multithreaded`.
+const NOT_MULTITHREADED: &str = "`multithreaded` changes no result, so it is kept for Python's \
+     signature and not offered";
+
 /// The three ways a Boolean parameter is given: not at all, true and false.
 fn boolean_settings(name: &'static str) -> Choices<Option<bool>> {
     Choices::of(
@@ -1015,7 +1054,8 @@ fn boolean_settings(name: &'static str) -> Choices<Option<bool>> {
     )
 }
 
-/// The Boolean parameters of `arg_sort_by`, each alone and together, set and not set.
+/// The Boolean parameters of `arg_sort_by`, each alone and together, set and not set. `descending`
+/// and `nulls_last` are one Boolean for every expression, and `multithreaded` is not crossed.
 fn boolean_parameter_settings() -> Choices<(Option<bool>, Option<bool>, Option<bool>)> {
     Choices::new("flags")
         .with("none set", (None, None, None))
@@ -1035,6 +1075,8 @@ fn boolean_parameter_settings() -> Choices<(Option<bool>, Option<bool>, Option<b
             (None, Some(true), Some(true)),
         )
         .with("all three", (Some(true), Some(true), Some(true)))
+        .leave_out("a list of Booleans", NOT_A_LIST_OF_BOOLEANS)
+        .leave_out("multithreaded", NOT_MULTITHREADED)
 }
 
 /// The grid of the Boolean parameters of `arg_sort_by`, beside a first expression of every class
@@ -1090,15 +1132,24 @@ fn boolean_parameters_on_one_grid() -> Verdicts<Outcome> {
             ),
             |point, which| point.call(*which),
         )
-        .axis(boolean_settings("descending"), |point, set| {
-            point.descending = *set;
-        })
-        .axis(boolean_settings("nulls_last"), |point, set| {
-            point.nulls_last = *set;
-        })
-        .axis(boolean_settings("maintain_order"), |point, set| {
-            point.maintain_order = *set;
-        })
+        .axis(
+            boolean_settings("descending").leave_out("a list of Booleans", NOT_A_LIST_OF_BOOLEANS),
+            |point, set| {
+                point.descending = *set;
+            },
+        )
+        .axis(
+            boolean_settings("nulls_last").leave_out("a list of Booleans", NOT_A_LIST_OF_BOOLEANS),
+            |point, set| {
+                point.nulls_last = *set;
+            },
+        )
+        .axis(
+            boolean_settings("maintain_order").leave_out("multithreaded", NOT_MULTITHREADED),
+            |point, set| {
+                point.maintain_order = *set;
+            },
+        )
         .axis(receivers(), |point, first| point.receive(first))
         .axis(operand_forms(), |point, form| point.form(*form))
         .judge(|point| judged(point, &question))
@@ -1167,6 +1218,12 @@ fn expression_counts() -> Choices<usize> {
     Choices::of(
         "expressions",
         [("none", 0), ("one", 1), ("two", 2), ("three", 3)],
+    )
+    .leave_out(
+        "a class other than integers",
+        "the templates are crossed beside columns of integers, which `base_argument` gives: the \
+         grid `gathering-template-classes` crosses three templates beside every column of the \
+         world in a full run, and one column of each dtype group in a quick run",
     )
 }
 
@@ -1284,7 +1341,8 @@ fn counts_grid() -> Verdicts<Outcome> {
 }
 
 /// How many values a condition is: a Boolean for each row, one value, its first row, two values,
-/// one value that a call gives, a literal and a null.
+/// one value that a call gives, a literal and a null. `eager` of `arg_where`, the parameter that
+/// follows the condition, is not crossed.
 fn counted_conditions(name: &'static str) -> Choices<Argument> {
     let booleans = || World::get().column("Boolean").clone();
     let held =
@@ -1306,6 +1364,11 @@ fn counted_conditions(name: &'static str) -> Choices<Argument> {
         )
         .with("a literal", held(Form::Literal, Vec::new()))
         .with("a typed null", held(Form::NullWithDtype, Vec::new()))
+        .leave_out(
+            "eager",
+            "`eager` of `arg_where` is in Python's signature and is not offered: it takes a \
+             Series, which a step does not hold",
+        )
 }
 
 /// The grid of the counts of the condition of `arg_where`.

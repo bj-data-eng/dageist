@@ -682,8 +682,8 @@ fn known() -> Vec<Known<Kind>> {
                  but a duration, to the dtype of what they follow at schema resolution and \
                  executes them as floats of 64 bits, so that its schema and its result disagree, \
                  which the walk reports as the refusal at execution, as it does where Polars \
-                 resolves a schema of another dtype than execution gives: stricter by design, and \
-                 a candidate to report to Polars",
+                 resolves a schema of another dtype than execution gives: stricter by design (a \
+                 Polars bug candidate, #292)",
             )
             .saying("and the rows give Float"),
             Known::new(

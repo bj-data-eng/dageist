@@ -484,9 +484,9 @@ pub fn of_run(values: Choices<Written>, every: usize) -> Choices<Written> {
         |_, written| {
             let kind = match written {
                 Written::Integer(_) => "an integer",
-                Written::Float(_) => "a number with a fraction",
+                Written::Float(_) => "a float",
                 Written::String(_) => "a string",
-                Written::Boolean(_) => "a flag",
+                Written::Boolean(_) => "a Boolean",
                 Written::Null => "a null",
             };
             let mut seen = seen.borrow_mut();

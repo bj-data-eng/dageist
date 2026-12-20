@@ -178,7 +178,7 @@ fn known() -> Vec<Known<Kind>> {
                 ["-2147483648", "-2147483648.0", "2147483647", "2147483647.0"],
             ),
             "Polars panics when it reads a Date literal whose day count falls outside the \
-             calendar range it supports (a Polars bug candidate)",
+             calendar range it supports (a Polars bug candidate, #292)",
         )
         .saying("Polars panicked: out-of-range date"),
         Known::new(
