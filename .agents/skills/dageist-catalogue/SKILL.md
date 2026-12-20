@@ -9,9 +9,17 @@ The goal now is a complete catalogue. Grids run at quick scale so that each
 catalogue batch lands, and edge cases wait for their own work. Verification
 has no time limit: each check runs to its end. These hold for every change to
 what the engine allows, refuses or reports, in every brief, whatever a brief
-leaves out. The commands are in the repository guide's command inventory and
-in [the how-to](../../../docs/how-to.md); this skill does not repeat them. How a
+leaves out. The commands are in the repository guide's command inventory and in
+this skill's references; this skill's rules do not repeat them. How a
 grid or a campaign is built, run and judged is in `dageist-fuzz`.
+
+The procedures for the catalogue are in this skill's references:
+
+- [add-entries.md](references/add-entries.md): add entries to the catalogue.
+- [omit-a-deprecated-form.md](references/omit-a-deprecated-form.md): omit a
+  deprecated form.
+- [refresh-the-tables.md](references/refresh-the-tables.md): refresh the tables
+  of allowed combinations.
 
 A batch is a group of Polars operations catalogued together under one issue
 and landed as one pull request.
@@ -162,7 +170,7 @@ A timeout is no substitute: memory fills before it ends the probe.
 ## Offer What Polars Offers
 
 - Build and offer only an operation's current forms. A deprecated form is
-  [omitted](../../../docs/how-to.md#omit-a-deprecated-form) once the form that
+  [omitted](references/omit-a-deprecated-form.md) once the form that
   replaces it covers every use and is catalogued; a bug that needs a
   deprecated form is first tried in the current form.
 - A method is not held back because a promise it makes about the data can be

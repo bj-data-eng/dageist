@@ -9,7 +9,7 @@
 # To refresh after a change of the catalogue or of Polars:
 #   DAGEIST_REFRESH_TABLES=1 cargo test --offline --locked --profile measure -p dageist-polars-fuzz \
 #     --test tables allowed::tests::artifacts
-# See docs/how-to.md, "Refresh The Tables Of Allowed Combinations".
+# See .agents/skills/dageist-catalogue/references/refresh-the-tables.md.
 #
 # Each line is: context | count | outcome.
 #

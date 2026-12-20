@@ -54,7 +54,7 @@ release tag. This repository owns which release it is pinned to, not its
 content; never edit files inside it. The engine builds Polars from it with the
 same features, crate patches, dependency versions and toolchain as that
 release, checked by the API generator's release check. Moving it to another
-release follows [the how-to](docs/how-to.md#move-polars-to-a-new-release).
+release follows [the move procedure of the `dageist-polars` skill](.agents/skills/dageist-polars/references/move-polars.md).
 Build with the toolchain in [rust-toolchain.toml](rust-toolchain.toml): the
 nightly that Polars release is built with, moved with each Polars release. Keep
 the workspace's declared Rust version at or below that toolchain's version.
@@ -282,7 +282,7 @@ Source remains authoritative; never hand-edit generated artifacts.
 | `ui/packages/host/fixtures/corpus-{roots,methods,parameters,steps,refused}.json` | the corpus of step documents the engine made by its own edits, each with the report the host gives it, written by the host's snapshot test; [refresh procedure](docs/how-to.md#refresh-the-corpus-snapshot) |
 | `crates/dageist-tauri/gen/` (ignored) | `tauri-build`, during any build of `dageist-tauri` |
 | `crates/dageist-fuzz/tests/fixtures/subject/Cargo.lock` | Cargo, from the standalone fixture workspace's manifests; refresh it with the fixture's own Cargo command, never through the root workspace |
-| `api/catalogue/*.txt` | The `tables` test target in `dageist-polars-fuzz` runs the catalogue in Polars; [refresh procedure](docs/how-to.md#refresh-the-tables-of-allowed-combinations) |
+| `api/catalogue/*.txt` | The `tables` test target in `dageist-polars-fuzz` runs the catalogue in Polars; [refresh procedure](.agents/skills/dageist-catalogue/references/refresh-the-tables.md) |
 | `api/public-api.txt`, `api/crates/*.txt`, `api/polars/*.txt` | [api/generator/](api/generator/src/lib.rs); [audit procedures](docs/how-to.md#check-the-public-api-audits) |
 | `api/generator/Cargo.lock` | Cargo, from [api/generator/Cargo.toml](api/generator/Cargo.toml) |
 
@@ -423,7 +423,7 @@ campaigns are ignored and run on request, as
 [the campaigns reference](.agents/skills/dageist-fuzz/references/campaigns.md) says.
 `python_builder_oracle` runs generated documents through the released
 Python Polars; it is ignored and runs on request in a verified Python
-environment, as [the how-to](docs/how-to.md#check-builder-results-against-python-polars)
+environment, as [the oracle reference of the `dageist-polars` skill](.agents/skills/dageist-polars/references/check-builder-results.md)
 says. The campaign target's fixed seed and kept cases run in the profile
 `measure` too, and the debug run is a stricter pass, as
 [the campaigns reference](.agents/skills/dageist-fuzz/references/campaigns.md) says:

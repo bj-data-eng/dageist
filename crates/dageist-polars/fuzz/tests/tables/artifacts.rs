@@ -123,7 +123,7 @@ fn header(title: &str, release: &Release, counts: &Counts, format: &[String]) ->
             "#   {REFRESH}=1 cargo test --offline --locked --profile measure -p dageist-polars-fuzz \\"
         ),
         "#     --test tables allowed::tests::artifacts".to_owned(),
-        "# See docs/how-to.md, \"Refresh The Tables Of Allowed Combinations\".".to_owned(),
+        "# See .agents/skills/dageist-catalogue/references/refresh-the-tables.md.".to_owned(),
         "#".to_owned(),
     ];
     lines.extend(

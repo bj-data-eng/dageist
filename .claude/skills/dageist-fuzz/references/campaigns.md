@@ -177,7 +177,7 @@ Polars by hand, and decide which it is:
 - **A defect of the engine.** Write the failing test with the code it judges.
   The editor owns offers, the catalogue owns rules, and the native harness
   owns the table generator and Polars controls. Refresh the tables as
-  [the how-to describes](../../../../docs/how-to.md#refresh-the-tables-of-allowed-combinations) if they change. Keep the
+  [the catalogue skill describes](../../dageist-catalogue/references/refresh-the-tables.md) if they change. Keep the
   case as `crates/dageist-polars/fuzz/tests/allowed_fuzz/regressions/fixed-<what>.case`.
   The normal run replays it and expects it to check something.
 - **A part Polars does not evaluate**: the tables refuse a part, and Polars allows

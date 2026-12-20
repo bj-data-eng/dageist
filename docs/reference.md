@@ -52,7 +52,7 @@ of the Polars release in `vendor/polars`: Polars' forks of `hashbrown` and
 The engine builds Polars from the submodule, with the features, crate
 patches, dependency versions and toolchain of that release's
 `polars-runtime-32`. The
-[release check](how-to.md#check-the-build-against-the-polars-release) compares
+[release check](../.agents/skills/dageist-polars/references/check-against-the-release.md) compares
 the two builds.
 
 ## Public API Audits
