@@ -2065,7 +2065,7 @@ fn known_unbuildable(calls: &Choices<ValueCall>, axis: &'static str) -> Vec<Know
 /// The lines of the cells that cross a literal: what a literal of a dtype the call does not read
 /// does, which the grids of the literals hold apart from the ways to give a parameter.
 fn known_literals() -> Vec<Known<Kind>> {
-    vec![
+    let mut known = vec![
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new(),
@@ -2099,24 +2099,6 @@ fn known_literals() -> Vec<Known<Kind>> {
              typed as the dtype of what it meets (#228)",
         )
         .saying_one_of(&["cannot compare ", "could not evaluate comparison"]),
-        Known::new(
-            Kind::PolarsRefusesOnly,
-            Pattern::new()
-                .contains_one_of("call", ["shift(n)", "tail(n)", "diff(n)"])
-                .contains_one_of(
-                    "value",
-                    [
-                        "-9223372036854775808",
-                        "-9223372036854775809",
-                        "-9.223372036854776e18",
-                    ],
-                ),
-            "a count at the least `Int64` value is negated or taken from a length unchecked where \
-             Polars resolves or executes the step, which panics in a build that checks overflow, \
-             as this one does, and wraps in a release build; the walk reads no value of a count \
-             (#229)",
-        )
-        .saying("Polars panicked"),
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().one_of("dtype", ["Date", "Datetime(us)", "Datetime(us, UTC)"]),
@@ -2159,7 +2141,32 @@ fn known_literals() -> Vec<Known<Kind>> {
              the inner dtype does not leave to it (#227)",
         )
         .saying("the dtype of an argument of"),
-    ]
+    ];
+    // A check of the debug build alone: a release build does not make it, and the reason says what
+    // it does instead.
+    if cfg!(debug_assertions) {
+        known.push(
+            Known::new(
+                Kind::PolarsRefusesOnly,
+                Pattern::new()
+                    .contains_one_of("call", ["shift(n)", "tail(n)", "diff(n)"])
+                    .contains_one_of(
+                        "value",
+                        [
+                            "-9223372036854775808",
+                            "-9223372036854775809",
+                            "-9.223372036854776e18",
+                        ],
+                    ),
+                "a count at the least `Int64` value is negated or taken from a length unchecked where \
+                 Polars resolves or executes the step, which panics in a build that checks \
+                 overflow, as this one does, and wraps in a release build, which runs the step; \
+                 the walk reads no value of a count (#229)",
+            )
+            .saying("Polars panicked"),
+        );
+    }
+    known
 }
 
 /// The labels of the integers and the floats a literal is written with, as no string, Boolean or
@@ -2195,7 +2202,7 @@ const INDEX_AND_COUNT_PARAMETERS: [&str; 5] = ["(n)", "(index)", "(offset)", "(l
 /// held to Polars by the cells of the grid that name it.
 fn known_values() -> Vec<Known<Kind>> {
     let shared = |known: Known<Kind>| known.shared();
-    vec![
+    let mut known = vec![
         shared(
             Known::new(
                 Kind::Unreadable,
@@ -2324,18 +2331,6 @@ fn known_values() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::PolarsRefusesOnly,
                 Pattern::new()
-                    .contains_one_of("call", ["diff(n) null_behavior drop"]),
-                "`diff` that drops the values it cannot make takes the count off the length of each list \
-                 unchecked: where a list is shorter than the count, a build that checks overflow, as \
-                 this one does, panics, and a release build refuses with a difference of lengths; the \
-                 data decide it",
-            )
-            .saying("Polars panicked"),
-        ),
-        shared(
-            Known::new(
-                Kind::PolarsRefusesOnly,
-                Pattern::new()
                     .is("context", "PivotAggregate")
                     .is("receiver", "Scalar")
                     .contains_one_of("call", ["diff(n)"]),
@@ -2448,7 +2443,26 @@ fn known_values() -> Vec<Known<Kind>> {
             )
             .saying("dtypes don't match"),
         ),
-    ]
+    ];
+    // A check of the debug build alone: a release build does not make it, and the reason says what
+    // it does instead.
+    if cfg!(debug_assertions) {
+        known.push(
+            shared(
+                Known::new(
+                    Kind::PolarsRefusesOnly,
+                    Pattern::new()
+                        .contains_one_of("call", ["diff(n) null_behavior drop"]),
+                    "`diff` that drops the values it cannot make takes the count off the length of each \
+                     list unchecked: where a list is shorter than the count, a build that checks \
+                     overflow, as this one does, panics, and a release build refuses with a \
+                     difference of lengths; the data decide it",
+                )
+                .saying("Polars panicked"),
+            ),
+        );
+    }
+    known
 }
 
 /// The grid of the methods that take a value, an index, a count or a separator: each parameter

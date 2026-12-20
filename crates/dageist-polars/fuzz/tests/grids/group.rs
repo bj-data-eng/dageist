@@ -634,7 +634,7 @@ fn keys_known() -> Vec<Known<Kind>> {
 /// what [`axes::filler`] gives its parameters gives a step of zero and a width of one, which the
 /// lists the world holds do not all have: the data decide both.
 fn known_nested_values(axis: &'static str) -> Vec<Known<Kind>> {
-    vec![
+    let mut known = vec![
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().contains_one_of(axis, ["list.gather_every"]),
@@ -653,18 +653,6 @@ fn known_nested_values(axis: &'static str) -> Vec<Known<Kind>> {
         .saying("not all elements have the specified width")
         .shared(),
         Known::new(
-            Kind::PolarsPanicked,
-            Pattern::new().contains_one_of(axis, ["list.diff"]),
-            "`diff` of a column of lists that are all null, as one chunk of the table's rows can \
-             be, gives lists of Null where the schema says lists of the inner dtype, and a key \
-             made of it fails Polars' own check of the resolved schema's dtype, a `debug_assert!` \
-             in `polars-expr/src/hash_keys.rs`, which fires only in a build with debug assertions, \
-             as this one is, and a release build does not check: the data decide it, as the rows \
-             of a pivot's aggregate do",
-        )
-        .saying("df.columns().iter().zip(self.schema.iter_values())")
-        .shared(),
-        Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().contains_one_of(axis, ["list.concat"]),
             "`concat` is given a numeric literal without an explicit dtype, whose dtype the walk \
@@ -673,18 +661,40 @@ fn known_nested_values(axis: &'static str) -> Vec<Known<Kind>> {
         )
         .saying("cannot cast List type")
         .shared(),
-        Known::new(
-            Kind::PolarsPanicked,
-            Pattern::new().contains_one_of(axis, ["list.concat"]),
-            "`concat` of a column and a numeric literal without an explicit dtype resolves to \
-             lists of the column's dtype, where the result of execution holds the supertype with \
-             the number's, and a key made of it fails Polars' own check of the resolved schema's \
-             dtype, the `debug_assert!` of `polars-expr/src/hash_keys.rs`, which fires only in a \
-             build with debug assertions, as this one is: a Polars bug candidate, #292",
-        )
-        .saying("df.columns().iter().zip(self.schema.iter_values())")
-        .shared(),
-    ]
+    ];
+    // Checks of the debug build alone: a release build does not make them, and the reason of each
+    // line says what it does instead.
+    if cfg!(debug_assertions) {
+        known.extend([
+            Known::new(
+                Kind::PolarsPanicked,
+                Pattern::new().contains_one_of(axis, ["list.diff"]),
+                "`diff` of a column of lists that are all null, as one chunk of the table's rows can \
+                 be, gives lists of Null where the schema says lists of the inner dtype, and a key \
+                 made of it fails Polars' own check of the resolved schema's dtype, a `debug_assert!` \
+                 in `polars-expr/src/hash_keys.rs`, which fires only in a build with debug assertions, \
+                 as this one is, and a release build does not check, so that the step runs: the data \
+                 decide it, as the rows of a pivot's aggregate do",
+            )
+            .saying("df.columns().iter().zip(self.schema.iter_values())")
+            .shared(),
+            Known::new(
+                Kind::PolarsPanicked,
+                Pattern::new().contains_one_of(axis, ["list.concat"]),
+                "`concat` of a column and a numeric literal without an explicit dtype resolves to \
+                 lists of the column's dtype, where the result of execution holds the supertype with \
+                 the number's, and a key made of it fails Polars' own check of the resolved schema's \
+                 dtype, the `debug_assert!` of `polars-expr/src/hash_keys.rs`, which fires only in a \
+                 build with debug assertions, as this one is, and a release build does not check, so \
+                 that the step runs, but where the class is `Date`, `Time`, `Datetime` or `Duration`, \
+                 or a list of one of them, which a release build panics on in the row encoding of \
+                 the key (a Polars bug candidate, #292)",
+            )
+            .saying("df.columns().iter().zip(self.schema.iter_values())")
+            .shared(),
+        ]);
+    }
+    known
 }
 
 #[test]
