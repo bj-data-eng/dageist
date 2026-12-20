@@ -129,8 +129,10 @@ answer in N seconds", which a `Known` line may name; the run goes on. Only a chi
 last sentence of this paragraph describes, and a missed deadline are taken as what became of a cell: a child
 that exits, cannot be started or cannot be asked is a failure of the harness, and its cell is unbuildable, which no `Known` line names. The grids `group_window` (the window in the aggregates,
 and the window in the condition of `having`) and `window_keys` are asked so, and `group_window` also holds a
-control that asks Polars alone in a child of the cells that bound what ends it, and asserts that Polars ends
-it. Where the keys of a group by are held to what Polars gives of the same keys made a column, a cell has
+control that asks Polars alone in a child of the cells that bound what ends it, and asserts that Polars does not
+end where the groups do not outnumber the rows; where they do, Polars reads out of its memory and may end, refuse or
+give the groups, in one profile or another, so that the control holds only that the engine refuses the cell and the
+grid names the cells where Polars gives the groups with a `shared` line. Where the keys of a group by are held to what Polars gives of the same keys made a column, a cell has
 a `reference`: the select that makes the keys a column, and a group by whose keys are not those values is
 `Wrong`, the values Polars never wrote. The harness assumes that the test program can start itself again by
 its own path, and that a child's standard output carries the lines the protocol marks with `@@` among the test
