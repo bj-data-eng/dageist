@@ -2468,12 +2468,13 @@ fn known_values() -> Vec<Known<Kind>> {
                 Pattern::new().contains_one_of("call", ["diff(n) null_behavior drop"]),
                 "`diff` that drops the values it cannot make takes the count, or the magnitude of a \
                  negative one, off the length of each list as an unsigned number: where a list \
-                 is shorter than the count the length wraps, so that one slice of the list is the \
-                 whole list and the other is empty, and a build that does not check overflow, as \
-                 a release does not, refuses to subtract them with a difference of lengths, in \
-                 both engines of Polars, where a count equal to the length gives no values; the \
-                 walk reads no value of a count and allows it, and the data decide it (a Polars \
-                 bug candidate, #292)",
+                 is shorter than the count the length wraps in a build that does not check \
+                 overflow, as a release does not, so that one slice of the list is the whole \
+                 list and the other is empty, and Polars refuses to subtract them with a \
+                 difference of lengths, in the in-memory engine and the streaming engine, where a \
+                 count equal to the length gives no values, and a build that checks overflow \
+                 panics where it takes the count off the length; the walk reads no value of a \
+                 count and allows it, and the data decide it (a Polars bug candidate, #292)",
             )
             .saying("cannot do arithmetic operation on series of different lengths"),
         ));
@@ -2817,9 +2818,10 @@ fn known_differences_beyond_int64() -> Known<Kind> {
          rule `array-cut-is-of-a-constant` says: Polars takes the cut of an array made as an \
          array from the expression as written and subtracts as `Int64` does, which a build that \
          does not check overflow, as a release does not, wraps to the other edge of `Int64`, \
-         `9223372036854775807` and `-9223372036854775808`, and cuts by that number, where a \
-         build that checks overflow panics at the subtraction: the walk refuses a cut by a \
-         number that the literals do not say, stricter by design",
+         `9223372036854775807` and `-9223372036854775808`, and cuts by that number, in the \
+         in-memory engine and the streaming engine, where a build that checks overflow panics \
+         at the subtraction: the walk refuses a cut by a number that the literals do not say, \
+         stricter by design",
     )
     .saying("array-cut-is-of-a-constant")
 }

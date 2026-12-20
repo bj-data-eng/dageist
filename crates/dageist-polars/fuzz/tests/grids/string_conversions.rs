@@ -1269,7 +1269,7 @@ fn known() -> Vec<Known<Kind>> {
     );
     // Outcomes of a release build alone: a build that checks overflow panics where this one wraps.
     if cfg!(not(debug_assertions)) {
-        known.extend(known_nanosecond_moments_of_no_year());
+        known.extend(known_nanosecond_datetimes_of_no_year());
     }
     known
 }
@@ -1288,19 +1288,20 @@ const FORMATS_OF_NO_YEAR: [&str; 9] = [
     "%H:%M:%S%9f",
 ];
 
-/// What the walk and Polars say apart where an exact reading in nanoseconds has a format with no
-/// year, in a release build of Polars: the cells of the grids of the dtypes of `strptime`, of the
-/// formats and of the time units, each by the axes it has. Every line is shared, as each names the
-/// axes of one grid.
-fn known_nanosecond_moments_of_no_year() -> Vec<Known<Kind>> {
-    let reason = "Polars reads a format with no year by its own parser, as the first of January of \
-         the year 1, which a `Datetime` in nanoseconds cannot hold, and the walk refuses an exact \
-         reading of it by the rule `nanosecond-moment-has-a-year`, where the unit is the one \
-         given, the dtype of `strptime` or the fraction `%9f`; Polars multiplies the moment into \
-         nanoseconds without checking it, which a build that does not check overflow, as a \
-         release does not, wraps round 64 bits to a moment near the year 1754, with no error, in \
-         every time zone and word of `ambiguous`, where a build that checks overflow panics (a \
-         Polars bug candidate, #292)";
+/// What the walk and Polars say apart where an exact parse into a `Datetime` in nanoseconds has a
+/// format with no year, in a release build of Polars: the cells of the grids of the dtypes of
+/// `strptime`, of the formats and of the time units, each by the axes it has. Every line is shared,
+/// as each names the axes of one grid.
+fn known_nanosecond_datetimes_of_no_year() -> Vec<Known<Kind>> {
+    let reason = "Polars parses a format with no year with its own parser, as the first of January \
+         of the year 1, which a `Datetime` in nanoseconds cannot hold, and the walk refuses an \
+         exact parse of it by the rule `nanosecond-moment-has-a-year`, where the time unit is \
+         the one given, the dtype of `strptime` or the fraction `%9f`; Polars multiplies the \
+         `Datetime` into nanoseconds without checking it, which a build that does not check \
+         overflow, as a release does not, wraps round 64 bits to a `Datetime` near the year \
+         1754, with no error, in the in-memory engine and the streaming engine, in every time \
+         zone and word of `ambiguous`, where a build that checks overflow panics (a Polars bug \
+         candidate, #292)";
     let said = "rule nanosecond-moment-has-a-year";
     [
         Pattern::new()
