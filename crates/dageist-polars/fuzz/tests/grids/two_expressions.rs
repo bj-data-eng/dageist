@@ -385,6 +385,13 @@ pub(super) const SELECT_ONLY_ARGUMENTS: &str = "every argument is crossed in a s
      of every context crosses each function with the arguments it is given where a cell varies \
      nothing";
 
+/// Where the grid of the pairs crosses what a grid leaves out of a class axis: every column of the
+/// world beside every column in a full run, and one column of each dtype group beside one of each
+/// in a quick run, as `World::columns_of_run` keeps them.
+pub(super) const THE_PAIRS_CROSS_EVERY_COLUMN: &str = "the grid of the pairs crosses every column \
+     of the world beside every column in a full run, and one column of each dtype group beside \
+     one of each in a quick run";
+
 pub(super) fn receivers() -> Choices<Column> {
     World::get().columns_of_run("receiver")
 }
@@ -511,12 +518,10 @@ pub(super) fn of_every_unit(name: &'static str) -> Choices<Column> {
             | DataType::Decimal(..)
             | DataType::Int64
             | DataType::Float64 => None,
-            _ => Some(
+            _ => Some(format!(
                 "the grid crosses the time units, the time zones and the precisions a dtype of a \
-                 call differs with: the grid of the pairs crosses every class beside every class, \
-                 one of each time unit"
-                    .to_owned(),
-            ),
+                 call differs with: {THE_PAIRS_CROSS_EVERY_COLUMN}"
+            )),
         })
 }
 

@@ -64,18 +64,22 @@
 //! - `eager` of `arg_where` is in Python's signature and is not offered: it takes a Series, which a
 //!   step does not hold, and `multithreaded` of `arg_sort_by` changes no result, so it is kept for
 //!   Python's signature and not offered;
-//! - the list form of `descending` and `nulls_last`, a Boolean for each expression, is not crossed:
-//!   the grids give one Boolean to every expression;
+//! - the list form of `descending` and `nulls_last`, a Boolean for each expression, is not crossed
+//!   here: the grids give one Boolean to every expression, and the `keys-boolean-parameters-*`
+//!   grids of `keys_and_boolean_parameters.rs` cross the list form;
 //! - the Boolean parameters, the templates, the widths and the number of expressions are crossed in
 //!   a select only, and with the receivers that the rule of each reads: a context does not read an
 //!   argument differently, and the grid of every context crosses each function with its base
 //!   arguments;
-//! - three expressions are crossed with a class of each kind, and a call of more with the classes
-//!   that decide what the functions give of integers, floats, strings and datetimes: the grid of
-//!   the pairs crosses every class beside every class;
+//! - three expressions are crossed with a class of each kind, and a call of more with `Int64`,
+//!   `Float64`, `String`, `Boolean`, `Datetime` of each time unit, naive and in UTC, `Duration` of
+//!   each time unit, `Decimal` of two precisions, `Array(Int64, 2)` and `List(Int64)`: the grid of
+//!   the pairs crosses every column of the world beside every column in a full run, and one column
+//!   of each dtype group beside one of each in a quick run;
 //! - the widths are crossed with integers, floats, strings and Booleans, a list and a null, which
-//!   decide what `concat_arr` and `concat_list` meet in: the grid of the pairs crosses every class
-//!   beside every class at the one width the world's arrays have;
+//!   decide what `concat_arr` and `concat_list` meet in: the grid of the pairs crosses every column
+//!   of the world beside every column in a full run, and one column of each dtype group beside one
+//!   of each in a quick run, at the one width the world's arrays have;
 //! - no step makes an array of no values, so no width of zero is written.
 
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
@@ -89,8 +93,8 @@ use serde_json::{Map, Value, json};
 
 use super::rolling::{ExpressionContext, Form, NO_CLASS, given, known_unbuildable, select};
 use super::two_expressions::{
-    SELECT_ONLY_ARGUMENTS, counts, of_every_unit, own_receivers, question as asked,
-    second_of_every_unit,
+    SELECT_ONLY_ARGUMENTS, THE_PAIRS_CROSS_EVERY_COLUMN, counts, of_every_unit, own_receivers,
+    question as asked, second_of_every_unit,
 };
 use super::value_methods::{Operand, operand_forms, operands};
 
@@ -890,9 +894,11 @@ fn widths(name: &'static str) -> Choices<Argument> {
         .with("a null", Argument::column(world.column("Null")))
         .leave_out(
             "every other class",
-            "the widths are crossed with integers, floats, strings and Booleans, a list and a null, \
-             which decide what `concat_arr` and `concat_list` meet in: the grid of the pairs \
-             crosses every class beside every class at the one width the world's arrays have",
+            format!(
+                "the widths are crossed with integers, floats, strings and Booleans, a list and a \
+                 null, which decide what `concat_arr` and `concat_list` meet in: \
+                 {THE_PAIRS_CROSS_EVERY_COLUMN}, at the one width the world's arrays have"
+            ),
         )
         .leave_out(
             "an array of width 0",
@@ -952,8 +958,9 @@ fn threes_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// How many expressions a call of more than three is given, and the classes of them: those that
-/// decide what the functions give of integers, floats, strings and datetimes.
+/// How many expressions a call of more than three is given, and the classes of them: `Int64`,
+/// `Float64`, `String`, `Boolean`, `Datetime` of each time unit, naive and in UTC, `Duration` of
+/// each time unit, `Decimal` of two precisions, `Array(Int64, 2)` and `List(Int64)`.
 fn many_expressions() -> Choices<Vec<&'static str>> {
     let mut axis = Choices::new("expressions");
     for count in [4_usize, 5, 8] {
@@ -993,9 +1000,12 @@ fn many_expressions() -> Choices<Vec<&'static str>> {
     }
     axis.leave_out(
         "every other class",
-        "a call of more than three expressions is crossed with the classes that decide what the \
-         functions give of integers, floats, strings and datetimes: the grid of the pairs crosses \
-         every class beside every class",
+        format!(
+            "a call of more than three expressions is crossed with `Int64`, `Float64`, `String`, \
+             `Boolean`, `Datetime` of each time unit, naive and in UTC, `Duration` of each time \
+             unit, `Decimal` of two precisions, `Array(Int64, 2)` and `List(Int64)`: \
+             {THE_PAIRS_CROSS_EVERY_COLUMN}"
+        ),
     )
 }
 
@@ -1022,7 +1032,10 @@ fn many_grid() -> Verdicts<Outcome> {
 /// Why the grids of the Boolean parameters of `arg_sort_by` leave out the list form of
 /// `descending` and `nulls_last`.
 const NOT_A_LIST_OF_BOOLEANS: &str = "the grid gives one Boolean to every expression, and not a \
-     Boolean for each expression";
+     Boolean for each expression: the grids `keys-boolean-parameters-one`, \
+     `keys-boolean-parameters-two` and `keys-boolean-parameters-three` of \
+     `keys_and_boolean_parameters.rs` cross a list of Booleans for `descending` and \
+     `nulls_last` of `arg_sort_by`";
 
 /// Why the grids of the Boolean parameters of `arg_sort_by` leave out `multithreaded`.
 const NOT_MULTITHREADED: &str = "`multithreaded` changes no result, so it is kept for Python's \
@@ -1208,7 +1221,8 @@ fn expression_counts() -> Choices<usize> {
     .leave_out(
         "a class other than integers",
         "the templates are crossed beside columns of integers, which `base_argument` gives: the \
-         grid `gathering-template-classes` crosses three templates beside every class",
+         grid `gathering-template-classes` crosses three templates beside every column of the \
+         world in a full run, and one column of each dtype group in a quick run",
     )
 }
 
