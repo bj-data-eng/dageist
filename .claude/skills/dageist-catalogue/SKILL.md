@@ -9,8 +9,8 @@ The goal now is a complete catalogue. Grids run at quick scale so that each
 catalogue batch lands, and edge cases wait for their own work. Verification
 has no time limit: each check runs to its end. These hold for every change to
 what the engine allows, refuses or reports, in every brief, whatever a brief
-leaves out. The commands are in the repository guide's command inventory and
-in [the how-to](../../../docs/how-to.md); this skill does not repeat them. How a
+leaves out. The commands are in the repository guide's command inventory and in
+this skill's references; this skill's rules do not repeat them. How a
 grid or a campaign is built, run and judged is in `dageist-fuzz`.
 
 The procedures for the catalogue are in this skill's references:

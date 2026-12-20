@@ -40,8 +40,8 @@ Otherwise it prints each difference and fails:
   binding's, and a package compiled both for the program and for build-time
   code is compared by the features of its copies together.
 
-A few differences are expected, and the generator lists them in its source
-with the reason for each:
+The generator lists every expected difference in its source, in
+`api/generator/src/lib.rs`, with the reason for each. They include:
 
 - the Python binding's own features and crates, which connect Polars to
   Python;
@@ -50,7 +50,13 @@ with the reason for each:
   `serde`;
 - `std` in `ndarray` and the numeric crates it builds on, and the default
   features of `ndarray`, `num-complex` and `num-integer`, which `numpy`, used by
-  the Python binding, turns on in the release.
+  the Python binding, turns on in the release;
+- crates and features only the I/O plugin support uses, which the engine
+  leaves out, such as `polars-io-ext-ffi`;
+- features that other dependencies of dageist turn on in packages Polars also
+  uses: gix, which the core keeps its workspace repository with; the engine
+  client's Tokio process support; and, on Windows, the `windows` crates that
+  Tauri and its webview use.
 
 A listed exception that no longer applies is reported too, so the list stays
 current.
