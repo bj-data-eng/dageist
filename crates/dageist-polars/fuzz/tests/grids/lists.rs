@@ -2459,6 +2459,25 @@ fn known_values() -> Vec<Known<Kind>> {
             .saying("Polars panicked"),
         ));
     }
+    // An outcome of a release build alone: a build that checks overflow panics where this one
+    // refuses, which the line above says.
+    if cfg!(not(debug_assertions)) {
+        known.push(shared(
+            Known::new(
+                Kind::PolarsRefusesOnly,
+                Pattern::new().contains_one_of("call", ["diff(n) null_behavior drop"]),
+                "`diff` that drops the values it cannot make takes the count, or the magnitude of a \
+                 negative one, off the length of each list as an unsigned number: where a list \
+                 is shorter than the count the length wraps, so that one slice of the list is the \
+                 whole list and the other is empty, and a build that does not check overflow, as \
+                 a release does not, refuses to subtract them with a difference of lengths, in \
+                 both engines of Polars, where a count equal to the length gives no values; the \
+                 walk reads no value of a count and allows it, and the data decide it (a Polars \
+                 bug candidate, #292)",
+            )
+            .saying("cannot do arithmetic operation on series of different lengths"),
+        ));
+    }
     known
 }
 
