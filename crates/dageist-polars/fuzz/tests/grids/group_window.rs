@@ -607,8 +607,51 @@ fn known_of_the_rule() -> Vec<Known<Kind>> {
     ]
 }
 
+/// What the grids of the aggregates and of the condition of `having` hold where the keys make more
+/// groups than the table has rows: the calls that make three values over a table of no rows, of
+/// one and of two, and the range of a scalar, which makes one value, over a table of no rows.
+/// Polars plans the window against the rows of the table and reads out of the memory it holds
+/// there, so that what it does is the memory's to say: it ends its process by a signal, refuses or
+/// gives the groups, in one profile or another and from one run to the next, and the engine refuses
+/// the cell in every run, by the rule `group-window-reads-the-table`. Each line names the cells in
+/// which Polars gives the groups, the one outcome that this grid's other lines name only where the
+/// groups do not outnumber the rows. The lines are shared, as each names a cell in some runs only;
+/// `in_the_aggregates` says which grid they are for, by the axis that tells where the window
+/// stands.
+fn known_where_the_groups_outnumber_the_rows(in_the_aggregates: bool) -> Vec<Known<Kind>> {
+    let reason = "the keys make more groups than the table has rows, where Polars plans the window \
+         against the rows of the table and reads out of the memory it holds: its process ends by \
+         a signal, it refuses the group by or it gives the groups, by the memory beside the rows \
+         and not by the step, in one build profile or another and from one run to the next, so \
+         that no result of it is one to compare; the engine refuses the window by the rule \
+         `group-window-reads-the-table` whatever the rows are: stricter by design (#354)";
+    [
+        (call_labels(), vec!["no rows", "1 row", "2 rows"]),
+        (
+            vec!["polars.int_range of a scalar".to_owned()],
+            vec!["no rows"],
+        ),
+    ]
+    .map(|(keys, tables)| {
+        let pattern = Pattern::new().one_of("keys", keys).one_of("table", tables);
+        let pattern = if in_the_aggregates {
+            pattern.one_of(
+                "aggregate_form",
+                ["a named aggregate", "a positional aggregate"],
+            )
+        } else {
+            pattern
+        };
+        Known::new(Kind::Stricter, pattern, reason)
+            .saying("group-window-reads-the-table")
+            .shared()
+    })
+    .into()
+}
+
 fn known() -> Vec<Known<Kind>> {
     let mut lines = known_of_the_rule();
+    lines.extend(known_where_the_groups_outnumber_the_rows(true));
     lines.extend([
         Known::new(
             Kind::Stricter,
@@ -638,7 +681,8 @@ fn known_of_having() -> Vec<Known<Kind>> {
         "LazyGroupBy.agg, a number by name",
         "LazyGroupBy.agg, a number by position",
     ];
-    vec![
+    let mut lines = known_where_the_groups_outnumber_the_rows(false);
+    lines.extend(vec![
         Known::new(
             Kind::Stricter,
             Pattern::new()
@@ -669,7 +713,8 @@ fn known_of_having() -> Vec<Known<Kind>> {
              design",
         )
         .saying("group-window-reads-the-table"),
-    ]
+    ]);
+    lines
 }
 
 /// Serves the cells of the grid to the test that asks for them in a process of its own.
@@ -705,15 +750,19 @@ fn id_having(keys: &str, window: &str, finish: &str, rows: usize) -> String {
     format!("{keys},{window},{finish},{rows},1")
 }
 
-/// Polars alone, asked in a child as a control, of the cells the engine's end is judged against:
-/// where the keys make more groups than the table has rows and an aggregate or the condition of
-/// `having` holds a window that reads no column, its process ends by a signal, and where they make
-/// as many or fewer, or an aggregate reads a column, it gives the groups.
+/// The control of the cells where the keys make more groups than the table has rows, and of the
+/// cells where they make as many or fewer. Where a window that reads no column stands in an
+/// aggregate or in the condition of `having`, Polars plans it against the rows of the table and,
+/// where the groups outnumber the rows, reads out of the memory it holds: its process may end by a
+/// signal, or it may refuse or give the groups, which the memory and the build profile decide, so
+/// that the control accepts every answer of Polars there and holds that the engine refuses the
+/// cell. Where the groups do not outnumber the rows, or an aggregate reads a column, Polars gives
+/// the groups, and its process does not end.
 #[test]
-fn polars_ends_where_the_keys_make_more_groups_than_the_table_has_rows() {
+fn the_engine_refuses_where_the_keys_make_more_groups_than_the_table_has_rows() {
     let window = "the sum of a number over a number, with defaults";
     let mut asked = Vec::new();
-    for (keys, rows, ends) in [
+    for (keys, rows, outnumbered) in [
         ("polars.int_range", 0, true),
         ("polars.int_range", 1, true),
         ("polars.int_range", 2, true),
@@ -725,15 +774,17 @@ fn polars_ends_where_the_keys_make_more_groups_than_the_table_has_rows() {
         asked.push((
             keys,
             rows,
-            ends,
-            CELLS.polars_says(&id_named(keys, window, 0, rows)),
+            outnumbered,
+            id_named(keys, window, 0, rows),
+            &CELLS,
             "in an aggregate",
         ));
         asked.push((
             keys,
             rows,
-            ends,
-            HAVING_CELLS.polars_says(&id_having(keys, window, "LazyGroupBy.len", rows)),
+            outnumbered,
+            id_having(keys, window, "LazyGroupBy.len", rows),
+            &HAVING_CELLS,
             "in the condition of having",
         ));
     }
@@ -741,19 +792,30 @@ fn polars_ends_where_the_keys_make_more_groups_than_the_table_has_rows() {
         "polars.int_range",
         1,
         false,
-        CELLS.polars_says(&id_named("polars.int_range", window, 2, 1)),
+        id_named("polars.int_range", window, 2, 1),
+        &CELLS,
         "in an aggregate beside the sum of a column",
     ));
-    for (keys, rows, ends, said, aggregate_form) in asked {
-        assert_eq!(
-            said.starts_with("ends:"),
-            ends,
-            "{keys}, a window {aggregate_form}, {rows} rows: Polars says {said}"
-        );
+    for (keys, rows, outnumbered, id, cells, aggregate_form) in asked {
+        let said = cells.polars_says(&id);
         assert!(
             !said.starts_with("failed"),
             "{keys}, {rows} rows: the harness failed: {said}"
         );
+        if outnumbered {
+            let (cell, context) = cell_of(&id).expect("the cell of the control");
+            let Verdict(kind, said) = cells.judge(&id, &cell, context);
+            assert!(
+                matches!(kind, Kind::BothRefuse | Kind::Stricter),
+                "{keys}, a window {aggregate_form}, {rows} rows: the engine does not refuse it: \
+                 {kind:?}, {said}"
+            );
+        } else {
+            assert!(
+                !said.starts_with("ends:"),
+                "{keys}, a window {aggregate_form}, {rows} rows: Polars says {said}"
+            );
+        }
     }
 }
 
