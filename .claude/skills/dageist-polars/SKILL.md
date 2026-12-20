@@ -18,6 +18,21 @@ judgement:
   check the build against the Polars release.
 - [move-polars.md](references/move-polars.md): move Polars to a new release.
 
+## Get The Source In A Worktree
+
+- A new linked worktree starts with an empty `vendor/polars`, and nothing that
+  builds Polars can build in it. Fill it from the worktree's root with
+  `git submodule update --init vendor/polars`. The download of the pinned
+  commit from Polars' repository is a standard step: an agent runs it without
+  asking the user. `.gitmodules` keeps it shallow. The submodule's repository
+  goes in `.git/worktrees/<name>/modules/polars` of the main checkout.
+- Check it with `git submodule status vendor/polars`: the line starts with a
+  space and names the pinned commit. A `-` means the folder is empty, and a
+  `+` means it holds another commit. A shallow submodule has no tags, so the
+  line shows the commit and not the `py-*` tag.
+- The worktree builds into its own `target/`; do not point it at the main
+  checkout's build cache.
+
 ## Build Polars As Its Release Does
 
 - dageist builds Polars with exactly the features, crate patches, dependency
@@ -44,7 +59,8 @@ judgement:
   as `rebase` and `cherry-pick`, never with a reset, clean or checkout over
   `vendor/polars`. Afterwards the new tip's tree equals the old tip's, and
   `git ls-tree <commit> vendor/polars .gitmodules` shows the same gitlink and
-  `.gitmodules` blob in every new commit.
+  `.gitmodules` blob in every new commit, and `git submodule status
+  vendor/polars` still starts with a space.
 
 ## Ask Python Polars
 
