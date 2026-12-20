@@ -8,10 +8,11 @@
 //!
 //! Polars plans a window of a group by against the rows of the table, and where the keys make more
 //! groups than the table has rows, and the aggregates read no column of it, its query plan reads
-//! out of bounds of the memory it holds: its process ends with a segmentation fault, which no
-//! handler in the process catches. Each cell is asked in a child process, the engine and Polars
-//! both, so that a cell that ends a process ends only its child, and the grid reads that as what
-//! the cell did.
+//! out of bounds of the memory it holds: its process may end with a signal, a segmentation fault
+//! among them, which no handler in the process catches, or it may refuse the group by or give the
+//! groups, by what the memory holds, which differs by build profile and from one run to the next.
+//! Each cell is asked in a child process, the engine and Polars both, so that a cell that ends a
+//! process ends only its child, and the grid reads that as what the cell did.
 //!
 //! The engine refuses a group by whose keys make values with no key that reads the table, where an
 //! aggregate or the condition of `having` holds a window, by the rule
@@ -609,49 +610,51 @@ fn known_of_the_rule() -> Vec<Known<Kind>> {
 
 /// What the grids of the aggregates and of the condition of `having` hold where the keys make more
 /// groups than the table has rows: the calls that make three values over a table of no rows, of
-/// one and of two, and the range of a scalar, which makes one value, over a table of no rows.
-/// Polars plans the window against the rows of the table and reads out of the memory it holds
-/// there, so that what it does is the memory's to say: it ends its process by a signal, refuses or
-/// gives the groups, in one profile or another and from one run to the next, and the engine refuses
-/// the cell in every run, by the rule `group-window-reads-the-table`. Each line names the cells in
-/// which Polars gives the groups, the one outcome that this grid's other lines name only where the
-/// groups do not outnumber the rows. The lines are shared, as each names a cell in some runs only;
-/// `in_the_aggregates` says which grid they are for, by the axis that tells where the window
-/// stands.
-fn known_where_the_groups_outnumber_the_rows(in_the_aggregates: bool) -> Vec<Known<Kind>> {
-    let reason = "the keys make more groups than the table has rows, where Polars plans the window \
-         against the rows of the table and reads out of the memory it holds: its process ends by \
-         a signal, it refuses the group by or it gives the groups, by the memory beside the rows \
-         and not by the step, in one build profile or another and from one run to the next, so \
-         that no result of it is one to compare; the engine refuses the window by the rule \
-         `group-window-reads-the-table` whatever the rows are: stricter by design (#354)";
-    [
-        (call_labels(), vec!["no rows", "1 row", "2 rows"]),
-        (
-            vec!["polars.int_range of a scalar".to_owned()],
-            vec!["no rows"],
-        ),
-    ]
-    .map(|(keys, tables)| {
-        let pattern = Pattern::new().one_of("keys", keys).one_of("table", tables);
-        let pattern = if in_the_aggregates {
-            pattern.one_of(
-                "aggregate_form",
-                ["a named aggregate", "a positional aggregate"],
-            )
-        } else {
-            pattern
-        };
-        Known::new(Kind::Stricter, pattern, reason)
-            .saying("group-window-reads-the-table")
-            .shared()
-    })
-    .into()
+/// one and of two. Polars plans the window against the rows of the table and reads out of the
+/// memory it holds there, in its in-memory engine and its streaming engine, so that what it does is
+/// the memory's to say: it ends its process by a signal, refuses or gives the groups, in one
+/// profile or another and from one run to the next, and the engine refuses the cell in every run,
+/// by the rule `group-window-reads-the-table`. The line names the cells in which Polars gives the
+/// groups, the one outcome that this grid's other lines name only where the groups do not outnumber
+/// the rows. It is shared, as it names a cell in some runs only; `in_the_aggregates` says which
+/// grid it is for, by the axis that tells where the window stands.
+fn known_where_the_groups_outnumber_the_rows(in_the_aggregates: bool) -> Known<Kind> {
+    let reason = if in_the_aggregates {
+        "the keys make more groups than the table has rows, where Polars plans the window in the \
+         aggregates of the group by against the rows of the table and reads out of the memory it \
+         holds, in its in-memory engine and its streaming engine: its process ends by a signal, \
+         it refuses the group by or it gives the groups, by the memory beside the rows and not \
+         by the step, in one build profile or another and from one run to the next, so that no \
+         result of it is one to compare; the engine refuses the window by the rule \
+         `group-window-reads-the-table` whatever the rows are: stricter by design (#354)"
+    } else {
+        "the keys make more groups than the table has rows, where Polars plans the window in the \
+         condition of `having` against the rows of the table and reads out of the memory it \
+         holds, in its in-memory engine and its streaming engine: its process ends by a signal, \
+         it refuses the group by or it gives the groups, by the memory beside the rows and not \
+         by the step, in one build profile or another and from one run to the next, so that no \
+         result of it is one to compare; the engine refuses the window by the rule \
+         `group-window-reads-the-table` whatever the rows are: stricter by design (#354)"
+    };
+    let pattern = Pattern::new()
+        .one_of("keys", call_labels())
+        .one_of("table", ["no rows", "1 row", "2 rows"]);
+    let pattern = if in_the_aggregates {
+        pattern.one_of(
+            "aggregate_form",
+            ["a named aggregate", "a positional aggregate"],
+        )
+    } else {
+        pattern
+    };
+    Known::new(Kind::Stricter, pattern, reason)
+        .saying("group-window-reads-the-table")
+        .shared()
 }
 
 fn known() -> Vec<Known<Kind>> {
     let mut lines = known_of_the_rule();
-    lines.extend(known_where_the_groups_outnumber_the_rows(true));
+    lines.push(known_where_the_groups_outnumber_the_rows(true));
     lines.extend([
         Known::new(
             Kind::Stricter,
@@ -681,7 +684,7 @@ fn known_of_having() -> Vec<Known<Kind>> {
         "LazyGroupBy.agg, a number by name",
         "LazyGroupBy.agg, a number by position",
     ];
-    let mut lines = known_where_the_groups_outnumber_the_rows(false);
+    let mut lines = vec![known_where_the_groups_outnumber_the_rows(false)];
     lines.extend(vec![
         Known::new(
             Kind::Stricter,
