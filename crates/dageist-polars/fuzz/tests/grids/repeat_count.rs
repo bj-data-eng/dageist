@@ -203,7 +203,7 @@ fn known() -> Vec<Known<Kind>> {
         .saying("expected expression of dtype 'integer'"),
         Known::new(
             Kind::Stricter,
-            Pattern::new(),
+            Pattern::new().contains_one_of("context", ["condition."]),
             "a count of values that the rows decide is as many as the rows or one value in the \
              contexts of a condition, and the walk refuses it there by the rule \
              values-meet-in-count, whatever the count is, where Polars accepts the one that \

@@ -374,7 +374,16 @@ fn known_shares() -> Vec<Known<Kind>> {
     vec![
         Known::new(
             Kind::PolarsRefusesOnly,
-            Pattern::new(),
+            Pattern::new().one_of(
+                "share",
+                [
+                    "the largest of the column of integers",
+                    "the literal -1.0",
+                    "the literal -9223372036854775808",
+                    "the literal 1.5",
+                    "the literal 2",
+                ],
+            ),
             "a share outside 0 to 1 is refused by Polars for each column it computes a quantile of, \
              and the walk does not read the value of a share (#224)",
         )

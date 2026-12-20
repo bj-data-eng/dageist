@@ -866,7 +866,10 @@ fn given_known() -> Vec<Known<Kind>> {
         .saying("must not contain duplicates"),
         Known::new(
             Kind::WalkRefusesOnly,
-            Pattern::new(),
+            Pattern::new().one_of(
+                "method",
+                ["Expr.str.head(n)", "Expr.str.pad_end(length)", "Expr.str.slice(length)"],
+            ),
             "the tables were measured with the string 1d, which is no number, and the world's \
              strings are of digits, which Polars casts to the count or the length of a string \
              method, in a select as well (#226)",
@@ -874,7 +877,8 @@ fn given_known() -> Vec<Known<Kind>> {
         .saying_one_of(&[
             "tables of Polars at Execution: conversion from `str`",
             "tables of Polars at Execution: cannot unpack series of type `str`",
-        ]),
+        ])
+        .shared(),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().is("argument", "text times text"),

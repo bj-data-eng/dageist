@@ -343,17 +343,29 @@ fn is_arctan2_of_a_struct(spec: &Spec) -> bool {
 
 /// The `Known` line of the cells that are not asked: they are asked in a child process, in
 /// the grid of `arctan2` of a struct.
-pub(super) fn known_arctan2_of_a_struct() -> Known<Kind> {
+pub(super) fn known_arctan2_of_a_struct() -> Vec<Known<Kind>> {
+    vec![
     Known::new(
         Kind::Unbuildable,
-        Pattern::new(),
+        Pattern::new().is("function", "polars.arctan2"),
         "Polars overflows its stack on `arctan2` of a struct as the `y` and panics on one as the `x`, \
          whatever the rows are, which ends the process a grid is asked in, so the cell is not asked \
          here: the walk refuses it by the rule angle-is-not-of-a-struct, and the grid of `arctan2` of \
          a struct asks Polars of each in a child process of its own",
     )
     .saying(ARCTAN2_OF_A_STRUCT)
-    .shared()
+    .shared(),
+    Known::new(
+        Kind::Unbuildable,
+        Pattern::new().is("call", "polars.arctan2 with its defaults"),
+        "Polars overflows its stack on `arctan2` of a struct as the `y` and panics on one as the \
+         `x`, whatever the rows are, which ends the process a grid is asked in, so the cell is not \
+         asked here: the walk refuses it by the rule angle-is-not-of-a-struct, and the grid of \
+         `arctan2` of a struct asks Polars of each in a child process of its own",
+    )
+    .saying(ARCTAN2_OF_A_STRUCT)
+    .shared(),
+    ]
 }
 
 fn judged(point: &Point, question: &Question) -> Judged<Outcome> {
@@ -938,7 +950,7 @@ fn contexts_grid() -> Verdicts<Outcome> {
 /// What the walk and Polars say apart, which each test names as it settles it.
 fn known() -> Vec<Known<Kind>> {
     let mut known = known_unbuildable();
-    known.push(known_arctan2_of_a_struct());
+    known.extend(known_arctan2_of_a_struct());
     known.extend(
         [
             Known::new(

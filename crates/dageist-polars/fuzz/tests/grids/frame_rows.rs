@@ -1862,7 +1862,14 @@ fn known_seq_several() -> Vec<Known<Kind>> {
         .saying("rule values-meet-in-count"),
         Known::new(
             Kind::PolarsRefusesOnly,
-            Pattern::new(),
+            Pattern::new().one_of(
+                "items",
+                [
+                    "a column twice",
+                    "a named item and the column it is named as",
+                    "two named items of one name",
+                ],
+            ),
             "the walk does not refuse two outputs of one name in a step, as it does not in the step \
              that is not sequential (#161)",
         )
