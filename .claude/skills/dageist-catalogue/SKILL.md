@@ -63,6 +63,21 @@ and landed as one pull request.
   after the last change. The coordinator runs no check of its own and reruns
   none: a reviewer reads that run's logs, a gap or a failure in them is a
   finding, and whoever made the change fixes it and runs the checks again.
+- **A change of text alone keeps the run.** A fix round that changes only
+  text (the reason of a `Known` line or of a leave-out, a comment or a
+  document) and no pattern, `.saying` word, kind or other code keeps the
+  previous final run as the evidence for cells and outcomes, because a line
+  names its cells by its kind, pattern and `.saying` words and never by its
+  reason (`Known::names` in `crates/dageist-fuzz/src/grid/known.rs`). For such
+  a round, in place of the run above and its tally counts, the final run is
+  Clippy of each changed package, `cargo fmt --all -- --check`, and the
+  round's diff, which shows that it changes nothing else; its report names the
+  earlier run it keeps and, beside each changed reason, the log line that
+  counts its cells. A test that reads a changed text runs, so search the tests
+  for each changed text first: `samples.rs` finds a line by the end of its
+  reason, `(#461)`. A message the engine says, a rule's statement and a string
+  a test compares are not such text. A changed reason is still checked
+  against the cells the kept run names, as `dageist-fuzz` says.
 - **Reviews judge the grid.** A reviewer reads whether the grid's axes cover
   the rule and whether each `Known` line and limit is true and narrow, and
   probes Polars where in doubt. A small fix after an accepted review gets a
