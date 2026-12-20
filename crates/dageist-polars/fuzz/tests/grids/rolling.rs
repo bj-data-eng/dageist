@@ -51,7 +51,9 @@
 use dageist_catalog::allowed::{Context, Outer};
 use dageist_catalog::{Entry, Reason as LeftOutReason};
 use dageist_engine_contract::DocumentDtype;
-use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Scale, Verdicts};
+use dageist_fuzz::grid::{
+    Choices, Grid, Judged, Kind as GridKind, Known, Pattern, Scale, Verdicts,
+};
 use dageist_polars::polars_types::from_polars_dtype;
 use dageist_polars_fuzz::axes;
 use dageist_polars_fuzz::contexts;
@@ -822,34 +824,151 @@ fn by_contexts_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
+/// The axes of the grids on which a class stands, as a column, a literal or a null of it, a key, a
+/// pair, an operand or an argument: the grids that cross every class of the world with a method
+/// name the class in the label of one of them, such as `receiver`, `other` or `operand`.
+pub(super) const CLASS_AXES: [&str; 18] = [
+    "receiver",
+    "other",
+    "operand",
+    "by",
+    "column",
+    "first key",
+    "second key",
+    "first old",
+    "holidays",
+    "patterns",
+    "replace_with",
+    "base",
+    "count",
+    "index",
+    "k",
+    "n",
+    "value",
+    "receiver form",
+];
+
+/// The words of the labels of the classes a document can write no literal or null of: those of a
+/// list, an array, a struct and a decimal.
+const NO_LITERAL: [&str; 5] = ["List(", "Array(", "Struct(", "Decimal(", "empty lists"];
+
+/// The words of the labels of the classes the tables have no class of: Binary, Categorical and
+/// Enum, and a list or an array of a list, an array or a struct.
+const NO_TABLE_CLASS: [&str; 6] = [
+    "Binary",
+    "Categorical",
+    "Enum",
+    "(List(",
+    "(Array(",
+    "(Struct(",
+];
+
+/// The cells no grid can build for the class of a literal or a null: one line for each axis of
+/// [`CLASS_AXES`], as each names the cells where its axis holds a class of the words the reason
+/// speaks of. A grid has some of the axes, so every line is shared. `of_a_list` is the reason of
+/// the first line, which a grid may word for its own call.
+pub(super) fn unbuildable_classes(of_a_list: &'static str) -> Vec<Known<Kind>> {
+    CLASS_AXES
+        .into_iter()
+        .flat_map(|axis| {
+            [
+                Known::new(
+                    Kind::Unbuildable,
+                    Pattern::new().contains_one_of(axis, NO_LITERAL),
+                    of_a_list,
+                )
+                .saying("types in no")
+                .shared(),
+                Known::new(
+                    Kind::Unbuildable,
+                    Pattern::new().contains_one_of(axis, NO_TABLE_CLASS),
+                    "the tables have no class of the dtype, so no literal of it can be made",
+                )
+                .saying("the tables have no class of the dtype")
+                .shared(),
+            ]
+        })
+        .collect()
+}
+
 /// The cells no grid can build.
 pub(super) fn known_unbuildable() -> Vec<Known<Kind>> {
-    vec![
+    let mut known = unbuildable_classes(
+        "the editor writes no literal or null of a list, an array or a struct, so none stands \
+         as the receiver or as the key of that class, nor one of a class whose dtype a \
+         document cannot write",
+    );
+    known.extend(["receiver", "by"].map(|axis| {
         Known::new(
             Kind::Unbuildable,
-            Pattern::new(),
-            "the editor writes no literal or null of a list, an array or a struct, so none stands \
-             as the receiver or as the key of that class, nor one of a class whose dtype a \
-             document cannot write",
-        )
-        .saying("types in no")
-        .shared(),
-        Known::new(
-            Kind::Unbuildable,
-            Pattern::new(),
-            "the tables have no class of the dtype, so no literal of it can be made",
-        )
-        .saying("the tables have no class of the dtype")
-        .shared(),
-        Known::new(
-            Kind::Unbuildable,
-            Pattern::new(),
-            "a pivot's aggregate is given the values of its group cast to the dtype of the key, \
-             and a document holds no word for a dtype such as Binary, Categorical or Enum",
+            Pattern::new()
+                .is("context", "pivot aggregate")
+                .contains_one_of(axis, NO_CLASS),
+            "a pivot's aggregate is given the values of its group cast to the dtype of the \
+                 key, and a document holds no word for a dtype such as Binary, Categorical or \
+                 Enum",
         )
         .saying("a document holds no dtype word for")
-        .shared(),
-    ]
+        .shared()
+    }));
+    known
+}
+
+/// The dtypes a literal is given in the grids: every dtype of the world's classes that a literal
+/// can be given, which `none` is not.
+pub(super) const GIVEN_DTYPES: [&str; 21] = [
+    "Boolean",
+    "Date",
+    "Datetime(us)",
+    "Datetime(us, UTC)",
+    "Duration(us)",
+    "Float16",
+    "Float32",
+    "Float64",
+    "Int128",
+    "Int16",
+    "Int32",
+    "Int64",
+    "Int8",
+    "Null",
+    "String",
+    "Time",
+    "UInt128",
+    "UInt16",
+    "UInt32",
+    "UInt64",
+    "UInt8",
+];
+
+/// The axes whose labels write a value with the dtype it is given, as `-128 as Int8`.
+pub(super) const TYPED_AXES: [&str; 7] = [
+    "operand", "other", "value", "count", "index", "size", "literal",
+];
+
+/// The lines of the cells where a literal is given a dtype that the value does not cast to: one
+/// for a grid with an axis of the dtype given, and one for each axis of [`TYPED_AXES`], as a grid
+/// has some of them. `kind` and `reason` are the line's, which each grid words for its call.
+pub(super) fn where_a_literal_does_not_cast<K: GridKind>(
+    kind: K,
+    reason: &'static str,
+    said: &[&'static str],
+) -> Vec<Known<K>> {
+    let typed: Vec<String> = GIVEN_DTYPES
+        .iter()
+        .map(|dtype| format!(" as {dtype}"))
+        .collect();
+    std::iter::once(Pattern::new().one_of("dtype", GIVEN_DTYPES))
+        .chain(
+            TYPED_AXES
+                .into_iter()
+                .map(|axis| Pattern::new().contains_one_of(axis, typed.clone())),
+        )
+        .map(|pattern| {
+            Known::new(kind, pattern, reason)
+                .saying_one_of(said)
+                .shared()
+        })
+        .collect()
 }
 
 /// The dtypes the tables have no class of, which no call is told of.
@@ -891,7 +1010,7 @@ fn known() -> Vec<Known<Kind>> {
             ),
             Known::new(
                 Kind::WalkRefusesOnly,
-                Pattern::new(),
+                Pattern::new().is("context", "pivot aggregate"),
                 "Polars lets an aggregate that gives a value for each row of its group stand in a \
                  pivot where the walk refuses it: stricter by design",
             )
@@ -1040,7 +1159,10 @@ fn known_polars() -> Vec<Known<Kind>> {
         .saying("`quantile` should be between"),
         Known::new(
             Kind::BuildRefusesOnly,
-            Pattern::new(),
+            Pattern::new().contains_one_of(
+                "call",
+                [" min_samples ", " window_size ", " ddof ", " seed "],
+            ),
             "the catalogue holds an integer literal to the range the parameter of Python's binding \
              takes, a count of values, of samples or of the deviation's divisor, negative or out \
              of the range of its unsigned integer, and refuses one outside it when it builds the \

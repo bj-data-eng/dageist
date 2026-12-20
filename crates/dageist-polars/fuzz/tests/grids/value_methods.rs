@@ -58,7 +58,10 @@ use dageist_polars_fuzz::world::{Column, World};
 use polars::prelude::{NamedFrom, Series, df};
 use serde_json::{Map, Value, json};
 
-use super::rolling::{ExpressionContext, Form, KEYS, NO_CLASS, given, known_unbuildable, select};
+use super::rolling::{
+    ExpressionContext, Form, KEYS, NO_CLASS, given, known_unbuildable, select,
+    where_a_literal_does_not_cast,
+};
 
 /// A method of the batch.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -883,16 +886,15 @@ pub(super) fn known_arguments() -> Vec<Known<Kind>> {
 /// The operands, a numeric literal at an edge and the other expression of a method, that the walk
 /// and Polars read apart.
 pub(super) fn known_operands() -> Vec<Known<Kind>> {
-    [
-        Known::new(
-            Kind::BuildRefusesOnly,
-            Pattern::new(),
-            "the value does not cast to the dtype it is given: an integer out of its range, a \
+    let mut known = where_a_literal_does_not_cast(
+        Kind::BuildRefusesOnly,
+        "the value does not cast to the dtype it is given: an integer out of its range, a \
              float that overflows it or a number given the dtype Null. The step engine refuses the \
              step when it builds the literal, as Python's lit does, and the walk allows it, though \
              it could foretell it by casting the value as the catalogue does (#225)",
-        )
-        .saying_one_of(&["conversion from `", "casting from ", "cannot cast "]),
+        &["conversion from `", "casting from ", "cannot cast "],
+    );
+    known.extend([
         Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new().is("receiver", "an open integer"),
@@ -965,9 +967,8 @@ pub(super) fn known_operands() -> Vec<Known<Kind>> {
              as a scalar is a list of the length of its own",
         )
         .saying("list lengths differed"),
-    ]
-    .map(Known::shared)
-    .into()
+    ].map(Known::shared));
+    known
 }
 
 /// What the walk and Polars say apart, which each test names as it settles it.
