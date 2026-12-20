@@ -1442,14 +1442,15 @@ fn known_literal_values() -> Vec<Known<Kind>> {
             Kind::PolarsPanicked,
             Pattern::new().is("dtype", "Date"),
             "Polars panics where a date literal is out of the range of dates it holds, when it \
-             makes the value to meet the column (a Polars bug candidate)",
+             makes the value to meet the column (a Polars bug candidate, #292)",
         )
         .saying("Polars panicked: out-of-range date"),
         Known::new(
             Kind::PolarsPanicked,
             Pattern::new().one_of("dtype", ["Datetime(us)", "Datetime(us, UTC)"]),
             "Polars panics when a replacement casts a Datetime at the edge of the physical i64 \
-             range to a string, which is outside the range it can format (a Polars bug candidate)",
+             range to a string, which is outside the range it can format (a Polars bug candidate, \
+             #292)",
         )
         .saying("Polars panicked: invalid or out-of-range datetime"),
         Known::new(
