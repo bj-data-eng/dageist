@@ -627,6 +627,27 @@ fn keys_known() -> Vec<Known<Kind>> {
     known.extend(known_group_arguments("form"));
     known.extend(known_numeric_arguments("form"));
     known.extend(known_nested_values("form"));
+    // An outcome of a release build alone: a build with debug assertions fails the check of the
+    // key's dtype first, which the line of `known_nested_values` for `list.concat` says.
+    if cfg!(not(debug_assertions)) {
+        known.push(
+            Known::new(
+                Kind::PolarsPanicked,
+                Pattern::new()
+                    .contains_one_of("form", ["list.concat"])
+                    .contains_one_of("class", ["Date", "Time", "Datetime", "Duration"]),
+                "`concat` of a column of dates, times, datetimes or durations, or of lists of \
+                 them, and a numeric literal without an explicit dtype is planned as lists of \
+                 Unknown, and as the key of a group by the streaming engine, which Polars picks \
+                 for the query, encodes the rows of the key by that dtype and panics, \"Unsupported \
+                 in row encoding\", in `polars-core/src/chunked_array/ops/row_encode.rs`, where \
+                 the in-memory engine groups by the key; a build with debug assertions fails the \
+                 check of the resolved schema's dtype in `hash_keys.rs` before it (a Polars bug \
+                 candidate, #292)",
+            )
+            .saying("Unsupported in row encoding"),
+        );
+    }
     known
 }
 
