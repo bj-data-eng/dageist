@@ -34,8 +34,9 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         // Polars takes them as constants when it builds the expression, a difference within the
         // integer range among them: it refuses a column, a float literal without an integer dtype,
         // a String or a null, saying that the offset or the length must be a constant
-        // integer, and panics where one applies another operator, or is a difference beyond
-        // the integer range.
+        // integer, and panics where one applies another operator. A difference beyond the integer
+        // range panics in a build that checks overflow and wraps to the other edge of the range
+        // in a release build; the rule refuses it in both, as no constant the literals say.
         Rule::ArrayCutIsOfAConstant => {
             "`n`, `offset` and `length` of `arr.head`, `arr.tail` and `arr.slice` with `as_array=True` must be integer constants: an integer literal, a literal with an integer dtype, a cast of one to an integer dtype, or a difference of them. Write the number, or set `as_array=False`."
         }
