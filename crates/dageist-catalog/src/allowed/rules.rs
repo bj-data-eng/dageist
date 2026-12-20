@@ -34,8 +34,9 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         // Polars takes them as constants when it builds the expression, a difference within the
         // integer range among them: it refuses a column, a float literal without an integer dtype,
         // a String or a null, saying that the offset or the length must be a constant
-        // integer, and panics where one applies another operator, or is a difference beyond
-        // the integer range.
+        // integer, and panics where one applies another operator. A difference beyond the integer
+        // range panics in a build that checks overflow and wraps to the other edge of the range
+        // in a release build; the rule refuses it in both, as no constant the literals say.
         Rule::ArrayCutIsOfAConstant => {
             "`n`, `offset` and `length` of `arr.head`, `arr.tail` and `arr.slice` with `as_array=True` must be integer constants: an integer literal, a literal with an integer dtype, a cast of one to an integer dtype, or a difference of them. Write the number, or set `as_array=False`."
         }
@@ -165,11 +166,13 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::FoldedFunctionIsNoJoinKey => {
             "A join key must not hold `pl.datetime` or `pl.duration` of literals only. Read a column in one of its arguments, or add the column with `with_columns` in a step before the join."
         }
-        // Polars' streaming engine plans such a `group_by` from a table pruned to no column and
-        // sizes the window from it: with the window in an aggregation or a `having` predicate and
-        // more groups than rows it reads out of bounds and the process ends with a segmentation
-        // fault, and with the window as a key it gives the window's value once and uninitialized
-        // memory for the rest (Python Polars 2.2.0). The engine asks Polars' own expression
+        // Polars plans such a `group_by` from a table pruned to no column and sizes the window
+        // from it: with the window in an aggregation or a `having` predicate and more groups than
+        // rows it reads out of bounds, in its in-memory engine and its streaming engine, and the
+        // process ends with a signal, a segmentation fault among them, or the group by gives its
+        // groups, by what the memory holds, which differs by build profile and from run to run;
+        // with the window as a key it gives the window's value once and uninitialized memory for
+        // the rest (Python Polars 2.2.0). The engine asks Polars' own expression
         // analysis, against the table the step reads, whether each key, predicate and aggregation
         // reads a column and whether each key is one value.
         Rule::GroupWindowReadsTheTable => {

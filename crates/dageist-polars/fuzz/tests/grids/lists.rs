@@ -2459,6 +2459,26 @@ fn known_values() -> Vec<Known<Kind>> {
             .saying("Polars panicked"),
         ));
     }
+    // An outcome of a release build alone: a build that checks overflow panics where this one
+    // refuses, which the line above says.
+    if cfg!(not(debug_assertions)) {
+        known.push(shared(
+            Known::new(
+                Kind::PolarsRefusesOnly,
+                Pattern::new().contains_one_of("call", ["diff(n) null_behavior drop"]),
+                "`diff` that drops the values it cannot make takes the count, or the magnitude of a \
+                 negative one, off the length of each list as an unsigned number: where a list \
+                 is shorter than the count the length wraps in a build that does not check \
+                 overflow, as a release does not, so that one slice of the list is the whole \
+                 list and the other is empty, and Polars refuses to subtract them with a \
+                 difference of lengths, in the in-memory engine and the streaming engine, where a \
+                 count equal to the length gives no values, and a build that checks overflow \
+                 panics where it takes the count off the length; the walk reads no value of a \
+                 count and allows it, and the data decide it (a Polars bug candidate, #292)",
+            )
+            .saying("cannot do arithmetic operation on series of different lengths"),
+        ));
+    }
     known
 }
 
@@ -2781,6 +2801,31 @@ fn known_calculations() -> Known<Kind> {
     )
 }
 
+/// What the walk refuses and Polars takes of a difference of integer literals that goes beyond
+/// `Int64`, as the offset, the length or the count of the slice of an array made as an array.
+fn known_differences_beyond_int64() -> Known<Kind> {
+    let beyond = DIFFERENCES
+        .into_iter()
+        .filter(|(left, right)| left.checked_sub(*right).is_none())
+        .map(|(left, right)| Given::Difference(left, right).label());
+    Known::new(
+        Kind::WalkRefusesOnly,
+        Pattern::new()
+            .contains_one_of("call", ["as_array true"])
+            .one_of("given", beyond),
+        "the difference of two integer literals is a constant where it fits `Int64`, and the walk \
+         refuses one beyond it, `-9223372036854775808 - 1` and `9223372036854775807 - -1`, as the \
+         rule `array-cut-is-of-a-constant` says: Polars takes the cut of an array made as an \
+         array from the expression as written and subtracts as `Int64` does, which a build that \
+         does not check overflow, as a release does not, wraps to the other edge of `Int64`, \
+         `9223372036854775807` and `-9223372036854775808`, and cuts by that number, in the \
+         in-memory engine and the streaming engine, where a build that checks overflow panics \
+         at the subtraction: the walk refuses a cut by a number that the literals do not say, \
+         stricter by design",
+    )
+    .saying("array-cut-is-of-a-constant")
+}
+
 #[test]
 fn a_calculation_is_an_index_for_a_list_method_as_polars_says() {
     let calls = value_calls(|need| need == Need::IndexOrCount);
@@ -2912,6 +2957,11 @@ fn an_array_sliced_as_an_array_by_every_integer_literal_is_what_polars_says() {
 fn an_array_sliced_as_an_array_by_a_column_or_a_calculation_is_what_polars_says() {
     let mut known = known_slices();
     known.push(known_calculations());
+    // An outcome of a release build alone: a build that checks overflow panics at the difference,
+    // where the walk and Polars both refuse the cut.
+    if cfg!(not(debug_assertions)) {
+        known.push(known_differences_beyond_int64());
+    }
     given_grid(
         "list-and-array-slices-by-expressions",
         &[Context::Select],

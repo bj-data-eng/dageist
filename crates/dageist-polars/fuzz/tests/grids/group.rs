@@ -627,6 +627,42 @@ fn keys_known() -> Vec<Known<Kind>> {
     known.extend(known_group_arguments("form"));
     known.extend(known_numeric_arguments("form"));
     known.extend(known_nested_values("form"));
+    // An outcome of a release build alone: a build with debug assertions fails the check of the
+    // key's dtype first, which the line of `known_nested_values` for `list.concat` says.
+    if cfg!(not(debug_assertions)) {
+        known.push(
+            Known::new(
+                Kind::PolarsPanicked,
+                Pattern::new()
+                    .contains_one_of("form", ["list.concat"])
+                    .one_of(
+                        "class",
+                        [
+                            "Date",
+                            "Time",
+                            "Datetime(us)",
+                            "Datetime(us, UTC)",
+                            "Duration(us)",
+                            "List(Date)",
+                            "List(Time)",
+                            "List(Datetime(us))",
+                            "List(Datetime(us, UTC))",
+                            "List(Duration(us))",
+                        ],
+                    ),
+                "`concat` of a column of `Date`, `Time`, `Datetime` or `Duration`, or of lists of \
+                 one of them, and a numeric literal without an explicit dtype is planned as lists \
+                 of Unknown, and as the key of a group by the streaming engine, which Polars \
+                 picks for the query, encodes the rows of the key by that dtype and panics, \
+                 \"Unsupported in row encoding\", in \
+                 `polars-core/src/chunked_array/ops/row_encode.rs`, where the in-memory engine \
+                 groups by the key; a build with debug assertions fails the check of the \
+                 resolved schema's dtype in `hash_keys.rs` before it (a Polars bug candidate, \
+                 #292)",
+            )
+            .saying("Unsupported in row encoding"),
+        );
+    }
     known
 }
 
@@ -681,14 +717,17 @@ fn known_nested_values(axis: &'static str) -> Vec<Known<Kind>> {
             Known::new(
                 Kind::PolarsPanicked,
                 Pattern::new().contains_one_of(axis, ["list.concat"]),
-                "`concat` of a column and a numeric literal without an explicit dtype resolves to \
-                 lists of the column's dtype, where the result of execution holds the supertype \
-                 with the number's, and a key made of it fails Polars' own check of the resolved \
-                 schema's dtype, the `debug_assert!` of `polars-expr/src/hash_keys.rs`, which \
-                 fires only in a build with debug assertions, as this one is, and a release build \
-                 does not check, so that the step runs on the engine the grid asks, the streaming \
-                 engine that Polars picks for the query, but where the class is `Date`, `Time`, \
-                 `Datetime` or `Duration`, or a list of one of them: there the streaming engine \
+                "`concat` of a column and a numeric literal without an explicit dtype is planned \
+                 with the column's own inner dtype for `Int8`, `Int16`, `UInt8`, `UInt16`, \
+                 `UInt32`, `UInt64`, `UInt128`, `Float16` and `Float32`, and for lists of them, \
+                 where the result of execution holds the supertype with the number's, `Int32`, \
+                 `Int64`, `Int128` or `Float64`, and with lists of Unknown for `Date`, `Time`, \
+                 `Datetime` and `Duration`, and for lists of them: a key made of it fails \
+                 Polars' own check of the resolved schema's dtype, the `debug_assert!` of \
+                 `polars-expr/src/hash_keys.rs`, which fires only in a build with debug \
+                 assertions, as this one is, and a release build does not check, so that the \
+                 step runs on the engine the grid asks, the streaming engine that Polars picks \
+                 for the query, except for the temporal classes, where the streaming engine \
                  panics in the row encoding of the key, \"Unsupported in row encoding\" (a \
                  Polars bug candidate, #292)",
             )
