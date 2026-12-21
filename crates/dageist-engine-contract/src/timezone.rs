@@ -1,4 +1,28 @@
 //! The spelling and validation of time zones in documents and catalogue arguments.
+//!
+//! [`resolve_time_zone`] resolves a string with the `chrono-tz` version that Polars locks. It runs
+//! in the process that asks, without a request to the engine. An empty string gives a missing
+//! time zone, and `+00:00`, `00:00` and `utc` give `UTC`. The selector `*` stays a separate
+//! spelling. A database name keeps its accepted spelling, aliases included. A call keeps the
+//! spelling of its time zone argument until the walk resolves it.
+//!
+//! If the database lacks a name, the lookup tries a whole-hour offset. The offset has an optional
+//! sign, an hour from 00 through 14, an optional colon and the minutes 00. The sign reverses in the
+//! `Etc/GMT` name, and the database must hold that name.
+//!
+//! A name that fails every lookup gives the diagnostic of the pinned Polars release. The suggested
+//! name is the nearest database name by Unicode scalar edit distance. A [`TimeZoneError`] keeps the
+//! full diagnostic for the dtype reader and the short reason for the catalogue. A document dtype
+//! requires the canonical spelling of a time zone and writes a missing time zone as `None`.
+//!
+//! Validation is the default. Under [`TimeZonePolicy::Bypass`], a name that fails the lookup stays
+//! as an unchecked name, and [`ResolvedTimeZone::is_unchecked`] tells it from a database name.
+//!
+//! [`time_zone_policy`] says which part of a process chooses the policy. The editor takes the
+//! policy from the engine it asks, so the editor and the worker resolve names in the same way. The
+//! readers of documents and dtypes take it from their caller. These readers are `Document::read`,
+//! `dageist_text::read`, `DocumentDtype::parse` and `Session::from_saved`. The host fills the
+//! policy from the same engine, so a document is read under the policy that the worker will run.
 
 use std::fmt;
 

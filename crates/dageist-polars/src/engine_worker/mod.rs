@@ -1,4 +1,49 @@
 //! The native worker's negotiation, request ownership and shutdown.
+//!
+//! [`run_engine_worker`](crate::run_engine_worker) is the entry of the worker process. The
+//! executable `dageist-polars-engine` calls it. The host built with `embedded-polars` calls it too,
+//! when it starts itself as `dageist engine polars`. Both launches run this one worker. The worker
+//! reads frames from its standard input, writes frames to its standard output and writes its
+//! diagnostics to its standard error. It refuses to start when the environment sets a Polars
+//! diagnostic variable, because the launcher removes these.
+//!
+//! The handshake is in the wire module of the contract. The worker offers the capabilities
+//! `Questions`, `Frames`, `Tables` and `Documents`. The `Hello` can differ from the worker in its
+//! version, its digest or its time zone policy. The worker sends its `Welcome` in that case too, so
+//! that the client can name the difference. After this, it ends with a protocol error.
+//!
+//! The build identity in the `Welcome` combines these facts:
+//!
+//! - the fingerprint that `build.rs` embeds
+//! - the compatibility digest and the time zone policy
+//! - the state of the debug assertions
+//! - the `POLARS_` settings of the environment
+//!
+//! The module `build_identity` holds the rules, and `build_sources` holds the files that the
+//! fingerprint covers.
+//!
+//! One thread reads standard input, one thread writes standard output and the dispatcher owns each
+//! request between them. The native calls run on lanes of their own, so a long call cannot stop the
+//! dispatcher. The dispatcher goes on reading, answering and expiring other requests. When the
+//! input ends, the worker finishes. A native call can still run at this time. The worker then exits
+//! the process, so that the cleanup of the session does not race the call.
+//!
+//! The submodules divide the work:
+//!
+//! - `dispatch` admits requests in order and holds their deadlines, their replies and their
+//!   settlement.
+//! - `document` and `lookup` serve a document transaction and the one lookup that its walk asks, a
+//!   schema or a pure question, while the transaction waits for the next decision of the editor.
+//! - `input_bindings` resolves the bindings of a request to native pins before the request can
+//!   wait.
+//! - `operations` runs the native operations, and `output` holds the ready results and their
+//!   publication.
+//! - `resources` holds what one connection issued, which are frames, working rows, connected
+//!   columns and tables, and admits each lease against the limits.
+//! - `lifecycle` coordinates the end of standard input with the native calls and the ownership of
+//!   standard output, and `transport` reads and writes the frames in bounded steps.
+//! - `memory` answers the question about the memory that the worker counts as its own.
+//! - `panics` keeps a panic of Polars until the question that set it off is answered.
 
 use std::fmt;
 use std::io::{self, Write as _};

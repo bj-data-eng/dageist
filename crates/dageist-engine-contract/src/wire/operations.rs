@@ -1,4 +1,45 @@
 //! Requests and results for the portable engine operations.
+//!
+//! The list in `define_operations!` names each operation once, and the macro writes the enums and
+//! the lookups from it. `OperationKind::ALL` lists the payload-free kinds. The client, the worker
+//! and the tests take their operations from these definitions. A worker is asked only what
+//! it advertised.
+//!
+//! A question answers a missed deadline in the role of the question it asked, so its entry builds
+//! the answer from the question. The memory has no deadline to miss, and its entry says so. For
+//! both operations `OperationKind::deadline_reply` is `None`.
+//!
+//! `Ask` is one operation with one question and one answer. The cache of pure answers uses the
+//! question as its key, so a pure answer is cached whether a document or a caller asked it. The
+//! group of questions is the capability `Questions`. Every worker advertises it, and the client
+//! requires it at negotiation.
+//!
+//! The questions stay in this list because the same worker serves them, the same queue admits them
+//! and the same deadline answers them. A second list would repeat the lookups that this list writes
+//! once. `DocumentGate` and `QuestionContext` stay in the engine traits of the contract. The gate
+//! belongs to the capability `DocumentRuns`, which runs a document. A question that a turn asks has
+//! a meaning with its turn.
+//!
+//! # Add an operation
+//!
+//! A new operation takes one entry in the list, its implementation and one line in the contract
+//! test table in `tests/wire_operations.rs`. Each other place that decides what the operation means
+//! is a `match` with no wildcard arm. The compiler names each place that the change missed:
+//!
+//! - `WireOperation::validate` and `WireReply::validate` in this file.
+//! - In the client, `stale_binding` in `supervisor/admission.rs` and `decode_reply` in `frames.rs`.
+//!   The first tests whether a request binds handles of an old epoch.
+//! - In the worker, the variants of `Operation` in `engine_worker/operations.rs` and its methods
+//!   `admit`, `kind`, `execute`, `requires_native`, `inline_reply`, `stop` and
+//!   `schema_resolution_stop`, and `Refusal::of`. These say whether the operation needs a native
+//!   session, which reply it answers on its own, and how a stop and a refusal reach it.
+//! - The test table of the contract. It holds one sample and one expected capability for each kind,
+//!   written apart from the macro, so another source checks the macro. A kind that the capability
+//!   table omits stops the build. A kind that the samples omit fails the test that compares them to
+//!   the list of kinds.
+//!
+//! `WireOperation::stoppable_call` names the operations that a worker can stop and whose reply the
+//! client settles. It matches with a wildcard arm, so a new stoppable operation needs a line there.
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};

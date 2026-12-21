@@ -1,4 +1,36 @@
 //! A blocking client for a supervised Dageist engine process.
+//!
+//! The desktop and the bridge share one client. The worker serves the pure questions, source scans,
+//! working rows, input descriptions, sample generation, table reads and document transactions. The
+//! host launches the worker as an executable with [`WorkerLaunch`].
+//! The frames of the protocol are in the `dageist-engine-contract` crate. The module `supervisor`
+//! owns the process and the calls on it.
+//!
+//! # Handles
+//!
+//! A scan or a materialization returns a handle. A handle is an opaque lease on a native resource
+//! of the worker. The client ties every clone of a handle to one lease. When the last clone drops,
+//! the client will queue a release of the epoch and the token of the handle. A new worker starts
+//! with an empty registry and a new epoch, so a handle of a retired worker is stale.
+//!
+//! # Pipes
+//!
+//! The worker reserves stdout for frames. The client drains stderr into a diagnostic tail of 64 KiB
+//! for each epoch. The host supplies the environment that a worker starts in, as `WorkerLaunch`
+//! says.
+//!
+//! # Stop and cancellation
+//!
+//! The waits of a blocking caller are in `request.rs`. A cancellation and a stop mean different
+//! things. A cancellation retires the generation of the worker and fails the call. A stop is
+//! cooperative: it returns the work done so far and leaves the worker available. A stop predicate
+//! is an opaque function of the caller that the engine traits of the contract carry. The caller
+//! that passes one polls it, because nothing can wake the call when the predicate turns true.
+//!
+//! # Pure answers
+//!
+//! The client caches bounded pure answers by the exact typed question and the verified build of the
+//! worker. The cache keeps an ordinary rejection of a question and drops an engine failure.
 
 #![forbid(unsafe_code)]
 #![deny(clippy::dbg_macro, clippy::print_stderr, clippy::print_stdout)]

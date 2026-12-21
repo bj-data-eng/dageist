@@ -1,4 +1,32 @@
-"""Measure edit responses from the host test executable on disposable workspaces."""
+"""Measure edit responses from the host test executable on disposable workspaces.
+
+The driver starts the ignored test `bridge::tests::serve_edit_latency` of the host test
+executable. The test serves the real edit routes on a loopback port from a disposable copy of the
+workspace in `--fixture`. The driver sends edits through these routes and times each one through
+the whole response. It owns the workspace and the server and closes both after the run.
+
+Build the view, then build the host test executable in the `measure` profile:
+
+    npm --prefix ui run build
+    cargo test --offline --locked --profile measure -p dageist-tauri --bin dageist --no-run
+
+Pass the path of that executable to `--binary`. The recipe in `corpus/edit-latency.json` names two
+workloads. `sample` changes an argument of the join in the orders sample. `generated` builds a chain
+of transforms from the orders source and changes an argument of one step in the last transform.
+Each accepted reply must carry the next revision, the same step identifiers, the requested value
+and a complete run report. The driver runs `--warmups` untimed edits and `--samples` timed edits.
+It reports the minimum, median, 95th percentile and maximum of the timed edits.
+
+With `--worker`, each trial runs each workload twice, in alternating order. One run uses the
+in-process engine, and one run uses the standalone worker at that path. Both runs must give the same
+replies. The `sample` workload then needs `--oracle-python`, an interpreter with the pinned Python
+Polars, to check the rows of the unordered join. `--parity-dir` keeps the complete replies of each
+run. Build the standalone worker in the same profile as the host test executable:
+
+    cargo build --offline --locked --profile measure -p dageist-polars --bin dageist-polars-engine
+
+Run the driver with `--help` for every option.
+"""
 
 import argparse
 from collections import Counter

@@ -1,3 +1,67 @@
+//! The supervisor: the task that owns the worker process and every call on it.
+//!
+//! A Tokio task owns the child, its readiness and the correlation of requests. Callers block on
+//! bounded plain channels. Separate tasks read stdout, write stdin and drain stderr. One writer
+//! emits and flushes whole frames. The states of the worker are in `life`, and the admission of a
+//! call is in `admission`.
+//!
+//! # Start and retry
+//!
+//! The first request starts negotiation, and engine work waits for a `Welcome` that the client has
+//! validated. The handshake has a budget of five seconds. A failure before the first readiness
+//! gives a typed error, which stays latched for ordinary requests. A worker that stops or misses
+//! the startup deadline is a stopped engine. A worker that is incompatible or lacks a capability is
+//! an unavailable engine. A retry starts a new attempt for a stopped engine, and an unavailable
+//! engine allows no retry.
+//!
+//! A worker that was ready gets one automatic replacement after a failure. A replacement that fails
+//! before it completes a request leaves one typed failure latched. Concurrent callers share the
+//! same replacement. The supervisor reaps the child before it starts the replacement.
+//!
+//! # Deadlines
+//!
+//! The supervisor checks the deadline of a request when it queues a frame and when the worker is
+//! silent. The caller chooses the deadline, as `RequestContext` says.
+//!
+//! The expiry or the cancellation of a request that is not sent removes the request from the queue.
+//! After the request starts to go over the pipe, its expiry or cancellation retires the generation
+//! of the worker. The calls on that generation end with a typed failure. The client discards late
+//! replies, and it supervises the replacement before the next request goes out. A caller that drops
+//! its reply receiver leaves the worker running.
+//!
+//! The question of the worker's memory is the exception. The documentation of the module `memory`
+//! describes it.
+//!
+//! # Stop and settlement
+//!
+//! A worker can stop two kinds of call: a read of working rows and the schema resolution of a
+//! document. A caller that stops before the request is sent gets `None`, and the request stays
+//! unsent. After the request is sent, the client sends one stop control for that epoch and request.
+//! The worker observes the stop at its checkpoint before Polars collects, and a stop that it
+//! observes there gives `None`. After that checkpoint Polars completes the collection, and the
+//! worker returns its result.
+//!
+//! After the worker answers a call and stays available, the client settles the stop scope of the
+//! call. It writes a pending stop first. The worker accepts the settlement when its writer claims
+//! the terminal reply. It releases the scope after the settlement and the acknowledgement of the
+//! writer. The deadline of the request bounds the wait for the settlement.
+//!
+//! # Idle retirement
+//!
+//! After 60 seconds without a call, an active handle or a pending release, the supervisor closes
+//! stdin and allows five seconds for a graceful exit. It kills and reaps a child that remains. A
+//! worker that holds only parked lazy frames can retire, because a parked lazy frame does not keep
+//! a worker running. After a clean idle retirement, the next engine request will start a worker.
+//!
+//! # A panic of Polars
+//!
+//! `engine_worker::panics` in `dageist-polars` says what the worker does with a panic of Polars.
+//! The client retires the generation of a worker that answers a call with the typed failure
+//! "Polars panicked", as it does for a missed deadline. The answer counts as completed work, so a
+//! replacement that panics on its first question started correctly. The call that panicked is not
+//! asked again until its caller asks again. An abort, a fault, the end of the memory that the
+//! worker may use and a request past its deadline each end the worker too.
+
 mod admission;
 mod calls;
 mod deadlines;
