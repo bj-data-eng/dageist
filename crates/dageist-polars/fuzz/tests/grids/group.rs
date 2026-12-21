@@ -434,8 +434,8 @@ fn known_strings_measured_as_1d() -> Vec<Known<Kind>> {
                 .is("class", "String")
                 .contains_one_of("method", ["Expr.kurtosis", "Expr.skew"]),
             "the tables were measured with the string 1d, which is no number, and Polars casts the \
-         string of a number, or a null of `String`, where the walk keeps the refusal of the tables \
-         (#226)",
+             string of a number, or a null of `String`, where the walk keeps the refusal of the \
+             tables (#226), as for the kurtosis and the skew of a String column",
         )
         .saying_one_of(&[
             "tables of Polars at Execution: conversion from `str`",
@@ -457,8 +457,9 @@ fn known_strings_measured_as_1d() -> Vec<Known<Kind>> {
                 ],
             ),
             "the tables were measured with the string 1d, which is no number, and Polars casts the \
-         string of a number, or a null of `String`, where the walk keeps the refusal of the tables \
-         (#226)",
+             string of a number, or a null of `String`, where the walk keeps the refusal of the \
+             tables (#226), as for `clip`, `replace`, `and_`, `cast`, `kurtosis` and `all` in a \
+             predicate",
         )
         .saying_one_of(&[
             "tables of Polars at Execution: conversion from `str`",
@@ -479,8 +480,8 @@ fn known_a_literal_without_dtype_beside_booleans_strings_and_nulls() -> Vec<Know
                 .is("class", "Null")
                 .contains_one_of("form", ["Expr.and_"]),
             "Polars refuses a numeric literal without an explicit dtype met by a bitwise operation \
-         with a Boolean or a null of the dtype `Null`, or compared with a string, which the walk \
-         leaves to the tables (#227)",
+         with a Boolean or a null of the dtype `Null`, as `and_` does, which the walk leaves to \
+         the tables (#227)",
         )
         .saying_one_of(&[
             "is not supported Hint: cast the Boolean",
@@ -495,8 +496,8 @@ fn known_a_literal_without_dtype_beside_booleans_strings_and_nulls() -> Vec<Know
                 [", Expr.and_", ", Expr.eq", ", Expr.ge", ", Expr.is_between"],
             ),
             "Polars refuses a numeric literal without an explicit dtype met by a bitwise operation \
-         with a Boolean or a null of the dtype `Null`, or compared with a string, which the walk \
-         leaves to the tables (#227)",
+         with a Boolean or a null of the dtype `Null`, or compared with a string, as `and_`, \
+         `eq`, `ge` and `is_between` do, which the walk leaves to the tables (#227)",
         )
         .saying_one_of(&[
             "is not supported Hint: cast the Boolean",

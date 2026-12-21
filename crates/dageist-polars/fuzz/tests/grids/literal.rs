@@ -1109,8 +1109,9 @@ fn known_overflows() -> Vec<Known<Kind>> {
                     "Expr.pow(exponent)",
                 ],
             ),
-            "Polars panics in a debug build where the arithmetic it does with a literal overflows: \
-             a check that only a debug build makes, which a release build does not",
+            "Polars panics in a debug build where the arithmetic it does with a literal overflows, \
+             as the dot product, the change by a count and the power do: a check that only a \
+             debug build makes, which a release build does not",
         )
         .saying_one_of(&[
             "attempt to negate with overflow",
