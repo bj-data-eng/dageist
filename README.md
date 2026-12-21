@@ -1,41 +1,59 @@
-# Dageist
+# dageist
 
-Dageist is a Rust-first desktop studio for building dataframe pipelines as a
-visual graph. Sources, joins, transforms, aggregations and outputs such as
-tables, charts and file sinks become nodes on a canvas, connected in a directed
-acyclic graph.
+dageist is a desktop application for dataframe pipelines. You build a pipeline
+as a graph of nodes on a canvas. The engine of dageist runs the steps of each
+transform with Polars.
 
-Rust owns the application's behavior. A host-independent core holds it, a Tauri 2
-host provides the native window and IPC commands, and a React view
-renders what the host reports. The current release opens the application window
-on a step editor that runs on the engine and a table viewer over a generated sample; the
-graph model, nodes and pipeline execution are not implemented yet.
+## What dageist Does
 
-## Start
+- It opens on a sample workspace with orders, products and customers.
+- It shows the graph of a workspace on a canvas. Sources, transforms, outputs
+  and parameters nodes are boxes, and each reference is a wire.
+- It changes the graph through edits on the canvas. dageist checks each edit
+  and saves it as a commit in the git repository of the workspace.
+- It reads Parquet and CSV files as sources.
+- It edits the steps of a transform in the step editor. The engine shows the
+  columns, dtypes, refusals and rows of each step.
+- It shows a generated sample table of about two million rows.
 
-With Rust, Node.js and the locked dependencies already available locally, build
-the view and open the application from the repository root:
+The [user guide](docs/user-guide.md#current-limitations) lists the limitations
+of the application.
 
-```sh
-npm --prefix ui run build
-cargo run --offline --locked -p dageist-tauri
-```
+## Open dageist
 
-Expect a dark window titled `dageist` whose status badge reads `dageist 0.1.0`,
-reported by the Rust core over IPC. Close the window to stop the application.
-See [getting started](docs/getting-started.md) for setup and the next step.
+Before you start, do the procedures in
+[Prerequisites](docs/user-guide.md#prerequisites) and
+[Prepare A Checkout](docs/user-guide.md#prepare-a-checkout). Then run these
+commands from the root folder of the checkout.
+
+1. Build the view.
+
+   ```sh
+   npm --prefix ui run build
+   ```
+
+2. Build the engine worker.
+
+   ```sh
+   cargo build --offline --locked --profile measure -p dageist-polars --bin dageist-polars-engine
+   ```
+
+3. Open the application.
+
+   ```sh
+   cargo run --offline --locked -p dageist-tauri
+   ```
+
+The window opens on the `Graph` page with the sample workspace. To stop the
+application, close the window.
 
 ## Documentation
 
-| Guide | Purpose |
-| --- | --- |
-| [Getting started](docs/getting-started.md) | Prepare a checkout and open the application. |
-| [How-to](docs/how-to.md) | Run focused checks and regenerate the application icons. |
-| [Reference](docs/reference.md) | Find packages, IPC commands, view files and source paths. |
-| [Explanation](docs/explanation.md) | Understand the core, host and view boundaries. |
+The [user guide](docs/user-guide.md) tells you how to prepare a checkout, open
+the application and use its parts.
 
 ## License And Attribution
 
-Dageist is licensed under the [MIT License](LICENSE).
-[Dependency attribution](NOTICE.md) links the accompanying upstream license
-material for its direct dependencies.
+dageist has the [MIT License](LICENSE).
+[Dependency attribution](NOTICE.md) lists the direct dependencies, the adapted
+source code and the typefaces of dageist, with their licenses.

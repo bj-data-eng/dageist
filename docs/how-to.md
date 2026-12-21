@@ -1,6 +1,7 @@
 # How-To
 
-These procedures assume [getting started](getting-started.md) succeeded. Run
+These procedures assume that the checkout is ready, as
+[the user guide](user-guide.md#prepare-a-checkout) describes. Run
 commands from the repository root. [AGENTS.md](../AGENTS.md#command-inventory)
 owns command selection, concurrency and host-monitoring policy.
 
@@ -436,29 +437,9 @@ cannot build fails the view's corpus test, in `ui/packages/steps/src/model/corpu
 editor draws it or `ui/packages/steps/src/model/limits.ts` declares it as a gap with its reason. Never
 edit the files by hand.
 
-## Open The Sample Table
+## Time The Engine Without The Application
 
-The `Table` workspace shows a generated documents table of about two million rows
-and 300 columns. Build the view and launch the release application with its
-embedded worker.
-
-```sh
-npm --prefix ui run build
-cargo run --release --offline --locked -p dageist-tauri --features embedded-polars
-```
-
-For development and worker diagnostics, use the separate worker described in
-[the build instructions](#build-the-application-and-its-engine-worker).
-
-The first time the workspace opens, the host writes the sample, about 2 GB of
-Parquet, into a `documents-…` folder in the application cache
-(`~/Library/Caches/io.github.bj-data-eng.dageist/` on macOS). Later runs reuse
-it. Delete the folder to reclaim the space; it is generated again when needed.
-
-The workspace has two modes. `Working window` loads every row of the first 500 keys
-into memory. `Whole result` leaves the table in its Parquet files and reads
-each block from disk as you scroll.
-
+The user guide describes [the sample table](user-guide.md#the-sample-table).
 To time the engine without the application, run
 `cargo run --release --offline --locked -p dageist-polars --example measure`.
 It serves blocks of the size the grid asks for, 140 rows by 17 columns, from a
