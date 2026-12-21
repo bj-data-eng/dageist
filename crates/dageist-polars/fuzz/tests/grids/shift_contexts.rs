@@ -1,5 +1,6 @@
-//! A shift of a column filled with a numeric literal without an explicit dtype, in every context,
-//! and followed by methods that read the shifted values.
+//! The grid of this file asks about a shift of a column, filled with a numeric literal without an
+//! explicit dtype. The shift stands in every context, and methods that read the shifted values
+//! follow it.
 //!
 //! Polars resolves the shift of a `Date`, a `Datetime`, a `Duration` or a `Time` filled with an
 //! unresolved literal as the dtype of the column at schema resolution and builds the fill as

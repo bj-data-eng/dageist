@@ -1,10 +1,21 @@
-//! A window in the aggregates or in the condition of `having` of a group by, over keys that make as
-//! many groups as the table has rows, fewer or more: the keys are what the catalogue's calls that
-//! make a count of values make, and a column, a numeric literal and ranges of a scalar and of no
-//! value, over a table of no rows, of one, of two and of three. The window is what the catalogue's
-//! calls that keep or aggregate values make of a numeric literal, over a number, and the options of
-//! `over`; it stands in a named or a positional aggregate, beside another aggregate or alone, or in
-//! the condition of `having`, which every call that finishes a group by follows.
+//! The grids of this file ask about a window in the aggregates of a group by, or in the condition
+//! of its `having`. The keys make as many groups as the table has rows, or fewer, or more.
+//!
+//! The keys are these:
+//!
+//! - the result of each call of the catalogue that makes a count of values;
+//! - a column;
+//! - a numeric literal;
+//! - a range of a scalar, and a range of no value.
+//!
+//! The table has zero, one, two or three rows.
+//!
+//! The window is the result of each call of the catalogue that keeps or aggregates values, made of
+//! a numeric literal over a numeric literal. The grids cross it with the options of `over`. It
+//! stands in one of these places:
+//!
+//! - in a named or a positional aggregate, beside another aggregate or alone;
+//! - in the condition of `having`, which every call that finishes a group by follows.
 //!
 //! Polars plans a window of a group by against the rows of the table, and where the keys make more
 //! groups than the table has rows, and the aggregates read no column of it, its query plan reads

@@ -1,5 +1,6 @@
-//! The seed of every method of the catalogue that takes one, held to Python and Polars over a grid,
-//! both ways.
+//! The grid of this file holds to Python and Polars the seed of each method of the catalogue that
+//! takes one. It checks that the walk and Polars, asked through its Python API, both allow or both
+//! refuse the step of each cell.
 //!
 //! Python passes the seed of `hash`, `rank`, `rolling_rank`, `rolling_rank_by`, `sample`,
 //! `list.sample` and `shuffle` to Polars as a `UInt64`, and refuses a negative seed, a seed out of

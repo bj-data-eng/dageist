@@ -1,4 +1,5 @@
-//! Nine functions that combine several expressions held to Polars over grids, both ways.
+//! The grids of this file hold to Polars nine functions that combine several expressions. They
+//! check that the walk and Polars both allow or both refuse the step of each cell.
 //!
 //! The functions are `polars.all_horizontal` and `any_horizontal`, which say whether all or any of
 //! the expressions hold in each row, `min_horizontal`, `max_horizontal`, `sum_horizontal` and

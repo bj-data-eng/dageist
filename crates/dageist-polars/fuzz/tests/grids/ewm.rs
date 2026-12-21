@@ -1,4 +1,5 @@
-//! The exponentially weighted methods of `Expr` held to Polars over grids, both ways.
+//! The grids of this file hold the exponentially weighted methods of `Expr` to Polars. They check
+//! that the walk and Polars both allow or both refuse the step of each cell.
 //!
 //! An exponentially weighted method takes a statistic of the values before each row, each weighted
 //! by how long ago it came. The methods are the catalogue's entries whose names begin with

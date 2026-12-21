@@ -1,5 +1,7 @@
-//! `Expr.sample` and `Expr.list.sample`, which take some of the values a column holds, or some of
-//! those of each list, at random, held to Python and Polars over five grids, both ways.
+//! The five grids of this file hold `Expr.sample` and `Expr.list.sample` to Python and Polars.
+//! These methods take some values of a column, or of each sub-list, at random. The grids check that
+//! the walk and Polars, asked through its Python API, both allow or both refuse the step of each
+//! cell.
 //!
 //! Python takes `n`, `fraction`, `with_replacement`, `shuffle` and `seed`, and refuses a call that
 //! gives both `n` and `fraction` with a `ValueError` before it asks Polars, whatever the values,

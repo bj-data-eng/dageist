@@ -2,7 +2,7 @@
   "name": "@dageist/host",
   "version": "0.1.0",
   "private": true,
-  "description": "The view's only door to the dageist host: IPC calls and the shapes they answer in, including the Arrow of a block.",
+  "description": "The one connection of the view to the dageist host: the IPC calls, the shapes of their answers and the Arrow stream of a block.",
   "license": "MIT",
   "type": "module",
   "exports": {

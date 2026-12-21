@@ -1,5 +1,6 @@
-//! `Expr.dt.add_business_days`, `Expr.dt.is_business_day` and `polars.business_day_count` held to
-//! Polars over grids, both ways.
+//! The grids of this file hold `Expr.dt.add_business_days`, `Expr.dt.is_business_day` and
+//! `polars.business_day_count` to Polars. They check that the walk and Polars both allow or both
+//! refuse the step of each cell.
 //!
 //! The three take a week mask, seven Booleans that Python takes as a sequence of that length, and
 //! holidays, which Python makes of an iterable of dates a series of the dtype `List(Date)` and

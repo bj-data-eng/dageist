@@ -1,5 +1,7 @@
-//! `Expr.reinterpret`, which reads the bits of a number as another number of the same width, held
-//! to Python and Polars over three grids, both ways.
+//! The three grids of this file hold `Expr.reinterpret` to Python and Polars. The method reads the
+//! bits of a numeric value as a value of another numeric dtype with the same width. The grids check
+//! that the walk and Polars, asked through its Python API, both allow or both refuse the step of
+//! each cell.
 //!
 //! Python takes `signed` and `dtype`, each by keyword, and refuses a call that gives neither or
 //! both with a `ValueError` before Polars is asked, whatever it follows, the table and the engine;

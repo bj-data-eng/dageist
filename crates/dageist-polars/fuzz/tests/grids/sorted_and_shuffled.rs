@@ -1,5 +1,6 @@
-//! `Expr.set_sorted` and `Expr.shuffle`, which mark the values of an expression as in order and put
-//! them in another, held to Polars over grids, both ways.
+//! The grids of this file hold `Expr.set_sorted` and `Expr.shuffle` to Polars. The first method
+//! marks the values of an expression as sorted, and the second puts them in another order. The
+//! grids check that the walk and Polars both allow or both refuse the step of each cell.
 //!
 //! `set_sorted` takes two keyword Boolean parameters, `descending` and `nulls_last`, which Python
 //! takes as a `bool` and passes on as they are; it refuses one given `None`, or a value that is no

@@ -1,5 +1,6 @@
-//! A floor division, and a division that rounds toward zero, by a null, with the receiver a numeric
-//! literal without an explicit dtype, which Polars keeps open, and every other receiver beside it.
+//! The grid of this file asks about a floor division and a division that rounds toward zero, each
+//! by a null. The receivers are a numeric literal without an explicit dtype, whose dtype Polars
+//! keeps dynamic, and every other receiver beside it.
 //!
 //! Polars divides an open number by a null through a kernel that borrows the null as a series of
 //! the dtype the open number falls back to, and panics where there is no such dtype, in the

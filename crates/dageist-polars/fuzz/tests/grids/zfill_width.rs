@@ -1,5 +1,6 @@
-//! A string padded with zeros to a width, at and past the most Polars writes, a literal and from
-//! the rows, in every context, over a table of zero rows and of three.
+//! The grid of this file asks about a string padded with zeros to a width. The widths are at and
+//! past the largest that Polars writes, and each is a literal or a value read from the table. The
+//! grid asks in every context, with zero rows and with three rows.
 //!
 //! Polars writes the zeros of `str.zfill` through a formatting width of 16 bits, and panics where
 //! the width less the characters of the string is more than 65,535. The engine refuses a width past

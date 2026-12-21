@@ -1,5 +1,5 @@
-//! A range of `Date`, `Datetime` or `Time` values between literal bounds, counted by the engine and
-//! made by Polars.
+//! The grid of this file asks about a range of `Date`, `Datetime` or `Time` values between literal
+//! bounds. The engine counts the range, and Polars makes it.
 //!
 //! The shapes are `date_range`, `time_range` and `datetime_range` in every time unit and time zone,
 //! the spans are those across a DST transition forward and back, and the intervals are the edges of

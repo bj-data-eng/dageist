@@ -1,4 +1,5 @@
-//! Five functions of two expressions held to Polars over grids, both ways.
+//! The grids of this file hold to Polars five functions of two expressions. They check that the
+//! walk and Polars both allow or both refuse the step of each cell.
 //!
 //! The functions are `polars.corr` and `polars.cov`, which give the correlation and the covariance
 //! of two expressions as a scalar, `polars.rolling_corr` and `polars.rolling_cov`, which give them

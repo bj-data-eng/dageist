@@ -1,5 +1,5 @@
-//! A grid's cells asked in a process of their own, for the calls that may end or hang the process
-//! asked.
+//! This file asks each cell of a grid in a child process. A grid uses it for the calls that can end
+//! or hang the process that asks them.
 //!
 //! A segmentation fault ends a process and no `catch_unwind` reaches it, and a call may never
 //! return. A grid whose cells can make Polars read memory it does not own, or make it wait, asks

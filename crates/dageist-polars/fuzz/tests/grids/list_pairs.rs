@@ -1,4 +1,5 @@
-//! The methods of lists that take another list, held to Polars over grids, both ways.
+//! The grids of this file hold to Polars the methods of the `list` namespace that take another
+//! list. They check that the walk and Polars both allow or both refuse the step of each cell.
 //!
 //! The methods are `Expr.list.concat`, which Python builds as `concat_list([self, *other])`;
 //! `Expr.list.gather`, which takes the indices of the elements to keep as a list of integers;

@@ -1,5 +1,5 @@
-//! The grids that hold the engine's walk to Polars, each built from the axes of
-//! `dageist-polars-fuzz` and judged by its judge, on the framework of `dageist_fuzz::grid`.
+//! This test target holds the walk of the engine to Polars over grids. Each grid uses the framework
+//! of `dageist_fuzz::grid`. The axes and the judge of each grid come from `dageist-polars-fuzz`.
 
 dageist_polars::declare_polars_allocator!();
 

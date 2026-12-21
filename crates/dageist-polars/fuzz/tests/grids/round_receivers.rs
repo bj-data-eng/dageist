@@ -1,6 +1,6 @@
-//! A round by a duration that is zero in the time unit of a `Datetime`, in the element of a pivot's
-//! aggregate, which is the one context where the walk meets a value that no column of the step
-//! holds.
+//! The grid of this file asks about a round by a duration that is zero in the time unit of a
+//! `Datetime`. The round stands in the element of the aggregate of a pivot. That is the one context
+//! where the walk meets a value that no column of the step holds.
 //!
 //! Polars divides by the duration in the time unit of the `Datetime` and panics where it is zero,
 //! so the question of a duration is asked of the time unit that the value before the call has.

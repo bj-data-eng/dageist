@@ -1,4 +1,6 @@
-//! The pinned Polars timezone parser is the oracle for spelling, refusals and bypass.
+//! The grids of this file ask about the strings that name a time zone. The time-zone parser of the
+//! pinned Polars release is the oracle for their spelling, for refusals and for the bypass
+//! `POLARS_IGNORE_TIMEZONE_PARSE_ERROR`.
 
 use dageist_engine_contract::polars::LocalPolarsQuestions;
 use dageist_engine_contract::{TimeZonePolicy, resolve_time_zone, time_zone_policy};

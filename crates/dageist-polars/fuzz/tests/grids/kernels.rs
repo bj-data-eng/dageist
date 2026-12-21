@@ -1,6 +1,7 @@
-//! What a group by evaluates on the values of each group, held to Polars over grids, both ways, in
-//! `agg` and in `having`, beside a select of the same, which tells a refusal that is the group's
-//! from one that is not.
+//! The grids of this file hold to Polars what a group by evaluates on the values of each group, in
+//! `agg` and in `having`. They check that the walk and Polars both allow or both refuse the step of
+//! each cell. Each case is also asked in a select. The select shows whether a refusal comes from
+//! the group.
 //!
 //! A group evaluates an expression with kernels of its own, which differ from a select's by what
 //! they are given beside the values they follow. Every grid asks Polars the rows.

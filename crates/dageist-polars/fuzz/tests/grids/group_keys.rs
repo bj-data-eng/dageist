@@ -1,9 +1,18 @@
-//! The keys of a group by, each a call that makes values of its literal arguments, alone, beside a
-//! column or a literal, as an operand or an argument of a literal, in a condition, read per list,
-//! reduced to one value, made of what is reduced, and the keys that make no values at all: a
-//! literal, a method of a literal that takes some of its values, a connected list, a struct, a
-//! string, a condition of literals. Each stands with every finish of a group by that reads a
-//! column, a literal or no column, over a table of no rows and of three.
+//! The grid of this file asks about the keys of a group by. Each key stands with every finish that
+//! reads a column, a literal or no column. The table has zero rows or three rows.
+//!
+//! A key is a call that makes values of its literal arguments, in one of these forms:
+//!
+//! - alone;
+//! - beside a column or a literal;
+//! - as an operand or an argument of a literal;
+//! - in a condition;
+//! - read per sub-list;
+//! - reduced to one value;
+//! - made of what is reduced.
+//!
+//! Other keys make no values: a literal, a method of a literal that takes some of its values, a
+//! connected list, a `Struct`, a string or a condition of literals.
 //!
 //! At schema resolution Polars' streaming engine plans the groups of a group by by sizing them from
 //! a column of the table, and where no key depends on the table, one key is not one value and every

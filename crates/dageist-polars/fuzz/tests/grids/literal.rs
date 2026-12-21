@@ -1,5 +1,6 @@
-//! The rules that read a literal's value or dtype, each crossed with every literal a document can
-//! write and every class of column it meets, with Polars as the judge.
+//! The grids of this file ask about each rule that reads the value or the dtype of a literal. They
+//! cross each rule with every literal that a document can write, and with every class of column
+//! that the literal meets. Polars is the judge.
 //!
 //! A rule reads a literal where Polars treats a numeric literal without an explicit dtype
 //! differently from a column or a typed literal: it adapts to the dtype of the value it meets, or

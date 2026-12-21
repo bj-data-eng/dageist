@@ -2,7 +2,7 @@
   "name": "@dageist/canvas",
   "version": "0.1.0",
   "private": true,
-  "description": "The flow canvas: the node, what supplies its inputs and the wires between them, drawn as boxes that can be moved.",
+  "description": "The canvas: the node, what supplies its inputs and the wires between them, drawn as boxes that the user can move.",
   "license": "MIT",
   "type": "module",
   "exports": {

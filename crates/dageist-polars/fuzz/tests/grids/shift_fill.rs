@@ -1,6 +1,6 @@
-//! A shift of a column filled with a value of another dtype than the column's, with the fill a
-//! numeric literal without an explicit dtype, whose dtype Polars leaves unresolved, and every other
-//! fill beside it.
+//! The grid of this file asks about a shift of a column, filled with a value of a dtype other than
+//! that of the column. The fills are a numeric literal without an explicit dtype, whose dtype
+//! Polars keeps dynamic, and every other fill beside it.
 //!
 //! Polars resolves the shift of a `Date`, a `Datetime`, a `Duration` or a `Time` filled with an
 //! unresolved literal as the dtype of the column at schema resolution and builds the fill as

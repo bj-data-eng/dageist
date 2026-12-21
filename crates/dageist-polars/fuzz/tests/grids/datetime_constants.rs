@@ -1,5 +1,5 @@
-//! A `Datetime` literal made with `polars.datetime`, alone and as the bounds of a range, in every
-//! time unit.
+//! The grids of this file ask about a `Datetime` literal that `polars.datetime` makes, in every
+//! time unit. The literal stands alone and as the bounds of a range.
 //!
 //! Polars computes from the parts a count of the unit with chrono, and in nanoseconds unwraps a
 //! cast that fails for a datetime outside the 1677 to 2262 that an `i64` of nanoseconds

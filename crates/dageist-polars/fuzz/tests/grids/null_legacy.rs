@@ -1,4 +1,5 @@
-//! Nulls, comparisons and expression shapes from the document's row-level sweeps.
+//! The grids of this file ask about nulls, comparisons and expression shapes. Each case is a step
+//! document that runs on rows.
 //!
 //! These cases keep the original tables and expected answers. The Polars oracle resolves the step's
 //! schema with expression tracing and, when schema resolution succeeds, collects its first 100

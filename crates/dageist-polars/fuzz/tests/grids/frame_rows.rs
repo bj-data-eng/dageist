@@ -1,5 +1,6 @@
-//! The frame steps `LazyFrame.remove`, `gather`, `select_seq` and `with_columns_seq`, held to
-//! Polars over grids, both ways.
+//! The grids of this file hold the frame steps `LazyFrame.remove`, `gather`, `select_seq` and
+//! `with_columns_seq` to Polars. They check that the walk and Polars both allow or both refuse the
+//! step of each cell.
 //!
 //! What Python does before it asks Polars, as `lazyframe/frame.py` of the release reads:
 //!

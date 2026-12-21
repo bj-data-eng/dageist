@@ -1,5 +1,6 @@
-//! The parse of strings to dates, `Datetime`s, times, decimals and integers held to Polars
-//! over grids, both ways.
+//! The grids of this file hold to Polars each parse of a string into a `Date`, a `Datetime`, a
+//! `Time`, a `Decimal` or an integer. They check that the walk and Polars both allow or both refuse
+//! the step of each cell.
 //!
 //! The methods are six entries of `Expr.str`: `to_date`, `to_datetime`, `to_time` and `strptime`,
 //! which parse a string as a temporal value by a `strftime` format, or by the format Polars infers
