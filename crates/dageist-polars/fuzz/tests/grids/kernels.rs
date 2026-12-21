@@ -877,8 +877,7 @@ fn given_known() -> Vec<Known<Kind>> {
         .saying_one_of(&[
             "tables of Polars at Execution: conversion from `str`",
             "tables of Polars at Execution: cannot unpack series of type `str`",
-        ])
-        .shared(),
+        ]),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().is("argument", "text times text"),

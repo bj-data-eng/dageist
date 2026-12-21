@@ -2219,22 +2219,17 @@ fn known_values() -> Vec<Known<Kind>> {
                 "a document types no literal of a Decimal, so a cell that types the element of a column of \
                  them cannot be built",
             )
-            .saying("a document types no literal of Decimal")
-            .shared(),
+            .saying("a document types no literal of Decimal"),
         ),
         shared(
             Known::new(
                 Kind::Unreadable,
-                Pattern::new().one_of(
-                "column",
-                ["arr_wide", "deep_array", "deep_list", "deep_struct", "empty_lists"],
-            ),
+                Pattern::new().one_of("column", BEYOND.into_iter().chain([WIDE, "empty_lists"])),
                 "the column holds no scalar elements to look for or to take one of: lists of \
                  lists, arrays and structs, empty lists and arrays of numbers the grid reads as no \
                  element",
             )
-            .saying("the column holds no scalar elements to look for")
-            .shared(),
+            .saying("the column holds no scalar elements to look for"),
         ),
         shared(Known::new(
             Kind::Unknown,

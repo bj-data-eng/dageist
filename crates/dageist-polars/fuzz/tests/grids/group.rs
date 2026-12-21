@@ -1198,8 +1198,7 @@ fn shortcuts_known() -> Vec<Known<Kind>> {
              takes, a negative count of rows, and refuses one outside it when it builds the step, \
              as Python does; the walk reads no literal's value (#259)",
         )
-        .saying("takes an integer `")
-        .shared(),
+        .saying("takes an integer `"),
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().starts("shortcut", "LazyGroupBy.quantile"),

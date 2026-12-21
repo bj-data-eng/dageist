@@ -48,7 +48,7 @@
 //! - `Expr.rolling` groups by a window, which is #243, and `Expr.rolling_map` takes a Python
 //!   function.
 
-use dageist_catalog::allowed::{Context, Outer};
+use dageist_catalog::allowed::{Context, Outer, Representative};
 use dageist_catalog::{Entry, Reason as LeftOutReason};
 use dageist_engine_contract::DocumentDtype;
 use dageist_fuzz::grid::{
@@ -914,31 +914,26 @@ pub(super) fn known_unbuildable() -> Vec<Known<Kind>> {
     known
 }
 
-/// The dtypes a literal is given in the grids: every dtype of the world's classes that a literal
-/// can be given, which `none` is not.
-pub(super) const GIVEN_DTYPES: [&str; 21] = [
-    "Boolean",
-    "Date",
-    "Datetime(us)",
-    "Datetime(us, UTC)",
-    "Duration(us)",
-    "Float16",
-    "Float32",
-    "Float64",
-    "Int128",
-    "Int16",
-    "Int32",
-    "Int64",
-    "Int8",
-    "Null",
-    "String",
-    "Time",
-    "UInt128",
-    "UInt16",
-    "UInt32",
-    "UInt64",
-    "UInt8",
-];
+/// The names of the classes of `Representative::ALL` that `keep` holds, as the grids label them: a
+/// class names its column, and the names are those of the unthinned axis of the classes, which a
+/// quick run thins and a full run holds whole.
+pub(super) fn classes_where(keep: impl Fn(Representative) -> bool) -> Vec<String> {
+    Representative::ALL
+        .into_iter()
+        .filter(|class| keep(*class))
+        .map(|class| class.name().to_owned())
+        .collect()
+}
+
+/// The dtypes a literal is given in the grids, as the unthinned axis of the dtype words holds them:
+/// every dtype that a literal can be given, which `none` is not.
+pub(super) fn given_dtypes() -> Vec<String> {
+    literals::dtype_words()
+        .iter()
+        .filter(|(_, word)| word.is_some())
+        .map(|(label, _)| label.to_owned())
+        .collect()
+}
 
 /// The axes whose labels write a value with the dtype it is given, as `-128 as Int8`.
 pub(super) const TYPED_AXES: [&str; 7] = [
@@ -953,11 +948,9 @@ pub(super) fn where_a_literal_does_not_cast<K: GridKind>(
     reason: &'static str,
     said: &[&'static str],
 ) -> Vec<Known<K>> {
-    let typed: Vec<String> = GIVEN_DTYPES
-        .iter()
-        .map(|dtype| format!(" as {dtype}"))
-        .collect();
-    std::iter::once(Pattern::new().one_of("dtype", GIVEN_DTYPES))
+    let given = given_dtypes();
+    let typed: Vec<String> = given.iter().map(|dtype| format!(" as {dtype}")).collect();
+    std::iter::once(Pattern::new().one_of("dtype", given))
         .chain(
             TYPED_AXES
                 .into_iter()

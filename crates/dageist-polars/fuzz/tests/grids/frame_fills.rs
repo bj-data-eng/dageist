@@ -635,6 +635,19 @@ fn limits() -> Choices<Option<Written>> {
     )
 }
 
+/// The limits that a fill refuses when the step is built: the integers of the unthinned axis of the
+/// limits that are negative or past an index of 32 bits.
+fn limits_out_of_range() -> Vec<String> {
+    literals::edge_integers()
+        .iter()
+        .filter(|(_, written)| {
+            matches!(written, Written::Integer(number)
+                if *number < 0 || *number > i64::from(u32::MAX))
+        })
+        .map(|(label, _)| label.to_owned())
+        .collect()
+}
+
 fn strategies() -> Choices<&'static str> {
     Choices::of("strategy", FILL_STRATEGY.iter().map(|word| (*word, *word)))
 }
@@ -1838,16 +1851,7 @@ fn known_ranges() -> Vec<Known<Kind>> {
         .saying("takes an integer `"),
         Known::new(
             Kind::BuildRefusesOnly,
-            Pattern::new().one_of(
-                "limit",
-                [
-                    "-128",
-                    "-2147483648",
-                    "-32768",
-                    "-9223372036854775808",
-                    "4294967296",
-                ],
-            ),
+            Pattern::new().one_of("limit", limits_out_of_range()),
             "the catalogue holds an integer literal to the range the parameter of Python's binding \
              takes, a negative count or limit, or one past an index of 32 bits, and refuses one \
              outside it when it builds the step, as Python does; the walk reads no value of a \

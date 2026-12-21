@@ -184,18 +184,7 @@ fn known() -> Vec<Known<Kind>> {
         .saying("Polars panicked: out-of-range date"),
         Known::new(
             Kind::SetAside,
-            Pattern::new().one_of(
-                "dtype",
-                [
-                    "Date",
-                    "Datetime(us)",
-                    "Datetime(us, UTC)",
-                    "Duration(us)",
-                    "String",
-                    "Time",
-                    "none",
-                ],
-            ),
+            Pattern::new().contains_one_of("dtype", ["Date", "Duration", "Time", "String", "none"]),
             "Polars refuses to compare the two dtypes at all, a string or a date literal with a \
              column of integers, which the grid of comparisons with a literal judges; this grid \
              asks only whether the key is elementwise",
