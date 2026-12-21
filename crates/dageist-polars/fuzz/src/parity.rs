@@ -11,26 +11,42 @@
 //! hang the worker. Every grid whose cells are judged by
 //! [`Question::judge`](crate::judge::Question::judge) has the second judge with no code of its
 //! own, and a grid that judges its cells itself has it through `with_worker` in the grids'
-//! `panic_support` module, which hands the worker the document of each of its cells. 57 of the 82
-//! grids have it. The other 25 say [`NOT_WIRED`] in their tally when the run asks for the worker,
-//! and [`unwired`] is what they give it. 22 of them do not run the document: some never build one
-//! (the cut of a range or a column by hand, the names of a time zone, the keys of a join taken
-//! apart, the shift fill and the window of a taken value), and the grids of the ranges and the
-//! column cuts build documents that select but compare the walk with Polars' acceptance of a cut or
-//! a count without running their rows, so the worker would be given a document that makes a range
-//! no one has counted. The other three, the grids of windows in a group by and of window keys, ask
-//! each cell in a child process, because a cell may end the process it is asked in. The
-//! [worker parity reference](../../../../.agents/skills/dageist-fuzz/references/worker-parity.md)
-//! names them.
+//! `panic_support` module, which hands the worker the document of each of its cells. The other
+//! grids say [`NOT_WIRED`] in their tally when the run asks for the worker, and [`unwired`] is what
+//! they give it. The generated page [grids](../../../../docs/reference/grids.md) says which grids
+//! have the check.
 //!
-//! `DAGEIST_GRID_WORKER` names the built worker by absolute path, which asks for it; the
-//! [worker parity reference](../../../../.agents/skills/dageist-fuzz/references/worker-parity.md)
-//! builds it. A run without the
-//! variable gives no cell to the worker and the tally says so. `DAGEIST_GRID_WORKER_EVERY=<n>`
-//! gives the worker one cell in `n`, the cells being chosen by a hash of the cell's document, so a
-//! run gives it the same cells at any number of threads. Each cell the worker did not judge is
-//! counted with why: the run did not ask, the cell is not in the sample, a table of it does not
-//! come back from Parquet as it went, or Polars or the walk panicked on it.
+//! An unwired grid does not run the document, or it asks each cell in a child process:
+//!
+//! - Some grids never build a document. They ask the engine by hand about one of these:
+//!   - the cut of a range or a column;
+//!   - the names of a time zone;
+//!   - the keys of a join taken apart;
+//!   - the shift fill;
+//!   - the window of a taken value.
+//! - The grids of the ranges and the column cuts build documents that select. They compare the walk
+//!   with Polars' acceptance of a cut or a count and do not run the rows. The worker would be given
+//!   a document that makes a range that no one has counted.
+//! - The grids of windows in a group by, of window keys and of the angle of a struct ask each cell
+//!   in a child process. A cell may end the process it is asked in. A file that holds `Cells::new`
+//!   marks such a grid, and the module doc of [`child.rs`](../tests/grids/child.rs) says how the
+//!   child serves cells.
+//!
+//! `DAGEIST_GRID_WORKER` names the built worker by absolute path. This variable asks for the
+//! worker. A run without the variable gives no cell to the worker, and the tally says so.
+//! `DAGEIST_GRID_WORKER_EVERY=<n>` gives the worker one cell in `n`. A hash of the cell's document
+//! chooses these cells, so a run gives the worker the same cells at any number of threads.
+//!
+//! The tally counts each cell that the worker did not judge. It gives one reason for each cell:
+//!
+//! - The run did not ask for the worker.
+//! - The cell is not in the sample of `DAGEIST_GRID_WORKER_EVERY`.
+//! - A table of the cell does not come back from Parquet as it went.
+//! - Polars or the walk panicked on the cell in process.
+//!
+//! The reference [worker
+//! parity](../../../../.agents/skills/dageist-fuzz/references/worker-parity.md) gives the commands
+//! that build the worker and run a grid through it.
 //!
 //! The worker runs the documents of every cell, so it holds what they read: a table of a cell, or a
 //! list, is written once as Parquet, scanned by the worker and checked to come back as it went, and
