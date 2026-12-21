@@ -49,8 +49,15 @@ application, close the window.
 
 ## Documentation
 
-The [user guide](docs/user-guide.md) tells you how to prepare a checkout, open
-the application and use its parts.
+| Document | Contents |
+| --- | --- |
+| [User guide](docs/user-guide.md) | How to prepare a checkout, open the application and use its parts. |
+| [Catalogue](docs/reference/catalogue.md) | Each Polars operation that dageist offers, by family, with its parameters, the dtypes it takes and its words. |
+| [Packages](docs/reference/packages.md) | The Cargo packages of the workspace and the npm packages of the view, with the dependencies between them. |
+| [Grids](docs/reference/grids.md) | Each grid that holds the engine to Polars, the file that builds it, and whether the engine worker also judges it. |
+| [Host snapshots](docs/reference/host-snapshots.md) | The snapshot tests of the host, the fixture files they write and their refresh commands. |
+
+A test or a tool writes each page under `docs/reference/` from the source. Do not edit these pages.
 
 ## License And Attribution
 

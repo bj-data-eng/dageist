@@ -271,15 +271,10 @@ Source remains authoritative; never hand-edit generated artifacts.
 | Raster icons in `crates/dageist-tauri/icons/` | [icon procedure](docs/how-to.md#regenerate-the-application-icons) from `icon.svg` |
 | `ui/package-lock.json` | npm, from [ui/package.json](ui/package.json) |
 | `ui/dist/` (ignored) | `npm --prefix ui run build` |
-| `ui/packages/host/fixtures/catalogue.json` | the host's catalogue view, written by its snapshot test; [refresh procedure](docs/how-to.md#refresh-the-catalogue-snapshot) |
-| `ui/packages/host/fixtures/table-{working-window,result,block-working-window,block-result}.json` | the host's views of an opened working window and of a stored result, and a block of each as its frame, written by their snapshot test; [refresh procedure](docs/how-to.md#refresh-the-table-snapshots) |
-| `ui/packages/host/fixtures/{node-inputs,node-document,step-report,step-report-refused,step-report-incomplete,step-report-variants,step-rows,vocabulary}.json` | the host's node commands' views, written by their snapshot test; [refresh procedure](docs/how-to.md#refresh-the-step-report-snapshots) |
-| `ui/packages/host/fixtures/graph.json` | the host's graph view of the timing corpus, `crates/dageist-test-support/corpus/timing`, written by its snapshot test; [refresh procedure](docs/how-to.md#refresh-the-graph-snapshot) |
-| `ui/packages/host/fixtures/{edit-edited,edit-refused}.json` | the host's answers to a list of edits that was made and to a list whose second edit the engine refused, written by their snapshot test; [refresh procedure](docs/how-to.md#refresh-the-edit-snapshots) |
-| `ui/packages/host/fixtures/{offers-root,offers-value,offers-condition,fits-root,fits-argument,literal-expression,literal-root-and-argument,literal-integer,literal-date,literal-unread,literal-boolean,literal-list,literal-list-unread,literal-sample-values,options,step-entries,wraps-value,wraps-root,offers-grid}.json` | the host's offers commands' views, the literals and expressions, with their dtypes, that it reads from the text entered for a parameter, or why it cannot read that text, and whether each literal fits, the steps that can be added to a table, the functions that can take the expression so far in a parameter, and the grid of every call in every context, after every state of the expression so far, from which the view lists what it cannot offer, written by their snapshot test; [refresh procedure](docs/how-to.md#refresh-the-offers-snapshots) |
-| `ui/packages/host/fixtures/memory.json` | the host's views of the machine's and the engine worker's memory, written from readings its snapshot test builds by hand; [refresh procedure](docs/how-to.md#refresh-the-memory-snapshot) |
-| `ui/packages/host/fixtures/census.json` | the host's census of every variant the step editor has to handle, written from the Rust types by their snapshot test; [refresh procedure](docs/how-to.md#refresh-the-census-snapshot) |
-| `ui/packages/host/fixtures/corpus-{roots,methods,parameters,steps,refused}.json` | the corpus of step documents the engine made by its own edits, each with the report the host gives it, written by the host's snapshot test; [refresh procedure](docs/how-to.md#refresh-the-corpus-snapshot) |
+| `ui/packages/host/fixtures/*.json` | the host's snapshot tests, each from what its command returns; [the host snapshots page](docs/reference/host-snapshots.md) lists each test, its files, its refresh command and the steps after a refresh |
+| `docs/reference/catalogue.md` | the test `the_catalogue_reference_is_what_the_catalogue_says` of `dageist-editor`, from the catalogue, the doc comments of its enums and the words of `en.toml`; refresh it with `DAGEIST_REFRESH_CATALOGUE_REFERENCE=1 cargo test --offline --locked -p dageist-editor --test catalogue_reference` |
+| `docs/reference/host-snapshots.md` | the test `snapshot::tests::the_reference_page_is_what_the_registry_holds` of `dageist-tauri`, from the registry in [snapshot.rs](crates/dageist-tauri/src/snapshot.rs); refresh it with `DAGEIST_REFRESH_HOST_SNAPSHOTS_REFERENCE=1 cargo test --offline --locked -p dageist-tauri snapshot::tests::the_reference_page_is_what_the_registry_holds` |
+| `docs/reference/packages.md`, `docs/reference/grids.md` | [api/generator/](api/generator/src/lib.rs), from `cargo metadata`, the `package.json` files under `ui/` and the grid files of `dageist-polars-fuzz`; refresh them with `CARGO_NET_OFFLINE=true cargo run --offline --locked --manifest-path api/generator/Cargo.toml -- --write-reference` |
 | `crates/dageist-tauri/gen/` (ignored) | `tauri-build`, during any build of `dageist-tauri` |
 | `crates/dageist-fuzz/tests/fixtures/subject/Cargo.lock` | Cargo, from the standalone fixture workspace's manifests; refresh it with the fixture's own Cargo command, never through the root workspace |
 | `api/catalogue/*.txt` | The `tables` test target in `dageist-polars-fuzz` runs the catalogue in Polars; [refresh procedure](.agents/skills/dageist-catalogue/references/refresh-the-tables.md) |
@@ -528,6 +523,7 @@ no package but the adapter, the harness and the host has a package built from
 ```sh
 CARGO_NET_OFFLINE=true cargo run --offline --locked --manifest-path api/generator/Cargo.toml -- --check
 CARGO_NET_OFFLINE=true cargo run --offline --locked --manifest-path api/generator/Cargo.toml -- --check-release
+CARGO_NET_OFFLINE=true cargo run --offline --locked --manifest-path api/generator/Cargo.toml -- --check-reference
 python3 api/check-application-side.py
 ```
 
