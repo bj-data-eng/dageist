@@ -49,11 +49,12 @@ expression parameters of such a function as one value. Each of these parameters
 declares this with `reading_a_scalar`, and the generator of the tables lists
 them in `SCALAR_ONLY`.
 
-For such a function, the generator then writes `counted` in the dtype and option
+For each method and function in `Counting::of`, except those of
+`Counting::TheArgument`, the generator writes `counted` in the dtype and option
 tables, whatever three rows give. It also measures the context of the call with
-the expression continued to one value. The fuzz target draws such a method or
-function only when `DAGEIST_FUZZ_FOCUS` names it. Otherwise, a campaign that
-draws them finds counts that every control leaves open, as
+the expression continued to one value. The fuzz target draws a method or
+function of `Counting::of` only when `DAGEIST_FUZZ_FOCUS` names it. Otherwise, a
+campaign that draws them finds counts that every control leaves open, as
 [the explanation](../../../../docs/explanation.md#what-the-tables-are-checked-against)
 lists.
 

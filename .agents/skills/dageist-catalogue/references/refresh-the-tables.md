@@ -55,9 +55,9 @@ A named rule is a variant of `Rule` in
 are in `crates/dageist-catalog/src/allowed/rules.rs`. Each new rule changes the
 `rules` column of the context table. Refresh the tables together with it.
 
-Each rule of how an expression ends is about a dtype. In `forbids_end`, such a
-rule also says what it does with a result whose dtype is not known. It does not
-refuse that result. Then `offer` reports that it is not known whether the
+Some rules of how an expression ends are about a dtype. In `forbids_end`, such
+a rule also says what it does with a result whose dtype is not known. It does
+not refuse that result. Then `offer` reports that it is not known whether the
 expression may end.
 
 Some rules are about a whole expression or about all the keys of a join, such
