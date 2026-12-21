@@ -2064,10 +2064,28 @@ fn known_unbuildable(calls: &Choices<ValueCall>, axis: &'static str) -> Vec<Know
     )]
 }
 
+/// The lines of the cells where a literal does not cast to the dtype it is given. They come last in
+/// the lists of the grids, after the lines of the same kind that name a cell they also match: of
+/// lines as specific as one another, the first names the cell.
+fn known_literal_casts() -> Vec<Known<Kind>> {
+    where_a_literal_does_not_cast(
+        Kind::PolarsRefusesOnly,
+        "the value does not cast to the dtype it is given: an integer past its edges, a string \
+             that is no number of it, a float that overflows it. The engine refuses the step when \
+             it builds the literal, as Python's lit does, and the walk allows it, though it could \
+             foretell it by casting the value as the catalogue does (#225)",
+        &[
+            "the root: conversion from `",
+            "the root: casting from ",
+            "the root: cannot cast ",
+        ],
+    )
+}
+
 /// The lines of the cells that cross a literal: what a literal of a dtype the call does not read
 /// does, which the grids of the literals hold apart from the ways to give a parameter.
 fn known_literals() -> Vec<Known<Kind>> {
-    let mut known = [
+    let mut known = vec![
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().contains_one_of("call", ["count_matches(element)"]),
@@ -2130,21 +2148,7 @@ fn known_literals() -> Vec<Known<Kind>> {
              the inner dtype does not leave to it (#227)",
         )
         .saying("the dtype of an argument of"),
-    ]
-    .into_iter()
-    .chain(where_a_literal_does_not_cast(
-        Kind::PolarsRefusesOnly,
-        "the value does not cast to the dtype it is given: an integer past its edges, a string \
-             that is no number of it, a float that overflows it. The engine refuses the step when \
-             it builds the literal, as Python's lit does, and the walk allows it, though it could \
-             foretell it by casting the value as the catalogue does (#225)",
-        &[
-            "the root: conversion from `",
-            "the root: casting from ",
-            "the root: cannot cast ",
-        ],
-    ))
-    .collect::<Vec<_>>();
+    ];
     // A check of the debug build alone: a release build does not make it, and the reason says what
     // it does instead.
     if cfg!(debug_assertions) {
@@ -2720,6 +2724,7 @@ fn each_literal_a_list_method_takes_is_what_polars_says_in_a_select() {
     let calls = value_calls(|need| need != Need::Integer);
     let mut known = known_literals();
     known.extend(known_values());
+    known.extend(known_literal_casts());
     literal_grid(
         "list-and-array-literals-in-select",
         &[Context::Select],
@@ -2742,6 +2747,7 @@ fn each_literal_a_list_method_takes_is_what_polars_says_in_each_context() {
     let calls = value_calls(|need| need != Need::Integer);
     let mut known = known_literals();
     known.extend(known_values());
+    known.extend(known_literal_casts());
     literal_grid(
         "list-and-array-literals-outside-select",
         &contexts,
@@ -2771,6 +2777,7 @@ fn each_number_a_list_method_takes_is_what_polars_says() {
         .saying(WIDTH_TOO_WIDE),
     );
     known.extend(known_values());
+    known.extend(shared_among(known_literal_casts()));
     value_grid(
         "list-and-array-integers",
         &Context::ALL,
@@ -2930,6 +2937,7 @@ fn the_get_indices() -> Choices<ValueCall> {
 fn known_slices() -> Vec<Known<Kind>> {
     let mut known = shared_among(known_literals());
     known.extend(known_values());
+    known.extend(shared_among(known_literal_casts()));
     known
 }
 

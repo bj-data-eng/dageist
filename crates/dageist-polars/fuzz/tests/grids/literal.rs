@@ -1526,7 +1526,6 @@ fn known_literals_are_scalars() -> Vec<Known<Kind>> {
     vec![
         known_strings_measured_as_1d(),
         known_literal_cast_as_a_scalar(),
-        known_nulls_beside_a_boolean(),
         known_shift_filled_with_another_dtype(),
     ]
 }
@@ -2799,7 +2798,7 @@ fn known_literal_grid() -> Vec<Known<Kind>> {
     // The grid asked the rows of every cell meets Polars' refusal of these, and both refuse.
     known.extend(known_stages().into_iter().map(Known::shared));
     known.push(known_scalar_given_the_column());
-    known.extend(known_literals_are_scalars());
+    known.push(known_nulls_beside_a_boolean());
     known.extend(known_shares());
     known.extend(known_literals_without_dtype_beside_non_numeric());
     known.extend(known_temporals().into_iter().map(Known::shared));
@@ -2817,6 +2816,9 @@ fn known_literal_grid() -> Vec<Known<Kind>> {
     known.push(known_date_out_of_bounds().shared());
     known.push(known_null_with_dtype_folded().shared());
     known.push(known_null_with_dtype_of_another_dtype().shared());
+    // The lines of the scalars come last: of lines as specific as one another, the first names
+    // the cell, and these name cells that the lines above also match.
+    known.extend(known_literals_are_scalars());
     known
 }
 
@@ -2858,13 +2860,15 @@ fn the_walk_takes_a_comparison_with_a_literal_in_a_predicate_as_polars_does() {
 fn known_comparison_grid() -> Vec<Known<Kind>> {
     let mut known = known_casts();
     known.extend([
+        // This one names the cells of a null that the next also matches, so it comes first: of
+        // lines as specific as one another, the first names the cell.
+        known_null_with_dtype_folded().shared(),
         known_literal_cast_as_a_scalar(),
         known_ambiguous_dtypes(),
         known_interval_of_structs(),
         known_string_bounded_by_a_date(),
         // The grid asked the rows of every cell may judge these otherwise, so they are shared.
         known_date_out_of_bounds().shared(),
-        known_null_with_dtype_folded().shared(),
     ]);
     known.extend(known_interval_with_duration());
     known.extend(known_string_bounded_by_other_temporal_literals());

@@ -1587,6 +1587,21 @@ fn known_unknown_dtypes() -> Vec<Known<Kind>> {
     .collect()
 }
 
+/// The line of a null literal of another dtype than what a replacement replaces, which another
+/// line of the same kind may also match: it comes first in the list of the grid of the literals, as
+/// of lines as specific as one another the first names the cell.
+fn known_null_literal_of_another_dtype() -> Known<Kind> {
+    Known::new(
+        Kind::WalkRefusesOnly,
+        Pattern::new().is("value", "null"),
+        "the tables measured a null literal of another dtype than what it replaces as a column \
+         of values of that dtype, and refuse its cast to the receiver's dtype, a string to a \
+         Datetime, a Datetime to a Time, a number to an array, where Polars accepts the null \
+         whatever its dtype is, as it accepts it without an explicit dtype (#228)",
+    )
+    .saying_one_of(&["casting from ", "must specify one field in the struct"])
+}
+
 /// What a literal given to a replacement does that the walk does not read: it is read when the step
 /// is built or at execution, and the walk reads no literal value.
 fn known_literal_values() -> Vec<Known<Kind>> {
@@ -1637,15 +1652,6 @@ fn known_literal_values() -> Vec<Known<Kind>> {
              #292)",
         )
         .saying("Polars panicked: invalid or out-of-range datetime"),
-        Known::new(
-            Kind::WalkRefusesOnly,
-            Pattern::new().is("value", "null"),
-            "the tables measured a null literal of another dtype than what it replaces as a column \
-             of values of that dtype, and refuse its cast to the receiver's dtype, a string to a \
-             Datetime, a Datetime to a Time, a number to an array, where Polars accepts the null \
-             whatever its dtype is, as it accepts it without an explicit dtype (#228)",
-        )
-        .saying_one_of(&["casting from ", "must specify one field in the struct"]),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().is("receiver", "Null"),
@@ -1717,6 +1723,7 @@ fn a_strict_replacement_that_follows_a_replacement_is_what_polars_says() {
 #[test]
 fn each_literal_a_replacement_is_given_is_what_polars_says() {
     let mut known = known();
+    known.insert(0, known_null_literal_of_another_dtype());
     known.extend(known_literal_values());
     literal_grid("replace-literals", false).assert_agree(&known, 1_492_678);
 }
@@ -1726,6 +1733,7 @@ fn each_literal_a_strict_replacement_is_given_is_what_polars_says() {
     let mut known = known();
     known.extend(known_unknown_dtypes());
     known.extend(known_literal_values());
+    known.push(known_null_literal_of_another_dtype());
     literal_grid("replace-strict-literals", true).assert_agree(&known, 2_204_783);
 }
 
