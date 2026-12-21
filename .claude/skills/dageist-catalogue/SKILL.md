@@ -53,10 +53,10 @@ issue and that land as one pull request.
   scope is no wider than what it names. A change to a grid keeps or widens its
   coverage. The tally of the grid, before and after, shows this.
   `dageist-fuzz` tells how to write a grid.
-- **Grids run at quick scale, never at full scale.** During a batch, every run
-  of the grids is at `DAGEIST_GRID_SCALE=quick`, between edits and at the end.
-  This includes the grids that ask the rows of every cell. A full run of every
-  cell occurs only when the user asks for one.
+- **Grids run at quick scale.** During a batch, every run of the grids is at
+  `DAGEIST_GRID_SCALE=quick`, between edits and at the end. This includes the
+  grids that ask the rows of every cell. A full run of every cell occurs only
+  when the user asks for one.
 - **Fuzz campaigns run only when the user asks.** A disagreement that a
   campaign finds becomes a grid axis or cell first. Then it becomes a walk fix
   or a `Known` line. `dageist-fuzz` tells what a fuzz limit may hold.

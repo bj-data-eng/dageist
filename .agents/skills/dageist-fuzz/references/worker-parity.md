@@ -21,8 +21,9 @@ No change requires a run through the worker. Run the check on request.
 **Which grids have it.** Of the 82 grids, 57 give the document of each cell to
 the worker. If a grid judges its cells with `Question::judge`, it has the check
 without code of its own. The rest of the 57 judge their cells themselves. These
-get the check through `with_worker` in the `panic_support` module of the grids,
-as the lookup grid does.
+get the check from `parity::second_judge`. Some call it through `with_worker` in
+the `panic_support` module, as `lookup-without-dtype` does. Others call it from
+their own code, as `list-and-array-methods-in-select` does.
 
 The other 25 grids do not have the check. When a run asks for the worker, the
 tally of each of them says `worker parity: not wired into this grid`. For 22 of
