@@ -1,5 +1,6 @@
-//! `polars.row_index`, `ones`, `zeros`, `first`, `last` and `nth`, held to Polars over grids, both
-//! ways, with the names and dtypes each resolves to.
+//! The grids of this file hold `polars.row_index`, `ones`, `zeros`, `first`, `last` and `nth` to
+//! Polars. They check that the walk and Polars both allow or both refuse the step of each cell.
+//! They also compare the name and the dtype that each function resolves to.
 //!
 //! What Python does before it asks Polars, as `functions/lazy.py`, `functions/repeat.py` and
 //! `selectors.py` of the release read:

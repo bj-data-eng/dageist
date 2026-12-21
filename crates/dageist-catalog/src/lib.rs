@@ -56,21 +56,21 @@ impl EntryId {
 /// What an entry is applied to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Applies {
-    /// A method of an expression, such as `shift`, including the methods of
-    /// its namespaces, such as `dt.offset_by`.
+    /// A method of an expression, such as `shift`. The methods of the namespaces of an expression
+    /// are included, such as `dt.offset_by`.
     Expression,
-    /// A method of a lazy frame: a step of the list. It gives a lazy frame, or, as `group_by`
-    /// does, a lazy group by that a [`Grouped`](Self::Grouped) call finishes.
+    /// A method of a `LazyFrame`, which begins a step. It gives a `LazyFrame`, or a `LazyGroupBy`
+    /// as `group_by` does. A [`Grouped`](Self::Grouped) call finishes the `LazyGroupBy`.
     Frame,
-    /// A method of a lazy group by, which `group_by` gives: `having`, which filters its groups, and
-    /// the calls that finish it, `agg`, its shortcuts, `head` and `tail`. A step holds it as a
-    /// call after the `group_by` that begins it.
+    /// A method of the `LazyGroupBy` that `group_by` gives. `having` filters the groups. `agg`, its
+    /// shortcuts, `head` and `tail` finish the `LazyGroupBy`. The call comes after the `group_by`
+    /// that begins its step.
     Grouped,
     /// A function that makes an expression from its arguments, such as `col`.
     Function,
-    /// A call of a `when-then-otherwise` expression: `when`, `then` or
-    /// `otherwise`. It begins, continues or ends the condition, and only
-    /// `otherwise` gives an expression.
+    /// A call of a `when-then-otherwise` expression: `when`, `then` or `otherwise`. The call
+    /// begins, continues or ends the condition. Of these calls, `otherwise` alone gives an
+    /// expression.
     Condition,
 }
 
@@ -93,76 +93,82 @@ impl Applies {
     ];
 }
 
-/// The families an entry is swapped within. An entry can be changed for
-/// another of its family without the rest of the step changing.
+/// A group of entries. The step editor can replace an entry with another member of the group, and
+/// the rest of the step stays the same.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Family {
     /// Steps that change the table.
     Steps,
-    /// Values taken from other rows, and compared with them: `shift`, `first`, `last`, `diff`.
+    /// Values from other rows, and comparisons with these values: `shift`, `first`, `last` and
+    /// `diff`.
     Rows,
-    /// The values in another order, and their indices in it: `sort`, `sort_by`, `reverse`,
-    /// `arg_sort` and `rank`.
+    /// The values in a different order, and their indices in that order: `sort`, `sort_by`,
+    /// `reverse`, `arg_sort` and `rank`.
     Order,
-    /// Running values: `cum_sum`, `cum_count`, `cum_max`, `cum_min`, `cum_prod`.
+    /// Cumulative values: `cum_sum`, `cum_count`, `cum_max`, `cum_min` and `cum_prod`.
     Cumulative,
-    /// A statistic of the values in a window that slides along a column: the last `window_size`
-    /// values, as `rolling_sum` and `rolling_median` take, or the values within a duration of a
-    /// key column, as `rolling_mean_by` and `rolling_rank_by` take; and the exponentially weighted
-    /// statistics of the values before each row, `ewm_mean` and `ewm_mean_by`.
+    /// A statistic of the values in a rolling window along a column. For a method such as
+    /// `rolling_sum` or `rolling_median`, the window is the last `window_size` values. For a method
+    /// such as `rolling_mean_by` or `rolling_rank_by`, the window is the values in a duration of a
+    /// key column. The family also holds the exponentially weighted statistics of the values before
+    /// each row: `ewm_mean` and `ewm_mean_by`.
     Rolling,
-    /// Arithmetic on values: `add`, `sub`, `mul`, `neg`, `abs`, `sign`, `clip`, and the like.
+    /// Arithmetic on values, such as `add`, `sub`, `mul`, `neg`, `abs`, `sign` and `clip`.
     Arithmetic,
-    /// Roots, logarithms and the exponential: `sqrt`, `log`, `exp`, and the like, which give a
+    /// Roots, logarithms and the exponential, such as `sqrt`, `log` and `exp`. These methods give a
     /// float.
     Maths,
-    /// Angles: `sin`, `arccos`, `tanh`, `degrees`, and the like, which give a float.
+    /// Methods for angles, such as `sin`, `arccos`, `tanh` and `degrees`. These methods give a
+    /// float.
     Trigonometry,
-    /// Rounding a numeric value: `round`, `ceil`, `floor`, `truncate` and `round_sig_figs`, which
-    /// give the dtype they are given.
+    /// Methods that round a numeric value: `round`, `ceil`, `floor`, `truncate` and
+    /// `round_sig_figs`. Each method gives the dtype of its receiver.
     Rounding,
-    /// One value for a whole group: `sum`, `min`, `max`, `len`, `mean`, `median`, `std`,
-    /// `quantile`, `arg_max`, `any`, `bitwise_and`.
+    /// Aggregations, which give one value for a whole group, such as `sum`, `min`, `max`, `len`,
+    /// `mean`, `median`, `std`, `quantile`, `arg_max`, `any` and `bitwise_and`.
     Aggregate,
-    /// Dates and times: the `dt` namespace.
+    /// The methods of the `dt` namespace, for dates and times.
     Temporal,
-    /// Reading, naming and unnesting the fields of a struct: `struct.field`, `rename_fields`,
-    /// `drop`, `json_encode` and `unnest`.
+    /// Methods that read, rename or unnest the fields of a `Struct`: `struct.field`,
+    /// `rename_fields`, `drop`, `json_encode` and `unnest`.
     Structs,
-    /// Changing the string itself: its case, the characters trimmed from its ends, padding,
-    /// reversing, and replacing what matches a pattern, which are the methods of the `str`
-    /// namespace that give a string.
+    /// The methods of the `str` namespace that give a string. They change the case, strip
+    /// characters from the ends, pad, reverse or replace the matches of a pattern.
     Strings,
-    /// Splitting strings, and measuring them: `str.slice`, `str.head`, `str.split`, `str.join` and
-    /// the lengths, which give a substring, a list of substrings, one string or a count.
+    /// Methods that split or measure strings: `str.slice`, `str.head`, `str.split`, `str.join` and
+    /// the lengths. They give a substring, a list of substrings, one string or a count.
     Substrings,
-    /// Searching a string with a pattern: where it matches, how often, and what it matches:
-    /// `str.find`, `str.count_matches`, `str.extract` and the like, which each take the pattern.
+    /// Methods that search a string with a pattern, such as `str.find`, `str.count_matches` and
+    /// `str.extract`. Each method takes the pattern. They give the index of a match, the count of
+    /// the matches or the matched substring.
     Search,
-    /// Working within groups: `over`.
+    /// Window functions within groups: `over`.
     Window,
-    /// What follows `group_by`: filtering the groups with `having`, and finishing with `agg`, its
-    /// shortcuts, `head` and `tail`.
+    /// The calls after `group_by`. `having` filters the groups. `agg`, its shortcuts, `head` and
+    /// `tail` finish the grouping.
     Grouped,
-    /// Comparisons and tests that give a Boolean: `eq`, `gt`, `eq_missing`, `is_between`,
-    /// `is_close`, `is_null`, `str.starts_with`, `str.contains`, and the like.
+    /// Comparisons and tests that give a Boolean, such as `eq`, `gt`, `eq_missing`, `is_between`,
+    /// `is_close`, `is_null`, `str.starts_with` and `str.contains`.
     Compare,
-    /// Tests of what a value is, or of whether it is repeated: `is_nan`, `is_infinite`,
-    /// `is_unique`, `is_first_distinct`, and the like, which give a Boolean.
+    /// Tests of what a value is, or of whether a value is repeated, such as `is_nan`,
+    /// `is_infinite`, `is_unique` and `is_first_distinct`. These methods give a Boolean.
     Checks,
-    /// Combining and negating Booleans: `and`, `or`, `xor` and `not`, which are bitwise on
-    /// integers, and the counts of bits: `bitwise_count_ones` and its kin.
+    /// Methods that combine or negate Booleans: `and`, `or`, `xor` and `not`. On integers, these
+    /// methods are bitwise. The family also holds the counts of bits, such as
+    /// `bitwise_count_ones`.
     Logic,
-    /// Nulls and NaNs: `fill_null`, `forward_fill`, `drop_nulls`, `null_count`, and the like.
+    /// Methods for nulls and NaNs, such as `fill_null`, `forward_fill`, `drop_nulls` and
+    /// `null_count`.
     Nulls,
-    /// Changing the dtype or the values: `cast`, `replace` and `replace_strict`.
+    /// Methods that change the dtype or the values: `cast`, `replace` and `replace_strict`.
     Conversion,
-    /// What an expression is called: `alias`, and the methods of `name` that keep, add to, strip,
-    /// change the case of and replace part of the name of what it gives.
+    /// The name of the output of an expression: `alias`, and the methods of the `name` namespace.
+    /// These methods keep the name, add to it, strip part of it, change its case or replace part
+    /// of it.
     Names,
-    /// The root of an expression: `col`, `lit`.
+    /// The roots of an expression, such as `col` and `lit`.
     Functions,
-    /// Conditions: `when`, `then`, `otherwise`.
+    /// The calls of a `when-then-otherwise` expression: `when`, `then` and `otherwise`.
     Condition,
 }
 
@@ -229,7 +235,7 @@ impl Family {
     }
 }
 
-/// A group of Polars dtypes an expression may have where an entry takes it.
+/// A dtype group: the Polars dtypes that an entry takes for an expression.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Dtypes {
     /// Every dtype.
@@ -299,7 +305,7 @@ impl Dtypes {
     }
 }
 
-/// The dtype of a [`Kind::Value`]: a literal, not an expression.
+/// The dtype of a [`Kind::Value`] parameter, which holds a literal and not an expression.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ValueType {
     /// An integer.
@@ -310,11 +316,12 @@ pub enum ValueType {
     String,
     /// A `Date`.
     Date,
-    /// A literal of its own dtype: an integer, a float, a string or a Boolean, as written, such
-    /// as the value of `fill_nan`.
+    /// A literal of the dtype it is written in: an integer, a float, a string or a Boolean. The
+    /// `value` of `LazyFrame.fill_nan` is an example.
     Any,
-    /// What [`Self::Any`] is, or a list literal of them, one level deep: the value of `lit`,
-    /// which makes a list of the dtype `List(T)` of them, as Python's does.
+    /// A literal as for [`ValueType::Any`], or a list literal of these literals, one level deep.
+    /// The `value` of `lit` is an example: `lit` gives a list literal the dtype `List(T)`, as
+    /// Python's `lit` does.
     AnyOrList,
 }
 
@@ -330,53 +337,54 @@ impl ValueType {
     ];
 }
 
-/// What a parameter holds. The set is closed: each kind has one drawing and
-/// one way of being edited, and a parameter that fits none is a design
-/// question, not a reason for a new kind.
+/// What a parameter holds. The set of kinds is closed. Each kind has one drawing and one way to
+/// edit it. A parameter that fits no kind is a design question. It is not a reason for a new kind.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
-    /// An expression: a column, a value or a connected input, then methods. A
-    /// numeric or string literal is an expression of one value. It may have only the
-    /// dtypes listed.
+    /// An expression: a column, a value or a connected input, and then methods. A numeric or
+    /// string literal is an expression of one value. The dtype of the expression is in one of the
+    /// listed dtype groups.
     Expression(&'static [Dtypes]),
     /// The names of input columns.
     Column,
-    /// The name of a field of the struct a method follows, which the engine knows where the walk
-    /// does: a name that is no field of the struct is refused before Polars is asked.
+    /// The name of a field of the `Struct` that the method follows. The engine knows the fields
+    /// where the walk knows them. It refuses a name that is not a field of the `Struct` before it
+    /// asks Polars.
     Field,
-    /// A literal of the given type that cannot be an expression.
+    /// A literal of the given type. It cannot be an expression.
     Value(ValueType),
-    /// A Boolean. A Boolean whose default is `None` is also unset, which
-    /// leaves the choice to Polars.
+    /// A Boolean. If its default is `None`, the Boolean can also be unset, which leaves the choice
+    /// to Polars.
     Boolean,
-    /// One word of a closed set, written as Polars spells it.
+    /// One word of a closed set, as Polars writes it.
     Choice(&'static [&'static str]),
     /// A Polars dtype.
     Dtype,
     /// A Polars duration string, such as `1mo` or `-2d`.
     Duration,
-    /// A regular expression, as Polars reads one: the syntax of Rust's `regex` crate, compiled with
-    /// the settings Polars compiles it with. It is a string literal, and a document that holds one
-    /// that is no pattern is still a document: the step is refused at the parameter, with the
-    /// reason, when it is built. Where the parameter has a Boolean option that makes it a literal
-    /// string, as `literal` does, see [`Parameter::literal_parameter`].
+    /// A regular expression, as Polars reads one: the syntax of Rust's `regex` crate, with the
+    /// settings that Polars compiles it with. It is a string literal. A step document can hold a
+    /// string that is not a valid pattern. When the step is built, the engine refuses the step at
+    /// the parameter, with the reason. For a parameter with a Boolean option that makes the pattern
+    /// a literal string, as `literal` does, see [`Parameter::literal_parameter`].
     Pattern,
-    /// A time zone, as Polars reads one: a name of the time zone database such as `Europe/Berlin`,
-    /// or a fixed offset. It is a string literal, and a document that holds one that is no time
-    /// zone is still a document: the step is refused at the parameter, with Polars' reason, when it
-    /// is built. A parameter that [takes none](Parameter::takes_no_time_zone) may also be given no
-    /// time zone at all, which is Python's `None`.
+    /// A time zone, as Polars reads one: a name from the time zone database, such as
+    /// `Europe/Berlin`, or a fixed offset. It is a string literal. A step document can hold a
+    /// string that is not a valid time zone. When the step is built, the engine refuses the step
+    /// at the parameter, with Polars' reason. A parameter for which
+    /// [`Parameter::takes_no_time_zone`] is true can also hold Python's `None`, which is no time
+    /// zone.
     TimeZone,
-    /// A frame from the graph.
+    /// A table from the graph.
     Table,
     /// A file, folder or cloud location.
     Path,
-    /// Key and value entries, each side of its own kind.
+    /// Pairs of a key and a value. Each side has its own kind.
     Pairs(&'static Kind, &'static Kind),
-    /// The dtype columns are given: pairs of a column and a dtype, or one dtype for every column,
-    /// as Python's `cast` takes its one parameter. The two forms are the one parameter's, so no
-    /// kind of pairs holds the second and no Boolean tells them apart: the argument is a dtype or
-    /// pairs, and nothing else.
+    /// The dtypes of columns: pairs of a column and a dtype, or one dtype for every column, as
+    /// Python's `cast` takes its one parameter. Both forms belong to the one parameter. A `Pairs`
+    /// kind does not hold the second form. A Boolean does not select between the forms. The
+    /// argument is a dtype or pairs, and nothing else.
     ColumnDtypes,
 }
 

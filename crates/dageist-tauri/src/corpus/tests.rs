@@ -23,12 +23,6 @@ use super::source::{LIST, VALUE};
 use super::{Part, Reported, corpus, planned};
 use crate::snapshot::{self, committed};
 
-/// Set to rewrite the snapshot instead of checking it.
-const REFRESH: &str = "DAGEIST_REFRESH_CORPUS";
-
-/// The command that refreshes the snapshot.
-const REFRESH_COMMAND: &str = "cargo test --offline --locked -p dageist-tauri corpus::tests::the_snapshot_is_what_the_host_reports";
-
 /// The corpus, made once for the whole test binary.
 fn parts() -> &'static [Part] {
     static PARTS: OnceLock<Vec<Part>> = OnceLock::new();
@@ -922,11 +916,10 @@ fn the_snapshot_is_what_the_host_reports() {
                 })
             })
             .collect();
-        snapshot::check_lines(
+        snapshot::check(
+            &snapshot::CORPUS,
             part.file,
             &serde_json::json!({ "inputs": inputs, "documents": documents }),
-            REFRESH,
-            REFRESH_COMMAND,
         );
     }
 }

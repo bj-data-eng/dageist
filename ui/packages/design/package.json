@@ -2,7 +2,7 @@
   "name": "@dageist/design",
   "version": "0.1.0",
   "private": true,
-  "description": "Design tokens and primitive components shared by every dageist feature.",
+  "description": "The design tokens and primitive components that every dageist feature shares.",
   "license": "MIT",
   "type": "module",
   "exports": {

@@ -3,26 +3,24 @@
 //! `api/polars/python.txt`; a test proves it, so a new, renamed or removed
 //! Polars item shows up as a name to list here or in the entries.
 
-/// Why an item of the inventory has no entry.
+/// Why an item of the inventory in `api/polars/python.txt` has no entry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Reason {
     /// Polars marks the item deprecated.
     Deprecated,
-    /// A parameter takes a Python function. It belongs to the custom
-    /// expression language, not an entry.
+    /// A parameter takes a Python function. The item belongs to the custom expression language,
+    /// and not to an entry.
     TakesPythonFunction,
-    /// It only makes sense with an object that exists in Python alone, such
-    /// as a pyarrow dataset or a Delta table.
+    /// The item needs an object that exists in Python alone, such as a pyarrow dataset or a Delta
+    /// table.
     PythonObject,
-    /// It is not an operation a step could use, and never will be: it only
-    /// raises, is Python's own syntax for an operation that has its own entry,
-    /// returns what it is given, or runs, reads or shows a query or an
-    /// expression, which the host does itself. Each such item is justified
-    /// where `LEFT_OUT` lists it.
+    /// The item is not an operation that a step can use. It always raises an error, is Python's
+    /// syntax for an operation with its own entry, returns its input, or runs, reads or shows a
+    /// query or an expression. The host runs, reads and shows queries and expressions itself. The
+    /// comment before `LEFT_OUT` gives the reason for each item.
     NeverOffered,
-    /// It could be offered but is not yet. The list of these shrinks as the
-    /// catalogue grows, so its length measures how far the catalogue is from
-    /// complete.
+    /// A step can use the item, but the catalogue has no entry for it. The number of these items
+    /// shows how far the catalogue is from complete.
     NotYetCatalogued,
 }
 

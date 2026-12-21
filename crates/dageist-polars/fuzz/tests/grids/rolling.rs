@@ -1,4 +1,5 @@
-//! The rolling window methods of `Expr` held to Polars over grids, both ways.
+//! The grids of this file hold the rolling window methods of `Expr` to Polars. They check that the
+//! walk and Polars both allow or both refuse the step of each cell.
 //!
 //! A rolling method takes a statistic of the values in a window that slides along a column: the
 //! last `window_size` values, or, for a method of `_by`, the values of the rows that lie within a

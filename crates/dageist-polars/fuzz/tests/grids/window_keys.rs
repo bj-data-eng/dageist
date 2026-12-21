@@ -1,9 +1,14 @@
-//! The keys of a group by that are a window over a numeric literal, of what a call that makes
-//! values makes: the sum, the maximum, the first and the running sum of the call over a number,
-//! with each option of `over` the catalogue gives, over a column, beside a column and added to one,
-//! given by name and by position. Each stands with every call of the catalogue that finishes a
-//! group by, and with `agg` given aggregations of a column and of a number by position and by name,
-//! over a table of zero rows, of one, of two and of three.
+//! The grid of this file asks about the keys of a group by that are a window over a numeric
+//! literal.
+//!
+//! The window is the sum, the maximum, the first value or the running sum of a call that makes
+//! values, over a numeric literal. The grid crosses each option of `over` that the catalogue gives.
+//! The window is also over a column, beside a column or added to a column. A key is given by name
+//! or by position.
+//!
+//! Each key stands with every call of the catalogue that finishes a group by. It also stands with
+//! `agg`, given aggregations of a column and of a numeric literal, by position and by name. The
+//! table has zero, one, two or three rows.
 //!
 //! Polars gives the keys of such a group by values it never wrote where no aggregation reads a
 //! column of the table: the window gives one value, of the count of values of the call, and the

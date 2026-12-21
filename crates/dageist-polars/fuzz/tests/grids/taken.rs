@@ -1,5 +1,5 @@
-//! Whether a window refuses a value that a method took of a scalar, for every parameter of the
-//! catalogue that takes an expression, as Polars does.
+//! The grids of this file ask whether a window refuses a value that a method took of a scalar, as
+//! Polars refuses it. They ask this for every parameter of the catalogue that takes an expression.
 //!
 //! The value `k.first().head(1)` is a scalar that `head` took of one: no row of a group takes it as
 //! the value of the group, so Python Polars 2.2.0 refuses a window over a call that is given it,

@@ -1,4 +1,5 @@
-//! The list and array namespaces and mixed array widths, held to Polars through step documents.
+//! The grids of this file hold the `list` and `arr` namespaces, and `Array` columns of mixed
+//! widths, to Polars through step documents.
 //!
 //! The namespace grids compare the walk with the populated run, the empty run and the rows the step
 //! gives. The grids of the methods that take a value, an index, a count or a separator cross each

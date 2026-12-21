@@ -140,7 +140,6 @@ mod tests {
 
     const GIGABYTE: u64 = 1 << 30;
     const MEGABYTE: u64 = 1 << 20;
-    const REFRESH: &str = "DAGEIST_REFRESH_MEMORY";
 
     fn taken<T>(value: T) -> Reading<T> {
         Reading {
@@ -240,12 +239,6 @@ mod tests {
 
     #[test]
     fn the_snapshot_is_what_the_host_reports() {
-        crate::snapshot::check(
-            "memory.json",
-            &views(),
-            REFRESH,
-            "cargo test --offline --locked -p dageist-tauri \
-             memory::tests::the_snapshot_is_what_the_host_reports",
-        );
+        crate::snapshot::check(&crate::snapshot::MEMORY, "memory.json", &views());
     }
 }

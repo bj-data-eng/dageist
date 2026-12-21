@@ -80,8 +80,8 @@ const OMITTED: &[OmittedForm] = &[OmittedForm {
         Please use `implode` to return to previous behavior.",
     issue: "pola-rs/polars#22149",
     bug: Some(
-        "`pl.lit(5).is_in(pl.lit(1))` panics in Polars 2.2.0: it constructs a series of the dtype \
-        Unknown(Int(1)), which it does not support",
+        "`pl.lit(5).is_in(pl.lit(1))` panics in Polars 2.2.0. Polars makes a `Series` of the \
+        unsupported dtype `Unknown(Int(1))`",
     ),
     rule: "is-in-takes-a-list",
 }];

@@ -1,5 +1,5 @@
-//! The original join-key cases, asked only of Polars' plan.
-//! The corresponding engine tests assert the walk's refusal paths, rules and contexts.
+//! The grid of this file asks Polars alone about each join-key case, at schema resolution. The
+//! engine tests of the same join keys check the walk's refusal paths, rules and contexts.
 
 use dageist_fuzz::grid::{Choices, Grid, Judged, Kind, Outcome};
 use dageist_polars_fuzz::ask::{self, Connected};

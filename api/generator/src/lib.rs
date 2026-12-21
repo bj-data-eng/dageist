@@ -7,16 +7,24 @@
 //! the workspace's release package resolves for it, and its audit records the
 //! dependency's version and those features, so an upgrade or a change of
 //! features shows as a diff.
+//!
+//! The generator also writes two reference pages under `docs/reference/`
+//! from the source: the packages and the grids.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 mod python;
+mod reference;
 mod release;
 
 pub use python::{
     Binding, Kind, PythonAudit, PythonItem, Reached, RustApi, Traced, parse_inventory,
     read_binding_sources, render_python_artifact, trace_body, trace_item,
+};
+
+pub use reference::{
+    Page, PageCheck, REFRESH_COMMAND, check_pages, compare_page, reference_pages, write_pages,
 };
 
 pub use release::{
@@ -385,6 +393,10 @@ pub enum Action {
     List,
     /// Checks the release package's build against the upstream release build.
     CheckRelease,
+    /// Compares the reference pages under `docs/reference/` with the source.
+    CheckReference,
+    /// Writes the reference pages under `docs/reference/` from the source.
+    WriteReference,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -430,6 +442,8 @@ impl Cli {
                 "--list" => set_action(&mut action, Action::List)?,
                 "--check" => set_action(&mut action, Action::Check)?,
                 "--check-release" => set_action(&mut action, Action::CheckRelease)?,
+                "--check-reference" => set_action(&mut action, Action::CheckReference)?,
+                "--write-reference" => set_action(&mut action, Action::WriteReference)?,
                 unknown if unknown.starts_with("--") => {
                     return Err(format!("unknown flag {unknown}"));
                 }
@@ -442,6 +456,17 @@ impl Cli {
         if action == Some(Action::CheckRelease) && selection.is_some() {
             return Err(
                 "--check-release checks the whole build and takes no target selector".to_owned(),
+            );
+        }
+        if matches!(
+            action,
+            Some(Action::CheckReference | Action::WriteReference)
+        ) && selection.is_some()
+        {
+            return Err(
+                "--check-reference and --write-reference take every reference page and no target \
+                 selector"
+                    .to_owned(),
             );
         }
         Ok(Self {
@@ -664,6 +689,8 @@ where
             workspace.release_features,
             &workspace.upstream,
         ),
+        Action::CheckReference => check_pages(root, &reference_pages(root)?),
+        Action::WriteReference => write_pages(root, &reference_pages(root)?),
         Action::List => {
             for target in select_targets(root, workspace, cli.selection)? {
                 println!("{}", render_list_line(root, &target));
@@ -1152,6 +1179,19 @@ mod tests {
 
         let error = Cli::parse(["generator", "--check-release", "--polars"]).unwrap_err();
         assert!(error.contains("takes no target selector"));
+    }
+
+    #[test]
+    fn the_reference_modes_take_no_target_selector() {
+        let cli = Cli::parse(["generator", "--check-reference"]).unwrap();
+        assert_eq!(cli.action, Action::CheckReference);
+        let cli = Cli::parse(["generator", "--write-reference"]).unwrap();
+        assert_eq!(cli.action, Action::WriteReference);
+
+        let error = Cli::parse(["generator", "--write-reference", "--root"]).unwrap_err();
+        assert!(error.contains("no target selector"));
+        let error = Cli::parse(["generator", "--check-reference", "--check"]).unwrap_err();
+        assert!(error.contains("choose only one action"));
     }
 
     #[test]

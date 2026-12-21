@@ -14,6 +14,8 @@
 //! - [`engine`] is an engine that holds frames of a schema alone, for tests of the step editor.
 //! - [`authored`] makes a document as the step editor makes it, by its edits.
 //! - [`process`] runs a test body in a process of its own.
+//! - [`doc_comments`] reads the doc comments of an enum and of its variants from its source, for a
+//!   test that writes a reference page from them.
 //!
 //! No production crate depends on this package.
 
@@ -21,6 +23,7 @@
 
 pub mod authored;
 pub mod corpus;
+pub mod doc_comments;
 pub mod document_json;
 pub mod engine;
 pub mod process;

@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Bounded fuzz campaigns and reproducible verification for Dageist."
+description = "Bounded fuzz campaigns and reproducible verification for dageist."
 readme = "README.md"
 publish = false
 

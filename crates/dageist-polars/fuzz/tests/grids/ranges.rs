@@ -1,5 +1,7 @@
-//! Standalone range and repeat sweeps. Keep the seven-row frame: its group lengths are
-//! four, two and one, and a count read from the rows gives three.
+//! This file holds standalone grids of the range functions and of `repeat`.
+//!
+//! Keep the frame of seven rows. Its group lengths are four, two and one, and a count that is read
+//! from its rows gives three.
 
 use std::collections::BTreeMap;
 

@@ -24,12 +24,6 @@ pub(crate) mod recovery;
 #[cfg(unix)]
 mod restart;
 
-/// Set to rewrite the snapshot instead of checking it.
-const REFRESH: &str = "DAGEIST_REFRESH_GRAPH";
-
-/// The command that refreshes the snapshot.
-const REFRESH_COMMAND: &str = "cargo test --offline --locked -p dageist-tauri graph::tests::the_snapshot_is_what_the_command_returns";
-
 /// The ids of the corpus's nodes, in the order of their ids, as the view sends them.
 pub(crate) const DOCUMENTS: &str = "00000000-0000-7000-8000-000000000001";
 const SLA: &str = "00000000-0000-7000-8000-000000000002";
@@ -338,7 +332,7 @@ fn the_snapshot_is_what_the_command_returns() {
     let graph = without_folders(
         serde_json::to_value(graph_view(&sample()).expect("the local graph view")).expect("a view"),
     );
-    crate::snapshot::check("graph.json", &graph, REFRESH, REFRESH_COMMAND);
+    crate::snapshot::check(&crate::snapshot::GRAPH, "graph.json", &graph);
 }
 
 #[test]

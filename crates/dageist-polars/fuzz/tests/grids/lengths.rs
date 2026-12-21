@@ -1,5 +1,6 @@
-//! Three methods that make a column of another length than the one they follow, held to Polars over
-//! grids, both ways.
+//! The grids of this file hold three methods to Polars. These methods give a column of another
+//! length than the column that they follow. The grids check that the walk and Polars both allow or
+//! both refuse the step of each cell.
 //!
 //! The methods are `Expr.append`, which gives the values of its receiver followed by the values of
 //! another expression, `Expr.extend_constant`, which gives them followed by a value repeated a

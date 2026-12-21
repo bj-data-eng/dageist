@@ -1,4 +1,5 @@
-//! A round by a duration that is not a literal, of a naive `Datetime` or one in UTC.
+//! The grid of this file asks about a round by a duration that is not a literal. The receiver is a
+//! naive `Datetime`, or one in UTC.
 //!
 //! Polars divides by the duration in the time unit of the `Datetime` where it rounds one of those,
 //! and panics where it is zero, in every build. A duration that is a column, or a string made of

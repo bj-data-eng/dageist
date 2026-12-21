@@ -1,5 +1,6 @@
-//! A column filled with a value, as a key of a group by: a struct filled with a number, a string, a
-//! Boolean or a null, and every other column beside it.
+//! The grid of this file asks about a column filled with a value, as a key of a group by. The key
+//! is a `Struct` filled with a numeric value, a string, a Boolean or a null, and every other column
+//! beside it.
 //!
 //! Polars fills a struct with a number as a struct of the number, and its streaming engine panics
 //! where the filled struct is a key of the groups, on a thread of its executor, so that the engine

@@ -4,6 +4,7 @@ version = "0.1.0"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+description = "A blocking client that starts the engine worker as a child process and supervises it."
 publish = false
 
 [dependencies]

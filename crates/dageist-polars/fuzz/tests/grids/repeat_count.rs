@@ -1,6 +1,6 @@
-//! The count of a `repeat` and of the other entries the catalogue counts as one, a literal and read
-//! from the rows, of every dtype the rows hold it in, in every context, over a table of zero rows
-//! and of three.
+//! The grid of this file asks about the count of `repeat`, and of the other entries that the
+//! catalogue counts in the same way. The count is a literal, or read from the rows in every dtype
+//! that they hold it in. The grid asks in every context, on tables of zero and of three rows.
 //!
 //! The entries are `polars.repeat` and each entry whose count is what its arguments fix and that is
 //! given a count `n`, which the catalogue says: `ones` and `zeros` make their value of a dtype,

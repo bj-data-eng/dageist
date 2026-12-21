@@ -1,5 +1,6 @@
-//! A value looked up with `is_in` in a list gathered from integer literals without an explicit
-//! dtype, in every context, over a table of zero rows and of three.
+//! The grid of this file asks about `is_in`, which looks up a value in a list gathered from integer
+//! literals without an explicit dtype. It asks in every context, on tables of zero rows and of
+//! three rows.
 //!
 //! Polars leaves the dtype of an integer literal without an explicit dtype unresolved until what it
 //! ends in resolves it. A value made of literals, looked up in a list that gathers such a literal,

@@ -1,6 +1,7 @@
-//! Six functions that count the rows, gather expressions, write a string from them, give the
-//! indices where a condition holds and give the order of the rows, held to Polars over grids, both
-//! ways.
+//! The grids of this file hold six functions to Polars. Some of these functions count the rows,
+//! gather expressions or write a string from them. Others give the indices where a condition holds,
+//! or the order of the rows. The grids check that the walk and Polars both allow or both refuse the
+//! step of each cell.
 //!
 //! The functions are `polars.len`, which gives the number of rows of its context as a scalar;
 //! `polars.concat_list` and `polars.concat_arr`, which gather the values of each row of several

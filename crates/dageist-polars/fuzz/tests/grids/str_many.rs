@@ -1,4 +1,5 @@
-//! The four string methods that match many patterns at once, held to Polars over grids, both ways.
+//! The grids of this file hold to Polars the four string methods that match many patterns at once.
+//! They check that the walk and Polars both allow or both refuse the step of each cell.
 //!
 //! The methods are `Expr.str.contains_any`, which tells whether any pattern is in a string,
 //! `Expr.str.extract_many`, which gives the patterns found, `Expr.str.find_many`, which gives the

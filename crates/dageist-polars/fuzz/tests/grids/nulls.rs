@@ -1,5 +1,6 @@
-//! A comparison of a column of integers with a literal, nulls compared too, as a join's key: the
-//! walk refuses a key that is not elementwise where Polars does.
+//! The grids of this file ask about a comparison of a column of integers with a literal, as the key
+//! of a join. The comparisons include the forms that also compare nulls. The walk refuses a key
+//! that is not elementwise, where Polars refuses it.
 //!
 //! Every class of integers, every comparison of the catalogue given a literal on either side, and
 //! every literal at the edges with every dtype, Polars as the oracle. The comparison is cast

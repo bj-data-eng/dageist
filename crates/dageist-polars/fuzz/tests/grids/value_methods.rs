@@ -1,5 +1,5 @@
-//! Ten string and numeric methods that give a value of their own, held to Polars over grids, both
-//! ways.
+//! The grids of this file hold to Polars ten string and numeric methods that give a value of their
+//! own. They check that the walk and Polars both allow or both refuse the step of each cell.
 //!
 //! The methods are `Expr.str.normalize`, `encode`, `from_code_point` and `json_path_match`, which
 //! give strings, `Expr.log10` and `x_log_y`, which give a float, `truncdiv`, which divides and

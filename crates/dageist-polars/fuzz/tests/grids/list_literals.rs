@@ -1,4 +1,5 @@
-//! A list literal, `polars.lit` of a list, held to Polars over grids, both ways.
+//! The grids of this file hold a list literal, `polars.lit` of a list, to Polars. They check that
+//! the walk and Polars both allow or both refuse the step of each cell.
 //!
 //! Python infers a list as a scalar of the dtype `List(T)`: `lit([1, 2, 3])` is `List(Int64)`,
 //! `lit([])` and `lit([None])` are `List(Null)`, and `lit(values, dtype=List(T))` builds the list

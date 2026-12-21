@@ -1,4 +1,5 @@
-//! The lists of keys and of Booleans of five entries, held to Polars over grids, both ways.
+//! The grids of this file hold to Polars the lists of keys and of Booleans of five entries. They
+//! check that the walk and Polars both allow or both refuse the step of each cell.
 //!
 //! The entries are `Expr.top_k_by` and `Expr.bottom_k_by`, which give the `k` values of what they
 //! follow whose keys rank highest or lowest; `polars.arg_sort_by`, which gives the indices of the

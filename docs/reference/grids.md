@@ -1,0 +1,472 @@
+# Grids
+
+This page lists each grid of `dageist-polars-fuzz`, the file that builds it and whether the engine worker judges its cells a second time.
+
+> The module [`api/generator/src/reference/grids.rs`](../../api/generator/src/reference/grids.rs) of the API generator writes this page from the files in [`crates/dageist-polars/fuzz/tests/grids/`](../../crates/dageist-polars/fuzz/tests/grids/). Do not edit it. To refresh it, run `cargo run --offline --locked --manifest-path api/generator/Cargo.toml -- --write-reference`.
+
+The first table gives the number of grids in each file. The second lists each grid by the name that its failures and its tally use.
+
+In the column **Worker**, "Yes" means that the engine worker also judges the cells when a run sets `DAGEIST_GRID_WORKER`. "No" means that the tally says `worker parity: not wired into this grid` when a run sets the variable. "Partly" means that the file has grids of the two kinds.
+
+The folder has 58 grid files with 383 grids. The engine worker judges the cells of 356 of them.
+
+## Grid files
+
+| File | Grids | Worker | Description |
+| --- | --- | --- | --- |
+| [`business_days.rs`](../../crates/dageist-polars/fuzz/tests/grids/business_days.rs) | 10 | Yes | The grids of this file hold `Expr.dt.add_business_days`, `Expr.dt.is_business_day` and `polars.business_day_count` to Polars. They check that the walk and Polars both allow or both refuse the step of each cell. |
+| [`by_and_bounds.rs`](../../crates/dageist-polars/fuzz/tests/grids/by_and_bounds.rs) | 11 | Yes | The grids of this file hold nine methods to Polars. Each of the methods follows another column, looks for a value or asks what a dtype holds. The grids check that the walk and Polars both allow or both refuse the step of each cell. |
+| [`datetime_constants.rs`](../../crates/dageist-polars/fuzz/tests/grids/datetime_constants.rs) | 2 | Partly | The grids of this file ask about a `Datetime` literal that `polars.datetime` makes, in every time unit. The literal stands alone and as the bounds of a range. |
+| [`durations.rs`](../../crates/dageist-polars/fuzz/tests/grids/durations.rs) | 1 | No | The grid of this file asks the engine and Polars about a duration string. It asks this on each `Date` and `Datetime` receiver of a method that reads the string. |
+| [`ewm.rs`](../../crates/dageist-polars/fuzz/tests/grids/ewm.rs) | 6 | Yes | The grids of this file hold the exponentially weighted methods of `Expr` to Polars. They check that the walk and Polars both allow or both refuse the step of each cell. |
+| [`explode_elements.rs`](../../crates/dageist-polars/fuzz/tests/grids/explode_elements.rs) | 5 | Yes | The grids of this file hold `Expr.explode`, `Expr.list.explode` and `Expr.arr.explode` to Polars. These methods give each element of a `List` or an `Array` as a value of its own. The grids check that the walk and Polars both allow or both refuse the step of each cell. |
+| [`floor_division.rs`](../../crates/dageist-polars/fuzz/tests/grids/floor_division.rs) | 1 | Yes | The grid of this file asks about a floor division and a division that rounds toward zero, each by a null. The receivers are a numeric literal without an explicit dtype, whose dtype Polars keeps dynamic, and every other receiver beside it. |
+| [`frame_aggregates.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_aggregates.rs) | 9 | Yes | The grids of this file hold the ten frame aggregates to Polars. They check that the walk and Polars both allow or both refuse the step of each cell. |
+| [`frame_fills.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_fills.rs) | 11 | Yes | The grids of this file hold the frame steps `LazyFrame.shift`, `fill_null`, `clear` and `unique` to Polars. They check that the walk and Polars both allow or both refuse the step of each cell. |
+| [`frame_reshape.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_reshape.rs) | 27 | Yes | The grids of this file hold the frame steps `LazyFrame.cast`, `explode`, `unnest` and `unpivot` to Polars. They check that the walk and Polars both allow or both refuse the step of each cell. |
+| [`frame_rows.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_rows.rs) | 11 | Yes | The grids of this file hold the frame steps `LazyFrame.remove`, `gather`, `select_seq` and `with_columns_seq` to Polars. They check that the walk and Polars both allow or both refuse the step of each cell. |
+| [`gathering.rs`](../../crates/dageist-polars/fuzz/tests/grids/gathering.rs) | 21 | Yes | The grids of this file hold six functions to Polars. Some of these functions count the rows, gather expressions or write a string from them. Others give the indices where a condition holds, or the order of the rows. The grids check that the walk and Polars both allow or both refuse the step of each cell. |
+| [`group.rs`](../../crates/dageist-polars/fuzz/tests/grids/group.rs) | 8 | Yes | The grids of this file hold a group by of a table, and the aggregation of each group, to Polars. They check that the walk and Polars both allow or both refuse the step of each cell. |
+| [`group_keys.rs`](../../crates/dageist-polars/fuzz/tests/grids/group_keys.rs) | 1 | Yes | The grid of this file asks about the keys of a group by. Each key stands with every finish that reads a column, a literal or no column. The table has zero rows or three rows. |
+| [`group_window.rs`](../../crates/dageist-polars/fuzz/tests/grids/group_window.rs) | 2 | No | The grids of this file ask about a window in the aggregates of a group by, or in the condition of its `having`. The keys make as many groups as the table has rows, or fewer, or more. |
+| [`horizontal.rs`](../../crates/dageist-polars/fuzz/tests/grids/horizontal.rs) | 12 | Yes | The grids of this file hold to Polars nine functions that combine several expressions. They check that the walk and Polars both allow or both refuse the step of each cell. |
+| [`join_keys.rs`](../../crates/dageist-polars/fuzz/tests/grids/join_keys.rs) | 1 | No | The grid of this file asks Polars alone about each join-key case, at schema resolution. The engine tests of the same join keys check the walk's refusal paths, rules and contexts. |
+| [`kernels.rs`](../../crates/dageist-polars/fuzz/tests/grids/kernels.rs) | 3 | Yes | The grids of this file hold to Polars what a group by evaluates on the values of each group, in `agg` and in `having`. They check that the walk and Polars both allow or both refuse the step of each cell. Each case is also asked in a select. The select shows whether a refusal comes from the group. |
+| [`keys_and_boolean_parameters.rs`](../../crates/dageist-polars/fuzz/tests/grids/keys_and_boolean_parameters.rs) | 19 | Yes | The grids of this file hold to Polars the lists of keys and of Booleans of five entries. They check that the walk and Polars both allow or both refuse the step of each cell. |
+| [`lengths.rs`](../../crates/dageist-polars/fuzz/tests/grids/lengths.rs) | 11 | Yes | The grids of this file hold three methods to Polars. These methods give a column of another length than the column that they follow. The grids check that the walk and Polars both allow or both refuse the step of each cell. |
+| [`list_literals.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_literals.rs) | 6 | Yes | The grids of this file hold a list literal, `polars.lit` of a list, to Polars. They check that the walk and Polars both allow or both refuse the step of each cell. |
+| [`list_pairs.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_pairs.rs) | 13 | Yes | The grids of this file hold to Polars the methods of the `list` namespace that take another list. They check that the walk and Polars both allow or both refuse the step of each cell. |
+| [`list_set_nulls.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_set_nulls.rs) | 1 | Yes | The grid of this file holds the set operations of two lists, beside a null, to Polars. It checks that the walk and Polars both allow or both refuse the step of each cell. |
+| [`lists.rs`](../../crates/dageist-polars/fuzz/tests/grids/lists.rs) | 15 | Yes | The grids of this file hold the `list` and `arr` namespaces, and `Array` columns of mixed widths, to Polars through step documents. |
+| [`literal.rs`](../../crates/dageist-polars/fuzz/tests/grids/literal.rs) | 18 | Yes | The grids of this file ask about each rule that reads the value or the dtype of a literal. They cross each rule with every literal that a document can write, and with every class of column that the literal meets. Polars is the judge. |
+| [`literal_dtype_claims.rs`](../../crates/dageist-polars/fuzz/tests/grids/literal_dtype_claims.rs) | 3 | Yes | The grids of this file check each concrete dtype that the walk claims for a numeric literal without an explicit dtype. The literal stands beside each representative class. |
+| [`literals_without_dtype.rs`](../../crates/dageist-polars/fuzz/tests/grids/literals_without_dtype.rs) | 4 | Yes | The grids of this file ask about a numeric literal without an explicit dtype, whose dtype Polars keeps dynamic as `dyn int` or `dyn float`. The literal goes through every method that keeps that dtype, in every context where it can stand. Polars is the judge. |
+| [`lookup_without_dtype.rs`](../../crates/dageist-polars/fuzz/tests/grids/lookup_without_dtype.rs) | 1 | Yes | The grid of this file asks about `is_in`, which looks up a value in a list gathered from integer literals without an explicit dtype. It asks in every context, on tables of zero rows and of three rows. |
+| [`membership.rs`](../../crates/dageist-polars/fuzz/tests/grids/membership.rs) | 3 | Yes | The grids of this file hold `is_in` and `implode` to Polars. They check that the walk and Polars both allow or both refuse the step of each cell. |
+| [`named_and_indexed.rs`](../../crates/dageist-polars/fuzz/tests/grids/named_and_indexed.rs) | 17 | Yes | The grids of this file hold `polars.row_index`, `ones`, `zeros`, `first`, `last` and `nth` to Polars. They check that the walk and Polars both allow or both refuse the step of each cell. They also compare the name and the dtype that each function resolves to. |
+| [`null_legacy.rs`](../../crates/dageist-polars/fuzz/tests/grids/null_legacy.rs) | 8 | Yes | The grids of this file ask about nulls, comparisons and expression shapes. Each case is a step document that runs on rows. |
+| [`nulls.rs`](../../crates/dageist-polars/fuzz/tests/grids/nulls.rs) | 2 | Yes | The grids of this file ask about a comparison of a column of integers with a literal, as the key of a join. The comparisons include the forms that also compare nulls. The walk refuses a key that is not elementwise, where Polars refuses it. |
+| [`output_names.rs`](../../crates/dageist-polars/fuzz/tests/grids/output_names.rs) | 11 | Yes | The grids of this file hold `Expr.alias` and the methods of `Expr.name` to Polars. They check that the walk and Polars both allow or both refuse the step of each cell. They also compare the name and the dtype that each method resolves to. |
+| [`range_counts.rs`](../../crates/dageist-polars/fuzz/tests/grids/range_counts.rs) | 1 | No | The grid of this file asks about a range of `Date`, `Datetime` or `Time` values between literal bounds. The engine counts the range, and Polars makes it. |
+| [`ranges.rs`](../../crates/dageist-polars/fuzz/tests/grids/ranges.rs) | 9 | No | This file holds standalone grids of the range functions and of `repeat`. |
+| [`reinterpret.rs`](../../crates/dageist-polars/fuzz/tests/grids/reinterpret.rs) | 3 | Yes | The three grids of this file hold `Expr.reinterpret` to Python and Polars. The method reads the bits of a numeric value as a value of another numeric dtype with the same width. The grids check that the walk and Polars, asked through its Python API, both allow or both refuse the step of each cell. |
+| [`repeat_count.rs`](../../crates/dageist-polars/fuzz/tests/grids/repeat_count.rs) | 1 | Yes | The grid of this file asks about the count of `repeat`, and of the other entries that the catalogue counts in the same way. The count is a literal, or read from the rows in every dtype that they hold it in. The grid asks in every context, on tables of zero and of three rows. |
+| [`replace.rs`](../../crates/dageist-polars/fuzz/tests/grids/replace.rs) | 11 | Yes | The grids of this file hold `replace` and `replace_strict` to Polars. They check that the walk and Polars both allow or both refuse the step of each cell. |
+| [`rolling.rs`](../../crates/dageist-polars/fuzz/tests/grids/rolling.rs) | 6 | Yes | The grids of this file hold the rolling window methods of `Expr` to Polars. They check that the walk and Polars both allow or both refuse the step of each cell. |
+| [`round_every.rs`](../../crates/dageist-polars/fuzz/tests/grids/round_every.rs) | 1 | Yes | The grid of this file asks about a round by a duration that is not a literal. The receiver is a naive `Datetime`, or one in UTC. |
+| [`round_receivers.rs`](../../crates/dageist-polars/fuzz/tests/grids/round_receivers.rs) | 1 | Yes | The grid of this file asks about a round by a duration that is zero in the time unit of a `Datetime`. The round stands in the element of the aggregate of a pivot. That is the one context where the walk meets a value that no column of the step holds. |
+| [`samples.rs`](../../crates/dageist-polars/fuzz/tests/grids/samples.rs) | 5 | Yes | The five grids of this file hold `Expr.sample` and `Expr.list.sample` to Python and Polars. These methods take some values of a column, or of each sub-list, at random. The grids check that the walk and Polars, asked through its Python API, both allow or both refuse the step of each cell. |
+| [`seeds.rs`](../../crates/dageist-polars/fuzz/tests/grids/seeds.rs) | 1 | Yes | The grid of this file holds to Python and Polars the seed of each method of the catalogue that takes one. It checks that the walk and Polars, asked through its Python API, both allow or both refuse the step of each cell. |
+| [`shift_contexts.rs`](../../crates/dageist-polars/fuzz/tests/grids/shift_contexts.rs) | 1 | Yes | The grid of this file asks about a shift of a column, filled with a numeric literal without an explicit dtype. The shift stands in every context, and methods that read the shifted values follow it. |
+| [`shift_fill.rs`](../../crates/dageist-polars/fuzz/tests/grids/shift_fill.rs) | 1 | Yes | The grid of this file asks about a shift of a column, filled with a value of a dtype other than that of the column. The fills are a numeric literal without an explicit dtype, whose dtype Polars keeps dynamic, and every other fill beside it. |
+| [`sorted_and_shuffled.rs`](../../crates/dageist-polars/fuzz/tests/grids/sorted_and_shuffled.rs) | 5 | Yes | The grids of this file hold `Expr.set_sorted` and `Expr.shuffle` to Polars. The first method marks the values of an expression as sorted, and the second puts them in another order. The grids check that the walk and Polars both allow or both refuse the step of each cell. |
+| [`str_many.rs`](../../crates/dageist-polars/fuzz/tests/grids/str_many.rs) | 15 | Yes | The grids of this file hold to Polars the four string methods that match many patterns at once. They check that the walk and Polars both allow or both refuse the step of each cell. |
+| [`string_conversions.rs`](../../crates/dageist-polars/fuzz/tests/grids/string_conversions.rs) | 8 | Yes | The grids of this file hold to Polars each parse of a string into a `Date`, a `Datetime`, a `Time`, a `Decimal` or an integer. They check that the walk and Polars both allow or both refuse the step of each cell. |
+| [`struct_angle.rs`](../../crates/dageist-polars/fuzz/tests/grids/struct_angle.rs) | 1 | No | The grid of this file asks about `arctan2`, the angle of a point, with a `Struct` column as the `y` and as the `x`. The other operand is a column of another class, or the `Struct` column itself. |
+| [`struct_clip.rs`](../../crates/dageist-polars/fuzz/tests/grids/struct_clip.rs) | 1 | Yes | The grid of this file asks about `clip` with a numeric literal and a `Struct` column. Each is the receiver once, with the other as its bound. Every other column stands beside them. |
+| [`struct_fill_key.rs`](../../crates/dageist-polars/fuzz/tests/grids/struct_fill_key.rs) | 1 | Yes | The grid of this file asks about a column filled with a value, as a key of a group by. The key is a `Struct` filled with a numeric value, a string, a Boolean or a null, and every other column beside it. |
+| [`taken.rs`](../../crates/dageist-polars/fuzz/tests/grids/taken.rs) | 4 | No | The grids of this file ask whether a window refuses a value that a method took of a scalar, as Polars refuses it. They ask this for every parameter of the catalogue that takes an expression. |
+| [`timezone.rs`](../../crates/dageist-polars/fuzz/tests/grids/timezone.rs) | 6 | No | The grids of this file ask about the strings that name a time zone. The time-zone parser of the pinned Polars release is the oracle for their spelling, for refusals and for the bypass `POLARS_IGNORE_TIMEZONE_PARSE_ERROR`. |
+| [`two_expressions.rs`](../../crates/dageist-polars/fuzz/tests/grids/two_expressions.rs) | 9 | Yes | The grids of this file hold to Polars five functions of two expressions. They check that the walk and Polars both allow or both refuse the step of each cell. |
+| [`value_methods.rs`](../../crates/dageist-polars/fuzz/tests/grids/value_methods.rs) | 7 | Yes | The grids of this file hold to Polars ten string and numeric methods that give a value of their own. They check that the walk and Polars both allow or both refuse the step of each cell. |
+| [`value_reads.rs`](../../crates/dageist-polars/fuzz/tests/grids/value_reads.rs) | 9 | Yes | The grids of this file hold five methods to Polars. These methods ask what the values are, read one of them, shorten them or cast them. The grids check that the walk and Polars both allow or both refuse the step of each cell. |
+| [`window_keys.rs`](../../crates/dageist-polars/fuzz/tests/grids/window_keys.rs) | 1 | No | The grid of this file asks about the keys of a group by that are a window over a numeric literal. |
+| [`zfill_width.rs`](../../crates/dageist-polars/fuzz/tests/grids/zfill_width.rs) | 1 | Yes | The grid of this file asks about a string padded with zeros to a width. The widths are at and past the largest that Polars writes, and each is a literal or a value read from the table. The grid asks in every context, with zero rows and with three rows. |
+
+## Grids
+
+| Grid | File | Worker |
+| --- | --- | --- |
+| `array-get-indices-in-the-width` | [`lists.rs`](../../crates/dageist-polars/fuzz/tests/grids/lists.rs) | Yes |
+| `array-get-indices-of-every-integer` | [`lists.rs`](../../crates/dageist-polars/fuzz/tests/grids/lists.rs) | Yes |
+| `business-days-contexts` | [`business_days.rs`](../../crates/dageist-polars/fuzz/tests/grids/business_days.rs) | Yes |
+| `business-days-count-counts` | [`business_days.rs`](../../crates/dageist-polars/fuzz/tests/grids/business_days.rs) | Yes |
+| `business-days-count-operands` | [`business_days.rs`](../../crates/dageist-polars/fuzz/tests/grids/business_days.rs) | Yes |
+| `business-days-holidays` | [`business_days.rs`](../../crates/dageist-polars/fuzz/tests/grids/business_days.rs) | Yes |
+| `business-days-holidays-beside-forms` | [`business_days.rs`](../../crates/dageist-polars/fuzz/tests/grids/business_days.rs) | Yes |
+| `business-days-no-business-date` | [`business_days.rs`](../../crates/dageist-polars/fuzz/tests/grids/business_days.rs) | Yes |
+| `business-days-number` | [`business_days.rs`](../../crates/dageist-polars/fuzz/tests/grids/business_days.rs) | Yes |
+| `business-days-receivers` | [`business_days.rs`](../../crates/dageist-polars/fuzz/tests/grids/business_days.rs) | Yes |
+| `business-days-receivers-with-a-roll` | [`business_days.rs`](../../crates/dageist-polars/fuzz/tests/grids/business_days.rs) | Yes |
+| `business-days-week-masks` | [`business_days.rs`](../../crates/dageist-polars/fuzz/tests/grids/business_days.rs) | Yes |
+| `by-and-bounds-boolean-parameters` | [`by_and_bounds.rs`](../../crates/dageist-polars/fuzz/tests/grids/by_and_bounds.rs) | Yes |
+| `by-and-bounds-bound-of-a-bound` | [`by_and_bounds.rs`](../../crates/dageist-polars/fuzz/tests/grids/by_and_bounds.rs) | Yes |
+| `by-and-bounds-contexts` | [`by_and_bounds.rs`](../../crates/dageist-polars/fuzz/tests/grids/by_and_bounds.rs) | Yes |
+| `by-and-bounds-counts` | [`by_and_bounds.rs`](../../crates/dageist-polars/fuzz/tests/grids/by_and_bounds.rs) | Yes |
+| `by-and-bounds-elements` | [`by_and_bounds.rs`](../../crates/dageist-polars/fuzz/tests/grids/by_and_bounds.rs) | Yes |
+| `by-and-bounds-forms` | [`by_and_bounds.rs`](../../crates/dageist-polars/fuzz/tests/grids/by_and_bounds.rs) | Yes |
+| `by-and-bounds-keys` | [`by_and_bounds.rs`](../../crates/dageist-polars/fuzz/tests/grids/by_and_bounds.rs) | Yes |
+| `by-and-bounds-literals` | [`by_and_bounds.rs`](../../crates/dageist-polars/fuzz/tests/grids/by_and_bounds.rs) | Yes |
+| `by-and-bounds-others` | [`by_and_bounds.rs`](../../crates/dageist-polars/fuzz/tests/grids/by_and_bounds.rs) | Yes |
+| `by-and-bounds-pairs` | [`by_and_bounds.rs`](../../crates/dageist-polars/fuzz/tests/grids/by_and_bounds.rs) | Yes |
+| `by-and-bounds-receivers` | [`by_and_bounds.rs`](../../crates/dageist-polars/fuzz/tests/grids/by_and_bounds.rs) | Yes |
+| `column-direct-cuts` | [`ranges.rs`](../../crates/dageist-polars/fuzz/tests/grids/ranges.rs) | No |
+| `datetime-constants` | [`datetime_constants.rs`](../../crates/dageist-polars/fuzz/tests/grids/datetime_constants.rs) | Yes |
+| `datetime-edges` | [`datetime_constants.rs`](../../crates/dageist-polars/fuzz/tests/grids/datetime_constants.rs) | No |
+| `durations-strings` | [`durations.rs`](../../crates/dageist-polars/fuzz/tests/grids/durations.rs) | No |
+| `ewm-by-contexts` | [`ewm.rs`](../../crates/dageist-polars/fuzz/tests/grids/ewm.rs) | Yes |
+| `ewm-contexts` | [`ewm.rs`](../../crates/dageist-polars/fuzz/tests/grids/ewm.rs) | Yes |
+| `ewm-decays` | [`ewm.rs`](../../crates/dageist-polars/fuzz/tests/grids/ewm.rs) | Yes |
+| `ewm-half-lives` | [`ewm.rs`](../../crates/dageist-polars/fuzz/tests/grids/ewm.rs) | Yes |
+| `ewm-keys` | [`ewm.rs`](../../crates/dageist-polars/fuzz/tests/grids/ewm.rs) | Yes |
+| `ewm-settings` | [`ewm.rs`](../../crates/dageist-polars/fuzz/tests/grids/ewm.rs) | Yes |
+| `explode-elements-beside` | [`explode_elements.rs`](../../crates/dageist-polars/fuzz/tests/grids/explode_elements.rs) | Yes |
+| `explode-elements-boolean-parameters` | [`explode_elements.rs`](../../crates/dageist-polars/fuzz/tests/grids/explode_elements.rs) | Yes |
+| `explode-elements-calls-after` | [`explode_elements.rs`](../../crates/dageist-polars/fuzz/tests/grids/explode_elements.rs) | Yes |
+| `explode-elements-contexts` | [`explode_elements.rs`](../../crates/dageist-polars/fuzz/tests/grids/explode_elements.rs) | Yes |
+| `explode-elements-receivers` | [`explode_elements.rs`](../../crates/dageist-polars/fuzz/tests/grids/explode_elements.rs) | Yes |
+| `floor-division-by-a-null` | [`floor_division.rs`](../../crates/dageist-polars/fuzz/tests/grids/floor_division.rs) | Yes |
+| `frame-aggregates` | [`frame_aggregates.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_aggregates.rs) | Yes |
+| `frame-aggregates-after` | [`frame_aggregates.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_aggregates.rs) | Yes |
+| `frame-aggregates-ddof` | [`frame_aggregates.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_aggregates.rs) | Yes |
+| `frame-aggregates-dtypes` | [`frame_aggregates.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_aggregates.rs) | Yes |
+| `frame-aggregates-no-columns` | [`frame_aggregates.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_aggregates.rs) | Yes |
+| `frame-aggregates-shares` | [`frame_aggregates.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_aggregates.rs) | Yes |
+| `frame-aggregates-shares-alone` | [`frame_aggregates.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_aggregates.rs) | Yes |
+| `frame-aggregates-then` | [`frame_aggregates.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_aggregates.rs) | Yes |
+| `frame-aggregates-whole` | [`frame_aggregates.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_aggregates.rs) | Yes |
+| `frame-cast-all` | [`frame_reshape.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_reshape.rs) | Yes |
+| `frame-cast-pairs` | [`frame_reshape.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_reshape.rs) | Yes |
+| `frame-cast-repeated` | [`frame_reshape.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_reshape.rs) | Yes |
+| `frame-cast-several` | [`frame_reshape.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_reshape.rs) | Yes |
+| `frame-clear` | [`frame_fills.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_fills.rs) | Yes |
+| `frame-explode` | [`frame_reshape.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_reshape.rs) | Yes |
+| `frame-explode-empty` | [`frame_reshape.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_reshape.rs) | Yes |
+| `frame-explode-every-column` | [`frame_reshape.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_reshape.rs) | Yes |
+| `frame-explode-several` | [`frame_reshape.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_reshape.rs) | Yes |
+| `frame-fill-null-strategies` | [`frame_fills.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_fills.rs) | Yes |
+| `frame-fill-null-together` | [`frame_fills.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_fills.rs) | Yes |
+| `frame-fill-null-values` | [`frame_fills.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_fills.rs) | Yes |
+| `frame-fills-dtypes` | [`frame_fills.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_fills.rs) | Yes |
+| `frame-fills-no-columns` | [`frame_fills.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_fills.rs) | Yes |
+| `frame-fills-then` | [`frame_fills.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_fills.rs) | Yes |
+| `frame-fills-whole` | [`frame_fills.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_fills.rs) | Yes |
+| `frame-gather-class` | [`frame_rows.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_rows.rs) | Yes |
+| `frame-gather-expression` | [`frame_rows.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_rows.rs) | Yes |
+| `frame-gather-indices` | [`frame_rows.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_rows.rs) | Yes |
+| `frame-remove-constraint` | [`frame_rows.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_rows.rs) | Yes |
+| `frame-remove-pair` | [`frame_rows.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_rows.rs) | Yes |
+| `frame-remove-predicate` | [`frame_rows.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_rows.rs) | Yes |
+| `frame-remove-several` | [`frame_rows.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_rows.rs) | Yes |
+| `frame-reshape-no-columns` | [`frame_reshape.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_reshape.rs) | Yes |
+| `frame-reshape-patterns` | [`frame_reshape.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_reshape.rs) | Yes |
+| `frame-reshape-then-cast` | [`frame_reshape.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_reshape.rs) | Yes |
+| `frame-reshape-then-cast-all` | [`frame_reshape.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_reshape.rs) | Yes |
+| `frame-reshape-then-explode` | [`frame_reshape.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_reshape.rs) | Yes |
+| `frame-reshape-then-unnest` | [`frame_reshape.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_reshape.rs) | Yes |
+| `frame-reshape-then-unpivot` | [`frame_reshape.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_reshape.rs) | Yes |
+| `frame-rows-every-class` | [`frame_rows.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_rows.rs) | Yes |
+| `frame-rows-then` | [`frame_rows.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_rows.rs) | Yes |
+| `frame-seq-item` | [`frame_rows.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_rows.rs) | Yes |
+| `frame-seq-several` | [`frame_rows.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_rows.rs) | Yes |
+| `frame-shift-counts` | [`frame_fills.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_fills.rs) | Yes |
+| `frame-shift-fills` | [`frame_fills.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_fills.rs) | Yes |
+| `frame-unique` | [`frame_fills.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_fills.rs) | Yes |
+| `frame-unnest-all` | [`frame_reshape.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_reshape.rs) | Yes |
+| `frame-unnest-classes` | [`frame_reshape.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_reshape.rs) | Yes |
+| `frame-unnest-fields` | [`frame_reshape.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_reshape.rs) | Yes |
+| `frame-unnest-names` | [`frame_reshape.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_reshape.rs) | Yes |
+| `frame-unnest-written` | [`frame_reshape.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_reshape.rs) | Yes |
+| `frame-unpivot-four` | [`frame_reshape.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_reshape.rs) | Yes |
+| `frame-unpivot-names` | [`frame_reshape.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_reshape.rs) | Yes |
+| `frame-unpivot-pairs` | [`frame_reshape.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_reshape.rs) | Yes |
+| `frame-unpivot-parameterised` | [`frame_reshape.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_reshape.rs) | Yes |
+| `frame-unpivot-roles` | [`frame_reshape.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_reshape.rs) | Yes |
+| `frame-unpivot-three` | [`frame_reshape.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_reshape.rs) | Yes |
+| `frame-unpivot-three-parameterised` | [`frame_reshape.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_reshape.rs) | Yes |
+| `gathering-boolean-parameters` | [`gathering.rs`](../../crates/dageist-polars/fuzz/tests/grids/gathering.rs) | Yes |
+| `gathering-boolean-parameters-on-one` | [`gathering.rs`](../../crates/dageist-polars/fuzz/tests/grids/gathering.rs) | Yes |
+| `gathering-condition-counts` | [`gathering.rs`](../../crates/dageist-polars/fuzz/tests/grids/gathering.rs) | Yes |
+| `gathering-contexts` | [`gathering.rs`](../../crates/dageist-polars/fuzz/tests/grids/gathering.rs) | Yes |
+| `gathering-counts` | [`gathering.rs`](../../crates/dageist-polars/fuzz/tests/grids/gathering.rs) | Yes |
+| `gathering-forms` | [`gathering.rs`](../../crates/dageist-polars/fuzz/tests/grids/gathering.rs) | Yes |
+| `gathering-len` | [`gathering.rs`](../../crates/dageist-polars/fuzz/tests/grids/gathering.rs) | Yes |
+| `gathering-len-contexts` | [`gathering.rs`](../../crates/dageist-polars/fuzz/tests/grids/gathering.rs) | Yes |
+| `gathering-many` | [`gathering.rs`](../../crates/dageist-polars/fuzz/tests/grids/gathering.rs) | Yes |
+| `gathering-names` | [`gathering.rs`](../../crates/dageist-polars/fuzz/tests/grids/gathering.rs) | Yes |
+| `gathering-nested` | [`gathering.rs`](../../crates/dageist-polars/fuzz/tests/grids/gathering.rs) | Yes |
+| `gathering-no-expressions` | [`gathering.rs`](../../crates/dageist-polars/fuzz/tests/grids/gathering.rs) | Yes |
+| `gathering-ones` | [`gathering.rs`](../../crates/dageist-polars/fuzz/tests/grids/gathering.rs) | Yes |
+| `gathering-pairs` | [`gathering.rs`](../../crates/dageist-polars/fuzz/tests/grids/gathering.rs) | Yes |
+| `gathering-stored` | [`gathering.rs`](../../crates/dageist-polars/fuzz/tests/grids/gathering.rs) | Yes |
+| `gathering-template-classes` | [`gathering.rs`](../../crates/dageist-polars/fuzz/tests/grids/gathering.rs) | Yes |
+| `gathering-templates` | [`gathering.rs`](../../crates/dageist-polars/fuzz/tests/grids/gathering.rs) | Yes |
+| `gathering-threes` | [`gathering.rs`](../../crates/dageist-polars/fuzz/tests/grids/gathering.rs) | Yes |
+| `gathering-units` | [`gathering.rs`](../../crates/dageist-polars/fuzz/tests/grids/gathering.rs) | Yes |
+| `gathering-widths` | [`gathering.rs`](../../crates/dageist-polars/fuzz/tests/grids/gathering.rs) | Yes |
+| `gathering-zones` | [`gathering.rs`](../../crates/dageist-polars/fuzz/tests/grids/gathering.rs) | Yes |
+| `group-aggregates` | [`group.rs`](../../crates/dageist-polars/fuzz/tests/grids/group.rs) | Yes |
+| `group-bare` | [`group.rs`](../../crates/dageist-polars/fuzz/tests/grids/group.rs) | Yes |
+| `group-call-sequences` | [`group.rs`](../../crates/dageist-polars/fuzz/tests/grids/group.rs) | Yes |
+| `group-empty-having` | [`group.rs`](../../crates/dageist-polars/fuzz/tests/grids/group.rs) | Yes |
+| `group-keys` | [`group.rs`](../../crates/dageist-polars/fuzz/tests/grids/group.rs) | Yes |
+| `group-keys-literals` | [`group_keys.rs`](../../crates/dageist-polars/fuzz/tests/grids/group_keys.rs) | Yes |
+| `group-lists` | [`group.rs`](../../crates/dageist-polars/fuzz/tests/grids/group.rs) | Yes |
+| `group-predicates` | [`group.rs`](../../crates/dageist-polars/fuzz/tests/grids/group.rs) | Yes |
+| `group-shortcuts` | [`group.rs`](../../crates/dageist-polars/fuzz/tests/grids/group.rs) | Yes |
+| `group-window` | [`group_window.rs`](../../crates/dageist-polars/fuzz/tests/grids/group_window.rs) | No |
+| `group-window-having` | [`group_window.rs`](../../crates/dageist-polars/fuzz/tests/grids/group_window.rs) | No |
+| `horizontal-boolean-parameters` | [`horizontal.rs`](../../crates/dageist-polars/fuzz/tests/grids/horizontal.rs) | Yes |
+| `horizontal-contexts` | [`horizontal.rs`](../../crates/dageist-polars/fuzz/tests/grids/horizontal.rs) | Yes |
+| `horizontal-forms` | [`horizontal.rs`](../../crates/dageist-polars/fuzz/tests/grids/horizontal.rs) | Yes |
+| `horizontal-many` | [`horizontal.rs`](../../crates/dageist-polars/fuzz/tests/grids/horizontal.rs) | Yes |
+| `horizontal-names` | [`horizontal.rs`](../../crates/dageist-polars/fuzz/tests/grids/horizontal.rs) | Yes |
+| `horizontal-no-expressions` | [`horizontal.rs`](../../crates/dageist-polars/fuzz/tests/grids/horizontal.rs) | Yes |
+| `horizontal-ones` | [`horizontal.rs`](../../crates/dageist-polars/fuzz/tests/grids/horizontal.rs) | Yes |
+| `horizontal-pairs` | [`horizontal.rs`](../../crates/dageist-polars/fuzz/tests/grids/horizontal.rs) | Yes |
+| `horizontal-separators` | [`horizontal.rs`](../../crates/dageist-polars/fuzz/tests/grids/horizontal.rs) | Yes |
+| `horizontal-threes` | [`horizontal.rs`](../../crates/dageist-polars/fuzz/tests/grids/horizontal.rs) | Yes |
+| `horizontal-units` | [`horizontal.rs`](../../crates/dageist-polars/fuzz/tests/grids/horizontal.rs) | Yes |
+| `horizontal-zones` | [`horizontal.rs`](../../crates/dageist-polars/fuzz/tests/grids/horizontal.rs) | Yes |
+| `implode` | [`membership.rs`](../../crates/dageist-polars/fuzz/tests/grids/membership.rs) | Yes |
+| `integers-without-dtype` | [`literals_without_dtype.rs`](../../crates/dageist-polars/fuzz/tests/grids/literals_without_dtype.rs) | Yes |
+| `is-in` | [`membership.rs`](../../crates/dageist-polars/fuzz/tests/grids/membership.rs) | Yes |
+| `is-in-original-operands` | [`membership.rs`](../../crates/dageist-polars/fuzz/tests/grids/membership.rs) | Yes |
+| `join-keys-plan` | [`join_keys.rs`](../../crates/dageist-polars/fuzz/tests/grids/join_keys.rs) | No |
+| `kernel-conditions` | [`kernels.rs`](../../crates/dageist-polars/fuzz/tests/grids/kernels.rs) | Yes |
+| `kernel-methods` | [`kernels.rs`](../../crates/dageist-polars/fuzz/tests/grids/kernels.rs) | Yes |
+| `kernel-window-keys` | [`kernels.rs`](../../crates/dageist-polars/fuzz/tests/grids/kernels.rs) | Yes |
+| `keys-boolean-parameters-one` | [`keys_and_boolean_parameters.rs`](../../crates/dageist-polars/fuzz/tests/grids/keys_and_boolean_parameters.rs) | Yes |
+| `keys-boolean-parameters-three` | [`keys_and_boolean_parameters.rs`](../../crates/dageist-polars/fuzz/tests/grids/keys_and_boolean_parameters.rs) | Yes |
+| `keys-boolean-parameters-two` | [`keys_and_boolean_parameters.rs`](../../crates/dageist-polars/fuzz/tests/grids/keys_and_boolean_parameters.rs) | Yes |
+| `keys-contexts` | [`keys_and_boolean_parameters.rs`](../../crates/dageist-polars/fuzz/tests/grids/keys_and_boolean_parameters.rs) | Yes |
+| `keys-counts` | [`keys_and_boolean_parameters.rs`](../../crates/dageist-polars/fuzz/tests/grids/keys_and_boolean_parameters.rs) | Yes |
+| `keys-dtypes` | [`keys_and_boolean_parameters.rs`](../../crates/dageist-polars/fuzz/tests/grids/keys_and_boolean_parameters.rs) | Yes |
+| `keys-empty` | [`keys_and_boolean_parameters.rs`](../../crates/dageist-polars/fuzz/tests/grids/keys_and_boolean_parameters.rs) | Yes |
+| `keys-forms` | [`keys_and_boolean_parameters.rs`](../../crates/dageist-polars/fuzz/tests/grids/keys_and_boolean_parameters.rs) | Yes |
+| `keys-indices-dtype` | [`keys_and_boolean_parameters.rs`](../../crates/dageist-polars/fuzz/tests/grids/keys_and_boolean_parameters.rs) | Yes |
+| `keys-one-key` | [`keys_and_boolean_parameters.rs`](../../crates/dageist-polars/fuzz/tests/grids/keys_and_boolean_parameters.rs) | Yes |
+| `keys-pairs` | [`keys_and_boolean_parameters.rs`](../../crates/dageist-polars/fuzz/tests/grids/keys_and_boolean_parameters.rs) | Yes |
+| `keys-receivers` | [`keys_and_boolean_parameters.rs`](../../crates/dageist-polars/fuzz/tests/grids/keys_and_boolean_parameters.rs) | Yes |
+| `keys-reverse-one` | [`keys_and_boolean_parameters.rs`](../../crates/dageist-polars/fuzz/tests/grids/keys_and_boolean_parameters.rs) | Yes |
+| `keys-reverse-three` | [`keys_and_boolean_parameters.rs`](../../crates/dageist-polars/fuzz/tests/grids/keys_and_boolean_parameters.rs) | Yes |
+| `keys-reverse-two` | [`keys_and_boolean_parameters.rs`](../../crates/dageist-polars/fuzz/tests/grids/keys_and_boolean_parameters.rs) | Yes |
+| `keys-schema` | [`keys_and_boolean_parameters.rs`](../../crates/dageist-polars/fuzz/tests/grids/keys_and_boolean_parameters.rs) | Yes |
+| `keys-step-counts` | [`keys_and_boolean_parameters.rs`](../../crates/dageist-polars/fuzz/tests/grids/keys_and_boolean_parameters.rs) | Yes |
+| `keys-tables` | [`keys_and_boolean_parameters.rs`](../../crates/dageist-polars/fuzz/tests/grids/keys_and_boolean_parameters.rs) | Yes |
+| `keys-triples` | [`keys_and_boolean_parameters.rs`](../../crates/dageist-polars/fuzz/tests/grids/keys_and_boolean_parameters.rs) | Yes |
+| `legacy-null-cast-and-struct-controls` | [`null_legacy.rs`](../../crates/dageist-polars/fuzz/tests/grids/null_legacy.rs) | Yes |
+| `legacy-null-comparisons-with-dtypes` | [`null_legacy.rs`](../../crates/dageist-polars/fuzz/tests/grids/null_legacy.rs) | Yes |
+| `legacy-null-count-comparisons` | [`null_legacy.rs`](../../crates/dageist-polars/fuzz/tests/grids/null_legacy.rs) | Yes |
+| `legacy-null-float-comparisons` | [`null_legacy.rs`](../../crates/dageist-polars/fuzz/tests/grids/null_legacy.rs) | Yes |
+| `legacy-null-integer-bounds` | [`null_legacy.rs`](../../crates/dageist-polars/fuzz/tests/grids/null_legacy.rs) | Yes |
+| `legacy-null-join-controls` | [`null_legacy.rs`](../../crates/dageist-polars/fuzz/tests/grids/null_legacy.rs) | Yes |
+| `legacy-null-nested-comparisons` | [`null_legacy.rs`](../../crates/dageist-polars/fuzz/tests/grids/null_legacy.rs) | Yes |
+| `legacy-null-replacements` | [`null_legacy.rs`](../../crates/dageist-polars/fuzz/tests/grids/null_legacy.rs) | Yes |
+| `lengths-contexts` | [`lengths.rs`](../../crates/dageist-polars/fuzz/tests/grids/lengths.rs) | Yes |
+| `lengths-count` | [`lengths.rs`](../../crates/dageist-polars/fuzz/tests/grids/lengths.rs) | Yes |
+| `lengths-counts` | [`lengths.rs`](../../crates/dageist-polars/fuzz/tests/grids/lengths.rs) | Yes |
+| `lengths-forms` | [`lengths.rs`](../../crates/dageist-polars/fuzz/tests/grids/lengths.rs) | Yes |
+| `lengths-names` | [`lengths.rs`](../../crates/dageist-polars/fuzz/tests/grids/lengths.rs) | Yes |
+| `lengths-pairs` | [`lengths.rs`](../../crates/dageist-polars/fuzz/tests/grids/lengths.rs) | Yes |
+| `lengths-receiver-counts` | [`lengths.rs`](../../crates/dageist-polars/fuzz/tests/grids/lengths.rs) | Yes |
+| `lengths-receivers` | [`lengths.rs`](../../crates/dageist-polars/fuzz/tests/grids/lengths.rs) | Yes |
+| `lengths-units` | [`lengths.rs`](../../crates/dageist-polars/fuzz/tests/grids/lengths.rs) | Yes |
+| `lengths-values` | [`lengths.rs`](../../crates/dageist-polars/fuzz/tests/grids/lengths.rs) | Yes |
+| `lengths-zones` | [`lengths.rs`](../../crates/dageist-polars/fuzz/tests/grids/lengths.rs) | Yes |
+| `list-and-array-calculated-indices` | [`lists.rs`](../../crates/dageist-polars/fuzz/tests/grids/lists.rs) | Yes |
+| `list-and-array-integers` | [`lists.rs`](../../crates/dageist-polars/fuzz/tests/grids/lists.rs) | Yes |
+| `list-and-array-literals-in-select` | [`lists.rs`](../../crates/dageist-polars/fuzz/tests/grids/lists.rs) | Yes |
+| `list-and-array-literals-outside-select` | [`lists.rs`](../../crates/dageist-polars/fuzz/tests/grids/lists.rs) | Yes |
+| `list-and-array-methods-in-select` | [`lists.rs`](../../crates/dageist-polars/fuzz/tests/grids/lists.rs) | Yes |
+| `list-and-array-methods-outside-select` | [`lists.rs`](../../crates/dageist-polars/fuzz/tests/grids/lists.rs) | Yes |
+| `list-and-array-slices-by-every-integer` | [`lists.rs`](../../crates/dageist-polars/fuzz/tests/grids/lists.rs) | Yes |
+| `list-and-array-slices-by-expressions` | [`lists.rs`](../../crates/dageist-polars/fuzz/tests/grids/lists.rs) | Yes |
+| `list-and-array-slices-by-integers` | [`lists.rs`](../../crates/dageist-polars/fuzz/tests/grids/lists.rs) | Yes |
+| `list-and-array-struct-indices` | [`lists.rs`](../../crates/dageist-polars/fuzz/tests/grids/lists.rs) | Yes |
+| `list-and-array-values-in-select` | [`lists.rs`](../../crates/dageist-polars/fuzz/tests/grids/lists.rs) | Yes |
+| `list-and-array-values-outside-select` | [`lists.rs`](../../crates/dageist-polars/fuzz/tests/grids/lists.rs) | Yes |
+| `list-array-widths` | [`list_pairs.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_pairs.rs) | Yes |
+| `list-built` | [`list_pairs.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_pairs.rs) | Yes |
+| `list-concat-several` | [`list_pairs.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_pairs.rs) | Yes |
+| `list-contexts` | [`list_pairs.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_pairs.rs) | Yes |
+| `list-forms` | [`list_pairs.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_pairs.rs) | Yes |
+| `list-gather-oob` | [`list_pairs.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_pairs.rs) | Yes |
+| `list-literal-contexts` | [`list_literals.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_literals.rs) | Yes |
+| `list-literal-datetimes` | [`list_literals.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_literals.rs) | Yes |
+| `list-literal-dtypes` | [`list_pairs.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_pairs.rs) | Yes |
+| `list-literal-parameters` | [`list_literals.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_literals.rs) | Yes |
+| `list-literal-sequences` | [`list_literals.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_literals.rs) | Yes |
+| `list-literal-shift-fill` | [`list_literals.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_literals.rs) | Yes |
+| `list-literal-values` | [`list_literals.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_literals.rs) | Yes |
+| `list-literals` | [`list_pairs.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_pairs.rs) | Yes |
+| `list-pairs` | [`list_pairs.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_pairs.rs) | Yes |
+| `list-set-null-classes` | [`list_pairs.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_pairs.rs) | Yes |
+| `list-set-nulls` | [`list_set_nulls.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_set_nulls.rs) | Yes |
+| `list-set-struct-receivers` | [`list_pairs.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_pairs.rs) | Yes |
+| `list-set-structs` | [`list_pairs.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_pairs.rs) | Yes |
+| `list-units` | [`list_pairs.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_pairs.rs) | Yes |
+| `literal` | [`literal.rs`](../../crates/dageist-polars/fuzz/tests/grids/literal.rs) | Yes |
+| `literal-at-the-rows` | [`literal.rs`](../../crates/dageist-polars/fuzz/tests/grids/literal.rs) | Yes |
+| `literal-clip-one-bound` | [`literal.rs`](../../crates/dageist-polars/fuzz/tests/grids/literal.rs) | Yes |
+| `literal-clip-one-bound-at-the-rows` | [`literal.rs`](../../crates/dageist-polars/fuzz/tests/grids/literal.rs) | Yes |
+| `literal-comparisons` | [`literal.rs`](../../crates/dageist-polars/fuzz/tests/grids/literal.rs) | Yes |
+| `literal-comparisons-at-the-rows` | [`literal.rs`](../../crates/dageist-polars/fuzz/tests/grids/literal.rs) | Yes |
+| `literal-comparisons-equal-branches` | [`literal.rs`](../../crates/dageist-polars/fuzz/tests/grids/literal.rs) | Yes |
+| `literal-comparisons-equal-branches-at-the-rows` | [`literal.rs`](../../crates/dageist-polars/fuzz/tests/grids/literal.rs) | Yes |
+| `literal-counts` | [`literal.rs`](../../crates/dageist-polars/fuzz/tests/grids/literal.rs) | Yes |
+| `literal-frame-slice` | [`literal.rs`](../../crates/dageist-polars/fuzz/tests/grids/literal.rs) | Yes |
+| `literal-function-parameters` | [`literal.rs`](../../crates/dageist-polars/fuzz/tests/grids/literal.rs) | Yes |
+| `literal-integers` | [`literal.rs`](../../crates/dageist-polars/fuzz/tests/grids/literal.rs) | Yes |
+| `literal-receiver-of-a-nested-method` | [`literal.rs`](../../crates/dageist-polars/fuzz/tests/grids/literal.rs) | Yes |
+| `literal-shift-one-argument` | [`literal.rs`](../../crates/dageist-polars/fuzz/tests/grids/literal.rs) | Yes |
+| `literal-shift-one-argument-at-the-rows` | [`literal.rs`](../../crates/dageist-polars/fuzz/tests/grids/literal.rs) | Yes |
+| `literal-slice-to-end-or-from-one` | [`literal.rs`](../../crates/dageist-polars/fuzz/tests/grids/literal.rs) | Yes |
+| `literal-temporal-function-against-column` | [`literal.rs`](../../crates/dageist-polars/fuzz/tests/grids/literal.rs) | Yes |
+| `literal-temporals` | [`literal.rs`](../../crates/dageist-polars/fuzz/tests/grids/literal.rs) | Yes |
+| `literal-without-dtype-as-fill-value` | [`literal_dtype_claims.rs`](../../crates/dageist-polars/fuzz/tests/grids/literal_dtype_claims.rs) | Yes |
+| `literal-without-dtype-beside-a-column` | [`literal_dtype_claims.rs`](../../crates/dageist-polars/fuzz/tests/grids/literal_dtype_claims.rs) | Yes |
+| `literal-without-dtype-in-arithmetic-and-logic` | [`literal_dtype_claims.rs`](../../crates/dageist-polars/fuzz/tests/grids/literal_dtype_claims.rs) | Yes |
+| `literals-without-dtype-elsewhere` | [`literals_without_dtype.rs`](../../crates/dageist-polars/fuzz/tests/grids/literals_without_dtype.rs) | Yes |
+| `literals-without-dtype-keys` | [`literals_without_dtype.rs`](../../crates/dageist-polars/fuzz/tests/grids/literals_without_dtype.rs) | Yes |
+| `lookup-without-dtype` | [`lookup_without_dtype.rs`](../../crates/dageist-polars/fuzz/tests/grids/lookup_without_dtype.rs) | Yes |
+| `many-built` | [`str_many.rs`](../../crates/dageist-polars/fuzz/tests/grids/str_many.rs) | Yes |
+| `many-contexts` | [`str_many.rs`](../../crates/dageist-polars/fuzz/tests/grids/str_many.rs) | Yes |
+| `many-expression-patterns` | [`str_many.rs`](../../crates/dageist-polars/fuzz/tests/grids/str_many.rs) | Yes |
+| `many-expression-replacements` | [`str_many.rs`](../../crates/dageist-polars/fuzz/tests/grids/str_many.rs) | Yes |
+| `many-list-literal-dtypes` | [`str_many.rs`](../../crates/dageist-polars/fuzz/tests/grids/str_many.rs) | Yes |
+| `many-list-literals` | [`str_many.rs`](../../crates/dageist-polars/fuzz/tests/grids/str_many.rs) | Yes |
+| `many-patterns` | [`str_many.rs`](../../crates/dageist-polars/fuzz/tests/grids/str_many.rs) | Yes |
+| `many-receiver-boolean-parameters` | [`str_many.rs`](../../crates/dageist-polars/fuzz/tests/grids/str_many.rs) | Yes |
+| `many-receivers` | [`str_many.rs`](../../crates/dageist-polars/fuzz/tests/grids/str_many.rs) | Yes |
+| `many-replacement-built` | [`str_many.rs`](../../crates/dageist-polars/fuzz/tests/grids/str_many.rs) | Yes |
+| `many-replacement-lengths` | [`str_many.rs`](../../crates/dageist-polars/fuzz/tests/grids/str_many.rs) | Yes |
+| `many-replacement-lists` | [`str_many.rs`](../../crates/dageist-polars/fuzz/tests/grids/str_many.rs) | Yes |
+| `many-replacements` | [`str_many.rs`](../../crates/dageist-polars/fuzz/tests/grids/str_many.rs) | Yes |
+| `many-rows` | [`str_many.rs`](../../crates/dageist-polars/fuzz/tests/grids/str_many.rs) | Yes |
+| `many-settings` | [`str_many.rs`](../../crates/dageist-polars/fuzz/tests/grids/str_many.rs) | Yes |
+| `missing-comparisons` | [`nulls.rs`](../../crates/dageist-polars/fuzz/tests/grids/nulls.rs) | Yes |
+| `missing-comparisons-against-a-column` | [`nulls.rs`](../../crates/dageist-polars/fuzz/tests/grids/nulls.rs) | Yes |
+| `missing-start` | [`literals_without_dtype.rs`](../../crates/dageist-polars/fuzz/tests/grids/literals_without_dtype.rs) | Yes |
+| `mixed-array-widths` | [`lists.rs`](../../crates/dageist-polars/fuzz/tests/grids/lists.rs) | Yes |
+| `named-and-indexed-beside-other-items` | [`named_and_indexed.rs`](../../crates/dageist-polars/fuzz/tests/grids/named_and_indexed.rs) | Yes |
+| `named-and-indexed-beside-other-items-of-no-column` | [`named_and_indexed.rs`](../../crates/dageist-polars/fuzz/tests/grids/named_and_indexed.rs) | Yes |
+| `named-and-indexed-columns-of-every-class` | [`named_and_indexed.rs`](../../crates/dageist-polars/fuzz/tests/grids/named_and_indexed.rs) | Yes |
+| `named-and-indexed-contexts` | [`named_and_indexed.rs`](../../crates/dageist-polars/fuzz/tests/grids/named_and_indexed.rs) | Yes |
+| `named-and-indexed-contexts-of-no-column` | [`named_and_indexed.rs`](../../crates/dageist-polars/fuzz/tests/grids/named_and_indexed.rs) | Yes |
+| `named-and-indexed-first-and-last-of-names` | [`named_and_indexed.rs`](../../crates/dageist-polars/fuzz/tests/grids/named_and_indexed.rs) | Yes |
+| `named-and-indexed-nth-indices` | [`named_and_indexed.rs`](../../crates/dageist-polars/fuzz/tests/grids/named_and_indexed.rs) | Yes |
+| `named-and-indexed-ones-and-zeros-counts` | [`named_and_indexed.rs`](../../crates/dageist-polars/fuzz/tests/grids/named_and_indexed.rs) | Yes |
+| `named-and-indexed-ones-and-zeros-dtypes` | [`named_and_indexed.rs`](../../crates/dageist-polars/fuzz/tests/grids/named_and_indexed.rs) | Yes |
+| `named-and-indexed-ones-and-zeros-followed` | [`named_and_indexed.rs`](../../crates/dageist-polars/fuzz/tests/grids/named_and_indexed.rs) | Yes |
+| `named-and-indexed-pivot-aggregate` | [`named_and_indexed.rs`](../../crates/dageist-polars/fuzz/tests/grids/named_and_indexed.rs) | Yes |
+| `named-and-indexed-row-index` | [`named_and_indexed.rs`](../../crates/dageist-polars/fuzz/tests/grids/named_and_indexed.rs) | Yes |
+| `named-and-indexed-starts-on-every-table` | [`named_and_indexed.rs`](../../crates/dageist-polars/fuzz/tests/grids/named_and_indexed.rs) | Yes |
+| `named-and-indexed-step-parameters` | [`named_and_indexed.rs`](../../crates/dageist-polars/fuzz/tests/grids/named_and_indexed.rs) | Yes |
+| `named-and-indexed-units-after-a-call` | [`named_and_indexed.rs`](../../crates/dageist-polars/fuzz/tests/grids/named_and_indexed.rs) | Yes |
+| `named-and-indexed-units-and-zones` | [`named_and_indexed.rs`](../../crates/dageist-polars/fuzz/tests/grids/named_and_indexed.rs) | Yes |
+| `named-and-indexed-what-gives-none` | [`named_and_indexed.rs`](../../crates/dageist-polars/fuzz/tests/grids/named_and_indexed.rs) | Yes |
+| `output-names-classes` | [`output_names.rs`](../../crates/dageist-polars/fuzz/tests/grids/output_names.rs) | Yes |
+| `output-names-concat-methods` | [`output_names.rs`](../../crates/dageist-polars/fuzz/tests/grids/output_names.rs) | Yes |
+| `output-names-contexts` | [`output_names.rs`](../../crates/dageist-polars/fuzz/tests/grids/output_names.rs) | Yes |
+| `output-names-duplicates` | [`output_names.rs`](../../crates/dageist-polars/fuzz/tests/grids/output_names.rs) | Yes |
+| `output-names-expressions` | [`output_names.rs`](../../crates/dageist-polars/fuzz/tests/grids/output_names.rs) | Yes |
+| `output-names-fields` | [`output_names.rs`](../../crates/dageist-polars/fuzz/tests/grids/output_names.rs) | Yes |
+| `output-names-join-keys` | [`output_names.rs`](../../crates/dageist-polars/fuzz/tests/grids/output_names.rs) | Yes |
+| `output-names-join-pairs` | [`output_names.rs`](../../crates/dageist-polars/fuzz/tests/grids/output_names.rs) | Yes |
+| `output-names-receivers` | [`output_names.rs`](../../crates/dageist-polars/fuzz/tests/grids/output_names.rs) | Yes |
+| `output-names-replace` | [`output_names.rs`](../../crates/dageist-polars/fuzz/tests/grids/output_names.rs) | Yes |
+| `output-names-strings` | [`output_names.rs`](../../crates/dageist-polars/fuzz/tests/grids/output_names.rs) | Yes |
+| `range-column-expression-cuts` | [`ranges.rs`](../../crates/dageist-polars/fuzz/tests/grids/ranges.rs) | No |
+| `range-counts-literals` | [`range_counts.rs`](../../crates/dageist-polars/fuzz/tests/grids/range_counts.rs) | No |
+| `range-direct-cuts` | [`ranges.rs`](../../crates/dageist-polars/fuzz/tests/grids/ranges.rs) | No |
+| `range-foldable-chain-cuts` | [`ranges.rs`](../../crates/dageist-polars/fuzz/tests/grids/ranges.rs) | No |
+| `range-intrinsic-refusals` | [`ranges.rs`](../../crates/dageist-polars/fuzz/tests/grids/ranges.rs) | No |
+| `range-literal-counts` | [`ranges.rs`](../../crates/dageist-polars/fuzz/tests/grids/ranges.rs) | No |
+| `range-literal-expression-cuts` | [`ranges.rs`](../../crates/dageist-polars/fuzz/tests/grids/ranges.rs) | No |
+| `range-ordinary-chain-cuts` | [`ranges.rs`](../../crates/dageist-polars/fuzz/tests/grids/ranges.rs) | No |
+| `range-parameter-contexts` | [`ranges.rs`](../../crates/dageist-polars/fuzz/tests/grids/ranges.rs) | No |
+| `reinterpret-contexts` | [`reinterpret.rs`](../../crates/dageist-polars/fuzz/tests/grids/reinterpret.rs) | Yes |
+| `reinterpret-forms` | [`reinterpret.rs`](../../crates/dageist-polars/fuzz/tests/grids/reinterpret.rs) | Yes |
+| `reinterpret-literals-without-dtype` | [`reinterpret.rs`](../../crates/dageist-polars/fuzz/tests/grids/reinterpret.rs) | Yes |
+| `repeat-count` | [`repeat_count.rs`](../../crates/dageist-polars/fuzz/tests/grids/repeat_count.rs) | Yes |
+| `replace-chained` | [`replace.rs`](../../crates/dageist-polars/fuzz/tests/grids/replace.rs) | Yes |
+| `replace-columns` | [`replace.rs`](../../crates/dageist-polars/fuzz/tests/grids/replace.rs) | Yes |
+| `replace-contexts` | [`replace.rs`](../../crates/dageist-polars/fuzz/tests/grids/replace.rs) | Yes |
+| `replace-literals` | [`replace.rs`](../../crates/dageist-polars/fuzz/tests/grids/replace.rs) | Yes |
+| `replace-shapes` | [`replace.rs`](../../crates/dageist-polars/fuzz/tests/grids/replace.rs) | Yes |
+| `replace-strict-chained` | [`replace.rs`](../../crates/dageist-polars/fuzz/tests/grids/replace.rs) | Yes |
+| `replace-strict-columns` | [`replace.rs`](../../crates/dageist-polars/fuzz/tests/grids/replace.rs) | Yes |
+| `replace-strict-contexts` | [`replace.rs`](../../crates/dageist-polars/fuzz/tests/grids/replace.rs) | Yes |
+| `replace-strict-literals` | [`replace.rs`](../../crates/dageist-polars/fuzz/tests/grids/replace.rs) | Yes |
+| `replace-strict-return-dtypes` | [`replace.rs`](../../crates/dageist-polars/fuzz/tests/grids/replace.rs) | Yes |
+| `replace-strict-shapes` | [`replace.rs`](../../crates/dageist-polars/fuzz/tests/grids/replace.rs) | Yes |
+| `rolling-by-contexts` | [`rolling.rs`](../../crates/dageist-polars/fuzz/tests/grids/rolling.rs) | Yes |
+| `rolling-by-settings` | [`rolling.rs`](../../crates/dageist-polars/fuzz/tests/grids/rolling.rs) | Yes |
+| `rolling-contexts` | [`rolling.rs`](../../crates/dageist-polars/fuzz/tests/grids/rolling.rs) | Yes |
+| `rolling-keys` | [`rolling.rs`](../../crates/dageist-polars/fuzz/tests/grids/rolling.rs) | Yes |
+| `rolling-settings` | [`rolling.rs`](../../crates/dageist-polars/fuzz/tests/grids/rolling.rs) | Yes |
+| `rolling-windows` | [`rolling.rs`](../../crates/dageist-polars/fuzz/tests/grids/rolling.rs) | Yes |
+| `round-every` | [`round_every.rs`](../../crates/dageist-polars/fuzz/tests/grids/round_every.rs) | Yes |
+| `round-in-a-pivot-aggregate` | [`round_receivers.rs`](../../crates/dageist-polars/fuzz/tests/grids/round_receivers.rs) | Yes |
+| `samples-boolean-parameters` | [`samples.rs`](../../crates/dageist-polars/fuzz/tests/grids/samples.rs) | Yes |
+| `samples-contexts` | [`samples.rs`](../../crates/dageist-polars/fuzz/tests/grids/samples.rs) | Yes |
+| `samples-counts` | [`samples.rs`](../../crates/dageist-polars/fuzz/tests/grids/samples.rs) | Yes |
+| `samples-forms` | [`samples.rs`](../../crates/dageist-polars/fuzz/tests/grids/samples.rs) | Yes |
+| `samples-numeric-literals` | [`samples.rs`](../../crates/dageist-polars/fuzz/tests/grids/samples.rs) | Yes |
+| `seeds-of-the-catalogue` | [`seeds.rs`](../../crates/dageist-polars/fuzz/tests/grids/seeds.rs) | Yes |
+| `shift-contexts` | [`shift_contexts.rs`](../../crates/dageist-polars/fuzz/tests/grids/shift_contexts.rs) | Yes |
+| `shift-fill` | [`shift_fill.rs`](../../crates/dageist-polars/fuzz/tests/grids/shift_fill.rs) | Yes |
+| `sorted-and-shuffled-calls-after` | [`sorted_and_shuffled.rs`](../../crates/dageist-polars/fuzz/tests/grids/sorted_and_shuffled.rs) | Yes |
+| `sorted-and-shuffled-calls-after-data` | [`sorted_and_shuffled.rs`](../../crates/dageist-polars/fuzz/tests/grids/sorted_and_shuffled.rs) | Yes |
+| `sorted-and-shuffled-contexts` | [`sorted_and_shuffled.rs`](../../crates/dageist-polars/fuzz/tests/grids/sorted_and_shuffled.rs) | Yes |
+| `sorted-and-shuffled-receivers` | [`sorted_and_shuffled.rs`](../../crates/dageist-polars/fuzz/tests/grids/sorted_and_shuffled.rs) | Yes |
+| `sorted-and-shuffled-rolling-keys` | [`sorted_and_shuffled.rs`](../../crates/dageist-polars/fuzz/tests/grids/sorted_and_shuffled.rs) | Yes |
+| `string-conversion-bases` | [`string_conversions.rs`](../../crates/dageist-polars/fuzz/tests/grids/string_conversions.rs) | Yes |
+| `string-conversion-contexts` | [`string_conversions.rs`](../../crates/dageist-polars/fuzz/tests/grids/string_conversions.rs) | Yes |
+| `string-conversion-datetimes` | [`string_conversions.rs`](../../crates/dageist-polars/fuzz/tests/grids/string_conversions.rs) | Yes |
+| `string-conversion-dtypes` | [`string_conversions.rs`](../../crates/dageist-polars/fuzz/tests/grids/string_conversions.rs) | Yes |
+| `string-conversion-formats` | [`string_conversions.rs`](../../crates/dageist-polars/fuzz/tests/grids/string_conversions.rs) | Yes |
+| `string-conversion-join-keys` | [`string_conversions.rs`](../../crates/dageist-polars/fuzz/tests/grids/string_conversions.rs) | Yes |
+| `string-conversion-receivers` | [`string_conversions.rs`](../../crates/dageist-polars/fuzz/tests/grids/string_conversions.rs) | Yes |
+| `string-conversion-settings` | [`string_conversions.rs`](../../crates/dageist-polars/fuzz/tests/grids/string_conversions.rs) | Yes |
+| `struct-angle` | [`struct_angle.rs`](../../crates/dageist-polars/fuzz/tests/grids/struct_angle.rs) | No |
+| `struct-clip` | [`struct_clip.rs`](../../crates/dageist-polars/fuzz/tests/grids/struct_clip.rs) | Yes |
+| `struct-fill-key` | [`struct_fill_key.rs`](../../crates/dageist-polars/fuzz/tests/grids/struct_fill_key.rs) | Yes |
+| `taken-scalar-parameters` | [`taken.rs`](../../crates/dageist-polars/fuzz/tests/grids/taken.rs) | No |
+| `taken-shift-fill` | [`taken.rs`](../../crates/dageist-polars/fuzz/tests/grids/taken.rs) | No |
+| `taken-strategies` | [`taken.rs`](../../crates/dageist-polars/fuzz/tests/grids/taken.rs) | No |
+| `taken-window` | [`taken.rs`](../../crates/dageist-polars/fuzz/tests/grids/taken.rs) | No |
+| `timezone-names-bypass` | [`timezone.rs`](../../crates/dageist-polars/fuzz/tests/grids/timezone.rs) | No |
+| `timezone-names-validated` | [`timezone.rs`](../../crates/dageist-polars/fuzz/tests/grids/timezone.rs) | No |
+| `timezone-offsets-bypass` | [`timezone.rs`](../../crates/dageist-polars/fuzz/tests/grids/timezone.rs) | No |
+| `timezone-offsets-decorated-bypass` | [`timezone.rs`](../../crates/dageist-polars/fuzz/tests/grids/timezone.rs) | No |
+| `timezone-offsets-decorated-validated` | [`timezone.rs`](../../crates/dageist-polars/fuzz/tests/grids/timezone.rs) | No |
+| `timezone-offsets-validated` | [`timezone.rs`](../../crates/dageist-polars/fuzz/tests/grids/timezone.rs) | No |
+| `two-expressions-contexts` | [`two_expressions.rs`](../../crates/dageist-polars/fuzz/tests/grids/two_expressions.rs) | Yes |
+| `two-expressions-counts` | [`two_expressions.rs`](../../crates/dageist-polars/fuzz/tests/grids/two_expressions.rs) | Yes |
+| `two-expressions-forms` | [`two_expressions.rs`](../../crates/dageist-polars/fuzz/tests/grids/two_expressions.rs) | Yes |
+| `two-expressions-names` | [`two_expressions.rs`](../../crates/dageist-polars/fuzz/tests/grids/two_expressions.rs) | Yes |
+| `two-expressions-pairs` | [`two_expressions.rs`](../../crates/dageist-polars/fuzz/tests/grids/two_expressions.rs) | Yes |
+| `two-expressions-samples` | [`two_expressions.rs`](../../crates/dageist-polars/fuzz/tests/grids/two_expressions.rs) | Yes |
+| `two-expressions-settings` | [`two_expressions.rs`](../../crates/dageist-polars/fuzz/tests/grids/two_expressions.rs) | Yes |
+| `two-expressions-units` | [`two_expressions.rs`](../../crates/dageist-polars/fuzz/tests/grids/two_expressions.rs) | Yes |
+| `two-expressions-zones` | [`two_expressions.rs`](../../crates/dageist-polars/fuzz/tests/grids/two_expressions.rs) | Yes |
+| `value-method-bases` | [`value_methods.rs`](../../crates/dageist-polars/fuzz/tests/grids/value_methods.rs) | Yes |
+| `value-method-contexts` | [`value_methods.rs`](../../crates/dageist-polars/fuzz/tests/grids/value_methods.rs) | Yes |
+| `value-method-json-paths` | [`value_methods.rs`](../../crates/dageist-polars/fuzz/tests/grids/value_methods.rs) | Yes |
+| `value-method-operands` | [`value_methods.rs`](../../crates/dageist-polars/fuzz/tests/grids/value_methods.rs) | Yes |
+| `value-method-receivers` | [`value_methods.rs`](../../crates/dageist-polars/fuzz/tests/grids/value_methods.rs) | Yes |
+| `value-method-settings` | [`value_methods.rs`](../../crates/dageist-polars/fuzz/tests/grids/value_methods.rs) | Yes |
+| `value-method-words` | [`value_methods.rs`](../../crates/dageist-polars/fuzz/tests/grids/value_methods.rs) | Yes |
+| `value-reads-boolean-parameters-of-get` | [`value_reads.rs`](../../crates/dageist-polars/fuzz/tests/grids/value_reads.rs) | Yes |
+| `value-reads-boolean-parameters-of-is-sorted` | [`value_reads.rs`](../../crates/dageist-polars/fuzz/tests/grids/value_reads.rs) | Yes |
+| `value-reads-calls-after` | [`value_reads.rs`](../../crates/dageist-polars/fuzz/tests/grids/value_reads.rs) | Yes |
+| `value-reads-contexts` | [`value_reads.rs`](../../crates/dageist-polars/fuzz/tests/grids/value_reads.rs) | Yes |
+| `value-reads-indexes` | [`value_reads.rs`](../../crates/dageist-polars/fuzz/tests/grids/value_reads.rs) | Yes |
+| `value-reads-made-indexes` | [`value_reads.rs`](../../crates/dageist-polars/fuzz/tests/grids/value_reads.rs) | Yes |
+| `value-reads-receivers` | [`value_reads.rs`](../../crates/dageist-polars/fuzz/tests/grids/value_reads.rs) | Yes |
+| `value-reads-stored-elements` | [`value_reads.rs`](../../crates/dageist-polars/fuzz/tests/grids/value_reads.rs) | Yes |
+| `value-reads-structs` | [`value_reads.rs`](../../crates/dageist-polars/fuzz/tests/grids/value_reads.rs) | Yes |
+| `window-keys` | [`window_keys.rs`](../../crates/dageist-polars/fuzz/tests/grids/window_keys.rs) | No |
+| `zfill-width` | [`zfill_width.rs`](../../crates/dageist-polars/fuzz/tests/grids/zfill_width.rs) | Yes |
+
+## Support files
+
+These hold the root of the test target and the shared code of the grid files. The tables above leave out their grids, which test that code.
+
+| File | Description |
+| --- | --- |
+| [`child.rs`](../../crates/dageist-polars/fuzz/tests/grids/child.rs) | This file asks each cell of a grid in a child process. A grid uses it for the calls that can end or hang the process that asks them. |
+| [`main.rs`](../../crates/dageist-polars/fuzz/tests/grids/main.rs) | This test target holds the walk of the engine to Polars over grids. Each grid uses the framework of `dageist_fuzz::grid`. The axes and the judge of each grid come from `dageist-polars-fuzz`. |
+| [`panic_support.rs`](../../crates/dageist-polars/fuzz/tests/grids/panic_support.rs) | This file holds the code that the grids of the calls that make Polars panic share. |

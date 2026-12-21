@@ -1,5 +1,5 @@
-//! A duration string, asked of the engine and of Polars on every `Date` and `Datetime` a method
-//! reads it of.
+//! The grid of this file asks the engine and Polars about a duration string. It asks this on each
+//! `Date` and `Datetime` receiver of a method that reads the string.
 //!
 //! The methods are those the catalogue says read a duration string, the receivers are a `Date` and
 //! a `Datetime` of each time unit, naive and time-zone-aware, and the durations are the edges of

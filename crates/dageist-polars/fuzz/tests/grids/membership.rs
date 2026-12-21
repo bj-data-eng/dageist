@@ -1,4 +1,5 @@
-//! `is_in` and `implode` held to Polars over grids, both ways.
+//! The grids of this file hold `is_in` and `implode` to Polars. They check that the walk and Polars
+//! both allow or both refuse the step of each cell.
 //!
 //! A value of every column of the world, which holds every class the tables know and the dtypes
 //! they have no class of, is looked up in every form that can be given for `other`: a column of

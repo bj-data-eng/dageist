@@ -18,12 +18,6 @@ use crate::document::document_state_view;
 use crate::graph::tests::{NODE, sample_bindings, sample_of};
 use crate::graph::workspace::Workspace;
 
-/// Set to rewrite the snapshots instead of checking them.
-const REFRESH: &str = "DAGEIST_REFRESH_STEP_REPORTS";
-
-/// The command that refreshes the snapshots.
-const REFRESH_COMMAND: &str = "cargo test --offline --locked -p dageist-tauri node::tests::the_snapshots_are_what_the_commands_return";
-
 fn window(workspace: Workspace) -> WebviewWindow<MockRuntime> {
     let app = mock_builder()
         .manage(workspace)
@@ -906,6 +900,6 @@ fn the_snapshots_are_what_the_commands_return() {
         ),
     ];
     for (file, returned) in &snapshots {
-        crate::snapshot::check(file, returned, REFRESH, REFRESH_COMMAND);
+        crate::snapshot::check(&crate::snapshot::STEP_REPORTS, file, returned);
     }
 }

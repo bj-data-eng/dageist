@@ -1,4 +1,5 @@
-//! Generates, checks or lists the public API audits under `api/`.
+//! Generates, checks or lists the public API audits under `api/`. It also writes and checks the
+//! reference pages of the packages and the grids under `docs/reference/`.
 
 use std::path::Path;
 

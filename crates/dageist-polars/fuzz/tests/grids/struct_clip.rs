@@ -1,5 +1,5 @@
-//! A numeric literal clipped by a struct column given as its bound, and a struct column clipped by
-//! a numeric literal, with every other column beside them.
+//! The grid of this file asks about `clip` with a numeric literal and a `Struct` column. Each is
+//! the receiver once, with the other as its bound. Every other column stands beside them.
 //!
 //! Polars casts the bound of a clip to the dtype of what it clips, and reads a struct as the bound
 //! of a number through a kernel that borrows the number's series from it: it panics there, in the

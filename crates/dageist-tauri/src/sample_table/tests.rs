@@ -18,9 +18,6 @@ use crate::failure::ErrorView;
 use crate::graph::workspace::Workspace;
 use crate::test_support::split_block;
 
-const REFRESH: &str = "DAGEIST_REFRESH_TABLE_SNAPSHOTS";
-const REFRESH_COMMAND: &str = "cargo test --offline --locked -p dageist-tauri sample_table::tests::the_snapshots_are_what_the_commands_return";
-
 const SMALL: SampleSpec = SampleSpec {
     keys: 40,
     filler_columns: 4,
@@ -516,7 +513,7 @@ fn the_snapshots_are_what_the_commands_return() {
         ),
     ];
     for (file, returned) in &snapshots {
-        crate::snapshot::check(file, returned, REFRESH, REFRESH_COMMAND);
+        crate::snapshot::check(&crate::snapshot::TABLES, file, returned);
     }
 }
 

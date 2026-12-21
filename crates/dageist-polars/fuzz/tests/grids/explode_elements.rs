@@ -1,5 +1,6 @@
-//! `Expr.explode`, `Expr.list.explode` and `Expr.arr.explode`, which give each element of a list or
-//! an array as a value of its own, held to Polars over grids, both ways.
+//! The grids of this file hold `Expr.explode`, `Expr.list.explode` and `Expr.arr.explode` to
+//! Polars. These methods give each element of a `List` or an `Array` as a value of its own. The
+//! grids check that the walk and Polars both allow or both refuse the step of each cell.
 //!
 //! Each takes two Boolean keyword parameters, `empty_as_null` and `keep_nulls`, which Python takes
 //! as a `bool` and passes on as they are, and refuses one given `None`, or a value that is no

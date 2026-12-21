@@ -1,5 +1,6 @@
-//! Nine methods that follow another column, look for a value or ask what a dtype holds, held to
-//! Polars over grids, both ways.
+//! The grids of this file hold nine methods to Polars. Each of the methods follows another column,
+//! looks for a value or asks what a dtype holds. The grids check that the walk and Polars both
+//! allow or both refuse the step of each cell.
 //!
 //! The methods are `Expr.min_by` and `max_by`, which give the value of one column where another is
 //! least or greatest, `top_k_by` and `bottom_k_by`, which give the `k` values that another column

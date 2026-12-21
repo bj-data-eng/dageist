@@ -1,4 +1,5 @@
-//! The sets of two lists beside a null, held to Polars over a grid, both ways.
+//! The grid of this file holds the set operations of two lists, beside a null, to Polars. It checks
+//! that the walk and Polars both allow or both refuse the step of each cell.
 //!
 //! `Expr.list.set_union`, `set_difference`, `set_intersection` and `set_symmetric_difference` meet
 //! the lists of the receiver with the lists of `other`. Polars means to accept a null as either:

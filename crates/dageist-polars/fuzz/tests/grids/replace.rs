@@ -1,4 +1,5 @@
-//! `replace` and `replace_strict` held to Polars over grids, both ways.
+//! The grids of this file hold `replace` and `replace_strict` to Polars. They check that the walk
+//! and Polars both allow or both refuse the step of each cell.
 //!
 //! A replacement looks a value of its receiver up in `old` and gives what `new` says in its place;
 //! the strict one gives `default` where it finds no match, and `return_dtype` is the dtype it casts

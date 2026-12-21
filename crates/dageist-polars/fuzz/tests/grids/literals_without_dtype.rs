@@ -1,6 +1,6 @@
-//! A numeric literal without an explicit dtype, whose dtype Polars leaves unresolved as `dyn int`
-//! or `dyn float`, through every method that keeps it so, in every context it can stand in, with
-//! Polars as the judge.
+//! The grids of this file ask about a numeric literal without an explicit dtype, whose dtype Polars
+//! keeps dynamic as `dyn int` or `dyn float`. The literal goes through every method that keeps that
+//! dtype, in every context where it can stand. Polars is the judge.
 //!
 //! Polars does not resolve such a literal where it stands alone: it gives the literal the class it
 //! falls back to ([`literals::falls_back_to`]) at schema resolution, and leaves its dtype

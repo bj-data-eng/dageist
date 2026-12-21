@@ -1,4 +1,5 @@
-//! The ten frame aggregates, held to Polars over grids, both ways.
+//! The grids of this file hold the ten frame aggregates to Polars. They check that the walk and
+//! Polars both allow or both refuse the step of each cell.
 //!
 //! `LazyFrame.max`, `min`, `mean`, `median`, `sum`, `std`, `var`, `quantile`, `null_count` and
 //! `count` each reduce every column of a table to one value. Python builds each from the native

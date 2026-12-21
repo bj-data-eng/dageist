@@ -1,6 +1,11 @@
-//! What the grids of the calls Polars panics on share: a call written twice, as a step document
-//! says it and as Polars is asked of it by hand, the context it stands in, what the engine does of
-//! the document and what Polars does of the query written by hand, and how the two are sorted.
+//! This file holds the code that the grids of the calls that make Polars panic share.
+//!
+//! The shared code holds:
+//!
+//! - a call written two times, as a step document says it and by hand as Polars is asked of it;
+//! - the context where the call stands;
+//! - what the engine does with the document, and what Polars does with the query written by hand;
+//! - how the two results are sorted.
 //!
 //! Polars is asked by hand because the engine's own plan holds the checks that refuse what Polars
 //! panics on, which would hide what Polars does: the asker of the harness builds through the same

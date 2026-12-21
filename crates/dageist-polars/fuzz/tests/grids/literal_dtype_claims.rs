@@ -1,5 +1,5 @@
-//! Concrete dtype claims for a numeric literal without an explicit dtype beside every
-//! representative class.
+//! The grids of this file check each concrete dtype that the walk claims for a numeric literal
+//! without an explicit dtype. The literal stands beside each representative class.
 //!
 //! The walk and an independently constructed Polars expression see the same empty schema.
 //! The walk may leave a dtype unknown. Each concrete claim must match Polars, including

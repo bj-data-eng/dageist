@@ -2,7 +2,7 @@
   "name": "@dageist/table",
   "version": "0.1.0",
   "private": true,
-  "description": "The table viewer: scrolls a table of any size by fetching blocks of strings from the host.",
+  "description": "The table viewer, which fetches blocks of strings from the host to scroll through a table of any size.",
   "license": "MIT",
   "type": "module",
   "exports": {

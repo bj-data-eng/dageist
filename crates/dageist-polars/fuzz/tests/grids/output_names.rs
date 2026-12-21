@@ -1,5 +1,6 @@
-//! `Expr.alias` and the methods of `Expr.name`, held to Polars over grids, both ways, with the
-//! names and dtypes each resolves to.
+//! The grids of this file hold `Expr.alias` and the methods of `Expr.name` to Polars. They check
+//! that the walk and Polars both allow or both refuse the step of each cell. They also compare the
+//! name and the dtype that each method resolves to.
 //!
 //! What Python does before it asks Polars, as `expr/expr.py` and `expr/name.py` of the release
 //! read:

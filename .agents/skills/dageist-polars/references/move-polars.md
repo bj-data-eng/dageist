@@ -62,7 +62,7 @@ build agree with the new release:
    reason, a new release can allow what the old one refused, and refuse what
    it allowed. Explain each outcome that changed. For each named rule, say
    whether it still holds what Polars does not hold.
-8. [Refresh the step report snapshots](../../../../docs/how-to.md#refresh-the-step-report-snapshots).
+8. [Refresh the step report snapshots](../../../../docs/reference/host-snapshots.md#refresh-a-snapshot).
    Then review them. They hold Polars' own error messages, which a new release
    can write differently. They also hold the verdicts of the tables on the
    steps of the sample.

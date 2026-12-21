@@ -1,5 +1,6 @@
-//! Five methods that ask what the values are, read one, shorten them or cast them, held to Polars
-//! over grids, both ways.
+//! The grids of this file hold five methods to Polars. These methods ask what the values are, read
+//! one of them, shorten them or cast them. The grids check that the walk and Polars both allow or
+//! both refuse the step of each cell.
 //!
 //! The methods are `Expr.is_sorted`, which says whether the values are in order, `get`, which gives
 //! the value at an index, `rle`, which gives each run of equal values with its length,

@@ -2,7 +2,7 @@
   "name": "@dageist/steps",
   "version": "0.1.0",
   "private": true,
-  "description": "A transformation built as a list of steps made of swappable parts: the table with the steps beside it, and the window that edits them.",
+  "description": "A transform as a list of steps, each one made of parts that the user can swap. The package holds the table beside the list and the window that edits the steps.",
   "license": "MIT",
   "type": "module",
   "exports": {

@@ -1,4 +1,5 @@
-//! Grouping a table and aggregating each group, held to Polars over grids, both ways.
+//! The grids of this file hold a group by of a table, and the aggregation of each group, to Polars.
+//! They check that the walk and Polars both allow or both refuse the step of each cell.
 //!
 //! Every column of the world of a class is grouped and aggregated, and every cell is run on its
 //! rows:

@@ -1,5 +1,5 @@
-//! The frame steps `LazyFrame.cast`, `explode`, `unnest` and `unpivot`, held to Polars over grids,
-//! both ways.
+//! The grids of this file hold the frame steps `LazyFrame.cast`, `explode`, `unnest` and `unpivot`
+//! to Polars. They check that the walk and Polars both allow or both refuse the step of each cell.
 //!
 //! What Python does before it asks Polars, as `lazyframe/frame.py` of the release reads:
 //!
