@@ -1,17 +1,18 @@
 # Check The Build Against The Polars Release
 
-The engine builds Polars from `vendor/polars` with the same features, crate
-patches, dependency versions and toolchain as the Python Polars release there.
-That release is `polars-runtime-32`, the runtime a plain `pip install polars`
-installs. Both the dependency API audit and the release check explicitly
-select the host's `embedded-polars` feature. The release check compares
-that host build with the Polars release:
+The engine builds Polars from `vendor/polars`. It uses the same features, crate
+patches, dependency versions and toolchain as the Python Polars release in that
+folder. That release is `polars-runtime-32`. A plain `pip install polars`
+installs this runtime. The dependency API audit and the release check both
+select the `embedded-polars` feature of the host by name. The release check
+compares the host, built with this feature, with the Polars release:
 
 ```sh
 CARGO_NET_OFFLINE=true cargo run --offline --locked --manifest-path api/generator/Cargo.toml -- --check-release
 ```
 
-Check the normal and build dependencies of both host configurations with:
+Use these commands to check the normal and build dependencies of the two host
+configurations:
 
 ```sh
 cargo tree --offline --locked -p dageist-tauri --no-default-features --edges normal,build
@@ -19,47 +20,51 @@ cargo tree --offline --locked -p dageist-tauri --features embedded-polars --edge
 ```
 
 The first graph excludes Polars and its adapter. The second includes the
-adapter used for the release comparison.
+adapter that the release check uses.
 
-The release check prints `dageist-tauri builds the crates of vendor/polars
-as polars-runtime-32 does` and exits successfully when the builds match.
-Otherwise it prints each difference and fails:
+When the builds match, the release check prints `dageist-tauri builds the
+crates of vendor/polars as polars-runtime-32 does`. Then it exits successfully.
+Otherwise, it prints each difference. Then it fails. It finds these differences:
 
-- a toolchain in [rust-toolchain.toml](../../../../rust-toolchain.toml) other than the
-  release's, or than the one the generator runs Cargo with;
-- a Polars crate built with features the release does not turn on, or
-  without features it does;
-- a Polars crate only one of the builds compiles;
-- a package a Polars crate uses at another version or from another source
-  than the release, as when a crate patch in the root
-  [Cargo.toml](../../../../Cargo.toml) differs from Polars' own;
-- a package Polars' crates use, compiled with features the release does not
-  turn on, or without features it does. One program shares one copy of each
-  package, so features another part of the program turns on reach Polars too.
-  Only the Polars crates both builds compile count as users, not the Python
-  binding's, and a package compiled both for the program and for build-time
-  code is compared by the features of its copies together.
+- A toolchain in [rust-toolchain.toml](../../../../rust-toolchain.toml) that is
+  different from that of the release, or from the one with which the generator
+  runs Cargo.
+- A Polars crate built with features that are different from those that the
+  release turns on: an additional feature or a missing one.
+- A Polars crate that only one of the two builds compiles.
+- A package that a Polars crate uses at a version or from a source different
+  from that of the release. This occurs, for example, when a crate patch in the
+  root [Cargo.toml](../../../../Cargo.toml) is different from Polars' own.
+- A package that Polars' crates use, compiled with features that are different
+  from those that the release turns on: an additional feature or a missing one.
+  All parts of a program share one copy of each package. For this reason, a
+  feature that another part turns on also reaches Polars. Only the Polars
+  crates that both builds compile count as users. This rule excludes the crates
+  of the Python binding. If Cargo compiles a package for the program and for
+  build-time code, the check compares the features of its two copies together.
 
-The generator lists every expected difference in its source, in
-`api/generator/src/lib.rs`, with the reason for each. They include:
+The generator lists each expected difference in its source, in
+`api/generator/src/lib.rs`, with the reason for it. The list includes:
 
-- the Python binding's own features and crates, which connect Polars to
-  Python;
-- `objc2-exception-helper`, which a feature Tauri turns on in `objc2` adds;
-- features Tauri turns on in packages Polars also uses, such as `url`'s
-  `serde`;
-- `std` in `ndarray` and the numeric crates it builds on, and the default
-  features of `ndarray`, `num-complex` and `num-integer`, which `numpy`, used by
-  the Python binding, turns on in the release;
-- crates and features only the I/O plugin support uses, which the engine
-  leaves out, such as `polars-io-ext-ffi`;
-- features that other dependencies of dageist turn on in packages Polars also
-  uses: gix, which the core keeps its workspace repository with; the engine
-  client's Tokio process support; and, on Windows, the `windows` crates that
-  Tauri and its webview use.
+- The Python binding's own features and crates, which connect Polars to
+  Python.
+- `objc2-exception-helper`. A feature that Tauri turns on in `objc2` adds it.
+- Features that Tauri turns on in packages that Polars also uses, such as
+  `serde` in `url`.
+- Features that `numpy` turns on in the release. The Python binding uses
+  `numpy`. These features are `std` in `ndarray` and in the numeric crates that
+  `ndarray` builds on, and the default features of `ndarray`, `num-complex` and
+  `num-integer`.
+- Crates and features that only the I/O plugin support uses, such as
+  `polars-io-ext-ffi`. The engine leaves them out.
+- Features that other dependencies of dageist turn on in packages that Polars
+  also uses. These dependencies are gix, the Tokio process support of the
+  engine client and, on Windows, the `windows` crates that Tauri and its
+  webview use. The core uses gix to keep its workspace repository.
 
-A listed exception that no longer applies is reported too, so the list stays
-current.
+The release check also reports each expected difference in the list that no
+longer applies. This keeps the list current.
 
-The check reads both builds for the platform it runs on, so a difference that
-only another platform's build has is not covered.
+The check reads both builds for the platform that it runs on. For this reason,
+it does not cover a difference that is specific to the build of another
+platform.
