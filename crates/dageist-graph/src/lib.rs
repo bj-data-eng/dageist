@@ -8,13 +8,17 @@
 //! output names the table it writes. There is no separate list of
 //! connections; a wire on the canvas draws a reference.
 //!
-//! A graph changes only through [`Graph::edit`], which checks an [`Edit`] as
-//! it makes it and refuses one that names something the graph lacks, fills a
-//! slot from an output of another kind, or would make a node read itself.
-//! What a reference cannot be checked against without data, such as whether
-//! a column exists, is left to schema resolution, which this crate knows
-//! nothing of. [`Graph::gaps`] says what a node still lacks, and
-//! [`Graph::order`] gives the order nodes are worked out in.
+//! A graph changes only through [`Graph::edit`], which checks an [`Edit`] as it makes it. It
+//! refuses an edit that:
+//!
+//! - names something the graph lacks
+//! - fills a slot from an output of another kind
+//! - would make a node read itself
+//! - gives a node the name of another node, or one that differs from it only in case
+//!
+//! Schema resolution checks a reference against data, such as whether a column exists, and this
+//! crate knows nothing of it. [`Graph::gaps`] says what a node still lacks, and [`Graph::order`]
+//! gives the order of working out.
 //!
 //! The [`Layout`] holds each node's canvas position and node bounds, apart from the graph,
 //! so that moving a node is not a change to what the pipeline does.

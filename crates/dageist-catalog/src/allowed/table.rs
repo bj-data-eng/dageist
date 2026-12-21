@@ -5,6 +5,9 @@
 //! separated by ` | `, and the last field is free text, so a reason may hold
 //! any character. The catalogue embeds the committed files at build time, so answering
 //! reads no data and runs no Polars.
+//!
+//! A dtype has three spellings. The tables write `Datetime(us, UTC)`, and this module reads and
+//! writes that spelling. A display uses `Dtype`, and a document uses `DocumentDtype`.
 
 use std::collections::HashMap;
 use std::fmt;

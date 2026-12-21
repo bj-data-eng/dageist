@@ -753,6 +753,8 @@ pub struct LayoutRevisionView {
 
 /// Sets the bounds of the box of `node`, on the layout at `revision`.
 ///
+/// When the save fails, the session keeps the new bounds, so the next save will include the move.
+///
 /// # Errors
 ///
 /// When the layout is at another revision (`stale`), or the graph has no such node

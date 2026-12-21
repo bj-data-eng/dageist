@@ -6,9 +6,8 @@
 //!
 //! It holds the [`Session`]: the graph being edited (from `dageist-graph`),
 //! its layout, and each transform's step document (from `dageist-editor`),
-//! each at a revision of its own. [`Session::work_out_cached`] works the graph out
-//! node by node through the engine, without reading rows, and reports each
-//! node's columns and [problems](Problem).
+//! each at a revision of its own. [`Session::work_out_cached`] works the graph out node by node
+//! through the engine, and reports each node's columns and [problems](Problem).
 //!
 //! The [`Preparations`] of a workspace keep the working rows of its transforms ready under
 //! a key that names the source file and the documents they came from, and refresh them as
@@ -18,7 +17,7 @@
 //! in a git repository, through [`Session::saved`], and opened from one through
 //! [`Session::from_saved`]. Every edit is saved as a commit with the words
 //! [`graph_message`], [`move_message`] and [`steps_message`] give, by the
-//! identity [`unsigned_author`] gives until a developer signs in.
+//! identity [`unsigned_author`] gives.
 
 #![forbid(unsafe_code)]
 
@@ -42,9 +41,8 @@ pub use session::{DocumentError, SavedError, Session, Stale};
 pub use walk::{Bindings, Problem, Worked, Workings};
 pub use worked_cache::{WorkedCache, WorkedCacheStage};
 
-/// The identity a workspace's commits carry until a developer signs into GitHub in the
-/// application. Its address is in the `.invalid` domain, which can never be registered, so no
-/// account is credited with its commits.
+/// The identity a workspace's commits carry. Its address is in the `.invalid` domain, which can
+/// never be registered, so no account is credited with its commits.
 #[must_use]
 pub fn unsigned_author() -> workspace::Author {
     workspace::Author {

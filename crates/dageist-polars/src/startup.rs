@@ -23,8 +23,9 @@
 //!
 //! Every engine entry that runs Polars calls [`ensure`] first, which does the
 //! four once however often it is called, so nothing runs Polars through the
-//! engine without them. [`PolarsSession`] is the host's part: it starts Polars
-//! at the beginning of the program and flushes at its end.
+//! engine without them. [`PolarsSession`] sets Polars up and flushes the spill-file cleaner when
+//! it is dropped. The engine worker starts one before its first native operation and keeps it
+//! while its runner lives.
 //!
 //! # What is left out
 //!
@@ -104,13 +105,13 @@ pub(crate) fn ensure() {
     });
 }
 
-/// Polars, set up for the life of the program that holds this value.
+/// Polars, set up for as long as the program that holds this value runs it.
 ///
-/// A program that runs Polars through the engine starts one when it starts
-/// and holds it until it ends. [`start`](Self::start) sets Polars up, as every
-/// engine entry that runs Polars does when it runs, and dropping the value
+/// A program that runs Polars through the engine starts one before its first
+/// native operation and holds it as long as it runs Polars. [`start`](Self::start) sets Polars up,
+/// as every engine entry that runs Polars does when it runs, and dropping the value
 /// waits until the files Polars spilled to disk are deleted, as the Python
-/// release does when its process exits. Holding it for the whole of `main`
+/// release does when its process exits. Holding the value that long
 /// pairs the two, so no call to flush is left for a caller to remember.
 ///
 /// # Ending abnormally

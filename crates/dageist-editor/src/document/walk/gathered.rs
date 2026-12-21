@@ -38,7 +38,7 @@ pub(super) fn has_a_part(dtype: &Dtype) -> bool {
 /// which the class of a dtype leaves open. The other parts that a dtype has, the `Duration` values,
 /// the decimals, the zones and the arrays in arrays, are in arrays and lists that the tables do not
 /// measure or give no class, which the rule `element-dtype-is-measured` refuses or the walk says it
-/// cannot tell (#237) before this is asked.
+/// cannot tell before this is asked.
 fn differ_in_a_unit(first: &Dtype, second: &Dtype) -> bool {
     match (first, second) {
         (Dtype::Datetime(one, _), Dtype::Datetime(other, _)) => one != other,

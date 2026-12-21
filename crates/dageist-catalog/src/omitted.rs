@@ -1,14 +1,17 @@
 //! The forms of a parameter that the catalogue omits although the entry is catalogued, each with
-//! the reason. [`left_out`](super::left_out::left_out) lists whole items; this lists a way of
-//! giving a parameter that Polars deprecates, which the engine refuses where it stands, with a rule
-//! whose words say what to give instead.
+//! the reason. [`left_out`](super::left_out::left_out) lists whole items. This list holds a way of
+//! giving a parameter that Polars deprecates. The engine refuses the form where it stands, with a
+//! rule whose words say what to give instead.
 //!
-//! A form is omitted because Polars deprecates it, and where it has one because the form has a bug
-//! besides, which Polars does not fix for a deprecated form. The deprecation and the bug are the
-//! reason: the catalogue offers the current form, which gives the same answers. A test holds each
-//! form to the walk: a step that holds it is refused, by the rule the form names, and the words of
-//! the refusal give the Polars issue that deprecates it. A later omission of a deprecated form is
-//! listed here, and the test is taught how to build a step that holds it.
+//! The catalogue omits a form where its replacement is catalogued. The replacement gives the same
+//! answers, so the editor offers each capability of the omitted form.
+//! Polars deprecates each omitted form. A deprecated form can also have a bug, which Polars does
+//! not fix. The deprecation and the bug are the reason.
+//!
+//! A test holds each form to the walk. The walk refuses a step that holds the form, with the rule
+//! that the entry names. The words of the refusal give the Polars issue. List each new omitted
+//! form here. Teach the test to build a step that holds it. [The catalogue
+//! reference](../../../docs/reference/catalogue.md#omitted-forms) lists the forms.
 
 /// One omitted form of a parameter.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

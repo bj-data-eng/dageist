@@ -1,27 +1,81 @@
 //! The bridge: the host's commands served over HTTP to a browser.
 //!
-//! In a plain browser the view has no Tauri to call, so `dageist bridge` serves
-//! the same commands on the loopback address. It answers with the same
-//! functions the Tauri commands call, and holds the state those commands keep
-//! (the sample gate and the open table) for as long as it runs, so a view in a
-//! browser sees what the application shows. It opens no window and starts no
-//! Tauri.
+//! A plain browser runs without Tauri, so the engine is out of its reach. The command
+//! `dageist bridge [--port N]` serves the view's commands on the loopback address instead. It runs
+//! as a server that is independent of a window and of Tauri. A browser preview then shows what the
+//! application shows, and the application need not be built. The bridge is a development tool. Its
+//! one access control is that it is local, so do not expose any of its commands further.
 //!
-//! Each command is a `POST` to `/bridge/<command>` of the command's arguments
-//! as a JSON object. It answers `200` with the command's JSON, or with a block's
-//! frame for `table_block`, and `422` with the command's own
-//! `{ "kind": string, "message": string }` when the command fails, the `kind` being
-//! one of the closed list the view decides on. A request that is not a
-//! command of the bridge is refused before any command runs: `403` for a peer or
-//! `Host` that is not the bridge's own loopback address and port, `404` for a
-//! path that names no command, `405` for another method, `415` for a body that
-//! is not `application/json`, and `400` for a body that is not the command's
-//! arguments. No answer carries a cross-origin header and no preflight is
-//! answered, so a page from another site cannot drive the bridge.
+//! # What it serves
 //!
-//! The bridge is a development tool for the browser preview, run from
-//! `cargo run -- bridge`. It has no access control beyond being local, and no
-//! command in it is meant to be exposed further.
+//! The bridge adds no behavior. It calls the plain function of each command, which the comment of
+//! the crate describes, with the arguments that it decodes from the request. The bridge serves
+//! each command that [`crate::commands`] registers, except `open_view_window`. A window belongs to
+//! the application, so a browser opens a tab where the application opens a window. The tests hold
+//! the served commands equal to the registered ones.
+//!
+//! The bridge keeps for as long as it runs what Tauri keeps as managed state. This state is the
+//! sample gate that lets one command at a time generate the sample, the open table, the workspace
+//! and the file dialogs. The platform runs a dialog on the main thread, so [`run`] serves
+//! connections on other threads and leaves the main thread to the dialogs.
+//!
+//! The bridge finds the sample table in the cache folder of the application. It takes the folder
+//! from the platform's cache folder and the identifier in `tauri.conf.json`, as Tauri does, and a
+//! test holds the two equal. The browser and the application therefore share one sample. The
+//! command line is read in [`crate::cli`]. The port is 7878 unless `--port` gives one, and
+//! `--port 0` lets the system choose. The bridge prints
+//! `dageist bridge listening on http://127.0.0.1:<port>` when it is ready.
+//!
+//! # The request and its answer
+//!
+//! A command is a `POST` to `/bridge/<command>`. The body is the arguments as a JSON object, by
+//! their Tauri names, and `{}` for a command that takes none. An unknown field makes the
+//! arguments invalid. A connection holds one request. The answers are:
+//!
+//! - `200`: the command's JSON. For `table_block`, the answer is the bytes of a
+//!   [frame](crate::block) with the content type `application/vnd.dageist.block`.
+//! - `400`: the request or its body is not a request or the command's arguments.
+//! - `403`: the `Host` header is missing, or it is not `127.0.0.1` or `localhost` with the bridge's
+//!   own port.
+//! - `404`: the path is not `/bridge/<command>` of a command that the bridge serves.
+//! - `405`: the method is not `POST`. The answer carries `Allow: POST`, and a preflight `OPTIONS`
+//!   gets this answer.
+//! - `408`: the request took too long. The `DEADLINES` and `READ_TIMEOUT` of this module set the
+//!   limits.
+//! - `413`: the head or the body is longer than the limits of [`http`].
+//! - `415`: the content type is not `application/json`. A parameter such as `charset` is allowed.
+//! - `422`: the command failed.
+//! - `501`: the body has a transfer encoding, which the bridge does not take.
+//!
+//! Each other answer carries the error view of a failed command,
+//! `{ "kind": string, "message": string }`. For a refusal that the bridge makes itself, the `kind`
+//! is `failed`. Every answer has `Cache-Control: no-store`, `X-Content-Type-Options: nosniff` and
+//! `Connection: close`. No answer has an `Access-Control` header.
+//!
+//! The bridge reads the request first, which can end in `400`, `408`, `413` or `501`. Then it
+//! checks, in this order, the `Host` (`403`), the command (`404`), the method (`405`), the content
+//! type (`415`) and the arguments (`400`). A command runs after all of these checks pass. The
+//! bridge closes the connection of a client that is too slow to take the answer.
+//!
+//! # Why a page on another site cannot drive it
+//!
+//! The bridge listens on `127.0.0.1`. It closes in silence the connection of a peer outside the
+//! loopback range. A web page on another site in the same browser can still send requests to that
+//! address. Three measures stop such a page:
+//!
+//! - The bridge requires the `Host` to name its own loopback address and port. A name that another
+//!   site points at `127.0.0.1` fails this check.
+//! - The bridge requires the content type `application/json` for a body. A page on another site
+//!   needs a preflight to send this type, and the bridge answers a preflight with `405`.
+//! - The bridge leaves the cross-origin headers out of every answer, which keeps the answers
+//!   unreadable to a page on another site.
+//!
+//! The development server of Vite and `vite preview` forward `/bridge` to the bridge, so the view
+//! calls its own origin. The forwarded request carries the bridge's own `Host`, or the bridge will
+//! refuse it. Behind Vite, the `Host` check therefore cannot tell one page from another.
+//! `ui/apps/desktop/vite.config.ts` holds the settings that protect that path and the reason for
+//! each. The view reaches the bridge through `ui/packages/host/src/bridge.ts`, and the shell uses
+//! it when Tauri is absent.
 
 mod http;
 #[cfg(test)]
@@ -748,6 +802,9 @@ pub fn serve(listener: &TcpListener, bridge: Bridge) -> io::Result<()> {
 /// Runs the bridge for the application whose Tauri identifier is `identifier`, over the sample
 /// table kept in that application's cache and the graph `workspace`, until the process is
 /// stopped. Prints the address it listens on.
+///
+/// The bridge leaves its workspace open when the process stops. The workspace will then pack after
+/// every [`Options::pack_every`](dageist::workspace::Options::pack_every) commits, 100 by default.
 ///
 /// The bridge serves its connections from other threads, and this thread runs the file dialogs
 /// they ask for, because the platform runs a dialog on the main thread.

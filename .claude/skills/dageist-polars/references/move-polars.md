@@ -8,8 +8,8 @@ fetch its tag into the submodule. Then check out the tag. The option
 `--depth 1` keeps the submodule without history:
 
 ```sh
-git -C vendor/polars fetch --depth 1 origin tag py-2.2.0
-git -C vendor/polars checkout --detach py-2.2.0
+git -C vendor/polars fetch --depth 1 origin tag <new tag>
+git -C vendor/polars checkout --detach <new tag>
 git add vendor/polars
 ```
 
@@ -56,7 +56,7 @@ build agree with the new release:
    leaves out. This applies to the parts that only connect Polars to Python,
    and to the two other parts.
 6. Build the engine. Run its tests. Then
-   [refresh the Polars audits](../../../../docs/how-to.md#refresh-the-audits-after-a-change).
+   [refresh the Polars audits](public-api-audits.md#refresh-the-audits-after-a-change).
 7. [Refresh the tables of allowed combinations](../../dageist-catalogue/references/refresh-the-tables.md).
    Then review them. Polars decides what each combination does. For this
    reason, a new release can allow what the old one refused, and refuse what
@@ -81,16 +81,16 @@ build agree with the new release:
     [memory stop test](../../../../crates/dageist-polars/tests/worker_memory.rs)
     hold both to the release.
 
-Update the tag and the pinned commit in the
-[reference](../../../../docs/reference.md#vendored-sources). Name the tag in the
-commit message of this change.
+Set the release and the version of its crates in the paragraph on Polars in
+[NOTICE.md](../../../../NOTICE.md). Name the tag in the commit message of this
+change.
 
 To make sure that the pinned commit is the release's, compare it with the tag
 on the Polars repository:
 
 ```sh
 git submodule status vendor/polars
-git -C vendor/polars ls-remote --tags origin py-2.2.0
+git -C vendor/polars ls-remote --tags origin <new tag>
 ```
 
 The two commits are the same. In a fresh clone, the tags stay on the Polars

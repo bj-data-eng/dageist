@@ -7,6 +7,9 @@
 //! that unpack at once both make one, and the one that moves second keeps the first's. A start
 //! that stops part way leaves its folder beside the destination, which a later start removes once
 //! it is old.
+//!
+//! The window and the bridge use the same data folder, so a start of either will find the sample
+//! that the other unpacked.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};

@@ -3,8 +3,9 @@
 //! A pattern is a regular expression in the syntax of Rust's `regex` crate, and Polars compiles it
 //! with its own settings. The probe uses `str.extract_groups`, which compiles a pattern when it is
 //! built and needs its groups to name the fields of the struct it gives. Most `str` methods refuse
-//! the same invalid patterns at execution. `contains` can skip compilation for a pattern of literal
-//! characters.
+//! the same invalid patterns at execution. `contains` matches a chain of literals joined by
+//! `(?s).*`, such as `(?s)foo.*bar`, with substring searches and builds no regular expression
+//! for it.
 
 use dageist_engine_contract::polars::PatternError;
 use polars::prelude::{DataFrame, DataType, Field, IntoLazy, PlSmallStr, Schema, col, lit};

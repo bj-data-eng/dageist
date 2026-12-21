@@ -3,11 +3,10 @@
 //!
 //! The tables are measured one combination at a time, on columns of three rows
 //! with a null, by running each in `select` and in the position that holds it
-//! (docs/explanation.md, "Which Combinations Polars Allows", says what they
-//! hold). A disagreement that comes from something they were not measured on
-//! is not a defect of them. Each limit below names what it is, says which way
-//! it excuses a disagreement, and is counted when it does, so that a limit that
-//! excuses everything shows. A disagreement no limit explains is a finding.
+//! (the tables reference of the `dageist-catalogue` skill says what they hold). A disagreement that
+//! comes from something they were not measured on is not a defect of them. Each limit below names
+//! what it is, says which way it excuses a disagreement, and is counted when it does, so that a
+//! limit that excuses everything shows. A disagreement no limit explains is a finding.
 //!
 //! A limit excuses a disagreement only when it is the cause of it. The tables always say where they
 //! refused, and the location must lie inside the expression that holds what the limit is about.
@@ -94,8 +93,8 @@ pub enum Limit {
     /// - a table with no rows has no groups, and the values of an aggregate over none have no
     ///   dtype: Polars refusing the empty table, with no location, for an operation not supported,
     ///   a null dtype, or a cast to `null`. These refusals and the dtypes the kernels give against
-    ///   the schema, for a null literal or a column of Null inside an aggregate, are the issue
-    ///   245's, and no grid can hold what the empty table has no rows to say;
+    ///   the schema, for a null literal or a column of Null inside an aggregate, stay with this
+    ///   limit, because no grid can hold what the empty table has no rows to say;
     /// - Polars refusing the rows, with no location, of a pivot's aggregate that holds a quantile,
     ///   for a share that is no number: a select reads the string the share is written as, and the
     ///   kernel that takes the values of a group does not;
@@ -203,9 +202,9 @@ pub enum Limit {
     /// an integer literal below zero, or holds a subtraction, a negation, a not or a difference,
     /// which can take the values of a column below zero; the sample's rows are 1, a null and 3,
     /// which a sum or a product of them does not. An integer literal past 4294967295 fails the same
-    /// way, which the walk does not refuse because it reads no literal value, as #224 says: the
-    /// cases of the fixed seed that hold one are excused here until that issue lands, and an
-    /// integer literal past the width is a gap of the walk and not one the data decide.
+    /// way, which the walk does not refuse because it reads no literal value: the cases of the
+    /// fixed seed that hold one are excused here, and an integer literal past the width is a
+    /// gap of the walk and not one the data decide.
     ANegativeExponent,
     /// Polars reads the base `to_integer` is given as a number from 2 to 36 when it parses a
     /// string, and refuses one that is not, as 0 and 1 are, and one that is a string that is no
@@ -219,7 +218,7 @@ pub enum Limit {
     /// 10, which no base is the cause of. The kept cases parse the string with `strict` off, so
     /// that each holds one refusal: with it on, Polars names the invalid base or the failed parse
     /// of the string by whichever of its threads comes first, which the comparison of the engine
-    /// with the asker does not yet take as one (#234).
+    /// with the asker does not take as one.
     ABaseThatIsNoBase,
     /// Polars reads how many values `top_k` and `bottom_k` keep, and the step and the offset of a
     /// list's `gather_every`, as an index of 32 bits, so it refuses a count below zero or beyond
@@ -335,11 +334,13 @@ pub enum Limit {
     ADropLeavesNoRows,
     /// Polars refuses some dtypes of `and`, `or` and `xor` at the schema resolution of a select, a
     /// filter or a sort key, and accepts them in a join's key, as `date ^ int64` and
-    /// `bool | int64`: the docs list the pairs measured. The tables measured a bitwise call in
-    /// select, and refuse it for the dtypes it is given. The tables refusing, with a reason that
-    /// names the two dtypes, at a bitwise call in one of a join's own keys, which Polars allows;
-    /// the key is why where Polars, asked to select the refused call on a column of each of the two
-    /// dtypes, refuses it at the call for the tables' reason.
+    /// `bool | int64`. The tables measured a bitwise call in select, and refuse it for the dtypes
+    /// it is given. The tables refusing, with a reason that names the two dtypes, at a bitwise call
+    /// in one of a join's own keys, which Polars allows; the key is why where Polars, asked to
+    /// select the refused call on a column of each of the two dtypes, refuses it at the call for
+    /// the tables' reason. The control selects the call on the dtypes that the reason names. Where
+    /// the tables do not know the dtype of an argument, the control can use another dtype than the
+    /// one that the argument has in the join.
     ABitwiseCallInAJoinKey,
     /// A strict `cast`, a test of closeness and a fill by a value or of NaN, which cast what they
     /// meet to the dtype that holds both as one does, a `str` method that is given a count of
@@ -412,9 +413,8 @@ pub enum Limit {
     /// case run again with each count left out is not refused for it.
     AReplacementOfMoreThanTheFirstMatch,
     /// A share outside 0 to 1, which a quantile of a group by is given, is refused by Polars as it
-    /// builds the step, and no table holds it: the tables measure a share inside (the issue 224
-    /// tracks the values a table does not hold). Polars refusing the schema for a quantile that
-    /// should be between 0 and 1, in a step that has a quantile.
+    /// builds the step, and no table holds it: the tables measure a share inside. Polars refusing
+    /// the schema for a quantile that should be between 0 and 1, in a step that has a quantile.
     AShareOutsideZeroToOne,
     /// A `having` casts the value it is given to a `Boolean` as it can, and a null is cast whatever
     /// its dtype, as every value of it is null. The walk follows a null that a null literal, a
@@ -460,7 +460,7 @@ pub enum Limit {
     /// that every key must be elementwise, which has no location, in a case whose key holds a parse
     /// given no format: the case run again with each parse given a format is not refused for it.
     /// The grid of the string parses holds the same refusal in each context of a join's key, as a
-    /// `Known` line that cites #421, which tracks giving the walk a rule for it.
+    /// `Known` line.
     AFormatPolarsInfersInAJoinKey,
     /// `dt.replace`, and the functions that make a `Date`, a `Datetime`, a `Time` or a `Duration`
     /// of subexpressions, cast each subexpression they are given to an integer of the width of the
@@ -739,7 +739,7 @@ impl Limit {
                 "a debug build of Polars panics on an overflow of the values, which the tables measured on one sample"
             }
             Self::ANegativeExponent => {
-                "Polars takes the exponent of an integer as a UInt32, so a negative one fails when the rows run, which the tables measured with the number 1, and so does one typed in past 4294967295, which the walk does not read (#224)"
+                "Polars takes the exponent of an integer as a UInt32, so a negative one fails when the rows run, which the tables measured with the number 1, and so does one typed in past 4294967295, which the walk does not read"
             }
             Self::ABaseThatIsNoBase => {
                 "Polars refuses, when it reads the text of the rows, a base that is no base of a number, as 0, 1 and those above 36 are, or a string that is no integer to be one, which a column or a call of one can give for some row, where the tables measured a base of 10"
@@ -763,7 +763,7 @@ impl Limit {
                 "a panic of Polars depends on the plan it makes, which another place may not make"
             }
             Self::AGroupAggregate => {
-                "a pivot's aggregate, and an aggregate or a having of a group by, is run on groups, with kernels of its own, not on a column in select: what the form of a call decides is held in the grids and modelled by the walk, and what stays has a control (what it refuses of a null literal or a column of Null, as the empty table's refusals and the kernels' dtypes against the plan, is tracked by #245)"
+                "a pivot's aggregate, and an aggregate or a having of a group by, is run on groups, with kernels of its own, not on a column in select: what the form of a call decides is held in the grids and modelled by the walk, and what stays has a control (what it refuses of a null literal or a column of Null, as the empty table's refusals and the kernels' dtypes against the plan, has no control)"
             }
             Self::AShiftThatLeavesNulls => {
                 "a shift leaves nulls, which Polars does not meet with the dtype the tables refuse"
@@ -853,7 +853,7 @@ impl Limit {
                 "a format writes the fields a dtype has and Polars refuses one it has none for, where the tables measured the format iso, which every dtype takes"
             }
             Self::AFormatPolarsInfersInAJoinKey => {
-                "a parse of a string given no format reads it from the first value it meets, which is no elementwise call, so Polars refuses it in a join's key, where the tables measured the parses given a format (#421)"
+                "a parse of a string given no format reads it from the first value it meets, which is no elementwise call, so Polars refuses it in a join's key, where the tables measured the parses given a format"
             }
             Self::AReplacementOfAnAggregateInAWindowKey => {
                 "Polars' streaming engine does not meet a string of a scalar with each value of a replacement in the order key of a window, which it does in a select, where the tables measured it"
@@ -865,7 +865,7 @@ impl Limit {
                 "a having casts a predicate that is null in every group whatever its dtype, and the walk follows only the nulls that a null literal, a datetime's null subexpression or the difference of a scalar make"
             }
             Self::AShareOutsideZeroToOne => {
-                "Polars refuses a share outside 0 to 1 as it builds the step, which no table holds, as the tables measure a share inside it (tracked by #224)"
+                "Polars refuses a share outside 0 to 1 as it builds the step, which no table holds, as the tables measure a share inside it"
             }
             Self::AReplacementOfMoreThanTheFirstMatch => {
                 "Polars replaces more than the first match only of plain text and of a scalar, and refuses a pattern or many values, where the tables measured the replacement of the first match"

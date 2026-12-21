@@ -2,19 +2,9 @@
 //! that the walk and Polars both allow or both refuse the step of each cell. They also compare the
 //! name and the dtype that each method resolves to.
 //!
-//! What Python does before it asks Polars, as `expr/expr.py` and `expr/name.py` of the release
-//! read:
-//!
-//! - `alias(name)` is the native `alias` of the string, and every method of `name` but two is the
-//!   native method of the same name: `keep`, `prefix`, `suffix`, `to_lowercase`, `to_uppercase`,
-//!   `replace(pattern, value, literal)`, `prefix_fields` and `suffix_fields`. `strip_prefix` and
-//!   `strip_suffix` are `name.map` of a function that calls `str.removeprefix` or
-//!   `str.removesuffix` on the root name, which a document holds as the same function in Rust;
-//! - Polars gives each column an expression writes the name of its first column read, or the name
-//!   of the literal or the count it begins with, then what a `name` method or `alias` does to it,
-//!   where the method that came last decides: `col("a").alias("b").name.prefix("p_")` is `p_b`,
-//!   `col("a").name.prefix("p_").alias("b")` is `b`, and `name.keep` writes the name of the first
-//!   column the expression reads, which it refuses to find in an expression that reads no column.
+//! [The module comment of the walk](../../../../dageist-editor/src/document/walk/output_names.rs)
+//! says what each method of `name` does to a name. It also says how Python builds `strip_prefix`
+//! and `strip_suffix` with `name.map`, and why the last call decides the name.
 //!
 //! What the grids cross:
 //!

@@ -188,7 +188,9 @@ impl ProtocolTarget {
                 owner: "dageist-engine-client".to_owned(),
                 binary: "controlled-worker".to_owned(),
                 properties: Fault::ALL.map(Fault::property).to_vec(),
-                source_references: vec!["docs/explanation.md#the-wire-and-the-worker".to_owned()],
+                source_references: vec![
+                    "crates/dageist-engine-contract/src/wire/mod.rs".to_owned(),
+                ],
                 format: CaseFormat::new(TARGET, 1).expect("case format"),
                 generator_identity: GeneratorIdentity::new(TARGET, 1).expect("generator identity"),
                 encoding: InputEncoding::RawBytes,

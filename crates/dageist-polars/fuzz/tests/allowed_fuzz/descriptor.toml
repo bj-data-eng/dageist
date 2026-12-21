@@ -11,7 +11,7 @@ properties = [
     "dageist-polars-fuzz::asker-agrees-with-engine",
 ]
 source_references = [
-    "docs/explanation.md#which-combinations-polars-allows",
+    ".agents/skills/dageist-catalogue/references/the-tables.md",
     "api/catalogue/dtypes.txt",
     "api/catalogue/contexts.txt",
     "api/catalogue/options.txt",

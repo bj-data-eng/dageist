@@ -1,14 +1,87 @@
 //! A corpus of step documents, with the report the host gives for each, written for the view's
 //! tests.
 //!
-//! The view's grid test runs the model for every context and value the engine allows an entry
-//! after, one call at a time. This holds whole documents, each made by the engine's own edits and
-//! run by the engine, so that the view can rebuild every call of every one from the offers the
-//! model makes at its location. See
-//! [the explanation](../../../../docs/explanation.md#the-corpus-of-step-documents) for what it
-//! holds and how its coverage is made certain.
+//! The view's grid test takes one part at a time, such as an entry at an insertion point, a root or
+//! a parameter. A document puts those parts together as a person builds them. This module makes
+//! documents with the engine's own edits and runs each one on the engine. The view's test,
+//! `model/corpus.test.ts` in `ui/packages/steps/src/`, rebuilds every part of every document. It
+//! uses the offers that its model makes at the location of the part.
 //!
 //! The module is part of the host's tests only: `main.rs` compiles it under `cfg(test)`.
+//!
+//! # What it holds
+//!
+//! The corpus is five files in `ui/packages/host/fixtures/`. [The page of host
+//! snapshots](../../../../docs/reference/host-snapshots.md) says what each file holds and gives the
+//! command that writes the files. Each file has the `inputs` that the node is connected to and the
+//! `documents`. A document has a name that says what it is for, the document as the host sends it
+//! and the report of its run. The view reads the report with its decoders. A file has one document
+//! on each line, and the view's formatter skips it.
+//!
+//! These details are not on that page:
+//!
+//! - A root that is a literal is an integer, a float, a string or a Boolean. Each stands alone, and
+//!   each has a method after it where the engine allows one.
+//! - A method stands in the first context where the walk of the document allows it. A context where
+//!   an expression may end at the method comes first.
+//! - An expression goes on with up to seven more methods. Each of these needs no argument, and no
+//!   earlier expression held it.
+//! - A parameter of columns and dtypes is also given as one dtype for every column.
+//! - Each call of a group by is made the same way, in a step that groups.
+//!
+//! # How it is made
+//!
+//! A step is added with `add_step`. An expression begins with `set_root_function` or `set_root`. A
+//! method is added with `insert_method` at the location that the engine reports. Each argument that
+//! is still to be picked gets a column or a numeric value that the walk allows the call with. A
+//! condition is built from the engine's constructors, because its parts come in orders that no
+//! single edit makes. The module [`refused`] makes the documents that the engine refuses.
+//!
+//! The planner reads the offers of the engine at every location from [`grid`], and [`reach`] treats
+//! them as a graph in each context. The module comments of the two say how. The documents run on
+//! the node of [`source`]. A report lists the columns of the table it ran on, so each document runs
+//! on the columns that it reads.
+//!
+//! Nothing is drawn at random. Every list is in the order of the catalogue, the contexts and the
+//! classes, so each run writes the same files. [`seeded`] and [`steady`] keep two details the same.
+//!
+//! # What keeps it complete
+//!
+//! A test that read the plan back would hold nothing, because the planner reads the same tables as
+//! the tests. The tests in `tests.rs` therefore read the documents and their reports back through
+//! [`facts`]. They hold the result against the engine's tables, the catalogue and the census, and
+//! check these facts:
+//!
+//! - The corpus holds each method that the engine allows after a result length of value, except the
+//!   pairs that `NOT_REACHED` declares with a reason.
+//! - The corpus holds each top-level function and each part of a condition where the engine allows
+//!   it.
+//! - Each context holds an expression, and each context that allows a method holds one.
+//! - The corpus holds each step of the catalogue. Each parameter that the engine offers is given in
+//!   a document that calls its entry.
+//! - The corpus holds each kind of root, outcome, state of the rows and cause in the census.
+//! - The corpus holds each source of a refusal that the tables give a call. It holds each rule or
+//!   declares the rule in `NOT_HELD` with its reason.
+//! - The corpus holds a call that the walk cannot tell for each reason, or `UNKNOWN_NOT_HELD`
+//!   declares the reason as not held.
+//! - What the walk says of each call is what the tables say at the location that it reports.
+//! - Each document written as text reads back as the same document.
+//! - Each sample has a seed.
+//! - Each sample gives `n` and `fraction` a number of at most 3, because the tables have three
+//!   rows.
+//!
+//! The view's test reads the committed files and repeats the check of what they hold. A file that
+//! has lost a document will then fail and name the missing entry, step, parameter, context or root.
+//! A new entry, step, parameter, context or root in the catalogue or the tables makes the host's
+//! snapshot test fail first, until the files are written again.
+//!
+//! # How the view uses it
+//!
+//! The view's test rebuilds each part of each document with the functions that its components call.
+//! It holds the result against the gaps that the view declares. [The reference of the editor's
+//! gaps][gaps] says how the three tests of the view share that work.
+//!
+//! [gaps]: ../../../../.agents/skills/dageist-view/references/what-the-editor-cannot-express.md
 
 mod arguments;
 mod documents;

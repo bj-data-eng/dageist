@@ -1,0 +1,4 @@
+interface:
+  display_name: "Dageist Host"
+  short_description: "Change, build and check the Tauri host"
+  default_prompt: "Use $dageist-host for this work in crates/dageist-tauri."

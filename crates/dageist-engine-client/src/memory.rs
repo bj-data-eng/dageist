@@ -1,11 +1,49 @@
 //! The readings of memory that tell a person what the machine and the worker are using.
 //!
-//! The client takes three, each when it asks and each with the time it was taken. The machine's
-//! memory and the worker process's size are read from outside the worker, from the system, so
-//! they need nothing of the worker. The memory the engine counts as its own is the worker's to
-//! say, and is asked of it through [`EngineClient::memory`]. The question has a slot and a channel
-//! of its own, beside the calls', so a reading never queues behind a query and takes no slot from
-//! one.
+//! The client takes three readings, each when it asks and each with the time it was taken. The
+//! machine's memory and the size of the worker process come from outside the worker, from the
+//! system, so they need nothing of the worker. The memory that the engine counts as its own is the
+//! worker's to say, and the client asks it through [`EngineClient::memory`]. The question has a
+//! slot and a channel of its own, beside those of the calls. A reading therefore starts at once and
+//! leaves every slot to the calls.
+//!
+//! The size of the worker comes from the system, by the process identity that the client records
+//! with the generation when the worker is welcomed. A reading names the process of the running
+//! generation. The engine's count and its stop come from the worker. The allocator takes the count.
+//! The setting that makes the worker stop gives the stop, so the host repeats nothing of how Polars
+//! derives it.
+//!
+//! # The question of the worker's memory
+//!
+//! The question must not wait behind a running query. A look at the process is quick, but it lacks
+//! the count and the stop of the engine. A file or a socket beside the pipe would be a second
+//! channel, outside every generation and request. The worker reads its requests on a loop of its
+//! own, apart from its native lanes. The loop answers a memory request at once, without a lane,
+//! whatever the lanes hold. The reply carries the epoch and the request, so the client refuses the
+//! reply of a replaced worker as stale.
+//!
+//! The writer publishes the reply as it publishes any other reply. The reply can wait behind a
+//! reply that is in writing, but it waits for no query.
+//!
+//! The client asks the question as a probe. A probe is not a call and not work. It has a slot and a
+//! channel of its own, and the worker accepts one memory request beside its outstanding calls. When
+//! every slot for calls holds a question, the worker still gives the count. One probe is open at a
+//! time. A reading that finds a probe open reports no count at once and does not ask again.
+//!
+//! A probe cannot start a worker, so a reading with no running worker holds the figures of the
+//! machine. The idle time of a worker runs on during a probe. A window that stays open therefore
+//! lets an idle worker retire a minute after its last work. A probe leaves a replacement unproven.
+//! A replacement that failed after it answered readings alone therefore still ends the automatic
+//! replacements.
+//!
+//! A probe ends at the deadline or the cancellation of its caller, and the worker stays in service.
+//! A missed question of a call retires the generation, because the state of the worker is unknown.
+//! A memory request leaves the state of the worker as it was.
+//!
+//! After a probe ended, the client keeps its reply expectation and its slot. It drops them when the
+//! late answer comes, which the client reads and discards, or when the generation ends. A probe
+//! that fails in another way is a fault of the worker and retires it. Examples are a failed write
+//! and an answer that is not a memory reply.
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::SystemTime;

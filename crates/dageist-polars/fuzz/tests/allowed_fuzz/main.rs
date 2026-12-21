@@ -11,10 +11,12 @@
 //! disagreement is reduced to its smallest case and kept as the bytes of the case, which the step
 //! document's own writer makes, so it can be replayed.
 //!
-//! The fixed seed below runs with the engine's tests. [`a_campaign`] runs more
-//! on request, focused on chosen methods where it is asked to be, and
-//! [`replay_a_case`] replays one kept case; the campaigns reference of
-//! the `dageist-fuzz` skill says how.
+//! Each case ends in one outcome. The reference `how-a-case-is-judged.md` of the `dageist-fuzz`
+//! skill lists the outcomes and the order in which the target judges a case.
+//!
+//! The fixed seed below runs with the engine's tests. [`a_campaign`] runs more on request,
+//! focused on chosen methods where it is asked to be, and [`replay_a_case`] replays one kept
+//! case. The reference `campaigns.md` of the `dageist-fuzz` skill says how.
 
 dageist_polars::declare_polars_allocator!();
 

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Dageist Engine"
+  short_description: "Work on the engine boundary, its worker and its tests"
+  default_prompt: "Use $dageist-engine for this work on the engine contract, the client, the worker or their tests."

@@ -1,0 +1,172 @@
+# The Decisions Of The Step Editor
+
+The step editor draws the steps of a transform node and runs on the engine. The decisions below
+hold for the editor and for the core that it asks. [The view structure](view-structure.md) says
+which package owns the editor. Where a file draws or decides a point, the section links to it.
+
+## Two Windows
+
+The table is the center of the main window. The steps stand in a list down its right side, and
+each step shows its head, such as "Sort table by `column`". A choice in the list shows the
+rows after that step. A drag moves a step to another position in the list.
+
+The steps are edited in a window of their own. A button opens it, and so does a double click on a
+step. It shows every step written out beside the same list. The step chosen in either window is
+the step whose rows the table shows. A change in one window shows in the other at once.
+[`StepsWorkspace.tsx`](../../../../ui/packages/steps/src/StepsWorkspace.tsx) draws the first window,
+and [`StepsWindow.tsx`](../../../../ui/packages/steps/src/StepsWindow.tsx) draws the second.
+
+## Words
+
+A step is named for what it does to the table. Examples are Add column, Filter table, Sort table,
+Group table, Select, Rename, Join table and Pivot table. The `head` of each entry in
+[`en.toml`](../../../../crates/dageist-editor/src/catalog/en.toml) holds the name. A method keeps
+its Polars name, such as `shift`, `cum_sum` or `over`, because a plainer word only renames it.
+A dtype is always shown by its exact name, such as `Int64`, because dtypes decide which tables and
+values can meet.
+
+## Text, Not Boxes
+
+A step is written as a line of code in a monospaced face. A word that can be changed is drawn as
+its letters in the color of what it names. The things that a word can name are a column, a
+method, a value, a comparison and a connected input. A word has no fill, bracket, rail or
+animation. The pointer changes one thing: a word that can be pressed gets a faint flat fill.
+
+The code face has no ligatures. Two signs side by side stay two signs, so `==` is drawn as two
+equals signs.
+
+## One Click, One List
+
+A click marks a word and opens a searched list of what the word can be changed to. The list has
+groups from the shortest to the longest. A choice that does not fit says why.
+
+The top of the list says what is known about the word:
+
+- For a column, its dtype and the step that it comes from.
+- For a method, what it does and the dtypes that it turns into each other.
+- For a step, its Polars text.
+
+The foot of the list holds what can be done to the thing that the word names. These actions are
+adding after the thing and taking it away. The name of a step stands for the step, and the name of
+a method stands for the method. The sign of a comparison stands for its line, and the root of an
+expression stands for the expression. A faint `step` after the last step adds a step there.
+
+## Expressions
+
+An expression is a root followed by methods, each behind a caret. It can stand wherever a
+value can. These places are what a new column holds, the position after `then` and `otherwise`,
+and a line of a condition. A column begins an expression when a method is added after it.
+
+An expression that is too long for its row carries on set in, and it breaks before a caret. A drag
+of the name of a method moves the method. A function such as `when` is not called on a value, so
+it stands only where an expression begins.
+[`Expression.tsx`](../../../../ui/packages/steps/src/Expression.tsx) draws an expression.
+
+## Lines Under A Step
+
+A step that takes more than one thing sets them out on lines beneath it. Each line is set in under
+what it belongs to, as code is. A `when` has its condition, then `then` and `otherwise` with the
+values that they give, then the rest of the expression. A `when` holds one condition. A further
+case is a `when` after `otherwise`.
+
+Several columns in one step, as in Sort table or Select, stay on the row. They fold to the room that
+there is, with a count of the rest. These items are dragged to another position among those in view:
+
+- A column of such a list.
+- An item of a list of expressions.
+- An entry of pairs, as in Rename.
+
+The first word of the item is its handle. A ticked row of a list of columns is dragged among the
+ticked rows. The list works out these rows when it opens. They stand first, in the order of the
+document. Ticking or unticking leaves every row where it is.
+
+Each drop is one edit of the engine, `moveItem` or `movePair`. What a sort keeps for each key, such
+as its `descending` value, moves with the key.
+[`Ordered.tsx`](../../../../ui/packages/steps/src/Ordered.tsx) holds the lists that are dragged.
+
+## Signs
+
+In a step and in the list of steps, a comparison with a sign of its own is written as that sign.
+These signs are `≠`, `≥` and `≤`, each one character wide. The Polars text of a step writes the
+method, such as `.ne(`, `.ge(` or `.le(`, and no operator. The signs come from the language file
+[`en.toml`](../../../../crates/dageist-editor/src/catalog/en.toml), so the editor and the list of
+steps write them the same.
+
+## Conditions
+
+A comparison is a column, a comparison and a value. A condition is a list of lines under `all of`
+or `any of`, even when it has one line. A group is a list set in again. The two words are never
+mixed in one list, so nothing depends on whether `and` or `or` binds tighter. A line can also be an
+expression that ends in a comparison method, such as `gt`.
+
+A condition can be taken away whole. This leaves an empty location, which offers how to begin a
+condition again. [`conditions.ts`](../../../../ui/packages/steps/src/model/conditions.ts) holds the
+reading of a condition, and [`Values.tsx`](../../../../ui/packages/steps/src/Values.tsx) draws it.
+
+## Missing Parts
+
+A part that is still to be picked is written in the color of a mistake as soon as it exists. The
+step says what it lacks.
+
+## Values
+
+A value is typed into the search box of its list. The list offers it as a numeric value or as a
+string. A value can also be picked from the connected inputs and the columns. A string is shown
+between quotation marks that are drawn and not typed. A numeric value is shown as the engine writes
+it.
+
+The list does not offer the values of a column, because a column can hold millions of them. The
+engine formats each value that the view shows.
+
+## Inputs, Not Variables
+
+A node declares no variables. What its steps can use comes from the nodes connected to it. These are
+tables, single values and lists. Each has a name, its dtypes and the node that it comes from. To
+reuse logic, connect several nodes to the output of one node.
+
+## A Step That Leaves The Lazy Query
+
+A step that the engine cannot keep in a lazy plan carries a marker. The report of the engine sets
+the field `lazy` from the property `laziness` of the entry, as `Laziness` in
+[`lib.rs`](../../../../crates/dageist-catalog/src/lib.rs) says. The entry `LazyFrame.pivot` is the
+only entry that needs a collect. It collects the connected table that gives its `on_columns`.
+
+## A Step That Groups
+
+Group table is written as `by` and its keys. The keys are columns or expressions, as the columns of
+Sort are. A named key is written as Add column writes a new column: a name, `=` and what it holds.
+Beneath the keys stand these parts:
+
+- An optional `having` holds predicates, as a filter does. It is taken away from its own word. A
+  faint `+ having` shows where there is none.
+- The one method that finishes the grouping. Its word lists the methods that the catalogue says
+  finish a grouping, and the word changes the method.
+- The aggregates of that method are drawn as the keys are.
+- The other parameters of that method are options of its word. Examples are the name of `len`, the
+  `ignore_nulls` of `first` and `last`, the `quantile` and `interpolation` of `quantile`, and the
+  `n` of `head` and `tail`.
+
+The view decides none of this. The engine makes the three edits that add a method after `group_by`,
+replace it and take it away. The engine also offers and refuses what stands in each location.
+[The step that groups](../../dageist-catalogue/references/the-step-that-groups.md) names the owner
+of each of these facts.
+
+## Where The Contract Between The Editor And The Engine Is Held
+
+The editor draws the document that the host sends and asks the engine for each edit, offer and
+verdict. A window never builds or changes a document, as the module comment of
+[editor.tsx](../../../../ui/packages/steps/src/editor.tsx) holds. Each part of the contract has one
+owner:
+
+| Part | Owner |
+| --- | --- |
+| One request for an action, against the revision drawn, that the host makes whole or refuses with the index of the edit | [editor.tsx](../../../../ui/packages/steps/src/editor.tsx), [editSession.ts](../../../../ui/packages/steps/src/editSession.ts), [document.rs](../../../../crates/dageist-tauri/src/document.rs) |
+| The revision of a host, which starts at the milliseconds since the Unix epoch, and the reload after a restart | `first_revision` in [document.rs](../../../../crates/dageist-tauri/src/document.rs), [editSession.ts](../../../../ui/packages/steps/src/editSession.ts) |
+| The graph revision that a report was made at | [graphRevisions.ts](../../../../ui/packages/steps/src/model/graphRevisions.ts) |
+| The newest request only, and the retry of a failure that may pass | [latest.ts](../../../../ui/packages/steps/src/model/latest.ts) |
+| The lists that ask while open, and what they say while they wait | [ask.ts](../../../../ui/packages/steps/src/ask.ts), [engineLists.ts](../../../../ui/packages/steps/src/engineLists.ts) |
+| The commands `offers_at`, `wraps_at`, `candidate_fits`, `read_literal`, `option_offers` and `step_entries` | [offers.rs](../../../../crates/dageist-tauri/src/offers.rs) |
+| What the person has begun and not finished | [drafts.tsx](../../../../ui/packages/steps/src/drafts.tsx), [waiting.ts](../../../../ui/packages/steps/src/model/waiting.ts) |
+| The arguments of an edit | [requests.ts](../../../../ui/packages/steps/src/model/requests.ts) |
+| The settings of a new part, a hole for an expression included | [starting.rs](../../../../crates/dageist-editor/src/document/edit/starting.rs) |
+| The values as one line, with a dash for a null and an ellipsis where more follow | [values.ts](../../../../ui/packages/steps/src/model/values.ts) |

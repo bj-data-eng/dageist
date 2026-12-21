@@ -730,7 +730,7 @@ fn declared_counted(entry: &Entry, options: &[(&str, &str)]) -> bool {
 ///
 /// A drop of the nulls or the NaNs is the exception that stays [`Shape::Many`]: the sample's
 /// columns hold a null, which it drops, and the context table measures it on a column that holds
-/// none, as the explanation says.
+/// none.
 fn settled(entry: &Entry, options: &[(&str, &str)], outcome: Outcome) -> Outcome {
     match outcome {
         Outcome::Allowed(Some(produces)) if drops_values(entry) => {

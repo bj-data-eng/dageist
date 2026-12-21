@@ -16,6 +16,10 @@ holds the matters that they leave to judgement:
   builders' results against Python Polars.
 - [check-against-the-release.md](references/check-against-the-release.md):
   check the build against the Polars release.
+- [build-profiles.md](references/build-profiles.md): the build profiles, the
+  application side and the allocator check.
+- [public-api-audits.md](references/public-api-audits.md): check and refresh the
+  public API audits.
 - [move-polars.md](references/move-polars.md): move Polars to a new release.
 
 ## Get The Source In A Worktree
@@ -52,8 +56,8 @@ holds the matters that they leave to judgement:
   `panic = "abort"`. This instruction also applies to a build that you keep
   only for comparison. Work on size or speed uses only strip, LTO, codegen
   units and the optimisation level.
-  [The explanation](../../../docs/explanation.md#how-dageist-is-built) gives
-  the measurements for each setting.
+  [The build profiles](references/build-profiles.md) give the measurements for
+  each setting.
 - The notes in
   [`left_out.rs`](../../../crates/dageist-catalog/src/left_out.rs) keep items
   out of the catalogue. After the pin moves, check this file against the new

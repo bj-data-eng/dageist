@@ -232,8 +232,8 @@ fn a_name_that_differs_from_polars_is_caught_unless_it_is_listed_as_changed() {
 fn english_steps_are_headed_as_the_storyboard_settled() {
     let words = english();
     let id = |text: &str| dageist_catalog::entry(text).expect("an entry").id();
-    // docs/explanation.md, "What The Step Editor Storyboard Has Settled": a step is
-    // named for what it does to the table.
+    // `.agents/skills/dageist-view/references/step-editor.md`, section Words: a step is named
+    // for what it does to the table.
     let heads = [
         ("LazyFrame.with_columns", "Add column"),
         ("LazyFrame.filter", "Filter table"),

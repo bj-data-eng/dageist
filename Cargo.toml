@@ -67,8 +67,9 @@ unsafe_code = "forbid"
 # A debug build is optimised lightly, dageist's crates and Polars alike, which runs the tests as
 # fast as a release build runs them and rebuilds an engine change faster than none did. Debug
 # assertions and overflow checks stay on, as in any debug build. A debugger that has to show
-# every variable wants `CARGO_PROFILE_DEV_OPT_LEVEL=0`. docs/explanation.md, "How Dageist Is
-# Built", gives the measurements.
+# every variable wants `CARGO_PROFILE_DEV_OPT_LEVEL=0`. The build profiles reference of the
+# dageist-polars skill (.agents/skills/dageist-polars/references/build-profiles.md) gives the
+# measurements.
 [profile.dev]
 opt-level = 1
 

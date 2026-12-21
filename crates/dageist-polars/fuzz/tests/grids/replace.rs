@@ -45,8 +45,8 @@
 //! - the literal grids cross every literal in one argument and a value of the receiver's class in
 //!   the others, in a select only: the contexts do not read a literal differently, which the grid
 //!   of every context holds with a literal of the receiver's class;
-//! - the mapping Python writes as a dict and a list literal are not documents, as the explanation
-//!   says, so only expressions are given;
+//! - the mapping Python writes as a dict and a list literal are not documents, so only expressions
+//!   are given;
 //! - `return_dtype` crosses the cases of the scenarios, not every shape, since it casts what `new`
 //!   gives whatever its shape is.
 
@@ -150,8 +150,8 @@ impl Given {
         )
         .leave_out(
             "a mapping or a sequence",
-            "the mapping Python writes as a dict and a list literal are not documents, as the \
-             explanation says, so only expressions are given",
+            "the mapping Python writes as a dict and a list literal are not documents, so \
+             only expressions are given",
         )
     }
 }

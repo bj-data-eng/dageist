@@ -1,4 +1,31 @@
 //! The operation catalogue, its argument schemas, and measured eligibility rules.
+//!
+//! The catalogue is the set of Polars operations that the step editor can offer, held as data.
+//! Each [`Entry`] is one item of the Python Polars API, such as `Expr.shift` or
+//! `LazyFrame.filter`. Saved steps keep its [`EntryId`]. An entry records what it applies to and
+//! the [`Family`] that it is swapped within. It also records its [`Parameter`]s, its
+//! [`Laziness`] and its [`EntryKind`]. For an expression method it records the [`Dtypes`] that the
+//! method accepts on the value it follows.
+//!
+//! The catalogue stores no result dtype. Polars works the result dtype out from a schema, and the
+//! tables in [`allowed`] hold which combinations Polars allows.
+//!
+//! A parameter has Python's name and default, one [`Kind`] and one [`Shape`]. The set of kinds is
+//! closed. The view draws each kind one way, so a new operation needs data and not a new drawing.
+//! [`ParameterDefault`] keeps each default as Python writes it. [`DefaultValue`] holds the parsed
+//! value, so that no other package parses Python.
+//!
+//! The functions [`validate_arguments`] and [`call::validate_named_arguments`] check the arguments
+//! of an authored call against its parameters. They check the name, the shape, the kind and the
+//! choice of each argument, and then whether a parameter is given twice. The editor checks each
+//! call as it reads or edits a document. The Polars adapter checks each call again when it admits
+//! a request, before it builds the call in Polars. An error keeps its location in the argument.
+//!
+//! [`left_out()`] lists each item of `api/polars/python.txt` that has no entry, with its
+//! [`Reason`].
+//!
+//! [The catalogue model](../../../.agents/skills/dageist-catalogue/references/the-catalogue.md)
+//! maps each other fact to its owner and lists the checks that hold the catalogue to Polars.
 
 #![deny(clippy::dbg_macro, clippy::print_stderr, clippy::print_stdout)]
 

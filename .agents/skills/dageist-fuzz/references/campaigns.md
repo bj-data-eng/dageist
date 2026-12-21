@@ -3,8 +3,7 @@
 The tables are measured one combination at a time. A property target in
 `crates/dageist-polars/fuzz/tests/allowed_fuzz/` makes combinations that were
 not measured. It checks them against Polars, as
-[the explanation](../../../../docs/explanation.md#what-the-tables-are-checked-against)
-says.
+[How A Case Is Judged](how-a-case-is-judged.md) says.
 
 The target runs with the tests of the engine, from a fixed seed, on 1000 cases.
 It also replays every kept case. This run takes seconds. Campaigns use the
@@ -83,7 +82,7 @@ root is `element` most of the time. The one name for this step is
 predicates that are expressions, and its shortcuts are steps of their own. Its
 one name is `LazyFrame.group_by`. The target draws it only when the focus names
 it. This is because a campaign with no focus finds the disagreements that the
-[grids of the grouping](../../../../docs/explanation.md#grids-settle-what-a-campaign-does-not-reach)
+[grids of the grouping](grids.md)
 and the limits leave unsettled.
 
 A campaign that focuses on steps draws one of them in six cases of ten.
@@ -120,12 +119,13 @@ delay the batch.
 
 A campaign times each case. `DAGEIST_FUZZ_DEADLINE_MS` sets the deadline in
 milliseconds. If the variable is unset, the value is 15000. If a case runs past
-that deadline, it ends the campaign.
+that deadline, it ends the campaign. Each case has its deadline, so a campaign
+that runs in a loop always ends. It ends early at most once for each case.
 
 First, the campaign keeps the case as `<seed>-<number>-timeout.case`. It also
 keeps the last case in which any thread panicked, as
 `<seed>-<number>-panicked.case`. If Polars' streaming executor cannot finish a
-query because of a panic of its own (#102), this case is the likely cause. Then
+query because of a panic of its own, this case is the likely cause. Then
 the campaign prints the findings so far and the number of the case that did not
 end. It also prints the settings to continue from the next one. Last, it exits
 immediately with status 75, and `cargo test` also returns this status.
@@ -145,9 +145,8 @@ Read the two kept cases. You can replay them. Then run the campaign again from
 the next case.
 
 Each case that the seed makes and that runs gets the next number. The cases that
-checked nothing also get a number. If a draw holds no method in focus, a focused
-campaign draws again. The replaced draw is not a case. The next case gets the
-number instead.
+checked nothing also get a number. A draw that the target replaces, as above, is not
+a case. The next case gets its number.
 
 `DAGEIST_FUZZ_COUNTED` counts only the cases that checked something. Thus its
 value is below the number of the case that did not end. In the example, 32 of
@@ -256,56 +255,10 @@ in Polars by hand. Then decide which kind it is:
   the tables are right, the target counts the case as refused where Polars does
   not evaluate the part.
 
-  The target first asks about the part as it is written. If Polars refuses the
-  part for the tables' reason, at the refused call, this answer settles the
-  case. Otherwise, the target asks the limits next. Then it asks about the part
-  apart from its surroundings, in the forms that follow.
-
-  It asks about the refused call on a column of the dtype that reaches the call.
-  It asks again with each literal of the call made a column of the literal's
-  dtype. It asks about a join's key alone in the key position, and about the
-  refused call on a column in that position.
-
-  A refusal can be the target's own comparison of a call's plan with its rows
-  (no refusal of Polars). For such a refusal, the target asks about the call on
-  a column in the position where the case holds it. This answer counts only with
-  evidence of three facts. First, Polars' plan and rows differ as the tables
-  say. Second, Polars refuses the call there. Third, Polars allows two things
-  there: a call whose plan and rows agree, and the column alone.
-
-  The tables refuse some calls without knowing the dtype of an argument, with
-  the reason that Polars gives for another dtype. For such a call, the target
-  asks about the part as written. This form counts if Polars refuses it at the
-  refused call and allows the part before that call alone. For this form, the
-  target does not compare the reasons.
-
-  A refusal in Polars' own words can be inside a predicate of a condition that
-  has an `otherwise`. Polars drops this predicate where the values of the
-  condition are one expression. For such a refusal, the target asks about the
-  case with the last value of each condition made a fill forward of what it
-  was. If Polars refuses this case for the tables' reason, this shows that
-  Polars skips the predicate. For a call judged by its parts as below, a refusal
-  for any reason shows the same. This refusal counts only where Polars allows
-  the same case with the predicate that holds the refused call made `false`.
-
-  The rule that a condition's predicate be a `Boolean` can refuse a predicate
-  of a dtype for which the target can ask no column. This rule can also refuse
-  one where no column is available, as in a pivot's aggregate. For such a
-  predicate, the target asks about the condition alone, with what follows the
-  condition removed. Polars can refuse this condition in the predicate and allow
-  it with the predicate made `false`. Such a result shows that a sort key of one
-  value or a fold to `true` is why Polars never evaluated the predicate.
-
-  The tables judge some calls by each of their values beside a companion:
-  `replace`, `replace_strict`, `is_between`, `is_close` and `dt.replace`. Such a
-  call counts when Polars refuses the part at the call or in what it is given,
-  whatever words Polars uses. This is because the value that the tables refused
-  first is not always the one that Polars meets.
-
-  The limit for a literal asks the same of the case run again with columns. For
-  a comparison that follows the null literal, the limit accepts either of two
-  refusals. One refusal has the tables' reason. The other refusal is at the call
-  or in what the call is given.
+  [How A Case Is Judged](how-a-case-is-judged.md#a-subexpression-that-polars-does-not-evaluate)
+  gives the order of the questions. The target asks about the part as it is
+  written, then the limits, then the part apart from its surroundings. The
+  module doc comment of `allowed_fuzz/probe.rs` lists each form of probe.
 
   The replay shows the probe and its result. Where the probe settles nothing,
   Polars allows it, refuses it for another reason or at another call, or the
@@ -334,17 +287,16 @@ in Polars by hand. Then decide which kind it is:
   the table's rows or one value. `head(10)` of three rows is an example, and so
   is `mode` of a column with one most common value.
 
-  The target settles such a case by itself. It reduces the step to the one item
-  that holds the refused location. It runs that item again on twelve rows, on
-  four rows that tie and on three rows with a null in every column. It also runs
-  the item with 2 as the argument that decides its count. Where Polars refuses
-  one of these runs for lengths, the target counts the case as stricter by
-  design.
+  The target settles such a case by itself. The module doc comment of
+  `allowed_fuzz/counts.rs` says how. Where Polars refuses a control run for
+  lengths, the target counts the case as stricter by design.
 
-  An item with counts at more than one location settles nothing. Report it. The
-  probe above asks about a sort key of one value that Polars drops, where Polars
-  refuses the part alone for lengths. For a dropped part whose count is by
-  chance, the target asks about the part apart from the case.
+  An item with counts at more than one location has no control that changes one
+  count alone. The limit `several-counts-in-one-item` excuses such a case where
+  Polars refuses it for lengths once the counts differ. The probe above asks
+  about a sort key of one value that Polars drops, where Polars refuses the part
+  alone for lengths. For a dropped part whose count is by chance, the target asks
+  about the part apart from the case.
 
   Keep a case that is stricter by design as
   `regressions/by-design-<what it shows>.case`. The normal run replays it and
@@ -355,6 +307,18 @@ in Polars by hand. Then decide which kind it is:
   limit `a-count-no-rows-change` excuses it, because the sample's rows, the
   controls above and every other input keep it at the rows or one value. If this
   limit does not excuse such a case, report it, because the walk could know it.
+- **A named rule that is stricter by design**: a rule in `STRICTER_BY_DESIGN`
+  of `allowed_fuzz/target.rs` refuses what Polars allows.
+  [How A Case Is Judged](how-a-case-is-judged.md#when-the-tables-and-polars-differ)
+  says what the target concludes. Keep such a case as
+  `regressions/by-rule-<what it shows>.case`. The normal run replays it and
+  expects the outcome to name the rule. A rule that is not in the list is a
+  disagreement until a probe, a limit or a control settles it.
+- **A refusal of the in-memory engine only**: the rule
+  `replacement-values-match-in-number` refuses a replacement that Polars'
+  streaming engine runs. Keep such a case as
+  `regressions/by-in-memory-engine-<what it shows>.case`. The normal run replays
+  it and expects the outcome to say so.
 - **A case the tables say they do not cover**: the tables allow the case and
   Polars refuses it, or Polars evaluates a part and accepts it. Examples of such
   a part are a literal that Polars broadcasts and the nulls that the sample's
@@ -372,10 +336,7 @@ in Polars by hand. Then decide which kind it is:
 
   A limit has a control that Polars runs. A match of the refusal's words never
   replaces this control. Add or extend a `Limit` in `allowed_fuzz/limits.rs`.
-  Give it the sentence that says what the tables were not measured on. Say this
-  in
-  [the explanation](../../../../docs/explanation.md#what-the-tables-are-checked-against)
-  too.
+  Give it the sentence that says what the tables were not measured on.
 
   A limit excuses a case only where it is the cause. The feature that a limit is
   about can be present beside another cause, such as a literal beside a part
@@ -426,13 +387,6 @@ shows what each of them would otherwise report. The tally printed with
 `--nocapture` counts the cases that a limit excused. It also counts those
 refused where Polars does not evaluate the part.
 
-At its end, the tally gives six totals. They are the cases that agreed, and
-those that both the tables and Polars refused for different reasons. Next are
-those that a limit excused, and those refused where Polars does not evaluate the
-part. Last are those that a stricter rule refused, and those that disagreed.
-Thus a limit that excuses most of what a campaign makes is visible.
-
-A case that the tables and Polars both refuse for different reasons is not a
-finding. The allowance is right, but Polars never judged what the tables
-refused. So the tally counts the case apart from the cases that agreed. The
-outcome of such a case names both reasons.
+At its end, the tally gives totals for each outcome that
+[How A Case Is Judged](how-a-case-is-judged.md#the-outcomes) lists. Thus a limit
+that excuses most of what a campaign makes is visible.

@@ -20,7 +20,7 @@ cannot measure, with the reason.
 
 Wherever the generator of the tables builds a call, it gives the pattern of the
 harness to each parameter of the [pattern
-kind](../../../../docs/explanation.md#the-pattern-kind). This pattern has a
+kind](patterns.md#the-pattern-kind). This pattern has a
 named group, and every method of the `str` namespace accepts it. Some patterns
 name the fields of the result of a method, as for `str.extract_groups`. For such
 a pattern, the walk names the result from it, and the table does not.
@@ -38,7 +38,8 @@ Some methods take part of the values that they follow, so the data or the
 arguments decide how many they give. Name each such method in `Counting::of` in
 `crates/dageist-catalog/src/counting.rs`, with what decides its count. In
 `counted_by` in `crates/dageist-editor/src/document/walk/counts.rs`, the walk
-calculates the count from the arguments.
+calculates the count from the arguments. The [counts of values](counts-of-values.md)
+reference tells where each fact about counts lives.
 
 For some functions, the arguments decide the length of the result, as for the
 ranges and `repeat`. Name each such function in `Counting::of` too, as
@@ -55,7 +56,7 @@ tables, whatever three rows give. It also measures the context of the call with
 the expression continued to one value. The fuzz target draws a method or
 function of `Counting::of` only when `DAGEIST_FUZZ_FOCUS` names it. Otherwise, a
 campaign that draws them finds counts that every control leaves open, as
-[the explanation](../../../../docs/explanation.md#what-the-tables-are-checked-against)
+[How A Case Is Judged](../../dageist-fuzz/references/how-a-case-is-judged.md#what-a-campaign-draws)
 lists.
 
 The methods that read, name or make a struct are each method of the `struct`
@@ -73,24 +74,9 @@ Give a new call of that kind its numeric arguments, options and names in
 that are not. A campaign focuses on the new call in the same way as on
 `struct.,value_counts,rle,to_physical,str.split_exact,str.splitn,list.to_struct,arr.to_struct,struct`.
 
-For a method that follows a list or an array, `measured_classes` in
-`crates/dageist-catalog/src/allowed/table.rs` names the classes of the
-measurement. If neither of the two conditions below applies, these are the 26
-classes of `Representative::MEASURED`. `Representative::sibling` maps a list or
-an array of another inner dtype to one of them. `SENSITIVE` names the methods
-whose answer depends on the inner dtype. For these methods, the classes are the
-26 and the lists and arrays of the core inner dtypes.
-
-For some methods, `measured_classes` names every class. These are each method of
-the `list` or the `arr` namespace, `Expr.explode` and `Expr.is_in`.
-`Expr.explode` and `Expr.list.explode` are the same native explode, which gives
-the elements of a list or an array, whatever their dtype. `Expr.is_in` looks for
-a value in a list or an array of an inner dtype that fits it.
-
-The test `allowed::tests::siblings` runs Polars on every combination that is
-mapped to another. It fails with a list of the methods that `SENSITIVE` must
-name and does not. The list also includes the methods that `SENSITIVE` names
-without need. As a result, a run in Polars holds each new method to the claim.
+For a method that follows a list or an array, [how the tables read a list or an
+array](lists-arrays-and-structs.md#how-the-tables-read-a-list-or-an-array) tells which classes
+the tables measure.
 
 If Polars panics on a method for an inner dtype, the method declares this in
 `forbids_receiver` in `crates/dageist-catalog/src/allowed/rules.rs`. The tables,
@@ -125,19 +111,11 @@ parameter, it also needs what the generator of the option table gives it to run
 on. This is in `option_step` under `crates/dageist-polars/fuzz/tests/tables/`.
 The fuzz target draws each step that holds no expression, for itself. For this,
 the step is in the list of `Plain` steps of `allowed_fuzz/generate.rs`, with the
-arguments that Polars takes for it.
+arguments that Polars takes for it. The facts of the existing frame steps are in
+[frame-steps.md](frame-steps.md).
 
-A call of a group by follows `group_by` in [a step that
-groups](../../../../docs/explanation.md#the-step-that-groups). One of two
-builders makes such a call: `Build::GroupedMethod`, which continues the group
-by, or `Build::GroupedEnd`, which finishes it in a table. The call is in the
-family `Grouped`. When the editor adds such a call, `start_method` in
-`crates/dageist-editor/src/catalog/starting.rs` gives what it starts with.
-
-Some shortcuts aggregate every column that is not a key. In `shortcut_columns`
-of `crates/dageist-editor/src/document/walk/steps.rs`, the walk asks the tables
-about the method that the shortcut stands for.
-`crates/dageist-polars/fuzz/tests/grids/group.rs` holds the shortcut to Polars.
+A call of a group by follows `group_by`. [The step that groups](the-step-that-groups.md) lists
+where each part of such a call lives, the shortcuts included.
 
 A campaign over the new entries runs only when the user asks for it, [as the
 campaigns reference of the `dageist-fuzz` skill

@@ -1,22 +1,33 @@
 //! The limits the engine holds a request to.
 //!
-//! The engine owns what one request may make it hold. A caller that asks for more is
-//! refused with a [`LimitExceeded`] before the work starts, and the engine goes on serving
-//! the requests that follow. A limit is a fixed number, so it is the same for every client:
-//! the host does not repeat it, it asks the engine's own functions.
+//! The engine owns what one request may make it hold. A caller that asks for more gets a
+//! [`LimitExceeded`] before the work starts, and the engine goes on serving the requests that
+//! follow. A limit is a fixed number, so it is the same for every client. The host asks the
+//! functions of the engine and repeats no limit.
 //!
-//! One limit is of a call and not of what the engine keeps: [`Limit::ZfillCharacters`], the width
-//! of `str.zfill`, which the engine holds to 65,535 characters where Polars panics on a padding
-//! past it. How much memory a request may take is the engine's settings and Polars' own to bound,
-//! so no limit here counts the memory of a call.
+//! One limit bounds a call: [`Limit::ZfillCharacters`]. The settings of the engine and Polars bound
+//! the memory of a request, so no limit here counts it.
 //!
 //! The limits on what the engine keeps for its caller (leases, windows and working-row bytes) are
-//! checked against what is live when a request is admitted, and requests in flight are not
-//! counted. The engine can therefore pass each of them, by at most one lease, one window or one
-//! worst-case set of working rows for each of its
-//! [`MAX_OUTSTANDING_REQUESTS`](crate::wire::MAX_OUTSTANDING_REQUESTS) outstanding requests.
-//! The limits on bytes are checked as the data is built or announced: they bound what the engine
-//! streams and holds, not the allocation of the one request that builds it.
+//! checked against what is live when a request is admitted. A request in flight is not counted.
+//! Each limit can therefore be passed by at most one lease, one window or one worst-case set of
+//! working rows for each of [`MAX_OUTSTANDING_REQUESTS`](crate::wire::MAX_OUTSTANDING_REQUESTS)
+//! requests. The limits on bytes are checked as the data is built or announced. They bound what the
+//! engine streams and holds, but not the allocation of the one request that builds it.
+//!
+//! The worker checks a request against the limits when it admits the request. The refusal is typed:
+//! it names the limit and the amount asked for. A document in preview mode makes working rows, so
+//! [`MAX_LIVE_WORKING_BYTES`] can hold it back. A document in schema resolution mode or counted
+//! mode makes none.
+//!
+//! The worker measures a set of working rows after it builds the set. The length of a connected
+//! column is known when the column is read. The adapter reads at most one value past
+//! [`MAX_COLUMN_VALUES`] and refuses a longer column. The client retires the generation of a worker
+//! that announces more than [`MAX_BLOCK_BYTES`].
+//!
+//! The host asks these functions before it loads a window or reads a block, and presents a refusal
+//! to the view as the `limit` kind. The sample that the host generates is fixed, and a check at
+//! compile time holds its keys and filler columns to the sample limits.
 
 use std::fmt;
 

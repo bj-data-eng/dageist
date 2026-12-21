@@ -1,4 +1,20 @@
 //! The synchronous contract for pure editor questions.
+//!
+//! The answer to a question depends on its input and the pinned backend. [`PolarsQuestions`] is the
+//! object-safe form that the editor holds by reference, beside the neutral engine operations. One
+//! method of [`LocalPolarsQuestions`] asks each question. A further method reports the time zone
+//! policy. Every question takes a [`RequestContext`] with its deadline and its cancellation.
+//!
+//! [`PolarsEngine`] adds these questions to the neutral [`Engine`]. An engine on another dataframe
+//! library implements the capabilities of [`Engine`] and owes nothing to Polars. Running a Polars
+//! step document is the one capability that asks for the questions. The gate of the document
+//! receives a `WalkTurn`, and the turn carries a [`QuestionContext`].
+//!
+//! A method returns `Result<T, QueryError<E>>`. [`QueryError::Rejected`] holds the reason of a
+//! domain rejection in its original words, including the message of Polars where that message is
+//! the only diagnostic. [`QueryError::Engine`] holds a failure of transport, deadline, cancellation
+//! or epoch. A caller propagates an engine failure separately from an unknown dtype, an unknown
+//! count and a refused edit.
 
 use std::{error::Error, fmt};
 

@@ -1,62 +1,118 @@
-//! A step document as Polars-style text: [`write()`] gives the text of a document, and [`read`]
+//! A step document as Polars-style text. [`write()`] gives the text of a document, and [`read`]
 //! reads source text back, strictly, as the same document. [`write_expression`] gives the text of
 //! one expression of a document, on one line, as [`write()`] writes it there.
 //!
-//! The text form is a sequence of Polars method calls on `lf`, the table the steps run on, one
-//! step to a line:
+//! People and agents can read and write steps in a notation that they know. A Polars pipeline can
+//! be pasted in to become a document. No Python runs. The `dageist-syntax` crate reads the notation
+//! into a tree and prints a tree back. This crate reads that tree as a document against the
+//! catalogue, and writes a document as a tree. It depends on the engine, and the engine does not
+//! depend on it.
+//!
+//! The text form is a sequence of Polars method calls on `lf`, the table that the steps run on,
+//! with one step to a line:
 //!
 //! ```text
 //! (
 //!     lf
 //!     .with_columns(
-//!         pl.col("ordered_at").shift(1).over(pl.col("customer_id")).alias("previous_order"),
+//!         previous_order=pl.col("ordered_at").shift(1).over(pl.col("customer_id")),
 //!     )
 //!     # step: latest
 //!     .sort(pl.col("ordered_at"), descending=True)
 //! )
 //! ```
 //!
-//! It is the notation of [`dageist_syntax`], read against the catalogue:
+//! It is the notation of [`dageist_syntax`], read against the catalogue.
 //!
-//! - **Names.** A step is a method of `LazyFrame` after `lf`; `pl.<name>(…)` is a function of
-//!   `polars`, and `dg.<name>(…)` one of dageist's own, `dageist.<name>`; a method is one of the
-//!   class the expression so far gives, `Expr` or a class of `pl.when` such as `Then`, its
-//!   namespace included: `.str.contains(…)` is `Expr.str.contains`, and `.then(…)` after
-//!   `pl.when(…)` is `When.then`. A name the catalogue leaves out is refused with the reason it
-//!   records.
-//! - **Groups.** A step that groups is `.group_by(…)` and the calls on the group by that follow it,
-//!   as Polars writes them: `.group_by(pl.col("k")).having(…).agg(total=pl.col("x").sum())`. The
-//!   calls that follow a group by and are calls on one, `LazyGroupBy.<name>`, are the step's, as
-//!   far as the one that finishes the grouping, an `agg`, a shortcut such as `len` or `sum`, `head`
-//!   or `tail`: Python gives a table again there, and what follows is a step. What follows a group
-//!   by and is no call on one leaves it unfinished, which is refused as the document refuses it.
-//! - **Arguments** bind to the entry's parameters as Python binds them: by position in order, by
-//!   name, the rest by position to a starred parameter, and names no parameter has to a
-//!   double-starred one. `*[…]` and `**{…}` give a starred parameter its items and a double-starred
-//!   one its entries written out. Where an entry has no double-starred parameter, a starred one may
-//!   also be given by name, as `more_by=[…]`, which Python does not read: the text form needs it
-//!   for a document that gives a starred parameter but not a parameter before it, whose items
-//!   Python would bind to that parameter. Arguments keep the order written, which is the order the
-//!   document holds them in.
-//! - **Values** are read as the parameter's `Kind` takes them: a string is a column's name, a
-//!   choice, a pattern, a duration, a time zone, a path or a string value, as the `Kind` says; a
-//!   dtype is written as Python Polars writes it, `pl.Int64` or `pl.List(pl.String)`; a parameter
-//!   of many takes a list, or one item for a list of one.
-//! - **Expressions** begin with `pl.<function>(…)`, with a connected input by its bare name, or
-//!   with `...`, a hole the editor has not filled. A numeric literal, `True` or `False` alone is
-//!   `pl.lit` of it. A string alone is refused, as Python Polars takes it as a column name in some
-//!   methods and a literal in others; the text form writes `pl.col(…)` or `pl.lit(…)`. `None` alone
-//!   is refused too, as Python Polars takes it as the argument left out where its parameter
-//!   defaults to `None`.
-//! - **Step names.** A step read without a name is named as the step editor names a step it adds:
-//!   the entry's name, then `_2`, `_3` and on. A comment `# step: <name>` on the line before a
-//!   step's dot names it otherwise, so that a step keeps its name, and its history, when the text
-//!   is read back.
+//! # Names
 //!
-//! Every call, expression, step and the document are made with the constructors the step editor's
-//! edits use, so that source text is refused for what an edit is refused for, at the span of the
-//! part of the source text refused. Nothing outside the notation is read: no assignment, loop,
-//! import, lambda or comprehension, and no operator: an operator's method is written instead.
+//! A step is a method of `LazyFrame` after `lf`. `pl.<name>(…)` is a function of `polars`, and
+//! `dg.<name>(…)` is one of dageist's own functions, `dageist.<name>`. A method is one of the class
+//! that the expression so far gives, with its namespace. This class is `Expr` or a class of
+//! `pl.when` such as `Then`. `.str.contains(…)` is `Expr.str.contains`, and `.then(…)` after
+//! `pl.when(…)` is `When.then`.
+//!
+//! The identifier of an entry is the qualified name that Python Polars gives it. The class of the
+//! expression decides which entry a method is. The catalogue can leave a name out. The refusal then
+//! gives the reason that the catalogue records, as for `Expr.map_elements`, which takes a Python
+//! function.
+//!
+//! # Groups
+//!
+//! A step that groups is `.group_by(…)` and the calls on the group by that follow it, as Polars
+//! writes them: `.group_by(pl.col("k")).having(…).agg(total=pl.col("x").sum())`. The calls that
+//! follow a group by and are calls on one, `LazyGroupBy.<name>`, belong to the step. They continue
+//! as far as the call that finishes the grouping. That call is an `agg`, a shortcut such as `len`
+//! or `sum`, `head` or `tail`. Python gives a table again there, so a call after it is a step of
+//! its own, as `.sort(…)` is in `lf.group_by(…).agg(…).sort(…)`.
+//!
+//! An unfinished group by is refused as the document refuses it. The refusal is at the last call on
+//! the group by. Where a `having` is the last call, the refusal is at that `having`. Where the
+//! group by has no call of its own, the refusal is at the `group_by`. A call on a group by that is
+//! out of order, such as a second `having`, is refused at that call. A call on a group by that
+//! stands on the table, as `lf.agg(…)` does, is refused with the reason that the catalogue
+//! records.
+//!
+//! # Arguments
+//!
+//! Arguments bind to the parameters of the entry as Python binds them. They bind by position in
+//! order, or by name. The rest bind by position to a starred parameter, and the names that no
+//! parameter has bind to a double-starred one. `*[…]` and `**{…}` give a starred parameter its
+//! items and a double-starred one its entries written out. Arguments keep the order written, which
+//! is the order that the document holds them in.
+//!
+//! An entry can lack a double-starred parameter. A starred parameter can then also be given by
+//! name, as `more_by=[…]`, which Python does not read. The text form needs this for a document that
+//! gives a starred parameter and leaves out the parameter before it. Python would bind the items to
+//! that parameter.
+//!
+//! # Values
+//!
+//! Each value is read as the `Kind` of its parameter takes it. A string is a column's name, a
+//! choice, a pattern, a duration, a time zone, a path or a string value, as the `Kind` says. A
+//! dtype is written as Python Polars writes it, `pl.Int64` or `pl.List(pl.String)`. A parameter of
+//! many takes a list, or one item for a list of one.
+//!
+//! # Expressions
+//!
+//! An expression begins with `pl.<function>(…)`, with a connected input by its bare name, or with
+//! `...`. The `...` is a hole that is still to be filled in the editor, so an incomplete document
+//! has a text. A numeric literal, `True` or `False` is `pl.lit` of it where it stands alone.
+//!
+//! Python Polars reads a string as a column name in some methods and as a literal in others. The
+//! text form refuses a string where an expression goes. Write `pl.col(…)` or `pl.lit(…)` to say
+//! which one is meant. The text form refuses `None` there too, because Python Polars reads `None`
+//! as the argument left out where its parameter defaults to `None`.
+//!
+//! # Step names
+//!
+//! A step that is read without a name has the name of its entry, then `_2`, `_3` and on. The step
+//! editor names a step that it adds in the same way. A comment `# step: <name>` on the line before
+//! the dot of a step gives another name. The step then keeps its name, and its history, when the
+//! text is read back. The name is the identifier of the step, which the locations of edits name.
+//! Writing leaves out each name that reading gives back.
+//!
+//! A name that is no bare word is written as one string. For a step that groups, the comment is
+//! before `.group_by`. A comment before a call on the group by is refused.
+//!
+//! # Bare names
+//!
+//! The bare name of an input or a table is a Python identifier that differs from `lf`, `pl`, `dg`
+//! and the Python keywords. [`write()`] refuses a document that holds another name, with its
+//! location. [`read`] refuses one of these reserved names as a bare name. The graph does not refuse
+//! them for an input, so a document can hold one.
+//!
+//! # Refusals
+//!
+//! The constructors that the edits of the step editor use make every call, expression, step and the
+//! document. Source text is thus refused for what an edit is refused for, at the span of the part
+//! of the source text refused. The notation is a subset of the expressions of Python. An
+//! assignment, a loop, an import, a lambda, a comprehension and an operator are outside it. The
+//! method of an operator is written instead.
+//!
+//! The text is a notation of the steps of dageist. Python Polars can run text that holds the
+//! functions of Polars. A `dg.<name>` function exists in dageist only, so Python Polars cannot run
+//! text that holds one.
 
 #![forbid(unsafe_code)]
 
