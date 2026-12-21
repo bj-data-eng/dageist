@@ -202,7 +202,7 @@ The references of this skill hold the procedures and the commands:
   line. Commit nothing from that run.
 - Each run writes to its own `DAGEIST_GRID_TALLY_DIR` and log files. For
   example, use one folder for the failing run of the test-only commit and
-  another for the final run. This is necessary because a run writes
+  another for the run after the change. This is necessary because a run writes
   `<grid>.json` over any file of that name. The earlier tally is the "before"
   of the comparison.
 
@@ -215,6 +215,7 @@ The references of this skill hold the procedures and the commands:
 - A batch widens a campaign limit only for a disagreement that its own entries
   cause. The campaign generator (`allowed_fuzz/generate.rs`) learns each new
   parameter kind that the batch adds.
-- A new entry changes what the fixed seed of `allowed_fuzz` draws. Thus, the
-  final run can find a case that all earlier runs missed. If the generator then
-  needs a fix, put it in a separate commit before the test-only one.
+- A new entry changes what the fixed seed of `allowed_fuzz` draws. Thus, a run
+  after the change can find a case that all earlier runs missed. If the
+  generator then needs a fix, put it in a separate commit before the test-only
+  one.

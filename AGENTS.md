@@ -300,8 +300,8 @@ maintenance, separate from normal product checks.
 Every change to what the engine allows, refuses or reports, and every brief
 that implements or reviews one, follows `dageist-catalogue`, in
 [.agents/skills/](.agents/skills/dageist-catalogue/SKILL.md): grids judged by
-Polars as the evidence, quick grids, one run after the last change, and what
-review rounds have found.
+Polars as the evidence, quick grids, the last run of each affected check, and
+what review rounds have found.
 
 ## Command Inventory
 

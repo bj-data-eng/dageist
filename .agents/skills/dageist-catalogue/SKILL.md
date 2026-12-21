@@ -54,44 +54,44 @@ issue and that land as one pull request.
   coverage. The tally of the grid, before and after, shows this.
   `dageist-fuzz` tells how to write a grid.
 - **Grids run at quick scale.** During a batch, every run of the grids is at
-  `DAGEIST_GRID_SCALE=quick`, between edits and at the end. This includes the
-  grids that ask the rows of every cell. A full run of every cell occurs only
-  when the user asks for one.
+  `DAGEIST_GRID_SCALE=quick`. This includes the grids that ask the rows of
+  every cell. A full run of every cell occurs only when the user asks for one.
 - **Fuzz campaigns run only when the user asks.** A disagreement that a
   campaign finds becomes a grid axis or cell first. Then it becomes a walk fix
   or a `Known` line. `dageist-fuzz` tells what a fuzz limit may hold.
 - **Edge cases wait.** A batch fixes what its own entries need. A disagreement
   beyond these entries gets a `Known` line that cites the issue that tracks it.
   The batch continues. The fix is later work.
-- **Run what the change touches.** Between edits, run the grid that you extend
-  and the focused tests of the changed code. After the last code change, do
-  one run with quick grids. It includes the checks of each changed package, the
-  host, the view and the API.
-- **That one run is the evidence.** After the last change, its author runs the
-  checks. The coordinator runs no checks. This includes a repeat of that run.
+- **Run what the change touches.** After each edit, run the grids and the tests
+  that it affects, at quick scale. A grid file affects one grid. Shared code,
+  for example an axis or `known.rs`, affects all of them. If a change affects
+  the host, the view, the API or their generated files, run the checks of each.
+  Also run Clippy of each changed package and `cargo fmt --all -- --check`.
+- **The last run of each affected check is the evidence.** The author runs the
+  checks. The coordinator runs no checks. This includes a repeat of a run.
 
-  A reviewer reads the logs of that run. A gap or a failure in these logs is a
-  finding. The author fixes each finding. After the fix, the author runs the
-  checks again.
-- **A change of text alone keeps the run.** These instructions apply to a fix
-  round that changes text: the reason of a `Known` line or of a leave-out, a
-  comment or a document. The round keeps each pattern, `.saying` word, kind and
-  other code unchanged. It keeps the previous final run as the evidence for
-  cells and outcomes. This is because a `Known` line names its cells by its
-  kind, pattern and `.saying` words, never by its reason (`Known::names` in
-  `crates/dageist-fuzz/src/grid/known.rs`).
+  A reviewer reads the logs of these runs. A gap or a failure in these logs is a
+  finding. The author fixes each finding. After the fix, the author runs each
+  check that it affects.
+- **A change of text alone keeps the earlier runs.** These instructions apply to
+  a fix round that changes text: the reason of a `Known` line or of a
+  leave-out, a comment or a document. The round keeps each pattern, `.saying`
+  word, kind and other code unchanged. It keeps the earlier runs of the
+  affected checks as the evidence for cells and outcomes. This is because a
+  `Known` line names its cells by its kind, pattern and `.saying` words, never
+  by its reason (`Known::names` in `crates/dageist-fuzz/src/grid/known.rs`).
 
-  For such a round, a different final run replaces the one above and its tally
-  counts. It is Clippy of each changed package, `cargo fmt --all -- --check`
-  and the diff of the round. The diff shows that the round changes nothing
-  else. The report of the round names the earlier run that it keeps. Beside
-  each changed reason, it also names the log line that counts its cells.
+  Such a round needs Clippy of each changed package,
+  `cargo fmt --all -- --check` and its diff. The diff shows that the round
+  changes nothing else. The report of the round names the earlier runs that it
+  keeps. Beside each changed reason, it also names the log line that counts its
+  cells.
 
   First, search the tests for each changed text. Run each test that reads one
   of these texts. For example, `samples.rs` finds a line by the end of its
   reason, `(#461)`. A message that the engine says, the statement of a rule and
   a string that a test compares are not such text. Also check each changed
-  reason against the cells that the kept run names, as `dageist-fuzz` says.
+  reason against the cells that the kept runs name, as `dageist-fuzz` says.
 - **Reviews judge the grid.** A reviewer reads whether the axes of the grid
   cover the rule, and whether each `Known` line and limit is true and narrow. If
   a point is in doubt, the reviewer probes Polars. If a small fix comes after an
@@ -155,8 +155,8 @@ issue and that land as one pull request.
   place. Examples are a wrong result dtype in one builder and one new rule
   that you disable. Run the grids at quick scale on each mutation. Keep its
   diff beside its log, with the number of failing cells and tests. Before the
-  final run, revert it with `git checkout` of the files that it changed. Never
-  commit a mutation.
+  runs of the final code, revert it with `git checkout` of the files that it
+  changed. Never commit a mutation.
 - Grids compare what is allowed, refused and planned, but not values. For this
   reason, give each new builder a value test in
   `crates/dageist-polars/src/catalog/tests/`. Derive the expected values
@@ -183,9 +183,9 @@ issue and that land as one pull request.
   source.
 - The `Refs:` lines of a commit name only the issue that it serves and each
   one that its own added lines cite.
-- Every check exits 0 in the final run. After a fix, a separate rerun of a
-  check does not replace that run. In the report, list each command of that
-  run with its exit code and log path. Quote the tally counts from that log
+- The last run of each affected check exits 0, and no later change affects it.
+  In the report, list each command with its exit code, its log path and the
+  commit that it ran on. Quote the tally counts from these logs
   (`-- --nocapture` for the `grids` target).
 - After the last refresh, use the refreshed fixtures to recount every number
   in `docs/` that the change moves (entries, rules, contexts, classes, the
@@ -234,8 +234,8 @@ timeout ends it.
 
 ## What Review Rounds Have Found
 
-- A new entry reaches every grid that iterates the catalogue. So the final run
-  covers the whole `grids` and `tables` targets and the host, with no filter.
+- A new entry reaches every grid that iterates the catalogue, so it affects the
+  whole `grids` and `tables` targets and the host. Run them with no filter.
 - A check that fails once and passes on a rerun is a finding, not a pass.
 - New walk state reaches calls that the batch does not name. The first brief
   lists every reader of this state, each with a grid axis or a test. The
