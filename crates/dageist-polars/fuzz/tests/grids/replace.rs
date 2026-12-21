@@ -50,6 +50,7 @@
 //! - `return_dtype` crosses the cases of the scenarios, not every shape, since it casts what `new`
 //!   gives whatever its shape is.
 
+use super::rolling::{classes_where, unbuildable_classes, where_a_literal_does_not_cast};
 use dageist_catalog::allowed::{Context, Outer, Representative};
 use dageist_fuzz::grid::{Choices, Grid, Known, Pattern, Scale, Verdicts};
 use dageist_polars_fuzz::contexts;
@@ -890,31 +891,21 @@ fn return_dtype_grid(name: &'static str) -> Verdicts<Outcome> {
 
 /// The cells no grid can build.
 fn known_unbuildable() -> Vec<Known<Kind>> {
-    vec![
+    let mut known = unbuildable_classes(
+        "the editor writes no literal or null of a list, an array or a struct, so none stands \
+         as the receiver or as an argument of that class, nor one of a class whose dtype a \
+         document cannot write; a list or an array is given those of its inner dtype",
+    );
+    known.push(
         Known::new(
             Kind::Unbuildable,
-            Pattern::new(),
-            "the editor writes no literal or null of a list, an array or a struct, so none stands \
-             as the receiver or as an argument of that class, nor one of a class whose dtype a \
-             document cannot write; a list or an array is given those of its inner dtype",
-        )
-        .saying("types in no")
-        .shared(),
-        Known::new(
-            Kind::Unbuildable,
-            Pattern::new(),
-            "the tables have no class of the dtype, so no literal of it can be made",
-        )
-        .saying("the tables have no class of the dtype")
-        .shared(),
-        Known::new(
-            Kind::Unbuildable,
-            Pattern::new(),
+            Pattern::new().is("context", "pivot aggregate"),
             "a pivot's aggregate reads the values of its group only",
         )
         .saying("a pivot's aggregate reads the values of its group only")
         .shared(),
-    ]
+    );
+    known
 }
 
 /// The dtypes the tables have no class of, which no call is told of.
@@ -938,15 +929,6 @@ fn known() -> Vec<Known<Kind>> {
     known.extend(known_stricter());
     known.extend(
         [
-            Known::new(
-                Kind::WalkRefusesOnly,
-                Pattern::new(),
-                "the tables measure a replacement of a list or an array only for the inner dtypes \
-                 they measure, integers, floats, strings, Booleans, dates and datetimes, and the \
-                 rule element-dtype-is-measured refuses another inner dtype, which Polars is not \
-                 asked of since it panics on some: stricter by design",
-            )
-            .saying("element-dtype-is-measured"),
             Known::new(
                 Kind::CannotTellPolarsAllows,
                 Pattern::new().one_of("receiver", NO_CLASS),
@@ -972,46 +954,105 @@ fn known() -> Vec<Known<Kind>> {
             .saying("is not known"),
             Known::new(
                 Kind::WalkRefusesOnly,
-                Pattern::new(),
+                Pattern::new().is("receiver", "Null"),
+                "the tables measured a null given as the values to replace as a column of nulls, \
+                 whose rows are duplicates of one another, where Polars looks up the one null it \
+                 is (#228)",
+            )
+            .saying("`old` input for `replace` must not contain duplicates")
+            .shared(),
+            Known::new(
+                Kind::WalkRefusesOnly,
+                Pattern::new().is("value", "null"),
+                "the tables measured a null given as the values to replace as a column of nulls, \
+                 whose rows are duplicates of one another, where Polars looks up the one null it \
+                 is (#228)",
+            )
+            .saying("`old` input for `replace` must not contain duplicates")
+            .shared(),
+            Known::new(
+                Kind::WalkRefusesOnly,
+                Pattern::new().is("dtype", "Null"),
                 "the tables measured a null given as the values to replace as a column of nulls, \
                  whose rows are duplicates of one another, where Polars looks up the one null it is \
                  (#228)",
             )
-            .saying("`old` input for `replace` must not contain duplicates"),
+            .saying("`old` input for `replace` must not contain duplicates")
+            .shared(),
             Known::new(
-                Kind::PolarsRefusesOnly,
-                Pattern::new(),
-                "a column given as the values to replace holds a value twice where the world's rows \
-                 do, as the Booleans, the arrays of Booleans and the empty lists of three rows do, \
-                 which the rows decide and the walk does not read",
+                Kind::WalkRefusesOnly,
+                Pattern::new().one_of(
+                    "old",
+                    ["a literal", "a typed null", "an untyped null", "one value of a column"],
+                ),
+                "the tables measured a null given as the values to replace as a column of nulls, \
+                 whose rows are duplicates of one another, where Polars looks up the one null it \
+                 is (#228)",
             )
-            .saying("`old` input for `replace` must not contain duplicates"),
+            .saying("`old` input for `replace` must not contain duplicates")
+            .shared(),
             Known::new(
                 Kind::PolarsRefusesOnly,
-                Pattern::new(),
+                Pattern::new().is("default", "omitted"),
                 "a strict replacement finds no value to replace by where a value of what it \
                  follows is not among the values it lists and it is given no default, which the \
                  rows decide and the walk does not read",
             )
-            .saying("incomplete mapping specified for `replace_strict`"),
+            .saying("incomplete mapping specified for `replace_strict`")
+            .shared(),
             Known::new(
                 Kind::PolarsRefusesOnly,
-                Pattern::new(),
+                Pattern::new().is("scenario", "a literal for a literal, no default"),
+                "a strict replacement finds no value to replace by where a value of what it \
+                 follows is not among the values it lists and it is given no default, which the \
+                 rows decide and the walk does not read",
+            )
+            .saying("incomplete mapping specified for `replace_strict`")
+            .shared(),
+            Known::new(
+                Kind::PolarsRefusesOnly,
+                Pattern::new().one_of("old", ["a column", "a count of a column"]),
                 "a column or a count given as the values to replace is empty on a table of zero \
                  rows, which Polars refuses, and the rows decide it, which the walk does not read",
             )
-            .saying("must specify which values to replace"),
+            .saying("must specify which values to replace")
+            .shared(),
             Known::new(
                 Kind::PolarsRefusesOnly,
-                Pattern::new(),
+                Pattern::new().one_of(
+                    "scenario",
+                    [
+                        "a column for a column of Float64",
+                        "a column for a column of String",
+                        "a column for a column, no default",
+                    ],
+                ),
+                "a column or a count given as the values to replace is empty on a table of zero \
+                 rows, which Polars refuses, and the rows decide it, which the walk does not read",
+            )
+            .saying("must specify which values to replace")
+            .shared(),
+            Known::new(
+                Kind::PolarsRefusesOnly,
+                Pattern::new().is("form", "one value").one_of(
+                    "context",
+                    [
+                        "aggregate",
+                        "aggregate > condition.predicate",
+                        "aggregate > condition.value",
+                        "having",
+                        "pivot aggregate",
+                    ],
+                ),
                 "a replacement of the one value an aggregation gives, in the groups of a table of \
                  zero rows, is a pattern per row that Polars does not implement there, which the \
                  rows decide and the walk does not read",
             )
-            .saying("the table with no rows: not yet implemented"),
+            .saying("the table with no rows: not yet implemented")
+            .shared(),
             Known::new(
                 Kind::PolarsRefusesOnly,
-                Pattern::new(),
+                Pattern::new().contains_one_of("receiver", ["Datetime(", "Duration("]),
                 "the tables hold one class of Datetime and of Duration for every time unit, so a \
                  strict replacement given a value of the time unit microseconds, which a literal \
                  is, is refused by Polars for a column of another time unit and the walk cannot \
@@ -1020,16 +1061,28 @@ fn known() -> Vec<Known<Kind>> {
             .saying_one_of(&[
                 "cannot use values of type `datetime",
                 "cannot use values of type `duration",
-            ]),
+            ])
+            .shared(),
             Known::new(
                 Kind::WalkRefusesOnly,
-                Pattern::new(),
+                Pattern::new().contains_one_of("receiver", NUMERIC_WORDS),
                 "the tables measured a replacement by strings that are not numeric, which Polars \
                  refuses for a numeric column, where the world's strings are integers written out, \
                  which Polars casts: the rows decide whether a string casts, and the walk reads \
                  none",
             )
-            .saying("conversion from `str` to"),
+            .saying("conversion from `str` to")
+            .shared(),
+            Known::new(
+                Kind::WalkRefusesOnly,
+                Pattern::new().contains_one_of("dtype", NUMERIC_WORDS),
+                "the tables measured a replacement by strings that are not numeric, which Polars \
+                 refuses for a numeric column, where the world's strings are integers written out, \
+                 which Polars casts: the rows decide whether a string casts, and the walk reads \
+                 none",
+            )
+            .saying("conversion from `str` to")
+            .shared(),
             Known::new(
                 Kind::PolarsRefusesOnly,
                 Pattern::new().starts("receiver", "List(Datetime"),
@@ -1102,18 +1155,100 @@ fn known() -> Vec<Known<Kind>> {
             .saying("rule having-casts-to-boolean"),
             Known::new(
                 Kind::WalkRefusesOnly,
-                Pattern::new(),
+                Pattern::new().starts("receiver", "Struct("),
                 "Polars resolves the strict replacement of a struct as the dtype it is asked for \
                  at schema resolution and executes it as a struct, so that its schema and its rows \
                  disagree, which the walk reports as the refusal at execution, as it does where \
                  Polars resolves a schema of another dtype than the rows give: stricter by design \
                  (a Polars bug candidate, #292)",
             )
-            .saying("and the rows give Struct"),
+            .saying("and the rows give Struct")
+            .shared(),
         ]
         .map(shared),
     );
+    // The classes of the unthinned axes of the receivers, the values to replace and the first
+    // values to replace: a quick run keeps a column of each dtype group, a full run all of them.
+    let unmeasured = unmeasured_classes();
+    let twice = classes_holding_a_value_twice();
+    // The first values to replace may be the receiver's own column, which holds what it holds.
+    let twice_on = |axis: &str| {
+        let mut labels = twice.clone();
+        if axis == "first old" {
+            labels.push("the receiver's column".to_owned());
+        }
+        labels
+    };
+    for axis in ["receiver", "other", "first old"] {
+        known.push(
+            Known::new(
+                Kind::WalkRefusesOnly,
+                Pattern::new().contains_one_of(axis, unmeasured.clone()),
+                "the tables measure a replacement of a list or an array only for the inner dtypes \
+                 they measure, and by values of the classes they measure, and the rule \
+                 element-dtype-is-measured refuses another inner dtype or class, which Polars is \
+                 not asked of since it panics on some: stricter by design",
+            )
+            .saying("element-dtype-is-measured")
+            .shared(),
+        );
+        known.push(
+            Known::new(
+                Kind::PolarsRefusesOnly,
+                Pattern::new().one_of(axis, twice_on(axis)),
+                "a column given as the values to replace holds a value twice where the world's \
+                 rows do, which the rows decide and the walk does not read",
+            )
+            .saying("`old` input for `replace` must not contain duplicates")
+            .shared(),
+        );
+    }
     known
+}
+
+/// The words of the labels of the numeric classes: the integers, the floats, the decimals and the
+/// durations, which a string that is no number does not cast to.
+const NUMERIC_WORDS: [&str; 4] = ["Int", "Float", "Decimal", "Duration"];
+
+/// The words of the labels of the classes a literal can fail to cast to: the integers, which a
+/// value out of their range or with a fraction does not fit, the decimals, and the temporal
+/// classes, which a value that is no integer of them does not fit.
+const CAST_FAILS_WORDS: [&str; 5] = ["Int", "Decimal", "Date", "Time", "Duration"];
+
+/// The classes that a replacement is not measured on, and the dtypes with no class: the tables read
+/// no class as one of them for `replace` or `replace_strict`, so that the rule
+/// `element-dtype-is-measured` refuses a list or an array of one.
+fn unmeasured_classes() -> Vec<String> {
+    let mut labels = classes_where(|class| {
+        ["Expr.replace", "Expr.replace_strict"]
+            .into_iter()
+            .any(|entry| dageist_catalog::allowed::table::measured_as(entry, class).is_none())
+    });
+    labels.extend(NO_CLASS.map(str::to_owned));
+    labels
+}
+
+/// The classes whose column of the world holds a value twice, so that a replacement given it as the
+/// values to replace holds a duplicate, which Polars checks in `old` before it casts anything. The
+/// rows are the integers 1, a null and 3 cast to the dtype, so a Boolean column holds `true` twice,
+/// a `Null` column holds a null three times, an array of Booleans holds `[true, true]` twice, and
+/// an array of `Null` holds the same row twice.
+fn classes_holding_a_value_twice() -> Vec<String> {
+    let world = World::get();
+    classes_where(|class| {
+        let column = world
+            .classes("receiver")
+            .iter()
+            .find_map(|(label, held)| (label == class.name()).then(|| held.name.clone()));
+        column.is_some_and(|name| {
+            world.frame().column(&name).is_ok_and(|column| {
+                column
+                    .as_materialized_series()
+                    .n_unique()
+                    .is_ok_and(|unique| unique < column.len())
+            })
+        })
+    })
 }
 
 /// The contexts that read a key, which Polars does not evaluate where the key is a scalar.
@@ -1218,24 +1353,26 @@ fn known_stricter() -> Vec<Known<Kind>> {
     known.extend(vec![
         Known::new(
             Kind::WalkRefusesOnly,
-            Pattern::new(),
+            Pattern::new().is("context", "pivot aggregate"),
             "Polars lets an aggregate that gives a value for each row of its group stand in a pivot \
              where the walk refuses it: stricter by design",
         )
-        .saying("rule pivot-aggregate-gives-one-value"),
+        .saying("rule pivot-aggregate-gives-one-value")
+        .shared(),
         Known::new(
             Kind::WalkRefusesOnly,
-            Pattern::new(),
+            Pattern::new().is("receiver", "Array(String, 2)"),
             "Polars resolves the strict replacement of an array of strings as String at schema \
              resolution and executes it as an array of strings, so that its schema and its rows \
              disagree, which the walk reports as the refusal at execution, as it does where Polars \
              resolves a schema of another dtype than the rows give: stricter by design (a Polars \
              bug candidate, #292)",
         )
-        .saying("the schema says String and the rows give Array(String"),
+        .saying("the schema says String and the rows give Array(String")
+        .shared(),
         Known::new(
             Kind::WalkRefusesOnly,
-            Pattern::new(),
+            Pattern::new().contains_one_of("receiver", ["List(", "Array("]),
             "the tables measured a replacement of a list or an array with a scalar `new`, a null \
              or a column of another dtype, so they refuse at schema resolution what Polars \
              accepts: its values are lists of what a column of the dtype gives (#233, #210)",
@@ -1245,7 +1382,8 @@ fn known_stricter() -> Vec<Known<Kind>> {
             "failed to determine supertype of array",
             "must be a scalar value",
             "to list type is not supported",
-        ]),
+        ])
+        .shared(),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().is("receiver", "empty lists"),
@@ -1407,30 +1545,36 @@ fn known_unknown_dtypes() -> Vec<Known<Kind>> {
     .collect()
 }
 
+/// The line of a null literal of another dtype than what a replacement replaces, which another
+/// line of the same kind may also match: it comes first in the list of the grid of the literals, as
+/// of lines as specific as one another the first names the cell.
+fn known_null_literal_of_another_dtype() -> Known<Kind> {
+    Known::new(
+        Kind::WalkRefusesOnly,
+        Pattern::new().is("value", "null"),
+        "the tables measured a null literal of another dtype than what it replaces as a column \
+         of values of that dtype, and refuse its cast to the receiver's dtype, a string to a \
+         Datetime, a Datetime to a Time, a number to an array, where Polars accepts the null \
+         whatever its dtype is, as it accepts it without an explicit dtype (#228)",
+    )
+    .saying_one_of(&["casting from ", "must specify one field in the struct"])
+}
+
 /// What a literal given to a replacement does that the walk does not read: it is read when the step
 /// is built or at execution, and the walk reads no literal value.
 fn known_literal_values() -> Vec<Known<Kind>> {
-    vec![
-        Known::new(
-            Kind::BuildRefusesOnly,
-            Pattern::new(),
-            "the value does not cast to the dtype it is given: an integer out of its range, a \
-             string that does not parse as a number of it, a string given Boolean, a float that \
-             overflows it. The step engine refuses the step when it builds the literal, as \
-             Python's lit does, and the walk allows it, though it could foretell it by casting the \
-             value as the catalogue does (#225)",
-        )
-        .saying_one_of(&["conversion from `", "casting from ", "cannot cast "]),
+    [
         Known::new(
             Kind::PolarsRefusesOnly,
-            Pattern::new(),
+            Pattern::new().contains_one_of("receiver", CAST_FAILS_WORDS),
             "a literal given as the values to replace or their new values does not fit the dtype \
              of what it replaces, an integer out of the range of a narrower integer dtype, a float \
              with a fractional part, a Date, a Datetime or a Duration that is not an integer of \
              it: Polars casts it to that dtype strictly at execution, and the walk reads no \
              literal value (#225)",
         )
-        .saying_one_of(&["conversion from `", "casting from ", "cannot cast "]),
+        .saying_one_of(&["conversion from `", "casting from ", "cannot cast "])
+        .shared(),
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().one_of("dtype", ["Float32", "Float64"]),
@@ -1456,15 +1600,6 @@ fn known_literal_values() -> Vec<Known<Kind>> {
         .saying("Polars panicked: invalid or out-of-range datetime"),
         Known::new(
             Kind::WalkRefusesOnly,
-            Pattern::new().is("value", "null"),
-            "the tables measured a null literal of another dtype than what it replaces as a column \
-             of values of that dtype, and refuse its cast to the receiver's dtype, a string to a \
-             Datetime, a Datetime to a Time, a number to an array, where Polars accepts the null \
-             whatever its dtype is, as it accepts it without an explicit dtype (#228)",
-        )
-        .saying_one_of(&["casting from ", "must specify one field in the struct"]),
-        Known::new(
-            Kind::WalkRefusesOnly,
             Pattern::new().is("receiver", "Null"),
             "the table of the schema refuses a cast of a value to the dtype Null, which a column \
              of nulls is, where Polars folds it (#228)",
@@ -1479,6 +1614,17 @@ fn known_literal_values() -> Vec<Known<Kind>> {
         )
         .saying("is not known"),
     ]
+    .into_iter()
+    .chain(where_a_literal_does_not_cast(
+        Kind::BuildRefusesOnly,
+        "the value does not cast to the dtype it is given: an integer out of its range, a \
+             string that does not parse as a number of it, a string given Boolean, a float that \
+             overflows it. The step engine refuses the step when it builds the literal, as \
+             Python's lit does, and the walk allows it, though it could foretell it by casting the \
+             value as the catalogue does (#225)",
+        &["conversion from `", "casting from ", "cannot cast "],
+    ))
+    .collect::<Vec<_>>()
     .into_iter()
     .map(shared)
     .collect()
@@ -1523,6 +1669,7 @@ fn a_strict_replacement_that_follows_a_replacement_is_what_polars_says() {
 #[test]
 fn each_literal_a_replacement_is_given_is_what_polars_says() {
     let mut known = known();
+    known.insert(0, known_null_literal_of_another_dtype());
     known.extend(known_literal_values());
     literal_grid("replace-literals", false).assert_agree(&known, 1_492_678);
 }
@@ -1532,6 +1679,7 @@ fn each_literal_a_strict_replacement_is_given_is_what_polars_says() {
     let mut known = known();
     known.extend(known_unknown_dtypes());
     known.extend(known_literal_values());
+    known.push(known_null_literal_of_another_dtype());
     literal_grid("replace-strict-literals", true).assert_agree(&known, 2_204_783);
 }
 

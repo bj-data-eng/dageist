@@ -1381,16 +1381,26 @@ fn contexts_grid() -> Verdicts<Outcome> {
 /// The cells no grid can build, and what the grids of the settings cannot set.
 fn known() -> Vec<Known<Kind>> {
     let mut known = known_unbuildable();
-    known.push(
+    known.extend([
         Known::new(
             Kind::Unbuildable,
-            Pattern::new(),
+            Pattern::new()
+                .one_of("method", ["Expr.str.contains_any", "Expr.str.replace_many"])
+                .contains_one_of("flags", ["leftmost", "overlapping"]),
             "a Boolean parameter a method does not take is no parameter of it in Python's \
              signature, so no document sets it",
         )
         .saying("takes no")
         .shared(),
-    );
+        Known::new(
+            Kind::Unbuildable,
+            Pattern::new().one_of("method", ["Expr.str.contains_any", "Expr.str.replace_many"]),
+            "a Boolean parameter a method does not take is no parameter of it in Python's \
+             signature, so no document sets it",
+        )
+        .saying("takes no")
+        .shared(),
+    ]);
     known.extend(known_strings());
     known
 }

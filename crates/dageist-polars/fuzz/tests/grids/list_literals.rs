@@ -112,7 +112,9 @@ fn known_parameters() -> Vec<Known<Kind>> {
     known.push(
         Known::new(
             Kind::PolarsRefusesOnly,
-            Pattern::new(),
+            Pattern::new()
+                .is("column", "Date")
+                .is("parameter", "Expr.dt.add_business_days(holidays)"),
             "a date that is no business day, given `roll` as `raise` by its default, which Polars \
              finds at execution: the data decide",
         )

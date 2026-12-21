@@ -7,6 +7,7 @@
 //! to `Int64` on each side. The original grid of `eq_missing` and `ne_missing` holds the same
 //! comparison on the left and an `Int64` column on the right.
 
+use super::rolling::where_a_literal_does_not_cast;
 use dageist_catalog::allowed::{Context, Outer, Representative};
 use dageist_engine_contract::{RefusalSource, Rule};
 use dageist_fuzz::grid::{Choices, Grid, Known, Pattern, Verdicts};
@@ -105,20 +106,19 @@ fn verdicts() -> Verdicts<Outcome> {
     })
 }
 
-fn known_literal_casts() -> Known<Kind> {
-    Known::new(
+fn known_literal_casts() -> Vec<Known<Kind>> {
+    where_a_literal_does_not_cast(
         Kind::BuildRefusesOnly,
-        Pattern::new(),
         "the value does not fit the dtype it is given, or is a string given Boolean, so the \
          catalogue builds no literal to compare and the step engine refuses the step before the \
          walk is asked (#225)",
+        &["conversion from", "casting from", "cannot cast "],
     )
-    .saying_one_of(&["conversion from", "casting from", "cannot cast "])
 }
 
 fn known() -> Vec<Known<Kind>> {
-    vec![
-        known_literal_casts(),
+    let mut known = known_literal_casts();
+    known.extend([
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().is("value", "null").one_of(
@@ -184,7 +184,7 @@ fn known() -> Vec<Known<Kind>> {
         .saying("Polars panicked: out-of-range date"),
         Known::new(
             Kind::SetAside,
-            Pattern::new(),
+            Pattern::new().contains_one_of("dtype", ["Date", "Duration", "Time", "String", "none"]),
             "Polars refuses to compare the two dtypes at all, a string or a date literal with a \
              column of integers, which the grid of comparisons with a literal judges; this grid \
              asks only whether the key is elementwise",
@@ -195,7 +195,8 @@ fn known() -> Vec<Known<Kind>> {
             "could not evaluate",
             "got invalid or ambiguous dtypes",
         ]),
-    ]
+    ]);
+    known
 }
 
 #[test]
@@ -331,5 +332,5 @@ fn a_missing_comparison_cast_to_int64_agrees_with_polars_as_a_key_beside_a_colum
         });
     assert_eq!(grid.size(), 22_520);
     grid.judge(|point| key_question().judge(original_case(point)))
-        .assert_agree(&[known_literal_casts()], 15_760);
+        .assert_agree(&known_literal_casts(), 15_760);
 }

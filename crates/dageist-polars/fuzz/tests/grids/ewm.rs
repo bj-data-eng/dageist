@@ -668,13 +668,14 @@ fn known() -> Vec<Known<Kind>> {
             .saying("the catalogue refuses to build the step"),
             Known::new(
                 Kind::BuildRefusesOnly,
-                Pattern::new(),
+                Pattern::new().contains_one_of("call", [" min_samples "]),
                 "the catalogue holds an integer literal to the range the parameter of Python's \
                  binding takes, a negative count of samples or one past the width of its unsigned \
                  integer, and refuses one outside it when it builds the step, as Python does; the \
                  walk reads no value of a literal (#259)",
             )
-            .saying("takes an integer `"),
+            .saying("takes an integer `")
+            .shared(),
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new().one_of("receiver", SCHEMA_DIFFERS_FROM_EXECUTION),

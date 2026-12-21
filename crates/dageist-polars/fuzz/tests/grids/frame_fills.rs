@@ -92,7 +92,9 @@ use polars::prelude::{
 };
 use serde_json::{Map, Value, json};
 
-use super::rolling::{Form, NO_CLASS, given, known_unbuildable, select};
+use super::rolling::{
+    Form, NO_CLASS, given, known_unbuildable, select, where_a_literal_does_not_cast,
+};
 use super::value_methods::{Operand, operands};
 
 const SHIFT: &str = "LazyFrame.shift";
@@ -631,6 +633,19 @@ fn limits() -> Choices<Option<Written>> {
             _ => label.to_owned(),
         },
     )
+}
+
+/// The limits that a fill refuses when the step is built: the integers of the unthinned axis of the
+/// limits that are negative or past an index of 32 bits.
+fn limits_out_of_range() -> Vec<String> {
+    literals::edge_integers()
+        .iter()
+        .filter(|(_, written)| {
+            matches!(written, Written::Integer(number)
+                if *number < 0 || *number > i64::from(u32::MAX))
+        })
+        .map(|(label, _)| label.to_owned())
+        .collect()
 }
 
 fn strategies() -> Choices<&'static str> {
@@ -1448,14 +1463,29 @@ fn known_unbuildable_here() -> Vec<Known<Kind>> {
     vec![
         Known::new(
             Kind::Unbuildable,
-            Pattern::new(),
+            Pattern::new().one_of(
+                "step",
+                [
+                    "fill_null a flag as Boolean supertype unset",
+                    "fill_null a number with a fraction as Float64 supertype unset",
+                    "fill_null an integer as Int64 supertype unset",
+                    "fill_null max",
+                    "fill_null mean",
+                    "fill_null min",
+                    "fill_null one",
+                    "fill_null zero",
+                    "shift filled",
+                ],
+            ),
             "the grid asks Polars for the table a step gives to judge what a select does after it, \
              and a step Polars refuses at execution makes no table",
         )
         .saying("Polars cannot make the table of the step"),
         Known::new(
             Kind::Unbuildable,
-            Pattern::new(),
+            Pattern::new()
+                .is("step", "shift filled")
+                .one_of("engine", ["streaming", "the one Polars picks"]),
             "the grid asks Polars for the table a step gives to judge what a select does after it, \
              and a step Polars panics on makes no table (a Polars bug candidate, #292)",
         )
@@ -1594,7 +1624,48 @@ fn known_by_design() -> Vec<Known<Kind>> {
         .saying("rule values-meet-in-count"),
         Known::new(
             Kind::WalkRefusesOnly,
-            Pattern::new(),
+            Pattern::new().one_of("strategy", ["max", "mean", "min", "one", "zero"]),
+            "Polars refuses a strategy that a dtype does not take, the smallest, the largest, the \
+             mean, zero or one of a list, an array, a struct, strings, nulls or Booleans, only \
+             where the column holds a null it computes the fill of, and resolves and executes the \
+             same step on a table of no row, of no null in the column or of nulls alone, where a \
+             mean has no value to take; the tables were measured on a column that holds nulls: \
+             stricter by design",
+        )
+        .saying_one_of(&[
+            "tables of Polars at Execution: fill null strategy not yet supported",
+            "tables of Polars at Execution: fill-null strategy",
+            "tables of Polars at Execution: `mean` operation not supported",
+            "rule struct-is-filled-forward-or-backward",
+        ]),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().is("given", "zero"),
+            "Polars refuses a strategy that a dtype does not take, the smallest, the largest, the \
+             mean, zero or one of a list, an array, a struct, strings, nulls or Booleans, only \
+             where the column holds a null it computes the fill of, and resolves and executes the \
+             same step on a table of no row, of no null in the column or of nulls alone, where a \
+             mean has no value to take; the tables were measured on a column that holds nulls: \
+             stricter by design",
+        )
+        .saying_one_of(&[
+            "tables of Polars at Execution: fill null strategy not yet supported",
+            "tables of Polars at Execution: fill-null strategy",
+            "tables of Polars at Execution: `mean` operation not supported",
+            "rule struct-is-filled-forward-or-backward",
+        ]),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().one_of(
+                "step",
+                [
+                    "fill_null max",
+                    "fill_null mean",
+                    "fill_null min",
+                    "fill_null one",
+                    "fill_null zero",
+                ],
+            ),
             "Polars refuses a strategy that a dtype does not take, the smallest, the largest, the \
              mean, zero or one of a list, an array, a struct, strings, nulls or Booleans, only \
              where the column holds a null it computes the fill of, and resolves and executes the \
@@ -1768,10 +1839,10 @@ fn known_in_memory_methods() -> Vec<Known<Kind>> {
 
 /// The values a catalogue refuses to build a step with, where the walk reads no value of a literal.
 fn known_ranges() -> Vec<Known<Kind>> {
-    vec![
+    [
         Known::new(
             Kind::BuildRefusesOnly,
-            Pattern::new(),
+            Pattern::new().is("count", "-1"),
             "the catalogue holds an integer literal to the range the parameter of Python's binding \
              takes, a negative count or limit, or one past an index of 32 bits, and refuses one \
              outside it when it builds the step, as Python does; the walk reads no value of a \
@@ -1780,14 +1851,24 @@ fn known_ranges() -> Vec<Known<Kind>> {
         .saying("takes an integer `"),
         Known::new(
             Kind::BuildRefusesOnly,
-            Pattern::new(),
-            "the value does not cast to the dtype it is given: an integer out of its range, a \
+            Pattern::new().one_of("limit", limits_out_of_range()),
+            "the catalogue holds an integer literal to the range the parameter of Python's binding \
+             takes, a negative count or limit, or one past an index of 32 bits, and refuses one \
+             outside it when it builds the step, as Python does; the walk reads no value of a \
+             literal (#259)",
+        )
+        .saying("takes an integer `"),
+    ]
+    .into_iter()
+    .chain(where_a_literal_does_not_cast(
+        Kind::BuildRefusesOnly,
+        "the value does not cast to the dtype it is given: an integer out of its range, a \
              float that overflows it or a number given the dtype Null. The engine refuses the step \
              when it builds the literal, as Python's lit does, and the walk allows it, though it \
              could foretell it by casting the value as the catalogue does (#225)",
-        )
-        .saying_one_of(&["conversion from `", "casting from ", "cannot cast "]),
-    ]
+        &["conversion from `", "casting from ", "cannot cast "],
+    ))
+    .collect::<Vec<_>>()
 }
 
 /// The values a step is filled with, in each form an expression takes.
@@ -1868,7 +1949,17 @@ fn known_counts() -> Vec<Known<Kind>> {
     vec![
         Known::new(
             Kind::PolarsRefusesOnly,
-            Pattern::new(),
+            Pattern::new().contains_one_of(
+                "value",
+                [
+                    " as Float",
+                    "as String",
+                    "string literal",
+                    "null as",
+                    " a typed null",
+                    " one value",
+                ],
+            ),
             "Polars reads the count of shift as an integer that fits an index and is no null, at \
          execution, and refuses a float, a string, a null or a number beyond them; the walk reads \
          no value of a count (#229)",

@@ -369,12 +369,27 @@ fn known_ddof() -> Vec<Known<Kind>> {
     ]
 }
 
+/// The shares outside 0 to 1, as the unthinned axis of the shares holds them: each number at an
+/// edge that is below 0 or above 1, and the largest of the column of integers.
+fn shares_outside_0_to_1() -> Vec<String> {
+    literals::every_value()
+        .iter()
+        .filter(|(_, written)| {
+            let kind = kind_of_share(written);
+            matches!(written, Written::Integer(_) | Written::Float(_))
+                && (kind.ends_with("below 0") || kind.ends_with("above 1"))
+        })
+        .map(|(label, _)| format!("the literal {label}"))
+        .chain(["the largest of the column of integers".to_owned()])
+        .collect()
+}
+
 /// A share that Polars refuses and the walk does not read, and a null that it folds.
 fn known_shares() -> Vec<Known<Kind>> {
     vec![
         Known::new(
             Kind::PolarsRefusesOnly,
-            Pattern::new(),
+            Pattern::new().one_of("share", shares_outside_0_to_1()),
             "a share outside 0 to 1 is refused by Polars for each column it computes a quantile of, \
              and the walk does not read the value of a share (#224)",
         )

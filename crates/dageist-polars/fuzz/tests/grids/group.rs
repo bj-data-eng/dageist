@@ -39,6 +39,8 @@ use dageist_polars_fuzz::world::{Column, World};
 use dageist_polars_fuzz::{fixture_engine, with_engine};
 use serde_json::{Value, json};
 
+use super::rolling::{STRING_AS_1D, entries_the_tables_refuse};
+
 /// One column of each class of the world.
 fn classes() -> Choices<Column> {
     World::get().classes("class")
@@ -193,16 +195,29 @@ fn known_a_literal_without_dtype_beside_a_nested_dtype(axis: &'static str) -> Kn
     ])
 }
 
+/// The calls whose lines of the committed tables of dtypes and of options refuse with the schema
+/// that Polars works out in a select, which is another dtype than its rows give.
+fn calls_whose_schema_differs_from_the_rows() -> Vec<String> {
+    entries_the_tables_refuse(&["the schema says"], |_| true)
+}
+
 /// What the tables measured in a select that a group by does not do, which the walk keeps.
-fn known_measured_in_a_select() -> Known<Kind> {
-    Known::new(
-        Kind::WalkRefusesOnly,
-        Pattern::new(),
-        "in a select Polars works out a schema of another dtype than the rows give for these, which \
-         the tables refuse; in a group by it does not, and the walk keeps the refusal the tables \
-         record for the method",
-    )
-    .saying("the schema says")
+fn known_measured_in_a_select() -> Vec<Known<Kind>> {
+    let calls = calls_whose_schema_differs_from_the_rows();
+    ["method", "form", "then", "predicate"]
+        .map(|axis| {
+            Known::new(
+                Kind::WalkRefusesOnly,
+                methods(axis, &calls.iter().map(String::as_str).collect::<Vec<_>>()),
+                "in a select Polars works out a schema of another dtype than the rows give for a \
+                 call whose lines of the committed tables refuse with the schema it says, which \
+                 the tables refuse; in a group by it does not, and the walk keeps the refusal \
+                 the tables record for the method",
+            )
+            .saying("the schema says")
+            .shared()
+        })
+        .into()
 }
 
 /// What the tables do not measure on a list or an array of an inner dtype.
@@ -370,36 +385,76 @@ fn known_numeric_arguments(axis: &'static str) -> Vec<Known<Kind>> {
 }
 
 /// A string cast to a number where the tables were measured with the string `1d`.
-fn known_strings_measured_as_1d() -> Known<Kind> {
-    Known::new(
-        Kind::WalkRefusesOnly,
-        Pattern::new(),
-        "the tables were measured with the string 1d, which is no number, and Polars casts the \
-         string of a number, or a null of `String`, where the walk keeps the refusal of the tables \
-         (#226)",
-    )
-    .saying_one_of(&[
+fn known_strings_measured_as_1d() -> Vec<Known<Kind>> {
+    let of_a_string = entries_the_tables_refuse(&STRING_AS_1D, |fields| {
+        fields.len() == 5 && fields[1] == "-" && fields[2] == "String"
+    });
+    let of_any = entries_the_tables_refuse(&STRING_AS_1D, |_| true);
+    let said = [
         "tables of Polars at Execution: conversion from `str`",
         "tables of Polars at Execution: cannot unpack series of type `str`",
         "tables of Polars at Execution: casting from Utf",
-    ])
+    ];
+    vec![
+        Known::new(
+            Kind::WalkRefusesOnly,
+            methods(
+                "method",
+                &of_a_string.iter().map(String::as_str).collect::<Vec<_>>(),
+            )
+            .is("class", "String"),
+            "the tables were measured with the string 1d, which is no number, and Polars casts the \
+             string of a number, or a null of `String`, where the walk keeps the refusal of the \
+             tables (#226); the line names each call that the committed tables refuse on a String \
+             column with that message",
+        )
+        .saying_one_of(&said)
+        .shared(),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            methods(
+                "predicate",
+                &of_any.iter().map(String::as_str).collect::<Vec<_>>(),
+            ),
+            "the tables were measured with the string 1d, which is no number, and Polars casts the \
+             string of a number, or a null of `String`, where the walk keeps the refusal of the \
+             tables (#226); the line names each call that the committed tables refuse with that \
+             message, in a predicate",
+        )
+        .saying_one_of(&said)
+        .shared(),
+    ]
 }
 
 /// A Boolean, a string, or a null of the dtype `Null` met by a numeric literal without an explicit
 /// dtype.
-fn known_a_literal_without_dtype_beside_booleans_strings_and_nulls() -> Known<Kind> {
-    Known::new(
-        Kind::PolarsRefusesOnly,
-        Pattern::new(),
-        "Polars refuses a numeric literal without an explicit dtype met by a bitwise operation \
-         with a Boolean or a null of the dtype `Null`, or compared with a string, which the walk \
-         leaves to the tables (#227)",
-    )
-    .saying_one_of(&[
+fn known_a_literal_without_dtype_beside_booleans_strings_and_nulls() -> Vec<Known<Kind>> {
+    let said = [
         "is not supported Hint: cast the Boolean",
         "`bitand` operation not supported for dtype `null`",
         "cannot compare string with numeric",
-    ])
+    ];
+    let calls = entries_the_tables_refuse(&said, |_| true);
+    let calls: Vec<&str> = calls.iter().map(String::as_str).collect();
+    ["form", "predicate"]
+        .map(|axis| {
+            let pattern = methods(axis, &calls);
+            Known::new(
+                Kind::PolarsRefusesOnly,
+                if axis == "form" {
+                    pattern.is("class", "Null")
+                } else {
+                    pattern
+                },
+                "Polars refuses a numeric literal without an explicit dtype met by a bitwise \
+                 operation with a Boolean or a null of the dtype `Null`, or compared with a \
+                 string, which the walk leaves to the tables (#227); the line names each call that \
+                 the committed tables refuse with these words",
+            )
+            .saying_one_of(&said)
+            .shared()
+        })
+        .into()
 }
 
 // ---------------------------------------------------------------------------
@@ -536,8 +591,6 @@ fn keys_verdicts() -> Verdicts<Outcome> {
 fn keys_known() -> Vec<Known<Kind>> {
     let mut known = vec![
         known_a_literal_without_dtype_beside_a_nested_dtype("class"),
-        known_a_literal_without_dtype_beside_booleans_strings_and_nulls(),
-        known_measured_in_a_select(),
         known_elements_not_measured(),
         known_reverse_of_non_numeric_arrays("form"),
         known_a_duration_window_beside_an_integer_key("form"),
@@ -625,6 +678,8 @@ fn keys_known() -> Vec<Known<Kind>> {
         )
         .saying("kept-order-needs-keys-of-the-rows"),
     ];
+    known.extend(known_measured_in_a_select());
+    known.extend(known_a_literal_without_dtype_beside_booleans_strings_and_nulls());
     known.extend(known_group_arguments("form"));
     known.extend(known_numeric_arguments("form"));
     known.extend(known_nested_values("form"));
@@ -791,8 +846,6 @@ fn aggregates_verdicts() -> Verdicts<Outcome> {
 fn every_aggregate_over_every_class_is_what_polars_says_in_agg() {
     let mut known = vec![
         known_elements_not_measured(),
-        known_strings_measured_as_1d(),
-        known_measured_in_a_select(),
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().is("method", "Expr.gather"),
@@ -807,6 +860,8 @@ fn every_aggregate_over_every_class_is_what_polars_says_in_agg() {
         )
         .saying("expected: integer type"),
     ];
+    known.extend(known_measured_in_a_select());
+    known.extend(known_strings_measured_as_1d());
     known.extend(super::by_and_bounds::known_in_the_grids_of_every_method(
         "method",
     ));
@@ -914,7 +969,6 @@ fn listed_verdicts() -> Verdicts<Outcome> {
 fn what_does_not_aggregate_in_agg_is_what_polars_says_and_gives_a_list_of_its_dtype() {
     let mut known = vec![
         known_elements_not_measured(),
-        known_measured_in_a_select(),
         known_a_literal_without_dtype_beside_a_nested_dtype("class"),
         known_reverse_of_non_numeric_arrays("then"),
         known_a_duration_window_beside_an_integer_key("then"),
@@ -959,6 +1013,7 @@ fn what_does_not_aggregate_in_agg_is_what_polars_says_and_gives_a_list_of_its_dt
         )
         .saying("Polars gives List(UInt"),
     ];
+    known.extend(known_measured_in_a_select());
     known.extend(known_group_arguments("then"));
     listed_verdicts().assert_agree(&known, 300);
 }
@@ -1088,7 +1143,7 @@ fn shortcuts_known() -> Vec<Known<Kind>> {
     vec![
         Known::new(
             Kind::BuildRefusesOnly,
-            Pattern::new(),
+            Pattern::new().contains_one_of("shortcut", ["head n -", "tail n -"]),
             "the catalogue holds an integer literal to the range the parameter of Python's binding \
              takes, a negative count of rows, and refuses one outside it when it builds the step, \
              as Python does; the walk reads no literal's value (#259)",
@@ -1401,10 +1456,7 @@ fn predicates_verdicts() -> Verdicts<Outcome> {
 fn predicates_known() -> Vec<Known<Kind>> {
     let one = Pattern::new().is("predicates", "one");
     let mut known = vec![
-        known_measured_in_a_select(),
-        known_strings_measured_as_1d(),
         known_a_literal_without_dtype_beside_a_nested_dtype("class"),
-        known_a_literal_without_dtype_beside_booleans_strings_and_nulls(),
         known_elements_not_measured(),
         known_cast_target_the_document_cannot_write("predicate"),
         known_a_duration_window_beside_an_integer_key("predicate"),
@@ -1586,6 +1638,9 @@ fn predicates_known() -> Vec<Known<Kind>> {
         )
         .saying("Polars never ends"),
     ];
+    known.extend(known_measured_in_a_select());
+    known.extend(known_strings_measured_as_1d());
+    known.extend(known_a_literal_without_dtype_beside_booleans_strings_and_nulls());
     known.extend(known_null_predicates());
     known.extend(known_group_arguments("predicate"));
     known.extend(known_numeric_arguments("predicate"));

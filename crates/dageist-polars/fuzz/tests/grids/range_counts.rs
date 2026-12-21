@@ -1131,7 +1131,8 @@ fn a_range_of_literal_bounds_is_counted_as_polars_makes_it_and_never_asked_to_pa
             Kind::NotCounted,
             Pattern::new(),
             "the range is of more than a million values, which the engine does not ask Polars to \
-             make, so that its count is not known",
+             make, so that its count is not known: it holds of every cell whose range is that \
+             long, whatever its shape, span, interval and closing",
         )
         .saying("more than a million")];
         known.push(

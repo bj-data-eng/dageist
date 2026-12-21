@@ -80,7 +80,9 @@ use dageist_polars_fuzz::world::{Column, World};
 use polars::prelude::Engine;
 use serde_json::{Map, Value, json};
 
-use super::rolling::{ExpressionContext, Form, given, known_unbuildable, select};
+use super::rolling::{
+    ExpressionContext, Form, given, known_unbuildable, select, where_a_literal_does_not_cast,
+};
 
 /// The entries the grids hold.
 const SAMPLE: &str = "Expr.sample";
@@ -995,27 +997,25 @@ type Without = fn(Pattern) -> Vec<Pattern>;
 /// that give no replacement.
 fn known_shared(without: Without) -> Vec<Known<Kind>> {
     let mut known: Vec<Known<Kind>> = known_unbuildable();
-    known.extend([
-        Known::new(
-            Kind::BuildRefusesOnly,
-            Pattern::new(),
-            "the value does not cast to the dtype it is given: an integer out of its range, a \
-             string that does not parse as a number of it, a float that overflows it. The step \
-             engine refuses the step when it builds the literal, as Python's lit does, and the \
-             walk allows it, though it could foretell it by casting the value as the catalogue \
-             does (#225)",
-        )
-        .saying_one_of(&["conversion from `", "casting from ", "cannot cast "])
-        .shared(),
+    known.extend(where_a_literal_does_not_cast(
+        Kind::BuildRefusesOnly,
+        "the value does not cast to the dtype it is given: an integer out of its range, a \
+         string that does not parse as a number of it, a float that overflows it. The step \
+         engine refuses the step when it builds the literal, as Python's lit does, and the \
+         walk allows it, though it could foretell it by casting the value as the catalogue \
+         does (#225)",
+        &["conversion from `", "casting from ", "cannot cast "],
+    ));
+    known.extend(["size", "given"].map(|axis| {
         Known::new(
             Kind::WalkRefusesOnly,
-            Pattern::new(),
+            Pattern::new().contains_one_of(axis, ["n=null", "fraction=null"]),
             "the table of the schema refuses a cast of an integer to the dtype Null, which the \
              null given as the count or the fraction is, where Polars folds it (#228)",
         )
         .saying("to `null` failed")
-        .shared(),
-    ]);
+        .shared()
+    }));
     known.extend(without(Pattern::new()).into_iter().map(|pattern| {
         Known::new(
             Kind::PolarsRefusesOnly,
@@ -1212,7 +1212,37 @@ const SORT_KEYS: [&str; 5] = [
 fn known_of_the_walk_counts() -> Vec<Known<Kind>> {
     vec![Known::new(
         Kind::WalkRefusesOnly,
-        Pattern::new(),
+        Pattern::new().one_of(
+                "context",
+                [
+                    "aggregate > condition.value",
+                    "filter > over.order_by",
+                    "filter > over.partition_by",
+                    "group_key > condition.value",
+                    "group_key > over.order_by",
+                    "group_key > over.partition_by",
+                    "select > condition.value",
+                    "select > over.order_by",
+                    "select > over.partition_by",
+                    "sort",
+                    "sort > condition.value",
+                    "sort > over.order_by",
+                    "sort > over.partition_by",
+                    "window",
+                ],
+            ),
+        "a count that may be the rows, as the length of the table and a fraction of 1 are, or a \
+         value beside a column, in a window and as a key, is refused by the walk as it refuses any \
+         count the data or the arguments decide, where Polars accepts it: stricter by design \
+         (#232)",
+    )
+    .saying_one_of(&COUNT_WORDS)
+    .shared(),
+    Known::new(
+        Kind::WalkRefusesOnly,
+        Pattern::new()
+                .is("method", "Expr.list.sample")
+                .contains_one_of("given", ["n=a column", "n=a head of a scalar"]),
         "a count that may be the rows, as the length of the table and a fraction of 1 are, or a \
          value beside a column, in a window and as a key, is refused by the walk as it refuses any \
          count the data or the arguments decide, where Polars accepts it: stricter by design \

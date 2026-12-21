@@ -491,7 +491,10 @@ fn known() -> Vec<Known<Kind>> {
     known.push(
         Known::new(
             Kind::PolarsRefusesOnly,
-            Pattern::new(),
+            Pattern::new().one_of(
+                "holidays",
+                ["[null] as List(Date)", "a column of Date imploded"],
+            ),
             "a null among the holidays, which Polars finds when it reads the rows: the data decide",
         )
         .saying("nulls found in holiday list values")

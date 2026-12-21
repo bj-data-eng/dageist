@@ -48,10 +48,12 @@
 //! - `Expr.rolling` groups by a window, which is #243, and `Expr.rolling_map` takes a Python
 //!   function.
 
-use dageist_catalog::allowed::{Context, Outer};
+use dageist_catalog::allowed::{Context, Outer, Representative};
 use dageist_catalog::{Entry, Reason as LeftOutReason};
 use dageist_engine_contract::DocumentDtype;
-use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Scale, Verdicts};
+use dageist_fuzz::grid::{
+    Choices, Grid, Judged, Kind as GridKind, Known, Pattern, Scale, Verdicts,
+};
 use dageist_polars::polars_types::from_polars_dtype;
 use dageist_polars_fuzz::axes;
 use dageist_polars_fuzz::contexts;
@@ -822,34 +824,193 @@ fn by_contexts_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
+/// The axes of the grids on which a class stands, as a column, a literal or a null of it, a key, a
+/// pair, an operand or an argument: the grids that cross every class of the world with a method
+/// name the class in the label of one of them, such as `receiver`, `other` or `operand`.
+pub(super) const CLASS_AXES: [&str; 18] = [
+    "receiver",
+    "other",
+    "operand",
+    "by",
+    "column",
+    "first key",
+    "second key",
+    "first old",
+    "holidays",
+    "patterns",
+    "replace_with",
+    "base",
+    "count",
+    "index",
+    "k",
+    "n",
+    "value",
+    "receiver form",
+];
+
+/// The words of the labels of the classes a document can write no literal or null of: those of a
+/// list, an array, a struct and a decimal.
+const NO_LITERAL: [&str; 5] = ["List(", "Array(", "Struct(", "Decimal(", "empty lists"];
+
+/// The words of the labels of the classes the tables have no class of: Binary, Categorical and
+/// Enum, and a list or an array of a list, an array or a struct.
+const NO_TABLE_CLASS: [&str; 6] = [
+    "Binary",
+    "Categorical",
+    "Enum",
+    "(List(",
+    "(Array(",
+    "(Struct(",
+];
+
+/// The cells no grid can build for the class of a literal or a null: one line for each axis of
+/// [`CLASS_AXES`], as each names the cells where its axis holds a class of the words the reason
+/// speaks of. A grid has some of the axes, so every line is shared. `of_a_list` is the reason of
+/// the first line, which a grid may word for its own call.
+pub(super) fn unbuildable_classes(of_a_list: &'static str) -> Vec<Known<Kind>> {
+    CLASS_AXES
+        .into_iter()
+        .flat_map(|axis| {
+            [
+                Known::new(
+                    Kind::Unbuildable,
+                    Pattern::new().contains_one_of(axis, NO_LITERAL),
+                    of_a_list,
+                )
+                .saying("types in no")
+                .shared(),
+                Known::new(
+                    Kind::Unbuildable,
+                    Pattern::new().contains_one_of(axis, NO_TABLE_CLASS),
+                    "the tables have no class of the dtype, so no literal of it can be made",
+                )
+                .saying("the tables have no class of the dtype")
+                .shared(),
+            ]
+        })
+        .collect()
+}
+
 /// The cells no grid can build.
 pub(super) fn known_unbuildable() -> Vec<Known<Kind>> {
-    vec![
+    let mut known = unbuildable_classes(
+        "the editor writes no literal or null of a list, an array or a struct, so none stands \
+         as the receiver or as the key of that class, nor one of a class whose dtype a \
+         document cannot write",
+    );
+    known.extend(["receiver", "by"].map(|axis| {
         Known::new(
             Kind::Unbuildable,
-            Pattern::new(),
-            "the editor writes no literal or null of a list, an array or a struct, so none stands \
-             as the receiver or as the key of that class, nor one of a class whose dtype a \
-             document cannot write",
-        )
-        .saying("types in no")
-        .shared(),
-        Known::new(
-            Kind::Unbuildable,
-            Pattern::new(),
-            "the tables have no class of the dtype, so no literal of it can be made",
-        )
-        .saying("the tables have no class of the dtype")
-        .shared(),
-        Known::new(
-            Kind::Unbuildable,
-            Pattern::new(),
-            "a pivot's aggregate is given the values of its group cast to the dtype of the key, \
-             and a document holds no word for a dtype such as Binary, Categorical or Enum",
+            Pattern::new()
+                .is("context", "pivot aggregate")
+                .contains_one_of(axis, NO_CLASS),
+            "a pivot's aggregate is given the values of its group cast to the dtype of the \
+                 key, and a document holds no word for a dtype such as Binary, Categorical or \
+                 Enum",
         )
         .saying("a document holds no dtype word for")
-        .shared(),
-    ]
+        .shared()
+    }));
+    known
+}
+
+/// The names of the classes of `Representative::ALL` that `keep` holds, as the grids label them: a
+/// class names its column, and the names are those of the unthinned axis of the classes, which a
+/// quick run thins and a full run holds whole.
+pub(super) fn classes_where(keep: impl Fn(Representative) -> bool) -> Vec<String> {
+    Representative::ALL
+        .into_iter()
+        .filter(|class| keep(*class))
+        .map(|class| class.name().to_owned())
+        .collect()
+}
+
+/// The dtypes a literal is given in the grids, as the unthinned axis of the dtype words holds them:
+/// every dtype that a literal can be given, which `none` is not.
+pub(super) fn given_dtypes() -> Vec<String> {
+    literals::dtype_words()
+        .iter()
+        .filter(|(_, word)| word.is_some())
+        .map(|(label, _)| label.to_owned())
+        .collect()
+}
+
+/// The axes whose labels write a value with the dtype it is given, as `-128 as Int8`.
+pub(super) const TYPED_AXES: [&str; 7] = [
+    "operand", "other", "value", "count", "index", "size", "literal",
+];
+
+/// The lines of the cells where a literal is given a dtype that the value does not cast to: one
+/// for a grid with an axis of the dtype given, and one for each axis of [`TYPED_AXES`], as a grid
+/// has some of them. `kind` and `reason` are the line's, which each grid words for its call.
+pub(super) fn where_a_literal_does_not_cast<K: GridKind>(
+    kind: K,
+    reason: &'static str,
+    said: &[&'static str],
+) -> Vec<Known<K>> {
+    let given = given_dtypes();
+    let typed: Vec<String> = given.iter().map(|dtype| format!(" as {dtype}")).collect();
+    std::iter::once(Pattern::new().one_of("dtype", given))
+        .chain(
+            TYPED_AXES
+                .into_iter()
+                .map(|axis| Pattern::new().contains_one_of(axis, typed.clone())),
+        )
+        .map(|pattern| {
+            Known::new(kind, pattern, reason)
+                .saying_one_of(said)
+                .shared()
+        })
+        .collect()
+}
+
+/// The words of the refusals that the tables record for a string of a number, which they were
+/// measured with as the string `1d`, so that Polars casts what they refuse: its failed conversion,
+/// the unpacking of a string as a number and the cast of a string to a Boolean.
+pub(super) const STRING_AS_1D: [&str; 3] = [
+    "conversion from `str`",
+    "cannot unpack series of type `str`",
+    "casting from Utf",
+];
+
+/// The lines of the committed tables of dtypes and of options that refuse with a message holding
+/// one of `words`, each as its fields: the entry, then the parameter, the receiver and the argument
+/// for a line of a dtype, or the receiver and the options for a line of an option, and the outcome
+/// last. As the reader of each table does (`DtypeLine::parse` and `OptionLine::parse`), a line is
+/// split into the count of fields of its table, the last of them free text, because the message of
+/// a refusal can hold the separator.
+pub(super) fn lines_the_tables_refuse(words: &[&str]) -> Vec<Vec<String>> {
+    use dageist_catalog::allowed::table::{DTYPES, OPTIONS};
+    [(DTYPES, 5), (OPTIONS, 4)]
+        .into_iter()
+        .flat_map(|(table, count)| table.lines().map(move |line| (line, count)))
+        .filter(|(line, _)| !line.starts_with('#') && !line.is_empty())
+        .map(|(line, count)| {
+            line.splitn(count, " | ")
+                .map(str::to_owned)
+                .collect::<Vec<String>>()
+        })
+        .filter(|fields| {
+            fields.last().is_some_and(|outcome| {
+                outcome.starts_with("refused ") && words.iter().any(|word| outcome.contains(word))
+            })
+        })
+        .collect()
+}
+
+/// The entries of the lines [`lines_the_tables_refuse`] gives, once each, that `keep` accepts.
+pub(super) fn entries_the_tables_refuse(
+    words: &[&str],
+    keep: impl Fn(&[String]) -> bool,
+) -> Vec<String> {
+    let mut entries: Vec<String> = lines_the_tables_refuse(words)
+        .into_iter()
+        .filter(|fields| keep(fields))
+        .map(|fields| fields[0].clone())
+        .collect();
+    entries.sort();
+    entries.dedup();
+    entries
 }
 
 /// The dtypes the tables have no class of, which no call is told of.
@@ -891,7 +1052,7 @@ fn known() -> Vec<Known<Kind>> {
             ),
             Known::new(
                 Kind::WalkRefusesOnly,
-                Pattern::new(),
+                Pattern::new().is("context", "pivot aggregate"),
                 "Polars lets an aggregate that gives a value for each row of its group stand in a \
                  pivot where the walk refuses it: stricter by design",
             )
@@ -1040,7 +1201,10 @@ fn known_polars() -> Vec<Known<Kind>> {
         .saying("`quantile` should be between"),
         Known::new(
             Kind::BuildRefusesOnly,
-            Pattern::new(),
+            Pattern::new().contains_one_of(
+                "call",
+                [" min_samples ", " window_size ", " ddof ", " seed "],
+            ),
             "the catalogue holds an integer literal to the range the parameter of Python's binding \
              takes, a count of values, of samples or of the deviation's divisor, negative or out \
              of the range of its unsigned integer, and refuses one outside it when it builds the \

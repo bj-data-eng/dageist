@@ -30,6 +30,8 @@ use dageist_polars_fuzz::world::World;
 use polars::prelude::{DataFrame, DataType, NamedFrom, Series};
 use serde_json::{Value, json};
 
+use super::rolling::{STRING_AS_1D, lines_the_tables_refuse};
+
 /// Where a value is evaluated: the aggregates of a group, its `having`, or a select, the control.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Context {
@@ -623,6 +625,24 @@ const ROLLING_BY: [&str; 9] = [
 /// gives it.
 const EWM_BY: [&str; 2] = ["Expr.ewm_mean_by(by)", "Expr.ewm_sum_by(by)"];
 
+/// The parameters of the methods of the `str` namespace that the committed tables refuse for the
+/// string `1d` given as the argument, which are the counts and the lengths of a string.
+fn strings_given_a_count_or_a_length() -> Vec<String> {
+    let mut parameters: Vec<String> = lines_the_tables_refuse(&STRING_AS_1D)
+        .into_iter()
+        .filter(|fields| {
+            fields.len() == 5
+                && fields[0].starts_with("Expr.str.")
+                && fields[1] != "-"
+                && fields[3] == "String"
+        })
+        .map(|fields| format!("{}({})", fields[0], fields[1]))
+        .collect();
+    parameters.sort();
+    parameters.dedup();
+    parameters
+}
+
 fn given_known() -> Vec<Known<Kind>> {
     let paired = || Pattern::new().is("stands", "as an operand");
     vec![
@@ -866,10 +886,11 @@ fn given_known() -> Vec<Known<Kind>> {
         .saying("must not contain duplicates"),
         Known::new(
             Kind::WalkRefusesOnly,
-            Pattern::new(),
+            Pattern::new().one_of("method", strings_given_a_count_or_a_length()),
             "the tables were measured with the string 1d, which is no number, and the world's \
              strings are of digits, which Polars casts to the count or the length of a string \
-             method, in a select as well (#226)",
+             method, in a select as well (#226); the line names each parameter of a method of the \
+             `str` namespace that the committed tables refuse for a string given to it",
         )
         .saying_one_of(&[
             "tables of Polars at Execution: conversion from `str`",
