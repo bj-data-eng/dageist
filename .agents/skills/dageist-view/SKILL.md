@@ -6,19 +6,20 @@ description: This skill tells how to build, change and check the dageist React v
 # Dageist View
 
 The repository guide sets the boundary of the view, its packages and its
-required checks. [The how-to](../../../docs/how-to.md#check-the-view) gives the
-commands. This skill holds the choices that the guide and the how-to leave
-open. TypeScript follows `pisct:pragmatic-typescript`.
+required checks. [The checks reference](references/check-and-run-the-view.md)
+says what each check adds to the guide and how to run the view. This skill holds
+the choices that the guide and the references leave open. TypeScript follows
+`pisct:pragmatic-typescript`.
 
 ## Work In A Browser First
 
-- Show a change in a browser. Check the change in the same browser. Use Vite's
-  development server and the bridge, as
-  [the how-to](../../../docs/how-to.md#work-on-the-view-in-a-browser)
+- Show a change in a browser. Check the change in the same browser. Use the
+  development server of Vite and the bridge, as
+  [the checks reference](references/check-and-run-the-view.md#work-in-a-browser)
   describes. The view builds in seconds, and the host builds in minutes.
-  [The how-to](../../../docs/how-to.md#work-on-the-view-in-the-application-window)
-  lists the items that need the application window. Open the window only for
-  these items.
+  [The same reference](references/check-and-run-the-view.md#work-in-the-application-window)
+  lists the items that need the application window. Open the window for these
+  items.
 - Some capabilities, such as a second window, come from the native host alone.
   Make a real implementation of such a capability in the Tauri host. Put the
   capability in the contract of `@dageist/host`. In the browser, use a thin
@@ -53,7 +54,7 @@ at a time, as the user names it.
   hand.
 - The primitive components come from shadcn/ui, and the boxes of the canvas
   come from React Flow UI. Both are copied as source, as
-  [the explanation](../../../docs/explanation.md#how-the-view-is-divided)
+  [the structure reference](references/view-structure.md#components-copied-as-source)
   describes. Copy only the components that are in use. Keep each copy close to
   upstream. List every change in the README beside it. Before you port a React
   Flow UI component, compare it with the React Flow release in use.
@@ -66,7 +67,21 @@ at a time, as the user names it.
 
 ## Tests
 
-As [the how-to](../../../docs/how-to.md#check-the-view) describes, the tests of
-the view cover its data layers but not its drawing. Start a correction to a
+As [the checks reference](references/check-and-run-the-view.md#the-checks)
+describes, the tests of the view cover its data layers and leave its drawing
+without tests. Start a correction to a
 tested layer with its failing test, as in Rust. Components use prepared values
 only.
+
+## References
+
+- [The structure of the view](references/view-structure.md): the parts, the
+  boundaries, the copied components, the window frame, the keyboard behavior and
+  the host contract.
+- [The decisions of the step editor](references/step-editor.md): what the editor
+  draws and why.
+- [What the editor cannot express](references/what-the-editor-cannot-express.md):
+  the declared gaps and the corpus.
+- [Check and run the view](references/check-and-run-the-view.md): the checks, the
+  browser, the application window, the formatter and the suppression of a lint
+  finding.

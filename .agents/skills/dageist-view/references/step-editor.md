@@ -150,3 +150,23 @@ The view decides none of this. The engine makes the three edits that add a metho
 replace it and take it away. The engine also offers and refuses what stands in each location.
 [The step that groups](../../dageist-catalogue/references/the-step-that-groups.md) names the owner
 of each of these facts.
+
+## Where The Contract Between The Editor And The Engine Is Held
+
+The editor draws the document that the host sends and asks the engine for each edit, offer and
+verdict. A window never builds or changes a document, as the module comment of
+[editor.tsx](../../../../ui/packages/steps/src/editor.tsx) holds. Each part of the contract has one
+owner:
+
+| Part | Owner |
+| --- | --- |
+| One request for an action, against the revision drawn, that the host makes whole or refuses with the index of the edit | [editor.tsx](../../../../ui/packages/steps/src/editor.tsx), [editSession.ts](../../../../ui/packages/steps/src/editSession.ts), [document.rs](../../../../crates/dageist-tauri/src/document.rs) |
+| The revision of a host, which starts at the milliseconds since the Unix epoch, and the reload after a restart | `first_revision` in [document.rs](../../../../crates/dageist-tauri/src/document.rs), [editSession.ts](../../../../ui/packages/steps/src/editSession.ts) |
+| The graph revision that a report was made at | [graphRevisions.ts](../../../../ui/packages/steps/src/model/graphRevisions.ts) |
+| The newest request only, and the retry of a failure that may pass | [latest.ts](../../../../ui/packages/steps/src/model/latest.ts) |
+| The lists that ask while open, and what they say while they wait | [ask.ts](../../../../ui/packages/steps/src/ask.ts), [engineLists.ts](../../../../ui/packages/steps/src/engineLists.ts) |
+| The commands `offers_at`, `wraps_at`, `candidate_fits`, `read_literal`, `option_offers` and `step_entries` | [offers.rs](../../../../crates/dageist-tauri/src/offers.rs) |
+| What the person has begun and not finished | [drafts.tsx](../../../../ui/packages/steps/src/drafts.tsx), [waiting.ts](../../../../ui/packages/steps/src/model/waiting.ts) |
+| The arguments of an edit | [requests.ts](../../../../ui/packages/steps/src/model/requests.ts) |
+| The settings of a new part, a hole for an expression included | [starting.rs](../../../../crates/dageist-editor/src/document/edit/starting.rs) |
+| The values as one line, with a dash for a null and an ellipsis where more follow | [values.ts](../../../../ui/packages/steps/src/model/values.ts) |

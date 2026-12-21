@@ -330,7 +330,9 @@ impl WireTarget {
                 owner: "dageist-engine-contract".to_owned(),
                 binary: "wire-fuzz".to_owned(),
                 properties: PROPERTIES.map(|(name, _)| property_id(name)).to_vec(),
-                source_references: vec!["docs/explanation.md#the-wire-and-the-worker".to_owned()],
+                source_references: vec![
+                    "crates/dageist-engine-contract/src/wire/mod.rs".to_owned(),
+                ],
                 format: CaseFormat::new(id, 1).expect("a case format"),
                 generator_identity: GeneratorIdentity::new(
                     "dageist-engine-contract::wire-bytes",

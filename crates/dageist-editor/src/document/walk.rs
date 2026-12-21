@@ -17,6 +17,11 @@
 //! The tables are measured, so what they cannot say is not guessed: an expression
 //! whose dtype is not known where a method follows it is not asked from there
 //! on, and the walk says it cannot tell.
+//!
+//! An expression that begins with a hole waits for a function, so the walk puts its questions off
+//! until one is picked. An expression that begins with a connected input is walked as a literal of
+//! the dtype of that input, so the lines of the tables for a literal judge it. A name without a
+//! connected input leaves what follows it unknown.
 
 mod arguments;
 mod by_index;

@@ -6,7 +6,8 @@
 //!
 //! The reading never waits behind a query: the machine's memory and the worker's size come from
 //! the system, and the worker's own count is asked of it as a probe that is answered beside the
-//! work. See [the explanation](../../../docs/explanation.md#how-the-memory-is-read).
+//! work. The module documentation of crates/dageist-engine-client/src/memory.rs describes the
+//! probe.
 
 use std::sync::Arc;
 

@@ -10,8 +10,13 @@
 //!
 //! A scan or a materialization returns a handle. A handle is an opaque lease on a native resource
 //! of the worker. The client ties every clone of a handle to one lease. When the last clone drops,
-//! the client will queue a release of the epoch and the token of the handle. A new worker starts
-//! with an empty registry and a new epoch, so a handle of a retired worker is stale.
+//! the client will queue a release of the epoch and the token of the handle. The client keeps
+//! releases apart from calls, so calls at capacity cannot discard a release.
+//!
+//! A request keeps the leases of its inputs until it ends, so a release for them waits for that
+//! end. The worker keeps the data of an input while a request that holds a lease on it runs. A
+//! release that names an epoch that has ended is discarded. A new worker starts with an empty
+//! registry and a new epoch, so a handle of a retired worker is stale.
 //!
 //! # Pipes
 //!

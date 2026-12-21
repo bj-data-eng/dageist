@@ -1,8 +1,9 @@
 # Omit A Deprecated Form
 
 Polars deprecates some forms of a parameter. dageist
-[omits](../../../../docs/explanation.md#the-omitted-forms) such a form from the
-catalogue, but only where its replacement is catalogued.
+[omits](omitted-forms.md) such a form from the catalogue. The rule that a form
+is omitted only where its replacement is catalogued is in
+[`omitted.rs`](../../../../crates/dageist-catalog/src/omitted.rs).
 
 Name a rule in `Rule` in `crates/dageist-engine-contract/src/refusal.rs`. Its
 statement, in `rule_statement` in `crates/dageist-catalog/src/allowed/rules.rs`,
@@ -20,3 +21,7 @@ Then refresh [the tables](refresh-the-tables.md), the
 [snapshots that the host writes](../../../../docs/reference/host-snapshots.md#refresh-a-snapshot)
 and the public API audit of the engine. Also name the rule in `RULE_NAMES` of
 the view, in `ui/packages/host/src/contract.ts`.
+
+A form on which Polars panics, and which it keeps current, needs a rule and a
+grid. The list in `omitted.rs` holds the deprecated forms only. The page
+[omitted-forms.md](omitted-forms.md) lists these rules.

@@ -5,9 +5,11 @@
 //! `dt.date` of a `String` column has a schema, and fails only at execution.
 //! So the tables are built by executing each combination on a few rows of
 //! the dtype, including a null, and on an empty table, and a combination is
-//! allowed only when the schema and both executions succeed. There are three,
+//! allowed only when the schema and both executions succeed. There are four,
 //! each a text file under `api/catalogue/`, one combination to a line, sorted:
 //!
+//! - the **table of counts**: each context that an expression can end in, with an expression that
+//!   gives one value, as many values as the table has rows, or another number of values;
 //! - the **dtype table**: each expression method on a receiver of each [representative
 //!   dtype](dageist_catalog::allowed::Representative), and, for each expression parameter, with an
 //!   argument of each of them;

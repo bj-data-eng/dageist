@@ -4,8 +4,8 @@
 //!
 //! The table is the walk tests' own, whose columns are `a` (`Int64`), `b` (`String`), `f`
 //! (`Boolean`) and `k` (`Int64`). Every expected value is worked out by hand from what Python
-//! Polars 2.2.0 does with three rows of them and from the explanation of the catalogue, not read
-//! from a run.
+//! Polars 2.2.0 does with three rows of them and from the rules of the catalogue, not read from a
+//! run.
 
 use crate::support::{
     RequestContext, call, col_then, column_argument, document, engine_context, expression_from,

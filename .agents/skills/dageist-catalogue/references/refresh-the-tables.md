@@ -2,7 +2,8 @@
 
 The files `counts.txt`, `dtypes.txt`, `contexts.txt` and `options.txt` in
 [api/catalogue/](../../../../api/catalogue/dtypes.txt) hold what Polars does with every combination
-of the catalogue. [The tables](the-tables.md) tells what each file holds. The `tables` target makes
+of the catalogue. [The tables](the-tables.md) tells what each file holds, and [counts of
+values](counts-of-values.md) tells where each fact about `counts.txt` lives. The `tables` target makes
 the files again. A failed comparison names the changed file and some of the lines that differ. The
 generator is in `crates/dageist-polars/fuzz/tests/tables/`.
 

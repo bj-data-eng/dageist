@@ -803,6 +803,9 @@ pub fn serve(listener: &TcpListener, bridge: Bridge) -> io::Result<()> {
 /// table kept in that application's cache and the graph `workspace`, until the process is
 /// stopped. Prints the address it listens on.
 ///
+/// The bridge leaves its workspace open when the process stops. The workspace will then pack after
+/// every [`Options::pack_every`](dageist::workspace::Options::pack_every) commits, 100 by default.
+///
 /// The bridge serves its connections from other threads, and this thread runs the file dialogs
 /// they ask for, because the platform runs a dialog on the main thread.
 ///

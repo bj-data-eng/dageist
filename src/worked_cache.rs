@@ -1,4 +1,16 @@
 //! Retaining successful graph work for an open workspace.
+//!
+//! A result belongs to one node and one engine generation. A lookup finds a result when the key of
+//! the node equals the key that made it. The key of a source holds its path, its format and the
+//! identity of its file. The key of a transform holds its document and its inputs, which carry the
+//! identity of each source file below it.
+//!
+//! The module `source_stamp` says what the identity of a file holds. A walk stages the results
+//! that it made. The workspace publishes them after the host checks the snapshot and observes the
+//! files again. A retired engine generation loses its staged results.
+//!
+//! The cache holds at most 96 results, 8 MiB of weight and two versions of each node. A parked
+//! output frame lets the worker retire while it is idle.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fmt;

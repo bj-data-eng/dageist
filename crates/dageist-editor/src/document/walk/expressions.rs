@@ -229,7 +229,7 @@ impl Walker<'_> {
                 // it open, is not told by the tables, which hold the dtypes of columns: Polars
                 // keeps it open beside the expressions it is combined with, and finds no supertype
                 // of it and a `Datetime`, so the supertype is left not known where the function
-                // finds the supertype of its expressions (#227).
+                // finds the supertype of its expressions.
                 let kept_dynamic = |operand: &Operand| coerces(root.entry_id()) && operand.dynamic;
                 let given: Vec<(&str, Representative)> = root_arguments
                     .iter()
@@ -2706,7 +2706,7 @@ fn refused_by_a_rule(verdict: &Verdict) -> bool {
 /// A root function that flattens its inputs and is given only inputs that give
 /// none gives none for the walk too, where Polars answers function by function. Polars flattens the
 /// keys of a window's order where they are more than one, and the receiver of `list.concat`, as
-/// well, and there the walk still gives none (#419).
+/// well, and there the walk still gives none.
 fn gives_none_given(call: &Call, operands: &[(String, Operand)], is_method: bool) -> bool {
     let joined = |name: &str| matches!(name, "predicates" | "constraints");
     let none_beside_the_joined = operands

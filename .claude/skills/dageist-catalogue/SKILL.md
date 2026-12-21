@@ -15,13 +15,40 @@ are in the command inventory of the repository guide and in the references of
 this skill. The instructions below do not repeat them. `dageist-fuzz` tells how
 to build, run and judge a grid or a campaign.
 
-The references of this skill hold these procedures:
+The references of this skill hold these procedures and facts:
 
 - [add-entries.md](references/add-entries.md): add entries to the catalogue.
 - [omit-a-deprecated-form.md](references/omit-a-deprecated-form.md): omit a
   deprecated form.
 - [refresh-the-tables.md](references/refresh-the-tables.md): refresh the tables
   of allowed combinations.
+- [the-tables.md](references/the-tables.md): the four tables of allowed
+  combinations, and where each fact about them lives.
+- [the-catalogue.md](references/the-catalogue.md): the owners of each fact
+  about the catalogue and the checks that hold it to Polars.
+- [counts-of-values.md](references/counts-of-values.md): find the owner of each
+  fact about counts of values, and the checks that a change to a count needs.
+- [functions-of-several-expressions.md](references/functions-of-several-expressions.md):
+  the rules, source files and grids of list literals, business-day calls and
+  the functions that read several expressions.
+- [frame-steps.md](references/frame-steps.md): the facts of the frame steps
+  that keep, number, fill, shift, clear, reshape or reduce the rows of a table.
+- [the-step-that-groups.md](references/the-step-that-groups.md): the calls of a
+  step that groups, and the aggregation context.
+- [lists-arrays-and-structs.md](references/lists-arrays-and-structs.md): how
+  the tables read lists, arrays and structs.
+- [omitted-forms.md](references/omitted-forms.md): the left-out items, the
+  omitted forms, the rules that refuse a panic and the panics that no rule
+  refuses.
+- [patterns.md](references/patterns.md): the pattern kind, how Polars decides
+  that a pattern is valid, and the methods that take or match patterns.
+- [ranges-and-repeats.md](references/ranges-and-repeats.md): how the engine
+  counts ranges and repeats, and which ranges it refuses.
+- [polars-panics.md](references/polars-panics.md): the calls on which Polars
+  panics of a size or a count, and the checks that refuse them.
+- [temporal-kinds.md](references/temporal-kinds.md): the time zone kind, the
+  duration string, the parts of a temporal value and the functions that make
+  one.
 
 A batch is a group of Polars operations that are catalogued together under one
 issue and that land as one pull request.
@@ -98,7 +125,7 @@ issue and that land as one pull request.
   accepted review, reviewers read only that fix.
 - **The engine stays strict where Polars skips a part.** A refusal of a part
   that Polars skips is stricter by design. It is not a gap to close.
-  [The explanation](../../../docs/explanation.md#what-the-tables-are-checked-against)
+  [How A Case Is Judged](../dageist-fuzz/references/how-a-case-is-judged.md#a-subexpression-that-polars-does-not-evaluate)
   states this principle.
 
   Where Polars panics in some contexts on a form that it is meant to refuse,

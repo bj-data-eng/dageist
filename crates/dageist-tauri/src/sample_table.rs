@@ -6,8 +6,7 @@
 //! open between calls, report its shape as a serializable view and answer
 //! blocks as the raw bytes of a frame: the number of each row and a report of
 //! the block, written as strings here, and then the block's Arrow IPC stream, which
-//! the view reads. The frame is in
-//! [the reference](../../../docs/reference.md#the-block-frame).
+//! the view reads. [`crate::block`] describes the frame.
 //!
 //! The commands are thin: the functions beside them answer, so that a host
 //! other than Tauri can serve the same views.
@@ -98,6 +97,8 @@ impl TableView {
 
 /// Lets one command at a time check for the sample and generate it, so two
 /// commands arriving together never write it at once or read it half written.
+///
+/// The engine serializes the writes of generators of one folder with a lock file beside it.
 #[derive(Debug, Default)]
 pub struct SampleGate {
     generating: Mutex<()>,

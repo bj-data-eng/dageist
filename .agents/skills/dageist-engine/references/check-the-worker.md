@@ -54,5 +54,6 @@ pisct run --timeout-seconds 3600 -- cargo build --offline --locked \
 
 With Cargo's default target directory, the worker is `target/debug/dageist-polars-engine`. With
 `CARGO_TARGET_DIR`, look for `debug/dageist-polars-engine` under that directory. Give the absolute
-path of the worker to a host that runs without `embedded-polars` through `DAGEIST_POLARS_ENGINE`. The
-client captures the panic message that the worker writes to its standard error.
+path of the worker to a host that runs without `embedded-polars` through `DAGEIST_POLARS_ENGINE`.
+[How the host finds the worker](../../dageist-host/references/build-and-launch.md#how-the-host-finds-the-worker)
+gives the rule. The client captures the panic message that the worker writes to its standard error.

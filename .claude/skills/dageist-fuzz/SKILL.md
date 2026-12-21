@@ -21,6 +21,9 @@ The references of this skill hold the procedures and the commands:
   seed, focused campaigns, kept cases and limits.
 - [worker-parity.md](references/worker-parity.md): how to hold a grid to the
   real worker.
+- [how-a-case-is-judged.md](references/how-a-case-is-judged.md): what the
+  campaign target concludes from a case, the order in which it judges a
+  difference and the outcomes of a run.
 - [framework.md](references/framework.md): how to check the framework itself.
 
 ## Build A Grid

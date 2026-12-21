@@ -3511,7 +3511,7 @@ fn known_empty_selections() -> Vec<Known<Kind>> {
                 .one_of("given", BESIDE_A_COLUMN)
                 .is("nesting", "the operand of an operator"),
             "the walk does not tell arithmetic on a struct, which Polars does field by field: a limit the \
-             walk has by design, which the explanation names among what the walk cannot tell",
+             walk has by design",
         )
         .saying("arithmetic on a `Struct`"),
     );

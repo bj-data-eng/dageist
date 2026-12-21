@@ -302,8 +302,7 @@ pub enum Rule {
     /// of literals up in as a `Series` of the dynamic dtype, which it cannot build, and panics. The
     /// dynamic literals fall back to `Int32`, beside which another integer dtype is refused, or
     /// panics where a group by or a window function evaluates it in the in-memory engine. Give the
-    /// literals a dtype, or cast the column to `Int32`. A list kept dynamic by `list.head`,
-    /// `explode` or `concat_list` is not handled yet, for the catalogue holds none of them.
+    /// literals a dtype, or cast the column to `Int32`.
     LookupListIsTyped,
     /// A parameter that Polars reads as one value is given one: not the rows, not a count of
     /// values that the data or the arguments decide, and, for the `n` of `shift` and `diff` and the

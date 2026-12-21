@@ -56,6 +56,7 @@ and the ordering comparisons are examples.
 
 ## Related References
 
+- [the-tables.md](the-tables.md) tells where each fact about the four tables lives.
 - [the-step-that-groups.md](the-step-that-groups.md) tells how a step that groups is held.
 - [lists-arrays-and-structs.md](lists-arrays-and-structs.md) tells how the tables read the
   nested dtypes.

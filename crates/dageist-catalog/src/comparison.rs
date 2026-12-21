@@ -2,6 +2,9 @@
 //!
 //! Each is an entry of the catalogue, a method of an expression that takes what
 //! the column is compared with as `other`.
+//!
+//! Python spells each comparison of this list as an operator, such as `==`. `eq_missing` and
+//! `ne_missing` are plain method calls, so they are entries beside this list.
 
 /// A comparison of a column with a value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

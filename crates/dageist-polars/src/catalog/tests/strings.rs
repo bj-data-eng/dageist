@@ -626,7 +626,7 @@ fn the_fields_a_pattern_names_are_the_struct_polars_works_out_of_its_groups() {
 
 // ---------------------------------------------------------------------------
 // The methods that take a pattern, against what Polars' documentation shows and what Python
-// Polars 2.1 gives: the expected cells are written here by hand.
+// Polars 2.2.0 gives: the expected cells are written here by hand.
 
 fn pattern(regex: &str) -> Argument {
     Argument::Pattern(regex.to_owned())

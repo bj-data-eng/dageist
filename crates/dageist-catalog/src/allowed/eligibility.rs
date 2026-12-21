@@ -58,8 +58,12 @@ pub fn rule_refusal(rule: Rule) -> Refusal {
     )
 }
 
-/// A refusal by `rule` that adds a clause to its statement: what the case line does not show, as a
+/// A refusal by `rule` that adds a clause to its statement: what the case line leaves out, as a
 /// parameter, a value or a dtype that was given, in dageist's words or Polars' own error.
+///
+/// The clause holds a parameter, a value or the dtype of an argument. The case line has the
+/// receiver and the entry already. Where the case line says all of it, [`rule_refusal`] raises the
+/// rule with its statement alone.
 pub fn rule_refusal_because(rule: Rule, said: &impl fmt::Display) -> Refusal {
     Refusal::new(
         RefusalSource::Rule(rule),

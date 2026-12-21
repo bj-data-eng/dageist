@@ -3,8 +3,8 @@
 //!
 //! Every expected value is worked out by hand from the table below, whose
 //! columns are `a` (`Int64`), `b` (`String`), `f` (`Boolean`) and `k`
-//! (`Int64`), and from what the explanation says of the contexts and the
-//! rules, not read from a run.
+//! (`Int64`), and from the contexts and the rules of the catalogue, not read
+//! from a run.
 
 use crate::support::{
     RequestContext, call, col_then, column_argument, document, engine_context, expression_from,

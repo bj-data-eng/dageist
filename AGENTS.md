@@ -20,11 +20,19 @@ its type check, lint and format check are required gates for every change
 under `ui/`. The view is built with React, Tailwind CSS and Vite.
 
 This repository's own skills are in [.agents/skills/](.agents/skills/):
-`dageist-catalogue` for any change to what the engine allows, refuses or
-reports, `dageist-fuzz` for building, running and judging grids and campaigns,
-`dageist-polars` for the pinned Polars and findings about Polars, and
-`dageist-view` for work under `ui/`. `.claude/skills/` holds identical copies
-of them; a change to a skill changes both copies.
+
+- `dageist-catalogue` for any change to what the engine allows, refuses or
+  reports.
+- `dageist-engine` for the engine contract, the client, the worker, the run of a
+  document, engine failures, and the tests and measurements at that boundary.
+- `dageist-fuzz` for building, running and judging grids and campaigns.
+- `dageist-host` for work in `crates/dageist-tauri`: its IPC commands, the
+  bridge, the block frame, its build and its checks.
+- `dageist-polars` for the pinned Polars and findings about Polars.
+- `dageist-view` for work under `ui/`.
+
+`.claude/skills/` holds identical copies of them; a change to a skill changes
+both copies.
 
 Every text dageist shows or holds follows [TERMINOLOGY.md](TERMINOLOGY.md): the
 view, refusals and errors, documentation, comments, test names and identifiers.
@@ -87,6 +95,7 @@ and current source establishes behavior.
 | Rust dependency resolution | [Cargo.lock](Cargo.lock) |
 | Host identity and dependencies | [crates/dageist-tauri/Cargo.toml](crates/dageist-tauri/Cargo.toml) |
 | Window, bundle, view location and content security policy | [crates/dageist-tauri/tauri.conf.json](crates/dageist-tauri/tauri.conf.json) |
+| The host's commands, the bridge and the settings that `tauri.conf.json` cannot explain | [dageist-host skill](.agents/skills/dageist-host/SKILL.md), [host-configuration.md](.agents/skills/dageist-host/references/host-configuration.md) |
 | Webview permissions | [crates/dageist-tauri/capabilities/](crates/dageist-tauri/capabilities/) |
 | Polars adapter, dependencies and pinned features | [crates/dageist-polars/Cargo.toml](crates/dageist-polars/Cargo.toml) |
 | The native access that only tests use, behind the adapter's `test-util` feature | [crates/dageist-polars/src/lib.rs](crates/dageist-polars/src/lib.rs), [engine.rs](crates/dageist-polars/src/engine.rs) |
@@ -104,7 +113,7 @@ and current source establishes behavior.
 | Native builders and words shown by the step editor | [crates/dageist-polars/src/catalog/](crates/dageist-polars/src/catalog/mod.rs), [en.toml](crates/dageist-editor/src/catalog/en.toml) |
 | Engine frames, messages and compatibility digest | [contract wire module](crates/dageist-engine-contract/src/wire/mod.rs), [catalogue compatibility composition](crates/dageist-catalog/src/engine_compatibility.rs) |
 | The subprocess engine supervisor and native worker entry points | [client](crates/dageist-engine-client/src/lib.rs), [shared worker](crates/dageist-polars/src/engine_worker/mod.rs), [standalone binary](crates/dageist-polars/src/bin/dageist-polars-engine.rs), [host startup](crates/dageist-tauri/src/startup.rs) |
-| What the window shows of the machine's and the worker's memory: the reading, the question the worker answers beside its work, and the host command | [client](crates/dageist-engine-client/src/memory.rs), [contract](crates/dageist-engine-contract/src/memory.rs), [worker](crates/dageist-polars/src/engine_worker/memory.rs), [host](crates/dageist-tauri/src/memory.rs), [view](ui/apps/desktop/src/MemoryStatus.tsx); [the explanation](docs/explanation.md#how-the-memory-is-read) |
+| What the window shows of the machine's and the worker's memory: the reading, the question the worker answers beside its work, and the host command | [client](crates/dageist-engine-client/src/memory.rs), [contract](crates/dageist-engine-contract/src/memory.rs), [worker](crates/dageist-polars/src/engine_worker/memory.rs), [host](crates/dageist-tauri/src/memory.rs), [view](ui/apps/desktop/src/MemoryStatus.tsx) |
 | The step document, its editing and its validation walk | [crates/dageist-editor/src/document/](crates/dageist-editor/src/document/mod.rs) |
 | The notation of a step document's text form, its tree with line and column spans and its printing, without Polars | [crates/dageist-syntax/src/](crates/dageist-syntax/src/lib.rs); its fuzz target [tests/notation_fuzz/](crates/dageist-syntax/tests/notation_fuzz/main.rs) |
 | Native document execution and counted replay | [crates/dageist-polars/src/execution.rs](crates/dageist-polars/src/execution.rs) |
@@ -119,17 +128,18 @@ and current source establishes behavior.
 | The command line and the bridge that serves the commands to a browser | [cli.rs](crates/dageist-tauri/src/cli.rs), [bridge.rs](crates/dageist-tauri/src/bridge.rs) |
 | The view's IPC calls, their shapes and the decoders that read what the host sends | [ui/packages/host/src/](ui/packages/host/src/contract.ts) |
 | Snapshots of what the host's commands return, which the decoders' tests read | [ui/packages/host/fixtures/](ui/packages/host/fixtures/catalogue.json) |
-| The corpus of step documents the host writes for the view's tests, and how it is made | [crates/dageist-tauri/src/corpus/](crates/dageist-tauri/src/corpus/mod.rs), [the explanation](docs/explanation.md#the-corpus-of-step-documents) |
+| The corpus of step documents the host writes for the view's tests, and how it is made | [crates/dageist-tauri/src/corpus/](crates/dageist-tauri/src/corpus/mod.rs), [the view's test of it](.agents/skills/dageist-view/references/what-the-editor-cannot-express.md#how-the-corpus-test-rebuilds-a-document) |
+| What the step editor declares it cannot draw, and the four tests that hold it to the engine and the host | [limits.ts](ui/packages/steps/src/model/limits.ts), [the reference](.agents/skills/dageist-view/references/what-the-editor-cannot-express.md) |
 | The view's packages and what each may depend on | each `package.json` under [ui/apps/](ui/apps/desktop/package.json) and [ui/packages/](ui/packages/) |
 | The view's bundler and design tokens | [ui/apps/desktop/vite.config.ts](ui/apps/desktop/vite.config.ts), [ui/apps/desktop/src/styles.css](ui/apps/desktop/src/styles.css) |
 | View toolchain, scripts and compiler settings | [ui/package.json](ui/package.json), [ui/package-lock.json](ui/package-lock.json), [ui/tsconfig.json](ui/tsconfig.json), [ui/tsconfig.node.json](ui/tsconfig.node.json) |
 | View lint rules, formatter settings and test settings | [ui/.oxlintrc.json](ui/.oxlintrc.json), [ui/.oxfmtrc.json](ui/.oxfmtrc.json), [ui/vitest.config.ts](ui/vitest.config.ts) |
-| Architecture and integration boundaries | [docs/explanation.md](docs/explanation.md) |
+| Architecture and integration boundaries | [src/lib.rs](src/lib.rs), [the engine boundary](.agents/skills/dageist-engine/references/engine-boundary.md), [the view structure](.agents/skills/dageist-view/references/view-structure.md), [the host skill](.agents/skills/dageist-host/SKILL.md) |
 | The terms every text uses, dageist's own terms and the parts of a refusal's message | [TERMINOLOGY.md](TERMINOLOGY.md) |
-| Documentation navigation and source locations | [README.md](README.md), [docs/reference.md](docs/reference.md) |
+| Documentation navigation and source locations | [README.md](README.md), [docs/user-guide.md](docs/user-guide.md), [the packages page](docs/reference/packages.md) |
 | Licensing and dependency attribution | [LICENSE](LICENSE), [NOTICE.md](NOTICE.md) |
 | Public API audits, their targets and the pinned rustdoc toolchain | [api/generator/](api/generator/src/lib.rs) |
-| Polars release source and the tag it is pinned to | [.gitmodules](.gitmodules), the submodule's commit, [vendored sources](docs/reference.md#vendored-sources) |
+| Polars release source and the release it is pinned to | [.gitmodules](.gitmodules), the submodule's commit, [NOTICE.md](NOTICE.md), [the move procedure](.agents/skills/dageist-polars/references/move-polars.md) |
 
 When sources disagree, report exact paths and revisions. Do not guess, silently
 rewrite another authority, or widen the task to reconcile them.
@@ -139,7 +149,8 @@ rewrite another authority, or widen the task to reconcile them.
 Dageist is a Rust-first visual studio for dataframe pipelines. Users compose
 sources, joins, transforms, aggregations and outputs such as tables, charts and
 file sinks as a directed acyclic graph on a canvas. Follow the
-[architecture explanation](docs/explanation.md).
+[engine boundary](.agents/skills/dageist-engine/references/engine-boundary.md) for the engine and the
+[host skill](.agents/skills/dageist-host/SKILL.md) for the host.
 
 Rust owns application behavior: the graph model, validation, execution, state
 and every value the view displays. Put that behavior in the core or in crates the
@@ -168,7 +179,7 @@ features are composed. `ui/packages/host` is the only package that knows Tauri
 or the bridge's transport.
 `ui/packages/design` holds primitive components and knows no domain. Each
 feature has its own package, exports one entry file and never imports another
-feature. Follow the [view structure](docs/explanation.md#how-the-view-is-divided).
+feature. Follow the [view structure](.agents/skills/dageist-view/references/view-structure.md).
 Decoders in `ui/packages/host` read what the host sends and refuse a value of
 the wrong shape instead of trusting a type assertion.
 
@@ -268,7 +279,7 @@ Source remains authoritative; never hand-edit generated artifacts.
 
 | Artifact | Owner and procedures |
 | --- | --- |
-| Raster icons in `crates/dageist-tauri/icons/` | [icon procedure](docs/how-to.md#regenerate-the-application-icons) from `icon.svg` |
+| Raster icons in `crates/dageist-tauri/icons/` | [icon procedure](.agents/skills/dageist-host/references/regenerate-the-icons.md) from `icon.svg` |
 | `ui/package-lock.json` | npm, from [ui/package.json](ui/package.json) |
 | `ui/dist/` (ignored) | `npm --prefix ui run build` |
 | `ui/packages/host/fixtures/*.json` | the host's snapshot tests, each from what its command returns; [the host snapshots page](docs/reference/host-snapshots.md) lists each test, its files, its refresh command and the steps after a refresh |
@@ -278,7 +289,7 @@ Source remains authoritative; never hand-edit generated artifacts.
 | `crates/dageist-tauri/gen/` (ignored) | `tauri-build`, during any build of `dageist-tauri` |
 | `crates/dageist-fuzz/tests/fixtures/subject/Cargo.lock` | Cargo, from the standalone fixture workspace's manifests; refresh it with the fixture's own Cargo command, never through the root workspace |
 | `api/catalogue/*.txt` | The `tables` test target in `dageist-polars-fuzz` runs the catalogue in Polars; [refresh procedure](.agents/skills/dageist-catalogue/references/refresh-the-tables.md) |
-| `api/public-api.txt`, `api/crates/*.txt`, `api/polars/*.txt` | [api/generator/](api/generator/src/lib.rs); [audit procedures](docs/how-to.md#check-the-public-api-audits) |
+| `api/public-api.txt`, `api/crates/*.txt`, `api/polars/*.txt` | [api/generator/](api/generator/src/lib.rs); [audit procedures](.agents/skills/dageist-polars/references/public-api-audits.md) |
 | `api/generator/Cargo.lock` | Cargo, from [api/generator/Cargo.toml](api/generator/Cargo.toml) |
 
 API generation audits the root crate and each `crates/dageist-*` crate that has
@@ -316,8 +327,8 @@ release build; `--release` builds as Polars builds its wheels and takes the
 longest; `--profile measure` is Polars as its release runs, for the tables and
 the campaigns. Every profile unwinds on a panic, as the
 [`dageist-polars` skill](.agents/skills/dageist-polars/SKILL.md) requires.
-[The explanation](docs/explanation.md#how-dageist-is-built) gives the reasons
-and the measurements.
+[The build profiles reference](.agents/skills/dageist-polars/references/build-profiles.md)
+gives the reasons and the measurements.
 
 Core checks from the repository root. The integration tests inject the native
 adapter.
@@ -402,7 +413,7 @@ cargo test --offline --locked -p dageist-polars
 cargo clippy --offline --locked -p dageist-polars --all-targets --no-deps -- -F unsafe-code -D warnings
 ```
 
-[Check allocator selection](docs/how-to.md#check-native-allocator-selection)
+[Check allocator selection](.agents/skills/dageist-polars/references/build-profiles.md#the-allocator)
 for each executable that runs Polars.
 
 The engine's native test harness, from the repository root. The package
@@ -453,7 +464,11 @@ The `worker_questions` integration target launches the standalone executable
 for parity across questions, frames, previews, connected inputs, table reads,
 metadata, Arrow blocks and sample generation. The `worker_panics` target sends
 the calls Polars panics on of a size or a count through it and holds each refusal
-typed. Build the view before running the host dispatch checks.
+typed. Build the view before running the host dispatch checks. The
+[check-the-worker reference](.agents/skills/dageist-engine/references/check-the-worker.md)
+says what each of these checks covers. It also lists the worker targets of
+`dageist-polars` that this inventory leaves out: `worker_memory`,
+`worker_readings` and `engine_settings`.
 
 ```sh
 cargo test --offline --locked -p dageist-engine-client
@@ -511,12 +526,12 @@ cargo clippy --offline --locked -p dageist-tauri --all-targets --no-deps -- -F u
 ```
 
 The `real_worker` target serves the sample workspace through the worker the `embedded-polars` host starts
-for itself, as [the how-to](docs/how-to.md#check-the-host-through-a-real-worker) says.
+for itself, as [the host check reference](.agents/skills/dageist-host/references/check-the-host.md#check-the-host-through-a-real-worker) says.
 
 API audit checks from the repository root. The tool's own tests and its
 fixtures that run Cargo and rustdoc are in the
-[audit procedures](docs/how-to.md#check-the-api-tool). The last command
-[checks that the application side has no Polars](docs/how-to.md#check-that-the-application-side-has-no-polars):
+[audit procedures](.agents/skills/dageist-polars/references/public-api-audits.md#check-the-tool). The last command
+[checks that the application side has no Polars](.agents/skills/dageist-polars/references/build-profiles.md#the-application-side):
 no package but the adapter, the harness and the host has a package built from
 `vendor/polars` in its dependency tree.
 
@@ -536,7 +551,7 @@ Polars', not dageist's, and do not fail the checks.
 window and runs until it is closed. It is not a finite check; do not supervise
 it as one. Ordinary development uses a separate `measure` worker. The
 `embedded-polars` feature builds the release host with its own worker entry.
-See [the build and launch commands](docs/how-to.md#build-the-application-and-its-engine-worker).
+See [the build and launch commands](.agents/skills/dageist-host/references/build-and-launch.md).
 
 `cargo run --offline --locked -p dageist-tauri -- bridge` serves the host's
 commands to a browser on `127.0.0.1` and runs until it is stopped. It is a

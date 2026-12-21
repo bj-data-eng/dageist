@@ -1,0 +1,82 @@
+# Omitted Forms
+
+The catalogue keeps a form out in three ways. Each way has one owner in the
+source. This page maps the owners and holds the list of panics that no rule
+refuses.
+
+## The Three Lists
+
+- A whole item has no entry. [`left_out.rs`](../../../../crates/dageist-catalog/src/left_out.rs)
+  lists the item with its `Reason`. The comment before `LEFT_OUT` gives the
+  reason of each `NeverOffered` item.
+- A form of one parameter is omitted, and the entry stands.
+  [`omitted.rs`](../../../../crates/dageist-catalog/src/omitted.rs) lists the
+  form with its Polars issue and its rule. [omit-a-deprecated-form.md](omit-a-deprecated-form.md)
+  gives the procedure.
+- A form on which Polars panics is refused by a rule, and the entry stands. The
+  table below lists these rules.
+
+[The catalogue reference](../../../../docs/reference/catalogue.md) lists the
+[left-out items](../../../../docs/reference/catalogue.md#left-out-items) and the
+[omitted forms](../../../../docs/reference/catalogue.md#omitted-forms) in full.
+Its generator reads them from the source.
+
+## The Rules For Forms That Panic
+
+The `Rule` enum in
+[`refusal.rs`](../../../../crates/dageist-engine-contract/src/refusal.rs) says
+what Polars does with each form. The words that the refusal gives are in
+`rule_statement` in
+[`rules.rs`](../../../../crates/dageist-catalog/src/allowed/rules.rs). The walk
+applies the rules in
+[`forms.rs`](../../../../crates/dageist-editor/src/document/walk/forms.rs).
+Each grid holds its rule to Polars. The walk and Polars agree on each cell,
+except the cells that a `Known` line names.
+
+| Rule | The form that it refuses | Grid |
+| --- | --- | --- |
+| `is-in-takes-a-list` | `is_in` of a collection nested as deeply as the value it follows. Polars deprecates this form. | [`membership.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/membership.rs) |
+| `lookup-list-is-typed` | `is_in` of a value made of literals alone, or of an integer other than `Int32`, in a list of numeric literals without an explicit dtype. | [`lookup_without_dtype.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/lookup_without_dtype.rs) |
+| `open-number-is-not-floor-divided-by-a-null` | `floordiv` or `truncdiv` of a numeric literal without an explicit dtype by a null without a numeric dtype. | [`floor_division.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/floor_division.rs) |
+| `moment-is-not-shifted-in-an-open-number` | `shift` of a `Date`, `Datetime`, `Duration` or `Time` with a fill that is a numeric literal without an explicit dtype. | [`shift_fill.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/shift_fill.rs), [`shift_contexts.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/shift_contexts.rs) |
+| `shift-fill-meets-the-shifted-dtype` | `shift` with a fill that has no supertype with the shifted dtype, such as a numeric literal without an explicit dtype as the fill of a `Struct`. | [`literal.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/literal.rs), [`frame_fills.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/frame_fills.rs) |
+| `struct-is-no-bound-of-a-literal` | `clip` of a literal with a `Struct` as a bound. | [`struct_clip.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/struct_clip.rs) |
+| `struct-key-is-not-filled-with-a-number` | `fill_null` of a `Struct` key of a `group_by` with a numeric literal without an explicit dtype. | [`struct_fill_key.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/struct_fill_key.rs) |
+
+The tables never run the form that `is-in-takes-a-list` refuses. They measure
+the current form: a list or an array given to the value. The fuzz target draws
+`is_in` only where a focus names it, so that no case it draws holds the omitted
+form.
+
+## Panics That No Rule Refuses
+
+The worker answers each of these as "Polars panicked". The grid that holds the
+cells names the outcome in a `Known` line.
+
+- `is_in` with a literal receiver and a literal argument that are both numeric
+  literals without an explicit dtype, whatever the values are. The `Known` line
+  is in [`kernels.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/kernels.rs).
+- `floordiv` or `truncdiv` of a float literal by a column of `Boolean`. The
+  kernel borrows the column as a `Series` of floats. The `Known` line is in
+  [`literal.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/literal.rs).
+- `product` or `cum_prod` of a float literal without an explicit dtype. Polars
+  resolves the schema as `Int64` and executes it as `Float64`. It panics where
+  a kernel reads the resolved dtype. A floor division in a select is such a
+  kernel, and so is each group by or window that holds the product. The grids
+  leave the cells out with the reason, in
+  [`floor_division.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/floor_division.rs)
+  and [`shift_fill.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/shift_fill.rs).
+  The grid in
+  [`literals_without_dtype.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/literals_without_dtype.rs)
+  holds the mismatch of the two dtypes in a `Known` line.
+- A `Date` or a `Datetime` out of range as an operand of `concat_list` or
+  `format`. The `Known` lines are in
+  [`gathering.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/gathering.rs),
+  [`horizontal.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/horizontal.rs)
+  and [`lengths.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/lengths.rs).
+- A `Date` out of range as a bound, a replacement or a fill. A `Duration` at the
+  extremes of `Int64` added to or subtracted from a `Date`. A `Datetime` at the
+  edge of `Int64` cast to `String`. The `Known` lines are in
+  [`literal.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/literal.rs),
+  in `known_polars_panics_on_a_value` and
+  `known_datetime_out_of_range_in_string_fill`.
