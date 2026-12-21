@@ -1,13 +1,22 @@
 # Omit A Deprecated Form
 
-A form of a parameter that Polars deprecates is [omitted](../../../../docs/explanation.md#the-omitted-forms), not catalogued, and
-only where the form that replaces it is catalogued. Name a rule in `Rule` in
-`crates/dageist-engine-contract/src/refusal.rs` whose words, in `rule_statement` in
-`crates/dageist-catalog/src/allowed/rules.rs`, say what to give instead, and make the offers refuse the
-form with it, as `forbids_argument` in that file does for `is_in`: the offers, the tables' generator and a run of a document
-read it before they ask Polars. List the form in `crates/dageist-catalog/src/omitted.rs`, with the entry and the
-parameter, the Polars issue and warning, the bug that prompted the omission where there is one, and the rule, and
-teach `step_holding` in `crates/dageist-editor/tests/document/omitted.rs` to build a step that holds it: the test
-there holds each listed form to the walk. Then refresh [the tables](refresh-the-tables.md), the
-[snapshots the host writes](../../../../docs/how-to.md#refresh-the-offers-snapshots) and the public API audit of the engine, and name the rule
-in the view's `RULE_NAMES` in `ui/packages/host/src/contract.ts`.
+Polars deprecates some forms of a parameter. dageist
+[omits](../../../../docs/explanation.md#the-omitted-forms) such a form from the
+catalogue, but only where its replacement is catalogued.
+
+Name a rule in `Rule` in `crates/dageist-engine-contract/src/refusal.rs`. Its
+statement, in `rule_statement` in `crates/dageist-catalog/src/allowed/rules.rs`,
+must say what to give instead. Make the offers refuse the form with this rule,
+as `forbids_argument` in that file does for `is_in`. The offers, the tables'
+generator and a run of a document read the rule before they ask Polars.
+
+List the form in `crates/dageist-catalog/src/omitted.rs`. Give the entry, the
+parameter, the Polars issue and warning, and the rule with it. If a bug caused
+the omission, give it too. Teach `step_holding` in
+`crates/dageist-editor/tests/document/omitted.rs` to build a step that contains
+the form. The test in that file holds each listed form to the walk.
+
+Then refresh [the tables](refresh-the-tables.md), the
+[snapshots that the host writes](../../../../docs/how-to.md#refresh-the-offers-snapshots)
+and the public API audit of the engine. Also name the rule in `RULE_NAMES` of
+the view, in `ui/packages/host/src/contract.ts`.
