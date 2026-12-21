@@ -1,11 +1,11 @@
 # Move Polars To A New Release
 
 `vendor/polars` holds the Polars source at the commit of one Python Polars
-release tag, such as `py-2.2.0`. Python Polars and Polars' Rust crates are
-released separately and from different commits, so a `py-*` tag is the only
-source that matches a Python release. To move to another release, fetch its
-tag into the submodule and check it out; `--depth 1` keeps the submodule
-without history:
+release tag, such as `py-2.2.0`. Python Polars and the Rust crates of Polars
+have separate releases, from different commits. For this reason, a `py-*` tag
+is the only source that matches a Python release. To move to another release,
+fetch its tag into the submodule. Then check out the tag. The option
+`--depth 1` keeps the submodule without history:
 
 ```sh
 git -C vendor/polars fetch --depth 1 origin tag py-2.2.0
@@ -13,18 +13,20 @@ git -C vendor/polars checkout --detach py-2.2.0
 git add vendor/polars
 ```
 
-`git submodule status` then shows the new commit with the tag beside it, and
-`git diff --cached --submodule=short` the commit it replaces. Then bring the
-build into line with the new release:
+`git submodule status` now shows the new commit with the tag beside it.
+`git diff --cached --submodule=short` shows the previous commit. Then make the
+build agree with the new release:
 
-1. Set the toolchain in [rust-toolchain.toml](../../../../rust-toolchain.toml) and the
-   generator's `RUSTDOC_TOOLCHAIN` to the one in
+1. Set the toolchain in [rust-toolchain.toml](../../../../rust-toolchain.toml)
+   and the `RUSTDOC_TOOLCHAIN` of the generator to the one in
    `vendor/polars/rust-toolchain.toml`.
 2. Copy the `hashbrown` and `tikv-jemalloc-sys` entries of `[patch.crates-io]`
-   in `vendor/polars/Cargo.toml` into the root manifest, and add any new patch
-   of a crate dageist builds.
-3. List the features the release builds the `polars` crate with, and set them
-   in [crates/dageist-polars/Cargo.toml](../../../../crates/dageist-polars/Cargo.toml):
+   in `vendor/polars/Cargo.toml` into the root manifest. Also add each new
+   patch of a crate that dageist builds.
+3. Set the features of the `polars` crate in
+   [crates/dageist-polars/Cargo.toml](../../../../crates/dageist-polars/Cargo.toml)
+   to those of the release. Run this command to list the features with which
+   the release builds the crate:
 
    ```sh
    cd vendor/polars
@@ -32,49 +34,58 @@ build into line with the new release:
    cd ../..
    ```
 
-4. Run the [release check](check-against-the-release.md). It
-   names every remaining difference. A package at another version than the
-   release's is moved with
+4. Run the [release check](check-against-the-release.md). It names every
+   remaining difference. If a package has a version other than the release's,
+   move it with
    `cargo update --offline -p <name>@<version> --precise <release version>`.
-   A feature the Python binding turns on in a Polars crate directly is added
-   to the engine's dependency on that crate, unless it only connects Polars to
-   Python.
-5. Check the engine's start-up against the new release. Read
-   `vendor/polars/crates/polars-python/src/on_startup.rs` beside the engine's
-   [start-up module](../../../../crates/dageist-polars/src/startup.rs), which lists what it
-   does of the release's start-up and what it leaves out, each with its reason.
-   A part the release added that does not only connect Polars to Python is done
-   in the module, in the release's order, with a test in
-   [startup.rs](../../../../crates/dageist-polars/tests/startup.rs); a part the release
-   changed, moved or removed is changed the same way; and each part left out
-   still has a reason in the module, whether it only connects Polars to Python
-   or is one of the two that do not.
-6. Build and test the engine, and [refresh the Polars audits](../../../../docs/how-to.md#refresh-the-audits-after-a-change).
-7. [Refresh the tables of allowed combinations](../../dageist-catalogue/references/refresh-the-tables.md)
-   and review them: Polars decides what each combination does, so a new release
-   can allow what was refused and refuse what was allowed. Explain each changed
-   outcome, and say whether each named rule still holds what Polars does not.
-8. [Refresh the step report snapshots](../../../../docs/how-to.md#refresh-the-step-report-snapshots) and
-   review them: they hold Polars' own error messages, which a new release can
-   word differently, and the tables' verdicts on the steps of the sample.
-9. A parameter the release renamed, moved or made keyword-only is held to the
-   refreshed `api/polars/python.txt` by an engine test: the catalogue's
-   keyword-only and starred marks are those of Python's signature.
-10. Check the engine's settings against the release. Read
+   The Python binding turns on some features in Polars crates directly. Add
+   each such feature to the dependency of the engine on its crate. The
+   exception is a feature that only connects Polars to Python.
+5. Check the start-up of the engine against the new release. Read
+   `vendor/polars/crates/polars-python/src/on_startup.rs` beside the
+   [start-up module](../../../../crates/dageist-polars/src/startup.rs) of the
+   engine. That module lists the parts of the start-up of the release that it
+   does and that it leaves out, each with its reason.
+
+   If the release adds a part that does more than connect Polars to Python, do
+   it in the module. Keep the order of the release. Add a test for that part in
+   [startup.rs](../../../../crates/dageist-polars/tests/startup.rs).
+
+   If the release changes, moves or removes a part, make the same change in the
+   module. Make sure that the module still gives a reason for each part that it
+   leaves out. This applies to the parts that only connect Polars to Python,
+   and to the two other parts.
+6. Build the engine. Run its tests. Then
+   [refresh the Polars audits](../../../../docs/how-to.md#refresh-the-audits-after-a-change).
+7. [Refresh the tables of allowed combinations](../../dageist-catalogue/references/refresh-the-tables.md).
+   Then review them. Polars decides what each combination does. For this
+   reason, a new release can allow what the old one refused, and refuse what
+   it allowed. Explain each outcome that changed. For each named rule, say
+   whether it still holds what Polars does not hold.
+8. [Refresh the step report snapshots](../../../../docs/how-to.md#refresh-the-step-report-snapshots).
+   Then review them. They hold Polars' own error messages, which a new release
+   can write differently. They also hold the verdicts of the tables on the
+   steps of the sample.
+9. An engine test holds each parameter that the release renamed, moved or made
+   keyword-only to the refreshed `api/polars/python.txt`. The keyword-only and
+   starred marks of the catalogue are those of Python's signature.
+10. Check the settings of the engine against the release. Read
     `vendor/polars/crates/polars-config/src/lib.rs` for the variables that set
-    the threads, the memory stop and the spill budget, their units and how
-    they are parsed, and `vendor/polars/crates/polars-ooc/src/global_alloc.rs`
-    for the words the allocator writes when it ends the process. The
+    the threads, the memory stop and the spill budget. In that file, also find
+    their units and the way that Polars parses them. Read
+    `vendor/polars/crates/polars-ooc/src/global_alloc.rs` for the words that
+    the allocator writes when it ends the process. The
     [launch environment](../../../../crates/dageist-engine-contract/src/polars/environment.rs)
-    names the variables and recognises the words; the adapter's
-    [engine settings test](../../../../crates/dageist-polars/tests/engine_settings.rs)
-    and [memory stop test](../../../../crates/dageist-polars/tests/worker_memory.rs)
+    names the variables and recognises the words. The adapter's
+    [engine settings test](../../../../crates/dageist-polars/tests/engine_settings.rs) and
+    [memory stop test](../../../../crates/dageist-polars/tests/worker_memory.rs)
     hold both to the release.
 
-Update the tag and commit in the [reference](../../../../docs/reference.md#vendored-sources),
-and name the tag in the commit message.
+Update the tag and the pinned commit in the
+[reference](../../../../docs/reference.md#vendored-sources). Name the tag in the
+commit message of this change.
 
-To confirm that the pinned commit is the release's, compare it with the tag
+To make sure that the pinned commit is the release's, compare it with the tag
 on the Polars repository:
 
 ```sh
@@ -82,5 +93,6 @@ git submodule status vendor/polars
 git -C vendor/polars ls-remote --tags origin py-2.2.0
 ```
 
-The two commits are the same. A fresh clone fetches no Polars tags, so there
-`git submodule status` shows the commit without its tag.
+The two commits are the same. In a fresh clone, the tags stay on the Polars
+repository. For this reason, `git submodule status` in that clone shows the
+commit without its tag.
