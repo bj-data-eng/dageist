@@ -1,6 +1,50 @@
-//! The columns a function picks by their index in the table: the first, the last, and those at the
-//! indices `nth` counts, which Polars reads against the schema of the table the expression is
+//! The columns that a function picks by their index in the table: the first, the last, and those at
+//! the indices of `nth`. Polars reads them against the schema of the table that the expression is
 //! resolved against.
+//!
+//! `first()` and `last()` select the first and the last column of the table. `nth(*indices,
+//! strict)` selects the columns at the indices, in the order written, and counts from the end where
+//! an index is negative. Given names, `first` and `last` are `col(*names).first()` and
+//! `col(*names).last()`. The catalogue has `Expr.first` and `Expr.last` for these. The parameter
+//! `columns` is in the signature and is built as Python builds it, but it is not offered.
+//!
+//! # What the walk reads
+//!
+//! Polars resolves the indices against the table that a step starts from. For the `right_on` of a
+//! join it resolves them against the other table. The walk reads them against the schema it is
+//! given.
+//!
+//! If an index picks one column, the walk gives the name and the dtype in full, as `col` of
+//! that column does. If the indices pick several columns, the walk gives each its name in the order
+//! written. It leaves the dtype of each column open, as it does for `col` of several names. If the
+//! schema is unknown, the walk says so.
+//!
+//! An index can pick zero columns. `nth()` does so, and so does an index that `strict`, set to
+//! false, leaves out. Polars makes no expression of it. The walk records that such a call gives no
+//! expression.
+//!
+//! A call that is given such a call gives no expression either, and so does each call that follows
+//! it. Some calls take the columns of all their inputs as their inputs, and these calls leave such
+//! an input out. `gives_none_given` in `expressions.rs` states which calls do so.
+//!
+//! Polars refuses two indices that pick one column, such as `1` and `1` or `0` and `-3` of three
+//! columns, with "duplicate column name". The walk leaves the dtype of the two columns open and
+//! leaves the refusal to Polars. The walk does not look up a name that `first` or `last` is given.
+//!
+//! # Rules
+//!
+//! - `column-place-is-in-the-table`: `first` and `last` need a column. For a table of `n` columns,
+//!   `nth` takes indices from `-n` to `n - 1`. If `strict` is false, it leaves out the other
+//!   indices. Polars refuses an index that the table lacks, and `first()` of a table with no
+//!   column, whatever the rows.
+//! - `pivot-aggregate-reads-no-column`: a `pivot` aggregate reads its values with `pl.element()`,
+//!   `first()` or `nth(0)`. Polars takes `first()` and `nth(0)` there as it takes `element()`,
+//!   whether `strict` is set or not. It refuses each other form of `first`, `last` and `nth`. The
+//!   walk gives `first()` and `nth(0)` the dtype of the column that the pivot takes its values
+//!   from.
+//!
+//! The grids of `named_and_indexed.rs` hold each function to the names and dtypes that Polars
+//! resolves. Their `Known` lines name each difference between the walk and Polars.
 
 use dageist_engine_contract::{Call, Schema, Value};
 

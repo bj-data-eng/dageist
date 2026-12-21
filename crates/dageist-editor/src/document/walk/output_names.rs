@@ -1,5 +1,95 @@
-//! The output names an expression is written under, and the checks that a join's keys
-//! or a select's items do not write the same name twice.
+//! The output names of an expression, and the checks for a repeated name in the keys of a join or
+//! the items of a select.
+//!
+//! # What a call does to a name
+//!
+//! `alias` and the methods of `name` change the name of the column that a step writes. The call
+//! that comes last decides, so `col("a").alias("b").name.prefix("p_")` is `p_b` and
+//! `col("a").name.prefix("p_").alias("b")` is `b`. Each call keeps the dtype of its receiver.
+//!
+//! - `alias(name)` gives `name`.
+//! - `name.prefix(p)` and `name.suffix(s)` give the name with `p` before it or `s` after it.
+//! - `name.strip_prefix(p)` and `name.strip_suffix(s)` give the name without `p` at its start or
+//!   `s` at its end. They remove it once.
+//! - `name.to_lowercase()` and `name.to_uppercase()` give the name in the case that Rust gives its
+//!   characters.
+//! - `name.replace(pattern, value, literal)` gives the name with every match replaced.
+//! - `name.keep()` gives the name of the first column that the expression reads.
+//! - `name.prefix_fields(p)` and `name.suffix_fields(s)` leave the name of the column unchanged.
+//!
+//! The entries of `name` are the native methods of the same names, except `strip_prefix` and
+//! `strip_suffix`. Python builds these two with `name.map` of a function that calls `removeprefix`
+//! or `removesuffix`. A document holds no Python function, so the builder writes the same function
+//! in Rust. `name.map` and `name.map_fields` are left out for this reason.
+//!
+//! In `name.replace`, a `$` in `value` is a group where `pattern` is a regular expression. It is a
+//! literal string where `literal` is set. `prefix_fields` and `suffix_fields` change the names of
+//! the fields of the struct that the column holds. A field that is read after them is looked up
+//! under the new name. `col("s").name.prefix_fields("p_").struct.field("x")` is refused by
+//! `field-is-of-the-struct`, and `field("p_x")` is the field.
+//!
+//! # Several columns
+//!
+//! The walk carries one name for each column that the expression writes, and one root, which is the
+//! column that `name.keep` goes back to. A `col` of several names, or of `more_names`, and an
+//! unnest of a struct of several fields give several columns. Each column keeps its own name, and a
+//! method of `name` applies to each. `keep` gives the columns that the expression reads. `alias` of
+//! several columns writes its name for each, which Polars refuses as an output name that is
+//! repeated. Polars drops a name that it has met, so `col("a", "b", "a")` is the two columns `a`
+//! and `b`.
+//!
+//! A call that is given the several columns of a `col` as an input writes one column for each
+//! column that its inputs expand into. Some calls make one function of all these columns. They
+//! write one column, named for the first of them, and the root is that column.
+//! `flattens_its_inputs` lists these calls. Polars decides which a call is in
+//! `function_input_wildcard_expansion` of its `polars-plan`. An operator, `corr`, `arctan2` and
+//! `format` are made again for each column, so they write each column.
+//!
+//! # The root
+//!
+//! The root is the first column that Polars finds in the expression, in the order in which it reads
+//! the expression. This order is the order of the arguments as the catalogue declares them, not as
+//! a document gives them. A condition is read as its `then` values, its `otherwise` values and then
+//! its predicates from the last to the first. The key of a constraint is read before its value. The
+//! root is one of four things:
+//!
+//! - a column that is named
+//! - several columns that are named, each kept under its own name
+//! - columns whose first the walk leaves unnamed, such as a pattern, a connected list or a root
+//!   that is yet to be chosen
+//! - none, for an expression that reads zero columns
+//!
+//! # Where the walk gives no name
+//!
+//! The walk gives a name for each expression except three kinds. The first kind is a `col` that
+//! picks columns by a pattern. The walk cannot match a pattern against the columns of a table. The
+//! second kind is a `name.replace` with a pattern that the walk cannot read. Such a pattern holds a
+//! character that a regular expression gives a meaning to, or its `value` holds a `$`. The third
+//! kind is a `keep` after one of these.
+//!
+//! The grid counts these cells with a `Known` line. The grid `output_names` compares each name that
+//! the walk gives with the name that Polars resolves, in the in-memory engine and in the streaming
+//! engine.
+//!
+//! The walk uses the names in four tasks. It pairs the keys of a join. It names the fields of
+//! `polars.struct`. It names the columns that a group by gives. It compares two items of a select
+//! where one of them reads a field of a struct.
+//!
+//! # Rules
+//!
+//! - `alias-is-no-join-key`: the rule refuses `alias` in a join key, whatever the rows. It refuses
+//!   `row_index`, `ones` and `zeros` too, which Python builds with an alias. The methods of `name`
+//!   are no alias, so a key can hold them after a column that it reads.
+//! - `name-keep-needs-a-column`: `name.keep` follows an expression that reads a column. Numeric
+//!   literals, string literals, the count of rows and a range of numeric literals read no column.
+//! - `pattern-is-valid`: the pattern of `name.replace` is a regular expression that Polars can
+//!   read, as the patterns of the string methods are. `literal` makes it a literal string.
+//! - `written-names-are-distinct`: the items of `select` and `with_columns` write distinct names,
+//!   the fields that `struct.unnest` and `struct.field` write included. Polars refuses two items
+//!   that write one name.
+//!
+//! The tables refuse `prefix_fields` and `suffix_fields` of an expression that is no struct, as
+//! Polars does, and a list of structs as well.
 
 use super::by_index::{Picked, is_by_index, picked};
 use super::literals::is_a_number_of_a_dtype;
@@ -874,9 +964,8 @@ impl Walker<'_> {
     }
 
     /// Asks whether the items of a select, or of the columns a step adds, write the columns they do
-    /// under names that differ, as Polars needs: it refuses two items that write one name. Names
-    /// that no field of a struct writes are not asked, which waits for the outputs of one name that
-    /// every step gives ([#161](https://github.com/bj-data-eng/dageist/issues/161)).
+    /// under names that differ, as Polars needs: it refuses two items that write one name. Two
+    /// items are asked only where one of them reads a field of a struct.
     pub(super) fn written_names_are_distinct(&mut self) {
         let written = std::mem::take(&mut self.written);
         for (at, (location, names, by_a_field)) in written.iter().enumerate() {

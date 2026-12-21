@@ -1,5 +1,90 @@
-//! How many values a call gives and takes: shapes, broadcast, and the parameters that
-//! Polars reads as one value.
+//! How many values a call gives and takes: shapes, broadcast, and the parameters that Polars reads
+//! as one value.
+//!
+//! # Counts
+//!
+//! A count is a number of values other than one and the rows of the table. `ResultLength::Counted`
+//! defines it. `Counting` names each method that gives a count and what decides it. `counted_by`
+//! works the count out of the arguments. `Count` says what is known of it.
+//!
+//! A method that gives a value for each value it follows keeps the count. An aggregation of a
+//! count is one value. A method that takes some of the values it follows gives, of one value, that
+//! value again or no value. `sum().head(2)`, `tail(5)`, `slice(0)`, `unique` and `mode` give one
+//! value. `head(0)`, `slice(1)`, `top_k(0)`, `gather_every(1, 1)` and a `diff` that drops the first
+//! value give no value.
+//!
+//! A count of 0 values differs from one value, so a select refuses it beside a column. `rle` of
+//! one value gives one run, which Polars takes as a column of one row, so the walk counts exactly
+//! 1.
+//!
+//! # One value that a method took
+//!
+//! A method that takes some of the values it follows, applied to one value, gives a taken value.
+//! A window function refuses a taken value, because no row of the group gives it. Polars checks at
+//! execution whether such a value is one value, so a parameter that must be a scalar refuses it
+//! too. `Taken` marks the value, and `taken_after` carries the mark through each call that reads
+//! the value:
+//!
+//! - an operand, a bound, a fill or a power,
+//! - a part of a `Datetime` or of a `Duration`,
+//! - the share of a quantile,
+//! - the default of `replace_strict`,
+//! - the value or the predicate of a condition.
+//!
+//! An aggregation of the value ends the mark, but keeps the mark of what it reads, as a statistic
+//! does of its share. A call of a method that takes some of the values has the mark, whatever it
+//! is given. `carries_to_a_window` and `carries_to_a_scalar` decide for each parameter whether the
+//! mark passes. Their doc comments list the exceptions. These are the parameters that only look up
+//! in the value or pick by it. A window function also ignores the keys of a sort.
+//!
+//! A call that ranks the rows of a group by a taken value, as `sort_by` and `arg_sort_by` do,
+//! carries the mark `ranked`. A window function refuses it whatever it gives after.
+//!
+//! # Values that meet
+//!
+//! The values that a call meets must be as many as one another, or one. One value meets each of
+//! the others. The rows are not a count, and two counts that are fixed and differ are not the
+//! same. The rule `values-meet-in-count` says so. The walk applies it to the operands of a method,
+//! to the predicates and values of a condition, and to the items of a select. A step that adds
+//! columns, `with_columns`, meets its items with the rows.
+//!
+//! A window function gives each row the value of its group, so a count that differs in length from
+//! the group is refused. `window-input-is-not-counted` refuses a count, unless the window function
+//! joins the values of a group or explodes them.
+//!
+//! A key of a join, or of `over` in `agg` or `having`, must be elementwise.
+//! `key-is-elementwise` refuses a key that holds a method that takes some of the values, or
+//! `explode` or `list.explode`, unless an aggregation follows. A key that goes on to an
+//! aggregation is one value, as `a.head(2).sum()` is.
+//!
+//! # A connected list
+//!
+//! A connected list is the values of another table, or a list that the graph holds. Its length
+//! differs from the number of rows in the table of the step. The walk gives it the shape
+//! `counted`, and its count is `NotKnown`. An expression built on it that gives a value for each
+//! of its values stays counted. A method that takes an aggregation of it, such as `len` or `sum`,
+//! gives one value.
+//!
+//! The rules of a count apply to a connected list. `values-meet-in-count` refuses a step that adds
+//! it as a column, as `with_columns(day = holidays)` does. The table of counts refuses it as a sort
+//! key and as the Boolean predicate of a filter. The same table refuses it as the key of a window
+//! function or of a join. The refusal comes before Polars is asked. A select takes it beside no
+//! column, as it takes any count.
+//!
+//! A use that takes a count stays allowed. `is_in(holidays)` gives one value for each row, and
+//! `holidays.len()` is one value. A column beside a connected list is refused, even where both
+//! have as many values by chance. The walk accepts two connected lists that meet each other,
+//! because it cannot tell whether they have as many values.
+//!
+//! `refusal_of_a_connected_list` begins a refusal about counts with a sentence that says the list
+//! is a column of another table. `is_about_counts` lists the refusals about counts, and a refusal
+//! about another matter keeps its words.
+//!
+//! `api/catalogue/counts.txt` records which contexts take a count, and `count_refusal` says each
+//! refusal in the words of that table. The table cannot tell a count that equals the rows by
+//! chance, as a filter that passes every row gives. The walk takes each count for a number other
+//! than the rows, as a step of a table of many rows runs. The tests of this module are in
+//! `crates/dageist-editor/tests/document/counted.rs` and `walk.rs`.
 
 use super::arguments::option_words;
 use super::by_index::is_a_value_of_named_columns;
@@ -988,6 +1073,10 @@ pub(super) fn operands(call: &Call) -> Vec<&Expression> {
     found
 }
 
+/// The methods that give one value of what they follow, and the root functions `polars.corr`,
+/// `polars.cov` and `polars.len`. A join's key may hold one of these alone and not beside a
+/// column. Tests hold the methods to the tables in both directions. Each member gives one value
+/// there, and each method that gives one value for every receiver is a member.
 pub(in crate::document) const AGGREGATIONS: [&str; 44] = [
     "Expr.sum",
     "Expr.min",

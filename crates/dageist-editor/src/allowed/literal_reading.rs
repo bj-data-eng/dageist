@@ -22,14 +22,15 @@
 //!   and the `value` of `lit` read one.
 //! - **A date** as Polars parses a string as a date when it is given no format: `str.to_date`
 //!   infers it from a fixed list of patterns, and so does this. The document holds no date, so the
-//!   date is carried as the ISO 8601 string of the day Polars parsed.
+//!   date is carried as the ISO 8601 string of the day Polars parsed, and the reading has the dtype
+//!   `Date`.
 //! - **A duration** as Polars parses a duration string: the string given to `dt.offset_by`, integer
 //!   amounts of units one after another, such as `1mo` or `2d12h`. A string entered for an
 //!   expression that takes a duration is a `String` literal like any other, which Polars parses at
-//!   execution; only a parameter that takes a duration itself reads the string as one. A duration
-//!   whose months, weeks, days and nanoseconds do not fit an `i64` of nanoseconds, in the length
-//!   Polars gives it and in the longest it may be, is refused in every build, for Polars converts
-//!   them to nanoseconds without an overflow check.
+//!   execution. A parameter that takes a duration itself reads the string as one, with no dtype. A
+//!   duration whose months, weeks, days and nanoseconds do not fit an `i64` of nanoseconds, in the
+//!   length Polars gives it and in the longest it may be, is refused in every build, for Polars
+//!   converts them to nanoseconds without an overflow check.
 //! - **A pattern** as it is entered, with no dtype: it is not a value of any dtype, but the regular
 //!   expression a method searches for. Whether it is one, which depends on the Boolean parameter
 //!   that may make it a literal string, is for the step to say where it is built, with the reason,
@@ -39,6 +40,11 @@
 //!   reason, at the parameter.
 //! - **A string** as it is, with the dtype `String`, or no dtype where the string is a path, which
 //!   is not a value of any dtype.
+//!
+//! [`read_literal`] answers with one [`Read`] or [`Unread`] for each reading. The target of an
+//! expression offers a number, a Boolean, a list and the string as entered, in this order. The
+//! target of [`ValueType::AnyOrList`] offers the same readings. The target of [`ValueType::Any`]
+//! leaves out the list.
 //!
 //! An empty string reads as no value.
 
