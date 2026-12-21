@@ -1,13 +1,16 @@
 //! Working out the graph: each node in order, from the tables and values the
-//! nodes before it give, without reading rows.
+//! nodes before it give.
 //!
-//! A source scans its file and reads the file's schema. A Parameters node
-//! reads each of its values as its dtype. A transform binds the table its
-//! steps start from and each of its named inputs to what feeds them, and its
-//! steps are run as a plan, which gives the table it gives. An output takes
-//! the columns of the table it would write. What stops a node is reported on
-//! it as a [`Problem`], and the nodes that read it report that it gives
-//! nothing. An engine failure ends the entire attempt.
+//! A source scans its file and reads the file's schema. A Parameters node parses each of its values
+//! as its dtype: `Int64`, `Float64`, `Boolean`, `String` or `Date`. A transform binds the table its
+//! steps start from and each named input to what feeds it. Then it runs its steps as a plan, which
+//! gives the table of the transform. An output takes the columns of the table it would write.
+//!
+//! A [`Problem`] reports on a node what stops it. Each node that reads a stopped node reports
+//! [`Problem::NoTableGiven`]. An engine failure ends the entire attempt.
+//!
+//! Working out reads rows in two cases. An input that takes a list reads its column whole. A step
+//! that needs a collect collects while its plan is built.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;

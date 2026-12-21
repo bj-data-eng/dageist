@@ -10,6 +10,10 @@
 //! [`Workspace::create_from_folder`] makes a workspace from such files in a folder that is not a
 //! repository, such as a sample shipped with the application.
 //!
+//! The files are JSON, laid out two spaces deep. A reader refuses an unknown field, a missing
+//! value, a repeated key and a file outside the format. The error names the path of the file. The
+//! layout is a file of its own, so a move of a box changes no file of a node.
+//!
 //! [`Workspace::save`] writes a graph, its layout and its documents as those files and commits
 //! them as one commit on the branch, then makes the files on disk match it. Saving and committing
 //! use the branch's latest commit as the authority. [`SaveError`] distinguishes an uncommitted
@@ -17,10 +21,13 @@
 //! repairs the files and index from the commit and reads the graph back by making the edits
 //! that build it, so a graph read from a workspace passes the checks every edit passes.
 //!
-//! git keeps each new object as a file of its own until it is packed. A workspace packs the
-//! objects of every so many commits as it goes, each file's version a delta against the version
-//! before it, and [`Workspace::close`] packs what the refs, git's index, the pseudo refs and the
-//! reflogs reach into one pack.
+//! git keeps each new object as a file of its own until it is packed. An edit writes about five of
+//! them: the changed file, each folder above it and the commit. A workspace packs the objects
+//! written since the last pack after every [`Options::pack_every`] commits, 100 by default. Each
+//! file's version is a delta against the version before it. [`Workspace::close`] packs what the
+//! refs, git's index, the pseudo refs and the reflogs reach into one pack. A process that ends
+//! without a close leaves its objects since the last pack as files of their own. The next pack, at
+//! a close or by the interval, packs them whole.
 //!
 //! A node's [history](Workspace::history) is the commits that changed its folder, read from the
 //! branch's one line of commits.
