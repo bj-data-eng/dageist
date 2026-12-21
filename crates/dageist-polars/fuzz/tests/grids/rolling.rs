@@ -964,6 +964,53 @@ pub(super) fn where_a_literal_does_not_cast<K: GridKind>(
         .collect()
 }
 
+/// The words of the refusals that the tables record for a string of a number, which they were
+/// measured with as the string `1d`, so that Polars casts what they refuse: its failed conversion,
+/// the unpacking of a string as a number and the cast of a string to a Boolean.
+pub(super) const STRING_AS_1D: [&str; 3] = [
+    "conversion from `str`",
+    "cannot unpack series of type `str`",
+    "casting from Utf",
+];
+
+/// The lines of the committed tables of dtypes and of options that refuse with a message holding
+/// one of `words`, each as its fields: the entry, then the parameter, the receiver and the argument
+/// for a line of a dtype, or the receiver and the options for a line of an option, and the outcome
+/// last.
+pub(super) fn lines_the_tables_refuse(words: &[&str]) -> Vec<Vec<String>> {
+    use dageist_catalog::allowed::table::{DTYPES, OPTIONS};
+    [DTYPES, OPTIONS]
+        .into_iter()
+        .flat_map(str::lines)
+        .filter(|line| !line.starts_with('#') && !line.is_empty())
+        .map(|line| {
+            line.split(" | ")
+                .map(str::to_owned)
+                .collect::<Vec<String>>()
+        })
+        .filter(|fields| {
+            fields.last().is_some_and(|outcome| {
+                outcome.starts_with("refused ") && words.iter().any(|word| outcome.contains(word))
+            })
+        })
+        .collect()
+}
+
+/// The entries of the lines [`lines_the_tables_refuse`] gives, once each, that `keep` accepts.
+pub(super) fn entries_the_tables_refuse(
+    words: &[&str],
+    keep: impl Fn(&[String]) -> bool,
+) -> Vec<String> {
+    let mut entries: Vec<String> = lines_the_tables_refuse(words)
+        .into_iter()
+        .filter(|fields| keep(fields))
+        .map(|fields| fields[0].clone())
+        .collect();
+    entries.sort();
+    entries.dedup();
+    entries
+}
+
 /// The dtypes the tables have no class of, which no call is told of.
 pub(super) const NO_CLASS: [&str; 3] = ["Binary", "Categorical", "Enum"];
 

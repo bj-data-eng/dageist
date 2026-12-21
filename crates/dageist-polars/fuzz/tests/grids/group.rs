@@ -24,7 +24,7 @@
 //! (`Column::kind`) for the nulls and the literals a predicate begins with.
 
 use dageist_catalog::allowed::Representative;
-use dageist_catalog::{Applies, Entry};
+use dageist_catalog::{Applies, Entry, Family, Role};
 use dageist_engine_contract::{DocumentDtype, TimeZonePolicy};
 use dageist_fuzz::grid::{Choices, Grid, Known, Pattern, Scale, Verdicts};
 use dageist_polars::polars_types::from_polars_dtype;
@@ -38,6 +38,8 @@ use dageist_polars_fuzz::literals::{self, Written};
 use dageist_polars_fuzz::world::{Column, World};
 use dageist_polars_fuzz::{fixture_engine, with_engine};
 use serde_json::{Value, json};
+
+use super::rolling::{STRING_AS_1D, entries_the_tables_refuse};
 
 /// One column of each class of the world.
 fn classes() -> Choices<Column> {
@@ -193,72 +195,29 @@ fn known_a_literal_without_dtype_beside_a_nested_dtype(axis: &'static str) -> Kn
     ])
 }
 
+/// The calls whose lines of the committed tables of dtypes and of options refuse with the schema
+/// that Polars works out in a select, which is another dtype than its rows give.
+fn calls_whose_schema_differs_from_the_rows() -> Vec<String> {
+    entries_the_tables_refuse(&["the schema says"], |_| true)
+}
+
 /// What the tables measured in a select that a group by does not do, which the walk keeps.
 fn known_measured_in_a_select() -> Vec<Known<Kind>> {
-    vec![
-        Known::new(
-            Kind::WalkRefusesOnly,
-            Pattern::new().contains_one_of(
-                "method",
-                [
-                    "Expr.arr.mean",
-                    "Expr.arr.median",
-                    "Expr.arr.std",
-                    "Expr.arr.var",
-                    "Expr.list.std",
-                    "Expr.list.var",
-                ],
-            ),
-            "in a select Polars works out a schema of another dtype than the rows give for these, \
-             which the tables refuse; in a group by it does not, and the walk keeps the refusal \
-             the tables record for the method",
-        )
-        .saying("the schema says")
-        .shared(),
-        Known::new(
-            Kind::WalkRefusesOnly,
-            Pattern::new().contains_one_of("form", ["Expr.diff", "Expr.ewm_mean"]),
-            "in a select Polars works out a schema of another dtype than the rows give for these, \
-             which the tables refuse; in a group by it does not, and the walk keeps the refusal \
-             the tables record for the method",
-        )
-        .saying("the schema says")
-        .shared(),
-        Known::new(
-            Kind::WalkRefusesOnly,
-            Pattern::new().contains_one_of(
-                "then",
-                [
-                    "Expr.cbrt",
-                    "Expr.ewm_mean",
-                    "Expr.rolling_mean",
-                    "Expr.rolling_std",
-                ],
-            ),
-            "in a select Polars works out a schema of another dtype than the rows give for these, \
-             which the tables refuse; in a group by it does not, and the walk keeps the refusal \
-             the tables record for the method",
-        )
-        .saying("the schema says")
-        .shared(),
-        Known::new(
-            Kind::WalkRefusesOnly,
-            Pattern::new().contains_one_of(
-                "predicate",
-                [
-                    ", Expr.cbrt",
-                    ", Expr.ewm_mean",
-                    ", Expr.rolling_mean",
-                    ", Expr.rolling_std",
-                ],
-            ),
-            "in a select Polars works out a schema of another dtype than the rows give for these, \
-             which the tables refuse; in a group by it does not, and the walk keeps the refusal \
-             the tables record for the method",
-        )
-        .saying("the schema says")
-        .shared(),
-    ]
+    let calls = calls_whose_schema_differs_from_the_rows();
+    ["method", "form", "then", "predicate"]
+        .map(|axis| {
+            Known::new(
+                Kind::WalkRefusesOnly,
+                methods(axis, &calls.iter().map(String::as_str).collect::<Vec<_>>()),
+                "in a select Polars works out a schema of another dtype than the rows give for a \
+                 call whose lines of the committed tables refuse with the schema it says, which \
+                 the tables refuse; in a group by it does not, and the walk keeps the refusal \
+                 the tables record for the method",
+            )
+            .saying("the schema says")
+            .shared()
+        })
+        .into()
 }
 
 /// What the tables do not measure on a list or an array of an inner dtype.
@@ -427,85 +386,90 @@ fn known_numeric_arguments(axis: &'static str) -> Vec<Known<Kind>> {
 
 /// A string cast to a number where the tables were measured with the string `1d`.
 fn known_strings_measured_as_1d() -> Vec<Known<Kind>> {
+    let of_a_string = entries_the_tables_refuse(&STRING_AS_1D, |fields| {
+        fields.len() == 5 && fields[1] == "-" && fields[2] == "String"
+    });
+    let of_any = entries_the_tables_refuse(&STRING_AS_1D, |_| true);
+    let said = [
+        "tables of Polars at Execution: conversion from `str`",
+        "tables of Polars at Execution: cannot unpack series of type `str`",
+        "tables of Polars at Execution: casting from Utf",
+    ];
     vec![
         Known::new(
             Kind::WalkRefusesOnly,
-            Pattern::new()
-                .is("class", "String")
-                .contains_one_of("method", ["Expr.kurtosis", "Expr.skew"]),
+            methods(
+                "method",
+                &of_a_string.iter().map(String::as_str).collect::<Vec<_>>(),
+            )
+            .is("class", "String"),
             "the tables were measured with the string 1d, which is no number, and Polars casts the \
              string of a number, or a null of `String`, where the walk keeps the refusal of the \
-             tables (#226), as for the kurtosis and the skew of a String column",
+             tables (#226); the line names each call that the committed tables refuse on a String \
+             column with that message",
         )
-        .saying_one_of(&[
-            "tables of Polars at Execution: conversion from `str`",
-            "tables of Polars at Execution: cannot unpack series of type `str`",
-            "tables of Polars at Execution: casting from Utf",
-        ])
+        .saying_one_of(&said)
         .shared(),
         Known::new(
             Kind::WalkRefusesOnly,
-            Pattern::new().contains_one_of(
+            methods(
                 "predicate",
-                [
-                    ", Expr.clip",
-                    ", Expr.replace",
-                    ", Expr.and_",
-                    ", Expr.cast",
-                    ", Expr.kurtosis",
-                    ", Expr.all",
-                ],
+                &of_any.iter().map(String::as_str).collect::<Vec<_>>(),
             ),
             "the tables were measured with the string 1d, which is no number, and Polars casts the \
              string of a number, or a null of `String`, where the walk keeps the refusal of the \
-             tables (#226), as for `clip`, `replace`, `and_`, `cast`, `kurtosis` and `all` in a \
-             predicate",
+             tables (#226); the line names each call that the committed tables refuse with that \
+             message, in a predicate",
         )
-        .saying_one_of(&[
-            "tables of Polars at Execution: conversion from `str`",
-            "tables of Polars at Execution: cannot unpack series of type `str`",
-            "tables of Polars at Execution: casting from Utf",
-        ])
+        .saying_one_of(&said)
         .shared(),
     ]
+}
+
+/// The calls that meet a numeric literal without an explicit dtype beside what they follow, as an
+/// operand: the comparisons and the bitwise operations of the catalogue.
+fn calls_that_take_an_operand_of_logic_or_a_comparison() -> Vec<&'static str> {
+    dageist_catalog::entries()
+        .iter()
+        .filter(|entry| matches!(entry.family(), Family::Logic | Family::Compare))
+        .filter(|entry| {
+            entry
+                .parameters()
+                .iter()
+                .any(|parameter| parameter.role() == Role::Operand)
+        })
+        .map(|entry| entry.id().as_str())
+        .collect()
 }
 
 /// A Boolean, a string, or a null of the dtype `Null` met by a numeric literal without an explicit
 /// dtype.
 fn known_a_literal_without_dtype_beside_booleans_strings_and_nulls() -> Vec<Known<Kind>> {
-    vec![
-        Known::new(
-            Kind::PolarsRefusesOnly,
-            Pattern::new()
-                .is("class", "Null")
-                .contains_one_of("form", ["Expr.and_"]),
-            "Polars refuses a numeric literal without an explicit dtype met by a bitwise operation \
-         with a Boolean or a null of the dtype `Null`, as `and_` does, which the walk leaves to \
-         the tables (#227)",
-        )
-        .saying_one_of(&[
-            "is not supported Hint: cast the Boolean",
-            "`bitand` operation not supported for dtype `null`",
-            "cannot compare string with numeric",
-        ])
-        .shared(),
-        Known::new(
-            Kind::PolarsRefusesOnly,
-            Pattern::new().contains_one_of(
-                "predicate",
-                [", Expr.and_", ", Expr.eq", ", Expr.ge", ", Expr.is_between"],
-            ),
-            "Polars refuses a numeric literal without an explicit dtype met by a bitwise operation \
-         with a Boolean or a null of the dtype `Null`, or compared with a string, as `and_`, \
-         `eq`, `ge` and `is_between` do, which the walk leaves to the tables (#227)",
-        )
-        .saying_one_of(&[
-            "is not supported Hint: cast the Boolean",
-            "`bitand` operation not supported for dtype `null`",
-            "cannot compare string with numeric",
-        ])
-        .shared(),
-    ]
+    let calls = calls_that_take_an_operand_of_logic_or_a_comparison();
+    let said = [
+        "is not supported Hint: cast the Boolean",
+        "`bitand` operation not supported for dtype `null`",
+        "cannot compare string with numeric",
+    ];
+    ["form", "predicate"]
+        .map(|axis| {
+            let pattern = methods(axis, &calls);
+            Known::new(
+                Kind::PolarsRefusesOnly,
+                if axis == "form" {
+                    pattern.is("class", "Null")
+                } else {
+                    pattern
+                },
+                "Polars refuses a numeric literal without an explicit dtype met by a bitwise \
+                 operation with a Boolean or a null of the dtype `Null`, or compared with a \
+                 string, which the walk leaves to the tables (#227); the line names each call of \
+                 the families of logic and comparison that takes an operand",
+            )
+            .saying_one_of(&said)
+            .shared()
+        })
+        .into()
 }
 
 // ---------------------------------------------------------------------------

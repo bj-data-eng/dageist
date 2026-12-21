@@ -2214,10 +2214,10 @@ fn known_values() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::Unreadable,
                 Pattern::new()
-                .contains_one_of("column", ["Decimal_10_2"])
-                .is("given", "typed as the element"),
-                "a document types no literal of a Decimal, so a cell that types the element of a column of \
-                 them cannot be built",
+                    .contains_one_of("column", ["Decimal_10_2"])
+                    .is("given", "typed as the element"),
+                "a document types no literal of a Decimal, so a cell that types the element of a \
+                 column of them cannot be built",
             )
             .saying("a document types no literal of Decimal"),
         ),

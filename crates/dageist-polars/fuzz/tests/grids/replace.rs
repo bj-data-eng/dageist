@@ -929,9 +929,6 @@ fn known() -> Vec<Known<Kind>> {
     known.extend(known_stricter());
     known.extend(
         [
-
-
-
             Known::new(
                 Kind::CannotTellPolarsAllows,
                 Pattern::new().one_of("receiver", NO_CLASS),
@@ -1232,7 +1229,10 @@ fn unmeasured_classes() -> Vec<String> {
 }
 
 /// The classes whose column of the world holds a value twice, so that a replacement given it as the
-/// values to replace holds a duplicate.
+/// values to replace holds a duplicate, which Polars checks in `old` before it casts anything. The
+/// rows are the integers 1, a null and 3 cast to the dtype, so a Boolean column holds `true` twice,
+/// a `Null` column holds a null three times, an array of Booleans holds `[true, true]` twice, and
+/// an array of `Null` holds the same row twice.
 fn classes_holding_a_value_twice() -> Vec<String> {
     let world = World::get();
     classes_where(|class| {
