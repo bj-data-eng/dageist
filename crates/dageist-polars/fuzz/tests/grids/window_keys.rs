@@ -298,10 +298,10 @@ fn known() -> Vec<Known<Kind>> {
             "LazyGroupBy.agg, a number by position",
         ],
     );
-    let (window_without_a_column, window_reason) = if cfg!(windows) {
-        // The zero- and one-row cells also hold this line when every multi-row comparison
-        // shows differing keys.
-        let scalar_windows = KEYS.iter().map(|key| key.label.as_str()).filter(|label| {
+    // The windows that count their rows alone, which give as many keys as the call makes, and which
+    // read no column.
+    let scalar_windows = || {
+        KEYS.iter().map(|key| key.label.as_str()).filter(|label| {
             matches!(
                 *label,
                 "the maximum of the call over a number"
@@ -309,10 +309,29 @@ fn known() -> Vec<Known<Kind>> {
                     | "the sum of the call over a number, given by position"
             ) || (label.starts_with("the sum of the call over a number, with ")
                 && !label.ends_with("mapping_strategy explode"))
-        });
+        })
+    };
+    // With more rows than one, the unwritten keys of such a window sometimes match the reference
+    // keys, in a run on any system: the memory decides, so the line is shared.
+    let unwritten_keys = Known::new(
+        Kind::Stricter,
+        no_column_finish
+            .clone()
+            .one_of("keys", scalar_windows())
+            .one_of("table", ["2 rows", "3 rows"]),
+        "the keys of this window with two rows or more are read from memory Polars did not write, \
+         and sometimes match the reference keys, so that Polars gives the groups of a window that \
+         the engine refuses at every row count, by the rule `group-window-reads-the-table` (#345)",
+    )
+    .saying("group-window-reads-the-table")
+    .shared();
+    let (window_without_a_column, window_reason) = if cfg!(windows) {
+        // The zero- and one-row cells also hold this line when every multi-row comparison
+        // shows differing keys.
         (
             no_column_finish
-                .one_of("keys", scalar_windows)
+                .clone()
+                .one_of("keys", scalar_windows())
                 .one_of("table", ["no rows", "1 row", "2 rows", "3 rows"]),
             "zero or one row gives no key or the single key Polars writes. With more rows, the \
              unwritten keys in this window sometimes match the reference keys on Windows (#345). \
@@ -320,7 +339,9 @@ fn known() -> Vec<Known<Kind>> {
         )
     } else {
         (
-            no_column_finish.one_of("table", ["no rows", "1 row"]),
+            no_column_finish
+                .clone()
+                .one_of("table", ["no rows", "1 row"]),
             "a table of zero rows makes no group, and one of one row makes one, whose key is the \
              one value the window gives its row, which Polars writes. The rows are the table's and \
              are not known where the group by is built, so the engine refuses the window whatever \
@@ -361,6 +382,7 @@ fn known() -> Vec<Known<Kind>> {
         .saying("values-meet-in-count"),
         Known::new(Kind::Stricter, window_without_a_column, window_reason)
             .saying("group-window-reads-the-table"),
+        unwritten_keys,
     ]
 }
 
