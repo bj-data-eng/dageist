@@ -1599,7 +1599,8 @@ fn known_remove_predicate() -> Vec<Known<Kind>> {
              compares a predicate of another dtype with a Boolean and takes it, where its \
              documentation gives a predicate that evaluates to a Boolean and a filter refuses any \
              other: the walk judges the predicate as a filter's, as its documentation reads: \
-             stricter by design (a Polars bug candidate, #292)",
+             stricter by design (a Polars bug candidate, #292), whatever the column, the form and \
+             the engine of the cell are",
         )
         .saying("rule filter-predicate-is-boolean"),
         first_row_of_a_predicate(),
@@ -1739,7 +1740,7 @@ fn known_remove_constraint() -> Vec<Known<Kind>> {
             Pattern::new(),
             "the walk judges the value of a keyword constraint in no context, as it does a \
              filter's, though in its plan Polars makes it the other side of an equality with the \
-             column (#179)",
+             column (#179), whatever the column, the form and the engine of the cell are",
         )
         .saying("the context of the expression is not known"),
     );

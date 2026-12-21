@@ -946,9 +946,11 @@ fn known() -> Vec<Known<Kind>> {
                         ],
                     ),
                 "the tables measure a replacement of a list or an array only for the inner dtypes \
-                 they measure, integers, floats, strings, Booleans, dates and datetimes, and the \
-                 rule element-dtype-is-measured refuses another inner dtype, which Polars is not \
-                 asked of since it panics on some: stricter by design",
+                 they measure, such as Int64, String, Boolean, Date and Datetime(us), and by \
+                 values of such classes, and the rule element-dtype-is-measured refuses another \
+                 inner dtype or class, as UInt8, Float16, Decimal, Duration, Time, Null or a \
+                 Datetime with a time zone, which Polars is not asked of since it panics on some: \
+                 stricter by design",
             )
             .saying("element-dtype-is-measured")
             .shared(),
@@ -969,9 +971,11 @@ fn known() -> Vec<Known<Kind>> {
                         ],
                     ),
                 "the tables measure a replacement of a list or an array only for the inner dtypes \
-                 they measure, integers, floats, strings, Booleans, dates and datetimes, and the \
-                 rule element-dtype-is-measured refuses another inner dtype, which Polars is not \
-                 asked of since it panics on some: stricter by design",
+                 they measure, such as Int64, String, Boolean, Date and Datetime(us), and by \
+                 values of such classes, and the rule element-dtype-is-measured refuses another \
+                 inner dtype or class, as UInt8, Float16, Decimal, Duration, Time, Null or a \
+                 Datetime with a time zone, which Polars is not asked of since it panics on some: \
+                 stricter by design",
             )
             .saying("element-dtype-is-measured")
             .shared(),
@@ -992,9 +996,11 @@ fn known() -> Vec<Known<Kind>> {
                         ],
                     ),
                 "the tables measure a replacement of a list or an array only for the inner dtypes \
-                 they measure, integers, floats, strings, Booleans, dates and datetimes, and the \
-                 rule element-dtype-is-measured refuses another inner dtype, which Polars is not \
-                 asked of since it panics on some: stricter by design",
+                 they measure, such as Int64, String, Boolean, Date and Datetime(us), and by \
+                 values of such classes, and the rule element-dtype-is-measured refuses another \
+                 inner dtype or class, as UInt8, Float16, Decimal, Duration, Time, Null or a \
+                 Datetime with a time zone, which Polars is not asked of since it panics on some: \
+                 stricter by design",
             )
             .saying("element-dtype-is-measured")
             .shared(),
@@ -1064,8 +1070,9 @@ fn known() -> Vec<Known<Kind>> {
                 Kind::PolarsRefusesOnly,
                 Pattern::new().one_of("receiver", ["Boolean", "Array(Boolean, 2)"]),
                 "a column given as the values to replace holds a value twice where the world's \
-                 rows do, as the Booleans, the arrays of Booleans and the empty lists of three \
-                 rows do, which the rows decide and the walk does not read",
+                 rows do, as the rows of the Boolean, Int8, UInt8, Float16, Decimal(10, 2) and \
+                 Null columns and of the arrays of Boolean and Int64 do, which the rows decide and \
+                 the walk does not read",
             )
             .saying("`old` input for `replace` must not contain duplicates")
             .shared(),
@@ -1084,9 +1091,10 @@ fn known() -> Vec<Known<Kind>> {
                         "UInt8",
                     ],
                 ),
-                "a column given as the values to replace holds a value twice where the world's rows \
-                 do, as the Booleans, the arrays of Booleans and the empty lists of three rows do, \
-                 which the rows decide and the walk does not read",
+                "a column given as the values to replace holds a value twice where the world's \
+                 rows do, as the rows of the Boolean, Int8, UInt8, Float16, Decimal(10, 2) and \
+                 Null columns and of the arrays of Boolean and Int64 do, which the rows decide and \
+                 the walk does not read",
             )
             .saying("`old` input for `replace` must not contain duplicates")
             .shared(),
@@ -1106,8 +1114,9 @@ fn known() -> Vec<Known<Kind>> {
                 ],
             ),
                 "a column given as the values to replace holds a value twice where the world's \
-                 rows do, as the Booleans, the arrays of Booleans and the empty lists of three \
-                 rows do, which the rows decide and the walk does not read",
+                 rows do, as the rows of the Boolean, Int8, UInt8, Float16, Decimal(10, 2) and \
+                 Null columns and of the arrays of Boolean and Int64 do, which the rows decide and \
+                 the walk does not read",
             )
             .saying("`old` input for `replace` must not contain duplicates")
             .shared(),

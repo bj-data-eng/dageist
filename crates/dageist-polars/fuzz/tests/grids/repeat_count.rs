@@ -176,9 +176,10 @@ fn known() -> Vec<Known<Kind>> {
             Pattern::new(),
             "the tables record Polars refusing a count of values that is neither a scalar nor the \
              table's rows where it ends an expression of the context, with the words of lengths \
-             that do not match, and the walk refuses it whatever the count is: stricter by design, \
-             for Polars accepts the count that is as many as the rows, and skips a part it has no \
-             row to evaluate (a table of zero rows, a window it orders by the values)",
+             that do not match, and the walk refuses it whatever the count, the entry, the context \
+             and the table are: stricter by design, for Polars accepts the count that is as many \
+             as the rows, and skips a part it has no row to evaluate (a table of zero rows, a \
+             window it orders by the values)",
         )
         .saying(
             "An expression whose length the data or the arguments decide, neither 1 nor the height \
