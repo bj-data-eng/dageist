@@ -1,13 +1,33 @@
-//! The frame a block of a table travels in.
+//! The frame that a block of a table travels in.
 //!
-//! The engine writes a block as the bytes of an Arrow IPC stream whose cells
-//! are strings. The view also shows the number of each row and a report of the
-//! block, and writes neither: both are strings from here. A frame holds them in
-//! front of the Arrow bytes:
+//! The engine writes a block as the bytes of an Arrow IPC stream. Every cell is the string that
+//! Polars writes for the value, such as `2026-03-02`, `1d 7h 25m` or `[1, 2]`. A null is a missing
+//! cell. The view shows these strings as they are.
 //!
-//! 1. four bytes, the length of the header, as a big-endian number;
-//! 2. the header, a JSON object with the fields of [`Header`];
-//! 3. the Arrow IPC stream, to the end.
+//! The view also shows the number of each row and a report of the block. The host writes both as
+//! strings, with the functions of [`crate::figures`]. The view measures the time that it waited
+//! for a block and writes that one figure itself. The dtype of a value is outside the block, so
+//! each column says whether it is numeric, and the view aligns the column by that.
+//!
+//! A frame puts the number of each row and the report in front of the Arrow bytes:
+//!
+//! 1. Four bytes give the length of the header as a big-endian unsigned 32-bit integer.
+//! 2. The header is UTF-8 JSON, an object of the fields of [`Header`] and no other field.
+//! 3. The Arrow IPC stream follows, to the end of the frame.
+//!
+//! The stream holds the columns that the request names, in the order of the request. If the
+//! request names no column, the stream holds every column. Each column is a string column.
+//!
+//! In the header, `numbers` has one entry for each row that the block holds, and none for a row
+//! beyond the end of the table. An entry counts from 1 and has a comma between groups of three
+//! digits, such as `1,234`. The `report` is one line, such as
+//! `140 rows × 17 columns · 38.2 KB · built in 6.2 ms`. The report gives the rows, the columns,
+//! the size of the Arrow bytes and the time that the engine took to write them.
+//!
+//! The view reads a frame with `decodeBlock` in `ui/packages/host/src/decode-block.ts`, which
+//! refuses a frame that is not a block of the columns asked for. The table commands in
+//! [`crate::sample_table`] answer with this frame, and the bridge answers a block with
+//! [`CONTENT_TYPE`].
 
 use std::time::Duration;
 

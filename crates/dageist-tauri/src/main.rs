@@ -1,12 +1,23 @@
 //! Tauri 2 desktop host for dageist.
 //!
-//! This adapter owns the window, the webview and the IPC commands that expose
-//! the dageist core to the TypeScript view in `ui/`. Application behavior
-//! belongs to the core; commands translate its values into serializable views.
+//! This adapter owns the window, the webview and the IPC commands that expose the dageist core to
+//! the TypeScript view in `ui/`. Application behavior belongs to the core. Commands translate its
+//! values into serializable views.
 //!
-//! The one binary runs a job chosen on its command line: the application, or the
-//! `bridge` subcommand that serves the same commands to a browser without a window.
-//! Both jobs open the sample workspace through the same supervised engine worker.
+//! The host gains a command when the view needs to reach a behavior of the core. [`commands`] lists
+//! the commands. A plain function answers each command and is independent of Tauri, so the bridge
+//! serves the same views. The view holds no authoritative state, and a new request to the host
+//! rebuilds what the view shows.
+//!
+//! The one binary runs a job that its command line chooses. The jobs are the application and the
+//! `bridge` subcommand, which serves the same commands to a browser without a window. Both jobs
+//! open the sample workspace through the same supervised engine worker. The window, the bundle and
+//! the content security policy of the application are in `tauri.conf.json`. The permissions of its
+//! windows are in `capabilities/`, and [`windows`] opens the windows besides the main one.
+//!
+//! On Windows, a build with the `embedded-polars` feature keeps the console subsystem, because the
+//! engine worker that it starts as `dageist engine polars` talks over redirected pipes. A build
+//! without the feature uses the windows subsystem when debug assertions are off.
 
 #![forbid(unsafe_code)]
 #![cfg_attr(
