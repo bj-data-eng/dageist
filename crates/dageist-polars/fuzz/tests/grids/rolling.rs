@@ -976,15 +976,17 @@ pub(super) const STRING_AS_1D: [&str; 3] = [
 /// The lines of the committed tables of dtypes and of options that refuse with a message holding
 /// one of `words`, each as its fields: the entry, then the parameter, the receiver and the argument
 /// for a line of a dtype, or the receiver and the options for a line of an option, and the outcome
-/// last.
+/// last. As the reader of each table does (`DtypeLine::parse` and `OptionLine::parse`), a line is
+/// split into the count of fields of its table, the last of them free text, because the message of
+/// a refusal can hold the separator.
 pub(super) fn lines_the_tables_refuse(words: &[&str]) -> Vec<Vec<String>> {
     use dageist_catalog::allowed::table::{DTYPES, OPTIONS};
-    [DTYPES, OPTIONS]
+    [(DTYPES, 5), (OPTIONS, 4)]
         .into_iter()
-        .flat_map(str::lines)
-        .filter(|line| !line.starts_with('#') && !line.is_empty())
-        .map(|line| {
-            line.split(" | ")
+        .flat_map(|(table, count)| table.lines().map(move |line| (line, count)))
+        .filter(|(line, _)| !line.starts_with('#') && !line.is_empty())
+        .map(|(line, count)| {
+            line.splitn(count, " | ")
                 .map(str::to_owned)
                 .collect::<Vec<String>>()
         })

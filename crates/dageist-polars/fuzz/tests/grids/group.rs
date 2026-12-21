@@ -24,7 +24,7 @@
 //! (`Column::kind`) for the nulls and the literals a predicate begins with.
 
 use dageist_catalog::allowed::Representative;
-use dageist_catalog::{Applies, Entry, Family, Role};
+use dageist_catalog::{Applies, Entry};
 use dageist_engine_contract::{DocumentDtype, TimeZonePolicy};
 use dageist_fuzz::grid::{Choices, Grid, Known, Pattern, Scale, Verdicts};
 use dageist_polars::polars_types::from_polars_dtype;
@@ -426,31 +426,16 @@ fn known_strings_measured_as_1d() -> Vec<Known<Kind>> {
     ]
 }
 
-/// The calls that meet a numeric literal without an explicit dtype beside what they follow, as an
-/// operand: the comparisons and the bitwise operations of the catalogue.
-fn calls_that_take_an_operand_of_logic_or_a_comparison() -> Vec<&'static str> {
-    dageist_catalog::entries()
-        .iter()
-        .filter(|entry| matches!(entry.family(), Family::Logic | Family::Compare))
-        .filter(|entry| {
-            entry
-                .parameters()
-                .iter()
-                .any(|parameter| parameter.role() == Role::Operand)
-        })
-        .map(|entry| entry.id().as_str())
-        .collect()
-}
-
 /// A Boolean, a string, or a null of the dtype `Null` met by a numeric literal without an explicit
 /// dtype.
 fn known_a_literal_without_dtype_beside_booleans_strings_and_nulls() -> Vec<Known<Kind>> {
-    let calls = calls_that_take_an_operand_of_logic_or_a_comparison();
     let said = [
         "is not supported Hint: cast the Boolean",
         "`bitand` operation not supported for dtype `null`",
         "cannot compare string with numeric",
     ];
+    let calls = entries_the_tables_refuse(&said, |_| true);
+    let calls: Vec<&str> = calls.iter().map(String::as_str).collect();
     ["form", "predicate"]
         .map(|axis| {
             let pattern = methods(axis, &calls);
@@ -463,8 +448,8 @@ fn known_a_literal_without_dtype_beside_booleans_strings_and_nulls() -> Vec<Know
                 },
                 "Polars refuses a numeric literal without an explicit dtype met by a bitwise \
                  operation with a Boolean or a null of the dtype `Null`, or compared with a \
-                 string, which the walk leaves to the tables (#227); the line names each call of \
-                 the families of logic and comparison that takes an operand",
+                 string, which the walk leaves to the tables (#227); the line names each call that \
+                 the committed tables refuse with these words",
             )
             .saying_one_of(&said)
             .shared()
