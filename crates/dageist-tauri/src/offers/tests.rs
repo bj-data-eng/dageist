@@ -25,12 +25,6 @@ use crate::failure::ErrorView;
 use crate::graph::workspace::Workspace;
 use crate::report::{ConditionStateView, ResultLengthView};
 
-/// Set to rewrite the snapshots instead of checking them.
-const REFRESH: &str = "DAGEIST_REFRESH_OFFERS";
-
-/// The command that refreshes the snapshots.
-const REFRESH_COMMAND: &str = "cargo test --offline --locked -p dageist-tauri offers::tests::the_snapshots_are_what_the_commands_return";
-
 fn window() -> WebviewWindow<MockRuntime> {
     let app = mock_builder()
         .manage(Workspace::of(
@@ -1533,8 +1527,8 @@ fn the_snapshots_are_what_the_commands_return() {
             ),
         ),
         (
-            // A Boolean, which a slot that takes an integer, a float or a string parses as a
-            // Boolean and as a string.
+            // `True`, which a slot that takes an integer, a float or a string reads as a Boolean
+            // and as a string.
             "literal-boolean.json",
             json_of(
                 &read_view(
@@ -1679,6 +1673,6 @@ fn the_snapshots_are_what_the_commands_return() {
         ("offers-grid.json", grid()),
     ];
     for (file, returned) in &snapshots {
-        crate::snapshot::check(file, returned, REFRESH, REFRESH_COMMAND);
+        crate::snapshot::check(&crate::snapshot::OFFERS, file, returned);
     }
 }

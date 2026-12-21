@@ -20,12 +20,6 @@ use crate::node::tests::{documents_of, invoke_on, json};
 #[cfg(unix)]
 mod prepared;
 
-/// Set to rewrite the snapshots instead of checking them.
-const REFRESH: &str = "DAGEIST_REFRESH_EDITS";
-
-/// The command that refreshes the snapshots.
-const REFRESH_COMMAND: &str = "cargo test --offline --locked -p dageist-tauri document::tests::the_snapshots_are_what_the_commands_return";
-
 fn column(name: &str) -> Value {
     json!({ "expression": { "root": {
         "entry": "polars.col",
@@ -1202,7 +1196,7 @@ fn the_snapshots_are_what_the_commands_return() {
     let snapshots: [(&str, Value); 2] =
         [("edit-edited.json", made), ("edit-refused.json", refused)];
     for (file, returned) in &snapshots {
-        crate::snapshot::check(file, returned, REFRESH, REFRESH_COMMAND);
+        crate::snapshot::check(&crate::snapshot::EDITS, file, returned);
     }
 }
 

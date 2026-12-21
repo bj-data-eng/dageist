@@ -14,12 +14,6 @@ use serde_json::{Value, json};
 use super::{census, literal_readings, literal_values};
 use crate::snapshot::{self, committed};
 
-/// Set to rewrite the snapshot instead of checking it.
-const REFRESH: &str = "DAGEIST_REFRESH_CENSUS";
-
-/// The command that refreshes the snapshot.
-const REFRESH_COMMAND: &str = "cargo test --offline --locked -p dageist-tauri report::census::tests::the_snapshot_is_what_the_host_reports";
-
 /// The list the census holds under `name`, which is words.
 fn listed(census: &Value, name: &str) -> BTreeSet<String> {
     census[name]
@@ -89,7 +83,7 @@ fn state_of(steps: &[Value], at: usize) -> Value {
 
 #[test]
 fn the_snapshot_is_what_the_host_reports() {
-    snapshot::check("census.json", &census(), REFRESH, REFRESH_COMMAND);
+    snapshot::check(&snapshot::CENSUS, "census.json", &census());
 }
 
 #[test]

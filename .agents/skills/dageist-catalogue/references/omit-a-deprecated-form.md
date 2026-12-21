@@ -17,6 +17,6 @@ the omission, give it too. Teach `step_holding` in
 the form. The test in that file holds each listed form to the walk.
 
 Then refresh [the tables](refresh-the-tables.md), the
-[snapshots that the host writes](../../../../docs/how-to.md#refresh-the-offers-snapshots)
+[snapshots that the host writes](../../../../docs/reference/host-snapshots.md#refresh-a-snapshot)
 and the public API audit of the engine. Also name the rule in `RULE_NAMES` of
 the view, in `ui/packages/host/src/contract.ts`.

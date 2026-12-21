@@ -602,9 +602,6 @@ mod tests {
 
     use super::*;
 
-    /// Set to rewrite the snapshot instead of checking it.
-    const REFRESH: &str = "DAGEIST_REFRESH_CATALOGUE";
-
     fn view() -> Value {
         serde_json::to_value(operation_catalogue().expect("the catalogue builds"))
             .expect("the catalogue serializes")
@@ -1139,13 +1136,7 @@ mod tests {
 
     #[test]
     fn the_snapshot_is_what_the_command_returns() {
-        crate::snapshot::check(
-            "catalogue.json",
-            &view(),
-            REFRESH,
-            "cargo test --offline --locked -p dageist-tauri \
-             catalogue::tests::the_snapshot_is_what_the_command_returns",
-        );
+        crate::snapshot::check(&crate::snapshot::CATALOGUE, "catalogue.json", &view());
     }
 }
 
