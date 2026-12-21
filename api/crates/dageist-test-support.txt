@@ -9,6 +9,14 @@ pub mod dageist_test_support::corpus
 pub fn dageist_test_support::corpus::timing_corpus() -> std::path::PathBuf
 pub fn dageist_test_support::corpus::timing_steps() -> &'static str
 pub fn dageist_test_support::corpus::timing_table(name: &str) -> std::path::PathBuf
+pub mod dageist_test_support::doc_comments
+pub struct dageist_test_support::doc_comments::EnumDocs
+pub dageist_test_support::doc_comments::EnumDocs::doc: alloc::string::String
+pub dageist_test_support::doc_comments::EnumDocs::variants: alloc::vec::Vec<(alloc::string::String, alloc::string::String)>
+impl dageist_test_support::doc_comments::EnumDocs
+pub fn dageist_test_support::doc_comments::EnumDocs::names(&self) -> alloc::vec::Vec<&str>
+pub fn dageist_test_support::doc_comments::EnumDocs::variant(&self, name: &str) -> &str
+pub fn dageist_test_support::doc_comments::enum_docs(source: &str, name: &str) -> dageist_test_support::doc_comments::EnumDocs
 pub mod dageist_test_support::document_json
 pub fn dageist_test_support::document_json::call(entry: &str, arguments: serde_json::value::Value) -> serde_json::value::Value
 pub fn dageist_test_support::document_json::col_call(name: &str) -> serde_json::value::Value
