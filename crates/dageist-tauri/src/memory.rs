@@ -4,9 +4,9 @@
 //! nothing does. Each answer reads the machine and the worker afresh, so the host keeps no state
 //! between two answers. The figures are written here, as strings, so that the view formats none.
 //!
-//! The reading never waits behind a query: the machine's memory and the worker's size come from
-//! the system, and the worker's own count is asked of it as a probe that is answered beside the
-//! work. The module documentation of crates/dageist-engine-client/src/memory.rs describes the
+//! The reading never waits behind a query. The machine's memory and the worker's size come from the
+//! system. The worker's own count is asked of it as a probe that is answered beside the work. [The
+//! module documentation of the client](../../dageist-engine-client/src/memory.rs) describes the
 //! probe.
 
 use std::sync::Arc;

@@ -2,9 +2,9 @@
 //! that the walk and Polars both allow or both refuse the step of each cell. They also compare the
 //! name and the dtype that each method resolves to.
 //!
-//! The module comment of `crates/dageist-editor/src/document/walk/output_names.rs` owns what each
-//! method of `name` does to a name. It also owns the two methods that Python builds with
-//! `name.map`, and the rule that the last call decides the name.
+//! [The module comment of the walk](../../../../dageist-editor/src/document/walk/output_names.rs)
+//! says what each method of `name` does to a name. It also says how Python builds `strip_prefix`
+//! and `strip_suffix` with `name.map`, and why the last call decides the name.
 //!
 //! What the grids cross:
 //!

@@ -199,13 +199,8 @@ measured where a value decides and a dtype does not. For example, a `shift` is b
 1. A limit holds the values that the draws reach beyond what the tables measured.
 `is_held_back` in
 [generate.rs](../../../../crates/dageist-polars/fuzz/tests/allowed_fuzz/generate.rs)
-lists the methods that a campaign draws when its focus names them. The focus must
-name each of these methods for a campaign to draw it:
-
-- the methods that give a count of values, and the functions that give one
-- `is_in`, `implode` and `set_sorted`
-- the methods of `list` and `arr`, and `explode`
-- the methods that read, name or make a `Struct`
+lists the methods that a campaign draws only when its focus names them. The focus must name each
+of them for a campaign to draw it.
 
 A column under test has the inner dtypes of a `List` or an `Array` where the focus
 names a method of these namespaces. A `Struct` column has fields of its own where

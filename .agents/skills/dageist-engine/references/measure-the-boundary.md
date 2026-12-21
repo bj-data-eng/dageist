@@ -17,7 +17,10 @@ Build in this order: the view, the host test executable in the `measure` profile
 worker for a comparison. The host embeds the view, so this build comes first. Run each build under
 `pisct run --timeout-seconds 3600 --`. The `measure` profile builds Polars as its release runs, so a
 build takes a long time. The comparison with the worker uses the
-[Python oracle](../../dageist-polars/references/set-up-the-python-oracle.md).
+[Python oracle](../../dageist-polars/references/set-up-the-python-oracle.md). To time the engine
+without the application, use the example `measure` of `dageist-polars`, as
+[Time The Engine Without The Application](../../dageist-host/references/check-the-host.md#time-the-engine-without-the-application)
+says.
 
 ## The Number Of Calls
 

@@ -77,7 +77,7 @@ DAGEIST_BRIDGE_PORT=7000 npm --prefix ui run dev
 ```
 
 The browser opens the step editor as a second tab where the application opens a window.
-[The host skill](../../dageist-host/references/change-a-command.md) says how the tabs exchange
+[The command reference of the host skill](../../dageist-host/references/change-a-command.md) says how the tabs exchange
 messages. Stop the bridge and the development server with Ctrl+C.
 
 The bridge listens on `127.0.0.1`. It serves a page that reaches it through that address or through

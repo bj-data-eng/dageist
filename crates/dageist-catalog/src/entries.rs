@@ -529,9 +529,9 @@ const LITERAL: Parameter = boolean("literal", "False").keyword_only();
 /// row's pattern where they are a column, which a split's separator may be, so it is offered there.
 const STRICT: Parameter = boolean("strict", "True").keyword_only();
 
-/// `strict` of a method whose pattern is a literal. The editor refuses a pattern that is no regular
-/// expression, whatever `strict` says, because Polars gives nulls for it where `strict` is false.
-/// `strict` is in Python's signature, and the editor does not offer it.
+/// `strict` of a method whose pattern is a literal. The editor refuses a pattern that is not a
+/// regular expression for each value of `strict`. Polars gives nulls for it where `strict` is
+/// false. `strict` is in Python's signature, and the editor does not offer it.
 const STRICT_NOT_OFFERED: Parameter = STRICT.not_offered();
 
 /// What a replacement puts in place of what the pattern matches. Where the pattern is a regular

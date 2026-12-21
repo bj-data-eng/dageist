@@ -1,9 +1,7 @@
 //! This test target holds the walk of the engine to Polars over grids. Each grid uses the framework
 //! of `dageist_fuzz::grid`. The axes and the judge of each grid come from `dageist-polars-fuzz`.
 //!
-//! A grid is the product of named axes, and Polars judges every cell of it. Thus each disagreement
-//! shows as one named cell. A grid is cheap to run, so the grids are a gate of the engine's tests,
-//! and the campaigns run on request.
+//! A grid is the product of named axes, and Polars judges every cell of it.
 //!
 //! Each file holds one family of calls. Its module doc says what its grids cross and what their
 //! axes leave out. The generated page [grids](../../../../../docs/reference/grids.md) lists each

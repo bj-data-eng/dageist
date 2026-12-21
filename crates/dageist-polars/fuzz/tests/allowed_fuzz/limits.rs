@@ -339,8 +339,8 @@ pub enum Limit {
     /// in one of a join's own keys, which Polars allows; the key is why where Polars, asked to
     /// select the refused call on a column of each of the two dtypes, refuses it at the call for
     /// the tables' reason. The control selects the call on the dtypes that the reason names. Where
-    /// the tables do not know the dtype of an argument, that dtype can differ from the argument's
-    /// dtype in the join, which a join key may accept.
+    /// the tables do not know the dtype of an argument, the control can use another dtype than the
+    /// one that the argument has in the join.
     ABitwiseCallInAJoinKey,
     /// A strict `cast`, a test of closeness and a fill by a value or of NaN, which cast what they
     /// meet to the dtype that holds both as one does, a `str` method that is given a count of
@@ -763,7 +763,7 @@ impl Limit {
                 "a panic of Polars depends on the plan it makes, which another place may not make"
             }
             Self::AGroupAggregate => {
-                "a pivot's aggregate, and an aggregate or a having of a group by, is run on groups, with kernels of its own, not on a column in select: what the form of a call decides is held in the grids and modelled by the walk, and what stays has a control (what it refuses of a null literal or a column of Null, as the empty table's refusals and the kernels' dtypes against the plan, has none)"
+                "a pivot's aggregate, and an aggregate or a having of a group by, is run on groups, with kernels of its own, not on a column in select: what the form of a call decides is held in the grids and modelled by the walk, and what stays has a control (what it refuses of a null literal or a column of Null, as the empty table's refusals and the kernels' dtypes against the plan, has no control)"
             }
             Self::AShiftThatLeavesNulls => {
                 "a shift leaves nulls, which Polars does not meet with the dtype the tables refuse"

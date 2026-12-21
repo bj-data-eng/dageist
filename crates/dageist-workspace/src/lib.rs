@@ -12,7 +12,7 @@
 //!
 //! The files are JSON, laid out two spaces deep. A reader refuses an unknown field, a missing
 //! value, a repeated key and a file outside the format. The error names the path of the file. The
-//! layout is a file of its own, so a move of a box changes no file of a node.
+//! layout is a file of its own, so moving a node changes the layout file and no file of a node.
 //!
 //! [`Workspace::save`] writes a graph, its layout and its documents as those files and commits
 //! them as one commit on the branch, then makes the files on disk match it. Saving and committing

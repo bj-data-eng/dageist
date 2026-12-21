@@ -31,7 +31,10 @@ leave open:
   a command.
 - Write each count, size and time as a string in the host, with the functions
   of [figures.rs](../../../crates/dageist-tauri/src/figures.rs). The engine
-  writes each cell and each dtype.
+  writes each cell and each dtype. The one figure that the view writes is the
+  time that it waited for a block. The module comment of
+  [block.rs](../../../crates/dageist-tauri/src/block.rs) holds the frame of a
+  block.
 
 ## Serve Both Transports
 

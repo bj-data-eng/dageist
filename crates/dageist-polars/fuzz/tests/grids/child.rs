@@ -11,6 +11,9 @@
 //! cell is [`NotAnswered`](Kind::NotAnswered), "Polars did not answer in N seconds". The next cell
 //! is asked in a child started again, and the run goes on.
 //!
+//! A file that holds `Cells::new` marks a grid whose cells are asked in a child. The grids
+//! `group_window`, `window_keys` and `struct_angle` are of this kind.
+//!
 //! A line of the child's output that holds `@@` is the protocol, from there on, and the rest, which
 //! the test harness prints, is ignored. Every wait for the child has a deadline.
 //!

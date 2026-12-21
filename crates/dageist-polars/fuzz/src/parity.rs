@@ -19,18 +19,18 @@
 //! An unwired grid does not run the document, or it asks each cell in a child process:
 //!
 //! - Some grids never build a document. They ask the engine by hand about one of these:
-//!   - the cut of a range or a column;
-//!   - the names of a time zone;
-//!   - the keys of a join taken apart;
-//!   - the shift fill;
-//!   - the window of a taken value.
+//!   - the cut of a range or a column
+//!   - the names of a time zone
+//!   - the keys of a join taken apart
+//!   - the shift fill
+//!   - the window of a taken value
 //! - The grids of the ranges and the column cuts build documents that select. They compare the walk
 //!   with Polars' acceptance of a cut or a count and do not run the rows. The worker would be given
 //!   a document that makes a range that no one has counted.
 //! - The grids of windows in a group by, of window keys and of the angle of a struct ask each cell
-//!   in a child process. A cell may end the process it is asked in. A file that holds `Cells::new`
-//!   marks such a grid, and the module doc of [`child.rs`](../tests/grids/child.rs) says how the
-//!   child serves cells.
+//!   in a child process. A cell may end the process it is asked in. The module doc of
+//!   [`child.rs`](../tests/grids/child.rs) says how the child serves cells and which files mark
+//!   such a grid.
 //!
 //! `DAGEIST_GRID_WORKER` names the built worker by absolute path. This variable asks for the
 //! worker. A run without the variable gives no cell to the worker, and the tally says so.

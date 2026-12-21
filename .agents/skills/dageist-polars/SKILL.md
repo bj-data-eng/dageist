@@ -17,7 +17,7 @@ holds the matters that they leave to judgement:
 - [check-against-the-release.md](references/check-against-the-release.md):
   check the build against the Polars release.
 - [build-profiles.md](references/build-profiles.md): the build profiles, the
-  application side, the feature `test-util` and the allocator check.
+  application side and the allocator check.
 - [public-api-audits.md](references/public-api-audits.md): check and refresh the
   public API audits.
 - [move-polars.md](references/move-polars.md): move Polars to a new release.

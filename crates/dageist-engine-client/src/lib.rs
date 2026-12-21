@@ -27,10 +27,11 @@
 //! # Stop and cancellation
 //!
 //! The waits of a blocking caller are in `request.rs`. A cancellation and a stop mean different
-//! things. A cancellation retires the generation of the worker and fails the call. A stop is
-//! cooperative: it returns the work done so far and leaves the worker available. A stop predicate
-//! is an opaque function of the caller that the engine traits of the contract carry. The caller
-//! that passes one polls it, because nothing can wake the call when the predicate turns true.
+//! things. A stop is cooperative: it returns the work done so far and leaves the worker available.
+//! A cancellation is not cooperative. The module `supervisor` says when a cancellation retires the
+//! generation of the worker. A stop predicate is an opaque function of the caller that the engine
+//! traits of the contract carry. The caller that passes one polls it, because nothing can wake the
+//! call when the predicate turns true.
 //!
 //! # Pure answers
 //!

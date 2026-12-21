@@ -101,7 +101,7 @@ impl Stage {
 )]
 #[serde(rename_all = "kebab-case")]
 pub enum Rule {
-    /// A pivot's aggregate gives one value for each group.
+    /// A pivot's aggregate gives one value for each group. Polars lets a running sum stand there.
     PivotAggregateGivesOneValue,
     /// A `having`'s predicate gives one value for each group, as an aggregation that gives no
     /// `List` does: an expression that gives the values of the group is a `List` that Polars cannot
@@ -124,10 +124,12 @@ pub enum Rule {
     /// The columns that the expressions of a `select` or of `with_columns` write have distinct
     /// names, the columns that an unnest and `struct.field` write being named by their fields.
     WrittenNamesAreDistinct,
-    /// The predicate of a condition is a `Boolean`.
+    /// The predicate of a condition is a `Boolean`. Polars finds an integer there only at
+    /// execution.
     ConditionPredicateIsBoolean,
-    /// The predicate of a `filter` is a `Boolean`, and so is what a condition
-    /// in it gives.
+    /// The predicate of a `filter` is a `Boolean`, and so is what a condition in it gives. Polars
+    /// refuses an expression that ends in anything else, but a method whose result is not a
+    /// `Boolean` may stand partway through one.
     FilterPredicateIsBoolean,
     /// `polars.element` is valid only in a pivot's aggregate.
     ElementOnlyInPivotAggregate,
@@ -142,7 +144,10 @@ pub enum Rule {
     EwmKeyMatchesTheValues,
     /// A `Datetime` or a `Duration` built from numeric literals is no part of a join's key:
     /// Polars folds the call into a literal and names it by an alias, which a key may not hold
-    /// anywhere.
+    /// anywhere: Polars refuses the key with `'alias' is not allowed in a join key`. A column among
+    /// the parts, or a zone, leaves the call a call. The values may stop the folding, as a month of
+    /// 13 does, and Polars then refuses the call at execution, in the in-memory and the streaming
+    /// engine.
     FoldedFunctionIsNoJoinKey,
     /// A field that a method reads or drops is one of the fields of the `Struct` it is applied to,
     /// which the walk knows: Polars refuses a name that is no field of it, or one that was renamed
@@ -256,23 +261,34 @@ pub enum Rule {
     /// A group by that goes on to count its groups has a key that depends on the table, or keys
     /// that are one value each. A key depends on the table where it reads a column, selects
     /// columns, takes the table's length, is a window function over the table's rows or a rolling
-    /// window, or takes a field of a `Struct`. Where no key depends on the table and one is not one
-    /// value, as a range, a repeat, a `linear_space`, a connected list, the `head` of a literal or
-    /// the unnested `value_counts` of a literal are not, and every aggregation reads no column
+    /// window, or takes a field of a `Struct` that no expression of its own makes. Where no key
+    /// depends on the table and one is not one value, as a range, a repeat, a `linear_space`, a
+    /// connected list, the `head`, the `tail`, the slice or the unique values of a literal, a
+    /// literal clipped or tested between bounds where a range is a bound, the condition of a range
+    /// or the unnested `value_counts` of a literal are not, and every aggregation reads no column
     /// either, as the count of the groups does, Polars' streaming engine sizes the groups from a
-    /// column of the table it has pruned to no column, and panics. The engine asks Polars' own
-    /// analysis of each key against the table the step reads where it builds the group by, and a
-    /// key Polars cannot resolve is not one value, so the refusal is the engine's, given before
-    /// Polars is asked, and the walk guesses nothing of it.
+    /// column of the table it has pruned to no column, and panics. A literal, the sum or the
+    /// largest of values, and the elementwise methods, casts and string methods of a literal are
+    /// one value. The engine does not look into the body of an `eval`, and in the body of a struct
+    /// evaluation it looks for a column or the length. It asks Polars' own analysis of each key
+    /// against the table the step reads where it builds the group by, and a key Polars cannot
+    /// resolve is not one value, so the refusal is the engine's, given before Polars is asked, and
+    /// the walk guesses nothing of it. A literal in a window over a literal depends on the table as
+    /// Polars reads it, and the rule leaves it to Polars.
     GroupKeysDependOnTheTable,
     /// A window function is in the keys or the aggregations of a group by whose keys and
     /// aggregations read no column of the table. Polars' streaming engine plans such a group by
     /// from a table it has pruned to no column, and a window it plans there is given the rows of no
     /// column to size it by: where an aggregation holds the window and the keys make more groups
     /// than the table has rows, it reads out of bounds and ends its process, and where a key is the
-    /// window, the keys it gives are values it never wrote. The engine asks Polars' own analysis of
-    /// the keys, the conditions and the aggregations against the table the step reads, and the
-    /// refusal is the engine's, given before Polars is asked.
+    /// window, the keys it gives are values it never wrote, and Polars gives no error. The engine
+    /// asks Polars' own analysis of the keys, the conditions and the aggregations against the table
+    /// the step reads, and the refusal is the engine's, given before Polars is asked. It builds the
+    /// group by before it knows the rows of the table, so the refusal applies whatever the count of
+    /// groups is, stricter by design where the keys make as many groups as the table has rows or
+    /// fewer. The check reads `polars.len` as a read of the rows of the table, so a group by whose
+    /// aggregations are `polars.len` and a window is left to Polars, which ends its process on one
+    /// over a table of no rows; no grid asks it.
     GroupWindowReadsTheTable,
     /// The Boolean parameters a call takes for each key, `reverse` of `top_k_by`, `bottom_k_by` and
     /// the steps `top_k` and `bottom_k`, and `descending` and `nulls_last` of `arg_sort_by`,
@@ -317,7 +333,8 @@ pub enum Rule {
     /// integer `n >= 0`.
     RangeIsValid,
     /// A replacement is given as many new values as old ones, or one, and a strict one a
-    /// default of as many values as what it follows, or one.
+    /// default of as many values as what it follows, or one. Polars refuses `new` of many values
+    /// beside an `old` of one, and a `default` of many beside a value of one, at execution.
     ReplacementValuesMatchInNumber,
     /// The `by` key of a rolling method over a time-based window is as long as the expression the
     /// method is applied to: where that holds values, Polars refuses a key of one value beside
@@ -436,7 +453,9 @@ pub enum Rule {
     UnpivotValuesShareADtype,
     /// The expressions a call combines give one value, which is broadcast to each of the
     /// others, or the same number of values: a length that the data or the arguments decide is
-    /// not the table's height, and not another such length it is not known to equal.
+    /// not the table's height, and not another such length it is not known to equal. Polars refuses
+    /// a count that differs with "zip node received non-equal length inputs" at execution, except
+    /// where the count is by chance the rows.
     ValuesMeetInCount,
     /// The `holidays` a business-day method is given are a `List` of `Date`: Polars refuses an
     /// expression of any other dtype, a numeric literal without an explicit dtype, a null, a

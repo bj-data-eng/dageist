@@ -9,8 +9,7 @@
 //! that it made. The workspace publishes them after the host checks the snapshot and observes the
 //! files again. A retired engine generation loses its staged results.
 //!
-//! The cache holds at most 96 results, 8 MiB of weight and two versions of each node. A parked
-//! output frame lets the worker retire while it is idle.
+//! The cache holds at most 96 results, 8 MiB of weight and two versions of each node.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fmt;

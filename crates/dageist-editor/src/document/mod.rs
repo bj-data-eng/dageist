@@ -18,9 +18,9 @@
 //! engine upgrades no older document.
 //!
 //! An expression has a root, then its methods. The root is a function such as `polars.col`,
-//! `polars.lit` or `polars.when`, a connected input, `{ "input": "<name>" }`, or a hole. A hole, `{
-//! "hole": null }`, stands where nothing is picked yet. A dtype is written as Python prints it,
-//! such as `Datetime(time_unit='us', time_zone=None)`.
+//! `polars.lit` or `polars.when`, a connected input, `{ "input": "<name>" }`, or a hole. The text
+//! `{ "hole": null }` writes a hole, which stands for a part that is still to be picked. A dtype is
+//! written as Python prints it, such as `Datetime(time_unit='us', time_zone=None)`.
 //!
 //! Reading is strict. [`Document::read`] refuses a field, an entry or an argument that is unknown
 //! to the catalogue. It also refuses a call in a wrong place. Two examples are a method as the root

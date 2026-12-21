@@ -17,8 +17,8 @@
 //! The questions stay in this list because the same worker serves them, the same queue admits them
 //! and the same deadline answers them. A second list would repeat the lookups that this list writes
 //! once. `DocumentGate` and `QuestionContext` stay in the engine traits of the contract. The gate
-//! belongs to the capability `DocumentRuns`, which runs a document. A question that a turn asks has
-//! a meaning with its turn.
+//! belongs to the engine trait `DocumentRuns`, which runs a document. A question that a turn asks
+//! has a meaning with its turn.
 //!
 //! # Add an operation
 //!

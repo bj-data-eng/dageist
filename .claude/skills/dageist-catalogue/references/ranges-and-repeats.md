@@ -23,8 +23,8 @@ follows the wrapper of the pinned Python Polars release, as the section
 - `polars.ones` and `polars.zeros` are `repeat` of a float 1 or 0, named `ones` or `zeros`. Their
   count is the count of `repeat`.
 - `closed` says whether each end is in.
-- `eager` is in the signature, and the catalogue does not offer it. A step makes a plan and not a
-  series, so the builder refuses a step that sets `eager`.
+- `eager` is in the signature. A step makes a plan and not a series, so the builder refuses a step
+  that sets `eager`.
 
 An interval is a string literal that Polars parses as a
 [duration string](temporal-kinds.md#the-duration-string). The engine refuses an interval whose

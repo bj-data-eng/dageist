@@ -145,9 +145,8 @@ Read the two kept cases. You can replay them. Then run the campaign again from
 the next case.
 
 Each case that the seed makes and that runs gets the next number. The cases that
-checked nothing also get a number. If a draw holds no method in focus, a focused
-campaign draws again. The replaced draw is not a case. The next case gets the
-number instead.
+checked nothing also get a number. A draw that the target replaces, as above, is not
+a case. The next case gets its number.
 
 `DAGEIST_FUZZ_COUNTED` counts only the cases that checked something. Thus its
 value is below the number of the case that did not end. In the example, 32 of

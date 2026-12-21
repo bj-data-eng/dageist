@@ -30,7 +30,7 @@ the command of each package.
 | `dageist-polars` | The builders and their census, the answers to queries, the allocator, the start-up, scans, stored tables, samples, blocks and the worker | [src/catalog/tests/](../../../../crates/dageist-polars/src/catalog/tests/mod.rs), [tests/](../../../../crates/dageist-polars/tests/) |
 | `dageist-polars-fuzz` | The independent comparison with Polars: grids, tables, campaigns, document runs, editor questions and the text round trip | [tests/](../../../../crates/dageist-polars/fuzz/tests/) |
 | `dageist` | The behavior of the graph and the workspace, revisions, layout and the totals of the orders sample | [tests/](../../../../tests/session.rs) |
-| `dageist-tauri` | Commands, the bridge, serialized reports, the state after an engine stops, limits, previews, rows and the host snapshots | the `tests.rs` files under [src/](../../../../crates/dageist-tauri/src/main.rs) and [tests/](../../../../crates/dageist-tauri/tests/real_worker.rs) |
+| `dageist-tauri` | What the host serves and what it reports to the view; [Check the host](../../dageist-host/references/check-the-host.md) lists the kinds of test | the `tests.rs` files under [src/](../../../../crates/dageist-tauri/src/main.rs) and [tests/](../../../../crates/dageist-tauri/tests/real_worker.rs) |
 | `api/generator` | Package discovery, the public API inventories, the pinned build and features, and the Python inventory | its own workspace |
 
 The harness holds the grids, the tables and the campaigns as
@@ -49,6 +49,6 @@ The tests of the adapter, the harness, the editor and the host share the timing 
 doc in [`dageist-test-support`](../../../../crates/dageist-test-support/src/corpus.rs) says what it
 holds.
 
-The host checks the state that a person sees when an engine stops. The real worker runs in the
-integration targets `worker_dispatch` and `real_worker` of the host and in `worker_questions` of
-the adapter. [Check the worker](check-the-worker.md) lists them.
+The host tests that start a real worker, and the tests of the worker itself, are in
+[Check the worker](check-the-worker.md) and
+[Check the host](../../dageist-host/references/check-the-host.md).

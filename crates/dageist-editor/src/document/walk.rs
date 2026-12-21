@@ -20,7 +20,7 @@
 //!
 //! An expression that begins with a hole waits for a function, so the walk puts its questions off
 //! until one is picked. An expression that begins with a connected input is walked as a literal of
-//! the dtype of that input, so the lines of the tables for a literal judge it. A name without a
+//! the dtype of that input. The lines of the tables for a literal then judge it. A name without a
 //! connected input leaves what follows it unknown.
 
 mod arguments;

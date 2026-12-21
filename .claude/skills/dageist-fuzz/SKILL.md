@@ -98,8 +98,8 @@ The references of this skill hold the procedures and the commands:
   refusal.
 - Some entries have an argument that sets the length of a column. Before you ask
   Polars, read the size from the document, in the context that the entry stands
-  in. `extension.rs` does this for `extend_constant`, and `sample.rs` does it
-  for a sample with replacement. Hold back a case past the bound, so that it
+  in. [The guards](references/grids.md#ask-polars-only-a-size-you-have-counted)
+  name each one. Hold back a case past the bound, so that it
   gets no plan, schema or rows. Test the guard with a size past the bound, a
   size at the bound and a size that it cannot read. `dageist-catalogue` holds
   the rule for any probe.

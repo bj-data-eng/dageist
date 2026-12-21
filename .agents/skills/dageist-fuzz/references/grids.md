@@ -182,8 +182,7 @@ answer. `Cells::grid` builds a grid whose cells are asked in a child. The functi
 [`panic_support.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/panic_support.rs) builds a
 grid that runs in full in a process of its own, with no panic hook.
 
-A file that holds a `Cells::new` marks such a grid. The grids `group_window`, `window_keys` and
-`struct_angle` are of this kind. The module docs of
+The module doc of `child.rs` says which files mark such a grid. The module docs of
 [`group_window.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/group_window.rs),
 [`window_keys.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/window_keys.rs) and
 [`struct_angle.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/struct_angle.rs) say why.

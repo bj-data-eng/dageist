@@ -7,17 +7,13 @@ for the settings that work on size or speed may change.
 
 ## The debug build
 
-The profile `dev` optimises at level 1, the crates of dageist and Polars alike. It keeps debug
-assertions and overflow checks on.
-
 Polars is nearly all of what a build compiles. It is also nearly all of the time that the tests
 take, and the walk of a step document is most of the rest. An unoptimised build runs the tests
 several times slower than a release build. Level 1 runs them about as fast as a release build. It
 rebuilds a change to the engine in about a third of the time.
 
 Two other settings are slower. Optimising only the dependencies leaves the walk slow. Level 3 for
-the dependencies builds twice as long and runs the grids slower than level 1. A debugger that must
-show each variable needs `CARGO_PROFILE_DEV_OPT_LEVEL=0`.
+the dependencies builds twice as long and runs the grids slower than level 1.
 
 A debug build of Polars is a different program from the application. Polars panics on an integer
 overflow where the release wraps, and it runs its own `debug_assert` and `cfg(debug_assertions)`
@@ -31,11 +27,7 @@ target handles the difference.
 
 ## The release build
 
-The profile `release` uses the settings that Polars builds its Python wheels with. These are the
-profile `dist-release` of `vendor/polars/Cargo.toml`, which the workflow
-`vendor/polars/.github/workflows/release-python.yml` builds with. The settings are fat link-time
-optimisation, one codegen unit and no debug information. The symbols are stripped. The profile
-also optimises `sqlparser` and `polars-sql` for size, as the Polars release does.
+The profile `release` uses the settings of the wheels that Polars builds, as the manifest says.
 
 Polars is nearly all of the binary, so these settings decide its size. The table compares them on
 one program, on an 8-core Apple silicon machine that ran the builds beside the measurements. The
@@ -59,12 +51,6 @@ release build takes about 13 minutes on a quiet machine. The stripped binary is 
 change to the host relinks the whole program in about 8 minutes.
 
 ## The profile measure
-
-The profile `measure` is Polars as its release runs it: optimised, and built without debug
-assertions and overflow checks. Its link-time optimisation and codegen units are Cargo's defaults,
-which are thin local LTO and 16 units. These settings change speed and leave behaviour as it is. The
-tables of allowed combinations are measured in this profile. The fuzz campaigns, the fixed seed and
-the replay of the kept cases run in it too.
 
 The table compares the candidates for the profiles `dev` and `measure`. Each candidate was built
 clean into a target of its own. A campaign has seed `2409001` and 2000 cases. The grids are the
@@ -92,30 +78,19 @@ the whole program. The incremental loop of work on the catalogue cannot afford t
 
 ## The application side
 
-Each package of the workspace but the adapter `dageist-polars`, the harness `dageist-polars-fuzz`
-and the host is on the application side. A new package is on this side until the check says
-otherwise. A package on the application side has no Polars crate in its dependency tree. Run the
-check from the repository root:
+The [script](../../../../api/check-application-side.py) holds the rule that a package on the
+application side has no Polars crate in its dependency tree, and its one exception. Run the check
+from the repository root:
 
 ```sh
 python3 api/check-application-side.py
 ```
 
-The [script](../../../../api/check-application-side.py) holds the rule and its one exception. A
-failure prints the first path from each package to Polars, such as
-`dageist-editor -> dageist-polars -> polars`, and exits with status 1. The
-[command inventory](../../../../AGENTS.md#command-inventory) lists the check with the other audits.
-
-A test that needs Polars belongs to the harness or to the adapter. A test of an application-side
-package uses the fakes and builders of
-[dageist-test-support](../../../../crates/dageist-test-support/src/lib.rs), which has no Polars.
-
-## The feature test-util
-
-The feature `test-util` of the adapter is off by default and has no entry in the audited API. The
-module doc of [lib.rs](../../../../crates/dageist-polars/src/lib.rs) says what it makes public and
-the one check that it adds to a test build. The adapter's own tests, the harness, the tests of the
-core and the tests of the host turn it on in their dependency.
+A failure prints the first path from each package to Polars, such as
+`dageist-editor -> dageist-polars -> polars`, and exits with status 1. A test that needs Polars
+belongs to the harness or to the adapter. A test of an application-side package uses the fakes and
+builders of [dageist-test-support](../../../../crates/dageist-test-support/src/lib.rs), which has no
+Polars.
 
 ## The allocator
 

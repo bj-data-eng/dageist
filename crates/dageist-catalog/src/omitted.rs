@@ -3,8 +3,8 @@
 //! giving a parameter that Polars deprecates. The engine refuses the form where it stands, with a
 //! rule whose words say what to give instead.
 //!
-//! The catalogue offers the current form, which gives the same answers, so an omitted form loses
-//! nothing that the editor offered. A form is omitted only where its replacement is catalogued.
+//! The catalogue omits a form where its replacement is catalogued. The replacement gives the same
+//! answers, so the editor offers each capability of the omitted form.
 //! Polars deprecates each omitted form. A deprecated form can also have a bug, which Polars does
 //! not fix. The deprecation and the bug are the reason.
 //!

@@ -66,12 +66,14 @@
 //!   declares the reason as not held.
 //! - What the walk says of each call is what the tables say at the location that it reports.
 //! - Each document written as text reads back as the same document.
-//! - Each sample has a seed and asks for no number past 3, because the tables have three rows.
+//! - Each sample has a seed.
+//! - Each sample gives `n` and `fraction` a number of at most 3, because the tables have three
+//!   rows.
 //!
 //! The view's test reads the committed files and repeats the check of what they hold. A file that
 //! has lost a document will then fail and name the missing entry, step, parameter, context or root.
-//! A change to the catalogue or the tables that adds such a part will fail the host's snapshot test
-//! first. It will fail until the files are written again.
+//! A new entry, step, parameter, context or root in the catalogue or the tables makes the host's
+//! snapshot test fail first, until the files are written again.
 //!
 //! # How the view uses it
 //!

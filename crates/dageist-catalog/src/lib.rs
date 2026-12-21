@@ -21,14 +21,11 @@
 //! call as it reads or edits a document. The Polars adapter checks each call again when it admits
 //! a request, before it builds the call in Polars. An error keeps its location in the argument.
 //!
-//! Three other owners hold facts about an entry. The adapter holds the function that builds each
-//! entry in Polars, in a table sorted by entry identifier. The editor holds the words that it
-//! shows, in a language file beside its catalogue code. [`left_out()`] lists each item of
-//! `api/polars/python.txt` that has no entry, with its [`Reason`]. A test requires that each item
-//! is an entry or on that list.
+//! [`left_out()`] lists each item of `api/polars/python.txt` that has no entry, with its
+//! [`Reason`].
 //!
 //! [The catalogue model](../../../.agents/skills/dageist-catalogue/references/the-catalogue.md)
-//! maps each fact to its owner and lists the checks that hold the catalogue to Polars.
+//! maps each other fact to its owner and lists the checks that hold the catalogue to Polars.
 
 #![deny(clippy::dbg_macro, clippy::print_stderr, clippy::print_stdout)]
 

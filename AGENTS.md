@@ -124,7 +124,7 @@ and current source establishes behavior.
 | The sample workspace the application opens on, the build step that embeds it and its unpacking into the application's data folder | [samples/orders/](samples/orders/workspace.json), [build.rs](crates/dageist-tauri/build.rs), [sample_workspace.rs](crates/dageist-tauri/src/sample_workspace.rs), [folders.rs](crates/dageist-tauri/src/folders.rs); its test [tests/sample.rs](tests/sample.rs) |
 | The session (graph, layout, each transform's document and their revisions), working the graph out, and the session saved to a workspace with each edit's commit message | [src/](src/lib.rs), [session.rs](src/session.rs), [walk.rs](src/walk.rs), [messages.rs](src/messages.rs); its tests' files in [tests/corpus/](tests/corpus/) |
 | Whether a source file is still the file observed, the worked-result cache and the prepared working rows with their scheduler | [source_stamp.rs](src/source_stamp.rs), [worked_cache.rs](src/worked_cache.rs), [preparations.rs](src/preparations.rs), [queue.rs](src/preparations/queue.rs), [input.rs](src/preparations/input.rs) |
-| IPC commands and their serialized views; the graph view and its edits, the workspace state they run on, the file dialog, the error vocabulary and the commands on a transform's document by its id | [crates/dageist-tauri/src/](crates/dageist-tauri/src/main.rs), [graph.rs](crates/dageist-tauri/src/graph.rs), [workspace.rs](crates/dageist-tauri/src/graph/workspace.rs), [failure.rs](crates/dageist-tauri/src/failure.rs), [document.rs](crates/dageist-tauri/src/document.rs) |
+| IPC commands and their serialized views; the graph view and its edits, the workspace state they run on, the file dialog, the error vocabulary and the commands on a transform's document by its id | [crates/dageist-tauri/src/](crates/dageist-tauri/src/main.rs), [graph.rs](crates/dageist-tauri/src/graph.rs), [workspace.rs](crates/dageist-tauri/src/graph/workspace.rs), [failure.rs](crates/dageist-tauri/src/failure.rs), [document.rs](crates/dageist-tauri/src/document.rs), [block.rs](crates/dageist-tauri/src/block.rs) (the frame of a table block) |
 | The command line and the bridge that serves the commands to a browser | [cli.rs](crates/dageist-tauri/src/cli.rs), [bridge.rs](crates/dageist-tauri/src/bridge.rs) |
 | The view's IPC calls, their shapes and the decoders that read what the host sends | [ui/packages/host/src/](ui/packages/host/src/contract.ts) |
 | Snapshots of what the host's commands return, which the decoders' tests read | [ui/packages/host/fixtures/](ui/packages/host/fixtures/catalogue.json) |
@@ -443,14 +443,12 @@ cargo clippy --offline --locked -p dageist-polars-fuzz --all-targets --no-deps -
 
 A grid's cells can also be judged a second time by the real worker, the process the application runs, which
 `DAGEIST_GRID_WORKER` asks for and names by absolute path: an optional check on request, which no change requires.
-A grid not wired for it says `worker parity: not wired into this grid` in its tally. What a panic or a failing value
-sets off is the cell's outcome, which a `Known` line names with its reason like any other: the worker answers a panic
-of Polars as the typed failure "Polars panicked" and is replaced, a grid in process records "Polars panicked" for a
-panic Polars catches on its own threads too and stops, naming the cell, where Polars answers a known question otherwise
-after one, a worker that ends or a child ended by a signal is an outcome, and a cell asked of the worker or in a child
-that does not answer in time is "Polars did not answer" and the run goes on. Their names, the cost and the tally's
-words are in [the worker parity reference](.agents/skills/dageist-fuzz/references/worker-parity.md); the code is
-[parity.rs](crates/dageist-polars/fuzz/src/parity.rs) and [panics.rs](crates/dageist-polars/fuzz/src/panics.rs).
+A grid not wired for it says `worker parity: not wired into this grid` in its tally. A panic, a failing value, a
+worker that ends and a cell that gets no answer in time are each the cell's outcome, which a `Known` line names with
+its reason like any other. The module doc of [parity.rs](crates/dageist-polars/fuzz/src/parity.rs) holds the names of
+the outcomes and the words of the tally, [panics.rs](crates/dageist-polars/fuzz/src/panics.rs) holds the panics, and
+[the worker parity reference](.agents/skills/dageist-fuzz/references/worker-parity.md) holds the cost and the
+commands.
 
 ```sh
 cargo build --offline --locked --profile measure -p dageist-polars --bin dageist-polars-engine
@@ -458,17 +456,11 @@ DAGEIST_GRID_WORKER="$PWD/target/measure/dageist-polars-engine" DAGEIST_GRID_SAM
   cargo test --offline --locked --profile measure -p dageist-polars-fuzz --test grids
 ```
 
-Worker startup checks from the repository root. The client tests a controlled
-child without Polars. The adapter's library target owns the worker unit tests.
-The `worker_questions` integration target launches the standalone executable
-for parity across questions, frames, previews, connected inputs, table reads,
-metadata, Arrow blocks and sample generation. The `worker_panics` target sends
-the calls Polars panics on of a size or a count through it and holds each refusal
-typed. Build the view before running the host dispatch checks. The
+Worker startup checks from the repository root. The
 [check-the-worker reference](.agents/skills/dageist-engine/references/check-the-worker.md)
-says what each of these checks covers. It also lists the worker targets of
-`dageist-polars` that this inventory leaves out: `worker_memory`,
-`worker_readings` and `engine_settings`.
+says what each of these checks covers. It also names `worker_memory`,
+`worker_readings` and `engine_settings`, which the adapter checks above run.
+Build the view before running the host dispatch checks.
 
 ```sh
 cargo test --offline --locked -p dageist-engine-client
@@ -531,7 +523,7 @@ for itself, as [the host check reference](.agents/skills/dageist-host/references
 API audit checks from the repository root. The tool's own tests and its
 fixtures that run Cargo and rustdoc are in the
 [audit procedures](.agents/skills/dageist-polars/references/public-api-audits.md#check-the-tool). The last command
-[checks that the application side has no Polars](.agents/skills/dageist-polars/references/build-profiles.md#the-application-side):
+[checks that the application side has no Polars](api/check-application-side.py):
 no package but the adapter, the harness and the host has a package built from
 `vendor/polars` in its dependency tree.
 

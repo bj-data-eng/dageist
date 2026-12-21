@@ -45,8 +45,7 @@ step. The engine rejects an answer that does not match the turn.
 
 ## What The Engine Builds
 
-The engine checks the arguments of an allowed step against the catalogue again. It then builds the
-step method by method. A rule that depends on the actual receiver and
+The engine builds the step method by method. A rule that depends on the actual receiver and
 argument dtypes is applied here, because only the engine holds them. A call travels as a catalogue
 entry identifier with tagged arguments and lossless scalar encodings.
 

@@ -21,8 +21,8 @@
 //!   items as one dtype. A string that is no such list is read as a string only. Only an expression
 //!   and the `value` of `lit` read one.
 //! - **A date** as Polars parses a string as a date when it is given no format: `str.to_date`
-//!   infers it from a fixed list of patterns, and so does this. The document holds no date, so the
-//!   date is carried as the ISO 8601 string of the day Polars parsed, and the reading has the dtype
+//!   infers it from a fixed list of patterns, and so does this. The document holds no date. The
+//!   date is carried as the ISO 8601 string of the day Polars parsed. The reading has the dtype
 //!   `Date`.
 //! - **A duration** as Polars parses a duration string: the string given to `dt.offset_by`, integer
 //!   amounts of units one after another, such as `1mo` or `2d12h`. A string entered for an

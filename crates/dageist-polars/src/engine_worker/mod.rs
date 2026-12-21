@@ -3,8 +3,8 @@
 //! [`run_engine_worker`](crate::run_engine_worker) is the entry of the worker process. The
 //! executable `dageist-polars-engine` calls it. The host built with `embedded-polars` calls it too,
 //! when it starts itself as `dageist engine polars`. Both launches run this one worker. The worker
-//! reads frames from its standard input, writes frames to its standard output and writes its
-//! diagnostics to its standard error. It refuses to start when the environment sets a Polars
+//! reads wire frames from its standard input, writes wire frames to its standard output and writes
+//! its diagnostics to its standard error. It refuses to start when the environment sets a Polars
 //! diagnostic variable, because the launcher removes these.
 //!
 //! The handshake is in the wire module of the contract. The worker offers the capabilities
@@ -32,16 +32,19 @@
 //!
 //! - `dispatch` admits requests in order and holds their deadlines, their replies and their
 //!   settlement.
-//! - `document` and `lookup` serve a document transaction and the one lookup that its walk asks, a
-//!   schema or a pure question, while the transaction waits for the next decision of the editor.
+//! - `document` serves a document transaction. The transaction waits for the next decision of the
+//!   editor.
+//! - `lookup` serves the one lookup that the walk of a transaction asks, a schema or a pure
+//!   question.
 //! - `input_bindings` resolves the bindings of a request to native pins before the request can
 //!   wait.
 //! - `operations` runs the native operations, and `output` holds the ready results and their
 //!   publication.
-//! - `resources` holds what one connection issued, which are frames, working rows, connected
-//!   columns and tables, and admits each lease against the limits.
-//! - `lifecycle` coordinates the end of standard input with the native calls and the ownership of
-//!   standard output, and `transport` reads and writes the frames in bounded steps.
+//! - `resources` holds what one connection issued, which are Polars frames, working rows, connected
+//!   columns and tables. It admits each lease against the limits.
+//! - `lifecycle` coordinates the end of standard input with the native calls. It also coordinates
+//!   the ownership of standard output.
+//! - `transport` reads and writes the wire frames in bounded steps.
 //! - `memory` answers the question about the memory that the worker counts as its own.
 //! - `panics` keeps a panic of Polars until the question that set it off is answered.
 

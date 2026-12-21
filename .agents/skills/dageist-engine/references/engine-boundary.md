@@ -1,8 +1,9 @@
 # The Engine Boundary
 
-The engine boundary separates the application from Polars. The application is the core, the editor,
-the catalogue and the host. Polars lives in the adapter, and the worker process runs the adapter.
-This reference says which package owns each part of the boundary, which changes rebuild Polars, and
+The engine boundary separates the application side from Polars. Polars lives in the adapter, and the
+worker process runs the adapter. The
+[application side](../../dageist-polars/references/build-profiles.md#the-application-side) is every
+package that has no Polars in its dependency tree. This reference says which package owns each part of the boundary, which changes rebuild Polars, and
 where each fact about the boundary is held.
 
 ## Who Owns What
@@ -64,7 +65,7 @@ Each fact has one owner. Read the owner before you change the fact.
 | The limits of a request | [limits.rs](../../../../crates/dageist-engine-contract/src/limits.rs) |
 | The framing of the wire, the handshake and the compatibility digest | [wire/mod.rs](../../../../crates/dageist-engine-contract/src/wire/mod.rs) |
 | The settings of the worker, such as its memory stop | [settings.rs](../../../../crates/dageist-engine-contract/src/settings.rs) and [startup.rs](../../../../crates/dageist-tauri/src/startup.rs) |
-| What the view shows of memory | The memory row of the table in [AGENTS.md](../../../../AGENTS.md) |
+| What the view shows of memory | [client](../../../../crates/dageist-engine-client/src/memory.rs), [contract](../../../../crates/dageist-engine-contract/src/memory.rs), [worker](../../../../crates/dageist-polars/src/engine_worker/memory.rs), [host](../../../../crates/dageist-tauri/src/memory.rs) and [view](../../../../ui/apps/desktop/src/MemoryStatus.tsx) |
 | The entries and the builders | [the catalogue model](../../dageist-catalogue/references/the-catalogue.md) |
 | The worker: its entries, its handshake, its modules | [engine_worker/mod.rs](../../../../crates/dageist-polars/src/engine_worker/mod.rs) |
 | The retry of a graph walk | `once_more` in [walk.rs](../../../../src/walk.rs) |

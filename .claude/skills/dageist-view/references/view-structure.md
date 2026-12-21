@@ -6,32 +6,20 @@ The view is a React application. Tailwind CSS styles it, and Vite bundles it.
 
 ## The Parts
 
-| Part | Package | Responsibility |
-| --- | --- | --- |
-| Shell | `@dageist/desktop` | The composition root. It picks the host and the feature on screen. It owns the page, the window frame, the bundler configuration and the design tokens. |
-| Host door | `@dageist/host` | The contract of every IPC command. It has two implementations: over Tauri, and over [the bridge](../../dageist-host/SKILL.md) in a plain browser. |
-| Design system | `@dageist/design` | Primitive components with their styles. It knows nothing about dataframes, steps or tables. |
-| Features | `@dageist/canvas`, `@dageist/steps`, `@dageist/table` | One package for each feature. Each package exports one entry component. |
+The packages page gives the role of each package. The
+[product boundary](../../../../AGENTS.md#product-boundary) gives the rules for the shell, the host
+package, the features and the authority of Rust. The facts below are in neither.
 
-A feature uses the class names that the design package gives it. The design package draws the
-ground and the flow of a row of code, its lines and the cells of a grid of parameters. Its styles
-come with these components.
-
-## The Boundaries
-
-Three rules keep the view workable as the application grows:
-
-- **Features never import each other.** They meet in the shell only. The shell gives each feature
-  what it needs, such as the host.
-- **Features depend on the host contract, not on Tauri.** For this reason the view runs in a plain
+- The package `@dageist/host` has two implementations of the contract: over Tauri, and over
+  [the bridge](../../dageist-host/SKILL.md) in a plain browser. For this reason the view runs in a
   browser against the bridge during development.
-- **Rust stays the authority.** A feature holds interface state, such as the selection or the open
-  menu. The host holds the document of the step editor, and the engine makes each edit of it.
+- A feature uses the class names that the design package gives it. The design package draws the
+  ground and the flow of a row of code, its lines and the cells of a grid of parameters. Its styles
+  come with these components.
+- The host holds the document of the step editor, and the engine makes each edit of it. A feature
+  holds interface state, such as the selection or the open menu.
 
-The engine runs the document and reports the columns, the dtypes and the refusals. It also reports
-the rows after a step as strings and the short summary of each step. The view shows these reports.
-
-The lint gate checks these boundaries. [`boundaries.mjs`](../../../../ui/scripts/boundaries.mjs),
+The lint gate checks the boundaries. [`boundaries.mjs`](../../../../ui/scripts/boundaries.mjs),
 [`.oxlintrc.json`](../../../../ui/.oxlintrc.json) and
 [the guide of the repository](../../../../AGENTS.md#command-inventory) hold the rules.
 
