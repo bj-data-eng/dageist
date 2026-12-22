@@ -10,16 +10,16 @@
 //! - each entry with every class of column as the receiver, as `start` and `end` of a count,
 //!   `add_business_days` with each `roll`, which the other two have no parameter of, and in every
 //!   context;
-//! - `start` and `end` of a count as many values as the rows, one value of the column and two
-//!   values of it, each beside each;
-//! - the number of days `n` of every form an expression parameter takes: a column of every class,
-//!   one value, the first row, a literal of every class, a typed null and a numeric literal without
-//!   an explicit dtype;
+//! - `start` and `end` of a count as many values as the rows, a scalar of the column and two values
+//!   of it, each beside each;
+//! - the number of days `n` of every form an expression parameter takes: a column of every class, a
+//!   scalar, the first row, a literal of every class, a typed null and a numeric literal without an
+//!   explicit dtype;
 //! - the week masks at their edges, all off and all on, and every one that is not seven Booleans,
 //!   with a Boolean that is unset;
 //! - the holidays, omitted, as a list literal of dates, a list literal of every inner dtype and of
 //!   every class, empty and all null, and an expression of every dtype of the world, imploded or
-//!   not, and of every class in every form: one value, the first row, a literal, a typed null and a
+//!   not, and of every class in every form: a scalar, the first row, a literal, a typed null and a
 //!   numeric literal without an explicit dtype, beside a receiver of every form too, so that what
 //!   Polars refuses of the holidays is held whatever the receiver is.
 //!
@@ -119,14 +119,14 @@ fn masks() -> Choices<Option<Mask>> {
     }
     for length in [0_usize, 1, 6, 8, 9] {
         axis = axis.with(
-            format!("{length} flags on"),
+            format!("{length} Booleans on"),
             Some(Mask(vec![Some(true); length])),
         );
     }
     for at in [0_usize, 6] {
         let mut booleans = vec![Some(true); 7];
         booleans[at] = None;
-        axis = axis.with(format!("flag {at} unset"), Some(Mask(booleans)));
+        axis = axis.with(format!("Boolean {at} unset"), Some(Mask(booleans)));
     }
     axis
 }
@@ -168,7 +168,7 @@ impl Holidays {
 
 /// The holidays a cell is given: omitted, a list of a date, a list of every inner dtype and of
 /// every class, a typed null of a list of dates, an expression of every dtype of the world, and
-/// every form of an expression of every class of it: one value, the first row, a literal and a
+/// every form of an expression of every class of it: a scalar, the first row, a literal and a
 /// typed null, and a numeric literal without an explicit dtype, integer and float.
 fn holidays() -> Choices<Holidays> {
     let mut axis = Choices::new("holidays").with("omitted", Holidays::Omitted);
@@ -227,7 +227,7 @@ fn holidays() -> Choices<Holidays> {
     }
     for (label, held) in World::get().classes("holidays").iter() {
         for (form, words) in [
-            (Form::Scalar, "one value"),
+            (Form::Scalar, "a scalar"),
             (Form::FirstRow, "the first row"),
             (Form::Literal, "a literal"),
             (Form::NullWithDtype, "a null"),
@@ -239,11 +239,11 @@ fn holidays() -> Choices<Holidays> {
         }
     }
     axis.with(
-        "an open 1",
+        "the literal 1 without an explicit dtype",
         Holidays::LiteralWithoutDtype(Written::Integer(1)),
     )
     .with(
-        "an open 1.5",
+        "the literal 1.5 without an explicit dtype",
         Holidays::LiteralWithoutDtype(Written::Float(1.5)),
     )
 }
@@ -251,7 +251,7 @@ fn holidays() -> Choices<Holidays> {
 /// How `n`, the number of days, is given.
 #[derive(Debug, Clone)]
 enum Days {
-    /// A column, one value of it, its first row or a literal of its class.
+    /// A column, a scalar of it, its first row or a literal of its class.
     Of(Column, Form),
     /// A null of the class of the column.
     NullWithDtype(Column),
@@ -261,12 +261,18 @@ enum Days {
 
 fn days() -> Choices<Days> {
     let mut axis = Choices::new("n")
-        .with("an open 1", Days::IntegerWithoutDtype(1))
-        .with("an open -1", Days::IntegerWithoutDtype(-1));
+        .with(
+            "the literal 1 without an explicit dtype",
+            Days::IntegerWithoutDtype(1),
+        )
+        .with(
+            "the literal -1 without an explicit dtype",
+            Days::IntegerWithoutDtype(-1),
+        );
     for (label, held) in World::get().classes("n").iter() {
         for (form, words) in [
             (Form::Column, "a column"),
-            (Form::Scalar, "one value"),
+            (Form::Scalar, "a scalar"),
             (Form::FirstRow, "the first row"),
             (Form::Literal, "a literal"),
         ] {
@@ -544,7 +550,7 @@ fn known() -> Vec<Known<Kind>> {
             Kind::PolarsRefusesOnly,
             Pattern::new().contains_one_of(
                 "holidays",
-                ["imploded", "one value of", "the first row of"],
+                ["imploded", "a scalar of", "the first row of"],
             ),
             "Polars takes only a list of dates as the holidays, and refuses a list of lists, of \
              arrays or of structs, which the tables have no class for, that a call made of a \
@@ -560,9 +566,9 @@ fn known() -> Vec<Known<Kind>> {
             Kind::BuildRefusesOnly,
             Pattern::new().contains_one_of("holidays", ["a list literal", "as List(Date)"]),
             "a value of a dtype the list's given inner dtype casts from, that it cannot hold: a \
-             string that is no date, or a number that is no value of the inner dtype: the engine \
-             refuses the step as it builds the list, as Python's constructor of a series does, and \
-             the walk does not read the values (#259)",
+             string that is no date, or a numeric literal that is no value of the inner dtype: the \
+             engine refuses the step as it builds the list, as Python's constructor of a series \
+             does, and the walk does not read the values (#259)",
         )
         .saying_one_of(&[
             "could not find an appropriate format to parse",
@@ -574,7 +580,10 @@ fn known() -> Vec<Known<Kind>> {
     known.push(
         Known::new(
             Kind::PolarsRefusesOnly,
-            Pattern::new().is("receiver form", "an open number of Date"),
+            Pattern::new().is(
+                "receiver form",
+                "a numeric literal without an explicit dtype of Date",
+            ),
             "a numeric literal without an explicit dtype as the receiver of a date method, or \
              `start` of a count: Polars infers it as `Int32` and refuses it, and the walk leaves \
              its dtype not known and allows the call (#227)",
@@ -588,8 +597,8 @@ fn known() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("entry", "business_day_count")
                 .contains_one_of(axis, ["the first row of"]),
-            "the first row is a scalar on every table that has a row, which Polars meets with \
-             each of the rows of the others or takes as a scalar, and the walk reads it as a \
+            "the first row is a scalar on every table that has a row, which Polars broadcasts \
+             to the rows of the others or takes as a scalar, and the walk reads it as a \
              count the data decide, which is neither a scalar nor the table's rows: stricter by \
              design (#232)",
         )
@@ -600,8 +609,8 @@ fn known() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().contains_one_of("n", ["the first row of"]),
-            "the first row is a scalar on every table that has a row, which Polars meets with each \
-             of the rows of the others or takes as a scalar, and the walk reads it as a count the \
+            "the first row is a scalar on every table that has a row, which Polars broadcasts to \
+             the rows of the others or takes as a scalar, and the walk reads it as a count the \
              data decide, which is neither a scalar nor the table's rows: stricter by design \
              (#232)",
         )
@@ -623,7 +632,7 @@ fn known() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().is("context", "pivot aggregate"),
-            "Polars lets an aggregate that gives a value for each row of its group stand in a pivot \
+            "Polars lets an aggregate that gives one value per row of its group stand in a pivot \
              where the walk refuses it: stricter by design",
         )
         .saying("rule pivot-aggregate-gives-one-value")
@@ -767,12 +776,12 @@ fn the_start_and_the_end_of_a_count_of_every_class_are_what_polars_says() {
         .assert_agree(&known(), 100);
 }
 
-/// How many values `start` or `end` of a count is: as many as the rows, one value of the
-/// column or two values of it.
+/// How many values `start` or `end` of a count is: as many as the rows, a scalar of the column or
+/// two values of it.
 fn counted(name: &'static str) -> Choices<Vec<Value>> {
     Choices::new(name)
         .with("a column", Vec::new())
-        .with("one value", vec![call("Expr.max", json!({}))])
+        .with("a scalar", vec![call("Expr.max", json!({}))])
         .with(
             "two values",
             vec![call("Expr.head", json!({ "n": doc::integer_literal(2) }))],
@@ -842,18 +851,21 @@ fn the_holidays_in_every_form_are_what_polars_says_beside_every_class() {
         .assert_agree(&known(), 100);
 }
 
-/// How the receiver, or `start` of a count, is given: a date as a column, one value, the first row,
+/// How the receiver, or `start` of a count, is given: a date as a column, a scalar, the first row,
 /// a literal and a typed null, and a numeric literal without an explicit dtype.
 fn receiver_forms() -> Choices<(Column, Form)> {
     let date = World::get().column("Date").clone();
     let mut axis = Choices::new("receiver form");
     for (form, words) in [
         (Form::Column, "a column"),
-        (Form::Scalar, "one value"),
+        (Form::Scalar, "a scalar"),
         (Form::FirstRow, "the first row"),
         (Form::Literal, "a literal"),
         (Form::NullWithDtype, "a null"),
-        (Form::IntegerWithoutDtype, "an open number"),
+        (
+            Form::IntegerWithoutDtype,
+            "a numeric literal without an explicit dtype",
+        ),
     ] {
         axis = axis.with(format!("{words} of Date"), (date.clone(), form));
     }

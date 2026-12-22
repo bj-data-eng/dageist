@@ -14,18 +14,18 @@
 //! What the grids cross, each in its own grid:
 //!
 //! - the receivers: a column of every class and dtype of the world, lists, arrays and structs and
-//!   each time unit, time zone and precision the walk claims included, in each form (the column,
-//!   one value of it, its first row, a literal of the class and a null literal, where the editor
+//!   each time unit, time zone and precision the walk claims included, in each form (the column, a
+//!   scalar of it, its first row, a literal of the class and a null literal, where the editor
 //!   writes one), and an integer literal without an explicit dtype, with each setting of each
 //!   method: each Boolean parameter of `set_sorted` not set, true and false, crossed with the
 //!   other, and the seed of `shuffle` not set and at two values, on the world's rows, which hold a
 //!   null between two values, and on rows that are all null;
 //! - the contexts: every context, those of the tables, a window that does not join and one that
 //!   does, and a pivot's aggregate, over the receivers `own_receivers` names, as the column and as
-//!   one value of it, with four settings of `set_sorted` and an unseeded and a seeded `shuffle`;
+//!   a scalar of it, with four settings of `set_sorted` and an unseeded and a seeded `shuffle`;
 //! - the calls after a method, which read the order it claims or sets: every plain call that the
-//!   tables say gives one value or keeps as many integer values, and the calls the grid names, a
-//!   slice by a number, the greatest and the least values, the search of one in the order and the
+//!   tables say gives a scalar or keeps as many integer values, and the calls the grid names, a
+//!   slice by an integer, the greatest and the least values, the search of one in the order and the
 //!   index of the first row that holds one, the median and a quantile, the ranks, the counts of the
 //!   values, the check of the order and the methods again, over the receivers `own_receivers` names
 //!   that Polars can sort, in every context on the world's rows, and in a select on rows in the
@@ -219,7 +219,7 @@ fn calls(name: &'static str) -> Choices<Called> {
          Polars is asked",
     )
     .leave_out(
-        "shuffle seed below zero, with a fraction or a string",
+        "a shuffle seed that is negative, a fractional float or a string",
         "the grid of the seeds of the catalogue crosses every seed of every method that takes one",
     )
 }
@@ -394,14 +394,15 @@ const ASSERTIONS: &str = "it is in `first_null`, `first_non_null` and `last_non_
      `ChunkedArray<T>` has and which read only the null count, whether the first row is a null and \
      that a sorted flag is set, never the direction of the claim or what the values are, so that \
      the group of a column left out decides only whether a call after reads them: `max` and `min` \
-     do for numerics (a Date, a Time, a Duration and a Decimal are stored as numbers), for strings \
-     and for binary, `arg_max` and `arg_min` for numerics that hold a null, for strings and for \
-     binary, and for a Boolean through its first true and its first false, and a categorical \
-     column's `max`, `min`, `arg_max` and `arg_min` read no sorted flag; the rows of the grids \
-     that hold a null and a value hold the null between two values, where a claim is false of \
-     them, or at an end, where they are put in the order the claim says and every assertion holds; \
-     a null between two values breaks the assertions of `last_non_null` and of `first_null`, and \
-     no cell breaks that of `first_non_null`, which only rows that open with a null and hold a \
+     do for numerics (a Date, a Time, a Duration and a Decimal are stored as integers), for \
+     strings and for binary, `arg_max` and `arg_min` for numerics that hold a null, for strings \
+     and for binary, and for a Boolean through its first true and its first false, and a \
+     categorical column's `max`, `min`, `arg_max` and `arg_min` read no sorted flag; the rows of \
+     the grids that hold a null and a value hold the null between two values, where a claim is \
+     false of them, or at an end, where they are put in the order the claim says and every \
+     assertion holds; a null between two values breaks the assertions of `last_non_null` and of \
+     `first_null`, and no cell breaks that of `first_non_null`, which only rows that open with a \
+     null and hold a \
      null again at the row after the nulls would; the assertions the crossed groups meet are the \
      same code";
 
@@ -458,7 +459,7 @@ fn receivers() -> Choices<(Column, Form)> {
     for (label, column) in World::get().columns_of_run("receiver").iter() {
         for (form_label, form) in [
             ("a column", Form::Column),
-            ("one value", Form::Scalar),
+            ("a scalar", Form::Scalar),
             ("the first row", Form::FirstRow),
             ("a literal", Form::Literal),
             ("a typed null", Form::NullWithDtype),
@@ -536,7 +537,7 @@ fn plain_calls(calls: Choices<&'static Entry>) -> Choices<After> {
             } else if matches!(id, "Expr.lower_bound" | "Expr.upper_bound") {
                 Some(
                     "it gives the least or the greatest value of a dtype, which no method before \
-                     it changes, and the grid of the methods that give one value crosses it"
+                     it changes, and the grid of the methods that give a scalar crosses it"
                         .to_owned(),
                 )
             } else {
@@ -547,10 +548,10 @@ fn plain_calls(calls: Choices<&'static Entry>) -> Choices<After> {
 }
 
 /// The calls after each method, which read the order: the plain ones are the framework's own, every
-/// call that needs no parameter and that gives back the class of the numbers it follows, as many
-/// values of it ([`axes::calls_that_do`] `Keeps`), and every one that gives one value of it
+/// call that needs no parameter and that gives back the class of the numeric values it follows, as
+/// many values of it ([`axes::calls_that_do`] `Keeps`), and every one that gives a scalar of it
 /// (`Aggregates`). The calls that give another class or a count, which read the order, and those
-/// that need a parameter are named: a slice by a number, the greatest and the least values, the
+/// that need a parameter are named: a slice by an integer, the greatest and the least values, the
 /// search of one in the order and the index of the first row that holds one, the median and a
 /// quantile, the ranks, the counts of the values, the check of the order, and the methods again.
 fn afters() -> Choices<After> {
@@ -856,12 +857,12 @@ fn contexts_grid() -> Verdicts<Outcome> {
         .axis(
             Choices::of(
                 "form",
-                [("a column", Form::Column), ("one value", Form::Scalar)],
+                [("a column", Form::Column), ("a scalar", Form::Scalar)],
             )
             .leave_out(
                 "every other form",
-                "the first row and a literal of the class give the count the column gives, or one \
-                 value: the grid of the receivers crosses every form in a select",
+                "the first row and a literal of the class give the count the column gives or a \
+                 scalar: the grid of the receivers crosses every form in a select",
             ),
             |point, form| point.form = Some(*form),
         )
@@ -910,10 +911,10 @@ fn after_grid() -> Verdicts<Outcome> {
             Choices::of("form", [("a column", Form::Column)]).leave_out(
                 "every other form",
                 "the other forms of the receiver are crossed with a call after in a select only, \
-                 and as a null literal, the one value of a column the editor writes, by the grid \
+                 and as a null literal, the scalar of a column that the editor writes, by the grid \
                  of the calls after the data; the first value of a column, a literal of its class \
                  and an integer literal without an explicit dtype are crossed with no call after, \
-                 by the grid of the receivers in a select; the one value a call after reads, which \
+                 by the grid of the receivers in a select; the scalar a call after reads, which \
                  gives the count the walk reads of it, is the same count as the null literal gives",
             ),
             |point, form| point.form = Some(*form),
@@ -1299,8 +1300,8 @@ fn counting_calls() -> Vec<String> {
         .collect()
 }
 
-/// The calls after a method that give one value: the framework's aggregates and the calls the grid
-/// names that read the values to one.
+/// The calls after a method that give a scalar: the framework's aggregates and the calls the grid
+/// names that reduce the values to a scalar.
 fn aggregation_calls() -> Vec<String> {
     let mut labels: Vec<String> = axes::aggregates("call after")
         .labels()
@@ -1336,10 +1337,10 @@ fn known_of_the_calls_after() -> Vec<Known<Kind>> {
             "`set_sorted` and `shuffle` give the values they follow, as many of them, and a call \
              after them that takes some of the values, as `head`, `unique` and the rest the \
              catalogue counts do, gives a count the arguments and the data decide, which the walk \
-             refuses where the rows or one value are needed; on the sample's three rows the count \
+             refuses where the rows or a scalar are needed; on the sample's three rows the count \
              of the default of `head` or `top_k`, the different values of the column, or the slice \
-             the grid names, is the rows, the rows of each group of a group by or a window, or one \
-             value, which Polars accepts (#232)",
+             the grid names, is the rows, the rows of each group of a group by or a window, or \
+             `1`, which Polars accepts (#232)",
         )
         .saying_one_of(&COUNT_WORDS),
         Known::new(
@@ -1361,11 +1362,10 @@ fn known_of_the_calls_after() -> Vec<Known<Kind>> {
                 .one_of("engine", ["streaming", "the one Polars picks"])
                 .is("call after", "Expr.mode")
                 .is("receiver", "Boolean"),
-            "the sample's Boolean holds a true, a null and a true, so the value that occurs most \
-             is the one value true, which the streaming engine of Polars, and the one it picks, \
-             broadcast as a key of the `sort` step, where the in-memory engine refuses it as a \
-             column of a scalar beside more rows; the walk says a count the data decide and \
-             refuses it (#430)",
+            "the sample's Boolean holds a true, a null and a true, so `mode` gives `1` value, \
+             `true`, which the streaming engine of Polars, and the one it picks, broadcast as a \
+             key of the `sort` step, where the in-memory engine refuses it as a column of that \
+             length beside more rows; the walk says a count the data decide and refuses it (#430)",
         )
         .saying_one_of(&COUNT_WORDS),
         Known::new(
@@ -1444,7 +1444,7 @@ fn known_of_the_calls_after() -> Vec<Known<Kind>> {
                     ["aggregate", "aggregate > condition.value", "having"],
                 ),
             "at the `search_sorted` method, Polars gives a list of insertion positions for each \
-             group even for a single value searched, where the walk gives a scalar index (#244)",
+             group even for the `element` `1`, where the walk gives a scalar index (#244)",
         )
         .saying("Polars gives List(UInt"),
         Known::new(
@@ -1466,7 +1466,7 @@ fn known_of_the_calls_after() -> Vec<Known<Kind>> {
                 .one_of("context", EVALUATED_KEYS)
                 .one_of("call after", aggregation_calls()),
             "Polars evaluates a key that is wholly a scalar, a `shuffle` followed by a call that \
-             gives one value, as `shuffle(1).max()` is, as a join's left key and as the key that \
+             gives a scalar, as `shuffle(1).max()` is, as a join's left key and as the key that \
              orders a window in an aggregation of a group, and accepts it, where the walk refuses \
              the `shuffle` with the tables' words for a call that is not elementwise (#426)",
         )
@@ -1495,7 +1495,7 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new().is("context", "pivot aggregate"),
-                "Polars lets an aggregation that gives a value for each row of its group, as the \
+                "Polars lets an aggregation that gives one value per row of its group, as the \
                  values of a column in another order or marked as in order do, stand in a pivot \
                  where the walk refuses it: stricter by design",
             )
@@ -1505,7 +1505,7 @@ fn known() -> Vec<Known<Kind>> {
                 Pattern::new()
                     .starts("call", "Expr.shuffle")
                     .one_of("context", EVALUATED_KEYS)
-                    .is("form", "one value"),
+                    .is("form", "a scalar"),
                 "Polars evaluates a key that is wholly a scalar, the first value of a column that \
                  `shuffle` follows, as a join's left key and as the key that orders a window in an \
                  aggregation of a group, and accepts it, where the walk refuses the `shuffle` with \

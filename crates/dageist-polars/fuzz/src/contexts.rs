@@ -19,7 +19,7 @@ use crate::world::World;
 
 /// Every context the tables measure, as an axis named `name`. A right key of a join is left out,
 /// for the case of a left key holds the same key on the right too, and a pivot's aggregate is left
-/// out, for it begins with `element()`, which an expression of the world's columns does not.
+/// out, for its root is `element()`, and the root of an expression of the world's columns is not.
 #[must_use]
 pub fn contexts(name: &'static str) -> Choices<Context> {
     let mut axis = Choices::new(name);
@@ -30,10 +30,11 @@ pub fn contexts(name: &'static str) -> Choices<Context> {
                  right key too",
             ),
             Outer::PivotAggregate => Some(
-                "a pivot's aggregate starts from element(), which an expression of the world's \
-                 columns does not; the grid of the pivot's aggregate in `named_and_indexed.rs` \
-                 crosses `name.keep` there, alone and after `first`, with `element()` and the \
-                 starts of the tables, and `alias` and `name.prefix` after `first`",
+                "the root of a pivot's aggregate is element(), and the root of an expression of \
+                 the world's columns is not. The grid of the pivot's aggregate in \
+                 `named_and_indexed.rs` crosses `name.keep` there, alone and after `first`, with \
+                 `element()` and the roots of the tables, and `alias` and `name.prefix` after \
+                 `first`",
             ),
             _ => None,
         };
@@ -167,8 +168,8 @@ pub fn at(context: Context, expression: Value, working: DataFrame) -> Result<Cas
 
 /// The case of a step that holds `expression` at `context`, run on `working`, with `other`
 /// connected for a join to take, whose columns are those of `working` under the names
-/// [`on_the_other_table`] gives them: an expression that begins by reading the table by index reads
-/// the same index of each.
+/// [`on_the_other_table`] gives them: an expression whose root reads the table by index reads the
+/// same index of each.
 ///
 /// # Errors
 ///

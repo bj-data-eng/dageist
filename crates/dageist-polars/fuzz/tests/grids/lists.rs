@@ -504,7 +504,7 @@ fn reported_schema_differs(rows: &DataFrame, schema: &EditorSchema) -> bool {
 // ---------------------------------------------------------------------------
 // The documents
 
-/// What a method follows: the column, one value of it or a count of it.
+/// What a method follows: the column, its first value or a count of it.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 enum Receiver {
     #[default]
@@ -762,9 +762,10 @@ fn ask(case: &Case) -> Result<Found, String> {
             walked_count: None,
         });
     }
-    // The schema stage's own outcome: where the rows panic, the report is the plan's, which counts
-    // no rows and so says no word of them, and where a table with no rows panics, the report is the
-    // rows' of the table. Either way Polars gave its schema before the rows failed.
+    // The outcome of schema resolution on its own. Where the execution panics, the report is that
+    // of the lazy frame, which holds the schema alone. Where the execution on a table of zero
+    // rows panics, the report is that of the sample's rows. Either way, Polars gave its schema
+    // before the execution failed.
     let schema_accepted = matches!(report.steps()[0].outcome(), Outcome::Valid { .. });
     let mut polars = if panicked {
         Said::Refuses(POLARS_PANICKED.to_owned())
@@ -921,7 +922,7 @@ impl grid::Kind for Kind {
             Self::Width => "array widths differ",
             Self::Dtype => "dtypes differ",
             Self::Count => "counts differ",
-            Self::Shape => "shapes differ",
+            Self::Shape => "result lengths differ",
             Self::WorkerDiffers => "the worker differs",
             Self::PolarsPanicked => "Polars panicked",
             Self::WorkerEnded => "the worker ended",
@@ -1126,7 +1127,7 @@ fn compare_namespace(case: &Case, said: &Found) -> Verdict {
             Receiver::FirstRow => Some(1),
             Receiver::Column | Receiver::Scalar => None,
         };
-        // A height past the first rows is no count of them, and disagrees as a shape.
+        // A height past the first rows is no count of them, so it is a difference in result length.
         let polars_shape = said.polars_values.map(|height| match (height, at_most) {
             (height, Some(most)) if u64::try_from(height).is_ok_and(|height| height <= most) => {
                 ResultLength::Counted
@@ -1260,17 +1261,17 @@ fn known_outside_select() -> Vec<Known<Kind>> {
         .saying("conversion from `i64` to `null`"),
     ];
     // The elements of the lists and arrays of the sample, or of the first of them or of one, which
-    // Polars takes where they are as many as the rows or one value, as the sample's lists and
+    // Polars takes where they are one value, or as many as the rows, as the sample's lists and
     // arrays make them with the Boolean parameters a cell sets.
     known.push(
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().contains_one_of("method", ["list.explode", "arr.explode"]),
-            "the elements of the sample's lists and arrays, or those of their first values or of \
-             one, are as many as the rows, or one value, with the Boolean parameters the cell \
-             sets, which Polars takes where it needs one value or the rows; the walk says a count \
-             the data decide and refuses them there: stricter by design, on a sample whose counts \
-             are its rows' by chance (#232)",
+            "with the Boolean parameters the cell sets, the elements of the sample's lists and \
+             arrays, or those of their first values or of one, are one value, or as many as the \
+             rows. Polars takes them where it needs one value or the rows. The walk says a count \
+             that the data decide and refuses them there: stricter by design, on a sample whose \
+             counts are its rows' by chance (#232)",
         )
         .saying_one_of(&[
             "cannot end in",
@@ -1518,7 +1519,7 @@ fn judge_width(point: &WidthPoint) -> Judged<Verdict> {
 }
 
 #[test]
-fn every_call_that_meets_arrays_of_two_widths_is_what_polars_says() {
+fn every_call_that_takes_arrays_of_two_widths_is_what_polars_says() {
     Grid::<WidthPoint>::new("mixed-array-widths")
         .axis(width_calls(), |point, call| point.call = Some(call.clone()))
         .axis(
@@ -1552,7 +1553,8 @@ fn takes_a_value(entry: &Entry) -> bool {
 /// What a parameter is about, which decides what a cell gives it besides the way it is given.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Need {
-    /// The element the method looks for in each list, which is of the dtype the lists hold.
+    /// The element the method looks for in each sub-list or sub-array, which is of its inner
+    /// dtype.
     Elements,
     /// An index or a count of elements: an integer.
     IndexOrCount,
@@ -1601,23 +1603,28 @@ fn option_arguments(setting: &axes::Setting, entry: &Entry) -> Value {
 const SET_ASIDE: [(&str, &str); 17] = [
     (
         "Expr.list.agg",
-        "it takes a body whose element() is one list's elements, a position no table is measured in",
+        "it takes a body whose element() is one sub-list's elements, a position no table is \
+         measured in",
     ),
     (
         "Expr.list.eval",
-        "it takes a body whose element() is one list's elements, a position no table is measured in",
+        "it takes a body whose element() is one sub-list's elements, a position no table is \
+         measured in",
     ),
     (
         "Expr.list.filter",
-        "it takes a body whose element() is one list's elements, a position no table is measured in",
+        "it takes a body whose element() is one sub-list's elements, a position no table is \
+         measured in",
     ),
     (
         "Expr.arr.agg",
-        "it takes a body whose element() is one array's elements, a position no table is measured in",
+        "it takes a body whose element() is one sub-array's elements, a position no table is \
+         measured in",
     ),
     (
         "Expr.arr.eval",
-        "it takes a body whose element() is one array's elements, a position no table is measured in",
+        "it takes a body whose element() is one sub-array's elements, a position no table is \
+         measured in",
     ),
     (
         "Expr.list.item",
@@ -1696,7 +1703,7 @@ fn is_of_lists(id: &str) -> bool {
 /// The parameters of the methods of the list and array namespaces that take a value, each with the
 /// options set one at a time, and every item of those namespaces in the inventory that the
 /// catalogue does not hold, so that a method the catalogue lacks is a cell that fails. `wanted`
-/// says which parameters the axis keeps: those of a typed number, or the rest.
+/// says which parameters the axis keeps: those that take an integer literal, or the rest.
 fn value_calls(wanted: impl Fn(Need) -> bool) -> Choices<ValueCall> {
     let mut choices = Choices::new("call");
     for entry in dageist_catalog::entries()
@@ -1776,7 +1783,7 @@ enum Given {
     OfTheElement,
     /// A column of the table.
     Column,
-    /// One value of a column.
+    /// The first value of a column.
     Scalar,
     /// A count of the values of a column: the first two.
     Count,
@@ -1798,7 +1805,7 @@ impl Given {
             Self::Literal => "a literal".to_owned(),
             Self::OfTheElement => "typed as the element".to_owned(),
             Self::Column => "a column".to_owned(),
-            Self::Scalar => "one value of a column".to_owned(),
+            Self::Scalar => "the first value of a column".to_owned(),
             Self::Count => "a count of a column".to_owned(),
             Self::Struct => "a column of structs".to_owned(),
             Self::Calculation(operator) => format!("a calculation, {operator}"),
@@ -1900,7 +1907,8 @@ impl ValuePoint {
     }
 }
 
-/// The column a parameter is given when it is given a column, one value of one or a count of one:
+/// The column a parameter is given when it is given a column, the first value of one or a count of
+/// one:
 /// the elements the lists hold, integers or strings.
 fn source_of(need: Need, held: &Held) -> Result<String, String> {
     match need {
@@ -1914,11 +1922,11 @@ fn source_of(need: Need, held: &Held) -> Result<String, String> {
     }
 }
 
-/// The largest literal number a cell gives a parameter that is no index or count of rows, which is
-/// the width `to_array` makes arrays of: Polars makes an array of that width for each list, null
-/// where it holds no list, so a width past this is a memory a probe must not ask for, about a
-/// million values over the rows of the sample. The catalogue holds the widths past it as it holds
-/// the others.
+/// The largest integer literal a cell gives a parameter that is no index or count of rows, which is
+/// the width `to_array` makes arrays of: Polars makes an array of that width for each sub-list,
+/// null where the row holds no sub-list, so a width past this is a memory a probe must not ask
+/// for, about a million values over the rows of the sample. The catalogue holds the widths past it
+/// as it holds the others.
 const WIDEST_ASKED: u64 = 100_000;
 
 /// Whether the call of a cell makes arrays of the width it is given.
@@ -1929,7 +1937,7 @@ fn makes_arrays(point: &ValuePoint) -> bool {
     )
 }
 
-/// What a cell that types in a number past [`WIDEST_ASKED`] says.
+/// What a cell says when its integer literal is past [`WIDEST_ASKED`].
 const WIDTH_TOO_WIDE: &str = "a width too wide to ask Polars for";
 
 /// The argument a parameter is given in a cell, `None` where it is left to its default.
@@ -1998,7 +2006,7 @@ fn argument_of(point: &ValuePoint, need: Need) -> Result<Option<Value>, String> 
 }
 
 /// The case a point is: the call with the parameter given as the cell says, each other parameter
-/// that must be given an index or a number that fits, and the options of the setting.
+/// that must be given an index or an integer that fits, and the options of the setting.
 fn case_of(point: &ValuePoint) -> Result<Case, String> {
     let (entry, parameter, options) = match point.call.as_ref().expect("a call") {
         ValueCall::Parameter {
@@ -2071,9 +2079,9 @@ fn known_literal_casts() -> Vec<Known<Kind>> {
     where_a_literal_does_not_cast(
         Kind::PolarsRefusesOnly,
         "the value does not cast to the dtype it is given: an integer past its edges, a string \
-             that is no number of it, a float that overflows it. The engine refuses the step when \
-             it builds the literal, as Python's lit does, and the walk allows it, though it could \
-             foretell it by casting the value as the catalogue does (#225)",
+             that fails to parse as a value of it, a float that overflows it. The engine refuses \
+             the step when it builds the literal, as Python's lit does, and the walk allows it, \
+             though it could foretell it by casting the value as the catalogue does (#225)",
         &[
             "the root: conversion from `",
             "the root: casting from ",
@@ -2101,9 +2109,9 @@ fn known_literals() -> Vec<Known<Kind>> {
                 .contains_one_of("call", ["count_matches(element)"])
                 .is("value", "null"),
             "the tables measure the element of a count of matches with an integer, which cannot be \
-             compared with a list of another dtype than the null is written with, where Polars \
-             takes the null as the element and counts no match: the walk does not read a null \
-             typed as the dtype of what it meets (#228)",
+             compared with a list of another dtype than the null is written with. There Polars \
+             takes the null as the element and counts zero matches. The walk does not give the \
+             null the dtype of the other operand (#228)",
         )
         .saying_one_of(&["cannot compare ", "could not evaluate comparison"]),
         Known::new(
@@ -2141,11 +2149,12 @@ fn known_literals() -> Vec<Known<Kind>> {
                 .contains_one_of("call", ["count_matches(element)", "(separator)"])
                 .one_of("value", numeric_literals())
                 .is("dtype", "none"),
-            "a numeric literal without an explicit dtype takes the inner dtype where it fits it, \
-             and has no dtype the tables tell beside elements it does not fit, as an integer past \
-             the edges of the inner dtype, or elements that are nulls, dates, decimals or strings, \
-             or where a string is wanted: Polars compares or joins it as it can, which a number of \
-             the inner dtype does not leave to it (#227)",
+            "a numeric literal without an explicit dtype takes the inner dtype where it fits it. \
+             The tables tell no dtype for it beside elements that it does not fit. Examples are an \
+             integer past the edges of the inner dtype, and elements that are nulls, dates, \
+             decimals or strings. It is the same where a string is wanted. Polars compares or \
+             joins the literal as it can. A literal of the inner dtype takes that choice from \
+             Polars (#227)",
         )
         .saying("the dtype of an argument of"),
     ];
@@ -2176,8 +2185,7 @@ fn known_literals() -> Vec<Known<Kind>> {
     known
 }
 
-/// The labels of the integers and the floats a literal is written with, as no string, Boolean or
-/// null is a number.
+/// The labels of the numeric literals, which are the integers and the floats.
 fn numeric_literals() -> Vec<String> {
     literals::values_of_run(8)
         .iter()
@@ -2225,9 +2233,9 @@ fn known_values() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::Unreadable,
                 Pattern::new().one_of("column", BEYOND.into_iter().chain([WIDE, "empty_lists"])),
-                "the column holds no scalar elements to look for or to take one of: lists of \
-                 lists, arrays and structs, empty lists and arrays of numbers the grid reads as no \
-                 element",
+                "the column holds no scalar elements to look for or to take one of. Such a column \
+                 holds lists of lists, arrays or structs. Or the grid reads no element of it, as \
+                 of empty lists and of some numeric arrays",
             )
             .saying("the column holds no scalar elements to look for"),
         ),
@@ -2284,8 +2292,8 @@ fn known_values() -> Vec<Known<Kind>> {
                 Kind::WalkRefusesOnly,
                 Pattern::new().contains_one_of("call", ["gather_every"]),
                 "the tables measure a step given as a Boolean, a date or a string with a column of \
-                 that dtype, which holds a step of 0 or a string that is no number, where a \
-                 literal is another step: the data decide it",
+                 that dtype, which holds a step of 0 or a string that fails to parse as an \
+                 integer, where a literal is another step: the data decide it",
             )
             .saying_one_of(&[
                 "cannot perform gather every",
@@ -2372,9 +2380,10 @@ fn known_values() -> Vec<Known<Kind>> {
                 Pattern::new()
                     .contains_one_of("call", INDEX_AND_COUNT_PARAMETERS)
                     .is("value", "null"),
-                "a null as an index or a count gives a null for each list, which Polars takes \
-                 where the tables, measured with numbers, say the lists of the inner dtype are not \
-                 (#228)",
+                "a null as an index or a count gives a null for each sub-list or sub-array, which \
+                 Polars takes \
+                 where the tables, measured with numeric values, say the lists of the inner dtype \
+                 are not (#228)",
             )
             .saying_one_of(&[
                 "cannot cast List type",
@@ -2389,9 +2398,9 @@ fn known_values() -> Vec<Known<Kind>> {
                     .is("context", "JoinKey")
                     .contains_one_of("call", INDEX_AND_COUNT_PARAMETERS),
                 "an index or a count given as a string, or as a float its dtype cannot hold, is \
-                 cast to an integer as null by Polars, which gives a null for each list that it \
-                 takes as a join's key, where the walk reads the lists of the inner dtype it \
-                 cannot cast (#228)",
+                 cast to an integer as null by Polars, which gives a null for each sub-list or \
+                 sub-array that it takes as a join's key, where the walk reads the lists of the \
+                 inner dtype it cannot cast (#228)",
             )
             .saying_one_of(&["cannot cast List type", "cannot cast Array type"]),
         ),
@@ -2461,9 +2470,9 @@ fn known_values() -> Vec<Known<Kind>> {
                 Kind::PolarsRefusesOnly,
                 Pattern::new().contains_one_of("call", ["diff(n) null_behavior drop"]),
                 "`diff` that drops the values it cannot make takes the count off the length of \
-                 each list unchecked: where a list is shorter than the count, a build that checks \
-                 overflow, as this one does, panics, and a release build refuses with a difference \
-                 of lengths; the data decide it",
+                 each sub-list unchecked: where a sub-list is shorter than the count, a build that \
+                 checks overflow, as this one does, panics, and a release build refuses with a \
+                 difference of lengths; the data decide it",
             )
             .saying("Polars panicked"),
         ));
@@ -2475,15 +2484,15 @@ fn known_values() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::PolarsRefusesOnly,
                 Pattern::new().contains_one_of("call", ["diff(n) null_behavior drop"]),
-                "`diff` that drops the values it cannot make takes the count, or the magnitude of a \
-                 negative one, off the length of each list as an unsigned number: where a list \
-                 is shorter than the count the length wraps in a build that does not check \
-                 overflow, as a release does not, so that one slice of the list is the whole \
-                 list and the other is empty, and Polars refuses to subtract them with a \
-                 difference of lengths, in the in-memory engine and the streaming engine, where a \
-                 count equal to the length gives no values, and a build that checks overflow \
-                 panics where it takes the count off the length; the walk reads no value of a \
-                 count and allows it, and the data decide it (a Polars bug candidate, #292)",
+                "`diff` that drops the values it cannot make takes the count off the length of \
+                 each sub-list as an unsigned integer. For a negative count, it takes the \
+                 magnitude. A release build skips the overflow check. There a sub-list shorter \
+                 than the count gives a wrapped length, so that one slice is the whole sub-list \
+                 and the other is empty. Polars refuses to subtract the two slices with a \
+                 difference of lengths, in the in-memory engine and the streaming engine. A count \
+                 equal to the length gives zero values. A build that checks overflow panics where \
+                 it takes the count off the length. The walk reads no value of a count and allows \
+                 it, and the data decide it (a Polars bug candidate, #292)",
             )
             .saying("cannot do arithmetic operation on series of different lengths"),
         ));
@@ -2572,12 +2581,13 @@ fn every_list_column() -> Vec<String> {
 }
 
 /// Why the grids that cross every context and every way to follow a column hold the lists and
-/// arrays of each kind of inner dtype and no other class: crossing every class with every context
+/// arrays of a few inner dtypes and no other class: crossing every class with every context
 /// and every receiver is about five times the cells, which the grid of the same parameters in
 /// `select` holds whole.
 const SHORTER_LIST_OF_COLUMNS: &str = "for the cost of crossing every class with every context and \
-     every receiver, which is about five times these cells: this grid holds the lists and arrays \
-     of each kind of element the lists hold, and the grid in select holds every class";
+     every receiver, which is about five times these cells: this grid holds lists and arrays of \
+     integers, floats, strings, nulls, dates and decimals, and the grid in select holds every \
+     class";
 
 /// The columns of the grids that cross a context and a way to follow a column, the others left out
 /// with why.
@@ -2602,9 +2612,9 @@ const THINNED_FOR_COST: &str = "for the cost of crossing every value and every d
      many contexts and receivers, which is about thirteen times these cells, over an hour of the \
      machine: the grid in select holds every one of them on every class";
 
-/// The values a literal that is crossed with more columns, contexts and receivers may be: those the
-/// grids held before they crossed every value at the edges of every class, an integer, a float, a
-/// string, a Boolean and a null, and one in six of each kind of the others.
+/// The values a literal that is crossed with more columns, contexts and receivers may be. These are
+/// the [`FIRST_LITERALS`], and one in six of the other integers, floats, strings, Booleans and
+/// nulls.
 fn thinned_values() -> Choices<Written> {
     let seen = std::cell::RefCell::new(std::collections::BTreeMap::<String, usize>::new());
     literals::values_of_run(8).keep_unless(|label, written| {
@@ -2653,9 +2663,9 @@ fn calls_of_run(calls: Choices<ValueCall>) -> Choices<ValueCall> {
     )
 }
 
-/// The integers a parameter of a typed number is given, at the run's [`Scale`]: a quick run keeps
-/// the default and of the edges one number of each sign and of each smallest integer class that
-/// holds it, the first of each.
+/// The integers that an integer literal parameter is given, at the run's [`Scale`]: a quick run
+/// keeps the default and, of the edges, one integer of each sign and of each smallest integer class
+/// that holds it, the first of each.
 fn integers_of_run() -> Choices<Option<Written>> {
     let numbers = literals::edge_integers();
     Choices::of(
@@ -2757,7 +2767,7 @@ fn each_literal_a_list_method_takes_is_what_polars_says_in_each_context() {
 }
 
 #[test]
-fn each_number_a_list_method_takes_is_what_polars_says() {
+fn each_integer_a_list_method_takes_is_what_polars_says() {
     let calls = value_calls(|need| need == Need::Integer);
     let mut known = known_unbuildable(&calls, "value");
     known.extend(shared_among(known_literals()));
@@ -2765,9 +2775,9 @@ fn each_number_a_list_method_takes_is_what_polars_says() {
         Known::new(
             Kind::Unreadable,
             Pattern::new().contains_one_of("call", ["to_array"]),
-            "a width past a hundred thousand makes an array of that many values for each list, \
-             null where a list is null, which is more memory than a probe of Polars may ask for: \
-             the catalogue holds a width as it holds the others",
+            "a width past a hundred thousand makes an array of that many values for each \
+             sub-list, null where a sub-list is null, which is more memory than a probe of Polars \
+             may ask for: the catalogue holds a width as it holds the others",
         )
         .saying(WIDTH_TOO_WIDE),
     );
@@ -2808,8 +2818,8 @@ fn known_calculations() -> Known<Kind> {
     Known::new(
         Kind::Unknown,
         Pattern::new().contains_one_of("given", ["a calculation", "the difference"]),
-        "a calculation of numeric literals is a number Polars keeps open, whose dtype it settles \
-         beside what it meets, which the walk does not tell (#227)",
+        "a calculation of numeric literals is dynamic: Polars settles its dtype with a supertype, \
+         which the walk does not tell (#227)",
     )
 }
 
@@ -2825,15 +2835,14 @@ fn known_differences_beyond_int64() -> Known<Kind> {
         Pattern::new()
             .contains_one_of("call", ["as_array true"])
             .one_of("given", beyond),
-        "the difference of two integer literals is a constant where it fits `Int64`, and the walk \
+        "the difference of two integer literals is a constant where it fits `Int64`. The walk \
          refuses one beyond it, `-9223372036854775808 - 1` and `9223372036854775807 - -1`, as the \
-         rule `array-cut-is-of-a-constant` says: Polars takes the cut of an array made as an \
-         array from the expression as written and subtracts as `Int64` does, which a build that \
-         does not check overflow, as a release does not, wraps to the other edge of `Int64`, \
-         `9223372036854775807` and `-9223372036854775808`, and cuts by that number, in the \
-         in-memory engine and the streaming engine, where a build that checks overflow panics \
-         at the subtraction: the walk refuses a cut by a number that the literals do not say, \
-         stricter by design",
+         rule `array-cut-is-of-a-constant` says. Polars takes the slice of an array made as an \
+         array from the expression as written, and subtracts as `Int64` does. A release build \
+         skips the overflow check: it wraps to the other edge of `Int64`, `9223372036854775807` \
+         and `-9223372036854775808`, and slices by that integer, in the in-memory engine and the \
+         streaming engine. A build that checks overflow panics at the subtraction. The walk \
+         refuses a slice by an integer that the literals do not say, stricter by design",
     )
     .saying("array-cut-is-of-a-constant")
 }
@@ -2913,11 +2922,11 @@ fn few_arrays() -> Choices<Held> {
     })
 }
 
-/// The receivers of the grids of the slices of an array that make an array: the column, one value
-/// of it, and its first row. The rows of the column hold a null, which Polars makes the array of
-/// the slice from with a panic, and the one value of a table with no rows is a null too, so the
-/// first row is the receiver executed on both tables: the walk's width and dtype are held to the
-/// rows there. The schema holds the width on every receiver; a rule that sees only the rows, as
+/// The receivers of the grids of the slices of an array that make an array: the column, its first
+/// value and its first row. The rows of the column hold a null, from which Polars makes the array
+/// of the slice with a panic. The first value of a table with no rows is a null too. Thus the first
+/// row is the receiver executed on both tables: the walk's width and dtype are held to the rows
+/// there. The schema holds the width on every receiver; a rule that sees only the rows, as
 /// `array-cut-keeps-its-dtype` does, is held on a slice of a scalar or more only on the first row.
 const SLICE_RECEIVERS: [Receiver; 3] = [Receiver::Column, Receiver::Scalar, Receiver::FirstRow];
 
@@ -3027,7 +3036,7 @@ fn every_index_get_reads_of_an_array_is_within_its_width_as_polars_says() {
 fn the_calls_that_cross_the_settings_with_the_literal_edges_hold_no_cell_of_list_sample() {
     // A Boolean set beside a count of billions of values asks Polars for a sample of that size,
     // which it draws at once with replacement, so the entry stays set aside however its parameters
-    // are read: the grids of the samples cross the Boolean with the numbers themselves.
+    // are read: the grids of the samples cross the Boolean with the numeric values themselves.
     assert!(
         SET_ASIDE.iter().any(|(id, _)| *id == "Expr.list.sample"),
         "Expr.list.sample is no longer set aside"

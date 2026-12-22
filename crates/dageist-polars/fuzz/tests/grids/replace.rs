@@ -6,11 +6,11 @@
 //! what it gives to. What the grids cross:
 //!
 //! - the receiver: a column of every class and dtype of the world, lists and arrays included, and
-//!   how it is given: the column, one value of it, its first row, which executes on a table of zero
+//!   how it is given: the column, a scalar of it, its first row, which executes on a table of zero
 //!   rows and has no null among its values, and a literal of the class;
 //! - the shape of `old`, `new` and `default`: a literal of the receiver's class, a null literal of
-//!   its dtype, a null literal without an explicit dtype, the receiver's column, one value of it
-//!   and a count of it, and for `default` that it is left out;
+//!   its dtype, a null literal without an explicit dtype, the receiver's column, a scalar of it and
+//!   a count of it, and for `default` that it is left out;
 //! - for a list or an array, a literal and a null of its inner dtype, which Polars takes as what
 //!   the whole list is looked up by (the issues 210 and 233), in a context and a pivot's aggregate
 //!   too; a struct is given none, as the editor writes no literal of one;
@@ -27,21 +27,20 @@
 //!
 //! What the axes leave out, and why:
 //!
-//! - the shapes cross a column of the receiver, one value of it and a count of two values of it,
-//!   not a count of another size, since a count is what the data decide and the walk reads none;
+//! - the shapes cross a column of the receiver, a scalar of it and a count of two values of it, not
+//!   a count of another size, since a count is what the data decide and the walk reads none;
 //! - a column of another class is given as one argument at a time, with the receiver's own column
 //!   beside it, and no two other columns together;
 //! - the contexts cross a replacement that ends the expression and one that an aggregation follows,
-//!   `max`, which makes what a key reads one value; another aggregation or a longer expression
-//!   after the replacement is no other shape of what a context reads, and the campaigns look for
-//!   it;
+//!   `max`, which makes what a key reads a scalar; another aggregation or a longer expression after
+//!   the replacement is no other shape of what a context reads, and the campaigns look for it;
 //! - the chained grids cross a replacement of the receiver's own values that the replacement of the
 //!   cell follows, in a select only: the first is given the receiver's column as `new` and, if it
 //!   is strict, as `default`, and its `old` is the receiver's column or a column of every other
 //!   class; what its `old` is cast to is the receiver's dtype, where Polars checks `old` for
 //!   duplicates before the cast, so how many values the first gives is what the data decide, and
 //!   the walk reads it as the receiver's count; a third replacement or another call between the two
-//!   is no other shape of what the second meets;
+//!   is no other shape of the second's receiver;
 //! - the literal grids cross every literal in one argument and a value of the receiver's class in
 //!   the others, in a select only: the contexts do not read a literal differently, which the grid
 //!   of every context holds with a literal of the receiver's class;
@@ -81,7 +80,7 @@ impl Form {
             "form",
             [
                 ("a column", Self::Column),
-                ("one value", Self::Scalar),
+                ("a scalar", Self::Scalar),
                 ("the first row", Self::FirstRow),
                 ("a literal", Self::Literal),
             ],
@@ -127,7 +126,7 @@ impl Given {
         ("a typed null", Self::NullWithDtype),
         ("an untyped null", Self::NullWithoutDtype),
         ("a column", Self::Column),
-        ("one value of a column", Self::Scalar),
+        ("a scalar of a column", Self::Scalar),
         ("a count of a column", Self::Count),
     ];
 
@@ -165,12 +164,12 @@ enum Arg {
     Other(Column),
 }
 
-/// Where the expression stands.
+/// The context of the expression.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ExpressionContext {
     /// A context of the tables.
     Context(Context),
-    /// A window over the groups of a column, which gives a value for each row.
+    /// A window over the groups of a column, which gives one value per row.
     Window,
     /// A window that joins the values of each group into a list.
     WindowThatJoins,
@@ -193,9 +192,9 @@ impl ExpressionContext {
                 (Outer::PivotAggregate, None) => axis,
                 (Outer::PivotAggregate, Some(_)) => axis.leave_out(
                     context.name(),
-                    "a pivot's aggregate begins with element(), which the grid gives the call that \
-                     ends it and no window or condition around it: the contexts that read a key or \
-                     a condition are held in the other contexts",
+                    "element() is the root of a pivot's aggregate: the grid gives that root the \
+                     call that ends the expression and no window or condition around it. The other \
+                     contexts hold those that read a key or a condition",
                 ),
                 _ => axis.with(context.name(), Self::Context(context)),
             };
@@ -245,7 +244,7 @@ struct Spec {
     default: Arg,
     return_dtype: Option<String>,
     expression_context: ExpressionContext,
-    /// Whether an aggregation follows the replacement, which makes what a context reads one value.
+    /// Whether an aggregation follows the replacement, which makes what a context reads a scalar.
     aggregate: bool,
     /// A replacement of the receiver's own values that the replacement of the cell follows.
     first: Option<First>,
@@ -271,8 +270,8 @@ fn class_of_literals(receiver: &Column) -> Option<Representative> {
     Some(class)
 }
 
-/// The call that begins an expression with the values of the column, where the context gives them,
-/// or with the column.
+/// The root call of an expression: the values of the column, where the context gives them, or else
+/// the column.
 fn source(spec: &Spec, name: &str) -> Value {
     match spec.expression_context {
         ExpressionContext::PivotAggregate => call("polars.element", json!({})),
@@ -549,7 +548,7 @@ impl Point {
     }
 
     /// The cell that gives one argument what the cell crosses, and the others a value of the
-    /// receiver that stands for no other: a literal of its class where it has one, and one value of
+    /// receiver that stands for no other: a literal of its class where it has one, and a scalar of
     /// the column where it has none.
     fn with(&self, strict: bool, tested: Arg) -> Result<Spec, String> {
         let mut spec = self.base(strict)?;
@@ -632,7 +631,7 @@ fn scenarios() -> Choices<Scenario> {
                 case(Given::Literal, Given::Column, Given::Literal),
             ),
             (
-                "one value for one value",
+                "a scalar for a scalar",
                 case(Given::Scalar, Given::Scalar, Given::Scalar),
             ),
             (
@@ -648,7 +647,7 @@ fn scenarios() -> Choices<Scenario> {
                 case(Given::Literal, Given::Literal, Given::Column),
             ),
             (
-                "a literal for a literal, one value for a default",
+                "a literal for a literal, a scalar for a default",
                 case(Given::Literal, Given::Literal, Given::Scalar),
             ),
             (
@@ -727,8 +726,8 @@ fn scenic_grid(name: &'static str, strict: bool) -> Verdicts<Outcome> {
         })
         .axis(
             Choices::of("then", [("nothing", false), ("an aggregate", true)]).leave_out(
-                "another aggregate or a longer chain",
-                "`max`, which makes what a key reads one value, is the one aggregation after the \
+                "another aggregate or a longer expression",
+                "`max`, which makes what a key reads a scalar, is the one aggregation after the \
                  replacement: another is no other shape of what a context reads, and the campaigns \
                  look for the rest",
             ),
@@ -739,8 +738,8 @@ fn scenic_grid(name: &'static str, strict: bool) -> Verdicts<Outcome> {
 
 /// The grid of a replacement that follows a replacement of the receiver's own values: the first
 /// by the receiver's own column or by a column of another class as `old`, which Polars casts to the
-/// receiver's dtype, and the second as each scenario of the arguments says. What the first gives
-/// is as many values as Polars says, which the replacement that follows meets.
+/// receiver's dtype, and the second as each scenario of the arguments says. What the first gives,
+/// as many values as Polars says, is the receiver of the replacement that follows.
 fn after_a_replacement_grid(name: &'static str, strict: bool) -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new(name)
@@ -761,7 +760,7 @@ fn after_a_replacement_grid(name: &'static str, strict: bool) -> Verdicts<Outcom
             )
             .leave_out(
                 "a third replacement or another call between the two",
-                "no other shape of what the second meets: the first gives as many values as the \
+                "no other shape of the second's receiver: the first gives as many values as the \
                  data decide, and the second reads it as the receiver's count",
             ),
             |point, strict| point.first_strict = *strict,
@@ -911,8 +910,8 @@ fn known_unbuildable() -> Vec<Known<Kind>> {
 /// The dtypes the tables have no class of, which no call is told of.
 const NO_CLASS: [&str; 3] = ["Binary", "Categorical", "Enum"];
 
-/// The scenarios whose `new` is a column of another dtype than what is replaced, which meets the
-/// default or the receiver in the supertype of the two.
+/// The scenarios whose `new` is a column of another dtype than what is replaced, so that Polars
+/// takes the supertype of it and of the default or the receiver.
 const OF_ANOTHER_DTYPE: [&str; 3] = [
     "a column for a column of Float64",
     "a column for a column of String",
@@ -983,7 +982,7 @@ fn known() -> Vec<Known<Kind>> {
                 Kind::WalkRefusesOnly,
                 Pattern::new().one_of(
                     "old",
-                    ["a literal", "a typed null", "an untyped null", "one value of a column"],
+                    ["a literal", "a typed null", "an untyped null", "a scalar of a column"],
                 ),
                 "the tables measured a null given as the values to replace as a column of nulls, \
                  whose rows are duplicates of one another, where Polars looks up the one null it \
@@ -1034,7 +1033,7 @@ fn known() -> Vec<Known<Kind>> {
             .shared(),
             Known::new(
                 Kind::PolarsRefusesOnly,
-                Pattern::new().is("form", "one value").one_of(
+                Pattern::new().is("form", "a scalar").one_of(
                     "context",
                     [
                         "aggregate",
@@ -1044,7 +1043,7 @@ fn known() -> Vec<Known<Kind>> {
                         "pivot aggregate",
                     ],
                 ),
-                "a replacement of the one value an aggregation gives, in the groups of a table of \
+                "a replacement of the scalar an aggregation gives, in the groups of a table of \
                  zero rows, is a pattern per row that Polars does not implement there, which the \
                  rows decide and the walk does not read",
             )
@@ -1110,8 +1109,8 @@ fn known() -> Vec<Known<Kind>> {
                     .is("scenario", SCALAR_FOR_A_DEFAULT),
                 "a literal given a default of a scalar of the group, where a window that joins \
                  evaluates it, is not as long as the rows of the group, which Polars refuses for \
-                 the length of the default, and the walk reads the default as a scalar that a \
-                 literal meets (#365)",
+                 the length of the default. The walk reads that default as a scalar, and accepts \
+                 it beside a literal (#365)",
             )
             .saying("`default` input for `replace_strict` must have the same length"),
             Known::new(
@@ -1148,9 +1147,9 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new().is("context", "having"),
-                "a literal, or one value, replaced by a null is a null whatever its dtype is, \
-                 which Polars accepts as the predicate of a `having`, where the walk reads the \
-                 dtype of what is replaced and refuses a string, a date or a time (#228)",
+                "a literal, or a scalar, replaced by a null is a null whatever its dtype is, which \
+                 Polars accepts as the predicate of a `having`, where the walk reads the dtype of \
+                 what is replaced and refuses a string, a date or a time (#228)",
             )
             .saying("rule having-casts-to-boolean"),
             Known::new(
@@ -1207,12 +1206,12 @@ fn known() -> Vec<Known<Kind>> {
 }
 
 /// The words of the labels of the numeric classes: the integers, the floats, the decimals and the
-/// durations, which a string that is no number does not cast to.
+/// durations. A string that does not parse as a numeric value fails to cast to each of them.
 const NUMERIC_WORDS: [&str; 4] = ["Int", "Float", "Decimal", "Duration"];
 
 /// The words of the labels of the classes a literal can fail to cast to: the integers, which a
-/// value out of their range or with a fraction does not fit, the decimals, and the temporal
-/// classes, which a value that is no integer of them does not fit.
+/// value out of their range or a float with a fractional part does not fit, the decimals, and the
+/// temporal classes, which a value that is no integer of them does not fit.
 const CAST_FAILS_WORDS: [&str; 5] = ["Int", "Decimal", "Date", "Time", "Duration"];
 
 /// The classes that a replacement is not measured on, and the dtypes with no class: the tables read
@@ -1263,7 +1262,7 @@ const KEYS: [&str; 7] = [
 ];
 
 /// The scenario whose default is a scalar of the group beside a literal.
-const SCALAR_FOR_A_DEFAULT: &str = "a literal for a literal, one value for a default";
+const SCALAR_FOR_A_DEFAULT: &str = "a literal for a literal, a scalar for a default";
 
 /// The contexts where a group is evaluated, besides a window that joins: a window, `agg` with what
 /// it holds, `having` and a pivot's aggregate.
@@ -1298,7 +1297,7 @@ fn known_stricter() -> Vec<Known<Kind>> {
             Pattern::new()
                 .one_of("context", KEYS.into_iter().chain(["join_left"]))
                 .is("then", "an aggregate"),
-            "a key that an aggregation makes one value is taken whole by Polars, in a sort, an \
+            "a key that an aggregation makes a scalar is taken whole by Polars, in a sort, an \
              order key of a window and a join's key, and is not evaluated, whatever the \
              replacement before it is given: the walk refuses a replacement of such a key by what \
              it refuses at execution (the limit of a key that is wholly a scalar)",
@@ -1307,8 +1306,8 @@ fn known_stricter() -> Vec<Known<Kind>> {
             Kind::WalkRefusesOnly,
             Pattern::new()
                 .one_of("context", KEYS)
-                .one_of("form", ["one value", "a literal"]),
-            "a key that is wholly a scalar, a literal or the one value of a column, is taken \
+                .one_of("form", ["a scalar", "a literal"]),
+            "a key that is wholly a scalar, a literal or the first value of a column, is taken \
              whole by Polars whatever methods it holds, as a sort key, an order key of a window or \
              of an aggregation, and is not evaluated: the walk refuses a replacement of such a key \
              by what it refuses at execution (the limit of a key that is wholly a scalar)",
@@ -1316,7 +1315,7 @@ fn known_stricter() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
-                .one_of("form", ["one value", "a literal"])
+                .one_of("form", ["a scalar", "a literal"])
                 .one_of(
                     "first old",
                     World::get()
@@ -1327,21 +1326,20 @@ fn known_stricter() -> Vec<Known<Kind>> {
                 ),
             "a replacement of a scalar, given the values to replace of a column of another dtype, \
              is given a row by Polars for each of them that equals the value once it is cast to \
-             the dtype of what it replaces, as the check for duplicates in `old` is made before \
-             the cast, so what follows it meets as many values as the data leave: the streaming \
-             engine executes the default of the rows beside them where the in-memory engine \
-             refuses it for the lengths once the data leave another number than the rows, and the \
-             walk reads the replacement as a scalar and refuses what it is not met by: stricter \
-             by design (#132)",
+             the dtype of what it replaces. The check for duplicates in `old` is made before the \
+             cast. Thus the receiver of the method that follows has as many values as the data \
+             leave. Where that count differs from the number of rows, the streaming engine \
+             executes the default of the rows beside them, and the in-memory engine refuses it for \
+             the lengths. The walk reads the replacement as a scalar and refuses values of another \
+             count beside it: stricter by design (#132)",
         )
         .saying("rule replacement-values-match-in-number"),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().is("form", "the first row"),
-            "the first row is a scalar on every table that has a row, which Polars meets with \
-             each of the rows of the others or accepts as a scalar, and the walk reads it as a \
-             count the data decide, which is neither a scalar nor the table's rows: stricter by \
-             design",
+            "the first row is a scalar on every table that has a row, which Polars broadcasts to \
+             the rows of the others or accepts as a scalar, and the walk reads it as a count the \
+             data decide, which is neither a scalar nor the table's rows: stricter by design",
         )
         .saying_one_of(&[
             "rule values-meet-in-count",
@@ -1354,7 +1352,7 @@ fn known_stricter() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().is("context", "pivot aggregate"),
-            "Polars lets an aggregate that gives a value for each row of its group stand in a pivot \
+            "Polars lets an aggregate that gives one value per row of its group stand in a pivot \
              where the walk refuses it: stricter by design",
         )
         .saying("rule pivot-aggregate-gives-one-value")
@@ -1427,7 +1425,7 @@ fn known_stricter() -> Vec<Known<Kind>> {
 /// column: the shapes, the scenarios, the first replacement of the chained grids and the column of
 /// another class given as the default or beside it.
 fn known_default_beside_a_scalar() -> Vec<Known<Kind>> {
-    let beside_one_value = || Pattern::new().one_of("form", ["one value", "a literal"]);
+    let beside_one_value = || Pattern::new().one_of("form", ["a scalar", "a literal"]);
     [
         beside_one_value().is("default", "a column"),
         beside_one_value().one_of("scenario", A_DEFAULT_OF_THE_ROWS),
@@ -1439,8 +1437,8 @@ fn known_default_beside_a_scalar() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             pattern,
-            "Polars' streaming engine executes a default of the table's rows beside a receiver of \
-             one value, which its in-memory engine refuses, as it executes a count of values the \
+            "Polars' streaming engine executes a default of the table's rows beside a scalar \
+             receiver, which its in-memory engine refuses, as it executes a count of values the \
              data decide there; the walk refuses it for both: stricter by design (#132)",
         )
         .saying("rule replacement-values-match-in-number")
@@ -1478,30 +1476,34 @@ fn known_unknown_dtypes() -> Vec<Known<Kind>> {
         Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new().is("new", "an untyped null"),
-            "a null literal without an explicit dtype takes that of what it meets, which the walk \
-             does not tell of the new values of a strict replacement beside its default (#228)",
+            "a null literal without an explicit dtype takes that of the other operand, which the \
+             walk does not tell of the new values of a strict replacement beside its default \
+             (#228)",
         )
         .saying("is not known"),
         Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new().is("default", "an untyped null"),
-            "a null literal without an explicit dtype takes that of what it meets, which the walk \
-             does not tell of the default of a strict replacement beside its new values (#228)",
+            "a null literal without an explicit dtype takes that of the other operand, which the \
+             walk does not tell of the default of a strict replacement beside its new values \
+             (#228)",
         )
         .saying("is not known"),
         Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new().is("scenario", "a literal for an untyped null"),
-            "a null literal without an explicit dtype takes that of what it meets, which the walk \
-             does not tell of the new values of a strict replacement beside its default (#228)",
+            "a null literal without an explicit dtype takes that of the other operand, which the \
+             walk does not tell of the new values of a strict replacement beside its default \
+             (#228)",
         )
         .saying("is not known"),
         Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new().one_of("scenario", OF_ANOTHER_DTYPE),
-            "new values of another dtype than what a strict replacement follows, or than its default, \
-             meet it in their supertype, and the walk judges two arguments that meet apart: it does \
-             not tell whether Polars finds the supertype or what the call gives, by design",
+            "Polars takes one supertype for the new values beside what a strict replacement \
+             follows, or beside its default, where their dtypes differ. The walk judges those two \
+             apart: it does not tell whether Polars finds the supertype or what the call gives, \
+             by design",
         )
         .saying("is not known"),
         Known::new(
@@ -1510,33 +1512,35 @@ fn known_unknown_dtypes() -> Vec<Known<Kind>> {
                 .is("value", "null")
                 .is("dtype", "none")
                 .one_of("param", ["new", "default"]),
-            "a null literal without an explicit dtype takes that of what it meets, which the walk \
-             does not tell of the new values or the default of a strict replacement beside the \
-             other (#228)",
+            "a null literal without an explicit dtype takes that of the other operand. The walk \
+             does not tell that dtype where a strict replacement is given both new values and a \
+             default, and the null is one of the two (#228)",
         )
         .saying("is not known"),
         Known::new(
             Kind::CannotTellPolarsAllows,
-            Pattern::new().is("dtype", "none").one_of("param", ["new", "default"]),
-            "a numeric literal without an explicit dtype takes the dtype of the number beside it \
-             and has no dtype beside other dtypes, so the walk does not tell the dtype a strict \
-             replacement gives where the new values or the default are one (#227)",
+            Pattern::new()
+                .is("dtype", "none")
+                .one_of("param", ["new", "default"]),
+            "a numeric literal without an explicit dtype takes the dtype of a numeric operand \
+             beside it and has no dtype beside other dtypes, so the walk does not tell the dtype a \
+             strict replacement gives where the new values or the default are one (#227)",
         )
         .saying("is not known"),
         Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new().is("dtype", "none").is("param", "old"),
-            "a numeric literal without an explicit dtype takes the dtype of the number beside it \
-             and has no dtype beside a string, a Boolean, a Date, a Datetime or a Duration, which \
-             the walk does not judge (#227)",
+            "a numeric literal without an explicit dtype takes the dtype of a numeric operand \
+             beside it and has no dtype beside a string, a Boolean, a Date, a Datetime or a \
+             Duration, which the walk does not judge (#227)",
         )
         .saying("is not known"),
         Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new().one_of("param", ["new", "default"]),
-            "new values and a default of other dtypes meet in their supertype, and the walk judges \
-             two arguments that meet apart: it does not tell whether Polars finds the supertype or \
-             what the call gives, by design",
+            "Polars takes the supertype of new values and a default of other dtypes. The walk \
+             judges the two arguments apart: it does not tell whether Polars finds the supertype \
+             or what the call gives, by design",
         )
         .saying("is not known"),
     ]
@@ -1552,10 +1556,10 @@ fn known_null_literal_of_another_dtype() -> Known<Kind> {
     Known::new(
         Kind::WalkRefusesOnly,
         Pattern::new().is("value", "null"),
-        "the tables measured a null literal of another dtype than what it replaces as a column \
-         of values of that dtype, and refuse its cast to the receiver's dtype, a string to a \
-         Datetime, a Datetime to a Time, a number to an array, where Polars accepts the null \
-         whatever its dtype is, as it accepts it without an explicit dtype (#228)",
+        "the tables measured a null literal of another dtype than what it replaces as a column of \
+         values of that dtype, and refuse its cast to the receiver's dtype, a string to a \
+         Datetime, a Datetime to a Time, a numeric value to an array, where Polars accepts the \
+         null whatever its dtype is, as it accepts it without an explicit dtype (#228)",
     )
     .saying_one_of(&["casting from ", "must specify one field in the struct"])
 }
@@ -1587,7 +1591,7 @@ fn known_literal_values() -> Vec<Known<Kind>> {
             Kind::PolarsPanicked,
             Pattern::new().is("dtype", "Date"),
             "Polars panics where a date literal is out of the range of dates it holds, when it \
-             makes the value to meet the column (a Polars bug candidate, #292)",
+             makes the value that is the column's other operand (a Polars bug candidate, #292)",
         )
         .saying("Polars panicked: out-of-range date"),
         Known::new(
@@ -1608,20 +1612,20 @@ fn known_literal_values() -> Vec<Known<Kind>> {
         Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new().is("dtype", "none"),
-            "a numeric literal without an explicit dtype takes the dtype of the number beside it \
-             and has no dtype beside other dtypes, so the walk does not tell the dtype of what a \
-             replacement of it gives or whether Polars accepts it (#227)",
+            "a numeric literal without an explicit dtype takes the dtype of a numeric operand \
+             beside it and has no dtype beside other dtypes, so the walk does not tell the dtype \
+             of what a replacement of it gives or whether Polars accepts it (#227)",
         )
         .saying("is not known"),
     ]
     .into_iter()
     .chain(where_a_literal_does_not_cast(
         Kind::BuildRefusesOnly,
-        "the value does not cast to the dtype it is given: an integer out of its range, a \
-             string that does not parse as a number of it, a string given Boolean, a float that \
-             overflows it. The step engine refuses the step when it builds the literal, as \
-             Python's lit does, and the walk allows it, though it could foretell it by casting the \
-             value as the catalogue does (#225)",
+        "the value does not cast to the dtype it is given: an integer out of its range, a string \
+         that does not parse as a numeric value of it, a string given Boolean, a float that \
+         overflows it. The step engine refuses the step when it builds the literal, as Python's \
+         lit does, and the walk allows it, though it could foretell it by casting the value as the \
+         catalogue does (#225)",
         &["conversion from `", "casting from ", "cannot cast "],
     ))
     .collect::<Vec<_>>()

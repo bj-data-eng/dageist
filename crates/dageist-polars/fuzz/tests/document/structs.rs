@@ -243,7 +243,7 @@ fn ask_step(step: Value) -> Found {
     }
 }
 
-/// A select of the one expression that begins with `root` and goes on with the methods `links`.
+/// A select of the one expression with `root` as its root and the methods `methods`.
 fn select_of(root: Value, methods: Vec<Value>) -> Value {
     step(
         "s",
@@ -597,7 +597,7 @@ fn an_unnest_of_a_struct_renamed_to_a_name_that_is_not_taken_is_accepted() {
 }
 
 #[test]
-fn an_unnest_of_several_fields_is_refused_where_one_value_is_needed() {
+fn an_unnest_of_several_fields_is_refused_where_one_column_is_needed() {
     let held = step(
         "s",
         "LazyFrame.filter",
@@ -613,7 +613,7 @@ fn an_unnest_of_several_fields_is_refused_where_one_value_is_needed() {
 }
 
 #[test]
-fn an_unnest_of_one_field_is_one_column_where_one_value_is_needed() {
+fn an_unnest_of_one_field_is_accepted_where_one_column_is_needed() {
     let held = step(
         "s",
         "LazyFrame.filter",
@@ -713,7 +713,7 @@ fn a_struct_made_of_a_literal_has_a_field_named_literal() {
         vec![column_argument("n"), string_literal("x")],
         vec![the_field("literal")],
     );
-    assert_accepted_as_polars_has_it(&found, "the literal of a struct of n and text");
+    assert_accepted_as_polars_has_it(&found, "the literal of a struct of n and a string");
 }
 
 // ---------------------------------------------------------------------------
@@ -734,7 +734,7 @@ fn splitn(parts: i64) -> Value {
 }
 
 #[test]
-fn a_split_exact_gives_one_field_more_than_its_number_named_field_0_and_on() {
+fn a_split_exact_gives_one_field_more_than_its_n_named_field_0_and_on() {
     for parts in [0, 1, 2, 4] {
         let found = ask("t", vec![split_exact(parts)]);
         assert_accepted_as_polars_has_it(&found, &format!("t split exactly in {parts}"));
@@ -755,7 +755,7 @@ fn a_split_exact_gives_one_field_more_than_its_number_named_field_0_and_on() {
 }
 
 #[test]
-fn a_splitn_gives_as_many_fields_as_its_number() {
+fn a_splitn_gives_as_many_fields_as_its_n() {
     for parts in [0, 1, 2, 4] {
         let found = ask("t", vec![splitn(parts)]);
         assert_accepted_as_polars_has_it(&found, &format!("t split in at most {parts}"));
@@ -1074,7 +1074,7 @@ fn an_unnest_of_one_field_is_named_by_the_field_as_a_struct_input() {
         &found,
         "field-names-fit-the-struct",
         &["literal"],
-        "a struct of the unnested literal and a flag",
+        "a struct of the unnested literal and a Boolean",
     );
 }
 
@@ -1103,11 +1103,11 @@ fn keys_that_an_unnest_of_one_field_names_alike_are_refused_as_a_repeated_pair()
 }
 
 #[test]
-fn a_field_of_a_literal_without_dtype_adapts_to_what_it_meets_so_the_walk_says_no_dtype_for_it() {
-    // Polars keeps a numeric literal without an explicit dtype open inside a struct, so reading its
-    // field and meeting an unsigned integer gives that unsigned dtype, where a field of a column,
-    // which has its dtype, meets it at the dtype both hold. The walk does not say which of the two
-    // it is.
+fn a_field_of_a_literal_without_dtype_adapts_to_its_operand_so_the_walk_says_no_dtype_for_it() {
+    // Polars keeps a numeric literal without an explicit dtype dynamic inside a struct. Thus, where
+    // the other operand of its field is an unsigned integer, the supertype is that unsigned dtype.
+    // A field of a column has its dtype, so the supertype there is a dtype that holds both. The
+    // walk does not say which of the two it is.
     let null = call(
         "polars.lit",
         json!({ "value": { "boolean": null }, "dtype": { "dtype": "UInt32" } }),
@@ -1123,7 +1123,7 @@ fn a_field_of_a_literal_without_dtype_adapts_to_what_it_meets_so_the_walk_says_n
         null,
         vec![call("Expr.and_", json!({ "others": many(vec![read]) }))],
     ));
-    assert_eq!(found.polars, Said::Accepts, "Polars refuses the meeting");
+    assert_eq!(found.polars, Said::Accepts, "Polars refuses `and_`");
     assert!(
         found.walk_refusal.is_none(),
         "the walk refuses it: {:?}",
@@ -1196,7 +1196,7 @@ fn an_unnest_of_a_struct_with_no_field_is_left_out_by_what_flattens_its_inputs()
             Dtype::Int32
         )]))
     );
-    // A column meets it as it meets no column: the schema is empty.
+    // A sum of a column and that unnest gives no column: the schema is empty.
     let beside = ask_step(select_of(
         col_call("k"),
         vec![call(
@@ -1259,9 +1259,9 @@ fn a_struct_column_that_holds_an_array_is_written_with_its_width() {
 // Arithmetic on a struct
 
 /// What Polars does of arithmetic on a struct depends on its fields, one by one, by the dtype of
-/// each and of what meets it: a struct of numbers is added to a number, a `String` field refuses
-/// it, a list field is added as a list, and the others differ for each operation. The walk does not
-/// say.
+/// each and of the other operand: a struct of numeric fields is added to a numeric operand, a
+/// `String` field refuses it, a `List` field is added as a list, and the other dtypes differ for
+/// each operation. The walk does not say.
 fn assert_the_walk_cannot_tell(found: &Found, what: &str) {
     assert!(
         found.walk_refusal.is_none(),
@@ -1276,7 +1276,7 @@ fn assert_the_walk_cannot_tell(found: &Found, what: &str) {
 }
 
 #[test]
-fn arithmetic_on_a_struct_of_numbers_is_not_said_by_the_walk_where_polars_does_it() {
+fn arithmetic_on_a_struct_of_numeric_fields_is_not_said_by_the_walk_where_polars_does_it() {
     for operation in ["Expr.add", "Expr.sub", "Expr.mul", "Expr.truediv"] {
         let found = ask(
             "s_xz",
@@ -1333,12 +1333,12 @@ fn arithmetic_that_polars_always_refuses_a_struct_is_refused_by_a_rule() {
         &exponent,
         "struct-arithmetic-needs-numbers",
         &[],
-        "a number to the power of a struct",
+        "a numeric column to the power of a struct",
     );
 }
 
 #[test]
-fn arithmetic_on_a_struct_with_a_field_that_is_no_number_is_refused_in_polars_words() {
+fn arithmetic_on_a_struct_with_a_field_that_is_not_numeric_is_refused_in_polars_words() {
     // `s_xy` holds a `String` field, `s_abc` a `Date` field.
     for column in ["s_xy", "s_abc"] {
         for operation in [
@@ -1361,7 +1361,7 @@ fn arithmetic_on_a_struct_with_a_field_that_is_no_number_is_refused_in_polars_wo
             );
         }
     }
-    // A number that meets such a struct, on either side.
+    // A numeric operand beside such a struct, on either side.
     let met = ask(
         "n",
         vec![call(
@@ -1373,7 +1373,7 @@ fn arithmetic_on_a_struct_with_a_field_that_is_no_number_is_refused_in_polars_wo
         &met,
         "struct-arithmetic-needs-numbers",
         &["non-numeric field"],
-        "a number less a struct of text",
+        "a numeric column less a struct with a `String` field",
     );
     // A sum with a string is one Polars does, and the walk cannot tell what it gives.
     let found = ask(
@@ -1385,7 +1385,7 @@ fn arithmetic_on_a_struct_with_a_field_that_is_no_number_is_refused_in_polars_wo
 }
 
 #[test]
-fn arithmetic_given_a_struct_to_meet_is_not_said_by_the_walk() {
+fn arithmetic_given_a_struct_operand_is_not_said_by_the_walk() {
     let found = ask(
         "n",
         vec![call(
@@ -1393,7 +1393,7 @@ fn arithmetic_given_a_struct_to_meet_is_not_said_by_the_walk() {
             json!({ "other": column_argument("s_xz") }),
         )],
     );
-    assert_the_walk_cannot_tell(&found, "a sum of a number and a struct");
+    assert_the_walk_cannot_tell(&found, "a sum of a numeric column and a struct");
 }
 
 // ---------------------------------------------------------------------------
@@ -1420,9 +1420,9 @@ fn struct_of_an_integer(with_dtype: bool) -> Value {
 #[test]
 fn a_struct_of_a_literal_without_dtype_as_a_key_is_not_said_by_the_walk_where_polars_matches_its_dtype()
  {
-    // Polars keeps the number open in a key, so the key does not match the same struct with the
-    // number given its dtype, though both resolve to one: the open number is `dyn` in the dtype
-    // of the key, and does not match the dtype it resolves to on the other side.
+    // Polars keeps the literal dynamic in a key, so the key does not match the same struct with the
+    // literal given its dtype, though both resolve to one dtype. The dynamic literal is `dyn` in
+    // the dtype of the key and does not match the dtype it resolves to on the other side.
     let key = |left: bool, right: bool| {
         step(
             "s",
@@ -1440,7 +1440,7 @@ fn a_struct_of_a_literal_without_dtype_as_a_key_is_not_said_by_the_walk_where_po
         "{:?}",
         without_and_with_dtype.polars
     );
-    assert_the_walk_cannot_tell(&without_and_with_dtype, "a key of an open number");
+    assert_the_walk_cannot_tell(&without_and_with_dtype, "a key of a dynamic literal");
     // Both given an explicit dtype, the keys are of one dtype, which the walk says.
     let with_dtype = ask_step(key(true, true));
     assert_eq!(with_dtype.polars, Said::Accepts, "{:?}", with_dtype.polars);
@@ -1482,7 +1482,7 @@ fn a_struct_is_filled_forward_or_backward_and_by_no_other_strategy() {
 
 #[test]
 fn a_struct_of_a_literal_without_dtype_that_a_call_keeps_is_as_dynamic_as_the_struct_as_a_key() {
-    // The struct stays open through the calls that keep it, as the largest of one does.
+    // The struct stays dynamic through the calls that keep it, as the largest of one does.
     for method in ["Expr.max", "Expr.last"] {
         let kept = expression_from(
             call(
@@ -1625,7 +1625,7 @@ fn a_filter_of_several_predicates_takes_an_unnest_beside_the_others_as_polars_do
             expression_from(col_call("s_one"), unnest_of_none()),
         ),
         (
-            "an unnest of two flags",
+            "an unnest of two Boolean fields",
             expression_from(
                 call(
                     "polars.struct",
@@ -1646,11 +1646,11 @@ fn a_filter_of_several_predicates_takes_an_unnest_beside_the_others_as_polars_do
         assert_eq!(
             found.polars,
             Said::Accepts,
-            "Polars refuses {what} beside a flag"
+            "Polars refuses {what} beside a Boolean"
         );
         assert!(
             found.walk_refusal.is_none(),
-            "the walk refuses {what} beside a flag: {:?}",
+            "the walk refuses {what} beside a Boolean: {:?}",
             found.walk_refusal
         );
     }
@@ -1665,7 +1665,7 @@ fn a_filter_of_several_predicates_takes_an_unnest_beside_the_others_as_polars_do
         &found,
         "filter-predicate-is-boolean",
         &["Float64"],
-        "an unnest of a struct of a number beside a flag",
+        "an unnest of a struct with a Float64 field beside a Boolean",
     );
     // Alone they are refused, which the rule says and Polars does.
     for predicate in [
@@ -1725,7 +1725,7 @@ fn a_condition_whose_value_is_an_unnest_is_named_by_the_fields_not_by_the_column
 }
 
 #[test]
-fn structs_of_other_fields_that_meet_are_not_said_by_the_walk() {
+fn structs_of_different_fields_in_one_replacement_are_not_said_by_the_walk() {
     // Polars casts the old and the new values of a replacement to what they replace, field by
     // field, and refuses or not by what the fields are, which the tables measured for one struct.
     for (old, new) in [("s_xy", "s_xz"), ("s_xz", "s_abc"), ("s_one", "s_xz")] {
@@ -1750,7 +1750,7 @@ fn structs_of_other_fields_that_meet_are_not_said_by_the_walk() {
 }
 
 #[test]
-fn an_unnest_of_one_value_beside_a_boolean_is_not_refused_for_what_it_is_though_it_is_no_boolean() {
+fn an_unnest_of_the_counts_of_a_scalar_beside_a_boolean_is_not_refused_though_it_is_no_boolean() {
     // The counts of a scalar are one row, which Polars takes beside a Boolean predicate without
     // asking whether each of the fields it expands to is a Boolean.
     let counted = expression_from(
@@ -1806,7 +1806,7 @@ fn struct_of(item: Value) -> Value {
 }
 
 /// A join whose left key is `left` and whose right key is `right`, two expressions of one dtype
-/// where the number in one is open and in the other has an explicit dtype.
+/// where the literal in one is dynamic and in the other has an explicit dtype.
 fn join_of(left: Value, right: Value) -> Found {
     ask_step(step(
         "s",
@@ -1819,7 +1819,7 @@ fn join_of(left: Value, right: Value) -> Found {
     ))
 }
 
-/// Polars refuses the key that holds the open number, and the walk does not say that it may end
+/// Polars refuses the key that holds the dynamic literal, and the walk does not say that it may end
 /// there, for the words of `unknown`.
 fn assert_not_told_for(found: &Found, unknown: &Unknown, what: &str) {
     assert!(
@@ -1844,7 +1844,7 @@ fn assert_not_told_for(found: &Found, unknown: &Unknown, what: &str) {
 
 #[test]
 fn the_counts_of_a_struct_of_a_literal_without_dtype_are_as_dynamic_as_the_struct_as_a_key() {
-    // The number stays open in the field that `value_counts` writes of the struct it counts, so
+    // The literal stays dynamic in the field that `value_counts` writes of the struct it counts, so
     // the key is not told, as the struct is not.
     let key = |with_dtype: bool| {
         expression_from(
@@ -1858,7 +1858,7 @@ fn the_counts_of_a_struct_of_a_literal_without_dtype_are_as_dynamic_as_the_struc
         &Unknown::ALiteralWithoutDtypeInAKey,
         "the counts of a struct",
     );
-    // With the number given an explicit dtype on both sides the keys are of one dtype, which the
+    // With the literal given an explicit dtype on both sides the keys are of one dtype, which the
     // walk says.
     let with_dtype = join_of(key(true), key(true));
     assert_eq!(with_dtype.polars, Said::Accepts, "{:?}", with_dtype.polars);
@@ -1872,8 +1872,8 @@ fn the_counts_of_a_struct_of_a_literal_without_dtype_are_as_dynamic_as_the_struc
 #[test]
 fn the_counts_of_a_literal_without_dtype_are_as_dynamic_as_the_literal_in_a_struct_as_a_key() {
     // `value_counts` of a numeric literal without an explicit dtype writes it as the field of its
-    // values, open as it was, which Polars does not match with the dtype the other key resolves to,
-    // whichever side the key is on, whatever the number, and whatever goes on from the counts.
+    // values, dynamic as it was, which Polars does not match with the dtype the other key resolves
+    // to, whichever side the key is on, whatever the literal, and whatever follows the counts.
     type Key = fn(bool) -> Value;
     let cases: Vec<(&str, Key)> = vec![
         ("the largest of the counts of a float", |with_dtype| {
@@ -1969,7 +1969,7 @@ fn the_counts_of_a_literal_without_dtype_are_as_dynamic_as_the_literal_in_a_stru
 #[test]
 fn the_counts_of_a_literal_without_dtype_are_told_as_a_literal_without_dtype_in_a_key() {
     // Where the key ends in the struct of the counts, or in a call that keeps it, the words are
-    // those of the open number, not of a dtype that is not known.
+    // those of the dynamic literal, not of a dtype that is not known.
     for (what, key) in [
         (
             "the largest of the counts of a float",
@@ -1987,8 +1987,8 @@ fn the_counts_of_a_literal_without_dtype_are_told_as_a_literal_without_dtype_in_
 
 #[test]
 fn a_field_read_from_the_counts_of_a_literal_without_dtype_is_dynamic_as_a_key() {
-    // The field that holds the values is as open as the number it holds, and so is any call that
-    // goes on from it, whose dtype the tables do not hold.
+    // The field that holds the values is as dynamic as the literal it holds, and so is any method
+    // that follows it, whose dtype the tables do not hold.
     let key = |with_dtype: bool| {
         expression_from(
             a_float(with_dtype),
@@ -2012,7 +2012,7 @@ fn a_field_read_from_the_counts_of_a_literal_without_dtype_is_dynamic_as_a_key()
 #[test]
 fn a_struct_made_of_a_field_of_the_counts_of_a_literal_without_dtype_is_as_dynamic_as_the_literal()
 {
-    // A field read from what `value_counts` writes of an open number is open, and so is the
+    // A field read from what `value_counts` writes of a dynamic literal is dynamic, and so is the
     // struct that is made of it, whose field's dtype the walk does not hold.
     let key = |with_dtype: bool| {
         expression_from(
@@ -2125,11 +2125,11 @@ fn negated() -> Value {
 
 #[test]
 fn a_literal_without_dtype_that_a_call_keeps_dynamic_is_not_told_as_a_join_key() {
-    // Polars keeps a numeric literal without an explicit dtype open, as `dyn float` or `dyn int`,
-    // through the calls that give back the dtype they follow, through `repeat`, through a condition
-    // whose values are all open and through a struct, so a join's key that holds one is not matched
-    // with the key of an explicit dtype on the other side, whichever side it is on and whatever
-    // follows the number.
+    // Polars keeps a numeric literal without an explicit dtype dynamic, as `dyn float` or
+    // `dyn int`, through the calls that give back the dtype they follow, through `repeat`, through
+    // a condition whose values are all dynamic and through a struct. Thus Polars does not match a
+    // join's key that holds one with the key of an explicit dtype on the other side, whichever
+    // side it is on and whatever follows the literal.
     type Key = fn(bool) -> Value;
     let cases: Vec<(&str, Key)> = vec![
         ("the absolute value of a float", |with_dtype| {
@@ -2212,7 +2212,7 @@ fn a_literal_without_dtype_that_a_call_keeps_dynamic_is_not_told_as_a_join_key()
                 let mut key = condition_of(|| expression_from(a_float(with_dtype), vec![counts()]));
                 key["expression"]["methods"]
                     .as_array_mut()
-                    .expect("the links of an expression")
+                    .expect("the methods of an expression")
                     .push(largest());
                 key
             },
@@ -2228,7 +2228,7 @@ fn a_literal_without_dtype_that_a_call_keeps_dynamic_is_not_told_as_a_join_key()
                 });
                 key["expression"]["methods"]
                     .as_array_mut()
-                    .expect("the links of an expression")
+                    .expect("the methods of an expression")
                     .push(largest());
                 key
             },
@@ -2247,8 +2247,8 @@ fn a_literal_without_dtype_that_a_call_keeps_dynamic_is_not_told_as_a_join_key()
                 what,
             );
         }
-        // The number given an explicit dtype on both sides gives the keys one dtype, which the walk
-        // tells.
+        // The literal given an explicit dtype on both sides gives the keys one dtype, which the
+        // walk tells.
         let with_dtype = join_of(key(true), key(true));
         assert_eq!(
             with_dtype.polars,
@@ -2266,10 +2266,10 @@ fn a_literal_without_dtype_that_a_call_keeps_dynamic_is_not_told_as_a_join_key()
 }
 
 #[test]
-fn a_number_that_stands_alone_or_is_settled_by_what_it_meets_is_told_as_a_join_key() {
+fn a_numeric_literal_that_stands_alone_or_is_settled_by_its_operand_is_told_as_a_join_key() {
     // Polars settles a numeric literal without an explicit dtype that stands alone as a key, and
-    // one that an aggregate takes of a literal, and one that meets an operand of an explicit dtype,
-    // so none of them is open.
+    // one that an aggregate takes of a literal, and one that has an operand of an explicit dtype,
+    // so none of them is dynamic.
     type Key = fn(bool) -> Value;
     let cases: Vec<(&str, Key)> = vec![
         ("a float alone", |with_dtype| {

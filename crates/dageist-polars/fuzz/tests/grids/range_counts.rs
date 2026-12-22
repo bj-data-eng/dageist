@@ -130,7 +130,7 @@ struct Point {
 
 const SPANS: [(&str, Span); 20] = [
     (
-        "across a clock going forward in New York",
+        "across a DST transition forward in New York",
         Span {
             start: (2024, 3, 9, 0),
             end: (2024, 3, 12, 0),
@@ -139,7 +139,7 @@ const SPANS: [(&str, Span); 20] = [
         },
     ),
     (
-        "across a clock going back in New York",
+        "across a DST transition back in New York",
         Span {
             start: (2024, 11, 2, 0),
             end: (2024, 11, 5, 0),
@@ -148,7 +148,7 @@ const SPANS: [(&str, Span); 20] = [
         },
     ),
     (
-        "across a clock going forward in Berlin",
+        "across a DST transition forward in Berlin",
         Span {
             start: (2024, 3, 29, 0),
             end: (2024, 4, 2, 0),
@@ -157,7 +157,7 @@ const SPANS: [(&str, Span); 20] = [
         },
     ),
     (
-        "across a clock going back in Berlin",
+        "across a DST transition back in Berlin",
         Span {
             start: (2024, 10, 26, 0),
             end: (2024, 10, 29, 0),
@@ -1221,8 +1221,8 @@ fn a_range_of_literal_bounds_is_counted_as_polars_makes_it_and_never_asked_to_pa
                         .one_of(
                             "span",
                             [
-                                "across a clock going forward in New York",
-                                "across a clock going forward in Berlin",
+                                "across a DST transition forward in New York",
+                                "across a DST transition forward in Berlin",
                             ],
                         )
                         .one_of("interval", ["1d", "1d1ns", "2d"])

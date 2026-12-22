@@ -78,11 +78,11 @@ pub fn expression_parameters(name: &'static str) -> Choices<Param> {
 }
 
 /// The parameters of a method of an expression that the walk reads a literal of by the role it
-/// stands in, which is every expression parameter whose role is not plain: what a number is added
-/// to, divided by, raised to, a logarithm is taken to, a bound it is clipped to, a share, a count
-/// or a length, a value that fills, the values a replacement lists; and the other expression
-/// parameters of the same methods, which meet the literal beside them, as the new values and the
-/// default of a strict replacement do. The rest are left out, each with why.
+/// stands in, which is every expression parameter whose role is not plain: what a numeric value is
+/// added to, divided by, raised to, a logarithm is taken to, a bound it is clipped to, a share, a
+/// count or a length, a value that fills, the values a replacement lists; and the other expression
+/// parameters of the same methods, which are operands beside the literal, as the new values and the
+/// default of a strict replacement are. The rest are left out, each with why.
 #[must_use]
 pub fn literal_parameters(name: &'static str) -> Choices<Param> {
     let reads = |entry: &Entry| {
@@ -233,7 +233,7 @@ fn takes_a_list_of_strings(entry: &Entry, param: &Parameter) -> bool {
 }
 
 /// What `entry`'s needed parameter is given, as [`filler`] gives it, except that a method of the
-/// `list` and `arr` namespaces is given a literal of what its lists hold.
+/// `list` and `arr` namespaces is given a literal of the column's inner dtype.
 ///
 /// # Errors
 ///
@@ -346,8 +346,8 @@ pub fn method_given(
     })
 }
 
-/// A literal of the dtype of the values of `column`: a Boolean for Booleans, a string of a number
-/// for strings, a float for floats, and an integer for the rest.
+/// A literal of the dtype of the values of `column`: a Boolean for Booleans, a numeric string for
+/// strings, a float for floats, and an integer for the rest.
 #[must_use]
 pub fn companion(column: Option<&Column>) -> Written {
     use polars::prelude::DataType;
@@ -359,8 +359,8 @@ pub fn companion(column: Option<&Column>) -> Written {
     }
 }
 
-/// A literal of the inner dtype of a list or an array, which a method of the `list` and `arr`
-/// namespaces is met by: the string a list of strings is joined with, the Boolean a list of
+/// A literal of the inner dtype of a list or an array, an operand for a method of the `list` and
+/// `arr` namespaces: the string a list of strings is joined with, the Boolean a list of
 /// Booleans is asked for.
 #[must_use]
 pub fn companion_of_element(column: Option<&Column>) -> Written {
@@ -376,7 +376,7 @@ pub fn companion_of_element(column: Option<&Column>) -> Written {
     companion(held.as_ref())
 }
 
-/// The two orders of a literal and the column it meets: the column first, the method following
+/// The two orders of a literal operand and a column operand: the column first, the method following
 /// it and given the literal; or the literal first, the method following it and given the column.
 #[must_use]
 pub fn orders(name: &'static str) -> Choices<bool> {
@@ -391,11 +391,11 @@ pub fn orders(name: &'static str) -> Choices<bool> {
 pub enum Effect {
     /// It gives back the dtype it follows, and as many values.
     Keeps,
-    /// It gives back the dtype it follows, and one value of the many it follows.
+    /// It gives back the dtype it follows, and a scalar.
     Aggregates,
     /// It gives another dtype, and as many values.
     Changes,
-    /// It gives another dtype, and one value.
+    /// It gives another dtype, and a scalar.
     ChangesToOne,
     /// It gives another number of values than one or as many.
     Counts,
@@ -538,14 +538,14 @@ pub fn calls_that(
         .map(|(entry, _)| entry)
 }
 
-/// What the tables say a call given no arguments does with a number of each of a few classes, as a
-/// grid of a numeric literal without an explicit dtype crosses the calls by it.
+/// What the tables say a call given no arguments does with a numeric value of each of a few
+/// classes, as a grid of a numeric literal without an explicit dtype crosses the calls by it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Does {
     /// It gives back the class it follows, for each of them, and as many values: a call through
     /// which Polars may keep a numeric literal without an explicit dtype.
     Keeps,
-    /// It gives back the class it follows, for each of them, and one value of the many.
+    /// It gives back the class it follows, for each of them, and a scalar.
     Aggregates,
     /// It gives back the class it follows for some of them and another numeric dtype for the rest,
     /// and as many values, as a logarithm turns integers into floats.
@@ -616,7 +616,7 @@ pub fn does(entry: &'static Entry, classes: &[Representative]) -> Result<Does, S
         (true, _, _) => Ok(Does::Keeps),
         (false, true, true) if !one => Ok(Does::KeepsSome),
         (_, _, true) => Ok(Does::Changes),
-        _ => Err("it gives what is no signed number".to_owned()),
+        _ => Err("it gives a dtype that is not a signed numeric dtype".to_owned()),
     }
 }
 
@@ -635,7 +635,7 @@ pub fn calls_that_do(
             .find(|parameter| parameter.is_needed())
         {
             return Some(format!(
-                "it needs {}, which a chain gives it none of",
+                "it needs {}, for which a plain call has no argument",
                 parameter.name()
             ));
         }
@@ -648,7 +648,7 @@ pub fn calls_that_do(
 }
 
 /// The methods of an expression that aggregate, as an axis named `name`: the catalogue's family of
-/// aggregates, and every other method the tables say gives one value after some class they
+/// aggregates, and every other method the tables say gives a scalar after some class they
 /// measure, as the first and the last values do. The others are left out.
 #[must_use]
 pub fn aggregates(name: &'static str) -> Choices<&'static Entry> {
@@ -661,12 +661,14 @@ pub fn aggregates(name: &'static str) -> Choices<&'static Entry> {
                 )
             });
         (!one).then(|| {
-            "it is no aggregate, and the tables say it gives one value after no class".to_owned()
+            "it is in a family other than the aggregates, and the tables say it gives a scalar \
+                 after no class"
+                .to_owned()
         })
     })
 }
 
-/// The methods of an expression that give as many values as they follow, or a number the data
+/// The methods of an expression that give as many values as they follow, or a count the data
 /// decide, after `class`, as an axis named `name`. The others are left out with what they do.
 #[must_use]
 pub fn not_aggregating(name: &'static str, class: Representative) -> Choices<&'static Entry> {

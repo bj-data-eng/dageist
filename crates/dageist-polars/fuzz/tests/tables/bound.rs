@@ -1,5 +1,5 @@
-//! The numbers the columns that stand for an argument hold, which no sample of the tables may ask
-//! Polars to draw past.
+//! The values of the columns that stand for an argument, which bound the count that a sample of
+//! the tables asks Polars to draw.
 
 use polars::prelude::{DataType, Series};
 
@@ -7,9 +7,9 @@ use dageist_catalog::allowed::Representative;
 
 use super::sample::{Frames, series};
 
-/// The largest number a column holds, and the most elements any list or array of it holds, read
-/// as a float: a column that does not cast to one holds no number, a list or an array is read by
-/// its elements and a struct by its fields.
+/// The largest value a column holds, read as a float, and the most elements any list or array of
+/// it holds: a column that does not cast to a float holds no numeric value, a list or an array is
+/// read by its elements and a struct by its fields.
 fn largest_of(series: &Series) -> (f64, usize) {
     use polars::chunked_array::cast::CastOptions;
     use polars::prelude::{AnyValue, ChunkAgg};
@@ -44,14 +44,14 @@ fn largest_of(series: &Series) -> (f64, usize) {
     (most, elements)
 }
 
-/// The number the columns that stand for an argument hold, as a size of a sample: the tables give
-/// a sample the column `b` as `n` or `fraction` where it is not one value, and the number 1 of a
-/// dtype where it is, and a sample with replacement draws all its values at once. None of them may
-/// make a count past what the grids ask of Polars, which this holds before any sample is catalogued
-/// and each time a column of the tables changes. It reads no function of the world of the grids:
-/// the tables have a world of their own.
+/// The values of the columns that stand for an argument, as the size of a sample: the tables give
+/// a sample the column `b` as `n` or `fraction` where the parameter takes a column, and the literal
+/// 1 of a dtype where it reads a scalar, and a sample with replacement draws all its values at
+/// once. None of them may make a count above what the grids ask of Polars, which this holds before
+/// any sample is catalogued and each time a column of the tables changes. It reads no function of
+/// the world of the grids: the tables have a world of their own.
 #[test]
-fn the_columns_that_stand_for_an_argument_hold_no_number_past_4() {
+fn the_columns_that_stand_for_an_argument_hold_no_value_above_4() {
     for class in Representative::ALL {
         let mut columns = vec![series(class, "b")];
         let frames = Frames::new(class, class, &DataType::Int64);
@@ -85,7 +85,8 @@ fn the_columns_that_stand_for_an_argument_hold_no_number_past_4() {
     for parameter in ["n", "fraction"] {
         assert!(
             super::generate::SCALAR_ONLY.contains(&("Expr.sample", parameter)),
-            "the {parameter} of Expr.sample reads one value, and the table gives it the number 1 of a dtype"
+            "the {parameter} of Expr.sample reads a scalar, and the table gives it the literal 1 \
+             of a dtype"
         );
     }
 }

@@ -28,26 +28,26 @@
 //! - one key of every class and dtype of the world, as a column, beside a receiver of every class
 //!   (the ranking methods), and as the one key of each of the other entries;
 //! - two keys, every class beside every class, each a column;
-//! - three keys, each of a class of each kind: integers, floats, strings, Booleans, dates,
-//!   datetimes, lists, structs and nulls;
-//! - the forms of a key beside a key: a column, one value of it, its first row, a literal, a typed
-//!   null, a numeric literal and a null, in every combination of a first key of a few classes and a
-//!   second of every class and form;
+//! - three keys, where a key takes its class from a list that holds one for each of these dtype
+//!   groups: integers, floats, strings, Booleans, dates, datetimes, lists, structs and nulls;
+//! - the forms of a key beside a key: a column, its first value as a scalar, its first row, a
+//!   literal, a typed null, a numeric literal and a null, in every combination of a first key of a
+//!   few classes and a second of every class and form;
 //! - the Booleans: omitted, one Boolean each way, and a list of every length from zero to one more
 //!   than the keys, true and false, with an unset Boolean among them, for one key, two and three,
 //!   beside a first key of every class, in a grid of the four entries that take one parameter of
 //!   Booleans, `reverse`, and a grid of the three that take two, `descending` and `nulls_last`,
 //!   which are crossed with each other;
-//! - the count `k`: the forms of an expression (a column, one value, the first row, a literal, a
-//!   typed null and a numeric literal) for the ranking methods, and the integers at their edges for
-//!   the frame steps, which take an integer and no expression;
+//! - the count `k`: the forms of an expression (a column, its first value as a scalar, its first
+//!   row, a literal, a typed null and a numeric literal) for the ranking methods, and the integers
+//!   at their edges for the frame steps, which take an integer and no expression;
 //! - the table: three rows with a null among them, and every column all null, and no rows, which a
 //!   call of no key is asked on as a table of its own, in the engine Polars picks, in memory and
 //!   streaming, for the engines differ on a ranking of a column given no key;
 //! - the dtype each entry gives: the receiver of every time unit, time zone and precision, stored
 //!   and made by `concat_list` and `concat_arr`, nested ones included, and a datetime of every time
-//!   unit in one time zone of each kind of the time zone database, for the ranking methods, and the
-//!   schema of every column of the world for the frame steps; and the calls that follow;
+//!   unit in one time zone of each zone group of the time zone database, for the ranking methods,
+//!   and the schema of every column of the world for the frame steps; and the calls that follow;
 //! - every context: those of the tables, a window that does not join and one that does, and a
 //!   pivot's aggregate.
 //!
@@ -212,8 +212,8 @@ impl Setting {
 fn settings(name: &'static str, keys: usize) -> Choices<Setting> {
     let mut axis = Choices::new(name)
         .with("omitted", Setting::Omitted)
-        .with("one flag, true", Setting::One(true))
-        .with("one flag, false", Setting::One(false));
+        .with("one Boolean, true", Setting::One(true))
+        .with("one Boolean, false", Setting::One(false));
     for length in 0..=keys + 1 {
         for root in [true, false] {
             let items: Vec<Option<bool>> =
@@ -590,15 +590,15 @@ fn judged(point: &Point, question: &Question) -> Judged<Outcome> {
     }
 }
 
-/// A key of every class of the world, as a column, at the quick scale one of each kind.
+/// A key of every class of the world, as a column, at the quick scale one of each dtype group.
 fn key_classes(name: &'static str) -> Choices<Operand> {
     World::get()
         .columns_of_run(name)
         .map(|held| Operand::Column(held, Form::Column))
 }
 
-/// The classes a key is crossed with where a grid crosses two or three of them, one of each kind
-/// the code tells apart.
+/// The classes a key is crossed with where a grid crosses two or three of them, one of each dtype
+/// group that the code tells apart.
 const KEY_DTYPES: [&str; 9] = [
     "Int64",
     "Float64",
@@ -696,9 +696,9 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::CannotTellPolarsAllows,
                 Pattern::new().contains_one_of(axis, [" as none"]),
-                "a numeric literal without an explicit dtype is no dtype the walk can give or meet \
-                 beside another, so it cannot tell what a call that takes it as a key or a count \
-                 gives, and does not offer it (#227)",
+                "the walk lacks a dtype for a numeric literal without an explicit dtype, alone or \
+                 beside another operand. The result of a call that takes the literal as a key or a \
+                 count is therefore unknown to it, and it withholds the call (#227)",
             )
             .saying("is not known")
             .shared(),
@@ -729,24 +729,24 @@ fn known() -> Vec<Known<Kind>> {
             Kind::PolarsRefusesOnly,
             Pattern::new().one_of("method", ranking),
             "Polars reads the count of top_k_by and bottom_k_by as it reads that of top_k and \
-             bottom_k, as an index of 32 bits: a negative count, a null, a string or a number its \
-             dtype cannot hold is refused at execution, and the walk reads no value of a count \
-             (#229)",
+             bottom_k, as an index of 32 bits. At execution it refuses a negative count, a null, a \
+             string or a numeric value out of the range of the index dtype. The walk reads no \
+             value of a count (#229)",
         )
         .saying("invalid value of 'k' in top_k")
         .shared(),
     ]);
-    // The first row is a count that the data decide, which the walk refuses beside another value or
-    // in a context that wants one value or the rows, where Polars takes it.
+    // The first row is a count that the data decide. Polars takes it beside another value and in a
+    // context that wants a scalar or one value per row, where the walk refuses it.
     for axis in KEY_AXES {
         known.push(
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new().contains_one_of(axis, ["the first row"]),
-                "the first row is one row on every table that has one, which Polars meets with each \
-                 of the rows of a key beside it, and the walk reads it as a count the data decide, \
-                 which is neither a scalar nor the table's rows, and refuses it beside other \
-                 values: stricter by design (#232)",
+                "the first row is one row on every table that has one, which Polars broadcasts to \
+                 the rows of a key beside it. The walk reads it as a count that the data decide, \
+                 neither a scalar nor one value per row, and refuses it beside other values: \
+                 stricter by design (#232)",
             )
             .saying_one_of(&["rule values-meet-in-count", "cannot end in"])
             .shared(),
@@ -755,11 +755,11 @@ fn known() -> Vec<Known<Kind>> {
     known.extend([Known::new(
         Kind::WalkRefusesOnly,
         Pattern::new().one_of("method", ranking),
-        "the call gives at most as many values as it is given a count of, which the data and the \
-             arguments decide and which is the sample's rows by chance, and the walk refuses such \
-             a count where a context wants one value or the table's rows, a pivot's aggregate, the \
-             input of a window, a condition, or an expression's end or key: stricter by design \
-             (#232)",
+        "the call gives at most as many values as its count says. The data and the arguments \
+             decide that count, which is the sample's rows by chance. The walk refuses such a \
+             count in each of these: a context that wants a scalar or one value per row, a pivot's \
+             aggregate, the input of a window, a condition, and the end or a key of an \
+             expression: stricter by design (#232)",
     )
     .saying_one_of(&[
         "rule pivot-aggregate-gives-one-value",
@@ -961,11 +961,11 @@ fn boolean_parameters_verdicts(keys: usize, two_parameters: bool) -> Verdicts<Ou
         .axis(key_classes("first key"), |point, key| {
             point.give(0, key.clone());
         })
-        .axis(settings("first flags", keys), |point, setting| {
+        .axis(settings("first Booleans", keys), |point, setting| {
             point.boolean_parameters[0] = setting.clone();
         });
     let grid = if two_parameters {
-        grid.axis(settings("second flags", keys), |point, setting| {
+        grid.axis(settings("second Booleans", keys), |point, setting| {
             point.boolean_parameters[1] = setting.clone();
         })
     } else {
@@ -1116,8 +1116,8 @@ fn every_table_is_what_polars_says() {
 /// The receivers of every time unit, time zone and precision, as a column, as a list or an array
 /// that an expression makes of it, and as the lists and arrays stored in the world; and a datetime
 /// of every time unit in a time zone other than UTC, which the world stores in none, made by
-/// `convert_time_zone` of the datetime in UTC, in one time zone of each kind that the time zone
-/// database holds at quick scale and in every name of it at full scale.
+/// `convert_time_zone` of the datetime in UTC, in one time zone of each zone group of the time zone
+/// database at quick scale and in every name of it at full scale.
 fn receivers_of_every_unit() -> Choices<Receiver> {
     let mut axis = Choices::new("receiver");
     for (label, held) in of_every_unit("receiver").iter() {
@@ -1135,7 +1135,7 @@ fn receivers_of_every_unit() -> Choices<Receiver> {
     }
     let every_zone = timezones::database_names().len();
     let zones =
-        timezones::database_names().one_of_each(Scale::of_run(), "kind of zone", |_, name| {
+        timezones::database_names().one_of_each(Scale::of_run(), "zone group", |_, name| {
             timezones::kind_of_zone(name).to_owned()
         });
     let thinned = zones.len() < every_zone;
@@ -1155,7 +1155,7 @@ fn receivers_of_every_unit() -> Choices<Receiver> {
     if thinned {
         axis = axis.leave_out(
             "every other name of the zone database",
-            "a quick run crosses one name of each kind of time zone, which the walk reads alike: \
+            "a quick run crosses one name of each zone group, which the walk reads alike: \
              it follows the time zone of a datetime by its name, and the dtype it gives is told by \
              the time unit and the name",
         );
@@ -1163,21 +1163,21 @@ fn receivers_of_every_unit() -> Choices<Receiver> {
     axis.leave_out(
         "every other class",
         "the grid crosses a receiver of every time unit, time zone and precision the walk gives a \
-         dtype of: a datetime, stored, made into a list and made into an array, in no time zone \
-         and in UTC, a duration of every time unit and a decimal of two precisions, and a list or \
+         dtype of: a datetime, stored, made into a list and made into an array, naive and in \
+         UTC, a duration of every time unit and a decimal of two precisions, and a list or \
          an array of each stored; and a datetime of every time unit in time zones other than UTC, \
-         as a column: the time zones of the world are no time zone and UTC alone, so a datetime in \
+         as a column: the datetimes of the world are naive or in UTC, so a datetime in \
          another time zone is made by converting one in UTC to it with `dt.convert_time_zone`; a \
          list or an array of datetimes in a time zone other than UTC is left out, for the walk \
          gives the class alone of a list or an \
-         array of datetimes, which the lists and arrays of datetimes in UTC and in no time zone \
+         array of datetimes, which the lists and arrays of naive and UTC datetimes \
          hold; the grid of the receivers crosses every column of the world in a full run, and one \
          column of each dtype group in a quick run",
     )
 }
 
-/// The calls that follow, which meet the dtype the walk gave: no call, one that every dtype takes,
-/// one that reads the value, and ones that only numbers and only datetimes take.
+/// The calls that follow, which receive the dtype the walk gave: no call, one that every dtype
+/// takes, one that reads the value, and ones for numeric dtypes and for datetimes.
 fn afters() -> Choices<Vec<Value>> {
     let mut axis = Choices::new("then").with("nothing", Vec::new());
     for entry in [
@@ -1218,7 +1218,7 @@ fn dtypes_verdicts() -> Verdicts<Outcome> {
 }
 
 /// `arg_sort_by` gives the indices as `UInt32`, whatever its keys are, and the calls that follow
-/// meet them as such.
+/// take them as such.
 fn indices_verdicts() -> Verdicts<Outcome> {
     let question = question().with_dtypes();
     Grid::<Point>::new("keys-indices-dtype")
@@ -1264,9 +1264,9 @@ fn same_schema(spec: &Spec) -> Result<(), String> {
     let planned = dageist_polars_fuzz::panics::watch(|| {
         dageist_polars_fuzz::ask::schema_of(one, 0, &case.working, connected)
     })
-    .map_err(|panic| format!("Polars panicked planning the step: {panic}"))?
+    .map_err(|panic| format!("Polars panicked at schema resolution: {panic}"))?
     .ok_or("the step cannot be asked")?
-    .map_err(|refused| format!("Polars refused the plan: {}", refused.reason))?;
+    .map_err(|refused| format!("Polars refused at schema resolution: {}", refused.reason))?;
     let ran = dageist_polars_fuzz::panics::watch(|| {
         dageist_polars_fuzz::ask::collect(one, 0, &case.working, connected, 100)
     })
@@ -1274,7 +1274,7 @@ fn same_schema(spec: &Spec) -> Result<(), String> {
     for (name, dtype) in case.working.schema().iter() {
         if planned.get(name) != Some(dtype) {
             return Err(format!(
-                "the step plans {} for {name}, where the table has {dtype}",
+                "schema resolution gives {} for {name}, where the table has {dtype}",
                 planned
                     .get(name)
                     .map_or_else(|| "no column".to_owned(), ToString::to_string),
@@ -1282,7 +1282,7 @@ fn same_schema(spec: &Spec) -> Result<(), String> {
         }
         if ran.schema().get(name) != Some(dtype) {
             return Err(format!(
-                "the step runs to {} for {name}, where the table has {dtype}",
+                "execution gives {} for {name}, where the table has {dtype}",
                 ran.schema()
                     .get(name)
                     .map_or_else(|| "no column".to_owned(), ToString::to_string),
@@ -1291,7 +1291,8 @@ fn same_schema(spec: &Spec) -> Result<(), String> {
     }
     if planned.len() != case.working.width() || ran.width() != case.working.width() {
         return Err(format!(
-            "the step gives {} columns planned and {} run, where the table has {}",
+            "the step gives {} columns at schema resolution and {} at execution, where the \
+             table has {}",
             planned.len(),
             ran.width(),
             case.working.width()
@@ -1411,7 +1412,7 @@ fn no_keys_verdicts() -> Verdicts<Outcome> {
         .axis(own_receivers(), |point, receiver| {
             point.receiver = Some(receiver.clone());
         })
-        .axis(settings("flags", 1), |point, setting| {
+        .axis(settings("Booleans", 1), |point, setting| {
             point.boolean_parameters[0] = setting.clone();
         })
         .axis(tables_of_no_key(), |point, table| {

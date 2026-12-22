@@ -213,7 +213,7 @@ fn judge(trial: &Trial) -> Judged<Outcome> {
             }
         }
     };
-    let judged = Judged::new(outcome).decided_by("the plan and up to 100 rows");
+    let judged = Judged::new(outcome).decided_by("schema resolution and up to 100 rows");
     // What the worker, which the run may ask of the document, says of it.
     let case = Case {
         document: document.clone(),
@@ -404,7 +404,7 @@ fn replacement_cases() -> Vec<Trial> {
             ALLOW,
         ),
         expression_step(
-            "one value given a column of logarithm bases",
+            "a scalar given a column of logarithm bases",
             "LazyFrame.with_columns",
             column_then(
                 "a",
@@ -556,7 +556,7 @@ fn replacement_defaults_and_values_keep_their_counts_through_expression_shapes()
                 "an exploding window with one group",
             ],
         ),
-        "these receivers each give one value, so the walk requires a scalar default. \
+        "each receiver here is a scalar, so the walk requires the same of its default. \
              Polars' row execution accepts a multi-valued default in these cases",
     )
     .saying("rule replacement-values-match-in-number")];
@@ -659,22 +659,22 @@ fn null_join_cases() -> Vec<Trial> {
             KEY_RULE,
         ),
         join(
-            "an untyped null bounds a column",
+            "a null literal without an explicit dtype bounds a column",
             key_of(column("a"), integer_literal(1), null_literal()),
             KEY_REASON,
         ),
         join(
-            "an untyped null has columns as bounds",
+            "a null literal without an explicit dtype has columns as bounds",
             key_of(null_literal(), column("a"), column("k")),
             ALLOW,
         ),
         join(
-            "a typed null bounds a column of the same dtype",
+            "a null with an explicit dtype bounds a column of that dtype",
             key_of(column("a"), integer_literal(1), null_with_dtype("Int64")),
             ALLOW,
         ),
         join(
-            "a typed null of another dtype bounds an aggregate",
+            "a null with another explicit dtype bounds an aggregate",
             key_of(
                 column_then("a", vec![bare_call("Expr.max")]),
                 column("k"),
@@ -683,7 +683,8 @@ fn null_join_cases() -> Vec<Trial> {
             ALLOW,
         ),
         join(
-            "an untyped null bound drops an aggregate beside a column",
+            "a bound that is a null literal without an explicit dtype drops an aggregate beside \
+             a column",
             key_of(
                 integer_literal(1),
                 column_then(
@@ -764,7 +765,7 @@ fn null_join_cases() -> Vec<Trial> {
             KEY_RULE,
         ),
         select(
-            "an interval finds a dtype for a duration bounded by a number and a date",
+            "an interval finds a dtype for a duration bounded by a numeric column and a date",
             column_then(
                 "a",
                 vec![
@@ -781,12 +782,12 @@ fn null_join_cases() -> Vec<Trial> {
             ALLOW,
         ),
         select(
-            "strict cast refuses text on the rows",
+            "strict cast refuses strings on the rows",
             column_then("b", vec![cast("UInt8")]),
             REFUSE,
         ),
         select(
-            "lenient cast allows text on the rows",
+            "lenient cast allows strings on the rows",
             column_then(
                 "b",
                 vec![call(
@@ -817,7 +818,7 @@ fn count_compared_with(method: &str, number: Value) -> Value {
 
 fn count_cases() -> Vec<Trial> {
     let mut trials = vec![join(
-        "an untyped negative number precedes a count",
+        "a negative integer literal without an explicit dtype precedes a count",
         then(
             integer_literal(-1),
             [
@@ -858,7 +859,7 @@ fn count_cases() -> Vec<Trial> {
         ]);
     }
     trials.push(join(
-        "count greater than a fraction keeps the aggregate beside a column",
+        "count greater than a fractional float keeps the aggregate beside a column",
         count_compared_with("Expr.gt", float_literal(1.5)),
         KEY_RULE,
     ));
@@ -876,20 +877,20 @@ fn float_cases() -> Vec<Trial> {
     let half = value(1.5, None);
     for method in MISSING {
         for (label, literal, expected) in [
-            ("a fraction", half.clone(), NON_ELEMENTWISE),
+            ("a fractional float", half.clone(), NON_ELEMENTWISE),
             (
-                "a fraction typed as Float32",
+                "a fractional float with the explicit dtype Float32",
                 value(1.5, Some("Float32")),
                 NON_ELEMENTWISE,
             ),
             (
-                "a fraction typed as Float16",
+                "a fractional float with the explicit dtype Float16",
                 value(1.5, Some("Float16")),
                 ALLOW,
             ),
-            ("a whole float", value(2.0, None), ALLOW),
+            ("an integral float", value(2.0, None), ALLOW),
             (
-                "a fraction typed as Int64",
+                "a fractional float with the explicit dtype Int64",
                 value(1.5, Some("Int64")),
                 ALLOW,
             ),
@@ -912,7 +913,7 @@ fn float_cases() -> Vec<Trial> {
                 ALLOW,
             ),
             join(
-                format!("{method} with a fraction first, then summed"),
+                format!("{method} with a fractional float first, then summed"),
                 expression_from(
                     half.clone(),
                     vec![compare(method, column("k")), bare_call("Expr.sum")],
@@ -923,7 +924,7 @@ fn float_cases() -> Vec<Trial> {
     }
     trials.extend([
         join(
-            "the count of k compared with a fraction",
+            "the count of k compared with a fractional float",
             column_then(
                 "k",
                 vec![
@@ -935,7 +936,7 @@ fn float_cases() -> Vec<Trial> {
             ALLOW,
         ),
         join(
-            "a fraction compared with the count of k",
+            "a fractional float compared with the count of k",
             expression_from(
                 half.clone(),
                 vec![
@@ -949,7 +950,7 @@ fn float_cases() -> Vec<Trial> {
             ALLOW,
         ),
         select(
-            "a select of a column compared with a fraction",
+            "a select of a column compared with a fractional float",
             compared("k", "Expr.ne_missing", &half, false),
             ALLOW,
         ),
@@ -1060,8 +1061,8 @@ fn operands_with_dtypes() -> Choices<Compared> {
     // exactly (below 2^24 for 32 bit floats beside the 8 and 16 bit integers, whose supertype with
     // them is a 32 bit float, and below 2^53 otherwise), and decides the comparison where the
     // column cannot hold it. It leaves a literal of 16 bit floats or of `Boolean` as it is, and a
-    // number that casts inexactly. A literal without an explicit dtype and an integral value is the
-    // integer it is, as a float with a fractional part is no integer.
+    // numeric value that casts inexactly. A literal without an explicit dtype and an integral value
+    // is the integer it is, as a float with a fractional part is no integer.
     let integer = |number: i64| json!({ "integer": number });
     let float = |number: f64| json!({ "float": number });
     // The column, the literal, and whether Polars refuses the key.
@@ -1219,7 +1220,7 @@ fn operands_with_dtypes() -> Choices<Compared> {
         ),
     ];
     Choices::of(
-        "column and typed literal",
+        "column and cast literal",
         cases.into_iter().map(|(dtype, literal, refused)| {
             let label = format!("{dtype} and {}", literal["arguments"]);
             let expected = if refused { NON_ELEMENTWISE } else { ALLOW };
@@ -1254,7 +1255,7 @@ fn cast_controls() -> Vec<Trial> {
         trials.extend([
             join_x(
                 &DataType::Int8,
-                format!("{method} on Int8 and a whole float"),
+                format!("{method} on Int8 and an integral float"),
                 compared_after(Vec::new(), method, float_literal(2.0)),
                 ALLOW,
             ),
@@ -1342,7 +1343,9 @@ fn struct_controls() -> Vec<Trial> {
         for reversed in [false, true] {
             trials.push(join_x(
                 &held,
-                format!("{held} and {number} typed as {word}, literal first {reversed}"),
+                format!(
+                    "{held} and {number} with the explicit dtype {word}, literal first {reversed}"
+                ),
                 compared("x", "Expr.eq_missing", &literal, reversed),
                 expected,
             ));
@@ -1388,11 +1391,11 @@ fn nested_comparisons() -> Vec<Trial> {
         }
         for (label, held, number) in [
             (
-                "a number the dtype cannot hold",
+                "an integer the dtype cannot hold",
                 DataType::Int8,
                 integer_literal(300),
             ),
-            ("a fraction", DataType::Int64, float_literal(1.5)),
+            ("a fractional float", DataType::Int64, float_literal(1.5)),
         ] {
             let comparison = column_then("x", vec![compare(method, number)]);
             trials.extend([
@@ -1415,7 +1418,7 @@ fn nested_comparisons() -> Vec<Trial> {
         }
         trials.push(join_x(
             &DataType::Int64,
-            format!("null count of a column compared with {method} of a fraction"),
+            format!("null count of a column compared with {method} of a fractional float"),
             column_then(
                 "x",
                 vec![

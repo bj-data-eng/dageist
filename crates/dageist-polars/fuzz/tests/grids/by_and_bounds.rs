@@ -14,13 +14,13 @@
 //! `max_by` is one expression, and that of `top_k_by` and `bottom_k_by` a list of keys, of one key
 //! here and with one Boolean `reverse`: the grids of lists of keys and Booleans in
 //! `keys_and_boolean_parameters.rs` cross the lists, and the Boolean for each key. Polars refuses,
-//! whatever the values, a `by` of another length than what it follows, an `element` that is not one
-//! value, one that is no dtype the values hold, and the receivers that hold no bound.
+//! whatever the values, a `by` of another length than what it follows, an `element` whose length is
+//! not 1, one that is no dtype the values hold, and the receivers that hold no bound.
 //!
 //! What the grids cross:
 //!
 //! - the receiver of each method: a column of every class and dtype of the world, lists, arrays and
-//!   structs included, and how it is given: the column, one value of it, its first row, which runs
+//!   structs included, and how it is given: the column, its first value, its first row, which runs
 //!   on a table of no rows and has no null among its values, and a literal of the class;
 //! - the key `by` of the four methods that follow one, and the `other` of `dot`: a column of every
 //!   class and dtype of the world in each form, a typed null of the class, a numeric literal at the
@@ -37,7 +37,7 @@
 //! - a bound of a bound, with no method, an absolute value, a sum or the first value between the
 //!   two, in every context, beside a column of an integer, of a string, of a float and of a date;
 //! - a numeric literal, with or without an explicit dtype, as the bound's receiver, after the
-//!   methods that keep it without a dtype, give it a dtype or are not followed.
+//!   methods that keep it dynamic, give it a dtype or are not followed.
 //!
 //! Polars is asked as a step, on a table of three rows and on an empty table, as the tables
 //! count a combination. A cell is agreed on where the walk and Polars both allow it with the dtype
@@ -50,9 +50,10 @@
 //!   receivers that the rule of each reads: a context does not read an argument differently, and
 //!   the grid of every context crosses each method with its base arguments;
 //! - the Boolean parameters are crossed in a select only, for the same reason;
-//! - the bound of a numeric literal is crossed with the methods that come between, the literal
-//!   given a dtype or not, in a select only: the grids of the open numbers hold it in every
-//!   context, and a quick run keeps one literal of each sign and class;
+//! - the bound of a numeric literal is crossed in a select only, with the methods that come
+//!   between, the literal with or without an explicit dtype. The grids of the numeric literals
+//!   without an explicit dtype hold it in every context. A quick run keeps one literal of each sign
+//!   and class;
 //! - the classes of `other` of `dot` and the classes of receiver of `index_of` are crossed with a
 //!   column alone, and the forms of each with a receiver of a few classes: the class decides which
 //!   pairs Polars multiplies and which values it looks up, and the form decides how many.
@@ -119,8 +120,8 @@ impl Which {
         }
     }
 
-    /// The name of the parameter that is another expression the values meet, where it is not the
-    /// key, the count or the element.
+    /// The name of the parameter that is another operand of the values, where it is not the key,
+    /// the count or the element.
     const fn other(self) -> Option<&'static str> {
         match self {
             Self::Dot => Some("other"),
@@ -501,12 +502,12 @@ impl Between {
 }
 
 /// What stands between a numeric literal and the bound that is asked of it: the methods that keep
-/// it without a dtype, the ones that give it a dtype and the ones the walk does not follow.
+/// it dynamic, the ones that give it a dtype and the ones the walk does not follow.
 fn betweens() -> Choices<Between> {
     Choices::of(
         "between",
         [
-            ("nothing", Between::Nothing),
+            ("no method", Between::Nothing),
             ("its absolute value", Between::Absolute),
             ("a cumulative sum", Between::CumSum),
             (
@@ -536,7 +537,7 @@ fn betweens_of_a_bound() -> Choices<Between> {
     Choices::of(
         "between",
         [
-            ("nothing", Between::Nothing),
+            ("no method", Between::Nothing),
             ("its absolute value", Between::Absolute),
             ("its sum", Between::Summed),
             ("its first value", Between::First),
@@ -555,9 +556,9 @@ struct LiteralPoint {
 }
 
 /// Why the grid of the bound of a numeric literal stands in a select only.
-const SELECT_ONLY_LITERALS: &str = "a numeric literal is crossed in a select only: the grids of the \
-     open numbers hold the bound of such a literal in every context, and a context does not read a \
-     bound differently";
+const SELECT_ONLY_LITERALS: &str = "a numeric literal is crossed in a select only: the grids of \
+     the numeric literals without an explicit dtype hold the bound of such a literal in every \
+     context, and a context does not read a bound differently";
 
 /// The grid of the bound of a numeric literal, with or without an explicit dtype, after what stands
 /// between it and the bound.
@@ -604,7 +605,10 @@ fn literals_grid() -> Verdicts<Outcome> {
         .axis(
             Choices::of(
                 "dtype",
-                [("without a dtype", false), ("as its own dtype", true)],
+                [
+                    ("without an explicit dtype", false),
+                    ("as its own dtype", true),
+                ],
             ),
             |point, with_dtype| point.with_dtype = *with_dtype,
         )
@@ -865,7 +869,8 @@ fn pairs_grid() -> Verdicts<Outcome> {
 }
 
 /// The forms of a column as the key, the other expression or the element beside a receiver of every
-/// form, for a receiver of an integer: how many values each is decides how Polars meets them.
+/// form, for a receiver of an integer: the result length of each decides how Polars broadcasts
+/// them.
 fn forms_grid() -> Verdicts<Outcome> {
     let question = question();
     let mut operands = Choices::new("operand");
@@ -917,7 +922,7 @@ fn forms_grid() -> Verdicts<Outcome> {
 /// What the grids that cross every method of the catalogue leave apart of the methods of this one,
 /// where `axis` is the axis that names the method or the parameter of it that is given: an element
 /// literal without an explicit dtype beside a receiver Polars cannot cast it to, a numeric literal
-/// as what `dot` multiplies by, the values of a group as the keys that rank one value, and a date
+/// as what `dot` multiplies by, the values of a group as the keys that rank a scalar, and a date
 /// that `add_business_days` is given that falls on a day the week mask leaves out.
 pub(super) fn known_in_the_grids_of_every_method(axis: &'static str) -> Vec<Known<Kind>> {
     [
@@ -965,10 +970,10 @@ pub(super) fn known_in_the_grids_of_every_method(axis: &'static str) -> Vec<Know
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().contains_one_of(axis, ["Expr.bottom_k_by", "Expr.top_k_by"]),
-            "a literal, one value or an aggregate that the values of a group rank is as long as one \
-             value, which Polars refuses in a group as of another length than the values it ranks, \
-             and takes in a select: the walk does not follow the length a call of a scalar gives \
-             where it meets the values of a group (#252)",
+            "a literal, the first value of a column or an aggregate that the values of a group \
+             rank is a scalar, which Polars refuses in a group as of another length than the \
+             values it ranks, and takes in a select. The walk does not follow the result length of \
+             a call of a scalar beside the values of a group (#252)",
         )
         .saying("should have the same length as the source column length"),
         super::business_days::a_date_that_is_no_business_day(
@@ -995,16 +1000,16 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new().is("context", "pivot aggregate"),
-                "Polars lets an aggregate that gives a value for each row of its group stand in a \
+                "Polars lets an aggregate that gives one value per row of its group stand in a \
                  pivot where the walk refuses it: stricter by design",
             )
             .saying("rule pivot-aggregate-gives-one-value"),
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new().is("form", "the first row"),
-                "the first row is one row on every table that has one, which Polars meets with each of \
-                 the rows of the others or takes as a scalar, and the walk reads it as a count the \
-                 data decide, which is neither a scalar nor the table's rows, and refuses it \
+                "the first row is one row on every table that has one, which Polars broadcasts to \
+                 the rows of the other operands or takes as a scalar. The walk reads it as a count \
+                 the data decide, which is neither a scalar nor the table's rows, and refuses it \
                  beside other values: stricter by design (#232)",
             )
             .saying_one_of(&[
@@ -1017,7 +1022,7 @@ fn known() -> Vec<Known<Kind>> {
                 Pattern::new()
                     .one_of("context", KEYS)
                     .one_of("form", ["one value", "a literal"]),
-                "a key that is wholly a scalar, a literal or the one value of a column, is taken \
+                "a key that is wholly a scalar, a literal or the first value of a column, is taken \
                  whole by Polars whatever calls it holds, as a sort key or an order key of a \
                  window, and is not evaluated: the walk refuses a call of such a key by what it \
                  refuses when it is run (the limit of a key that is wholly a scalar)",
@@ -1039,9 +1044,9 @@ fn known() -> Vec<Known<Kind>> {
                 Kind::PolarsRefusesOnly,
                 Pattern::new().one_of("method", ["Expr.bottom_k_by", "Expr.top_k_by"]),
                 "Polars casts the count of top_k_by and bottom_k_by as it casts that of top_k and \
-                 bottom_k, to an index of 32 bits: a negative count, a null, a string or a number \
-                 its dtype cannot hold is refused at execution, and the walk reads no value of a \
-                 count (#229)",
+                 bottom_k, to an index of 32 bits: a negative count, a null, a string or a numeric \
+                 value that its dtype cannot hold is refused at execution, and the walk reads no \
+                 value of a count (#229)",
             )
             .saying("invalid value of 'k' in top_k"),
             Known::new(
@@ -1050,8 +1055,8 @@ fn known() -> Vec<Known<Kind>> {
                     .one_of("method", ["Expr.bottom_k_by", "Expr.top_k_by"])
                     .contains_one_of("operand", [" one value"]),
                 "the first value of a column of a table with no rows is a null, which is no count \
-                 Polars reads at execution: the rows decide, and the walk reads one value of a \
-                 column as the count it is on a table that has a row",
+                 Polars reads at execution: the rows decide, and the walk reads the first value of \
+                 a column as the count it is on a table that has a row",
             )
             .saying("the table with no rows: invalid value of 'k' in top_k"),
             Known::new(
@@ -1081,10 +1086,10 @@ fn known() -> Vec<Known<Kind>> {
                     .one_of("method", ["Expr.bottom_k_by", "Expr.top_k_by"])
                     .one_of("context", ["aggregate", "window that joins"])
                     .one_of("form", ["a literal", "one value"]),
-                "a literal or one value that a group's values rank is as long as a scalar, which \
-                 Polars refuses in a group as of another length than the values it ranks, and takes \
-                 in a select: the walk does not follow the length a call of a scalar gives where it \
-                 meets the values of a group (#252)",
+                "a literal or the first value of a column that a group's values rank is a scalar, \
+                 which Polars refuses in a group as of another length than the values it ranks, \
+                 and takes in a select. The walk does not follow the result length of a call of a \
+                 scalar beside the values of a group (#252)",
             )
             .saying("should have the same length as the source column length"),
             Known::new(
@@ -1102,10 +1107,10 @@ fn known() -> Vec<Known<Kind>> {
                         ],
                     )
                     .is("form", "the first row"),
-                "the first row is one row on every table that has one, which Polars takes beside the \
-                 others in a select and refuses beside the values of a group that has more rows, as \
-                 of another length than they; the walk reads it as a count the data decide and does \
-                 not meet it with the values of a group (#232)",
+                "the first row is one row on every table that has one, which Polars takes beside \
+                 the others in a select and refuses beside the values of a group that has more \
+                 rows, as of another length than they. The walk reads it as a count the data \
+                 decide, and does not check its length against the values of a group (#232)",
             )
             .saying("matching group lengths"),
             Known::new(
@@ -1115,10 +1120,10 @@ fn known() -> Vec<Known<Kind>> {
                     .is("receiver", "Float16")
                     .contains_one_of("operand", [" as none"]),
                 "Polars casts an element literal without an explicit dtype to the dtype of the \
-                 receiver, without a loss, and refuses a number that 16 bit floats cannot hold so: \
-                 any float literal without an explicit dtype, whether it has a fraction or not, \
-                 and the integers 32768 and -32768, which the walk does not read and allows (#225, \
-                 #504)",
+                 receiver, without a loss. It refuses a numeric literal that `Float16` cannot hold \
+                 so: any float literal without an explicit dtype, whether it has a fraction or \
+                 not, and the integers 32768 and -32768, which the walk does not read and allows \
+                 (#225, #504)",
             )
             .saying("losslessly"),
             Known::new(
@@ -1151,7 +1156,7 @@ fn known() -> Vec<Known<Kind>> {
                     .one_of("context", KEYS)
                     .is("receiver", "Date"),
                 "a key that is a scalar, as the dot product is, is taken whole by Polars and not \
-                 evaluated in what orders the rows, so what it multiplies is not met, where the \
+                 evaluated in what orders the rows, so Polars does not multiply its operands there, where the \
                  walk refuses the product of a date by an integer as it does where it is \
                  evaluated: stricter by design",
             )
@@ -1159,7 +1164,7 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::CannotTellPolarsAllows,
                 Pattern::new()
-                    .is("dtype", "without a dtype")
+                    .is("dtype", "without an explicit dtype")
                     .is("between", "a fill with a literal"),
                 "a numeric literal without an explicit dtype that is filled with another numeric \
                  literal is the supertype of the two, which Polars gives a dtype and the walk \
@@ -1179,13 +1184,13 @@ fn known() -> Vec<Known<Kind>> {
                 ),
                 "the walk does not say what a literal gives after a fill that carries the last \
                  value along or a cast to a dtype other than its own, as the tables read a literal \
-                 as a column of its dtype and not as the one value it is (#258)",
+                 as a column of its dtype and not as the scalar it is (#258)",
             )
             .saying("the dtype of the expression before"),
             Known::new(
                 Kind::DtypeDiffers,
                 Pattern::new()
-                    .is("dtype", "without a dtype")
+                    .is("dtype", "without an explicit dtype")
                     .is("between", "a running product"),
                 "Polars resolves the running product of a float literal without an explicit dtype \
                  to Int64 at schema resolution and gives Float64 at execution, so the bound of the \

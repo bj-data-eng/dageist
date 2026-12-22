@@ -395,7 +395,7 @@ fn every_parameter_the_walk_reads_by_its_role_and_its_siblings_are_on_the_axis_o
             }
             let label = format!("{}({})", entry.id().as_str(), parameter.name());
             // The methods of lists and arrays are left out, with the reason named: their receiver
-            // is neither a number nor a string.
+            // is neither numeric nor a string.
             if reads && !axes::takes_only_nested(entry) {
                 assert!(axis.get(&label).is_some(), "{label} is not on the axis");
             } else {
@@ -624,7 +624,7 @@ fn the_values_a_failing_cast_names_are_not_part_of_the_failure() {
     assert!(parity::normalize_offending_values("a message that names no values").is_none());
 }
 
-/// A document that makes Polars panic where the rows of a date column run: a number at the edge of
+/// A document that makes Polars panic at execution over a `Date` column. An integer at the edge of
 /// 32 bits is a day count past the dates a date holds, and Polars panics when it makes the date to
 /// show. The in-process engine meets the panic on a thread of Polars' own, and the worker answers
 /// it, "Polars panicked", and finishes.

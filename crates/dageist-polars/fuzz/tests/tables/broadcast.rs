@@ -1,9 +1,11 @@
-//! Whether a method gives one value or many where its receiver is a scalar and an operand is
-//! many, against what Polars gives, for every method of the catalogue that takes an expression.
+//! Whether a method gives a scalar or one value per row where its receiver is a scalar and an
+//! operand has one value per row, against what Polars gives, for every method of the catalogue that
+//! takes an expression.
 //!
-//! Polars meets a receiver of a scalar with each value of an operand of many, so the call gives
-//! many. The catalogue holds that for each parameter, apart from how a numeric literal without an
-//! explicit dtype adapts, and the walk reads it: a method added without saying so is found here.
+//! Polars broadcasts a scalar receiver to each value of such an operand, so the call gives one
+//! value per row. The catalogue holds that for each parameter, apart from how a numeric literal
+//! without an explicit dtype adapts, and the walk reads it: a method added without saying so is
+//! found here.
 
 use dageist_polars::polars_types::polars_example_dtype;
 
@@ -25,15 +27,15 @@ use super::build::{
 use super::probe::measure;
 use super::sample::Frames;
 
-/// Whether the method gives a count of values that the data or its arguments decide, which the walk
-/// states from the arguments and these measurements of a scalar and many cannot: `is_in` is given
-/// a list, which a column of the dtype these measurements give is not, so the lists it is met row
-/// by row with are measured below.
+/// Whether the method gives a count of values that the data or its arguments decide. The walk
+/// states that count from the arguments. These measurements of a scalar and of one value per row
+/// cannot state it. `is_in` is given a list, which a column of the dtype these measurements give is
+/// not, so the lists that it reads row by row are measured below.
 fn gives_a_count(entry: &Entry) -> bool {
     dageist_catalog::Counting::of(entry, &[]).is_some() || entry.id().as_str() == "Expr.is_in"
 }
 
-/// A value of `dtype` that is a scalar: the number 1 where it can be, and a null where not.
+/// A value of `dtype` that is a scalar: the integer 1 where it can be, and a null where not.
 fn literal_of(dtype: &DataType) -> polars::prelude::Expr {
     one_of(dtype)
         .or_else(|_| null_of(dtype))
@@ -77,7 +79,7 @@ fn arguments(
 }
 
 /// What Polars gives for the method with the receiver `receiver_expr` and the parameter `name` the
-/// expression `operand_column` stands for: one value or many.
+/// expression `operand_column` stands for: a scalar or one value per row.
 fn gives(
     entry: &'static Entry,
     name: &str,
@@ -88,8 +90,8 @@ fn gives(
     let aggregated = AGGREGATE_RECEIVER.contains(&(entry.id().as_str(), name));
     let frames = Frames::new(receiver, operand, &DataType::Int64);
     let plan = |frames: &Frames, empty: bool| {
-        // A receiver of a scalar is a literal and the operand a column; a receiver of many is a
-        // column and the operand a literal.
+        // A scalar receiver is a literal and its operand a column. A receiver of one value per row
+        // is a column and its operand a literal.
         let call = method(
             entry,
             if one_valued && aggregated {
@@ -105,7 +107,7 @@ fn gives(
                 operand,
                 match (one_valued, aggregated) {
                     // A string column with no null: Polars refuses a replacement of every match
-                    // given a null that it meets in a chunk of one row, at more threads than the
+                    // given a null in a chunk of one row, at more threads than the
                     // tables were measured at, so the one that holds a null measures nothing.
                     (true, true) if entry.id().as_str().starts_with("Expr.str.") => "g",
                     (true, true) => "b",
@@ -132,9 +134,9 @@ fn found(
     entry: &'static Entry,
     name: &str,
 ) -> Option<(Representative, Representative, ResultLength)> {
-    // A parameter that takes no operand of many is measured on the dtypes that are no list or
-    // array: Python Polars 2.2.0 takes a list literal beside a column of what a replacement lists,
-    // which it refuses for every other dtype.
+    // A parameter that takes no operand of one value per row is measured on the dtypes that are no
+    // list or array: Python Polars 2.2.0 takes a list literal beside a column of what a replacement
+    // lists, which it refuses for every other dtype.
     let listed = NOT_MEASURED
         .iter()
         .any(|(owner, parameter, _)| *owner == entry.id().as_str() && *parameter == name);
@@ -150,11 +152,11 @@ fn found(
     })
 }
 
-/// The parameters measured with an aggregate of the column `a` as the receiver of a scalar, and
-/// not a literal: Polars meets a string of a scalar that is an aggregate with each value of what
-/// replaces it, and refuses a string literal beside them for a table with no rows, which the tables
-/// count as refused, so a literal receiver measures nothing of them. A list or an array of one
-/// value is the first of a column of them, for the tables make no literal of one.
+/// The parameters measured with an aggregate of the column `a` as the scalar receiver, and not a
+/// literal: Polars broadcasts a scalar string that is an aggregate to each value of what replaces
+/// it. It refuses a string literal beside them for a table with no rows, which the tables count as
+/// refused, so a literal receiver measures nothing of them. A scalar of a `List` or `Array` dtype
+/// is the first of a column of them, for the tables make no literal of one.
 const AGGREGATE_RECEIVER: [(&str, &str); 22] = [
     ("Expr.list.sample", "n"),
     ("Expr.list.sample", "fraction"),
@@ -180,8 +182,8 @@ const AGGREGATE_RECEIVER: [(&str, &str); 22] = [
     ("Expr.arr.tail", "n"),
 ];
 
-/// The parameters that Polars allows no operand of many for, with why: nothing is measured of them.
-/// `over`'s keys are met by the window, which has a rule of its own.
+/// The parameters that Polars allows no operand of one value per row for, with why: nothing is
+/// measured of them. The keys of `over` belong to the window, which has a rule of its own.
 const NOT_MEASURED: [(&str, &str, &str); 33] = [
     ("Expr.over", "more_exprs", "a key of the window"),
     (
@@ -223,35 +225,35 @@ const NOT_MEASURED: [(&str, &str, &str); 33] = [
     (
         "Expr.list.count_matches",
         "element",
-        "Polars takes one value only",
+        "Polars takes a scalar only",
     ),
     (
         "Expr.arr.count_matches",
         "element",
-        "Polars takes one value only",
+        "Polars takes a scalar only",
     ),
     (
         "Expr.arr.join",
         "separator",
-        "Polars takes one value only, and no array of text is among the classes measured",
+        "Polars takes a scalar only, and no `Array(String)` is among the classes measured",
     ),
-    ("Expr.diff", "n", "Polars takes one value only"),
-    ("Expr.get", "index", "Polars takes one value only"),
-    ("Expr.index_of", "element", "Polars takes one value only"),
-    ("Expr.pct_change", "n", "Polars takes one value only"),
+    ("Expr.diff", "n", "Polars takes a scalar only"),
+    ("Expr.get", "index", "Polars takes a scalar only"),
+    ("Expr.index_of", "element", "Polars takes a scalar only"),
+    ("Expr.pct_change", "n", "Polars takes a scalar only"),
     (
         "Expr.str.split_exact",
         "by",
-        "Polars refuses a string of a scalar beside a column of separators where the table has no rows",
+        "Polars refuses a scalar string beside a column of separators where the table has no rows",
     ),
     (
         "Expr.str.splitn",
         "by",
-        "Polars refuses a string of a scalar beside a column of separators where the table has no rows",
+        "Polars refuses a scalar string beside a column of separators where the table has no rows",
     ),
-    ("Expr.shift", "n", "Polars takes one value only"),
-    ("Expr.shift", "fill_value", "Polars takes one value only"),
-    ("Expr.quantile", "quantile", "Polars takes one value only"),
+    ("Expr.shift", "n", "Polars takes a scalar only"),
+    ("Expr.shift", "fill_value", "Polars takes a scalar only"),
+    ("Expr.quantile", "quantile", "Polars takes a scalar only"),
     (
         "Expr.ewm_mean_by",
         "by",
@@ -310,22 +312,21 @@ const NOT_MEASURED: [(&str, &str, &str); 33] = [
     (
         "Expr.approx_quantile",
         "quantile",
-        "Polars takes one value only",
+        "Polars takes a scalar only",
     ),
 ];
 
 #[test]
-fn the_catalogue_says_for_each_expression_parameter_whether_polars_meets_a_receiver_of_one_value_with_each_value()
- {
+fn the_catalogue_says_for_each_expression_parameter_whether_polars_broadcasts_a_scalar_receiver() {
     let mut measured = 0;
     // The threads Polars runs on, which its pool says: a machine of one core has one as well.
     let one_thread = polars_core::runtime::THREAD_POOL.current_num_threads() == 1;
     for entry in dageist_catalog::entries()
         .iter()
         .filter(|entry| entry.applies() == Applies::Expression)
-        // What a method that gives a count of values that the data or the arguments decide gives
-        // is that count, which the walk states from the arguments and these measurements of one
-        // value and many cannot.
+        // A method that gives a count of values that the data or the arguments decide gives that
+        // count. The walk states it from the arguments. These measurements of a scalar and of one
+        // value per row cannot state it.
         .filter(|entry| !gives_a_count(entry))
     {
         for parameter in entry
@@ -341,9 +342,9 @@ fn the_catalogue_says_for_each_expression_parameter_whether_polars_meets_a_recei
                         "{id} {name}: a literal {receiver} given a column {operand} gives {shape:?}"
                     );
                     if one_thread {
-                        // On one thread Polars does not meet a literal with each value of a
-                        // column in some calls, where it does on more: it never gives many
-                        // where the catalogue says there is one.
+                        // On one thread, in some calls, Polars does not broadcast a literal to
+                        // each value of a column, where it does on more threads. It never gives
+                        // one value per row where the catalogue says it gives a scalar.
                         assert!(
                             shape != ResultLength::FrameLength || parameter.broadcasts(),
                             "{message}"
@@ -365,7 +366,7 @@ fn the_catalogue_says_for_each_expression_parameter_whether_polars_meets_a_recei
                         "Polars allows {id} {name} given a column beside a literal of no dtype: \
                          the test cannot say whether it broadcasts"
                     );
-                    // What takes one value only, or lists its values, does not broadcast.
+                    // A parameter that takes a scalar, or lists its values, does not broadcast.
                     if id != "Expr.over" {
                         assert!(!parameter.broadcasts(), "{id} {name}");
                     }
@@ -378,8 +379,8 @@ fn the_catalogue_says_for_each_expression_parameter_whether_polars_meets_a_recei
 
 #[test]
 fn a_method_given_a_literal_beside_a_column_receiver_gives_what_the_tables_say() {
-    // The other way round, a receiver of many and an operand of a scalar: what the method gives
-    // is what the table of its dtypes says, so the widening of a receiver of a scalar is the only
+    // The other way round, a receiver of one value per row and a scalar operand: what the method
+    // gives is what the table of its dtypes says, so the broadcast of a scalar receiver is the only
     // thing the walk adds.
     for entry in dageist_catalog::entries()
         .iter()
@@ -424,11 +425,12 @@ fn a_method_given_a_literal_beside_a_column_receiver_gives_what_the_tables_say()
 }
 
 #[test]
-fn the_parameters_of_a_method_that_gives_a_count_say_what_polars_does_with_one_value_and_many() {
+fn the_parameters_of_a_method_that_gives_a_count_say_whether_polars_broadcasts_them() {
     // `gives_a_count` leaves these methods out of the measurements above, for what they give is
-    // the count their arguments decide and not the one value or the rows those compare. What the
-    // catalogue says of each of their parameters is held to Polars here, by how many values it
-    // gives of a literal receiver, one value, and a column of three rows for the parameter.
+    // the count their arguments decide and not the scalar or one value per row that those compare.
+    // What the catalogue says of each of their parameters is held to Polars here, by how many
+    // values it gives of a literal receiver, a scalar, and a column of three rows for the
+    // parameter.
     let _session = dageist_polars::PolarsSession::start();
     let lists = Series::new(
         "l".into(),
@@ -472,12 +474,13 @@ fn the_parameters_of_a_method_that_gives_a_count_say_what_polars_does_with_one_v
         .expect("Polars runs it")
         .height()
     };
-    // One value met by the three values of the parameter is three values: it broadcasts.
+    // A scalar receiver with the three values of the parameter gives three values: the parameter
+    // broadcasts.
     for (id, parameter, given) in [
         ("Expr.filter", "predicates", "t"),
         ("Expr.gather", "indices", "i"),
         ("Expr.search_sorted", "element", "i"),
-        // A list column is met row by row.
+        // A list column is read row by row.
         ("Expr.is_in", "other", "l"),
     ] {
         assert_eq!(rows(id, parameter, given), 3, "{id} {parameter}");
@@ -490,8 +493,8 @@ fn the_parameters_of_a_method_that_gives_a_count_say_what_polars_does_with_one_v
             "{id} {parameter} broadcasts"
         );
     }
-    // The counts and the indices a method takes are a scalar, which Polars does not meet a
-    // receiver of a scalar with each of many for.
+    // The counts and the indices that a method takes are scalars. Polars does not broadcast a
+    // scalar receiver to them.
     for method_entry in dageist_catalog::entries()
         .iter()
         .filter(|candidate| dageist_catalog::Counting::of(candidate, &[]).is_some())
@@ -503,7 +506,7 @@ fn the_parameters_of_a_method_that_gives_a_count_say_what_polars_does_with_one_v
         {
             assert!(
                 !parameter.broadcasts(),
-                "{} {} takes one value",
+                "{} {} takes a scalar",
                 method_entry.id().as_str(),
                 parameter.name()
             );

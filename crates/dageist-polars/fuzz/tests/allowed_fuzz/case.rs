@@ -38,7 +38,7 @@ const B_STRUCT: &str = "b_struct";
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Case {
-    /// The class of the column `a`, which the expression under test usually begins with.
+    /// The class of the column `a`, which is usually the root of the expression under test.
     pub receiver: Representative,
     /// The class of the column `b`, which stands for an argument.
     pub argument: Representative,
@@ -120,7 +120,7 @@ impl Case {
         let name = |field_name: &str| -> Result<&str> {
             field(field_name)?
                 .as_str()
-                .ok_or_else(|| invalid(format!("{field_name} is not text")))
+                .ok_or_else(|| invalid(format!("{field_name} is not a string")))
         };
         let receiver = class(name("a")?, "a")?;
         let argument = class(name("b")?, "b")?;

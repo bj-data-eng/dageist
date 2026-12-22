@@ -9,13 +9,13 @@
 //!   `index` by default, so it is a `UInt32` and Polars refuses it, as it does any alias, in a
 //!   join's key, and `name.keep` after it, for it reads no column;
 //! - `ones(n, dtype)` and `zeros(n, dtype)` are `repeat` of the one or the zero
-//!   `_one_or_zero_by_dtype` makes for the dtype, under the name `ones` or `zeros`: the number for
+//!   `_one_or_zero_by_dtype` makes for the dtype, under the name `ones` or `zeros`: `1` or `0` for
 //!   an integer, a float and a decimal, whether it is non-zero for `Boolean`, its digit for a
 //!   string, and a list of the value of the inner dtype, as wide as the array is, for a list and an
 //!   array, which is a null where the inner dtype has no value of its own. Python refuses every
-//!   other dtype with a `TypeError`. A decimal whose scale is its precision cannot hold one, which
-//!   Polars refuses where it casts the number to it: a builder test of `dageist-polars` holds it,
-//!   for no document writes the word of a decimal;
+//!   other dtype with a `TypeError`. A decimal whose scale is its precision cannot hold `1`, which
+//!   Polars refuses where it casts `1` to it: a builder test of `dageist-polars` holds it, for no
+//!   document writes the word of a decimal;
 //! - `first()` and `last()` are the selectors of the first and the last column of the table, and
 //!   given names they are `col(*names).first()` and `col(*names).last()`; `nth(*indices, strict)`
 //!   is the selector of the columns at the indices, in the order written, counted from the end
@@ -188,7 +188,7 @@ fn engines() -> Choices<Engine> {
 }
 
 // ---------------------------------------------------------------------------
-// the functions an expression begins with
+// the root functions of the expressions
 
 /// `polars.row_index`, named or not.
 fn row_index(name: Option<&str>) -> Value {
@@ -428,7 +428,7 @@ fn working_of(point: &Point) -> DataFrame {
     shaped(&base, point.table.unwrap_or(Table::Rows))
 }
 
-/// The function the cell begins with.
+/// The root function of the cell.
 fn receiver_of(point: &Point) -> Result<Value, String> {
     if let Some(receiver) = &point.receiver {
         return Ok(receiver.clone());
@@ -486,7 +486,7 @@ fn case(point: &Point) -> Result<Case, String> {
         .context
         .unwrap_or_else(|| Context::step(Outer::Select));
     if point.step == Some("LazyFrame.pivot") {
-        // The aggregate of a pivot, which begins with `element()` where a context reads the table.
+        // The aggregate of a pivot, whose root is `element()` where a context reads the table.
         return Case::of_step(
             "LazyFrame.pivot",
             json!({
@@ -635,9 +635,9 @@ fn classes() -> Choices<Column> {
 
 /// The methods that follow a function: one that reads the value, an aggregation, a `name` method,
 /// `alias`, `name.keep` and a window, and a cast to `String` where `with_a_cast` says: a cast of a
-/// list, an array or a struct to `String` is what the walk and Polars disagree on, whatever
-/// function the expression begins with, which the grids of the casts hold, so the functions of such
-/// a dtype are not followed by one.
+/// list, an array or a struct to `String` is what the walk and Polars disagree on, whatever the
+/// root function of the expression, which the grids of the casts hold, so the functions of such a
+/// dtype are not followed by one.
 fn followers(with_a_cast: bool) -> Choices<Vec<Value>> {
     let mut axis = Choices::of(
         "after",
@@ -669,13 +669,13 @@ fn followers(with_a_cast: bool) -> Choices<Vec<Value>> {
     );
     if with_a_cast {
         axis = axis.with(
-            "a cast to text",
+            "a cast to `String`",
             vec![call("Expr.cast", json!({ "dtype": dtype("String") }))],
         );
     } else {
         axis = axis.leave_out(
-            "a cast to text",
-            "a cast of a list, an array or a struct to String is held by the grids of the casts, and what the walk and Polars disagree on there does not depend on the function the expression begins with",
+            "a cast to `String`",
+            "a cast of a list, an array or a struct to String is held by the grids of the casts, and what the walk and Polars disagree on there does not depend on the root function of the expression",
         );
     }
     axis
@@ -703,7 +703,7 @@ fn index_names() -> Choices<Option<String>> {
     );
     for (label, written) in literals::edge_strings().iter() {
         if let Written::String(string) = written {
-            axis = axis.with(format!("the text {label}"), Some(string.clone()));
+            axis = axis.with(format!("the string {label}"), Some(string.clone()));
         }
     }
     axis
@@ -750,7 +750,7 @@ fn made_dtypes() -> Choices<Option<String>> {
     // has no one for.
     let extras = [
         (
-            "a list of lists of text",
+            "a list of lists of strings",
             Dtype::List(Box::new(Dtype::List(Box::new(Dtype::String)))),
         ),
         (
@@ -800,10 +800,7 @@ fn made_dtypes_of_run() -> Choices<Option<String>> {
 
 /// The entries that make a column of ones or zeros.
 fn made_by() -> Choices<&'static str> {
-    Choices::of(
-        "start",
-        [("ones", "polars.ones"), ("zeros", "polars.zeros")],
-    )
+    Choices::of("root", [("ones", "polars.ones"), ("zeros", "polars.zeros")])
 }
 
 fn ones_and_zeros_verdicts() -> Verdicts<Outcome> {
@@ -846,62 +843,59 @@ fn counts() -> Choices<Value> {
     };
     let mut axis = Choices::new("count");
     for (label, number) in [
-        ("typed 2", 2),
-        ("typed 0", 0),
-        ("typed 1", 1),
-        ("typed 3", 3),
-        ("typed -1", -1),
+        ("the literal 2", 2),
+        ("the literal 0", 0),
+        ("the literal 1", 1),
+        ("the literal 3", 3),
+        ("the literal -1", -1),
     ] {
         axis = axis.with(label, integer_literal(number));
     }
-    axis.with(
-        "typed 2 as an unsigned byte",
-        literal_with_dtype(2, "UInt8"),
-    )
-    .with("typed 2 as a float", literal_with_dtype(2, "Float64"))
-    .with("typed -1 as a signed byte", literal_with_dtype(-1, "Int8"))
-    .with(
-        "a null of integers",
-        expression_from(
-            call(
-                "polars.lit",
-                json!({ "value": { "boolean": null }, "dtype": dtype("Int64") }),
+    axis.with("the literal 2 as `UInt8`", literal_with_dtype(2, "UInt8"))
+        .with(
+            "the literal 2 as `Float64`",
+            literal_with_dtype(2, "Float64"),
+        )
+        .with("the literal -1 as `Int8`", literal_with_dtype(-1, "Int8"))
+        .with(
+            "a null of integers",
+            expression_from(
+                call(
+                    "polars.lit",
+                    json!({ "value": { "boolean": null }, "dtype": dtype("Int64") }),
+                ),
+                Vec::new(),
             ),
-            Vec::new(),
-        ),
-    )
-    .with(
-        "a null literal",
-        expression_from(
-            call("polars.lit", json!({ "value": { "boolean": null } })),
-            Vec::new(),
-        ),
-    )
-    .with(
-        "a number with a fraction",
-        dageist_polars_fuzz::doc::float_literal(2.5),
-    )
-    .with("a string", dageist_polars_fuzz::doc::string_literal("2"))
-    .with(
-        "a flag",
-        expression_from(
-            call("polars.lit", json!({ "value": { "boolean": true } })),
-            Vec::new(),
-        ),
-    )
-    .with(
-        "the count of the rows",
-        expression_from(call("polars.len", json!({})), Vec::new()),
-    )
-    .with(
-        "the first row of a column of integers",
-        expression_from(
-            dageist_polars_fuzz::doc::column_call("n"),
-            vec![call("Expr.first", json!({}))],
-        ),
-    )
-    .with("a column of integers", column("n"))
-    .with("a column of text", column("k"))
+        )
+        .with(
+            "a null literal",
+            expression_from(
+                call("polars.lit", json!({ "value": { "boolean": null } })),
+                Vec::new(),
+            ),
+        )
+        .with("a float", dageist_polars_fuzz::doc::float_literal(2.5))
+        .with("a string", dageist_polars_fuzz::doc::string_literal("2"))
+        .with(
+            "a Boolean",
+            expression_from(
+                call("polars.lit", json!({ "value": { "boolean": true } })),
+                Vec::new(),
+            ),
+        )
+        .with(
+            "the count of the rows",
+            expression_from(call("polars.len", json!({})), Vec::new()),
+        )
+        .with(
+            "the first row of a column of integers",
+            expression_from(
+                dageist_polars_fuzz::doc::column_call("n"),
+                vec![call("Expr.first", json!({}))],
+            ),
+        )
+        .with("a column of integers", column("n"))
+        .with("a column of strings", column("k"))
 }
 
 fn counts_verdicts() -> Verdicts<Outcome> {
@@ -913,7 +907,7 @@ fn counts_verdicts() -> Verdicts<Outcome> {
                 [
                     ("none, so Float64", None),
                     ("integers", Some("Int8".to_owned())),
-                    ("text", Some("String".to_owned())),
+                    ("strings", Some("String".to_owned())),
                 ],
             ),
             |point, word| point.word = word.clone(),
@@ -938,7 +932,7 @@ fn after_verdicts() -> Verdicts<Outcome> {
                 [
                     ("none, so Float64", None),
                     ("integers", Some("Int8".to_owned())),
-                    ("text", Some("String".to_owned())),
+                    ("strings", Some("String".to_owned())),
                     ("a list of integers", Some("List(Int64)".to_owned())),
                 ],
             ),
@@ -996,7 +990,7 @@ fn named_verdicts() -> Verdicts<Outcome> {
         .axis(classes(), set_held)
         .axis(
             Choices::of(
-                "start",
+                "root",
                 [("first", "polars.first"), ("last", "polars.last")],
             ),
             |point, entry| point.of = Some(entry),
@@ -1169,8 +1163,14 @@ fn indices_given() -> Choices<Vec<At>> {
                 vec![At::Front(2), At::Front(3)],
             ),
             ("the two ends", vec![At::Front(0), At::Back(1)]),
-            ("one past the end", vec![At::OutOfBoundsAfterLast]),
-            ("one past the start", vec![At::OutOfBoundsBeforeFirst]),
+            (
+                "out of bounds after the last",
+                vec![At::OutOfBoundsAfterLast],
+            ),
+            (
+                "out of bounds before the first",
+                vec![At::OutOfBoundsBeforeFirst],
+            ),
             ("the second index twice", vec![At::Front(1), At::Front(1)]),
             (
                 "the first index and the first from the end",
@@ -1190,15 +1190,15 @@ fn indices_given() -> Choices<Vec<At>> {
                 vec![At::Back(1), At::Front(0)],
             ),
             (
-                "the first index and one past the end",
+                "the first index, then out of bounds after the last",
                 vec![At::Front(0), At::OutOfBoundsAfterLast],
             ),
             (
-                "one past the end and the first index",
+                "out of bounds after the last, then the first index",
                 vec![At::OutOfBoundsAfterLast, At::Front(0)],
             ),
             (
-                "the first index and one past the start",
+                "the first index, then out of bounds before the first",
                 vec![At::Front(0), At::OutOfBoundsBeforeFirst],
             ),
         ],
@@ -1278,7 +1278,7 @@ fn the_indices_of_nth_are_what_polars_says() {
 /// Every function, with each form of its parameters that decides what it gives.
 fn receivers() -> Choices<Value> {
     Choices::of(
-        "start",
+        "root",
         [
             ("row_index()", row_index(None)),
             ("row_index('x')", row_index(Some("x"))),
@@ -1449,7 +1449,7 @@ fn beside() -> Choices<Vec<Value>> {
             ("a column", vec![column("c_Int64")]),
             ("the column k", vec![column("k")]),
             (
-                "the same start named",
+                "an index named c_Int64",
                 vec![expression_from(row_index(Some("c_Int64")), Vec::new())],
             ),
             (
@@ -1698,12 +1698,12 @@ fn step_parameters() -> Choices<Param> {
     axis
 }
 
-/// The functions that read the table by index, and the others the six entries begin with, as the
-/// parameters of a step hold them: `first`, `last`, `nth` at each index of the grid of the indices
-/// counted from the table's width, with `strict` set or not, the index of the rows, and a count of
-/// ones that is the rows.
+/// The functions that read the table by index, and the other root functions of the six entries,
+/// as the parameters of a step hold them: `first`, `last`, `nth` at each index of the grid of the
+/// indices counted from the table's width, with `strict` set or not, the index of the rows, and a
+/// count of ones that is the rows.
 fn receivers_of_the_steps() -> Choices<Value> {
-    let mut axis = Choices::new("start")
+    let mut axis = Choices::new("root")
         .with("first()", of_the_table("polars.first", &[]))
         .with("last()", of_the_table("polars.last", &[]))
         .with("row_index()", row_index(None))
@@ -1943,7 +1943,7 @@ impl Given {
         ("two that pick none", Self::TwoEmpty),
         ("none beside a constraint", Self::EmptyBesideConstraint),
         (
-            "none beside a start of several columns",
+            "none beside a function of several columns",
             Self::EmptyBesideSeveral,
         ),
         ("a column alone, the control", Self::ColumnAlone),
@@ -2371,8 +2371,7 @@ fn nested(expression: Value, nesting: Nesting) -> Value {
     }
 }
 
-/// Where the grid of what gives no expression stands its holder: a select, `with_columns` and an
-/// aggregate.
+/// The contexts of the grid of what gives no expression: a select, `with_columns` and an aggregate.
 fn contexts_of_empty_selections() -> Choices<(&'static str, Context)> {
     Choices::of(
         "context",
@@ -2557,8 +2556,8 @@ fn a_count_that_is_the_rows(pattern: Pattern) -> Known<Kind> {
         pattern,
         "a count of ones or zeros that the arguments make is not known to be the table's rows, \
          though `len()` and a count of three on a table of three rows are, so the walk refuses it \
-         where the rows are met or stand, which Polars accepts because the two are as many: \
-         stricter by design",
+         where it is an operand beside the rows or stands for them, which Polars accepts because \
+         the two counts are equal: stricter by design",
     )
     .saying_one_of(&[
         "values-meet-in-count",
@@ -2571,7 +2570,7 @@ fn known_counts() -> Vec<Known<Kind>> {
     known.extend([
         Known::new(
             Kind::PolarsRefusesOnly,
-            Pattern::new().is("count", "typed -1 as a signed byte"),
+            Pattern::new().is("count", "the literal -1 as `Int8`"),
             "the walk reads the count of a repeat as a literal only where it is an integer literal \
              without an explicit dtype, so it accepts a count of -1 with one for a count that the \
              rows decide, where Polars refuses a negative count whatever the rows (#254)",
@@ -2590,9 +2589,9 @@ fn known_counts() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("count", "the first row of a column of integers")
                 .one_of("table", ["every column all null", "no rows"]),
-            "the first row of a column is a number the rows decide, and it is a null where every \
-             row is null or where there is no row, which Polars refuses as a count and the walk \
-             cannot know",
+            "the first row of a column is an integer that the rows decide. It is a null where \
+             every row is null and on a table of zero rows. Polars refuses that null as a \
+             count, and the walk cannot know it",
         )
         .saying("could not parse value 'null' as a size"),
     ]);
@@ -2707,11 +2706,11 @@ const OTHER_THAN_ONE: [&str; 5] = [
 fn known_receivers() -> Vec<Known<Kind>> {
     let mut known = known();
     known.push(several_columns(
-        Pattern::new().one_of("start", OTHER_THAN_ONE),
+        Pattern::new().one_of("root", OTHER_THAN_ONE),
     ));
     known.push(a_name_the_table_lacks(
         Pattern::new()
-            .is("start", "first('c_Int64')")
+            .is("root", "first('c_Int64')")
             .is("table", "no column"),
     ));
     known.push(a_window_over_a_count_of_no_rows(
@@ -2722,7 +2721,7 @@ fn known_receivers() -> Vec<Known<Kind>> {
     known.push(a_window_over_the_rows_as_a_count(
         Pattern::new()
             .is("after", "over a column")
-            .one_of("start", ["ones(3)", "ones(3, UInt8)", "ones(len())"])
+            .one_of("root", ["ones(3)", "ones(3, UInt8)", "ones(len())"])
             .one_of(
                 "table",
                 ["every column all null", "three rows, a null among them"],
@@ -2748,7 +2747,7 @@ fn a_subexpression_no_row_evaluates(pattern: Pattern) -> Known<Kind> {
         Kind::WalkRefusesOnly,
         pattern,
         "a table of zero rows has no row and no group for Polars to evaluate a condition's \
-         predicate, a having's predicate, a window's key or the values a condition meets for, so \
+         predicate, a having's predicate, a window's key or the values of a condition for, so \
          the engine that does not evaluate the part accepts the expression; the walk refuses it by \
          the rule or by the tables as it does on a table of rows, where Polars refuses the same \
          expression as well, unless the expression is a count of three ones, which is as many as \
@@ -2790,10 +2789,10 @@ fn a_value_no_row_takes(pattern: Pattern) -> Known<Kind> {
     Known::new(
         Kind::WalkRefusesOnly,
         pattern,
-        "a count of values that is not the table's rows is refused where a condition meets it, as \
+        "a count of values that is not the table's rows is refused as a value of a condition, as \
          the walk refuses it by the rule values-meet-in-count and by the tables, and a table whose \
          columns are all null has a predicate that is null for every row, so no row takes the \
-         count as its value and Polars's in-memory engine does not meet its length: decided by \
+         count as its value and Polars's in-memory engine does not check its length: decided by \
          data, which the walk does not read",
     )
     .saying_one_of(&["rule values-meet-in-count", "tables of Polars at Execution"])
@@ -2818,7 +2817,7 @@ fn a_key_of_a_count_the_rows_decide(pattern: Pattern) -> Known<Kind> {
 fn known_contexts(no_column: bool) -> Vec<Known<Kind>> {
     let mut known = known();
     known.push(several_columns(Pattern::new().one_of(
-        "start",
+        "root",
         if no_column {
             vec!["nth()", "nth(9, strict=False)"]
         } else {
@@ -2828,35 +2827,35 @@ fn known_contexts(no_column: bool) -> Vec<Known<Kind>> {
     if no_column {
         known.push(a_name_the_table_lacks(
             Pattern::new()
-                .is("start", "first('c_Int64')")
+                .is("root", "first('c_Int64')")
                 .is("table", "no column"),
         ));
         known.push(a_count_as_the_key_of_a_sort_on_no_column(
             Pattern::new()
                 .is("context", "sort")
-                .one_of("start", ["ones(2)", "ones(3)", "zeros(2, String)"])
+                .one_of("root", ["ones(2)", "ones(3)", "zeros(2, String)"])
                 .is("table", "no column")
                 .one_of("engine", ["streaming", "the one Polars picks"])
                 .one_of("after", ["nothing", "alias", "prefix"]),
         ));
         known.push(a_count_that_is_the_rows(
             Pattern::new()
-                .is("start", "ones(len())")
+                .is("root", "ones(len())")
                 .is("table", "no column"),
         ));
         known.push(a_key_of_a_count_the_rows_decide(
             Pattern::new()
                 .is("context", "group_key")
-                .one_of("start", ["ones(2)", "ones(3)", "zeros(2, String)"])
+                .one_of("root", ["ones(2)", "ones(3)", "zeros(2, String)"])
                 .is("table", "no column"),
         ));
         return known;
     }
     known.push(a_count_that_is_the_rows(
-        Pattern::new().is("start", "ones(len())"),
+        Pattern::new().is("root", "ones(len())"),
     ));
     known.push(a_count_that_is_the_rows(
-        Pattern::new().is("start", "ones(3)").one_of(
+        Pattern::new().is("root", "ones(3)").one_of(
             "table",
             ["three rows, a null among them", "every column all null"],
         ),
@@ -2866,12 +2865,12 @@ fn known_contexts(no_column: bool) -> Vec<Known<Kind>> {
     ));
     known.push(a_string_of_nulls_as_a_having(
         Pattern::new()
-            .is("start", "nth(1)")
+            .is("root", "nth(1)")
             .is("table", "every column all null"),
     ));
     known.push(a_value_no_row_takes(
         Pattern::new()
-            .one_of("start", ["ones(2)", "zeros(2, String)"])
+            .one_of("root", ["ones(2)", "zeros(2, String)"])
             .contains_one_of("context", ["condition.value"])
             .is("table", "every column all null")
             .is("engine", "in memory"),
@@ -2880,12 +2879,12 @@ fn known_contexts(no_column: bool) -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
-                .is("start", "row_index()")
+                .is("root", "row_index()")
                 .is("after", "first")
                 .is("context", "aggregate > over.order_by"),
             "the tables record `row_index` followed by a method at the key of a window in an \
              aggregate as refused, which is the line the walk asks whatever method follows the \
-             function, where `first` makes the key one value, which Polars accepts at the order \
+             function, where `first` makes the key a scalar, which Polars accepts at the order \
              key (#426)",
         )
         .saying("tables of Polars at Execution"),
@@ -2894,7 +2893,7 @@ fn known_contexts(no_column: bool) -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
-                .is("start", "last()")
+                .is("root", "last()")
                 .is("context", "filter > condition.value"),
             "the walk refuses a condition that gives the predicate of a filter and a null for the \
              other rows by the rule filter-predicate-is-boolean, whatever the method is: Polars \
@@ -2907,7 +2906,7 @@ fn known_contexts(no_column: bool) -> Vec<Known<Kind>> {
             Kind::PolarsPanicked,
             Pattern::new()
                 .is("context", "join_left")
-                .is("start", "first()")
+                .is("root", "first()")
                 .is("after", "prefix")
                 .is("table", "no rows"),
             "Polars' streaming engine unwraps a `None` where it merge-joins two tables of zero \
@@ -2922,7 +2921,7 @@ fn known_contexts(no_column: bool) -> Vec<Known<Kind>> {
             Kind::PolarsPanicked,
             Pattern::new()
                 .is("context", "group_key")
-                .is("start", "ones(3)")
+                .is("root", "ones(3)")
                 .one_of(
                     "table",
                     ["three rows, a null among them", "every column all null"],
@@ -2938,13 +2937,13 @@ fn known_contexts(no_column: bool) -> Vec<Known<Kind>> {
     known.push(a_key_of_a_count_the_rows_decide(
         Pattern::new()
             .is("context", "group_key")
-            .is("start", "ones(3)")
+            .is("root", "ones(3)")
             .is("table", "no rows"),
     ));
     known.push(a_key_of_a_count_the_rows_decide(
         Pattern::new()
             .is("context", "group_key")
-            .one_of("start", ["ones(2)", "zeros(2, String)"]),
+            .one_of("root", ["ones(2)", "zeros(2, String)"]),
     ));
     known
 }
@@ -2954,7 +2953,7 @@ fn known_contexts(no_column: bool) -> Vec<Known<Kind>> {
 fn known_beside(no_column: bool) -> Vec<Known<Kind>> {
     let mut known = known();
     if !no_column {
-        known.push(several_columns(Pattern::new().is("start", "nth(0, 2)")));
+        known.push(several_columns(Pattern::new().is("root", "nth(0, 2)")));
         known.push(a_count_that_is_the_rows(
             Pattern::new().one_of("beside", ["ones", "zeros"]),
         ));
@@ -2968,7 +2967,7 @@ fn known_beside(no_column: bool) -> Vec<Known<Kind>> {
         &[
             ("first()", "a column"),
             ("first()", "the first column"),
-            ("first()", "the same start named"),
+            ("first()", "an index named c_Int64"),
             ("row_index()", "an index"),
             ("nth(1)", "the column k"),
             ("ones(2)", "ones that are not the rows"),
@@ -2978,7 +2977,7 @@ fn known_beside(no_column: bool) -> Vec<Known<Kind>> {
         known.push(
             Known::new(
                 Kind::PolarsRefusesOnly,
-                Pattern::new().is("start", receiver).is("beside", beside),
+                Pattern::new().is("root", receiver).is("beside", beside),
                 "the walk checks the names of the items of a select, and of the columns a step adds, only \
                  where a field of a struct writes one of them, so it allows two items that write one \
                  name, which Polars refuses (#161)",
@@ -3063,7 +3062,7 @@ fn known_units_after_a_call() -> Vec<Known<Kind>> {
     ));
     known.push(the_dtype_of_a_dtype_group_after_a_call(
         labels_of_columns_of_another_dtype(length),
-        "lengths of time",
+        "durations",
         "the walk gives a Duration after `alias` or `first` as the example of the class, \
          `Duration(us)`, where the column is of the time unit milliseconds or nanoseconds, which \
          Polars keeps (#425)",
@@ -3163,12 +3162,11 @@ fn known_step_parameters() -> Vec<Known<Kind>> {
         )
         .saying("the context of the expression is not known"),
     );
-    known.push(several_columns(Pattern::new().one_of(
-        "start",
-        receivers_of_the_steps_that_pick_other_than_one(),
-    )));
+    known.push(several_columns(
+        Pattern::new().one_of("root", receivers_of_the_steps_that_pick_other_than_one()),
+    ));
     known.push(a_count_that_is_the_rows(
-        Pattern::new().is("start", "ones(len())"),
+        Pattern::new().is("root", "ones(len())"),
     ));
     known.push(
         Known::new(
@@ -3176,9 +3174,10 @@ fn known_step_parameters() -> Vec<Known<Kind>> {
             Pattern::new().is("parameter", "LazyFrame.remove(predicates)"),
             "the walk judges the predicates of `remove` as the predicates of `filter`, which must \
              be Boolean (the rule filter-predicate-is-boolean), as Python's documentation of \
-             `remove` asks; Polars 2.2.0 builds `remove` as a filter that keeps the rows where the \
-             predicate does not equal `true`, a number compared as 1 and a string as \"true\", and \
-             so accepts a predicate that is an integer, a float or a string (#292)",
+             `remove` asks; Polars 2.2.0 builds `remove` as a filter that keeps the rows where \
+             the predicate does not equal `true`, which is 1 for a numeric predicate and \"true\" \
+             for a string one, and so accepts a predicate that is an integer, a float or a string \
+             (#292)",
         )
         .saying("rule filter-predicate-is-boolean"),
     );
@@ -3187,7 +3186,7 @@ fn known_step_parameters() -> Vec<Known<Kind>> {
             Kind::PolarsRefusesOnly,
             Pattern::new()
                 .is("parameter", "LazyFrame.gather(indices)")
-                .one_of("start", receivers_of_the_steps_that_pick_the_first_column())
+                .one_of("root", receivers_of_the_steps_that_pick_the_first_column())
                 .is("table", "three rows, a null among them"),
             "the first column holds an integer that is out of bounds of a table of three rows, \
              which Polars refuses as an index out of bounds and the walk cannot know, for the rows \
@@ -3203,16 +3202,16 @@ fn known_step_parameters() -> Vec<Known<Kind>> {
         "nth(the last, from the end), strict false",
         "nth(the last, from the end), strict true",
         "nth(the last, from the end), strict unset, so true",
-        "nth(one past the end and the first index), strict false",
-        "nth(the first index and one past the end), strict false",
-        "nth(the first index and one past the start), strict false",
+        "nth(out of bounds after the last, then the first index), strict false",
+        "nth(the first index, then out of bounds after the last), strict false",
+        "nth(the first index, then out of bounds before the first), strict false",
     ];
     known.push(
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new()
                 .is("parameter", "LazyFrame.fill_null(value)")
-                .one_of("start", by_the_hidden_column),
+                .one_of("root", by_the_hidden_column),
             "Python's hidden column of height makes the table Polars resolves `fill_null` on one \
              column wider, so `last()` and the last index read it, an index one after the last \
              reads it beside the first, and an index one before the first reads the first, where \
@@ -3231,10 +3230,10 @@ fn known_step_parameters() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("parameter", "LazyFrame.fill_null(value)")
                 .one_of(
-                    "start",
+                    "root",
                     [
-                        "nth(one past the start), strict true",
-                        "nth(one past the start), strict unset, so true",
+                        "nth(out of bounds before the first), strict true",
+                        "nth(out of bounds before the first), strict unset, so true",
                     ],
                 ),
             "Python's hidden column of height makes the table Polars resolves `fill_null` on one \
@@ -3250,7 +3249,7 @@ fn known_step_parameters() -> Vec<Known<Kind>> {
             Kind::CannotTellPolarsAllows,
             Pattern::new()
                 .is("parameter", "LazyFrame.fill_null(value)")
-                .is("start", "nth(one past the start), strict false"),
+                .is("root", "nth(out of bounds before the first), strict false"),
             "Python's hidden column of height makes the table Polars resolves `fill_null` on one \
              column wider, so the index one before the first reads the first column, which Polars \
              accepts, where the walk leaves the index out as the table lacks it and selects no \
@@ -3349,7 +3348,7 @@ fn known_empty_selections() -> Vec<Known<Kind>> {
                     [
                         "none then a column",
                         "a column then none",
-                        "none beside a start of several columns",
+                        "none beside a function of several columns",
                     ],
                 ),
             "Polars row-encodes the keys of a window's order where they are more than one, and \
@@ -3479,7 +3478,7 @@ fn known_empty_selections() -> Vec<Known<Kind>> {
             Kind::CannotTellPolarsAllows,
             Pattern::new()
                 .one_of("holder", TAKES_ALL_COLUMNS)
-                .is("given", "none beside a start of several columns"),
+                .is("given", "none beside a function of several columns"),
             "Polars takes the columns of all the inputs as the inputs of one call, so it leaves \
              out the input that selects no column and calls the function on the several columns; \
              the walk gives no dtype to a function that selects several columns nor to a method \

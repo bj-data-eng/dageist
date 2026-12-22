@@ -8,7 +8,7 @@ pub fn call(entry: &str, arguments: Value) -> Value {
     json!({ "entry": entry, "arguments": arguments })
 }
 
-/// An expression argument that begins with `root` and continues with the methods `then`.
+/// An expression argument of `root` and the methods `then` that follow it.
 #[must_use]
 pub fn expression_from(root: Value, then: Vec<Value>) -> Value {
     json!({ "expression": { "root": root, "methods": then } })
@@ -64,7 +64,7 @@ pub fn float_literal(number: f64) -> Value {
     )
 }
 
-/// The expression argument `polars.lit("text")`.
+/// The expression argument `polars.lit(string)`.
 #[must_use]
 pub fn string_literal(string: &str) -> Value {
     expression_from(
@@ -73,7 +73,7 @@ pub fn string_literal(string: &str) -> Value {
     )
 }
 
-/// The argument that is the Boolean `flag`.
+/// The Boolean argument `boolean`.
 #[must_use]
 pub fn boolean(boolean: bool) -> Value {
     json!({ "boolean": boolean })
@@ -91,7 +91,7 @@ pub fn float(number: f64) -> Value {
     json!({ "float": number })
 }
 
-/// The argument that is the string `text`, given to a parameter that takes no expression.
+/// The string argument `string`, given to a parameter that takes no expression.
 #[must_use]
 pub fn string(string: &str) -> Value {
     json!({ "string": string })
@@ -167,7 +167,7 @@ pub const MOST_SAMPLED_FRACTION: f64 = 3.0;
 pub const MOST_SAMPLES_WITH_REPLACEMENT: usize = 2;
 
 /// The most times the values they follow that the samples with replacement of one document may
-/// draw together: the product of their sizes, each at least 1. It is also the largest number the
+/// draw together: the product of their sizes, each at least 1. It is also the largest value the
 /// guard reads as a size.
 pub const MOST_GROWTH_OF_SAMPLES: f64 = 16.0;
 
@@ -180,14 +180,14 @@ pub const SAMPLE_NOT_ASKED: &str = "Polars draws a sample with replacement of as
 /// The first integer that no count of `extend_constant` reads: 2^64, which is cast to null.
 pub const PAST_COUNTS: f64 = 18_446_744_073_709_551_616.0;
 
-/// The words of why a case is not asked: it holds a count of `extend_constant` that Polars reads
-/// as more than [`MOST_EXTENSION`], written or calculated, or one that calculates in a group or a
+/// The words of why a case is not asked: it holds a count of `extend_constant` that Polars casts
+/// to more than [`MOST_EXTENSION`], written or calculated, or one that calculates in a group or a
 /// window, which no count is worked out for.
 pub const EXTENSION_NOT_ASKED: &str = "Polars builds a column of the count `extend_constant` adds at once, so a count it reads, or calculates, of more than 70,000 values, or one that calculates in a group or a window, is no cell to run";
 
-/// Whether `count` is a number that Polars reads as a count of more than [`MOST_EXTENSION`]: from
-/// there to below 2^64, for a float is truncated toward zero and one of 2^64 or more is cast to
-/// null, and a negative number, or NaN, is refused before any value is made.
+/// Whether Polars casts `count` to a count of more than [`MOST_EXTENSION`]. It does for a `count`
+/// above that limit and below 2^64, where a float is truncated toward zero. A value of 2^64 or more
+/// is cast to null. A negative or NaN `count` is refused before any value is made.
 #[must_use]
 pub fn is_past_what_is_asked(count: f64) -> bool {
     count > MOST_EXTENSION && count < PAST_COUNTS
@@ -223,7 +223,7 @@ pub fn counts_of_extension(text: &str) -> Vec<Value> {
     found
 }
 
-/// Every number that `value` writes, a string of one included.
+/// Every numeric value that `value` writes, a string of one included.
 #[must_use]
 pub fn numbers_written(value: &Value) -> Vec<f64> {
     fn numbers(value: &Value, found: &mut Vec<f64>) {
@@ -301,8 +301,8 @@ pub fn has_several_steps(text: &str) -> bool {
 }
 
 /// Whether `value` calls only `polars.lit`, `polars.col` and `Expr.cast`: what it is worth is then
-/// a number it writes or a value of a column, and a cast keeps the size of both, so it is worth the
-/// same wherever it stands, in a group or in a window as in a `select`.
+/// a literal it writes or a value of a column, and a cast keeps the size of both, so it is worth
+/// the same wherever it stands, in a group or in a window as in a `select`.
 #[must_use]
 pub fn is_worth_the_same_in_every_context(value: &Value) -> bool {
     match value {
@@ -344,7 +344,7 @@ mod tests {
     }
 
     #[test]
-    fn the_counts_of_extension_come_inner_first_and_a_number_elsewhere_is_not_a_count() {
+    fn the_counts_of_extension_come_inner_first_and_a_literal_elsewhere_is_not_a_count() {
         let inner = extended_by(&integer_literal(3));
         let inner_call = json!({ "entry": "Expr.extend_constant", "arguments": { "value": integer_literal(1), "n": integer_literal(3) } });
         let outer = json!({ "entry": "Expr.extend_constant", "arguments": {
@@ -371,7 +371,7 @@ mod tests {
         assert!(is_past_what_is_asked(4_294_967_295.5));
         assert!(!is_past_what_is_asked(70_000.0));
         assert!(!is_past_what_is_asked(0.0));
-        // What Polars cannot read as a count is refused before any value is made.
+        // What Polars cannot cast to a count is refused before any value is made.
         assert!(!is_past_what_is_asked(-9_000_000.0));
         assert!(!is_past_what_is_asked(18_446_744_073_709_551_616.0));
         assert!(!is_past_what_is_asked(f64::MAX));

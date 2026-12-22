@@ -792,9 +792,9 @@ fn observe_on(case: &Case, tables: Tables, check: bool) -> Observed {
     if !is_join {
         return observed;
     }
-    // Reports can hold an opaque dtype, including one nested in a list or array. Recover the
-    // exact native key from the same input's Polars plan only when neither observation nor
-    // structural cast supplies it. Reuse the plan if several keys need recovery.
+    // Reports can hold an opaque dtype, including one nested in a list or array. Where the
+    // observation and the structural cast both lack the exact native key dtype, recover it from
+    // Polars' schema resolution of the same input. Reuse that result if several keys need it.
     let native = OnceCell::new();
     let (keys, conflict) = key_dtypes(case, &observed, |path| {
         let plan = native.get_or_init(|| {
@@ -855,7 +855,7 @@ mod tests {
     use super::*;
 
     /// The document of a select of `a` followed by a call of the sample `entry` that draws with
-    /// replacement and is given the number `size` as `parameter`.
+    /// replacement and is given the numeric literal `size` as `parameter`.
     fn sample_document(entry: &str, parameter: &str, size: &str) -> Document {
         let text = format!(
             r#"{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.select","arguments":{{"exprs":{{"list":[{{"expression":{{"root":{{"entry":"polars.col","arguments":{{"name":{{"columns":["a"]}}}}}},"methods":[{{"entry":"{entry}","arguments":{{"{parameter}":{{"expression":{{"root":{{"entry":"polars.lit","arguments":{{"value":{size}}}}},"methods":[]}}}},"with_replacement":{{"boolean":true}}}}}}]}}}}]}}}}}}}}]}}"#
@@ -904,7 +904,7 @@ mod tests {
 
     #[test]
     fn a_group_by_key_that_holds_two_refusals_is_said_to_give_one_whichever_polars_names() {
-        // The year of a `Datetime` is out of range and the format of a `Datetime` with a time zone
+        // The year of a `Datetime` is out of range and the format of a time-zone-aware `Datetime`
         // is refused: Polars names either, with the values of either row it meets first, so the
         // engine and the asker are each run again and say the smallest of what they name.
         let case = Case::decode(
@@ -1167,7 +1167,7 @@ mod tests {
     }
 
     #[test]
-    fn the_asker_refuses_a_pattern_a_duration_and_a_time_zone_that_are_none_at_their_parameter() {
+    fn the_asker_refuses_an_invalid_pattern_duration_or_time_zone_at_its_parameter() {
         // Polars refuses a pattern only at execution, and panics on some durations, so the asker
         // asks them of Polars before it builds the step, as the engine does.
         let (rule, location) = refused_by(&selecting(
@@ -1266,24 +1266,24 @@ mod tests {
 
     #[test]
     fn a_duration_is_asked_for_the_datetime_it_is_given_to_by_the_asker_as_by_the_engine() {
-        // Polars truncates a `Date` by whole days only, and a `Datetime` with a time zone by no
-        // duration of days and hours together, where a `Datetime` with no time zone takes both:
-        // what the asker refuses of a duration depends on the dtype of the value before the call,
-        // as the engine's does.
+        // Polars truncates a `Date` by whole days only. A naive `Datetime` takes a duration of days
+        // and hours together, which Polars refuses for a time-zone-aware one. Thus, what the asker
+        // refuses of a duration depends on the dtype of the value before the call, as the engine's
+        // does.
         let (rule, location) = refused_by(&truncating("Date", "2d12h"));
         assert_eq!(rule, "duration-is-valid");
         assert!(parameter(&location, "every"), "{location:?}");
-        // A date in a time zone is a `Datetime` made of subexpressions, as `polars.datetime` makes
-        // one.
+        // The case has a time-zone-aware `Datetime`, which `polars.datetime` makes of
+        // subexpressions.
         let (rule, location) = refused_by(&kept(
             "fixed-a-length-of-days-and-hours-for-a-moment-in-a-zone.case",
         ));
         assert_eq!(rule, "duration-is-valid");
         assert!(parameter(&location, "every"), "{location:?}");
-        // A `Datetime` with no time zone takes it, so the step is one the walk allows, and the
+        // A naive `Datetime` takes it, so the step is one the walk allows, and the
         // engine and the asker agree. A `Datetime` chosen for the asker by the dtype where the
         // duration is parsed could not be told from the engine's by a step the walk allows, but by
-        // this one: a date would refuse it.
+        // this one: a `Date` would refuse it.
         let plain = truncating("Datetime(us)", "2d12h");
         assert_eq!(predict(&plain).verdict, Verdict::Allows);
         let observed = observe_checked(&plain);

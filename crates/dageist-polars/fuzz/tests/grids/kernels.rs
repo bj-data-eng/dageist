@@ -331,7 +331,7 @@ fn windowed_known() -> Vec<Known<Kind>> {
                 .is("keys", "no key")
                 .is("part", "order_by")
                 .is("key", "n Expr.filter"),
-            "the filter used to order the window has a whole-number predicate. Polars requires \
+            "the filter used to order the window has an integer predicate. Polars requires \
              a Boolean even when the aggregation uses one keyless group (#278)",
         )
         .saying("expected `Boolean`"),
@@ -444,7 +444,8 @@ enum LegacyFamily {
     Date,
 }
 
-/// The original operands, with non-null string and date columns and untyped literals.
+/// The original operands, with non-null string and date columns and literals without an explicit
+/// dtype.
 fn legacy_operand(family: LegacyFamily, kind: Operand, receiver: bool) -> Value {
     let (name, literal) = match (family, receiver) {
         (LegacyFamily::String, _) => ("t", string_literal("x")),
@@ -500,7 +501,7 @@ fn operands(name: &'static str, receiver: bool) -> Choices<Operand> {
     if receiver {
         axis
     } else {
-        axis.with("text times text", Operand::StringTimesString)
+        axis.with("string times string", Operand::StringTimesString)
     }
 }
 
@@ -552,7 +553,7 @@ fn given_case(point: &Given) -> Result<Case, String> {
         Some(family) => Ok(legacy_operand(family, kind, receiver)),
         None => operand(class, kind, receiver),
     };
-    // Polars looks one value up in another for ever where the first is a null literal.
+    // Polars looks a null literal up in a literal for ever.
     if id == "Expr.is_in" && receiver == Operand::Null && argument == Operand::Literal {
         return Err("Polars never ends".to_owned());
     }
@@ -577,12 +578,11 @@ fn given_case(point: &Given) -> Result<Case, String> {
         given_operand(receiver, true)?,
         [call(id, Value::Object(given))],
     );
-    // A call that the expression goes on from to an aggregate, which takes one value of what it is
-    // given.
+    // An aggregate, `first`, follows the call and gives a scalar of its result.
     if point.goes_on {
         made = then(made, [call("Expr.first", json!({}))]);
     }
-    // What stands beside an aggregate is met by it, as one operand is by another.
+    // The call stands as an operand: the other operand is an aggregate, which Polars broadcasts.
     let value = if point.stands_as_an_operand {
         let (left, combine) = match legacy {
             Some(LegacyFamily::Numeric) => ("m".to_owned(), "Expr.add"),
@@ -649,7 +649,8 @@ fn given_known() -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().is("method", "Expr.list.gather(indices)"),
-            "an index the grid gives lies beyond a list of the table, which the data decide",
+            "an index the grid gives is out of bounds for a list of the table, which the data \
+             decide",
         )
         .saying("gather indices are out of bounds")
         .shared(),
@@ -671,7 +672,7 @@ fn given_known() -> Vec<Known<Kind>> {
                 .is("method", "Expr.list.set_difference(other)")
                 .is("argument", "null"),
             "Polars means to accept a set of two lists beside a null, and its kernel reads the \
-             validity of the one value beside the validity of the lists of many groups and panics \
+             validity of the scalar beside the validity of the lists of many groups and panics \
              in some contexts and after some calls, whatever the values (a Polars bug candidate, \
              #292); the grid `list-set-nulls` crosses every context and what follows the call",
         )
@@ -683,9 +684,9 @@ fn given_known() -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().is("method", "Expr.str.to_integer(base)"),
-            "the base of a cast into an integer is read from the values of a column, an \
-             aggregate or a literal, and the string it reads in it, at execution: Polars refuses a \
-             base of 0, 1 or above 36, and a string that is no number in the base the values give, \
+            "`str.to_integer` reads `base` from the values of a column, an aggregate or a literal, \
+             and parses each string in that base, at execution: Polars refuses a base of 0, 1 or \
+             above 36, and a string that does not parse as an integer in the base the values give, \
              as the call is strict: decided by the data, which the walk cannot tell",
         )
         .saying_one_of(&["called with invalid base", "strict integer parsing failed"]),
@@ -711,8 +712,8 @@ fn given_known() -> Vec<Known<Kind>> {
                 .is("receiver", "literal")
                 .is("argument", "literal"),
             "Polars tries to make a series of the scalar lookup value and panics when it \
-             casts the two untyped numeric literals for is_in, whatever the values are, which \
-             the walk does not refuse yet",
+             casts the two numeric literals without an explicit dtype for is_in, whatever the \
+             values are, which the walk does not refuse yet",
         )
         .saying("called `Result::unwrap()`"),
         Known::new(
@@ -725,7 +726,7 @@ fn given_known() -> Vec<Known<Kind>> {
                 .is("receiver", "null")
                 .is("argument", "literal"),
             "Polars' bitwise and floor division kernels refuse a null literal as the receiver \
-             beside the untyped numeric argument (#245)",
+             beside the numeric argument without an explicit dtype (#245)",
         )
         .saying("not supported for dtype `null`"),
         Known::new(
@@ -745,7 +746,7 @@ fn given_known() -> Vec<Known<Kind>> {
                 .is("receiver", "literal")
                 .is("argument", "null"),
             "Polars requires an integer index or a typed series of integer indices, and the \
-             untyped null supplies neither",
+             null literal without an explicit dtype supplies neither",
         )
         .saying_one_of(&["expected integers", "not supported for dtype `null`"]),
         Known::new(
@@ -766,7 +767,7 @@ fn given_known() -> Vec<Known<Kind>> {
                 .is("argument", "column"),
             "Polars requires a scalar quantile, shift count, fill value or the value and the \
              count that extend_constant adds. The walk does not reach the scalar check where \
-             the receiver is an untyped literal",
+             the receiver is a literal without an explicit dtype",
         )
         .saying("must be a scalar value"),
         Known::new(
@@ -786,9 +787,9 @@ fn given_known() -> Vec<Known<Kind>> {
                 .is("method", "Expr.x_log_y(y)")
                 .is("receiver", "literal")
                 .is("argument", "null"),
-            "Polars refuses a null that has no dtype as the exponent of a literal, as it does \
-             beside a column, and the walk, which reads a null literal as a value of any dtype \
-             beside a literal receiver, allows it (#245)",
+            "Polars refuses a null literal without an explicit dtype as the exponent of a \
+             literal, as it does beside a column, and the walk, which reads a null literal as a \
+             value of any dtype beside a literal receiver, allows it (#245)",
         )
         .saying("as argument"),
         Known::new(
@@ -797,7 +798,7 @@ fn given_known() -> Vec<Known<Kind>> {
                 .is("method", "Expr.shift(n)")
                 .is("receiver", "literal")
                 .is("argument", "null"),
-            "Polars refuses a null shift count on the untyped literal",
+            "Polars refuses a null shift count on the literal without an explicit dtype",
         )
         .saying("must not be null"),
         Known::new(
@@ -838,8 +839,8 @@ fn given_known() -> Vec<Known<Kind>> {
              and a temporal value or an index; a numeric literal without an explicit dtype beside \
              a column, or a column beside a literal receiver, is a scalar beside many, which \
              Polars refuses; the walk leaves a numeric literal without an explicit dtype not known \
-             (#227), and does not meet the count of the key with the values' as it does for a key \
-             that is a column of a known class, which the grids of the exponentially weighted \
+             (#227), and does not compare the count of the key with the values' as it does for a \
+             key that is a column of a known class, which the grids of the exponentially weighted \
              methods hold",
         )
         .saying("arguments for `ewm_"),
@@ -849,7 +850,7 @@ fn given_known() -> Vec<Known<Kind>> {
                 .one_of("method", EWM_BY)
                 .is("argument", "null"),
             "a null literal without an explicit dtype is a key that Polars cannot read as a \
-             temporal value or as an index; the walk takes an untyped null for a value of any \
+             temporal value or as an index; the walk takes such a null for a value of any \
              dtype, where it tells the dtype of a key that is a column of a known class, which the \
              grid of the keys of the exponentially weighted methods holds for each dtype of the \
              world (#374)",
@@ -861,7 +862,7 @@ fn given_known() -> Vec<Known<Kind>> {
                 .one_of("method", ROLLING_BY)
                 .is("argument", "null"),
             "a null literal without an explicit dtype is a key that Polars cannot read as a \
-             temporal value or as an index; the walk takes an untyped null for a value of any \
+             temporal value or as an index; the walk takes such a null for a value of any \
              dtype, where it tells the dtype of a key that is a column of a known class, which the \
              grid of the keys of the rolling methods holds for each dtype of the world (#374)",
         )
@@ -887,7 +888,7 @@ fn given_known() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().one_of("method", strings_given_a_count_or_a_length()),
-            "the tables were measured with the string 1d, which is no number, and the world's \
+            "the tables were measured with the string 1d, which is not numeric, and the world's \
              strings are of digits, which Polars casts to the count or the length of a string \
              method, in a select as well (#226); the line names each parameter of a method of the \
              `str` namespace that the committed tables refuse for a string given to it",
@@ -898,7 +899,7 @@ fn given_known() -> Vec<Known<Kind>> {
         ]),
         Known::new(
             Kind::WalkRefusesOnly,
-            Pattern::new().is("argument", "text times text"),
+            Pattern::new().is("argument", "string times string"),
             "the tables refuse the multiplication of a string by a string, and Polars allows it as \
              the other side of a comparison and as the value a NaN is filled with, in a select as \
              well: a part that it does not evaluate, which a campaign settles by a probe",
@@ -917,7 +918,7 @@ fn given_known() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().is("argument", "null"),
-            "the tables measured a count, a share, a fill and a length as a literal of a number, \
+            "the tables measured a count, a share, a fill and a length as a numeric literal, \
              and a null literal casts to a null, which Polars takes, in a select as well (#228)",
         )
         .saying("to `null` failed"),
@@ -935,8 +936,8 @@ fn given_known() -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().one_of("method", ["Expr.gather(indices)", "Expr.get(index)"]),
-            "an index that the table's values give lies beyond the group the values of which it \
-             gathers from or reads one of, which the data decide",
+            "an index that the table's values give is out of bounds for the group the values of \
+             which it gathers from or reads one of, which the data decide",
         )
         .saying("out of bounds"),
         Known::new(
@@ -961,9 +962,9 @@ fn given_known() -> Vec<Known<Kind>> {
                     "Expr.sort_by(by)",
                 ],
             ),
-            "one value beside the values of a group, or the values of a group beside one, are of \
-             another length where the group has more than one row, and Polars refuses it then and \
-             takes it for a group of one row, which the data decide",
+            "a scalar beside the values of a group, or the values of a group beside a scalar, are \
+             of another length where the group has more than one row, and Polars refuses it then \
+             and takes it for a group of one row, which the data decide",
         )
         .saying_one_of(&[
             "must have the same length",
@@ -984,7 +985,7 @@ fn given_known() -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().is("receiver", "literal"),
-            "a call that maps one value, a literal, given the values of a group, gives fewer values \
+            "a call that maps a scalar, a literal, given the values of a group, gives fewer values \
              than the group, which Polars refuses in a group and allows in a select, and the walk \
              does not follow the length it gives (#252)",
         )
@@ -1004,8 +1005,7 @@ fn given_known() -> Vec<Known<Kind>> {
                 .is("method", "Expr.is_in(other)")
                 .is("receiver", "null")
                 .is("argument", "literal"),
-            "Polars never ends on one value looked up in another where the first is a null \
-             literal, so no cell can ask it",
+            "Polars never ends on a null literal looked up in a literal, so no cell can ask it",
         )
         .saying("Polars never ends"),
         Known::new(
@@ -1031,8 +1031,9 @@ fn given_known() -> Vec<Known<Kind>> {
             Pattern::new()
                 .starts("method", "Expr.list.gather_every(")
                 .is("argument", "null"),
-            "a null step or offset gives each list a null, which the rows of Polars type as a list \
-             of Null where the tables, measured with numbers, say a list of the inner dtype",
+            "a null step or offset gives each sub-list a null. At execution, Polars types that \
+             result as a list of Null, where the tables, measured with integers, say a list of the \
+             inner dtype",
         )
         .saying("the rows give List(Null)")
         .shared(),
@@ -1107,14 +1108,14 @@ fn a_condition_given_a_predicate_the_tables_refuse_is_what_polars_says_in_a_grou
                 ),
             ),
             (
-                "a number against text",
+                "an integer against a string",
                 column_then(
                     "m",
                     vec![call("Expr.ge", json!({ "other": column(&string) }))],
                 ),
             ),
             (
-                "a number against a number",
+                "an integer against an integer",
                 column_then(
                     "m",
                     vec![call("Expr.ge", json!({ "other": integer_literal(1) }))],
@@ -1155,7 +1156,7 @@ fn a_condition_given_a_predicate_the_tables_refuse_is_what_polars_says_in_a_grou
                 Kind::WalkRefusesOnly,
                 Pattern::new().is("values", "the same").one_of(
                     "predicate",
-                    ["a Boolean against a date", "a number against text"],
+                    ["a Boolean against a date", "an integer against a string"],
                 ),
                 "Polars does not evaluate the predicate of a condition whose two values are one \
                  expression, in a select as well, and the tables refuse the comparison that is its \

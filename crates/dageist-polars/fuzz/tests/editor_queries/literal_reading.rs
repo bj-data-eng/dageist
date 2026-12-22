@@ -1,6 +1,6 @@
-//! What a string typed into the editor is read as, against independent authorities: the grammar of
-//! a JSON number (RFC 8259), the formats Polars lists for reading a date and the units it lists for
-//! a duration, and Polars run on the same string.
+//! What a string entered in the editor is read into, against independent authorities: the grammar
+//! of a JSON number (RFC 8259), the formats Polars lists for parsing a date and the units it lists
+//! for a duration, and Polars run on the same string.
 
 use super::local::read_literal;
 
@@ -72,7 +72,7 @@ fn a_string_that_is_no_date_to_polars_is_refused_with_its_reason() {
 #[test]
 fn a_date_is_parsed_as_polars_parses_it_from_a_string_column() {
     // The same strings given to `str.to_date` as a column executed by Polars: it parses exactly
-    // those that the typed string is read as.
+    // those that the editor reads into a date.
     let options = || StrptimeOptions::default();
     for entered in [
         "2026-03-10",
@@ -111,7 +111,7 @@ fn a_duration_parses_as_polars_parses_a_duration_string() {
     ] {
         assert_eq!(readings(entered, duration), [kept(entered)], "{entered}");
     }
-    // No unit, a unit that is not one, a fraction, a space, a second sign, and no amount.
+    // No unit, a unit that is not one, a fractional amount, a space, a second sign, and no amount.
     for entered in [
         "1", "1x", "1.5d", "1d 2h", "1d-2h", "--1d", "d", "abc", "1D",
     ] {
@@ -138,8 +138,9 @@ fn an_amount_too_large_for_polars_to_hold_is_no_duration_and_does_not_stop_the_e
 
 #[test]
 fn a_duration_is_parsed_as_polars_parses_the_string_given_to_offset_by() {
-    // The strings a person types as a duration, given to `dt.offset_by` as a literal and executed
-    // on a timestamp: Polars accepts those that are read as durations and refuses the rest.
+    // The strings entered as a duration, given to `dt.offset_by` as a literal and executed
+    // on a timestamp: Polars accepts those that the editor reads into a duration and refuses the
+    // rest.
     for entered in [
         "1d", "2d12h", "1mo", "-1y", "1w", "15m", "1", "1x", "1.5d", "1d 2h", "abc",
     ] {

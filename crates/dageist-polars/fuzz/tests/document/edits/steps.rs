@@ -94,7 +94,7 @@ fn a_step_that_is_added_is_incomplete_where_something_is_still_to_be_picked() {
     let Outcome::Incomplete { location } = report.steps()[0].outcome() else {
         panic!("incomplete, not {:?}", report.steps()[0].outcome());
     };
-    // The column the equality begins with is the first thing still to be picked.
+    // The column at the root of the equality is the first thing still to be picked.
     assert_eq!(
         location,
         &inside(

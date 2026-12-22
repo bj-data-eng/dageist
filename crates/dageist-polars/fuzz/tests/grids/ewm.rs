@@ -16,11 +16,11 @@
 //! What the grids cross:
 //!
 //! - the receiver: a column of every class and dtype of the world, lists, arrays and structs
-//!   included, and how it is given: the column, one value of it, its first row, which runs on a
+//!   included, and how it is given: the column, a scalar of it, its first row, which runs on a
 //!   table of no rows and has no null among its values, and a literal of the class;
 //! - the decay of a method over the rows: no decay given, each of the four given each of the floats
-//!   the framework gives at its edges, the numbers beside the bounds of each range and every pair
-//!   of the four, and all four given;
+//!   the framework gives at its edges, the floats beside the bounds of each range and every pair of
+//!   the four, and all four given;
 //! - the other parameters of a method over the rows, one at a time: a Boolean set each way and an
 //!   integer at every edge of every integer class;
 //! - for the methods of `_by`, the key: a column of every class and dtype of the world, given the
@@ -39,8 +39,8 @@
 //!
 //! - the decay is crossed with a select only, and the other settings too: a context does not read a
 //!   setting differently, and the grids of every context cross each method with its defaults;
-//! - the numbers NaN and the infinities are not given as a decay: a document writes a number as
-//!   JSON, which holds neither;
+//! - NaN and the infinities are not given as a decay: a document writes a float as JSON, which
+//!   holds neither;
 //! - the settings are crossed with a decay of `com` of one half, which every range takes, so that
 //!   the one parameter a cell varies is the only one that differs from cell to cell;
 //! - the half-lives of a method of `_by` are crossed with a receiver of `Int64` only: the half-life
@@ -125,12 +125,12 @@ const WAYS: [(&str, f64, Option<f64>); 4] = [
     ("alpha", 0.0, Some(1.0)),
 ];
 
-/// The decay a call is given: the numbers of the parameters of `WAYS` it holds, in the order of
+/// The decay a call is given: the floats of the parameters of `WAYS` it holds, in the order of
 /// `WAYS`.
 #[derive(Debug, Clone, Default)]
 struct Decays {
     given: Vec<(&'static str, f64)>,
-    /// Whether the number is one that sits beside a bound of the range of its way.
+    /// Whether the float is one that sits beside a bound of the range of its way.
     beside: bool,
 }
 
@@ -142,8 +142,8 @@ impl Decays {
         }
     }
 
-    /// What a quick run keeps one of: none given, a pair or all four given, each way a number is
-    /// given as with the side of its range it falls on, that number being beside a bound or not,
+    /// What a quick run keeps one of: none given, a pair or all four given, each way a float is
+    /// given as with the side of its range it falls on, that float being beside a bound or not,
     /// and a negative zero apart.
     fn kind(&self) -> String {
         match self.given.as_slice() {
@@ -193,15 +193,15 @@ impl Decays {
 }
 
 /// The decay of a method over the rows as an axis named `name`: no decay given, each way given each
-/// float at the edges the framework gives, and the numbers right beside the bounds
-/// of its range, every pair of the ways with the number 1.0, which every range takes, and all four.
+/// float at the edges the framework gives, and the floats right beside the bounds
+/// of its range, every pair of the ways with the float 1.0, which every range takes, and all four.
 fn decays(name: &'static str) -> Choices<Decays> {
     let mut axis = Choices::new(name).with("none given", Decays::default());
     let mut seen = std::collections::BTreeSet::new();
     for (way, lower, upper) in WAYS {
         for (_, written) in literals::edge_floats().iter() {
             let Written::Float(number) = written else {
-                panic!("an edge of the floats is a number with a fraction");
+                panic!("an edge of the floats is a float");
             };
             if seen.insert((way, number.to_bits())) {
                 axis = axis.with(
@@ -238,7 +238,7 @@ fn decays(name: &'static str) -> Choices<Decays> {
     );
     axis.one_of_each(
         Scale::of_run(),
-        "side of a range that a number falls on for each way, with the numbers beside the bounds, a \
+        "side of a range that a float falls on for each way, with the floats beside the bounds, a \
          negative zero, each pair and the four apart",
         |_, decays| decays.kind(),
     )
@@ -714,25 +714,25 @@ fn known() -> Vec<Known<Kind>> {
                 Pattern::new()
                     .one_of("context", KEYS)
                     .one_of("form", ["one value", "a literal"]),
-                "a key that is wholly a scalar, a literal or the one value of a column, is taken \
+                "a key that is wholly a scalar (a literal or the first value of a column) is taken \
                  whole by Polars whatever calls it holds, as a sort key or an order key of a \
-                 window, and is not evaluated: the walk refuses an exponentially weighted method of \
-                 such a key by what it refuses when it is run (the limit of a key that is wholly \
-                 one value)",
+                 window, and is not evaluated. The walk refuses an exponentially weighted method \
+                 of such a key by what it refuses at execution (the limit of a key that is wholly \
+                 a scalar)",
             ),
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new().is("context", "pivot aggregate"),
-                "Polars lets an aggregate that gives a value for each row of its group stand in a \
+                "Polars lets an aggregate that gives one value per row of its group stand in a \
                  pivot where the walk refuses it: stricter by design",
             )
             .saying("rule pivot-aggregate-gives-one-value"),
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new().is("form", "the first row"),
-                "the first row is a scalar on every table that has a row, which Polars meets with \
-                 each of the rows of the others or takes as a scalar, and the walk reads it as a \
-                 count the data decide, which is neither a scalar nor the table's rows: stricter \
+                "the first row is a scalar on every table that has a row, which Polars broadcasts \
+                 to each of the rows of the others or takes as a scalar, and the walk reads it as \
+                 a count the data decide, which is neither a scalar nor the table's rows: stricter \
                  by design",
             )
             .saying_one_of(&[

@@ -108,7 +108,7 @@ impl Forms {
     }
 }
 
-/// The calls that keep what they follow, or aggregate it to one value, with no argument given.
+/// The calls that keep what they follow, or aggregate it to a scalar, with no argument given.
 fn kept() -> Called {
     Called::of(
         &axes::calls_that_do("call", Does::Keeps, &literals::FALLBACKS)
@@ -133,7 +133,7 @@ fn values() -> Choices<Value> {
             ),
             ("a float literal", float_literal(1.5)),
             (
-                "a sum of two integers literals",
+                "a sum of two integer literals",
                 then(integer_literal(1), [add(integer_literal(1))]),
             ),
             (
@@ -155,7 +155,7 @@ fn values() -> Choices<Value> {
                 ),
             ),
             (
-                "a sum of three integers literals",
+                "a sum of three integer literals",
                 then(
                     integer_literal(1),
                     [add(integer_literal(1)), add(integer_literal(1))],
@@ -189,7 +189,7 @@ fn values() -> Choices<Value> {
     forms.of_run(aggregates.leave_out(axis, |label| format!("a column of integers, then {label}")))
 }
 
-/// The calls that aggregate a column of integers to one numeric value: what the column is
+/// The calls that aggregate a column of integers to a numeric scalar: what the column is
 /// aggregated to, which a lookup in a list may be asked for in a group by. The others, which give
 /// another number of values or a dtype that is not numeric, are left out with what they do.
 fn aggregates() -> Called {
@@ -218,7 +218,7 @@ fn aggregates() -> Called {
                 Effect::ChangesToOne => match axes::gives_after(entry, Representative::Int64) {
                     Some(class) if is_numeric(class) => None,
                     given => Some(format!(
-                        "after a column of integers it gives one value of {given:?}, not numeric"
+                        "after a column of integers it gives a scalar of {given:?}, not numeric"
                     )),
                 },
                 _ => Some(format!(
@@ -277,7 +277,7 @@ fn lists() -> Choices<Value> {
                 )),
             ),
             (
-                "a fraction repeated, gathered",
+                "a float repeated, gathered",
                 gathered(repeat(float_literal(1.5), None)),
             ),
             (
@@ -456,7 +456,7 @@ fn lists_without_dtype() -> Vec<String> {
         .iter()
         .map(|(label, _)| label.to_owned())
         .filter(|label| {
-            !["Int64", "fraction", "text", "column"]
+            !["Int64", "a float", "a string", "column"]
                 .iter()
                 .any(|listed| label.contains(listed))
         })
@@ -618,9 +618,10 @@ fn column_known() -> Vec<Known<Kind>> {
              engine answers without making the set to look in, where its in-memory engine refuses \
              the lookup of a column wherever a row is evaluated, as in a select, a column added, a \
              filter, a sort by a column, the key of a group by or of a join and the predicate of a \
-             condition, and accepts a sort by one value, which orders no row in either: which \
-             engine Polars picks is no fact of the document, so the walk refuses an integer other \
-             than an Int32 beside such a list in every context: stricter by design. A list that \
+             condition. The in-memory engine accepts a sort by a scalar, which orders no row in \
+             either engine. Which engine Polars picks is no fact of the document, so the walk \
+             refuses an integer other than an Int32 beside such a list in every context: stricter \
+             by design. A list that \
              shift moves is not held here, for neither engine refuses it, and the line for it \
              follows",
         )

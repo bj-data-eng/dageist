@@ -1,25 +1,26 @@
-//! A count that the table's rows, or one value, equal by chance.
+//! A count that equals the table's rows, or is a scalar, by chance.
 //!
 //! The tables refuse a count of values that the data or the arguments decide where the table's rows
-//! or one value are needed, and a call that meets such a count beside values it does not match.
+//! or a scalar are needed, and a call that takes such a count beside values it does not match.
 //! That is by design: a count is no number of rows the editor can know, and an expression that
 //! reads it so is refused though Polars allows it where the count happens to be the rows, as
-//! `head(10)` of three rows is, or one value, as the first values that follow two differences of
+//! `head(10)` of three rows is, or a scalar, as the first values that follow two differences of
 //! three rows are. The sample's three rows make that happen often.
 //!
 //! What shows that the count is why Polars allows the case is the case run again with the count
-//! made another, and nothing else changed: Polars then refuses it for lengths that do not meet. The
-//! count is made another by the rows the tables hold, in three ways, and by the numeric literal
+//! made another, and nothing else changed: Polars then refuses it for lengths that do not match.
+//! The count is made another by the rows the tables hold, in three ways, and by the numeric literal
 //! that the case gives where one decides the count:
 //!
-//! - twelve rows, which are the sample's three four times over: the first values that a number
-//!   takes, and the values of a table that are unchanged, are then neither the rows nor a scalar;
+//! - twelve rows, which are the sample's three four times over: the first values that a numeric
+//!   literal takes, and the values of a table that are unchanged, are then neither the rows nor a
+//!   scalar;
 //! - four rows that tie, the second and third twice: the values that differ and the values that
-//!   occur most are then two, where the sample's columns leave one value, or all of them;
+//!   occur most are then two, where the sample's columns leave a scalar, or all of them;
 //! - three rows with a null in the middle one of every column that holds none: a test of a column,
 //!   a comparison and a length, which the sample's rows leave as a scalar, give two then, and so do
 //!   the values that differ of them;
-//! - the number of `head`, `tail`, `limit`, `top_k`, `bottom_k`, `gather_every`, `slice` and
+//! - the count of `head`, `tail`, `limit`, `top_k`, `bottom_k`, `gather_every`, `slice` and
 //!   `repeat` made 2 values, which is neither a scalar, which Polars broadcasts, nor the three
 //!   rows.
 //!
@@ -29,7 +30,7 @@
 //! none. Another count's refusal for lengths says nothing of the refused one's.
 //!
 //! A refusal that stays when the count differs is not this: a sort key that Polars drops for
-//! being one value, and a subexpression it folds, are allowed with any rows, which the probes ask
+//! being a scalar, and a subexpression it folds, are allowed with any rows, which the probes ask
 //! about apart from the case.
 
 use dageist_catalog::Counting;
@@ -45,10 +46,10 @@ use super::predict::{Prediction, Refused, Source, Verdict, predict};
 use super::probe::{counts_alone, is_a_count_that_may_not_end, is_a_refusal_of_lengths};
 
 /// What the outcome of a case says where the tables refuse a count that Polars allows because the
-/// count is the table's rows, or one value, by chance.
+/// count is the table's rows, or a scalar, by chance.
 pub const STRICTER_BY_DESIGN: &str = "stricter by design where a count is the rows by chance";
 
-/// The rules that refuse values that meet in other counts than they take, where Polars allows the
+/// The rules that refuse values of other counts than they take, where Polars allows the
 /// case if the counts are by chance the ones it takes. The key of a rolling window given a duration
 /// is one: a key of a scalar beside the values of a group that holds one row.
 const COUNT_RULES: [&str; 3] = [
@@ -74,13 +75,14 @@ impl Settled {
     /// What was shown, in words, as the outcome and the replay say it.
     pub fn said(&self) -> String {
         format!(
-            "{STRICTER_BY_DESIGN}: Polars refuses the case for lengths {}, where the count is no longer the rows or one value: {}",
+            "{STRICTER_BY_DESIGN}: Polars refuses the case for lengths {}, where the count is no \
+             longer the rows or a scalar: {}",
             self.control, self.reason
         )
     }
 }
 
-/// Whether the tables refuse a count, in what it ends or what meets it.
+/// Whether the tables refuse a count, in what it ends or in a call that takes it as an operand.
 fn is_a_count_refusal(refused: &Refused) -> bool {
     match &refused.source {
         Source::Rule(rule) => COUNT_RULES.contains(rule),
@@ -120,7 +122,7 @@ fn an_integer(call: &Call, name: &str, integer: i64) -> Option<Value> {
 }
 
 /// The call of a method that gives the first, the last or every nth values, or the values from an
-/// offset, with the number that decides the count made one that is neither a scalar nor three
+/// offset, with the integer that decides the count made one that is neither a scalar nor three
 /// rows: 2 values, from the first row.
 fn with_another_count(call: &Call) -> Option<Call> {
     let entry = dageist_catalog::entry(call.entry_id())?;
@@ -139,7 +141,7 @@ fn with_another_count(call: &Call) -> Option<Call> {
         {
             vec![("n", 2)]
         }
-        // A sample of the number of values it is told to, or of one where it is given no number.
+        // A sample of the number of values it is told to, or of one where it is not given `n`.
         Counting::Sampled if call.argument("fraction").is_none() => vec![("n", 2)],
         _ => return None,
     };
@@ -155,7 +157,7 @@ fn with_another_count(call: &Call) -> Option<Call> {
     checked_call(entry, given).ok()
 }
 
-/// The case with the number of every first, last, nth or offset count made 2.
+/// The case with the integer of every first, last, nth or offset count made 2.
 fn case_with_other_counts(case: &Case) -> Option<Case> {
     changed(case_changed(case, &with_another_count), case)
 }
@@ -171,7 +173,7 @@ fn refused_for_lengths_once_the_count_is_another(case: &Case) -> Option<Settled>
             Rows::Nulled,
         ),
         (
-            "with the number of each count made 2",
+            "with the argument of each count made 2",
             case_with_other_counts(case),
             Rows::Sample,
         ),
@@ -217,7 +219,7 @@ fn is_counting(call: &Call) -> bool {
 }
 
 /// Whether the call is a rolling method that follows a key, whose values are as many as the
-/// values the window follows: the count of the key meets the count the data decide.
+/// values the window follows: the count of the key must match the count the data decide.
 fn is_a_rolling_window_of_a_key(call: &Call) -> bool {
     let id = call.entry_id();
     id.starts_with("Expr.rolling_") && id.ends_with("_by")
@@ -239,7 +241,7 @@ pub fn expressions_of(value: &Value) -> Vec<&Expression> {
 /// How many locations an expression holds a count in: the expression it is, where any call of it,
 /// of its first call and its methods, counts, since what follows a count is made of it and the
 /// expression gives one count, and each expression a call of it is given, for that is a count of
-/// its own, meeting the expression's.
+/// its own, beside the expression's.
 fn count_locations_in(expression: &Expression) -> usize {
     let calls: Vec<&Call> = match expression.root() {
         Root::Call(root) => std::iter::once(root).chain(expression.methods()).collect(),
@@ -312,7 +314,7 @@ fn is_asked_of_one_count(case: &Case) -> bool {
 
 /// Whether the count the tables refuse is no count the rows decide: Polars allows the case on the
 /// sample's rows and on every control above that makes a count another, so what is counted is
-/// one value, or the rows, by what it is made of, as a test of a struct, which is never null, a
+/// a scalar, or the rows, by what it is made of, as a test of a struct, which is never null, a
 /// comparison with a null and a column of nulls are. The tables cannot know it, and no rows show it
 /// by chance, so it is no count that is by design the rows by chance: it is what the rows cannot
 /// change. `false` where the tables' refusal is not of a count, the case holds no count, or Polars
@@ -365,7 +367,7 @@ pub fn is_a_count_no_rows_change(
 }
 
 /// Whether the tables' refusal of a count that Polars allows is by design, shown by Polars refusing
-/// the case for lengths where the count is no longer the rows or one value by chance: on more rows,
+/// the case for lengths where the count is no longer the rows or a scalar by chance: on more rows,
 /// on rows that tie, or with the numeric literal that decides each count made 2. A control changes
 /// every count the case holds, so it is asked of the item of the step that holds the refused
 /// location, and of nothing where that holds a count in more than one location, or none, or Polars
@@ -432,7 +434,7 @@ mod tests {
     }
 
     #[test]
-    fn a_count_that_is_the_rows_or_one_value_by_chance_is_refused_for_lengths_on_more_rows() {
+    fn a_count_that_is_the_rows_or_a_scalar_by_chance_is_refused_for_lengths_on_more_rows() {
         // A filter's predicate of a scalar, a sort key of a scalar, and the bound of a clip that
         // is a scalar beside a column: each is refused for lengths once the rows are twelve.
         for name in [
@@ -491,12 +493,13 @@ mod tests {
     }
 
     #[test]
-    fn a_count_that_the_data_or_a_literal_number_make_one_value_is_refused_for_lengths_once_it_is_not()
+    fn a_count_that_the_data_or_a_numeric_literal_make_a_scalar_is_refused_for_lengths_once_it_is_not()
      {
         // The values that occur most are one on the sample's rows, as are the first value that a
         // literal 1 takes and the every first value, which is every row; made two by rows that tie
-        // or by the number, Polars refuses them for lengths. And a count that is one by chance in a
-        // subexpression that Polars drops as a sort key is one the subexpression alone shows.
+        // or by the integer, Polars refuses them for lengths. And a count that is one by chance in
+        // a subexpression that Polars drops as a sort key is one the subexpression alone
+        // shows.
         for name in [
             "by-design-the-values-that-occur-most-are-one-by-chance.case",
             "by-design-a-count-given-as-one-as-a-sort-key.case",
@@ -558,7 +561,7 @@ mod tests {
 
     #[test]
     fn each_count_is_made_another_by_the_control_that_shows_it() {
-        // The values that occur most are one on the sample and two on rows that tie; the numbers
+        // The values that occur most are one on the sample and two on rows that tie; the counts
         // that a literal 1 decides are made 2; the first values that a default takes, and a count
         // that is the rows by chance, are no longer the rows on twelve.
         for (name, control) in [
@@ -568,11 +571,11 @@ mod tests {
             ),
             (
                 "by-design-a-count-given-as-one-as-a-sort-key.case",
-                "with the number of each count made 2",
+                "with the argument of each count made 2",
             ),
             (
                 "by-design-a-count-given-as-one-beside-the-rows.case",
-                "with the number of each count made 2",
+                "with the argument of each count made 2",
             ),
             (
                 "by-design-a-count-by-chance-in-a-sort-key-that-is-one-value.case",
@@ -580,11 +583,11 @@ mod tests {
             ),
             (
                 "by-design-an-every-nth-value-from-an-offset-by-chance.case",
-                "with the number of each count made 2",
+                "with the argument of each count made 2",
             ),
             (
                 "by-design-a-value-repeated-once.case",
-                "with the number of each count made 2",
+                "with the argument of each count made 2",
             ),
         ] {
             let case = kept(name);
@@ -689,7 +692,7 @@ mod tests {
     }
 
     #[test]
-    fn only_a_refusal_for_lengths_that_do_not_meet_settles_a_count() {
+    fn only_a_refusal_for_lengths_that_do_not_match_settles_a_count() {
         for reason in [
             "lengths don't match: zip node received non-equal length inputs",
             "cannot evaluate two Series of different lengths (0 and 3)",

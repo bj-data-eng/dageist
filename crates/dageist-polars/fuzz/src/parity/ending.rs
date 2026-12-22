@@ -6,7 +6,7 @@
 //! raised on a thread the worker does not run a question on. It exits with a status of its own and
 //! the panic on its standard error. An abort, a fault and the end of the memory it is allowed leave
 //! no panic. A panic is of Polars only where the location it names is in the source of Polars that
-//! dageist builds, `vendor/polars`, and an end of any other kind is not told as one.
+//! dageist builds, `vendor/polars`, and any other end is not told as one.
 
 use std::fmt;
 use std::sync::Arc;

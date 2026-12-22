@@ -4,8 +4,8 @@
 //! The methods are `Expr.list.concat`, which Python builds as `concat_list([self, *other])`;
 //! `Expr.list.gather`, which takes the indices of the elements to keep as a list of integers;
 //! `Expr.list.set_union`, `set_difference`, `set_intersection` and `set_symmetric_difference`,
-//! which meet the elements of two lists as sets; and `Expr.arr.dot`, which multiplies two arrays of
-//! one width by their positions and sums.
+//! which are set operations on the elements of two lists; and `Expr.arr.dot`, which multiplies two
+//! arrays of one width by their positions and sums.
 //!
 //! Python refuses no argument of these before Polars is asked, as `list.py` and `array.py` read,
 //! but it turns what it is given into an expression: a Python collection is `pl.lit(collection)`, a
@@ -17,7 +17,7 @@
 //!
 //! - the receiver and the other list, each a column of every class and dtype of the world, lists
 //!   and arrays of every inner dtype included: every class beside every class;
-//! - the other expression in every form: a column, one value of it, its first row, a literal and a
+//! - the other expression in every form: a column, a scalar of it, its first row, a literal and a
 //!   typed null of the class, a numeric literal at the edges of the integers and of the floats
 //!   given each dtype or no explicit dtype, and a null given each dtype or no explicit dtype,
 //!   beside a receiver of a few classes in every form;
@@ -66,9 +66,9 @@
 //!   does not read an argument differently, and the grid of every context crosses each method with
 //!   its base arguments;
 //! - the arrays built have the widths one to three, which are the widths the world's arrays and the
-//!   arrays `dot` is given decide: no step makes an array of no values;
+//!   arrays `dot` is given decide: no step makes an array of width 0;
 //! - `list.concat` of more than one list is crossed with columns of one class and a column of the
-//!   class that decides what `concat_list` meets, as the grid of `concat_list` crosses three
+//!   class that decides the supertype of `concat_list`, as the grid of `concat_list` crosses three
 //!   expressions.
 
 use dageist_catalog::allowed::{Context, Outer, Representative};
@@ -716,7 +716,7 @@ fn oob_grid() -> Verdicts<Outcome> {
                         Held::ListLiteral(Listed::of(vec![Written::Integer(0)]), None),
                     ),
                     (
-                        "the first and one past the end",
+                        "the first and one out of bounds",
                         Held::ListLiteral(
                             Listed::of(vec![Written::Integer(0), Written::Integer(9)]),
                             None,
@@ -925,7 +925,7 @@ fn sets(name: &'static str) -> Choices<Which> {
                 Which::Union | Which::Difference | Which::Intersection | Which::SymmetricDifference
             )
         },
-        "only the sets of lists meet the elements of two lists as sets",
+        "only the set methods of lists take the elements of two lists as sets",
     )
 }
 
@@ -949,7 +949,7 @@ fn null_others() -> Choices<Held> {
 }
 
 /// The grid of the sets of lists beside a null, in every context: Polars asserts the lengths of the
-/// validity of the lists and the null where it meets one list beside the lists of a group.
+/// validity of the lists and the null where one list stands beside the lists of a group.
 fn set_nulls_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("list-set-null-classes")
@@ -1014,7 +1014,7 @@ fn known() -> Vec<Known<Kind>> {
     known
 }
 
-/// The methods that meet the elements of two lists as sets.
+/// The set operations on the elements of two lists.
 const SETS: [&str; 4] = [
     "Expr.list.set_difference",
     "Expr.list.set_intersection",
@@ -1043,24 +1043,24 @@ const NO_CLASS_ELEMENTS: [&str; 12] = [
 /// numeric literal without an explicit dtype and the null given a dtype, and the first row.
 fn known_set_methods() -> Vec<Known<Kind>> {
     let null_with_dtype = ["a typed null", "null as "];
-    let first_row = "the first row is a scalar on every table that has a row, which Polars meets \
-                     with each of the rows of the others or takes as a scalar, and the walk reads \
-                     it as a count the data decide, which is neither a scalar nor the table's \
-                     rows: stricter by design (#232)";
+    let first_row = "the first row is a scalar on every table that has a row, which Polars \
+                     broadcasts to the rows of the other operand or takes as a scalar, and the \
+                     walk reads it as a count the data decide, which is neither a scalar nor the \
+                     table's rows: stricter by design (#232)";
     [
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().is("method", "Expr.list.gather").one_of(
                 "contexts",
                 [
-                    "the first and one past the end",
+                    "the first and one out of bounds",
                     "the last",
                     "a column of lists",
                 ],
             ),
-            "an index of `list.gather` lies beyond a list of the table, which the data decide: the \
-             indices the grid gives are those of a list of one element or two, and a stored list \
-             holds fewer",
+            "an index of `list.gather` is out of bounds in a list of the table, which the data \
+             decide: the indices the grid gives are those of a list of one element or two, and a \
+             stored list holds fewer",
         )
         .saying("gather indices are out of bounds"),
         Known::new(
@@ -1077,9 +1077,9 @@ fn known_set_methods() -> Vec<Known<Kind>> {
                         "built list of Int64",
                     ],
                 ),
-            "an index of `list.gather` lies beyond a list of the table, which the data decide: the \
-             indices that are given are a column of lists or a list literal, whose values a stored \
-             list may not hold as many as",
+            "an index of `list.gather` is out of bounds in a list of the table, which the data \
+             decide: the indices that are given are a column of lists or a list literal, whose \
+             values a stored list may not hold as many as",
         )
         .saying("gather indices are out of bounds"),
         Known::new(
@@ -1087,9 +1087,9 @@ fn known_set_methods() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("method", "Expr.list.gather")
                 .one_of("dtype", ["none", "List(Int8)", "List(UInt8)"]),
-            "an index of `list.gather` lies beyond a list of the table, which the data decide: the \
-             literal indices under each dtype word are those of a list of one element or two, and \
-             a stored list holds fewer",
+            "an index of `list.gather` is out of bounds in a list of the table, which the data \
+             decide: the literal indices under each dtype word are those of a list of one element \
+             or two, and a stored list holds fewer",
         )
         .saying("gather indices are out of bounds"),
         Known::new(
@@ -1124,7 +1124,7 @@ fn known_set_methods() -> Vec<Known<Kind>> {
             Pattern::new()
                 .one_of("method", SETS)
                 .contains_one_of("other", ["typed ["]),
-            "Polars casts a list literal to the dtype of the list it meets, as a scalar, where \
+            "Polars casts a list literal to the dtype of the list beside it, as a scalar, where \
              the tables, measured with columns, record the cast of a column it refuses (#258)",
         )
         .saying("not supported"),
@@ -1148,7 +1148,7 @@ fn known_set_methods() -> Vec<Known<Kind>> {
                 .one_of("method", SETS)
                 .contains_one_of("other", ["a typed null", "null as "]),
             "Polars means to accept a set beside a null, and its kernel reads the validity of the \
-             one value beside the validity of the lists of many rows or groups, and panics in the \
+             scalar beside the validity of the lists of many rows or groups, and panics in the \
              contexts and after the calls its engines decide, in a group, a window and the order \
              of one (a Polars bug candidate, #292); the grid `list-set-nulls` crosses what follows \
              the call",

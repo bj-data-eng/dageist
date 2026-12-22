@@ -18,8 +18,8 @@ fn is(call: &Call, id: &str) -> bool {
     call.entry_id() == id
 }
 
-/// Whether `expression` begins with a literal, or with a condition whose values are literals, which
-/// the tables did not measure as a first call.
+/// Whether the root of `expression` is a literal, or a condition whose values are literals, which
+/// the tables did not measure as a root.
 pub fn root_is_a_literal(expression: &Expression) -> bool {
     match expression.root() {
         Root::Call(root) if is(root, "polars.lit") => true,
@@ -100,16 +100,16 @@ pub fn located_operands<'a>(
     found
 }
 
-/// An expression that begins with a literal the tables did not measure, and where it is.
+/// An expression whose root is a literal the tables did not measure, and its location.
 pub struct LiteralCause<'a> {
     pub location: Location,
     pub expression: &'a Expression,
 }
 
-/// The expressions that `call`, at `at`, is given and that begin with a literal, except the
-/// literals the tables measured, and those inside what it is given, at any depth: Polars folds `b /
-/// null` into a null as it does a null that is given to a comparison, and a literal that the call
-/// it is given to is an operand of is as much a value of one as one that begins the operand.
+/// The expressions with a literal root that `call`, at `at`, is given, except the literals the
+/// tables measured, and those inside what it is given, at any depth: Polars folds `b / null` into a
+/// null as it does a null that is given to a comparison, and a literal that the call it is given to
+/// is an operand of is as much a value of one as one at the root of the operand.
 pub fn operand_causes<'a>(call: &'a Call, at: &Location, pivot: bool) -> Vec<LiteralCause<'a>> {
     let mut found = Vec::new();
     for (parameter, location, operand) in located_operands(call, at) {
@@ -120,7 +120,8 @@ pub fn operand_causes<'a>(call: &'a Call, at: &Location, pivot: bool) -> Vec<Lit
     found
 }
 
-/// `expression`, at `location`, if it begins with a literal, and the expressions inside it that do.
+/// `expression`, at `location`, if its root is a literal, and the expressions inside it whose root
+/// is one.
 /// What stands for a literal is replaced whole, with the methods that belong to it, so only the
 /// methods after those are looked into.
 fn causes_inside<'a>(
@@ -154,7 +155,7 @@ fn causes_inside<'a>(
     }
 }
 
-/// How many methods of an expression that begins with a literal belong to what stands for the
+/// How many methods of an expression with a literal root belong to what stands for the
 /// literal: zero for a literal, and for a condition its values and the predicates between them.
 pub fn methods_of_the_literal(expression: &Expression) -> usize {
     match expression.root() {
@@ -278,7 +279,7 @@ mod tests {
     }
 
     fn expression_from(root: Call, methods: Vec<Call>) -> Expression {
-        checked_expression(Root::Call(root), methods).expect("a chain")
+        checked_expression(Root::Call(root), methods).expect("an expression")
     }
 
     fn column(name: &str) -> Call {

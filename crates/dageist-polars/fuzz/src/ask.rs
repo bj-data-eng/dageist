@@ -42,8 +42,8 @@ fn check_pattern(text: &str) -> Result<(), PatternError> {
         .map_err(|error| PatternError::new(error.to_string()))
 }
 
-/// What is connected to the step, by name: its tables, and the values and lists an expression
-/// begins with, as the literals they are.
+/// What is connected to the step, by name: its tables, and the values and lists that can be the
+/// root of an expression, as the literals they are.
 #[derive(Clone, Copy)]
 pub struct Connected<'a> {
     tables: &'a dyn Fn(&str) -> Option<LazyFrame>,
@@ -227,8 +227,8 @@ pub fn expression_at<'a>(step: &'a Step, location: &Location) -> Option<&'a Expr
     }
 }
 
-/// Whether `expression` begins with a numeric literal without an explicit dtype: an integer or a
-/// float literal that is given no dtype.
+/// Whether the root of `expression` is a numeric literal without an explicit dtype: an integer or
+/// a float literal.
 pub fn root_is_a_numeric_literal_without_dtype(expression: &Expression) -> bool {
     matches!(expression.root(), Root::Call(call)
         if call.entry_id() == "polars.lit"

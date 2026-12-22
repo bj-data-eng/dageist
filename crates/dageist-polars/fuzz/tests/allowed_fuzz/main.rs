@@ -121,7 +121,7 @@ fn env_focus() -> Option<Focus> {
     let text = match std::env::var("DAGEIST_FUZZ_FOCUS") {
         Ok(text) => text,
         Err(std::env::VarError::NotPresent) => return None,
-        Err(std::env::VarError::NotUnicode(_)) => panic!("DAGEIST_FUZZ_FOCUS is not text"),
+        Err(std::env::VarError::NotUnicode(_)) => panic!("DAGEIST_FUZZ_FOCUS is not Unicode"),
     };
     Focus::parse(&text).unwrap_or_else(|refusal| panic!("{refusal}"))
 }
@@ -165,13 +165,13 @@ fn parse_integer(name: &str, text: &str) -> Result<u64, String> {
         .map_err(|_| format!("{name} is {text:?}, which is not an integer"))
 }
 
-/// The integer `name` is set to, if it is set. A setting that is no number is refused rather than
-/// ignored.
+/// The integer `name` is set to, if it is set. A setting that is not an integer is refused rather
+/// than ignored.
 fn env_integer(name: &str) -> Option<u64> {
     let text = match std::env::var(name) {
         Ok(text) => text,
         Err(std::env::VarError::NotPresent) => return None,
-        Err(std::env::VarError::NotUnicode(_)) => panic!("{name} is not text"),
+        Err(std::env::VarError::NotUnicode(_)) => panic!("{name} is not Unicode"),
     };
     Some(parse_integer(name, &text).unwrap_or_else(|refusal| panic!("{refusal}")))
 }
@@ -628,7 +628,7 @@ fn a_case_of_another_revision_or_not_written_canonically_is_refused() {
 }
 
 #[test]
-fn a_setting_that_is_no_number_is_refused_and_says_which() {
+fn a_setting_that_is_not_an_integer_is_refused_and_says_which() {
     assert_eq!(parse_integer("DAGEIST_FUZZ_START", " 1_235 "), Ok(1235));
     let refusal = parse_integer("DAGEIST_FUZZ_COUNTED", "12 cases").unwrap_err();
     assert!(

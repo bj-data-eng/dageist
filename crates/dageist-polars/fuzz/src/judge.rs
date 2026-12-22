@@ -1118,7 +1118,7 @@ enum Names {
     Differ(String),
     /// The walk gives no names of what the step writes, in words.
     NotKnown(String),
-    /// The walk gives the item no expression and Polars plans no column for it.
+    /// The walk gives the item no expression and Polars resolves no column for it.
     None,
 }
 

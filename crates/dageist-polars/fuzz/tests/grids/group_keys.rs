@@ -8,25 +8,25 @@
 //! - as an operand or an argument of a literal;
 //! - in a condition;
 //! - read per sub-list;
-//! - reduced to one value;
+//! - reduced to a scalar;
 //! - made of what is reduced.
 //!
 //! Other keys make no values: a literal, a method of a literal that takes some of its values, a
 //! connected list, a `Struct`, a string or a condition of literals.
 //!
-//! At schema resolution Polars' streaming engine plans the groups of a group by by sizing them from
-//! a column of the table, and where no key depends on the table, one key is not one value and every
-//! aggregate reads no column either, as the count of the groups does, the projection has pruned the
-//! table to no column, and the query plan panics. The engine asks Polars' own analysis of each key
-//! where it builds a group by that counts its groups: whether it depends on the table, as a column,
-//! the rows or a window over them does, and whether it is a scalar. The engine refuses the group
-//! by, by the rule `group-keys-depend-on-the-table`, before Polars is asked, where no key depends
-//! on the table and one is not one value. Polars is asked of the document by the harness's asker,
-//! which builds through the catalogue's functions and holds no check of the keys, and of a query
-//! plan written by hand for the keys that read a connected list. Every call makes three values. A
-//! key that is a window over a literal of the values of a call is held in `window_keys`, in a
-//! process of its own: Polars gives such a key values it never wrote, and may read memory it does
-//! not hold.
+//! At schema resolution, in its query plan, Polars' streaming engine sizes the groups of a group by
+//! from a column of the table. The query plan panics where all of these are true: no key depends on
+//! the table, one key is not a scalar, and every aggregate reads no column either, as the count of
+//! the groups does. The projection has then pruned the table to no column. The engine asks Polars'
+//! own analysis of each key where it builds a group by that counts its groups: whether it depends
+//! on the table, as a column, the rows or a window over them does, and whether it is a scalar.
+//! Where every key is independent of the table and one key is not a scalar, the engine refuses the
+//! group by before Polars is asked. It refuses by the rule `group-keys-depend-on-the-table`. Polars
+//! is asked of the document by the harness's asker, which builds through the catalogue's functions
+//! and holds no check of the keys, and of a query plan written by hand for the keys that read a
+//! connected list. Every call makes three values. A key that is a window over a literal of the
+//! values of a call is held in `window_keys`, in a process of its own: Polars gives such a key
+//! values it never wrote, and may read memory it does not hold.
 
 use std::sync::LazyLock;
 
@@ -173,9 +173,10 @@ pub(super) fn made(entry: &Entry) -> Result<Value, String> {
             "polars.int_range",
             json!({ "start": integer_literal(0), "end": integer_literal(3) }),
         ),
-        // The value is given its dtype: a literal looked up in an untyped repeat that is imploded
-        // panics Polars where it makes the series of the untyped value (`scalar/mod.rs:101`), in a
-        // select as in a group by, which is no matter of the keys of a group by.
+        // The value is given its dtype. A literal looked up in an imploded repeat without an
+        // explicit dtype panics Polars where it makes the series of the value
+        // (`scalar/mod.rs:101`). This happens in a select as in a group by, and is independent of
+        // the keys of a group by.
         "polars.repeat" => calls(
             "polars.repeat",
             json!({ "value": integer_literal(1), "n": integer_literal(3), "dtype": dtype("Int64") }),
@@ -402,11 +403,11 @@ fn shapes() -> Vec<Shape> {
     );
     for (label, last) in [
         (
-            "the length of the lists of the call's text",
+            "the length of the lists of the call's strings",
             "Expr.list.len",
         ),
         (
-            "the largest of the lists of the call's text",
+            "the largest of the lists of the call's strings",
             "Expr.list.max",
         ),
     ] {
@@ -574,7 +575,7 @@ fn shapes() -> Vec<Shape> {
         Box::new(move |c| unnested(&with_method(c, "Expr.value_counts", json!({})))),
     );
     add(
-        "the unnested groups of the text of a literal",
+        "the unnested groups of a string literal",
         Box::new(move |_| {
             unnested(&with_method(
                 &string_literal("ab"),
@@ -584,7 +585,7 @@ fn shapes() -> Vec<Shape> {
         }),
     );
     add(
-        "the unnested groups of the call's text",
+        "the unnested groups of the call's strings",
         Box::new(move |c| {
             let cast_to_string = with_method(c, "Expr.cast", json!({ "dtype": dtype("String") }));
             unnested(&with_method(
@@ -764,7 +765,7 @@ fn shapes() -> Vec<Shape> {
             json!({ "lower_bound": integer_literal(0), "upper_bound": integer_literal(5) }),
         ),
         (
-            "a literal cast to text",
+            "a literal cast to String",
             one(),
             "Expr.cast",
             json!({ "dtype": dtype("String") }),
@@ -1013,10 +1014,10 @@ fn known() -> Vec<Known<Kind>> {
             "keys",
             ["a literal over the call", "the sum of a literal over the call"],
         ),
-        "the tables of allowed combinations refuse a count of values that the data or the arguments \
-         decide in the partition of a window, as Polars does where its rows are not that count, and \
-         the walk applies the table to a key of a group by, which Polars takes where no column of the \
-         table meets the count: stricter by design",
+        "the tables of allowed combinations refuse a count of values that the data or the \
+         arguments decide in the partition of a window, as Polars does where its rows are not that \
+         count. The walk applies the table to a key of a group by. Polars takes such a key where \
+         no column of the table is beside the count: stricter by design",
     )
     .saying("over.partition_by"),
     Known::new(

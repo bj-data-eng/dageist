@@ -203,8 +203,8 @@ fn is_in_given_what_is_nested_as_the_value_it_follows_is_refused_by_a_rule_that_
     // collection imploded, which gives the same answer.
     for (name, receiver, other) in [
         ("integers", "a", "b"),
-        ("text", "s", "t"),
-        ("integers and text", "a", "s"),
+        ("strings", "s", "t"),
+        ("integers and strings", "a", "s"),
         ("lists", "l", "l"),
     ] {
         let given = col_then(receiver, vec![is_in(column_argument(other))]);
@@ -247,8 +247,8 @@ fn is_in_given_a_numeric_literal_is_refused_by_the_same_rule() {
 #[test]
 fn a_literal_looked_up_in_a_literal_is_refused_and_not_run_into_a_panic() {
     // Python Polars 2.2.0 panics on `pl.lit(5).is_in(pl.lit(1))`. An integer literal without an
-    // explicit dtype adapts to what it meets, so the walk cannot tell its dtype, and the step is
-    // refused as it is built, by the same rule, before Polars is asked of the call.
+    // explicit dtype adapts to the other operand, so the walk cannot tell its dtype, and the step
+    // is refused as it is built, by the same rule, before Polars is asked of the call.
     let given = expression_from(
         call("polars.lit", json!({ "value": { "integer": 5 } })),
         vec![is_in(integer_literal(1))],

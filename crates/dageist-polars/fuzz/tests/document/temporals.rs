@@ -1,7 +1,7 @@
 //! What the functions that make a `Date`, a `Time`, a `Datetime` or a `Duration` out of parts, or
 //! out of a count since the Unix epoch, do in a step, on the document-timing sample, whose
 //! `row_days` column holds `0, 2, 2, 0, 2, 2, 1`. The expected cells are worked out by hand from
-//! those seven numbers and from the calendar, and the dtypes are what Python Polars documents for
+//! those seven integers and from the calendar, and the dtypes are what Python Polars documents for
 //! each function.
 
 use dageist_editor::document::{Document, Outcome, Report};
@@ -78,7 +78,7 @@ fn made(function: &str, arguments: Value) -> Value {
     expression_from(call(function, arguments), vec![])
 }
 
-/// The days of the sample, one more than each number: `1, 3, 3, 1, 3, 3, 2`.
+/// The days of the sample, one more than each integer: `1, 3, 3, 1, 3, 3, 2`.
 fn days_from_one() -> Value {
     col_then(
         "row_days",
@@ -120,7 +120,7 @@ fn a_time_is_made_of_the_parts_given_and_zero_for_those_not() {
             "00:30:00", "02:30:00", "02:30:00", "00:30:00", "02:30:00", "02:30:00", "01:30:00",
         ])
     );
-    // Given no part, it is midnight, one value.
+    // Given no part, it is midnight, a scalar.
     let midnight = selecting(made("polars.time", json!({})));
     assert_eq!(dtype_of(&midnight), DataType::Time);
 }

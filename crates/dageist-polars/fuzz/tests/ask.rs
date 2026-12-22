@@ -119,7 +119,8 @@ fn a_sample_within_what_is_asked_is_asked_of_polars() {
         let table = table_for(entry);
         let connected = Connected::tables(&|_| None);
         let rows = ask::collect(&given, 0, &table, connected, 10).expect("rows");
-        // The sample of the column is two values, and the sample of each list is one for each row.
+        // The sample of the column is two values. `list.sample` gives one value per row, the sample
+        // of its sub-list.
         let expected = if entry == "Expr.sample" { 2 } else { 3 };
         assert_eq!(rows.height(), expected, "{entry}");
     }

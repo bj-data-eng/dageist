@@ -18,7 +18,7 @@ use serde_json::{Value, json};
 
 use super::support;
 
-/// How the length of the round is given.
+/// How `every`, the duration of the round, is given.
 #[derive(Clone, Copy)]
 enum Every {
     Literal(&'static str),
@@ -51,9 +51,9 @@ fn lengths() -> Choices<Every> {
     Choices::of(
         "every",
         [
-            ("typed 1ns", Every::Literal("1ns")),
-            ("typed 1ms", Every::Literal("1ms")),
-            ("typed 1d", Every::Literal("1d")),
+            ("the literal 1ns", Every::Literal("1ns")),
+            ("the literal 1ms", Every::Literal("1ms")),
+            ("the literal 1d", Every::Literal("1d")),
             ("a column of 1ns", Every::Column("e_nanosecond")),
             ("a column of 1d", Every::Column("e_day")),
             ("a column of 0d", Every::Column("e_nothing")),
@@ -76,7 +76,7 @@ fn every_of(every: Every) -> Value {
 
 fn case(point: &Point) -> Result<Case, String> {
     let receiver = point.receiver.as_ref().expect("a receiver");
-    let every = point.every.expect("a length");
+    let every = point.every.expect("a duration");
     let mut working = World::get().of(&[&receiver.label]);
     for (name, length) in [
         ("e_nanosecond", "1ns"),

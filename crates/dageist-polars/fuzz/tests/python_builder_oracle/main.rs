@@ -43,7 +43,7 @@ enum Expected {
 fn make_fixtures(source: &DataFrame) -> Vec<Fixture> {
     let frames = axes::entries("step", Applies::Frame);
     let expressions = axes::entries("expression method", Applies::Expression);
-    let functions = axes::entries("expression start", Applies::Function);
+    let functions = axes::entries("root function", Applies::Function);
     let parameters = axes::expression_parameters("operand");
     let slice = frames.get("LazyFrame.slice").unwrap().id().as_str();
     let select = frames.get("LazyFrame.select").unwrap().id().as_str();
@@ -328,7 +328,7 @@ fn reason(entry: &Entry) -> &'static str {
         Applies::Expression => {
             "no representative of this remaining expression method is in the batch"
         }
-        Applies::Function => "no explicit invocation of this expression start is in the batch",
+        Applies::Function => "no explicit call of this root function is in the batch",
         Applies::Grouped => "the batch has no complete grouped step",
         Applies::Condition => "the batch has no complete conditional expression",
     }

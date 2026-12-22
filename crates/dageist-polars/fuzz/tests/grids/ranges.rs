@@ -316,7 +316,7 @@ fn compare(report: &Ran, required: Option<bool>) -> Judged<Verdict> {
     Judged::new(verdict).decided_by(report.decided_by)
 }
 
-const DST_CASE: &str = "datetime_range by the day across a change of clock";
+const DST_CASE: &str = "datetime_range by the day across a DST transition";
 const DST_ASSERTION: &str = "assertion failed: size >= ts.len()";
 
 fn panic_message(payload: &(dyn std::any::Any + Send)) -> &str {
@@ -449,7 +449,7 @@ fn components_of(text: &str) -> Vec<(&'static str, i64)> {
     let mut parts = Vec::new();
     let mut numbers = day
         .split('-')
-        .map(|number| number.parse::<i64>().expect("a number"));
+        .map(|number| number.parse::<i64>().expect("an integer"));
     if !day.is_empty() && day.contains('-') {
         for name in ["year", "month", "day"] {
             parts.push((name, numbers.next().expect("a part of a date")));
@@ -460,7 +460,7 @@ fn components_of(text: &str) -> Vec<(&'static str, i64)> {
         let (whole_seconds, fraction) = clock.split_once('.').unwrap_or((clock, ""));
         let mut numbers = whole_seconds
             .split(':')
-            .map(|number| number.parse::<i64>().expect("a number"));
+            .map(|number| number.parse::<i64>().expect("an integer"));
         for name in ["hour", "minute", "second"] {
             parts.push((name, numbers.next().expect("a part of a time")));
         }
@@ -624,7 +624,7 @@ fn literal_counts() -> Vec<LiteralCount> {
             ]),
         ),
         ran(
-            "int_range from a context to itself",
+            "int_range from an integer to itself",
             int_range(vec![
                 ("start", integer_literal(5)),
                 ("end", integer_literal(5)),
@@ -634,9 +634,9 @@ fn literal_counts() -> Vec<LiteralCount> {
             "int_range given only the end",
             int_range(vec![("start", integer_literal(5))]),
         ),
-        ran("int_range given nothing", int_range(vec![])),
+        ran("int_range given no argument", int_range(vec![])),
         ran(
-            "int_range of a step past the end",
+            "int_range of a step larger than its end",
             int_range(vec![
                 ("start", integer_literal(0)),
                 ("end", integer_literal(3)),
@@ -769,7 +769,7 @@ fn literal_counts() -> Vec<LiteralCount> {
             )),
         ),
         ran(
-            "date_range by a day past the end",
+            "date_range by an interval longer than the range",
             date_range(with(
                 both("2024-01-01", "2024-01-10"),
                 vec![("interval", interval("30d"))],
@@ -963,7 +963,7 @@ fn literal_counts() -> Vec<LiteralCount> {
             )),
         ),
         ran(
-            "datetime_range of one moment closed left",
+            "datetime_range from a datetime to itself closed left",
             datetime_range(with(
                 at("2024-01-01 00:00:00", "2024-01-01 00:00:00"),
                 vec![("interval", interval("1h")), ("closed", choice("left"))],
@@ -1148,14 +1148,14 @@ fn literal_counts() -> Vec<LiteralCount> {
             ]),
         ),
         ran(
-            "repeat none",
+            "repeat zero times",
             repeat(vec![
                 ("value", integer_literal(1)),
                 ("n", integer_literal(0)),
             ]),
         ),
         ran(
-            "repeat text",
+            "repeat a string",
             repeat(vec![
                 (
                     "value",
@@ -1215,7 +1215,7 @@ fn never_a_range() -> Vec<(&'static str, Value)> {
     };
     vec![
         (
-            "a step of nothing",
+            "a step of zero",
             int_range(vec![
                 ("start", integer_literal(0)),
                 ("end", integer_literal(3)),
@@ -1223,7 +1223,7 @@ fn never_a_range() -> Vec<(&'static str, Value)> {
             ]),
         ),
         (
-            "an unsigned byte below nothing",
+            "a negative start as an unsigned byte",
             int_range(vec![
                 ("start", integer_literal(-1)),
                 ("end", integer_literal(3)),
@@ -1284,7 +1284,7 @@ fn never_a_range() -> Vec<(&'static str, Value)> {
             )),
         ),
         (
-            "an interval of nothing",
+            "a zero interval",
             date_range(with(
                 both("2024-01-01", "2024-01-10"),
                 vec![("interval", interval("0d"))],
@@ -1305,7 +1305,7 @@ fn never_a_range() -> Vec<(&'static str, Value)> {
             )),
         ),
         (
-            "an interval below nothing that goes forward",
+            "a negative interval that goes forward",
             date_range(with(
                 both("2024-01-01", "2024-01-10"),
                 vec![("interval", interval("-1d"))],
@@ -1322,14 +1322,14 @@ fn never_a_range() -> Vec<(&'static str, Value)> {
             ]),
         ),
         (
-            "a start that is a number",
+            "an integer start",
             date_range(vec![
                 ("start", integer_literal(0)),
                 ("end", integer_literal(5)),
             ]),
         ),
         (
-            "a start that is text",
+            "a string start",
             date_range(vec![
                 ("start", lit(json!({ "value": { "string": "2024-01-01" } }))),
                 ("end", date("2024-01-10")),
@@ -1346,7 +1346,7 @@ fn never_a_range() -> Vec<(&'static str, Value)> {
             )),
         ),
         (
-            "an hour that is none of a zone's",
+            "a non-existent datetime in a time zone",
             datetime_range(with(
                 vec![
                     ("start", datetime("2024-03-31 02:30:00")),
@@ -1359,7 +1359,7 @@ fn never_a_range() -> Vec<(&'static str, Value)> {
             )),
         ),
         (
-            "an hour that is two of a zone's",
+            "an ambiguous datetime in a time zone",
             datetime_range(with(
                 vec![
                     ("start", datetime("2024-10-27 02:30:00")),
@@ -1392,7 +1392,7 @@ fn never_a_range() -> Vec<(&'static str, Value)> {
             )),
         ),
         (
-            "a start that is a number",
+            "an integer start",
             datetime_range(vec![
                 ("start", integer_literal(0)),
                 ("end", integer_literal(5)),
@@ -1419,7 +1419,7 @@ fn never_a_range() -> Vec<(&'static str, Value)> {
             time_range(with(vec![], vec![("interval", interval("1h1d"))])),
         ),
         (
-            "a time interval below nothing that goes forward",
+            "a negative time interval that goes forward",
             time_range(with(
                 vec![("start", time("00:00:00")), ("end", time("05:00:00"))],
                 vec![("interval", interval("-1h"))],
@@ -1433,7 +1433,7 @@ fn never_a_range() -> Vec<(&'static str, Value)> {
             ]),
         ),
         (
-            "samples below nothing",
+            "a negative count of samples",
             linear_space(vec![
                 ("start", integer_literal(0)),
                 ("end", integer_literal(1)),
@@ -1449,7 +1449,7 @@ fn never_a_range() -> Vec<(&'static str, Value)> {
             ]),
         ),
         (
-            "a start that is text",
+            "a string start",
             linear_space(vec![
                 ("start", lit(json!({ "value": { "string": "a" } }))),
                 ("end", lit(json!({ "value": { "string": "b" } }))),
@@ -1465,7 +1465,7 @@ fn never_a_range() -> Vec<(&'static str, Value)> {
             ]),
         ),
         (
-            "repeats below nothing",
+            "a negative count of repeats",
             repeat(vec![
                 ("value", integer_literal(1)),
                 ("n", integer_literal(-1)),
@@ -1479,7 +1479,7 @@ fn never_a_range() -> Vec<(&'static str, Value)> {
             ]),
         ),
         (
-            "a count of repeats that is text",
+            "a string count of repeats",
             repeat(vec![
                 ("value", integer_literal(1)),
                 ("n", lit(json!({ "value": { "string": "2" } }))),
@@ -1566,12 +1566,12 @@ fn head(count: i64) -> Value {
     call("Expr.head", json!({ "n": integer_literal(count) }))
 }
 
-/// The forms an argument takes: one value, the one value that `head` took of a scalar, a count
-/// of two values, and the rows.
+/// The forms an argument takes: a scalar, the scalar that `head` took of a scalar, a count of two
+/// values, and the rows.
 fn forms(column: &str) -> Vec<(&'static str, Value)> {
     vec![
         (
-            "one value",
+            "a scalar",
             on_column(column, vec![call("Expr.first", json!({}))]),
         ),
         (
@@ -1724,7 +1724,7 @@ fn parameter_cases() -> Choices<Value> {
 }
 
 #[test]
-fn every_parameter_of_a_range_is_given_one_value_as_polars_asks_in_every_context() {
+fn every_parameter_of_a_range_is_given_a_scalar_as_polars_asks_in_every_context() {
     Grid::<(Option<Value>, Option<RangeContext>)>::new("range-parameter-contexts")
         .axis(parameter_cases(), |point, start| {
             point.0 = Some(start.clone())
@@ -1991,7 +1991,7 @@ fn slice_grid(
         .axis(Choices::of("range", ranges_to_slice()), |point, start| {
             point.0.clone_from(start)
         })
-        .axis(Choices::of("chain", firsts), |point, methods| {
+        .axis(Choices::of("methods", firsts), |point, methods| {
             point.1.clone_from(methods)
         })
         .axis(Choices::of("cut", negative_slices()), |point, cut| {
@@ -2043,7 +2043,7 @@ fn then(expression: &Value, methods: Vec<Value>) -> Value {
     let mut extended = expression.clone();
     let after = extended["expression"]["methods"]
         .as_array_mut()
-        .expect("the links of a chain");
+        .expect("the methods of the expression");
     after.extend(methods);
     extended
 }
@@ -2053,8 +2053,8 @@ fn a_slice_by_a_negative_length_is_refused_of_a_value_with_a_column_and_of_one_w
  {
     // Python Polars 2.2.0 casts the length to an unsigned integer where it slices a value, so a
     // negative length is refused whether the value has a column in it or not: of an expression that
-    // meets a range as an operand, a branch, a predicate or a fill, of a literal that is no range,
-    // and of a column that meets a range.
+    // has a range as an operand, a branch, a predicate or a fill, of a literal that is no range,
+    // and of a column combined with a range.
     let ten = || {
         int_range(vec![
             ("start", integer_literal(0)),
@@ -2112,15 +2112,15 @@ fn a_slice_by_a_negative_length_is_refused_of_a_value_with_a_column_and_of_one_w
     // Each is a value with no column in it, and the methods that follow it before the slice.
     let literals: Vec<(&str, Value)> = vec![
         (
-            "a number and a range",
+            "an integer literal and a range",
             on(literal(1), vec![with("Expr.add", "other", ten())]),
         ),
         (
-            "a number and a range, accumulated",
+            "an integer literal and a range, accumulated",
             on(literal(1), vec![with("Expr.add", "other", ten()), cum()]),
         ),
         (
-            "a number to the power of a range, accumulated",
+            "an integer literal to the power of a range, accumulated",
             on(literal(3), vec![with("Expr.pow", "exponent", ten()), cum()]),
         ),
         (
@@ -2135,7 +2135,7 @@ fn a_slice_by_a_negative_length_is_refused_of_a_value_with_a_column_and_of_one_w
             ),
         ),
         (
-            "a number filled by a range, accumulated",
+            "an integer literal filled by a range, accumulated",
             on(
                 literal(3),
                 vec![with("Expr.fill_null", "value", ten()), cum()],
@@ -2146,7 +2146,7 @@ fn a_slice_by_a_negative_length_is_refused_of_a_value_with_a_column_and_of_one_w
             then(&when(boolean(true), ten(), ten()), vec![cum()]),
         ),
         (
-            "membership of a number in a range, counted",
+            "membership of an integer literal in a range, counted",
             on(
                 literal(1),
                 vec![
@@ -2156,7 +2156,7 @@ fn a_slice_by_a_negative_length_is_refused_of_a_value_with_a_column_and_of_one_w
             ),
         ),
         (
-            "a number times a repeat, sorted",
+            "an integer literal times a repeat, sorted",
             on(
                 literal(2),
                 vec![
@@ -2172,8 +2172,11 @@ fn a_slice_by_a_negative_length_is_refused_of_a_value_with_a_column_and_of_one_w
                 ],
             ),
         ),
-        ("a number", on(literal(5), vec![])),
-        ("a number, accumulated", on(literal(5), vec![cum()])),
+        ("an integer literal", on(literal(5), vec![])),
+        (
+            "an integer literal, accumulated",
+            on(literal(5), vec![cum()]),
+        ),
         // A connected value and a connected list are literals of their dtype to Polars.
         ("a connected value", on(input("v"), vec![])),
         (
@@ -2198,7 +2201,7 @@ fn a_slice_by_a_negative_length_is_refused_of_a_value_with_a_column_and_of_one_w
             on(input("lst"), vec![call("Expr.sum", json!({}))]),
         ),
         (
-            "a number and one",
+            "an integer literal and one",
             on(
                 literal(5),
                 vec![with("Expr.add", "other", integer_literal(1))],
@@ -2237,7 +2240,7 @@ fn a_slice_by_a_negative_length_is_refused_of_a_value_with_a_column_and_of_one_w
             ),
         ),
         (
-            "the contexts of a range in a column, accumulated",
+            "the values of a column at the indices of a range, accumulated",
             on_column(
                 "a",
                 vec![with("Expr.gather", "indices", four()), cum(), head()],
@@ -2258,8 +2261,8 @@ fn a_slice_by_a_negative_length_is_refused_of_a_value_with_a_column_and_of_one_w
             ),
         ),
     ];
-    // A range that begins the expression and a column that is added to it: a column is in the
-    // value, and the slice is refused.
+    // A range at the root of the expression, with a column added to it: a column is in the value,
+    // and the slice is refused.
     let mut controls = controls;
     for (cut_name, cut) in cuts() {
         let name = match cut_name {

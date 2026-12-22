@@ -167,7 +167,7 @@ fn a_value_is_written_as_polars_writes_it_and_a_null_value_has_no_string() {
                 AnyValue::StringOwned("late".into()),
             )),
         )
-        .expect("text");
+        .expect("a string");
     inputs
         .add_parameter(
             "nothing",

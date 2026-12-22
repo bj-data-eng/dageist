@@ -252,7 +252,7 @@ fn a_change_is_the_part_of_the_value_n_rows_before_that_a_value_has_grown_by() {
     assert_eq!(shown[0], None);
     let found: Vec<f64> = shown[1..]
         .iter()
-        .map(|cell| cell.as_deref().expect("a number").parse().expect("a float"))
+        .map(|cell| cell.as_deref().expect("a value").parse().expect("a float"))
         .collect();
     let wanted = [2.0, 0.0, -2.0 / 3.0, 2.0, 0.0, -1.0 / 3.0];
     for (found, wanted) in found.iter().zip(wanted) {

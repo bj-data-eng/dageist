@@ -158,7 +158,7 @@ fn what_is_trimmed_or_tested_for_must_be_a_string_or_a_value_polars_casts_to_one
             &insertion_point,
             &Chosen::default().with_arguments(&[(parameter, Representative::Int64)]),
         );
-        assert!(number.refusal().is_some(), "{id} is refused a number");
+        assert!(number.refusal().is_some(), "{id} is refused an integer");
     }
     assert_eq!(
         selected(
@@ -239,7 +239,7 @@ fn a_count_of_characters_is_cast_to_an_integer_so_a_float_is_taken_and_a_string_
         Seen::Ran(_)
     ));
     // Polars, called straight, takes a column of floats as the number of characters and refuses one
-    // of strings, whose rows are not numbers.
+    // of strings, which is not numeric.
     assert!(matches!(
         selected(
             Representative::String,
@@ -332,10 +332,10 @@ fn a_split_may_be_in_a_join_key_as_polars_joins_on_a_list_of_strings() {
         );
         assert!(verdict.is_allowed(), "{outer:?}: {verdict:?}");
     }
-    // A cast of a string to an integer is no way to meet it: the key that the other table has is a
-    // list of the same strings, and the list is not cast. The other key is an integer column, for
-    // Python Polars 2.2.0's streaming engine does not evaluate a key where the other side has no
-    // key that holds a value.
+    // A cast of a string to an integer leaves the keys unmatched: the key that the other table has
+    // is a list of the same strings, and the list is not cast. The other key is an integer column,
+    // for Python Polars 2.2.0's streaming engine does not evaluate a key where the other side
+    // has no key that holds a value.
     assert!(!joins_on(split().cast(DataType::Int64), col("rk")));
 }
 

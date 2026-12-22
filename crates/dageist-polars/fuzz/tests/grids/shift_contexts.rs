@@ -9,8 +9,8 @@
 //! column, which is read, a filter's predicate answers a null test or a comparison and panics where
 //! a test of whether the values are unique reads them, and a method that reads the values, such as
 //! the maximum or the count of distinct values, reads them before whatever follows it. The walk
-//! does not follow the shift to a context: it requires the fill to have an explicit dtype, wherever
-//! the shift stands. The grid of the shift's fill crosses the methods the unresolved literal is
+//! does not follow the shift to a context: it requires the fill to have an explicit dtype in every
+//! context. The grid of the shift's fill crosses the methods the unresolved literal is
 //! followed by in a select and in a group by; this one crosses the contexts the tables measure with
 //! what follows the shift, for the fills that stand for them, and asks Polars in the in-memory and
 //! the streaming engine, as the grids of the other calls Polars panics on do.
@@ -86,18 +86,18 @@ fn follows() -> Choices<Then> {
 }
 
 /// The fills that stand for the others: a numeric literal without an explicit dtype, an integer and
-/// a float, alone and through a method that leaves its dtype unresolved, and numbers of a dtype of
-/// their own. The walk follows an unresolved literal through each method alike in every context,
-/// which the grid of the shift's fill holds to Polars for every method in a select and in a group
-/// by.
+/// a float, alone and through a method that leaves its dtype unresolved, and numeric literals of a
+/// dtype of their own. The walk follows an unresolved literal through each method alike in every
+/// context, which the grid of the shift's fill holds to Polars for every method in a select and in
+/// a group by.
 fn standing() -> Choices<Value> {
     fills().keep_unless(|label, _| {
         let stands = matches!(
             label,
-            "an open integer, no call"
-                | "an open integer, Expr.abs"
-                | "an open number with a fraction, no call"
-                | "an open number with a fraction, Expr.abs"
+            "a dynamic integer, no call"
+                | "a dynamic integer, Expr.abs"
+                | "a dynamic float, no call"
+                | "a dynamic float, Expr.abs"
                 | "an Int32 literal"
                 | "a Float64 literal"
         );
@@ -180,10 +180,10 @@ const TEMPORAL_COLUMNS: [&str; 5] = [
 /// The fills that are a numeric literal without an explicit dtype, an integer and a float, alone
 /// and through a method that leaves its dtype unresolved.
 const LITERALS_WITHOUT_DTYPE: [&str; 4] = [
-    "an open integer, no call",
-    "an open integer, Expr.abs",
-    "an open number with a fraction, no call",
-    "an open number with a fraction, Expr.abs",
+    "a dynamic integer, no call",
+    "a dynamic integer, Expr.abs",
+    "a dynamic float, no call",
+    "a dynamic float, Expr.abs",
 ];
 
 /// What follows the shift in the cells that read the values and are not elementwise.

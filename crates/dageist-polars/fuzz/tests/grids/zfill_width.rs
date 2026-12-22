@@ -94,8 +94,8 @@ fn widths() -> Choices<Width> {
     Choices::of(
         "width",
         [
-            ("below nothing", Width::Integer(-1)),
-            ("none", Width::Integer(0)),
+            ("negative", Width::Integer(-1)),
+            ("zero", Width::Integer(0)),
             ("one", Width::Integer(1)),
             ("under the most", Width::Integer(MOST - 1)),
             ("the most", Width::Integer(MOST)),
@@ -124,7 +124,7 @@ fn sources() -> Choices<Source> {
 
 fn strings() -> Choices<PaddedString> {
     Choices::of(
-        "text",
+        "strings",
         [
             ("short strings", PaddedString::Short),
             ("strings of 5,000 characters", PaddedString::Long),
@@ -140,7 +140,7 @@ fn rows() -> Choices<usize> {
 fn width_json(width: Width, source: Source) -> Value {
     let null = || {
         literals::null_of(Representative::Int64)
-            .expect("a null of a whole dtype")
+            .expect("a null of an integer dtype")
             .expression()
     };
     match (source, width) {
@@ -266,7 +266,7 @@ fn known() -> Vec<Known<Kind>> {
             Kind::Stricter,
             Pattern::new()
                 .is("width", "two past the most")
-                .is("text", "strings of 5,000 characters"),
+                .is("strings", "strings of 5,000 characters"),
             "a string of 5,000 characters padded to 65,537 has a padding of 60,537, which Polars \
              writes, and the engine refuses by the width, which is stricter by design, for the \
              walk cannot tell the strings the rows hold: the cell holds the width Polars could pad",
@@ -315,12 +315,12 @@ fn known() -> Vec<Known<Kind>> {
         Known::new(
             Kind::Stricter,
             Pattern::new()
-                .is("width", "below nothing")
+                .is("width", "negative")
                 .is("source", "a sum literal")
                 .is("table", "no rows"),
             "the check makes a width of numeric literals an expression that Polars no longer folds \
              into a literal, so that it casts a negative width to an unsigned integer over a table \
-             of zero rows too, where it skips the cast of a literal that no string meets: stricter \
+             of zero rows too, where it skips the cast of a literal that pads no string: stricter \
              by design",
         )
         .saying("conversion from"),
@@ -370,7 +370,7 @@ fn known_joins_of_no_rows_in_the_worker() -> [Known<Kind>; 2] {
         line(Pattern::new().is("source", "a sum literal").one_of(
             "width",
             [
-                "below nothing",
+                "negative",
                 "one past the most",
                 "two past the most",
                 "a hundred thousand",

@@ -118,8 +118,8 @@ pub(super) fn method(
 
 /// The width the tables measure `list.to_array` at, the one they measure arrays at, and the lists
 /// that have it: Polars refuses a list of another width at execution, which the data decide, so the
-/// lists the sample holds, of a scalar or two, are sliced to the first value and written twice, as
-/// `to_array` is asked of lists of two values, a null staying a null.
+/// lists the sample holds, of one or two values, are sliced to the first value and written twice,
+/// as `to_array` is asked of lists of two values, a null staying a null.
 fn lists_of_the_width(lists: Expr) -> Result<Expr, BuildError> {
     let first = || lists.clone().list().head(polars::prelude::lit(1));
     polars::prelude::concat_list([first(), first()]).map_err(|error| BuildError::WrongKind {
@@ -151,8 +151,8 @@ pub(super) fn step(
     build(frame, &arguments(entry, given)?)
 }
 
-/// The group by of `frame`, where `group_by` is given `given`, continued with the calls of `links`
-/// and finished by `finish`, each given its arguments.
+/// The group by of `frame`, where `group_by` is given `given`, continued with the calls of
+/// `methods` and finished by `finish`, each given its arguments.
 pub(super) fn grouped(
     frame: LazyFrame,
     given: Vec<(&'static str, Argument)>,
@@ -161,20 +161,20 @@ pub(super) fn grouped(
 ) -> Result<LazyFrame, BuildError> {
     let root = entry("LazyFrame.group_by");
     let Build::Grouping(start_build) = builder_for(root) else {
-        panic!("group_by starts a chain");
+        panic!("group_by does not group");
     };
     let mut group = start_build(frame, &arguments(root, given)?)?;
     for (id, given) in methods {
         let method = entry(id);
         let Build::GroupedMethod(build) = builder_for(method) else {
-            panic!("{id} does not continue a chain");
+            panic!("{id} is not a method of a group by");
         };
         group = build(group, &arguments(method, given)?)?;
     }
     let (id, given) = finish;
     let end = entry(id);
     let Build::GroupedEnd(build) = builder_for(end) else {
-        panic!("{id} does not finish a chain");
+        panic!("{id} does not end a group by");
     };
     build(group, &arguments(end, given)?)
 }
@@ -195,7 +195,7 @@ pub(super) fn element() -> Expr {
 
 /// An integer.
 pub(super) fn integer(value: i64) -> Expr {
-    function("polars.lit", vec![("value", Argument::Integer(value))]).expect("a number builds")
+    function("polars.lit", vec![("value", Argument::Integer(value))]).expect("an integer builds")
 }
 
 /// A Boolean.
@@ -204,7 +204,7 @@ pub(super) fn boolean(value: bool) -> Expr {
         "polars.lit",
         vec![("value", Argument::Boolean(Some(value)))],
     )
-    .expect("a flag builds")
+    .expect("a Boolean builds")
 }
 
 /// A null of `dtype`.
@@ -234,14 +234,14 @@ pub(super) fn string_list(strings: &[&str]) -> Result<Expr, BuildError> {
     )
 }
 
-/// The integer 1 as a literal of `dtype`, which Polars refuses to make of a dtype it cannot cast a
-/// number to.
+/// The integer 1 as a literal of `dtype`, which Polars refuses to make of a dtype it cannot cast an
+/// integer to.
 pub(super) fn one_of(dtype: &DataType) -> Result<Expr, BuildError> {
     integer_of(1, dtype)
 }
 
 /// The integer `number` as a literal of `dtype`, which Polars refuses to make of a dtype it cannot
-/// cast a number to.
+/// cast an integer to.
 pub(super) fn integer_of(number: i64, dtype: &DataType) -> Result<Expr, BuildError> {
     function(
         "polars.lit",
@@ -304,7 +304,7 @@ pub(super) fn condition_with(id: &str) -> Result<Expr, BuildError> {
             (Build::Condition(build), None) => state = Some(build(&arguments)?),
             (Build::ConditionMethod(build), Some(after)) => state = Some(build(after, &arguments)?),
             (Build::ConditionEnd(build), Some(after)) => return build(after, &arguments),
-            _ => panic!("{method} cannot follow the links before it"),
+            _ => panic!("{method} cannot follow the methods before it"),
         }
     }
     panic!("a condition has an end")

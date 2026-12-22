@@ -46,7 +46,7 @@ impl Written {
         }
     }
 
-    /// Whether the value is a number, or a string of one, that is at least `limit`.
+    /// Whether the value is numeric, or a string that parses into a float, and is at least `limit`.
     #[must_use]
     pub fn is_at_least(&self, limit: f64) -> bool {
         match self {
@@ -179,7 +179,7 @@ pub const FALLBACKS: [Representative; 3] = [
 ];
 
 /// The class Polars gives `number`, a literal without an explicit dtype, where it stands alone, or
-/// `None` for a value that is no number.
+/// `None` for a value that is not numeric.
 #[must_use]
 pub fn falls_back_to(number: &Written) -> Option<Representative> {
     match number {
@@ -284,8 +284,8 @@ fn integer_edges() -> Vec<String> {
     integer_classes().flat_map(integer_edges_of).collect()
 }
 
-/// The limits below which every integer is a float of each class exactly, `2^bits`, and the numbers
-/// beside them.
+/// The limits below which every integer is a float of each class exactly, `2^bits`, and the
+/// integers beside them.
 fn exact_limits() -> Vec<i128> {
     let mut numbers = Vec::new();
     for class in float_classes() {
@@ -297,8 +297,8 @@ fn exact_limits() -> Vec<i128> {
 }
 
 /// The integers a document writes that sit at an edge: the edges of every integer class that an
-/// `i64` holds, the limits of exactness of the floats and the numbers beside them, and the small
-/// numbers every rule meets. An edge no `i64` holds is a string of [`edge_strings`].
+/// `i64` holds, the limits of exactness of the floats and the integers beside them, and the small
+/// integers every rule meets. An edge no `i64` holds is a string of [`edge_strings`].
 #[must_use]
 pub fn edge_integers() -> Choices<Written> {
     let mut numbers: Vec<i64> = vec![-1, 0, 1, 2, 127, 128, 255, 256, 300, 70_000];
@@ -342,11 +342,11 @@ pub fn sign_and_dtype_of_integer(number: i64) -> (i64, &'static str) {
     (number.signum(), class)
 }
 
-/// The floats a document writes at an edge: zero and negative zero, integral floats, fractions that
-/// round to an integer either way, the edges of every integer class as floats, the limits of
-/// exactness of every class of floats and the numbers beside them, the largest finite value of each
-/// class of floats and a number beyond it, and the smallest numbers above zero. NaN and the
-/// infinities are left out: a document writes a number as JSON, which holds neither.
+/// The floats a document writes at an edge: zero and negative zero, integral floats, floats that
+/// round up or down to an integer, the edges of every integer class as floats, the limits of
+/// exactness of every class of floats and the floats beside them, the largest finite value of each
+/// class of floats and a float beyond it, and the smallest floats above zero. NaN and the
+/// infinities are left out: a document writes a float as JSON, which holds neither.
 #[must_use]
 pub fn edge_floats() -> Choices<Written> {
     let mut numbers: Vec<f64> = vec![
@@ -391,21 +391,21 @@ pub fn edge_floats() -> Choices<Written> {
     }
     axis.leave_out(
         "NaN",
-        "a document writes a number as JSON, which holds no NaN",
+        "a document writes a float as JSON, which holds no NaN",
     )
     .leave_out(
         "inf",
-        "a document writes a number as JSON, which holds no infinity",
+        "a document writes a float as JSON, which holds no infinity",
     )
     .leave_out(
         "-inf",
-        "a document writes a number as JSON, which holds no infinity",
+        "a document writes a float as JSON, which holds no infinity",
     )
 }
 
 /// The strings a rule that reads a string may meet: the edges of every integer class as strings,
-/// those no `i64` holds among them, numbers that are not integers, and words that are no number or
-/// are a value of another dtype.
+/// those no `i64` holds among them, numeric strings that are not integers, and words that are not
+/// numeric or are a value of another dtype.
 #[must_use]
 pub fn edge_strings() -> Choices<Written> {
     let mut strings: Vec<String> = [
@@ -480,7 +480,7 @@ pub fn of_run(values: Choices<Written>, every: usize) -> Choices<Written> {
     let seen = std::cell::RefCell::new(std::collections::BTreeMap::<&str, usize>::new());
     values.one_of_each(
         Scale::of_run(),
-        &format!("one value in every {every} of each kind"),
+        &format!("one value in every {every} of each value type"),
         |_, written| {
             let kind = match written {
                 Written::Integer(_) => "an integer",

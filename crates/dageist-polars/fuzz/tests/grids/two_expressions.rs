@@ -3,7 +3,7 @@
 //!
 //! The functions are `polars.corr` and `polars.cov`, which give the correlation and the covariance
 //! of two expressions as a scalar, `polars.rolling_corr` and `polars.rolling_cov`, which give them
-//! over a window that slides along the rows, a value for each row, and `polars.arctan2`, which
+//! over a window that slides along the rows, one value per row, and `polars.arctan2`, which
 //! gives the angle of each pair of values.
 //!
 //! Python parses each argument as an expression, and a string as a column, so a document holds the
@@ -15,19 +15,19 @@
 //!
 //! What the grids cross:
 //!
-//! - every class beside every class, each a column, so that each class the tables hold meets each
-//!   class as the first and as the second expression;
+//! - every class beside every class, each a column, so that each class the tables hold is paired
+//!   with each class, as the first and as the second expression;
 //! - the forms of the second expression beside a first of a few classes in every form: a column of
 //!   every class in every form, a numeric literal at the edges of the integers and of the floats
 //!   given each dtype or none, and a null given each dtype or none;
 //! - every time unit, time zone and precision a `Datetime`, a `Duration` and a `Decimal` have, each
 //!   beside each;
-//! - the counts the two expressions have: a column, one value, the first row, a call that gives two
-//!   values and one that gives one, a literal, a null literal with an explicit dtype and a numeric
-//!   literal without one, each beside each, since Polars accepts two operands that are as many as
-//!   one another or one of them one value;
+//! - the counts the two expressions have: a column, a scalar, the first row, a call that gives two
+//!   values and one that gives a scalar, a literal, a null literal with an explicit dtype and a
+//!   numeric literal without one, each beside each, since Polars accepts two operands of the same
+//!   length, or a scalar beside any operand;
 //! - every setting: the method of `corr` and `propagate_nans` in every combination, `ddof` at the
-//!   edges of `UInt8` and past them, the window and `min_samples` at the numbers that sit either
+//!   edges of `UInt8` and past them, the window and `min_samples` at the integers that sit either
 //!   side of one another, and `min_samples` at every edge of the integers, each beside a first
 //!   expression of every class and a second of the classes that decide what a call gives;
 //! - the name each call gives, by a select that holds a field read under a name beside it;
@@ -70,7 +70,7 @@ const WINDOW: i64 = 2;
 /// The most values a window is given: Polars reserves a buffer of this many for some kernels, so a
 /// width of millions asks it for memory.
 const MOST_WINDOW: i64 = 70_000;
-/// The numbers that sit either side of one another, for the window and `min_samples`.
+/// The integers that sit either side of one another, for the window and `min_samples`.
 const PAIRS: [i64; 5] = [0, 1, 2, 3, 5];
 
 /// A function of the batch.
@@ -411,8 +411,8 @@ pub(super) fn receivers() -> Choices<Column> {
 
 /// The columns that stand as the first expression where a grid crosses what follows it: an integer,
 /// a float, a string, a Boolean, a date and a `Datetime`, so that the classes the functions give a
-/// number for, refuse or cast are each met. The grid of the pairs crosses every column of the world
-/// in a full run, and one column of each dtype group in a quick run.
+/// numeric value for, refuse or cast are each met. The grid of the pairs crosses every column of
+/// the world in a full run, and one column of each dtype group in a quick run.
 pub(super) fn own_receivers() -> Choices<Column> {
     let mut axis = Choices::new("receiver");
     for label in [
@@ -483,7 +483,7 @@ fn forms_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The grid of two time-zone-aware `Datetime`s: the time zones a call meets two expressions of.
+/// The grid of two time-zone-aware `Datetime`s: the time zones of the two operands of a call.
 fn zones_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("two-expressions-zones")
@@ -522,8 +522,8 @@ fn zones_grid() -> Verdicts<Outcome> {
 /// The columns of the world whose dtype a call gives a dtype of that differs with the time unit,
 /// the time zone or the precision of what it is given, each as the first expression: a `Datetime`
 /// of each time unit, naive and time-zone-aware, a `Duration` of each time unit, a `Date` and a
-/// `Decimal` of each precision, and an `Int64` and a `Float64`, beside which a `Datetime` or a
-/// `Decimal` is met. A column of another dtype is left out, each with why.
+/// `Decimal` of each precision, and an `Int64` and a `Float64`, beside each of which a `Datetime`
+/// or a `Decimal` is an operand. A column of another dtype is left out, each with why.
 pub(super) fn of_every_unit(name: &'static str) -> Choices<Column> {
     World::get()
         .columns(name)
@@ -572,9 +572,9 @@ pub(super) fn second_of_every_unit() -> Choices<Operand> {
     }
     axis.leave_out(
         "a literal without an explicit dtype",
-        "the walk gives such a number no class to meet a time unit, a time zone or a precision \
-         with, so it cannot tell what the call gives (#227): the grid of the forms of the second \
-         expression crosses it beside a column",
+        "the walk gives such a literal no class to combine with a time unit, a time zone or a \
+         precision, so it cannot tell what the call gives (#227): the grid of the forms of the \
+         second expression crosses it beside a column",
     )
 }
 
@@ -601,15 +601,15 @@ fn units_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// How many values an expression is: a column of three rows, one value of it, its first row, a call
-/// that gives two values, a call that gives one value of the column, a literal, a null literal with
+/// How many values an expression is: a column of three rows, a scalar of it, its first row, a call
+/// that gives two values, a call that gives a scalar of the column, a literal, a null literal with
 /// an explicit dtype and a numeric literal without one.
 pub(super) fn counts(name: &'static str) -> Choices<(Operand, Vec<Value>)> {
     let float = || World::get().column("Float64").clone();
     let column = |form: Form| Operand::Column(float(), form);
     Choices::new(name)
         .with("a column", (column(Form::Column), Vec::new()))
-        .with("one value", (column(Form::Scalar), Vec::new()))
+        .with("a scalar", (column(Form::Scalar), Vec::new()))
         .with("the first row", (column(Form::FirstRow), Vec::new()))
         .with(
             "two values",
@@ -630,8 +630,8 @@ pub(super) fn counts(name: &'static str) -> Choices<(Operand, Vec<Value>)> {
         )
 }
 
-/// The grid of the counts: each of the two expressions is as many values as the rows, one value, or
-/// two, beside the other.
+/// The grid of the counts: each of the two expressions is as many values as the rows, a scalar, or
+/// two values, beside the other.
 fn counts_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("two-expressions-counts")
@@ -977,7 +977,7 @@ fn known() -> Vec<Known<Kind>> {
                  falls back to for a window, the aggregation of a group by and the condition of a \
                  having, accepts what `corr` and `cov` are given of a Boolean, a date, a Datetime \
                  or a string, as Float64, where its streaming engine, which the tables measure and \
-                 a step executes on, refuses the dtype; a sort by one value evaluates nothing in \
+                 a step executes on, refuses the dtype; a sort by a scalar evaluates nothing in \
                  either: stricter by design, where Polars skips a part or executes another engine",
             )
             .saying("operation not supported for dtype"),
@@ -990,10 +990,10 @@ fn known() -> Vec<Known<Kind>> {
                         "operand",
                         [" as ", "null as ", " a literal", " a typed null"],
                     ),
-                "Polars evaluates a call of two literals, which no column of the table feeds, as \
-                 one value of the query, and does not execute the kernel of its streaming engine \
-                 that refuses a Boolean, a date, a Datetime or a string, where the tables measure \
-                 the call on columns: stricter by design, where Polars skips a part",
+                "Polars evaluates a call of two literals, which no column of the table feeds, as a \
+                 scalar of the query, and does not execute the kernel of its streaming engine that \
+                 refuses a Boolean, a date, a Datetime or a string, where the tables measure the \
+                 call on columns: stricter by design, where Polars skips a part",
             )
             .saying("operation not supported for dtype"),
             Known::new(
@@ -1001,9 +1001,9 @@ fn known() -> Vec<Known<Kind>> {
                 Pattern::new()
                     .one_of("function", Which::ALL.map(Which::id))
                     .is("form", "the first row"),
-                "the first row is a scalar on every table that has a row, which Polars meets with \
-                 each of the rows of the others or accepts as a scalar, and the walk reads it as \
-                 a count the data decide, which is neither a scalar nor the table's rows: \
+                "the first row is a scalar on every table that has a row, which Polars broadcasts \
+                 to each of the rows of the others or accepts as a scalar, and the walk reads it \
+                 as a count the data decide, which is neither a scalar nor the table's rows: \
                  stricter by design",
             )
             .saying("rule values-meet-in-count"),
@@ -1012,9 +1012,9 @@ fn known() -> Vec<Known<Kind>> {
                 Pattern::new()
                     .one_of("function", Which::ALL.map(Which::id))
                     .one_of("first", ["the first row"]),
-                "the first row is a scalar on every table that has a row, which Polars meets with \
-                 each of the rows of the others or accepts as a scalar, and the walk reads it as \
-                 a count the data decide, which is neither a scalar nor the table's rows: \
+                "the first row is a scalar on every table that has a row, which Polars broadcasts \
+                 to each of the rows of the others or accepts as a scalar, and the walk reads it \
+                 as a count the data decide, which is neither a scalar nor the table's rows: \
                  stricter by design",
             )
             .saying("rule values-meet-in-count"),
@@ -1023,9 +1023,9 @@ fn known() -> Vec<Known<Kind>> {
                 Pattern::new()
                     .one_of("function", Which::ALL.map(Which::id))
                     .one_of("second", ["the first row"]),
-                "the first row is a scalar on every table that has a row, which Polars meets with \
-                 each of the rows of the others or accepts as a scalar, and the walk reads it as \
-                 a count the data decide, which is neither a scalar nor the table's rows: \
+                "the first row is a scalar on every table that has a row, which Polars broadcasts \
+                 to each of the rows of the others or accepts as a scalar, and the walk reads it \
+                 as a count the data decide, which is neither a scalar nor the table's rows: \
                  stricter by design",
             )
             .saying("rule values-meet-in-count"),
@@ -1090,8 +1090,8 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new().is("context", "pivot aggregate"),
-                "Polars lets an aggregation that gives a value for each row of its group stand in \
-                 a pivot where the walk refuses it: stricter by design",
+                "Polars lets an aggregation that gives one value per row of its group stand in a \
+                 pivot where the walk refuses it: stricter by design",
             )
             .saying("rule pivot-aggregate-gives-one-value"),
             Known::new(
@@ -1107,7 +1107,7 @@ fn known() -> Vec<Known<Kind>> {
                 Pattern::new().contains_one_of("operand", [" as Date", " as Datetime("]),
                 "Polars panics where a date literal is out of the range of dates it holds, or a \
                  Datetime at the edge of the Int64 range is formatted, when it makes the value to \
-                 meet what is beside it (#292)",
+                 compute with the other operand (#292)",
             )
             .saying_one_of(&["out-of-range date", "invalid or out-of-range datetime"]),
         ]

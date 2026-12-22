@@ -2,12 +2,12 @@
 //! is a `Struct` filled with a numeric value, a string, a Boolean or a null, and every other column
 //! beside it.
 //!
-//! Polars fills a struct with a number as a struct of the number, and its streaming engine panics
-//! where the filled struct is a key of the groups, on a thread of its executor, so that the engine
-//! that asks it ends its process: where the struct holds a string beside its numerics the cast of
-//! the number to the string is refused, and the refusal and the panic race. The grid crosses the
-//! structs and the columns beside them with every fill, as the one key and beside another, in each
-//! order the groups keep, and holds the walk to what Polars does with each.
+//! Polars fills a struct with a numeric value as a struct of that value, and its streaming engine
+//! panics where the filled struct is a key of the groups, on a thread of its executor, so that the
+//! engine that asks it ends its process: where the struct holds a string beside its numerics the
+//! cast of the numeric value to `String` is refused, and the refusal and the panic race. The grid
+//! crosses the structs and the columns beside them with every fill, as the one key and beside
+//! another, in each order the groups keep, and holds the walk to what Polars does with each.
 
 use dageist_catalog::allowed::Representative;
 use dageist_fuzz::grid::{Choices, Grid, Known, Pattern};
@@ -70,9 +70,9 @@ fn columns() -> Choices<&'static str> {
     Choices::of(
         "column",
         [
-            ("a struct of one number", "one"),
-            ("a struct of two numbers", "numbers"),
-            ("a struct of a number and a string", "mixed"),
+            ("a struct of one numeric field", "one"),
+            ("a struct of two numeric fields", "numbers"),
+            ("a struct of a numeric field and a string field", "mixed"),
             ("a column of Float64", "f"),
             ("a column of String", "s"),
         ],
@@ -86,13 +86,13 @@ fn literal_of(class: Representative) -> Value {
 }
 
 /// What the column is filled with: a numeric literal whose dtype Polars leaves unresolved, alone
-/// and through every method that follows it in the grid of the unresolved literals, a number of a
-/// dtype of its own, a string, a Boolean and a null.
+/// and through every method that follows it in the grid of the unresolved literals, a numeric
+/// literal with an explicit dtype, a string, a Boolean and a null.
 fn fills() -> Choices<Value> {
     let mut axis = Choices::new("fill");
     for (label, number) in [
         ("an open integer", integer_literal(1)),
-        ("an open number with a fraction", float_literal(0.5)),
+        ("an open float", float_literal(0.5)),
     ] {
         // A method alone, the expressions of two or more methods reaching other kernels than the
         // fill.
@@ -116,7 +116,7 @@ fn fills() -> Choices<Value> {
         ("an Int64 literal", literal_of(Representative::Int64)),
         ("a Float64 literal", literal_of(Representative::Float64)),
         ("a string", Written::String("a".to_owned()).expression(None)),
-        ("a flag", Written::Boolean(true).expression(None)),
+        ("a Boolean", Written::Boolean(true).expression(None)),
         ("a null", Written::Null.expression(None)),
     ] {
         axis = axis.with(label, value);
@@ -152,20 +152,20 @@ fn case(point: &Point) -> Result<Case, String> {
 
 fn known() -> Vec<Known<Kind>> {
     let structs = [
-        "a struct of one number",
-        "a struct of two numbers",
-        "a struct of a number and a string",
+        "a struct of one numeric field",
+        "a struct of two numeric fields",
+        "a struct of a numeric field and a string field",
     ];
     vec![
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().one_of("column", structs),
-            "Polars fills a struct with a number whose dtype is resolved, as a literal with an \
-             explicit dtype, an aggregation or a method that gives a dtype of its own is, and \
-             answers; the tables of the schema refuse the fill for a struct of one number, and for \
-             the statistics `std`, `var` and `pct_change` of every struct, with `must specify one \
-             field in the struct`: a disagreement of the tables, and no cell of the panic, which \
-             only a literal whose dtype Polars leaves unresolved gives",
+            "Polars fills a struct with a numeric value whose dtype is resolved, as a literal \
+             with an explicit dtype, an aggregation or a method that gives a dtype of its own is, \
+             and answers; the tables of the schema refuse the fill for a struct of one numeric \
+             field, and for the statistics `std`, `var` and `pct_change` of every struct, with \
+             `must specify one field in the struct`: a disagreement of the tables, apart from the \
+             panic, which needs a literal whose dtype Polars leaves unresolved",
         )
         .saying("must specify one field in the struct"),
         Known::new(
@@ -175,13 +175,13 @@ fn known() -> Vec<Known<Kind>> {
                 [
                     "an open integer, Expr.drop_nans",
                     "an open integer, Expr.drop_nulls",
-                    "an open number with a fraction, Expr.drop_nans",
-                    "an open number with a fraction, Expr.drop_nulls",
+                    "an open float, Expr.drop_nans",
+                    "an open float, Expr.drop_nulls",
                 ],
             ),
             "a method that drops values gives a count that the data decide, which the walk does \
-             not accept as the one value a fill is, where Polars fills a column with the one value \
-             or with none",
+             not accept as the scalar a fill takes. Polars fills a column with a result of length \
+             `0` or `1`",
         )
         .saying("rule values-meet-in-count"),
         Known::new(
@@ -191,7 +191,7 @@ fn known() -> Vec<Known<Kind>> {
                 [
                     "an open integer, Expr.log",
                     "an open integer, fill_null with an open number",
-                    "an open number with a fraction, fill_null with an open number",
+                    "an open float, fill_null with an open number",
                 ],
             ),
             "Polars refuses to fill a struct of more than one field with the logarithm of an \

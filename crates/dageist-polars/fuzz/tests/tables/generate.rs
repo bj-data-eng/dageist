@@ -119,11 +119,11 @@ fn argument_for(entry: &Entry, parameter: &str, value: Expr) -> Argument {
     }
 }
 
-/// The parameters Polars takes only as a single value, not as a column.
+/// The parameters Polars takes only as a scalar, not as a column.
 ///
-/// A quantile is in the list too, though the approximate one meets a column of shares: the sample's
-/// columns hold the numbers 1 and 3, which are no share, so what Polars does with a column of them
-/// says nothing of the dtype, and the number 1 is the share that is the largest value.
+/// A quantile is in the list too, though `approx_quantile` takes a column of shares. The sample's
+/// columns hold 1 and 3, and 3 is above the range of a share. Thus what Polars does with such a
+/// column says nothing of the dtype. As a share, 1 selects the largest value.
 ///
 /// So are the counts that slice a column: the values `head`, `tail`, `limit` and `slice` take, and
 /// the `k` of `top_k`, `bottom_k`, `top_k_by` and `bottom_k_by`, which Polars reads as the first
@@ -232,8 +232,8 @@ const NOT_NULL_FOR_A_GROUP: [(&str, &str); 13] = [
 ];
 
 /// The expression that stands for an argument of `dtype` for `parameter` of
-/// the entry `entry`: a column of that dtype; the number 1 of that dtype where
-/// Polars takes one value only; or a null of that dtype where the expression
+/// the entry `entry`: a column of that dtype; the literal 1 of that dtype where
+/// Polars takes a scalar only; or a null of that dtype where the expression
 /// is built for a group, which has no other column.
 fn argument_expression(
     entry: &str,
@@ -245,7 +245,7 @@ fn argument_expression(
         if parameter == "by" && entry.starts_with("Expr.rolling_") && entry.ends_with("_by") {
             // The key of a window is the values of the group, cast to the dtype of the argument:
             // a key of a scalar beside the values of a group is a count Polars refuses for one
-            // group and not for another, and names whichever it meets first.
+            // group and not for another, and names whichever it finds first.
             Ok(element().cast(polars_example_dtype(dtype)))
         } else if NOT_NULL_FOR_A_GROUP.contains(&(entry, parameter)) {
             one_of(&polars_example_dtype(dtype)).or_else(|_| null_of(&polars_example_dtype(dtype)))
@@ -270,7 +270,7 @@ fn argument_expression(
             | ("Expr.str.replace_many", "patterns" | "replace_with")
     ) && dtype == Representative::Null
     {
-        // A null is the one value of the dtype Null, which no number casts to.
+        // A null is the one value of the dtype Null, and no numeric value casts to `Null`.
         null_of(&polars_example_dtype(dtype))
     } else if matches!(
         (entry, parameter),
@@ -291,17 +291,17 @@ fn argument_expression(
             | ("Expr.str.replace_many", "patterns" | "replace_with")
     ) && (dtype.is_nested() || dtype == Representative::Struct)
     {
-        // No number casts to a list, an array or a struct, and Polars repeats, extends a column
-        // with and looks up a value of each: the first value of a column of the dtype is a
-        // scalar of it.
+        // No numeric value casts to a `List`, an `Array` or a `Struct`, and Polars repeats,
+        // extends a column with and looks up a value of each: the first value of a column of the
+        // dtype is a scalar of it.
         method(
             super::build::entry("Expr.first"),
             column(scope.argument),
             Vec::new(),
         )
     } else if (entry, parameter) == ("Expr.str.to_integer", "base") {
-        // The base 10, which is a scalar of a base, where a column of the sample holds the number
-        // 1, which is no base, and Polars refuses it where it parses a string.
+        // The base 10, which is a scalar of a base, where a column of the sample holds 1, which is
+        // no base, and Polars refuses it where it parses a string.
         integer_of(10, &polars_example_dtype(dtype))
     } else if SCALAR_ONLY.contains(&(entry, parameter))
         || (scope.literals && LITERAL_IN_CONTEXTS.contains(&(entry, parameter)))
@@ -327,14 +327,14 @@ fn window_over(key: Representative) -> &'static str {
 /// What a call needs besides the parameter under test to mean anything.
 /// Python's `over` is refused without something to group or order by, and `*more_exprs` extends
 /// `partition_by`, so unless `partition_by` or `order_by` is what is tested, which each stand
-/// alone, it is given the key. A rounding to significant figures is given two, which a number of
-/// the dtypes has. A cast is given the dtype of its receiver, which it casts to itself, and a
-/// reinterpretation `signed`, which every number takes. A replacement is given what it replaces by
-/// and what it replaces, columns of the receiver's dtype, and a default where it is strict, as the
-/// column that stands for an argument, so that a value the columns do not list is not refused; an
-/// interval is given the bound that is not tested. What a strict replacement of an array is given
-/// that replaces it is not an array, for Polars finds no dtype for an array and a default that is
-/// one, which would refuse every dtype that is tested for what it replaces.
+/// alone, it is given the key. A rounding to significant figures is given two, which a numeric
+/// value of the dtypes has. A cast is given the dtype of its receiver, which it casts to itself,
+/// and a reinterpretation `signed`, which every numeric dtype takes. A replacement is given what it
+/// replaces by and what it replaces, columns of the receiver's dtype, and a default where it is
+/// strict, as the column that stands for an argument, so that a value the columns do not list is
+/// not refused; an interval is given the bound that is not tested. What a strict replacement of an
+/// array is given that replaces it is not an array, for Polars finds no dtype for an array and a
+/// default that is one, which would refuse every dtype that is tested for what it replaces.
 fn companions(
     entry: &str,
     parameter: Option<&str>,
@@ -407,13 +407,13 @@ fn companions(
         ("Expr.over", _) => vec![("partition_by", expressions(vec![scope.partition()]))],
         ("Expr.round_sig_figs", _) => vec![("digits", Argument::Integer(2))],
         ("Expr.cast", _) => vec![("dtype", Argument::Dtype(polars_example_dtype(receiver)))],
-        // A reinterpretation is given `signed`, which every number takes, a decimal among them,
-        // and which `dtype` is given in place of.
+        // A reinterpretation is given `signed`, which every numeric dtype takes, `Decimal` among
+        // them, and which `dtype` is given in place of.
         ("Expr.reinterpret", _) => vec![("signed", Argument::Boolean(Some(true)))],
         ("Expr.replace" | "Expr.replace_strict", Some("old")) => vec![("new", replacing())],
         ("Expr.replace" | "Expr.replace_strict", Some("new")) => vec![("old", own())],
-        // The default and what replaces meet in one dtype, so each is tested with the other of
-        // the dtype the argument has.
+        // Polars casts the default and what replaces to their supertype, so each is tested with
+        // the other of the dtype the argument has.
         ("Expr.replace_strict", Some("default")) => vec![("old", own())],
         // A slice that is tested for its length begins at an offset: the second character.
         ("Expr.str.slice", Some("length")) => vec![("offset", expression(integer(1)))],
@@ -539,8 +539,8 @@ fn companions(
         }
         ("polars.format", Some("args")) => vec![("f_string", Argument::String("{}".to_owned()))],
         ("polars.format", None) => vec![("f_string", Argument::String(String::new()))],
-        // Values after the ones followed, as many as a number says: where one is tested the other
-        // is the number 3, or one value of the dtype of the receiver, which the value is cast to.
+        // Values after the ones followed, as many as `n` says: where one is tested the other is 3,
+        // or one value of the dtype of the receiver, which the value is cast to.
         ("Expr.extend_constant", Some("value")) => vec![("n", expression(integer(3)))],
         ("Expr.extend_constant", Some("n")) => method(
             super::build::entry("Expr.first"),
@@ -552,7 +552,7 @@ fn companions(
         .unwrap_or_default(),
         // What a string matching many patterns is given beside the one that is tested: a list of
         // two strings, as many as the first list of the sample's lists of strings holds, which
-        // Polars meets with the other, or one string for each.
+        // Polars pairs with the other, or one string for each.
         ("Expr.str.replace_many", Some("patterns")) => string_list(&["1", "2"])
             .ok()
             .map(|held| vec![("replace_with", expression(held))])
@@ -632,9 +632,10 @@ pub(super) fn dtype_jobs_over(
         } else {
             vec![None]
         };
-        // A function that meets its expressions is measured on its first alone, which has no
-        // receiver, and on each pair of dtypes, the first as the receiver and the second as the
-        // argument of the parameter that holds the ones after it.
+        // A function that coerces its expressions is measured on its first expression alone. That
+        // case has no receiver. The function is also measured on each pair of dtypes: the first as
+        // the receiver, and the second as the argument of the parameter that holds the ones after
+        // it.
         if let (Some(subject), Some(later)) = (subject_of(entry), later_expressions_of(entry)) {
             for argument in classes(entry) {
                 jobs.push(DtypeJob {
@@ -716,8 +717,8 @@ pub(super) fn dtype_jobs_over(
 }
 
 /// Whether the call of `entry` with `options` gives a count of values that its arguments or the
-/// data decide, and not what the three rows of a sample table say: it has the shape
-/// [`Shape::Counted`] whatever it gives there, as `unique` gives three values of three that
+/// data decide, and not what the three rows of a sample table say: it has the result length
+/// [`ResultLength::Counted`] whatever it gives there, as `unique` gives three values of three that
 /// differ, and `mode` one or all of them.
 ///
 /// A method whose count is an argument's is measured with the argument it is given, and says
@@ -726,11 +727,12 @@ fn declared_counted(entry: &Entry, options: &[(&str, &str)]) -> bool {
     matches!(Counting::of(entry, options), Some(counting) if !matches!(counting, Counting::TheArgument(_)))
 }
 
-/// `outcome`, with the shape [`Shape::Counted`] where `entry` is declared to give one.
+/// `outcome`, with the result length [`ResultLength::Counted`] where `entry` is declared to give
+/// it.
 ///
-/// A drop of the nulls or the NaNs is the exception that stays [`Shape::Many`]: the sample's
-/// columns hold a null, which it drops, and the context table measures it on a column that holds
-/// none.
+/// A drop of the nulls or the NaNs is the exception that stays [`ResultLength::FrameLength`]: the
+/// sample's columns hold a null, which it drops, and the context table measures it on a column that
+/// holds none.
 fn settled(entry: &Entry, options: &[(&str, &str)], outcome: Outcome) -> Outcome {
     match outcome {
         Outcome::Allowed(Some(produces)) if drops_values(entry) => {
@@ -758,8 +760,8 @@ fn refused_by_a_rule(
     receiver: Option<Representative>,
     arguments: &[(&str, Representative)],
 ) -> Option<Outcome> {
-    // The first expression of a function that meets its expressions is judged beside one of its own
-    // dtype, as a pair.
+    // The first expression of a function that coerces its expressions is judged beside one of its
+    // own dtype, as a pair.
     let receiver = receiver.or_else(|| {
         coerces(entry)
             .then(|| arguments.first().map(|(_, argument)| *argument))
@@ -790,7 +792,7 @@ fn supertype_function(
     argument: Representative,
 ) -> Result<Expr, BuildError> {
     let first = subject_of(entry).expect("a function with a subject");
-    let later = later_expressions_of(entry).expect("a function that meets its expressions");
+    let later = later_expressions_of(entry).expect("a function that coerces its expressions");
     let id = entry.id().as_str();
     let mut given = if first == later {
         vec![(
@@ -803,7 +805,7 @@ fn supertype_function(
             (later, argument_for(entry, later, column(LEFT.argument))),
         ]
     };
-    // What a function needs beside the expressions it meets, as a rolling one needs its window.
+    // What a function needs beside the expressions it coerces, as a rolling one needs its window.
     given.extend(
         companions(id, Some(later), LEFT, receiver, argument)
             .into_iter()
@@ -895,8 +897,9 @@ impl DtypeIndex {
     }
 
     /// The receivers `is_in` runs on, the one that fits best first, each with the first list or
-    /// array it is given that runs: Polars meets it row by row, and deprecates a collection nested
-    /// as the value it follows is, which the rule `is-in-takes-a-list` refuses.
+    /// array it is given that runs. Polars takes that collection row by row, one sub-list or
+    /// sub-array for each value of the receiver. It deprecates a collection nested as those values
+    /// are, which the rule `is-in-takes-a-list` refuses.
     fn list_candidates(&self, entry: &'static Entry) -> Vec<Candidate> {
         let id = entry.id().as_str();
         let order = std::iter::once(Representative::Int64).chain(
@@ -1047,7 +1050,7 @@ struct Scope {
     argument: &'static str,
     boolean: &'static str,
     key: &'static str,
-    /// The expression begins with `element()`, and its arguments are nulls of their dtype, as a
+    /// The root of the expression is `element()`, and its arguments are nulls of their dtype, as a
     /// group has no other column.
     group: bool,
     /// The values of a replacement are literals, which a context is measured with.
@@ -1094,7 +1097,7 @@ impl Scope {
     }
 }
 
-/// The method of `candidate` applied to what `scope` begins with, with `extra` arguments.
+/// The method of `candidate` applied to the root of `scope`, with `extra` arguments.
 fn method_on(
     entry: &'static Entry,
     candidate: &Candidate,
@@ -1174,8 +1177,8 @@ fn continued_subject(
     } else {
         subject
     };
-    // What gives a count of values that the data or the arguments decide goes on to one value, as a
-    // count of its values or whether all of them are: no context takes the count itself, and what
+    // What gives a count of values that the data or the arguments decide goes on to a scalar: the
+    // count of its values or whether all of them are. No context takes the count itself, so what
     // is measured is whether the method may stand in the context at all. A predicate of a `having`
     // is a scalar for each group, whatever the group gives. The key of a window is not a
     // predicate, and is no aggregate: a window groups by the rows of its group, which an aggregate
@@ -1200,8 +1203,8 @@ fn continued_held(outer: Outer, held: Expr) -> Result<Expr, BuildError> {
     match outer {
         Outer::JoinLeft | Outer::JoinRight => Ok(held.cast(KEY)),
         Outer::PivotAggregate => method(entry("Expr.first"), held, Vec::new()),
-        // One value for each group, which a Boolean test of it is, so that what the predicate
-        // is made of is measured and not how it ends.
+        // One value per group, which a Boolean test of it is, so that what the predicate is made
+        // of is measured and not how it ends.
         Outer::Having => method(
             entry("Expr.all"),
             method(entry("Expr.is_not_null"), held, Vec::new())?,
@@ -1383,8 +1386,8 @@ fn context_plan(
     step_in_context(context.outer(), held, frames, empty)
 }
 
-/// Whether a key of the dtype cannot be cast to the dtype of the other table's key, as a list, an
-/// array and a struct are no number.
+/// Whether a key of the dtype cannot be cast to the dtype of the other table's key, as a `List`, an
+/// `Array` and a `Struct` are not numeric.
 const fn cannot_be_cast_to_a_key(dtype: &DataType) -> bool {
     matches!(
         dtype,
@@ -1603,7 +1606,7 @@ fn context_line(
     let id = entry.id().as_str();
     let form_words: Vec<(&str, &str)> = form.into_iter().collect();
     // A method that gives a count of values that the data or the arguments decide stands in a
-    // context when what it goes on to, one value, may; the three rows of a sample cannot measure
+    // context when what it goes on to, a scalar, may. The three rows of a sample cannot measure
     // the count itself, which the table of counts does.
     let counted = matches!(entry.applies(), Applies::Expression | Applies::Function)
         && declared_counted(entry, &form_words);
@@ -1777,7 +1780,7 @@ fn context_line(
                     ],
                 ),
                 // A range or a repeat gives a count, which a context takes where what it goes on
-                // to, one value, may: it is measured with literal arguments, and one value of the
+                // to, a scalar, may. It is measured with literal arguments, and one value of the
                 // dtype of a bound where the dtype is one of the bounds.
                 "polars.int_range" => function(
                     id,
@@ -1925,8 +1928,9 @@ fn standalone(subject: Subject<'_>, frames: &Frames) -> Option<Produces> {
 // ---------------------------------------------------------------------------
 // The table of counts
 
-/// The expression that gives `shape` where `boolean` says the context needs a `Boolean`, read from
-/// the values of a column in the scope: the column, one value of it, or the first two.
+/// The expression of the result length `shape`, of `Boolean`s where `boolean` says the context
+/// needs them. It reads a column in the scope: the column, an aggregation of it, or its first two
+/// values.
 fn counted_subject(shape: ResultLength, boolean: bool, scope: Scope) -> Result<Expr, BuildError> {
     let values = match (boolean, scope.group) {
         (true, false) => column(scope.boolean),
@@ -1961,9 +1965,9 @@ fn count_lines() -> Vec<CountLine> {
     in_parallel(&jobs, |(context, shape)| count_line(*context, *shape))
 }
 
-/// What Polars does with an expression of `shape` that ends in `context`: of the values of an
-/// integer column, or of `Boolean`s where the context needs them, as many as the table has rows,
-/// one of them, or the first two.
+/// What Polars does with an expression of the result length `shape` that ends in `context`. The
+/// expression reads an integer column, or a `Boolean` one where the context needs it: the column,
+/// an aggregation of it, or its first two values.
 fn count_line(context: Context, shape: ResultLength) -> CountLine {
     let boolean = needs_boolean(context);
     let subject: Maker = Box::new(move |scope| counted_subject(shape, boolean, scope));
@@ -2205,7 +2209,7 @@ fn option_step(
             ("k", Argument::Integer(2)),
             ("by", expressions(vec![column("a")])),
         ],
-        // The share of a quantile is one number, which Polars reads for each column it computes a
+        // The share of a quantile is one float, which Polars reads for each column it computes a
         // quantile of.
         "LazyFrame.quantile" => vec![(
             "quantile",
@@ -2215,8 +2219,8 @@ fn option_step(
             "columns",
             Argument::Many(vec![Argument::Columns(vec!["a".to_owned()])]),
         )],
-        // A fill is given a number written alone, which `matches_supertype` is read by, unless it
-        // is given a strategy in its place, and a unique takes every column as its key.
+        // A fill is given a numeric literal, which `matches_supertype` is read by, unless it is
+        // given a strategy in its place, and a unique takes every column as its key.
         "LazyFrame.fill_null" if options.iter().any(|(name, _)| *name == "strategy") => Vec::new(),
         "LazyFrame.fill_null" => vec![("value", Argument::Expression(polars::prelude::lit(0_i64)))],
         "LazyFrame.unique" => Vec::new(),

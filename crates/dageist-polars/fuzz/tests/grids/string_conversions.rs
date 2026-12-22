@@ -5,22 +5,23 @@
 //! The methods are six entries of `Expr.str`: `to_date`, `to_datetime`, `to_time` and `strptime`,
 //! which parse a string as a temporal value by a `strftime` format, or by the format Polars infers
 //! from the rows where none is given, and `to_decimal` and `to_integer`, which parse it as a
-//! number. `strptime` takes the dtype it makes and is, as Python writes it, one of the other three;
-//! the grids hold it once for each of the three dtypes it makes, and for the dtypes it refuses.
+//! `Decimal` or an integer. `strptime` takes the dtype it makes and is, as Python writes it, one of
+//! the other three; the grids hold it once for each of the three dtypes it makes, and for the
+//! dtypes it refuses.
 //!
 //! Python refuses what it checks before Polars is asked: a `strptime` given a dtype that is none of
 //! `Date`, `Datetime` and `Time`, and a decimal scale that is not an unsigned integer. Polars
 //! refuses, whatever the values, a format of hours without minutes, seconds without hours or a
 //! 12-hour clock without its meridiem, from `to_date` and `to_datetime` that are exact, a dtype
 //! that is no integer dtype from `to_integer`, a base out of the range of `UInt32`, and a decimal
-//! scale past the precision of 38 digits. What the rows decide, a string that does not parse and a
-//! base that is no base of a number, is for a `Known` line.
+//! scale past the precision of 38 digits. A `Known` line holds what the rows decide: a string that
+//! does not parse, and a base below 2 or above 36.
 //!
 //! What the grids cross:
 //!
 //! - the receiver of each method: a column of every class and dtype of the world, lists, arrays and
-//!   structs included, and how it is given: the column, one value of it, its first row and a
-//!   literal of the class, with a format Polars parses and the parsing lenient;
+//!   structs included, and how it is given: the column, its first value as a scalar, its first row
+//!   and a literal of the class, with a format Polars parses and the parsing lenient;
 //! - every context: those of the tables, a window that does not join and one that does, and a
 //!   pivot's aggregate;
 //! - the format of a temporal method: `None`, which leaves Polars to infer it, a set it parses of a
@@ -44,7 +45,7 @@
 //!
 //! What the axes leave out, and why:
 //!
-//! - the settings, the formats, the time zones, the dtypes and the numbers are crossed with a
+//! - the settings, the formats, the time zones, the dtypes and the integers are crossed with a
 //!   string column in a select only: a context does not read an argument differently, and the grid
 //!   of every context crosses each method with a format it parses;
 //! - they are crossed with the string column of the world, and with the forms that read it, only
@@ -243,7 +244,7 @@ fn kind_of_format(label: &str) -> String {
         }
         "%I:%M" | "%Y %I:%M" => "a 12-hour clock without its meridiem, which Polars refuses",
         "empty" | "abc" | "%Q" | "%" | "%%" | "%Y-%m-%d%" => {
-            "text that is no format, which the rows decide"
+            "a string that is no format, which the rows decide"
         }
         // What the code reads one way or another: its own group.
         other => return other.to_owned(),
@@ -257,9 +258,9 @@ fn kind_of_format(label: &str) -> String {
 fn formats(name: &'static str) -> Choices<Format> {
     all_formats(name).one_of_each(
         Scale::of_run(),
-        "kind of format: none, a date, a datetime with no offset or fraction, a clock, each way \
-         Polars refuses a format and text that is no format, and each spelling of a fraction, of an \
-         offset, of a flag and of a format Polars expands, and each format that holds no year, \
+        "format group: none, a date, a datetime with no offset or fraction, a clock, each way \
+         Polars refuses a format and a string that is no format, each spelling of a fraction, of \
+         an offset, of a flag and of a format Polars expands, and each format that holds no year, \
          which the code reads one way or another",
         |label, _| kind_of_format(label),
     )
@@ -459,8 +460,8 @@ struct Spec {
     expression_context: ExpressionContext,
 }
 
-/// The first expression of the cell: the column, one value, the first row or a literal; where the
-/// cell sets the string, a literal is that string.
+/// The first expression of the cell: the column, its first value as a scalar, its first row or a
+/// literal; where the cell sets the string, a literal is that string.
 fn receiver_of(spec: &Spec) -> Result<(Value, Vec<Value>), String> {
     if let (Form::Literal, Some(sample), Some(dageist_catalog::allowed::Representative::String)) =
         (spec.form, &spec.sample, spec.receiver.class)
@@ -502,7 +503,7 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
         let values: Vec<Option<&str>> = vec![Some(string.as_str()), None, Some(string.as_str())];
         working
             .with_column(Series::new(spec.receiver.name.as_str().into(), values).into())
-            .map_err(|error| format!("the text cannot be set: {error}"))?;
+            .map_err(|error| format!("the string cannot be set: {error}"))?;
     }
     match spec.expression_context {
         ExpressionContext::Context(context) => contexts::at(context, held, working),
@@ -674,8 +675,8 @@ fn unit_and_zone_polars_gives(case: &Case) -> Option<String> {
 /// Why the grids that cross the arguments stand in a select only.
 const SELECT_ONLY_ARGUMENTS: &str = "every argument is crossed in a select only: a context does \
      not read an argument differently, except that Polars may not evaluate a call in a context, \
-     and the refusals of the formats, the dtypes and the numbers are Polars' or Python's, in every \
-     context; the grid of every context crosses each method with a format it parses";
+     and the refusals of the formats, the dtypes and the integers are Polars' or Python's, in \
+     every context; the grid of every context crosses each method with a format it parses";
 
 /// The grid of every class of receiver in every form, for each method with its base arguments.
 fn receivers_grid() -> Verdicts<Outcome> {
@@ -1240,7 +1241,7 @@ fn known() -> Vec<Known<Kind>> {
                     .one_of("context", KEYS)
                     .one_of("form", ["one value", "a literal"])
                     .is("receiver", "Int64"),
-                "a key that is wholly a scalar, a literal or the one value of a column, is taken \
+                "a key that is wholly a scalar, a literal or the first value of a column, is taken \
                  whole by Polars whatever methods it holds, as a sort key or an order key of a \
                  window, and is not evaluated: the walk refuses a parse of strings of such a \
                  key that is an integer by what it refuses at execution (the limit of a key that \
@@ -1249,17 +1250,16 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new().is("context", "pivot aggregate"),
-                "Polars lets an aggregation that gives a value for each row of its group stand in \
-                 a pivot where the walk refuses it: stricter by design",
+                "Polars accepts an expression with one value per row of its group as a pivot's \
+                 aggregate. The walk refuses it: stricter by design",
             )
             .saying("rule pivot-aggregate-gives-one-value"),
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new().is("form", "the first row"),
-                "the first row is a scalar on every table that has a row, which Polars meets with \
-                 each of the rows of the others or accepts as a scalar, and the walk reads it as \
-                 a count the data decide, which is neither a scalar nor the table's rows: \
-                 stricter by design",
+                "the first row is a scalar on every table that has a row, which Polars broadcasts \
+                 to the rows of the others or accepts as a scalar. The walk reads it as a count \
+                 that the data decide, neither a scalar nor one value per row: stricter by design",
             )
             .saying_one_of(&[
                 "rule values-meet-in-count",
@@ -1332,12 +1332,12 @@ fn known_nanosecond_datetimes_of_no_year() -> Vec<Known<Kind>> {
 }
 
 #[test]
-fn every_receiver_of_a_string_conversion_is_what_polars_says() {
+fn every_receiver_of_a_string_parse_is_what_polars_says() {
     receivers_grid().assert_agree(&known(), 1_000);
 }
 
 #[test]
-fn a_string_conversion_is_what_polars_says_in_every_context() {
+fn a_string_parse_is_what_polars_says_in_every_context() {
     contexts_grid().assert_agree(&known(), 2_400);
 }
 
@@ -1364,12 +1364,12 @@ fn known_join_keys() -> Vec<Known<Kind>> {
 }
 
 #[test]
-fn a_conversion_given_no_format_in_a_join_key_is_what_polars_says() {
+fn a_parse_given_no_format_in_a_join_key_is_what_polars_says() {
     join_keys_grid().assert_agree(&known_join_keys(), 100);
 }
 
 #[test]
-fn every_format_of_a_conversion_to_a_temporal_dtype_is_what_polars_says() {
+fn every_format_of_a_parse_into_a_temporal_dtype_is_what_polars_says() {
     formats_grid().assert_agree(&known(), 1_800);
 }
 
@@ -1470,10 +1470,10 @@ fn known_bases() -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().is("method", "Expr.str.to_integer"),
-            "Polars refuses a base that is no base of a number, 0, 1 or one above 36, when it \
-             parses a string, whether the base is a literal or a value of a column, and not on a \
-             table of zero rows, which parses no string: the walk reads the base as the number the \
-             tables measure, 10, and the rows decide it",
+            "Polars refuses a base of 0, of 1 or above 36 when it parses a string, whether the \
+             base is a literal or a value of a column. A table of zero rows parses no string, so \
+             Polars accepts such a base there. The walk reads the base as the integer 10, which \
+             the tables measure, and the rows decide it",
         )
         .saying("called with invalid base"),
         Known::new(
@@ -1502,8 +1502,8 @@ fn known_bases() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("method", "Expr.str.to_integer")
                 .one_of("base", &labels.without_dtype),
-            "a base literal without an explicit dtype takes the dtype of what it meets, and the \
-             walk leaves its dtype not known beside a string, and does not read it as a base \
+            "a base literal without an explicit dtype takes the dtype of the other operand. Beside \
+             a string, the walk leaves that dtype unknown and does not read the literal as a base \
              (#227)",
         )
         .saying("the dtype of an argument of `Expr.str.to_integer` is not known"),
@@ -1530,6 +1530,6 @@ fn every_base_of_to_integer_is_what_polars_says() {
 }
 
 #[test]
-fn every_setting_of_a_string_conversion_is_what_python_and_polars_say() {
+fn every_setting_of_a_string_parse_is_what_python_and_polars_say() {
     settings_grid().assert_agree(&known(), 400);
 }

@@ -18,8 +18,8 @@
 //!   column of every class, in a select and in a window;
 //! - `shift` filled with a list.
 //!
-//! A list stands for one value whatever the table has, so a select of one on a table of zero rows
-//! gives a row, as a literal does; every cell is asked of the rows and of a table of zero rows.
+//! A list literal is a scalar whatever the table has, so a select of one on a table of zero rows
+//! gives a row, as a literal does. Every cell is asked of the rows and of a table of zero rows.
 //!
 //! What the axes leave out, they say: a list of lists, which a document does not hold, and a dtype
 //! of an array, which a document cannot write.
@@ -48,7 +48,7 @@ use super::rolling::{ExpressionContext, known_unbuildable};
 enum Beside {
     /// The list alone, which is a scalar whatever the table has.
     Alone,
-    /// A column, which the list is met with at each row.
+    /// A column, to whose rows Polars broadcasts the list.
     AColumn,
 }
 
@@ -137,8 +137,8 @@ fn known_parameters() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().is("parameter", "Expr.list.set_difference(other)"),
-            "Polars casts a list literal to the dtype of the list it meets, as a scalar, where \
-             the tables, measured with columns, record the cast of a column it refuses (#258)",
+            "Polars casts a list literal to the dtype of the receiver, as a scalar, where the \
+             tables, measured with columns, record the cast of a column it refuses (#258)",
         )
         .saying("not supported")
         .shared(),
@@ -250,10 +250,10 @@ fn known_parameters() -> Vec<Known<Kind>> {
                 "parameter",
                 ["Expr.extend_constant(value)", "Expr.index_of(element)"],
             ),
-            "a list literal is met by arrays of another width in `extend_constant(value)` and \
-             `index_of(element)`, where Polars casts it to their width and refuses it when it has \
-             another count of elements; the walk does not carry the count of elements of a list \
-             literal, so it does not tell a list of the width from one of another (#259)",
+            "in `extend_constant(value)` and `index_of(element)` on an `Array`, Polars casts a \
+             list literal to the width of that array. It refuses a literal with another count of \
+             elements. The walk does not carry the count of elements of a list literal, so it \
+             takes each count alike (#259)",
         )
         .saying("not all elements have the specified width"),
     );
@@ -261,9 +261,10 @@ fn known_parameters() -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().is("parameter", "Expr.replace_strict(new)"),
-            "Polars reads a list literal as the values `replace_strict` gives, as many as the \
-             values it replaces, or one, and refuses another count or a dtype it cannot meet the \
-             column with, which the walk does not read (#259)",
+            "Polars reads a list literal as the values `replace_strict` gives: one for each value \
+             it replaces, or one in total. It refuses another count. It also refuses a dtype for \
+             which it finds no supertype with the column. The walk does not read either fact \
+             (#259)",
         )
         .saying_one_of(&[
             "`new` input for `replace` must have the same length",
@@ -287,9 +288,9 @@ fn known_parameters() -> Vec<Known<Kind>> {
                 "parameter",
                 ["Expr.eq(other)", "Expr.search_sorted(element)"],
             ),
-            "Polars casts a list literal of strings to the dtype of a list of Booleans, dates or \
-             Datetimes it is met by, which it refuses, and the walk does not tell the dtypes of \
-             their elements apart there (#259)",
+            "Polars casts a list literal of strings to the dtype of the receiver, a list of \
+             Booleans, dates or Datetimes, and refuses that cast. The walk does not tell the \
+             dtypes of their elements apart there (#259)",
         )
         .saying_one_of(&[
             "casting from Utf8View to Boolean",
@@ -315,9 +316,9 @@ fn known_fills() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().one_of("column", nesting),
-            "the tables measured the fill of a list, an array or a null with a number, which \
-             Polars refuses to cast to a list, and a list literal is the one value of its dtype \
-             that Polars fills it with, as a list of the receiver's elements (#258)",
+            "the tables measured the fill of a list, an array or a null with a numeric value, \
+             which Polars refuses to cast to a list. A list literal is a scalar of the column's \
+             dtype, which Polars fills it with, as a list of the receiver's elements (#258)",
         )
         .saying("casting from"),
     );
@@ -550,9 +551,9 @@ fn parameter_case(point: &Parameter) -> Result<Case, String> {
 }
 
 /// Every expression parameter of the catalogue, which a quick run keeps one of for each way the
-/// walk and Polars tell them apart: the role of the parameter, whether Polars reads it as one
-/// value, whether it is met with each value of a receiver of one, in a window or not, and the
-/// family of its method.
+/// walk and Polars tell them apart: the role of the parameter, whether Polars reads it as a scalar,
+/// whether Polars broadcasts a receiver of one value to the values the parameter is given, in a
+/// window or not, and the family of its method.
 fn parameters() -> Choices<Param> {
     axes::expression_parameters("parameter").one_of_each(
         Scale::of_run(),

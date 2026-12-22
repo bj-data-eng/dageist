@@ -2,13 +2,13 @@
 //! by a null. The receivers are a numeric literal without an explicit dtype, whose dtype Polars
 //! keeps dynamic, and every other receiver beside it.
 //!
-//! Polars divides an open number by a null through a kernel that borrows the null as a series of
-//! the dtype the open number falls back to, and panics where there is no such dtype, in the
-//! in-memory and the streaming engine, so that the engine that asks it ends its process. A number
-//! that a call settles, a typed number, a column and an aggregate are divided by the same null and
-//! give a null. The grid crosses every receiver with every divisor, for `floordiv` and for
-//! `truncdiv`, in a select and in the aggregates of a group by, and holds the walk to what Polars
-//! does with each.
+//! Polars divides a dynamic literal by a null through a kernel that borrows the null as a series
+//! of the dtype the dynamic literal falls back to, and panics where there is no such dtype, in the
+//! in-memory and the streaming engine, so that the engine that asks it ends its process. A literal
+//! that a call settles or that has an explicit dtype, a column and an aggregate are divided by the
+//! same null and give a null. The grid crosses every receiver with every divisor, for `floordiv`
+//! and for `truncdiv`, in a select and in the aggregates of a group by, and holds the walk to what
+//! Polars does with each.
 
 use dageist_catalog::allowed::Representative;
 use dageist_fuzz::grid::{Choices, Grid, Known};
@@ -99,14 +99,14 @@ fn contexts() -> Choices<Context> {
     )
 }
 
-/// What stands before the floor division: a number that Polars keeps open, alone and through
-/// every call that follows it in the grid of the open numbers, a number of a dtype of its own, a
-/// column and an aggregate.
+/// What stands before the floor division: a dynamic literal, alone and through every call that
+/// follows it in the grid of the literals without an explicit dtype, a numeric literal with an
+/// explicit dtype, a column and an aggregate.
 fn receivers() -> Choices<Value> {
     let mut axis = Choices::new("receiver");
     for (label, number) in [
-        ("an open integer", integer_literal(1)),
-        ("an open number with a fraction", float_literal(2.5)),
+        ("a dynamic integer", integer_literal(1)),
+        ("a dynamic float", float_literal(2.5)),
     ] {
         // A call alone, the expressions of two or more methods reaching other kernels than the
         // division.
@@ -115,7 +115,7 @@ fn receivers() -> Choices<Value> {
             .filter(|(label, methods)| methods.len() <= 1 && !label.contains(", "))
         {
             let label = format!("{label}, {calls}");
-            if label.starts_with("an open number with a fraction")
+            if label.starts_with("a dynamic float")
                 && matches!(calls.as_str(), "Expr.product" | "Expr.cum_prod")
             {
                 axis = axis.leave_out(
@@ -133,8 +133,8 @@ fn receivers() -> Choices<Value> {
             if calls.ends_with(" a column") {
                 axis = axis.leave_out(
                     label,
-                    "its operand is a column of the table of the grid of the open numbers, which \
-                     this grid's table does not hold",
+                    "its operand is a column of the table of the grid of the literals without an \
+                     explicit dtype, which this grid's table does not hold",
                 );
                 continue;
             }
@@ -171,13 +171,13 @@ fn receivers() -> Choices<Value> {
     axis
 }
 
-/// What stands after it: nulls of every dtype and numbers beside them.
+/// What stands after it: nulls of every dtype and integers beside them.
 fn divisors() -> Choices<Value> {
     Choices::of(
         "divisor",
         [
             (
-                "a null typed without a dtype",
+                "a null without an explicit dtype",
                 Written::Null.expression(None),
             ),
             (
@@ -207,8 +207,8 @@ fn divisors() -> Choices<Value> {
                     )],
                 ),
             ),
-            ("an open integer", integer_literal(2)),
-            ("an open zero", integer_literal(0)),
+            ("a dynamic integer", integer_literal(2)),
+            ("a dynamic zero", integer_literal(0)),
             ("a column of Int64", column("n")),
         ],
     )

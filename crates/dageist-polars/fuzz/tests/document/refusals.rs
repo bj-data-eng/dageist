@@ -374,7 +374,7 @@ fn a_missing_argument_is_refused_at_its_parameter() {
 }
 
 #[test]
-fn a_number_out_of_the_range_a_parameter_takes_is_refused_at_the_method_and_its_parameter() {
+fn an_integer_out_of_the_range_a_parameter_takes_is_refused_at_the_method_and_its_parameter() {
     // Python passes the `decimals` of a rounding as an unsigned and the `digits` as a signed 32-bit
     // integer, so a build refuses one outside them, before Polars is asked anything.
     let cases: [(&str, &str, i64); 3] = [
@@ -526,13 +526,16 @@ fn a_date_part_of_a_string_passes_schema_resolution_and_fails_when_rows_are_coll
     let query = documents()
         .lazy()
         .with_column(col("document_id").dt().date().alias("day"));
-    let schema = query.clone().collect_schema().expect("Polars plans it");
+    let schema = query
+        .clone()
+        .collect_schema()
+        .expect("Polars resolves the schema");
     assert_eq!(schema.get("day"), Some(&DataType::Date));
     let error = query
         .limit(10)
         .collect_with_engine(Engine::Auto)
         .err()
-        .expect("Polars cannot take the date of text");
+        .expect("Polars cannot take the date of a string");
     assert!(!error.to_string().is_empty());
 
     // The tables record the failure, so the step engine does not execute the step, and neither

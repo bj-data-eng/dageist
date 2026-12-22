@@ -28,8 +28,8 @@ impl Kind for SchemaKind {
 
     fn words(self) -> &'static str {
         match self {
-            Self::Expected => "plan matches the expected outcome",
-            Self::Unexpected => "unexpected plan outcome",
+            Self::Expected => "schema resolution matches the expected outcome",
+            Self::Unexpected => "unexpected outcome at schema resolution",
         }
     }
 
@@ -105,7 +105,9 @@ impl Join {
         let Some(planned) = ask::guarded(step, || {
             ask::resolve_schema(step, 0, &case.working, Connected::tables(&tables))
         }) else {
-            return SchemaOutcome::Unexpected("Polars cannot plan the join".to_owned());
+            return SchemaOutcome::Unexpected(
+                "Polars cannot resolve the schema of the join".to_owned(),
+            );
         };
         match (self.expected, planned.schema) {
             (Expected::Allows, Ok(_)) | (Expected::Refuses, Err(_)) => SchemaOutcome::Expected,
@@ -120,11 +122,11 @@ impl Join {
                 SchemaOutcome::Expected
             }
             (expected, Err(refused)) => SchemaOutcome::Unexpected(format!(
-                "expected {expected:?}, but Polars refused the plan: {}",
+                "expected {expected:?}, but Polars refused the join at schema resolution: {}",
                 refused.reason
             )),
             (expected, Ok(_)) => SchemaOutcome::Unexpected(format!(
-                "expected {expected:?}, but Polars allowed the plan"
+                "expected {expected:?}, but Polars allowed the join at schema resolution"
             )),
         }
     }
@@ -236,15 +238,15 @@ fn named_pairs() -> Vec<(&'static str, Join)> {
     };
     cases.extend([
         (
-            "chain returning Boolean keeps its start's name",
+            "an expression returning Boolean keeps its root's name",
             paired_expressions("Expr.is_null", json!({}), json!({})),
         ),
         (
-            "aggregate chain keeps its start's name",
+            "an aggregation keeps its root's name",
             paired_expressions("Expr.sum", json!({}), json!({})),
         ),
         (
-            "chain with another column keeps its start's name",
+            "an expression with another column keeps its root's name",
             paired_expressions(
                 "Expr.sub",
                 json!({ "other": column("a") }),
@@ -281,10 +283,10 @@ fn shared_keys() -> [(&'static str, Join); 5] {
             ),
         ),
         (
-            "on reads text on the right of a sum",
+            "on reads strings on the right of a sum",
             Join::new(
                 df!("x" => [1_i64, 2]).expect("integers"),
-                df!("x" => ["a", "b"]).expect("text"),
+                df!("x" => ["a", "b"]).expect("strings"),
                 on(vec![column_then("x", vec![call("Expr.sum", json!({}))])]),
                 Refuses,
             ),
@@ -482,7 +484,7 @@ fn membership() -> [(&'static str, Join); 11] {
 }
 
 #[test]
-fn the_named_join_key_cases_match_their_polars_plans() {
+fn the_named_join_key_cases_match_polars_at_schema_resolution() {
     let choices = named_pairs()
         .into_iter()
         .chain(shared_keys())

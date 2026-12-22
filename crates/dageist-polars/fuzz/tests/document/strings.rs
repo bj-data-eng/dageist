@@ -75,7 +75,7 @@ fn an_expression_of_str_methods_runs_and_previews_what_is_left_of_each_owner() {
                     Segment::Value(0),
                 ]
         })
-        .expect("the walk holds the chain");
+        .expect("the walk holds the expression");
     let after: Vec<Option<Representative>> = expression
         .insertion_points()
         .iter()
@@ -204,8 +204,9 @@ fn walk_refusal(
 }
 
 #[test]
-fn strings_joined_into_one_value_are_an_aggregate_beside_a_column_in_a_select() {
-    // The two owners joined by a dash, beside the owner of each row: one value and seven.
+fn strings_joined_into_a_scalar_are_an_aggregation_beside_a_column_in_a_select() {
+    // The two owners joined by a dash, beside the owner of each row: a scalar and one value per
+    // row.
     let joined = col_then(
         "owner",
         vec![call(
@@ -225,7 +226,7 @@ fn strings_joined_into_one_value_are_an_aggregate_beside_a_column_in_a_select() 
         "{:?}",
         report.steps()[0].outcome()
     );
-    // Polars broadcasts the one value, as the preview of the rows shows.
+    // Polars broadcasts the scalar, as the preview of the rows shows.
     let preview = Document::read(&written, TimeZonePolicy::Validate)
         .expect("a document")
         .preview(
@@ -312,7 +313,7 @@ fn a_negative_length_given_as_an_integer_is_refused_by_polars_and_gives_the_walk
                     Segment::Value(0),
                 ]
         })
-        .expect("the walk holds the chain");
+        .expect("the walk holds the expression");
     let last = expression.insertion_points().last().cloned().flatten();
     assert_eq!(last, None, "no dtype is claimed after the pad");
     let headed = col_then(
