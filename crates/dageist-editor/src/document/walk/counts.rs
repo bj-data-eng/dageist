@@ -107,7 +107,7 @@ impl Walker<'_> {
     /// Asks whether the table is sliced by integers that Polars cannot slice it by. Polars refuses
     /// to take every 0th row. It also refuses a slice whose `offset` plus `length` exceeds the last
     /// row index it counts, an integer of 63 bits. A slice given no length runs to the end.
-    pub(super) fn sliced_by_a_number(&mut self) {
+    pub(super) fn sliced_by_an_integer(&mut self) {
         let (parameter, said) = match self.step.entry_id() {
             "LazyFrame.gather_every" => match self.step.argument("n") {
                 Some(Value::Integer(0)) => (
@@ -552,21 +552,21 @@ pub(super) fn negative_or_float_slice_length(
         _ => return Ok(None),
     };
     for parameter in parameters {
-        let Some(number) = slice_number(method, parameter, questions)? else {
+        let Some(literal) = slice_literal(method, parameter, questions)? else {
             continue;
         };
-        match number {
-            SliceNumber::Integer(number) if number < 0 && *parameter != "offset" => {
+        match literal {
+            SliceLiteral::Integer(integer) if integer < 0 && *parameter != "offset" => {
                 return Ok(Some(format!(
-                    "values cannot be sliced by `{parameter}` {number}: Polars cannot extract a negative length from them"
+                    "values cannot be sliced by `{parameter}` {integer}: Polars cannot extract a negative length from them"
                 )));
             }
-            SliceNumber::Float => {
+            SliceLiteral::Float => {
                 return Ok(Some(format!(
                     "values cannot be sliced by `{parameter}` given as a float with a non-zero fractional part: Polars needs an integer"
                 )));
             }
-            SliceNumber::Integer(_) => {}
+            SliceLiteral::Integer(_) => {}
         }
     }
     Ok(None)
@@ -586,8 +586,8 @@ pub(super) fn extension_count_unreadable(
         return Ok(None);
     }
     let literal = match method.argument("n") {
-        Some(Value::Integer(number)) => {
-            return Ok((*number < 0).then(|| negative_count(i128::from(*number))));
+        Some(Value::Integer(integer)) => {
+            return Ok((*integer < 0).then(|| negative_count(i128::from(*integer))));
         }
         Some(Value::Expression(expression)) if expression.methods().is_empty() => {
             match expression.root() {
@@ -601,10 +601,10 @@ pub(super) fn extension_count_unreadable(
         return Ok(None);
     };
     Ok(match (literal.argument("dtype"), value) {
-        (None, Value::Integer(number)) => {
-            (*number < 0).then(|| negative_count(i128::from(*number)))
+        (None, Value::Integer(integer)) => {
+            (*integer < 0).then(|| negative_count(i128::from(*integer)))
         }
-        (None, Value::Float(number)) => float_unreadable(*number),
+        (None, Value::Float(float)) => float_unreadable(*float),
         (None, Value::String(string)) => string_unreadable(string),
         (None, Value::Boolean(None)) => Some(NULL_COUNT.to_owned()),
         (Some(Value::Dtype(dtype)), value) => match cast_literal(value, dtype, questions)? {
@@ -618,17 +618,17 @@ pub(super) fn extension_count_unreadable(
 const NULL_COUNT: &str =
     "n can not be None for extend_constant: Polars reads it as the number of values to add";
 
-fn negative_count(number: i128) -> String {
+fn negative_count(value: i128) -> String {
     format!(
-        "n {number} is negative: Polars casts the number of values `extend_constant` adds to a `UInt64`"
+        "n {value} is negative: Polars casts the number of values `extend_constant` adds to a `UInt64`"
     )
 }
 
-fn float_unreadable(number: f64) -> Option<String> {
+fn float_unreadable(float: f64) -> Option<String> {
     // The non-negative integers of 64 bits end below 2^64, which a float is cast to null at.
-    (!(number > -1.0 && number < 18_446_744_073_709_551_616.0)).then(|| {
+    (!(float > -1.0 && float < 18_446_744_073_709_551_616.0)).then(|| {
         format!(
-            "n {number} is out of bounds for a `UInt64`: Polars casts the number of values `extend_constant` adds to a `UInt64`, truncating a float toward zero"
+            "n {float} is out of bounds for a `UInt64`: Polars casts the number of values `extend_constant` adds to a `UInt64`, truncating a float toward zero"
         )
     })
 }
@@ -644,14 +644,14 @@ fn string_unreadable(string: &str) -> Option<String> {
 fn scalar_unreadable(value: &ScalarValue) -> Option<String> {
     match value {
         ScalarValue::Null => Some(NULL_COUNT.to_owned()),
-        ScalarValue::Integer(number) => (*number < 0).then(|| negative_count(*number)),
+        ScalarValue::Integer(value) => (*value < 0).then(|| negative_count(*value)),
         ScalarValue::Float32(bits) => float_unreadable(f64::from(f32::from_bits(*bits))),
         ScalarValue::Float64(bits) => float_unreadable(f64::from_bits(*bits)),
         ScalarValue::Float16(bits) => float_unreadable(half_value(*bits)),
         ScalarValue::String(string) => string_unreadable(string),
-        ScalarValue::Date(number) => (*number < 0).then(|| negative_count(i128::from(*number))),
-        ScalarValue::Datetime(number) | ScalarValue::Duration(number) => {
-            (*number < 0).then(|| negative_count(i128::from(*number)))
+        ScalarValue::Date(value) => (*value < 0).then(|| negative_count(i128::from(*value))),
+        ScalarValue::Datetime(value) | ScalarValue::Duration(value) => {
+            (*value < 0).then(|| negative_count(i128::from(*value)))
         }
         ScalarValue::Unsigned(_)
         | ScalarValue::Boolean(_)
@@ -674,7 +674,7 @@ fn half_value(bits: u16) -> f64 {
 }
 
 /// A numeric literal that a slice reads.
-enum SliceNumber {
+enum SliceLiteral {
     /// An integer, as written or as a dtype of integers makes it.
     Integer(i128),
     /// A float literal without an explicit dtype, which Polars does not read as an integer.
@@ -682,13 +682,15 @@ enum SliceNumber {
 }
 
 /// The integer or float that the call is given for `parameter`, where it is a literal alone.
-fn slice_number(
+fn slice_literal(
     method: &Call,
     parameter: &str,
     questions: QuestionContext<'_>,
-) -> Result<Option<SliceNumber>, EngineError> {
+) -> Result<Option<SliceLiteral>, EngineError> {
     let literal = match method.argument(parameter) {
-        Some(Value::Integer(number)) => return Ok(Some(SliceNumber::Integer(i128::from(*number)))),
+        Some(Value::Integer(integer)) => {
+            return Ok(Some(SliceLiteral::Integer(i128::from(*integer))));
+        }
         Some(Value::Expression(expression)) if expression.methods().is_empty() => {
             match expression.root() {
                 Root::Call(root) if root.entry_id() == "polars.lit" => root,
@@ -701,11 +703,11 @@ fn slice_number(
         return Ok(None);
     };
     Ok(match (literal.argument("dtype"), value) {
-        (None, Value::Integer(number)) => Some(SliceNumber::Integer(i128::from(*number))),
-        (None, Value::Float(_)) => Some(SliceNumber::Float),
+        (None, Value::Integer(integer)) => Some(SliceLiteral::Integer(i128::from(*integer))),
+        (None, Value::Float(_)) => Some(SliceLiteral::Float),
         (Some(Value::Dtype(dtype)), value) => cast_literal(value, dtype, questions)?
             .and_then(|scalar| integer_value(scalar.value()))
-            .map(SliceNumber::Integer),
+            .map(SliceLiteral::Integer),
         _ => None,
     })
 }
@@ -713,7 +715,7 @@ fn slice_number(
 /// An integer literal the call is given for `parameter`, where it is one.
 fn integer_literal(method: &Call, parameter: &str) -> Option<i64> {
     match method.argument(parameter)? {
-        Value::Integer(number) => Some(*number),
+        Value::Integer(integer) => Some(*integer),
         Value::Expression(expression)
             if expression.methods().is_empty()
                 && matches!(expression.root(), Root::Call(root)
@@ -723,7 +725,7 @@ fn integer_literal(method: &Call, parameter: &str) -> Option<i64> {
                 return None;
             };
             match root.argument("value")? {
-                Value::Integer(number) => Some(*number),
+                Value::Integer(integer) => Some(*integer),
                 _ => None,
             }
         }
@@ -775,7 +777,7 @@ fn counted_by(method: &Call, counting: Counting, held: Option<Count>) -> Count {
         Count::Exactly(count) => Count::Exactly(count.min(taken)),
         _ => at_most(Some(taken)),
     };
-    let natural = |number: Option<i64>| number.and_then(|number| u64::try_from(number).ok());
+    let natural = |count: Option<i64>| count.and_then(|count| u64::try_from(count).ok());
     // What Python takes where the count is not given: ten values of `head`, `tail` and `limit`, and
     // five of `top_k` and `bottom_k`.
     let default_of = |parameter: &str| (parameter == "n").then_some(10).or(Some(5));
@@ -1150,7 +1152,7 @@ pub(super) fn imploded(values: Operand) -> Operand {
     }
 }
 
-/// Whether the first call of `expression` and its first `upto` methods are made of literals alone:
+/// Whether the root of `expression` and its first `upto` methods are made of literals alone:
 /// a literal, or a function of literals, that no aggregate, no count of values and no column is
 /// part of.
 pub(super) fn is_made_of_literals(expression: &Expression, upto: usize) -> bool {
@@ -1303,11 +1305,11 @@ pub(super) fn is_counting(call: &Call) -> bool {
 
 /// Whether the first `upto` methods of `expression` give a scalar and no call beside them does not.
 /// This is so where an aggregate among them has only scalar results after it. With `literals`, it
-/// is also so where the first call is made of literals. It is also so for a condition whose parts
+/// is also so where the root is made of literals. It is also so for a condition whose parts
 /// are scalars.
-pub(super) fn wholly_single(expression: &Expression, upto: usize, literals: bool) -> bool {
+pub(super) fn wholly_scalar(expression: &Expression, upto: usize, literals: bool) -> bool {
     let methods = &expression.methods()[..upto.min(expression.methods().len())];
-    let single = |call: &Call| {
+    let scalar = |call: &Call| {
         // What a replacement lists is a table of values, which gives no more values than what it
         // follows, and its default is as many as that or one. A call that takes some of the values
         // of what it follows is not elementwise. Thus, it gives no scalar, even of a literal.
@@ -1319,35 +1321,35 @@ pub(super) fn wholly_single(expression: &Expression, upto: usize, literals: bool
                 && operands(call).into_iter().any(is_a_null_literal_without_dtype))
             || operands(call)
                 .into_iter()
-                .all(|inside| wholly_single(inside, inside.methods().len(), true)))
+                .all(|inside| wholly_scalar(inside, inside.methods().len(), true)))
     };
     if let Some(last) = methods.iter().rposition(is_an_aggregation) {
-        return methods[last + 1..].iter().all(single);
+        return methods[last + 1..].iter().all(scalar);
     }
     match expression.root() {
         Root::Call(root) if root.entry_id() == "polars.lit" => {
-            literals && methods.iter().all(single)
+            literals && methods.iter().all(scalar)
         }
-        Root::Call(start) if start.entry_id() == "polars.when" => {
-            single(start) && methods.iter().all(single)
+        Root::Call(root) if root.entry_id() == "polars.when" => {
+            scalar(root) && methods.iter().all(scalar)
         }
         // A range or a repeat is a count of values, and is never a scalar, whatever it is given.
-        Root::Call(start)
-            if Counting::of(admitted_entry(start), &[]) == Some(Counting::TheArguments) =>
+        Root::Call(root)
+            if Counting::of(admitted_entry(root), &[]) == Some(Counting::TheArguments) =>
         {
             false
         }
         // A correlation and a covariance are scalars whatever their two expressions are.
-        Root::Call(start) if is_an_aggregation(start) => methods.iter().all(single),
+        Root::Call(root) if is_an_aggregation(root) => methods.iter().all(scalar),
         // A function that makes a `Datetime` of what it is given is a scalar where each of them is.
         Root::Call(root) if takes_expressions(admitted_entry(root)) => {
-            single(root) && methods.iter().all(single)
+            scalar(root) && methods.iter().all(scalar)
         }
         _ => false,
     }
 }
 
-/// Whether `start` is a root function that takes expressions, as the ones
+/// Whether `entry` is a root function that takes expressions, as the ones
 /// that make a date, a `Datetime` or a `Duration` do: it gives as many values as its widest
 /// argument.
 pub(super) fn takes_expressions(entry: &Entry) -> bool {

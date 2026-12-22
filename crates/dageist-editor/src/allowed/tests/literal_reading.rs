@@ -43,7 +43,7 @@ fn float(value: f64) -> Result<(Literal, Option<&'static str>), Unread> {
 fn a_numeric_literal_entered_for_an_expression_reads_as_the_document_writes_it_and_as_a_string() {
     // An integer is the narrowest integer dtype it fits, and a JSON number with a decimal point or
     // an exponent is a float. The string itself is always a reading.
-    for (entered, number) in [
+    for (entered, numeric) in [
         ("12", integer(12, "Int32")),
         ("-5", integer(-5, "Int32")),
         ("0", integer(0, "Int32")),
@@ -56,7 +56,7 @@ fn a_numeric_literal_entered_for_an_expression_reads_as_the_document_writes_it_a
     ] {
         assert_eq!(
             readings(entered, LiteralTarget::Expression),
-            [number, string(entered)],
+            [numeric, string(entered)],
             "{entered}"
         );
     }
@@ -149,12 +149,15 @@ fn a_parameter_that_takes_an_integer_reads_one_and_says_why_it_is_not() {
 
 #[test]
 fn a_parameter_that_takes_a_float_reads_an_integer_as_one() {
-    let number = LiteralTarget::Value(ValueType::Float);
-    assert_eq!(readings("2", number), [float(2.0)]);
-    assert_eq!(readings("2.5", number), [float(2.5)]);
-    assert_eq!(readings("99999999999999999999", number), [float(1e20)]);
-    assert_eq!(readings("abc", number), [Err(Unread::NotNumeric)]);
-    assert_eq!(readings("1e999", number), [Err(Unread::OutOfRange)]);
+    let float_target = LiteralTarget::Value(ValueType::Float);
+    assert_eq!(readings("2", float_target), [float(2.0)]);
+    assert_eq!(readings("2.5", float_target), [float(2.5)]);
+    assert_eq!(
+        readings("99999999999999999999", float_target),
+        [float(1e20)]
+    );
+    assert_eq!(readings("abc", float_target), [Err(Unread::NotNumeric)]);
+    assert_eq!(readings("1e999", float_target), [Err(Unread::OutOfRange)]);
 }
 
 #[test]

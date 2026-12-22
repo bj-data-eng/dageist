@@ -8,7 +8,7 @@ fn a_struct() -> Dtype {
 }
 
 #[test]
-fn a_struct_is_refused_to_the_statistics_that_cast_it_to_numbers_and_to_no_other() {
+fn a_struct_is_refused_to_the_statistics_that_cast_it_to_a_numeric_dtype_and_to_no_other() {
     for entry in [
         "Expr.rolling_mean",
         "Expr.rolling_mean_by",

@@ -138,7 +138,7 @@ impl Fit {
 }
 
 /// Whether `candidate` may be given in `slot`: first as the argument of the
-/// method, when it is one, and then as the expression it begins in the
+/// method, when it is one, and then as the root of an expression in the
 /// context, when it is in one. `None` where the candidate has no class, so
 /// that the tables cannot judge it.
 ///
@@ -166,11 +166,11 @@ pub fn fit(
         // A numeric literal without an explicit dtype adapts to what the method follows where it
         // fits it, so the tables are asked of it as that dtype.
         let adapted = match (literal_without_dtype, insertion_point.after()) {
-            (Some(number), After::Value { dtype, .. })
+            (Some(literal), After::Value { dtype, .. })
                 if operand_adapts(argument.entry, argument.parameter)
-                    && !is_left_unresolved(argument.entry, argument.parameter, number, dtype) =>
+                    && !is_left_unresolved(argument.entry, argument.parameter, literal, dtype) =>
             {
-                adapted_dtype(argument.entry, argument.parameter, number, dtype)
+                adapted_dtype(argument.entry, argument.parameter, literal, dtype)
             }
             _ => None,
         };
@@ -199,9 +199,9 @@ pub fn fit(
                 verdict: found,
             }));
         };
-        let counts = literal_without_dtype.is_some_and(|number| {
-            number.is_integer()
-                && !is_refused_as_a_count(argument.entry, argument.parameter, number)
+        let counts = literal_without_dtype.is_some_and(|literal| {
+            literal.is_integer()
+                && !is_refused_as_a_count(argument.entry, argument.parameter, literal)
         }) && is_count(argument.entry, argument.parameter);
         verdict = Some(Verdict::Allowed(
             if literal_without_dtype.is_none() || adapted.is_some() || counts {

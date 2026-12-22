@@ -1,4 +1,4 @@
-//! Walking an expression: its first call, then each method after it.
+//! Walking an expression: its root, then each method after it.
 
 use super::arguments::option_words;
 use super::by_index::{Picked, is_a_value_of_named_columns, is_by_index, picked};
@@ -6,7 +6,7 @@ use super::conditions::{array_widths, arrays_of_other_widths, structs_of_other_f
 use super::counts::{
     broadcast, broadcast_pair, differs_from_the_receiver_in_number, given_other_than_a_scalar,
     gives_other_numbers_of_values, is_an_aggregation, is_made_of_literals,
-    replaces_by_another_count, taken_after, takes_expressions, wholly_single,
+    replaces_by_another_count, taken_after, takes_expressions, wholly_scalar,
 };
 use super::gathered::has_a_part;
 use super::integers::{Fold, fold_of_a_missing_comparison};
@@ -60,8 +60,9 @@ use dageist_engine_contract::{
 use std::borrow::Cow;
 
 impl Walker<'_> {
-    /// Whether `expression` begins with a call that picks no column of the table, as `nth()` does
-    /// and an index that `strict` set to false leaves out does: Polars makes no expression of it.
+    /// Whether the root of `expression` is a call that picks no column of the table, as `nth()`
+    /// does and an index that `strict` set to false leaves out does: Polars makes no expression
+    /// of it.
     fn root_picks_no_column(&self, expression: &Expression) -> bool {
         matches!(
             expression.root(),
@@ -140,7 +141,7 @@ impl Walker<'_> {
             name: None,
             gives_none: false,
         };
-        // Whether the expression begins with a connected list, which the words of a refusal then
+        // Whether the root of the expression is a connected list, which the words of a refusal then
         // say.
         let from_a_list =
             matches!(expression.root(), Root::Input(name) if self.is_input_list(name));
@@ -149,7 +150,7 @@ impl Walker<'_> {
         let mut cur = Cur::Dead;
         let mut root_given: Option<String> = None;
         // What a function that finds the supertype of its expressions gives, which is not what the
-        // first call itself says: that supertype, and the unit, the zone and the width it has where
+        // root itself says: that supertype, and the unit, the zone and the width it has where
         // the expressions agree on one.
         let mut root_supertype: Option<Supertype> = None;
         let mut root_arguments: Vec<(String, Operand)> = Vec::new();
@@ -161,14 +162,14 @@ impl Walker<'_> {
             }
             Root::Input(_) | Root::Hole => {}
         }
-        // Whether the first call is a call given what gives no expression that it does not leave
+        // Whether the root is a call given what gives no expression that it does not leave
         // out.
         let root_given_none = matches!(
             expression.root(),
             Root::Call(root) if gives_none_given(root, &root_arguments, false)
         );
         // The operands as they stand in the call, which a struct pairs with its inputs by position.
-        let all_start_arguments = root_arguments.clone();
+        let all_root_arguments = root_arguments.clone();
         if !root_given_none && let Root::Call(root) = expression.root() {
             root_arguments = without_what_is_left_out(root, root_arguments);
         }
@@ -253,7 +254,7 @@ impl Walker<'_> {
                     .root_dtype(root)
                     .and_then(|dtype| Fields::of_dtype(&dtype));
                 let inputs_made: Vec<StructInput> =
-                    self.struct_inputs_made(root, &all_start_arguments);
+                    self.struct_inputs_made(root, &all_root_arguments);
                 let input_names: Vec<StructArgument<'_>> = inputs_made
                     .iter()
                     .map(|input| {
@@ -268,7 +269,7 @@ impl Walker<'_> {
                     .collect();
                 root_given = inputs_made.first().and_then(|input| input.name.clone());
                 let names = names(root, entry);
-                let numbers = integers(root, entry);
+                let integer_arguments = integers(root, entry);
                 let datetime = datetime_parts(root, entry);
                 let week_mask = week_mask_refused(root, entry);
                 let chosen = Chosen::default()
@@ -281,7 +282,7 @@ impl Walker<'_> {
                             && matches!(root.argument("value"), Some(Value::Boolean(None))),
                     )
                     .with_names(&names)
-                    .with_integers(&numbers)
+                    .with_integers(&integer_arguments)
                     .with_struct_arguments(&input_names);
                 let chosen = match class {
                     Some(dtype) => chosen.giving(dtype),
@@ -302,7 +303,7 @@ impl Walker<'_> {
                         .following_width(self.root_width(root));
                     if counted_by_arguments {
                         // A range or a repeat gives as many values as its arguments fix, which is
-                        // neither one value nor as many as the table has rows.
+                        // neither a scalar nor as many as the table has rows.
                         chosen.giving_result_length(ResultLength::Counted)
                     } else if is_an_aggregating_function(root.entry_id())
                         || (!ranks_every_row(root.entry_id())
@@ -461,7 +462,7 @@ impl Walker<'_> {
                 if let (Verdict::Allowed(allowance), Some(exact)) = (&verdict, exact) {
                     verdict = Verdict::Allowed(allowance.clone().with_result_dtype(exact));
                 }
-                // A range or a repeat reads each argument it takes as one value, and refuses what
+                // A range or a repeat reads each argument it takes as a scalar, and refuses what
                 // no literal arguments make a range of.
                 let made = if counted_by_arguments {
                     made_by(root, entry, self.questions)?
@@ -492,7 +493,7 @@ impl Walker<'_> {
                 }
                 // The first or the last value of the columns named is what Python makes it: `col`
                 // of them followed by `first` or `last`, so the call it is made of
-                // stands where the first call does, which the tables of the call
+                // stands where the root does, which the tables of the call
                 // after a column say.
                 if verdict.is_allowed()
                     && is_a_value_of_named_columns(root)
@@ -585,7 +586,7 @@ impl Walker<'_> {
                             last_end = Some(Ending::NotKnown(Unknown::TheFunctionsDtype));
                         }
                         // The two expressions of a correlation, a covariance and an angle are as
-                        // many as one another, or one of them is one value.
+                        // many as one another, or one of them is a scalar.
                         if coerces(root.entry_id())
                             && unclassed.is_empty()
                             && let Some(reason) =
@@ -623,10 +624,10 @@ impl Walker<'_> {
                                 zones: Vec::new(),
                                 widths: Vec::new(),
                                 structs: Vec::new(),
-                                single: root_arguments.iter().all(|(_, operand)| {
+                                scalar: root_arguments.iter().all(|(_, operand)| {
                                     !operand.known || operand.result_length == ResultLength::Scalar
                                 }),
-                                values_single: true,
+                                values_scalar: true,
                                 known: root_arguments.iter().all(|(_, operand)| operand.known),
                             }
                         } else {
@@ -712,18 +713,18 @@ impl Walker<'_> {
                 _ => None,
             })
             .collect();
-        // Where both values are the same one value Polars may drop the predicate, which is then
-        // met by it. Where they are the same rows or the same count it does not, and a predicate
-        // that is not as many refuses the condition as it would two values that differ.
-        // Where a group evaluates the expression it keeps the predicate, and what it gives is the
-        // rows of the group, a list for each group.
+        // Where both values are the same scalar Polars may drop the predicate, whose length then
+        // does not matter. Where they are the same rows or the same count it does not, and a
+        // predicate that is not as many refuses the condition as it would two values that
+        // differ. Where a group evaluates the expression it keeps the predicate, and what
+        // it gives is the rows of the group, a list for each group.
         let by_group = matches!(context.outer(), Outer::Aggregate | Outer::Having);
         let mut branches_are_one = !by_group
             && statements.len() > 1
             && statements.windows(2).all(|pair| pair[0] == pair[1])
             && statements
                 .iter()
-                .all(|statement| wholly_single(statement, statement.methods().len(), true));
+                .all(|statement| wholly_scalar(statement, statement.methods().len(), true));
         let mut widened = false;
         let mut unit = match expression.root() {
             Root::Call(root) => self
@@ -761,13 +762,13 @@ impl Walker<'_> {
             _ => None,
         };
         held_fields.push(fields);
-        // The name the expression is written under: its first call's, then what a field read or an
+        // The name the expression is written under: its root's, then what a field read or an
         // unnest says. A struct is named as the first value it is made of, as the walk found it.
         let mut name: Option<String> = match expression.root() {
             Root::Call(root) if root.entry_id() == "polars.struct" => root_given,
             root => root_output_name(root, expression.methods(), self.reading())?,
         };
-        // The names the expression gives at its first call and after each method, in the order of
+        // The names the expression gives at its root and after each method, in the order of
         // its calls. A `col` that names several columns gives the name of each, where a pattern
         // gives names the walk does not read, and what follows a pattern gives as many columns as
         // it does.
@@ -791,7 +792,7 @@ impl Walker<'_> {
         }
         let mut held_names: Vec<Option<Vec<String>>> = vec![listed.clone()];
         let mut folds_to_a_repeat = false;
-        // Whether the first call picks no column, or is a call given what gives no expression that
+        // Whether the root picks no column, or is a call given what gives no expression that
         // it does not leave out.
         let root_gives_none = self.root_picks_no_column(expression) || root_given_none;
         let mut gives_no_expression = root_gives_none;
@@ -823,25 +824,24 @@ impl Walker<'_> {
             }
             _ => false,
         };
-        // Whether each value of the condition the expression holds is a number that Polars keeps
-        // open.
+        // Whether each value of the condition the expression holds is a dynamic literal.
         let mut values_dynamic: Vec<bool> = Vec::new();
         // What the expression is to a lookup: a dynamic literal, or the list that
-        // gathers such numbers.
+        // gathers such literals.
         let mut for_lookup = if dynamic {
             ForLookup::Dynamic
         } else {
             ForLookup::Concrete
         };
-        // Whether the value the expression has so far is a number that Polars resolves without a
-        // dtype, where it resolves a call that asks for the dtype: it begins as a numeric literal
-        // without one or as the values of a condition that are such numbers. It stays one through
-        // the calls that keep it open, until a call settles it or a cumulative sum gives it the
-        // dtype it falls back to.
+        // Whether the value the expression has so far is a numeric literal that Polars resolves
+        // without a dtype, where it resolves a call that asks for the dtype: it is at first a
+        // numeric literal without one, or the values of a condition that are such literals.
+        // It stays one through the calls that keep it open, until a call settles it or a
+        // cumulative sum gives it the dtype it falls back to.
         let mut dynamic_value = dynamic;
         for (at, method) in expression.methods().iter().enumerate() {
             self.path.push(Segment::Method(at));
-            // What follows a first call, or a call given an expression, that gives no expression is
+            // What follows a root, or a call given an expression, that gives no expression is
             // none either.
             if root_gives_none || arguments_gave_none {
                 calls.push(WalkedCall::not_asked());
@@ -880,20 +880,20 @@ impl Walker<'_> {
                 Cur::Value { dtype, .. } => *dtype,
                 _ => None,
             };
-            // The first method follows the first call, which is a numeric literal without an
+            // The first method follows the root, which is a numeric literal without an
             // explicit dtype when it is one.
             let receiver_literal_without_dtype = match expression.root() {
                 Root::Call(root) if at == 0 => literal_without_dtype(root),
                 _ => None,
             };
-            // A condition whose predicates and values are all one value gives one value whether
+            // A condition whose predicates and values are all scalars gives a scalar whether
             // or not Polars drops its predicates, so what follows it need not wait on that.
             // Values that are many are many whether or not Polars drops the predicates.
-            let all_single = matches!(
+            let all_scalar = matches!(
                 &cur,
-                Cur::Condition { single: true, .. }
+                Cur::Condition { scalar: true, .. }
                     | Cur::Condition {
-                        values_single: false,
+                        values_scalar: false,
                         ..
                     }
             );
@@ -902,12 +902,12 @@ impl Walker<'_> {
                 _ => None,
             };
             // Polars decides some comparisons of missing values of a column of integers while it
-            // coerces the types, for no value of the column is the number: one with a float with a
+            // coerces the types, for no value of the column is the literal: one with a float with a
             // non-zero fractional part, or with an integer that the dtype of the column cannot
             // hold. What it leaves is a constant repeated to the length of the column, which a join
             // refuses as not elementwise, for `repeat` is no elementwise call and the length is an
             // aggregate. Whether the key is one is for what ends the expression to say: a key that
-            // is one value, as the count or the sum of the comparison is, is taken whole. Where the
+            // is a scalar, as the count or the sum of the comparison is, is taken whole. Where the
             // dtype of the column is not known the expression says so, and the walk does not judge
             // the key.
             match fold_of_a_missing_comparison(expression, at, &cur, &arguments, self.questions)? {
@@ -927,7 +927,7 @@ impl Walker<'_> {
             // call.
             let root = root_through(expression, at + 1, self.reading());
             let entry = admitted_entry(method);
-            // The difference of one value is a null, as no value comes before it.
+            // The difference of a scalar is a null, as no value comes before it.
             let null_kept = (null_so_far
                 && (keeps_a_null(method) || entry.applies() == Applies::Condition))
                 || (method.entry_id() == "Expr.diff"
@@ -970,8 +970,8 @@ impl Walker<'_> {
                     reads_no_column: root == RootName::Absent,
                 },
             )?;
-            // An aggregate that directly follows the literal that begins the expression is a value
-            // Polars settles as it folds the literal, as it settles the number that stands alone
+            // An aggregate that directly follows a literal at the root of the expression is a value
+            // Polars settles as it folds the literal, as it settles the literal that stands alone
             // as a key. An aggregate after a call that kept the literal dynamic keeps it open, as
             // what gathers the values of a repeat or of a condition does.
             let settled_by_an_aggregate = at == 0
@@ -1006,8 +1006,9 @@ impl Walker<'_> {
                 &values_dynamic,
                 self.questions,
             )?;
-            // A cumulative sum is made on the dtype the number falls back to, so that what it gives
-            // is typed. A list keeps what it gathers through the calls that give a list back.
+            // A cumulative sum is made on the dtype the literal falls back to, so that what it
+            // gives is typed. A list keeps what it gathers through the calls that give
+            // a list back.
             for_lookup = match followed_for_lookup {
                 ForLookup::Dynamic if method.entry_id() == "Expr.implode" => ForLookup::Gathered,
                 ForLookup::Dynamic
@@ -1035,8 +1036,8 @@ impl Walker<'_> {
                 .or_else(|| width_after(width, &walked_call));
             zone = self.zone_after(entry, zone, &walked_call);
             // A condition is named for its first value as that value is walked, where the walk
-            // gives the value a name; where it gives none the name taken at the first
-            // call stands.
+            // gives the value a name; where it gives none, the name taken at the root
+            // stands.
             if method.entry_id() == "When.then"
                 && matches!(expression.root(), Root::Call(root) if root.entry_id() == "polars.when")
                 && !gives_no_expression
@@ -1065,7 +1066,7 @@ impl Walker<'_> {
             held_names.push(listed.clone());
             widened = widens(entry, &arguments, receiver_result_length, &next, widened);
             if branches_are_one
-                && all_single
+                && all_scalar
                 && matches!(
                     method.entry_id(),
                     "Then.otherwise" | "ChainedThen.otherwise"
@@ -1073,10 +1074,9 @@ impl Walker<'_> {
             {
                 branches_are_one = false;
             }
-            // A method that gives one value of the many that a condition of identical values may
-            // give is one value however the optimizer treats the condition. It is one by its own
-            // nature, as an aggregate is, where the one value after a method that follows the
-            // condition and gives a value for each of what it follows is only the one that the
+            // An aggregation of what a condition of identical values may give is a scalar however
+            // the optimizer treats the condition. It is a scalar by its own nature. A scalar after
+            // a method that follows the condition and keeps its length is only the scalar that the
             // condition may be, which is not counted.
             if branches_are_one && is_an_aggregation(method) {
                 branches_are_one = false;
@@ -1086,7 +1086,7 @@ impl Walker<'_> {
             self.path.pop();
         }
         // A condition that has no `otherwise` and holds a numeric literal without an explicit dtype
-        // has no dtype to give it: Polars cannot resolve the number, and refuses at execution.
+        // has no dtype to give it: Polars cannot resolve the literal, and refuses at execution.
         if let Cur::Condition { values, .. } = &cur
             && values
                 .iter()
@@ -1176,10 +1176,10 @@ impl Walker<'_> {
             let as_read = self
                 .read_against()
                 .and_then(|schema| with_null_columns_as_literals(expression, schema));
-            // A key that is wholly one value is taken whole, whatever the aggregate that makes it
+            // A key that is wholly a scalar is taken whole, whatever the aggregate that makes it
             // is given, as it is for the aggregate beside a column.
             let repeats = self.repeated_comparisons > repeated_before
-                && !wholly_single(expression, expression.methods().len(), true);
+                && !wholly_scalar(expression, expression.methods().len(), true);
             let comparisons = if self.undecided_folds > undecided_before {
                 Comparisons::SomeUndecided
             } else {
@@ -1344,8 +1344,8 @@ impl Walker<'_> {
                 broadcast_length,
                 taken,
                 widths,
-                single,
-                values_single,
+                scalar,
+                values_scalar,
                 ..
             } => Operand {
                 dtype: unify(&values),
@@ -1354,13 +1354,13 @@ impl Walker<'_> {
                 dynamic_in_supertype: false,
                 gathered_dynamic: false,
                 // A condition that is given one value for each group, and gives one for each, as
-                // its predicates and its values are one value, is one value in a group; elsewhere
-                // it is the rows, as what is made of one value and rows is.
+                // its predicates and its values are scalars, is a scalar in a group; elsewhere
+                // it is the rows, as what is made of a scalar and rows is.
                 result_length: if broadcast_length.0 == ResultLength::Counted {
                     ResultLength::Counted
                 } else if matches!(context.outer(), Outer::Aggregate | Outer::Having)
-                    && single
-                    && values_single
+                    && scalar
+                    && values_scalar
                 {
                     ResultLength::Scalar
                 } else {
@@ -1390,7 +1390,7 @@ impl Walker<'_> {
             },
             Cur::Dead => unsaid,
         };
-        // What an item of a select gives is met by what the others give.
+        // What an item of a select gives is broadcast with what the others give.
         if let Some(location) = held_location
             && operand.known
             && operand.reliable
@@ -1401,9 +1401,9 @@ impl Walker<'_> {
         Ok(operand)
     }
 
-    /// Asks the tables about an expression that begins with the connected input
+    /// Asks the tables about an expression whose root is the connected input
     /// `name`, which the run makes a literal of its dtype. `cur` and `last_end`
-    /// are what the expression has afterwards, as for any other first call.
+    /// are what the expression has afterwards, as for any other root.
     fn input_root(
         &mut self,
         name: &str,
@@ -1477,16 +1477,17 @@ impl Walker<'_> {
             null_kept,
             ..
         } = around;
-        // What the call says of a struct: the fields it follows, the names and numbers it is given.
+        // What the call says of a struct: the fields it follows, the names and integers it is
+        // given.
         let fields_followed: Option<Fields> = fields.map(|at| self.fieldsets[at.0].clone());
         let entry = admitted_entry(method);
         let names = names(method, entry);
-        let numbers = integers(method, entry);
+        let integer_arguments = integers(method, entry);
         let floats = floats(method, entry);
         let parsed_dtype = parsed_dtype(method, entry);
         let constants = constants(method, entry);
-        // What the method follows is the values of another table where the expression began with
-        // a connected list and still gives a count of its values.
+        // What the method follows is the values of another table where the expression, with a
+        // connected list at its root, still gives a count of its values.
         let receiver_listed = from_a_list
             && matches!(
                 &cur,
@@ -1533,12 +1534,12 @@ impl Walker<'_> {
                     taken,
                     dtype: alone,
                 },
-                Some(number),
+                Some(literal),
             ) if takes_an_operand(entry) => {
                 let besides: Vec<(Receiver, &Operand)> = arguments
                     .iter()
                     .filter_map(|(name, operand)| {
-                        receiver_beside(entry, name, number).map(|beside| (beside, operand))
+                        receiver_beside(entry, name, literal).map(|beside| (beside, operand))
                     })
                     .collect();
                 let keeps = !besides.is_empty()
@@ -1554,11 +1555,11 @@ impl Walker<'_> {
                         .map(|(_, operand)| operand.dtype)
                         .collect::<Option<Vec<_>>>()
                         .and_then(|dtypes| match dtypes.as_slice() {
-                            [dtype] => number.beside(*dtype),
+                            [dtype] => literal.beside(*dtype),
                             _ => None,
                         })
                 };
-                // A number that stays no dtype beside values for each row is a value for each row
+                // A literal that stays no dtype beside values for each row is a value for each row
                 // with them, as it is where its dtype is known.
                 let result_length = if dtype.is_none()
                     && result_length == ResultLength::Scalar
@@ -1608,12 +1609,12 @@ impl Walker<'_> {
                 // a date, a `Datetime`, a `Duration` or a `Time` it is given, where no dtype it
                 // could take lets the call stand: Polars refuses it as it refuses it given to them.
                 let refused = receiver_literal_without_dtype
-                    .and_then(|number| {
+                    .and_then(|literal| {
                         arguments
                             .iter()
                             .filter(|(name, operand)| {
                                 operand.literal_without_dtype.is_none()
-                                    && receiver_beside(entry, name, number)
+                                    && receiver_beside(entry, name, literal)
                                         == Some(Receiver::Adapts)
                             })
                             .find_map(|(name, operand)| {
@@ -1622,7 +1623,7 @@ impl Walker<'_> {
                                     context,
                                     *result_length,
                                     (name.as_str(), operand.dtype?),
-                                    number,
+                                    literal,
                                     self.questions,
                                 )
                                 .transpose()
@@ -1674,8 +1675,8 @@ impl Walker<'_> {
         let resolved: Vec<(&str, Option<Representative>, Option<LiteralWithoutDtype>)> = arguments
             .iter()
             .map(|(name, operand)| {
-                let counts = operand.literal_without_dtype.is_some_and(|number| {
-                    number.is_integer() && !is_refused_as_a_count(entry, name, number)
+                let counts = operand.literal_without_dtype.is_some_and(|literal| {
+                    literal.is_integer() && !is_refused_as_a_count(entry, name, literal)
                 });
                 let hidden = entry.applies() == Applies::Expression
                     && operand.literal_without_dtype.is_some()
@@ -1686,10 +1687,12 @@ impl Walker<'_> {
                         .literal_without_dtype
                         .zip(receiver)
                         .filter(|_| operand_adapts(entry, name))
-                        .filter(|(number, receiver)| {
-                            !is_left_unresolved(entry, name, *number, *receiver)
+                        .filter(|(literal, receiver)| {
+                            !is_left_unresolved(entry, name, *literal, *receiver)
                         })
-                        .and_then(|(number, receiver)| adapted_dtype(entry, name, number, receiver))
+                        .and_then(|(literal, receiver)| {
+                            adapted_dtype(entry, name, literal, receiver)
+                        })
                 } else {
                     operand.dtype
                 };
@@ -1704,22 +1707,23 @@ impl Walker<'_> {
             .iter()
             .filter_map(|(name, dtype, _)| dtype.map(|dtype| (*name, dtype)))
             .collect();
-        // Where every argument the tables are not told is a number given to a parameter that must
-        // be given, what the call gives may be the same whatever dtype the number takes.
+        // Where every argument the tables are not told is a numeric literal given to a parameter
+        // that must be given, what the call gives may be the same whatever dtype the literal takes.
         let missing: Vec<&str> = resolved
             .iter()
             .filter(|(_, dtype, _)| dtype.is_none())
             .map(|(name, _, _)| *name)
             .collect();
-        let only_a_number = match missing.as_slice() {
+        let only_a_literal = match missing.as_slice() {
             [name] => {
                 resolved
                     .iter()
-                    .any(|(given, _, number)| given == name && number.is_some())
+                    .any(|(given, _, literal)| given == name && literal.is_some())
                     && operand_adapts(entry, name)
                     && is_required(entry, name)
-                    // A number that adapts to numbers only is no number of any dtype beside
-                    // another, which Polars refuses for some methods.
+                    // A literal that adapts to numeric values only takes its dtype from a numeric
+                    // receiver. Beside a receiver that is not numeric, Polars refuses it for some
+                    // methods.
                     && (!adapts_to_numeric_only(entry, name)
                         || receiver.is_some_and(is_numeric))
             }
@@ -1832,7 +1836,7 @@ impl Walker<'_> {
                 .collect();
             let literals_without_dtype: Vec<&str> = resolved
                 .iter()
-                .filter(|(_, _, number)| number.is_some())
+                .filter(|(_, _, literal)| literal.is_some())
                 .map(|(name, _, _)| *name)
                 .collect();
             let verdict = allowed::offer(
@@ -1860,7 +1864,7 @@ impl Walker<'_> {
                     .following_width(width)
                     .following_fields(fields_followed.as_ref())
                     .with_names(&names)
-                    .with_integers(&numbers)
+                    .with_integers(&integer_arguments)
                     .with_floats(&floats)
                     .with_strptime_dtype(parsed_dtype.as_ref())
                     .with_constants(&constants)
@@ -1870,14 +1874,14 @@ impl Walker<'_> {
                 self.questions,
             )?;
             // A numeric literal without an explicit dtype that adapts to what the call follows has
-            // none beside what is no number, so where no dtype it could take lets the call stand,
-            // Polars refuses it whatever the number is.
-            let refused_for_a_number = match (&verdict, missing.as_slice()) {
+            // none beside what is not numeric, so where no dtype it could take lets the call stand,
+            // Polars refuses it whatever the literal is.
+            let refused_for_a_literal = match (&verdict, missing.as_slice()) {
                 (Verdict::Allowed(_), [name]) if operand_adapts(entry, name) => resolved
                     .iter()
                     .find(|(given, _, _)| given == name)
-                    .and_then(|(_, _, number)| *number)
-                    .and_then(|number| {
+                    .and_then(|(_, _, literal)| *literal)
+                    .and_then(|literal| {
                         allowed::refused_for_every_literal_without_dtype(
                             entry,
                             &insertion_point,
@@ -1885,7 +1889,7 @@ impl Walker<'_> {
                                 .with_arguments(&given)
                                 .with_options(&words),
                             name,
-                            number,
+                            literal,
                             self.questions,
                         )
                         .map(|refusal| {
@@ -1898,7 +1902,7 @@ impl Walker<'_> {
                     .transpose()?,
                 _ => None,
             };
-            let verdict = refused_for_a_number.map_or(verdict, Verdict::Refused);
+            let verdict = refused_for_a_literal.map_or(verdict, Verdict::Refused);
             let walked_call = WalkedCall {
                 follows: Some(after),
                 verdict: Some(verdict.clone()),
@@ -1908,7 +1912,7 @@ impl Walker<'_> {
                 return Ok((Cur::Dead, walked_call));
             }
             let same = match (&verdict, missing.as_slice()) {
-                (Verdict::Allowed(_), [name]) if only_a_number => {
+                (Verdict::Allowed(_), [name]) if only_a_literal => {
                     allowed::same_for_any_literal_without_dtype(
                         entry,
                         &insertion_point,
@@ -1925,7 +1929,7 @@ impl Walker<'_> {
                 Some((result, result_length)) => (result.class(), result_length),
                 None => (None, ResultLength::FrameLength),
             };
-            // One value is broadcast to the values of an operand of many, whatever dtype the
+            // A scalar is broadcast to the values of an operand of many, whatever dtype the
             // operand that is not known has.
             let result_length = broadcast(
                 method,
@@ -1992,19 +1996,18 @@ impl Walker<'_> {
             statement.and_then(|operand| operand.dtype),
             statement.and_then(|operand| operand.literal_without_dtype),
         );
-        // Whether the predicates and the value this method is given give one
-        // value.
+        // Whether the predicates and the value this method is given are scalars.
         let given_known = arguments
             .iter()
             .filter(|(name, _)| matches!(name.as_str(), "predicates" | "statement"))
             .all(|(_, operand)| operand.known);
         // What the walk has no dtype for has no shape it can count on either, and is not taken for
         // many: the condition it stands in is then not told, and not refused.
-        let given_values_single = arguments
+        let given_values_scalar = arguments
             .iter()
             .filter(|(name, _)| name == "statement")
             .all(|(_, operand)| !operand.known || operand.result_length == ResultLength::Scalar);
-        let given_single = arguments
+        let given_scalar = arguments
             .iter()
             .filter(|(name, _)| matches!(name.as_str(), "predicates" | "statement"))
             .all(|(_, operand)| !operand.known || operand.result_length == ResultLength::Scalar);
@@ -2035,7 +2038,7 @@ impl Walker<'_> {
             .collect();
         let literals_without_dtype: Vec<&str> = resolved
             .iter()
-            .filter(|(_, _, number)| number.is_some())
+            .filter(|(_, _, literal)| literal.is_some())
             .map(|(name, _, _)| *name)
             .collect();
         let chosen = Chosen::default()
@@ -2060,7 +2063,7 @@ impl Walker<'_> {
             .following_width(width)
             .following_fields(fields_followed.as_ref())
             .with_names(&names)
-            .with_integers(&numbers)
+            .with_integers(&integer_arguments)
             .with_floats(&floats)
             .with_strptime_dtype(parsed_dtype.as_ref())
             .with_constants(&constants)
@@ -2230,8 +2233,8 @@ impl Walker<'_> {
             } => (*result_length, *count),
             _ => (ResultLength::FrameLength, Count::NotKnown),
         };
-        // The values a replacement lists and the default it gives are as many as what they meet, or
-        // one, where one of them is a count too.
+        // The values a replacement lists and the default it gives are as many as their other
+        // operand, or one, where one of them is a count too.
         if matches!(cur, Cur::Value { .. })
             && !branches_are_one
             && replaces_by_another_count(entry, arguments, receiver)
@@ -2267,9 +2270,9 @@ impl Walker<'_> {
                 },
             ));
         }
-        // A parameter that Polars reads as one value is given one: not the rows, not a count, and,
-        // where it must be one that Polars can tell is one, not one that a method took of
-        // one value.
+        // A parameter that Polars reads as a scalar is given one: not the rows, not a count, and,
+        // where it must be one that Polars can tell is a scalar, not one that a method took of
+        // a scalar.
         if matches!(cur, Cur::Value { .. })
             && let Some((parameter, given)) = given_other_than_a_scalar(entry, arguments)
             && let Err(refusal) =
@@ -2365,8 +2368,8 @@ impl Walker<'_> {
                     mut zones,
                     mut widths,
                     mut structs,
-                    single,
-                    values_single,
+                    scalar,
+                    values_scalar,
                     known,
                     broadcast_length,
                     taken,
@@ -2393,8 +2396,8 @@ impl Walker<'_> {
                         match broadcast_pair(broadcast_length, part) {
                             Some(next) => broadcast_length = next,
                             None => {
-                                // The case is the condition; the parameter that does not meet is
-                                // what it does not show.
+                                // The case is the condition; the parameter that does not broadcast
+                                // is what it does not show.
                                 let refusal = rule_refusal_because(
                                     Rule::ValuesMeetInCount,
                                     &format!("`{name}`"),
@@ -2416,8 +2419,8 @@ impl Walker<'_> {
                         }
                     }
                 }
-                let single = single && given_single;
-                let values_single = values_single && given_values_single;
+                let scalar = scalar && given_scalar;
+                let values_scalar = values_scalar && given_values_scalar;
                 let mut known = known && given_known;
                 let state = match entry.id().as_str() {
                     "When.then" => {
@@ -2466,8 +2469,8 @@ impl Walker<'_> {
                         let (result_length, count) = if broadcast_length.0 == ResultLength::Counted
                         {
                             broadcast_length
-                        } else if (branches_are_one && values_single)
-                            || (!branches_are_one && single)
+                        } else if (branches_are_one && values_scalar)
+                            || (!branches_are_one && scalar)
                         {
                             (ResultLength::Scalar, Count::NotKnown)
                         } else {
@@ -2510,16 +2513,16 @@ impl Walker<'_> {
                         ));
                     }
                 };
-                // Where a group evaluates it, a condition whose predicates and values are each one
-                // value is one value where it ends, with no `otherwise` to say so.
+                // Where a group evaluates it, a condition whose predicates and values are each a
+                // scalar is a scalar where it ends, with no `otherwise` to say so.
                 if matches!(
                     entry.id().as_str(),
                     "When.then" | "ChainedWhen.then" | "Then.when" | "ChainedThen.when"
                 ) && matches!(
                     insertion_point.context().outer(),
                     Outer::Aggregate | Outer::Having
-                ) && single
-                    && values_single
+                ) && scalar
+                    && values_scalar
                     && broadcast_length.0 != ResultLength::Counted
                     && allowance.result_length() != ResultLength::Scalar
                 {
@@ -2542,8 +2545,8 @@ impl Walker<'_> {
                     zones,
                     widths,
                     structs,
-                    single,
-                    values_single,
+                    scalar,
+                    values_scalar,
                     known,
                 }
             }
@@ -2553,8 +2556,8 @@ impl Walker<'_> {
     }
 }
 
-/// Whether a root function from expressions gives one value whatever it is
-/// given: a correlation or a covariance of two columns is one number.
+/// Whether a root function from expressions gives a scalar whatever it is
+/// given: a correlation or a covariance of two columns is a scalar.
 fn is_an_aggregating_function(function: &str) -> bool {
     matches!(function, "polars.corr" | "polars.cov")
 }
@@ -2582,7 +2585,7 @@ fn combines_lists(entry: &str) -> bool {
 }
 
 /// Whether a root function from two expressions coerces them in a count: they
-/// are as many values as one another, or one of them is one value.
+/// are as many values as one another, or one of them is a scalar.
 fn broadcasts_its_inputs(function: &str) -> bool {
     matches!(
         function,
@@ -2600,7 +2603,7 @@ fn broadcasts_its_inputs(function: &str) -> bool {
 }
 
 /// Whether a function gives a position for each row of the table whatever its keys are: the
-/// positions that sort one value are those of the table's rows.
+/// positions that sort a scalar key are those of the table's rows.
 fn ranks_every_row(function: &str) -> bool {
     function == "polars.arg_sort_by"
 }
@@ -2624,7 +2627,7 @@ fn gathers_other_dtypes(arguments: &[(String, Operand)]) -> bool {
         .filter(|operand| operand.known)
         .collect();
     // A numeric literal without an explicit dtype is of no dtype that another value has, and is of
-    // the dtype of another such number only where it is of the same type.
+    // the dtype of another such literal only where it is of the same type.
     known.iter().enumerate().any(|(at, first)| {
         first.dynamic
             && known.iter().enumerate().any(|(other, second)| {

@@ -606,16 +606,9 @@ fn written(walk: &Walk) -> Option<Vec<String>> {
     item(walk, 0).written_names().map(<[String]>::to_vec)
 }
 
-/// `pl.DataFrame({"n": [..], "m": [..]})`, the numbers the inputs below are made of.
-fn numbers() -> Schema {
+/// `pl.DataFrame({"n": [..], "m": [..]})`, the integer columns the inputs below are made of.
+fn integers() -> Schema {
     schema([("n", Dtype::Int64), ("m", Dtype::Int64)])
-}
-
-fn number(name: &str) -> Value {
-    expression_from(
-        call("polars.col", json!({ "name": { "columns": [name] } })),
-        vec![],
-    )
 }
 
 #[test]
@@ -651,7 +644,10 @@ fn what_flattens_its_inputs_is_named_by_the_first_input_that_gives_an_expression
     for (label, expression, expected) in [
         (
             "sum_horizontal(n + nth(), m)",
-            inputs("polars.sum_horizontal", vec![plus_none(), number("m")]),
+            inputs(
+                "polars.sum_horizontal",
+                vec![plus_none(), column_argument("m")],
+            ),
             "m",
         ),
         (
@@ -660,7 +656,7 @@ fn what_flattens_its_inputs_is_named_by_the_first_input_that_gives_an_expression
                 "polars.coalesce",
                 vec![
                     given_none(call("Expr.fill_null", json!({ "value": nothing() }))),
-                    number("m"),
+                    column_argument("m"),
                 ],
             ),
             "m",
@@ -677,14 +673,14 @@ fn what_flattens_its_inputs_is_named_by_the_first_input_that_gives_an_expression
                             call("Expr.add", json!({ "other": nothing() })),
                         ],
                     ),
-                    number("m"),
+                    column_argument("m"),
                 ],
             ),
             "m",
         ),
         (
             "concat_str(n + nth(), m)",
-            inputs("polars.concat_str", vec![plus_none(), number("m")]),
+            inputs("polars.concat_str", vec![plus_none(), column_argument("m")]),
             "m",
         ),
         (
@@ -693,36 +689,36 @@ fn what_flattens_its_inputs_is_named_by_the_first_input_that_gives_an_expression
                 "polars.concat_list",
                 vec![
                     given_none(call("Expr.sort_by", json!({ "by": many(vec![nothing()]) }))),
-                    number("m"),
+                    column_argument("m"),
                 ],
             ),
             "m",
         ),
         (
             "coalesce(nth(), n), a single first input that picks none",
-            inputs("polars.coalesce", vec![nothing(), number("n")]),
+            inputs("polars.coalesce", vec![nothing(), column_argument("n")]),
             "n",
         ),
         (
             "concat_str(nth(), n, m)",
             inputs(
                 "polars.concat_str",
-                vec![nothing(), number("n"), number("m")],
+                vec![nothing(), column_argument("n"), column_argument("m")],
             ),
             "n",
         ),
         (
             "concat_list(nth(), m)",
-            inputs("polars.concat_list", vec![nothing(), number("m")]),
+            inputs("polars.concat_list", vec![nothing(), column_argument("m")]),
             "m",
         ),
         (
             "concat_arr(nth(), m)",
-            inputs("polars.concat_arr", vec![nothing(), number("m")]),
+            inputs("polars.concat_arr", vec![nothing(), column_argument("m")]),
             "m",
         ),
     ] {
-        let walk = select_of(vec![expression], &numbers());
+        let walk = select_of(vec![expression], &integers());
         assert_eq!(written(&walk), named(&[expected]), "{label}");
     }
 }
@@ -754,28 +750,32 @@ fn a_struct_pairs_what_it_is_given_with_its_inputs_where_one_is_left_out() {
     for (label, expression, expected) in [
         (
             "struct(nth(), a=n)",
-            made(vec![nothing()], vec![("a", number("n"))], vec![]),
+            made(vec![nothing()], vec![("a", column_argument("n"))], vec![]),
             "a",
         ),
         (
             "struct(nth(), a=n, b=m)",
             made(
                 vec![nothing()],
-                vec![("a", number("n")), ("b", number("m"))],
+                vec![("a", column_argument("n")), ("b", column_argument("m"))],
                 vec![],
             ),
             "a",
         ),
         (
             "struct(a=nth(), b=n)",
-            made(vec![], vec![("a", nothing()), ("b", number("n"))], vec![]),
+            made(
+                vec![],
+                vec![("a", nothing()), ("b", column_argument("n"))],
+                vec![],
+            ),
             "b",
         ),
         (
             "struct(nth(), a=n, n=m)",
             made(
                 vec![nothing()],
-                vec![("a", number("n")), ("n", number("m"))],
+                vec![("a", column_argument("n")), ("n", column_argument("m"))],
                 vec![],
             ),
             "a",
@@ -784,13 +784,13 @@ fn a_struct_pairs_what_it_is_given_with_its_inputs_where_one_is_left_out() {
             "struct(nth(), a=n, b=m).struct.field('b')",
             made(
                 vec![nothing()],
-                vec![("a", number("n")), ("b", number("m"))],
+                vec![("a", column_argument("n")), ("b", column_argument("m"))],
                 vec![read("b")],
             ),
             "b",
         ),
     ] {
-        let walk = select_of(vec![expression], &numbers());
+        let walk = select_of(vec![expression], &integers());
         assert_eq!(written(&walk), named(&[expected]), "{label}");
         assert_ne!(rule_of(&walk), Some("field-is-of-the-struct"), "{label}");
         assert_ne!(
@@ -829,14 +829,14 @@ fn a_constraint_beside_a_predicate_that_is_left_out_is_read_as_a_constraint() {
         ),
         vec![],
     );
-    let literal_without_dtype = select_of(vec![filtered(integer_literal(1))], &numbers());
+    let literal_without_dtype = select_of(vec![filtered(integer_literal(1))], &integers());
     assert!(literal_without_dtype.refusal().is_none());
     assert!(
         literal_without_dtype
             .not_known()
             .is_some_and(|said| said.contains("the dtype of an argument of `Expr.filter`"))
     );
-    let literal_with_dtype = select_of(vec![filtered(literal_with_dtype)], &numbers());
+    let literal_with_dtype = select_of(vec![filtered(literal_with_dtype)], &integers());
     assert_eq!(rule_of(&literal_with_dtype), Some("another source"));
 }
 
@@ -876,11 +876,14 @@ fn a_condition_is_named_for_its_first_value_as_that_value_is_walked_whatever_fol
         expression_from(
             call(
                 "polars.when",
-                json!({ "predicates": many(vec![number("f")]) }),
+                json!({ "predicates": many(vec![column_argument("f")]) }),
             ),
             vec![
                 call("When.then", json!({ "statement": first })),
-                call("Then.otherwise", json!({ "statement": number("m") })),
+                call(
+                    "Then.otherwise",
+                    json!({ "statement": column_argument("m") }),
+                ),
             ],
         )
     };
@@ -898,7 +901,7 @@ fn a_condition_is_named_for_its_first_value_as_that_value_is_walked_whatever_fol
             when(flattened(
                 "polars.sum_horizontal",
                 given_none("n"),
-                number("m"),
+                column_argument("m"),
                 plus_one(),
             )),
             "m",
@@ -908,7 +911,7 @@ fn a_condition_is_named_for_its_first_value_as_that_value_is_walked_whatever_fol
             when(flattened(
                 "polars.sum_horizontal",
                 given_none("n"),
-                number("m"),
+                column_argument("m"),
                 cast(),
             )),
             "m",
@@ -918,7 +921,7 @@ fn a_condition_is_named_for_its_first_value_as_that_value_is_walked_whatever_fol
             when(flattened(
                 "polars.sum_horizontal",
                 plus_none(),
-                number("m"),
+                column_argument("m"),
                 plus_one(),
             )),
             "m",
@@ -928,7 +931,7 @@ fn a_condition_is_named_for_its_first_value_as_that_value_is_walked_whatever_fol
             when(flattened(
                 "polars.coalesce",
                 given_none("n"),
-                number("m"),
+                column_argument("m"),
                 plus_one(),
             )),
             "m",
@@ -938,14 +941,14 @@ fn a_condition_is_named_for_its_first_value_as_that_value_is_walked_whatever_fol
             when(flattened(
                 "polars.coalesce",
                 given_none("m"),
-                number("n"),
+                column_argument("n"),
                 fill_zero(),
             )),
             "n",
         ),
         (
             "a condition that is the first value of a condition",
-            when(when(number("n"))),
+            when(when(column_argument("n"))),
             "n",
         ),
         (
@@ -953,22 +956,28 @@ fn a_condition_is_named_for_its_first_value_as_that_value_is_walked_whatever_fol
             expression_from(
                 call(
                     "polars.when",
-                    json!({ "predicates": many(vec![number("f")]) }),
+                    json!({ "predicates": many(vec![column_argument("f")]) }),
                 ),
                 vec![
                     call(
                         "When.then",
                         json!({ "statement": expression_from(
-                            call("polars.when", json!({ "predicates": many(vec![number("f")]) })),
+                            call(
+                                "polars.when",
+                                json!({ "predicates": many(vec![column_argument("f")]) })
+                            ),
                             vec![call("When.then", json!({ "statement": flattened(
                                 "polars.coalesce",
                                 given_none("n"),
-                                number("m"),
+                                column_argument("m"),
                                 vec![],
                             ) }))],
                         ) }),
                     ),
-                    call("Then.otherwise", json!({ "statement": number("m") })),
+                    call(
+                        "Then.otherwise",
+                        json!({ "statement": column_argument("m") }),
+                    ),
                 ],
             ),
             "m",
@@ -978,7 +987,7 @@ fn a_condition_is_named_for_its_first_value_as_that_value_is_walked_whatever_fol
             when(when(flattened(
                 "polars.coalesce",
                 given_none("n"),
-                number("m"),
+                column_argument("m"),
                 vec![],
             ))),
             "m",
@@ -1002,16 +1011,19 @@ fn a_struct_made_of_a_condition_with_no_otherwise_has_the_name_of_the_condition_
         expression_from(
             call(
                 "polars.when",
-                json!({ "predicates": many(vec![number("f")]) }),
+                json!({ "predicates": many(vec![column_argument("f")]) }),
             ),
-            vec![call("When.then", json!({ "statement": number("n") }))],
+            vec![call(
+                "When.then",
+                json!({ "statement": column_argument("n") }),
+            )],
         )
     };
     let made = |second: &str| {
         expression_from(
             call(
                 "polars.struct",
-                json!({ "exprs": many(vec![unfinished(), number(second)]) }),
+                json!({ "exprs": many(vec![unfinished(), column_argument(second)]) }),
             ),
             vec![],
         )

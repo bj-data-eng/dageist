@@ -17,12 +17,13 @@ impl Walker<'_> {
         &self,
         entry: &Entry,
         cur: &Cur,
-        follows_a_number: bool,
+        follows_a_dynamic_literal: bool,
         arguments: &[(String, Operand)],
     ) -> Option<String> {
-        // A number that `list.concat` follows is joined to an array as little as one it is given.
+        // A numeric literal that `list.concat` follows is joined to an array as little as one it is
+        // given.
         if entry.id().as_str() == "Expr.list.concat"
-            && follows_a_number
+            && follows_a_dynamic_literal
             && arguments.iter().any(|(name, operand)| {
                 name == "other" && matches!(operand.dtype, Some(Representative::Array(_)))
             })

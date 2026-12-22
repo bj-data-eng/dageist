@@ -51,7 +51,7 @@ fn started_predicate() -> Json {
     )
 }
 
-/// The first call and methods a condition is added as, when no part is picked.
+/// The root and methods a condition is added as, when no part is picked.
 fn started_condition() -> (Json, Vec<Json>) {
     (
         call(
@@ -66,7 +66,7 @@ fn started_condition() -> (Json, Vec<Json>) {
 }
 
 #[test]
-fn the_first_call_of_an_expression_is_changed_and_its_methods_stay() {
+fn the_root_of_an_expression_is_changed_and_its_methods_stay() {
     let document = read(vec![select(col_then(
         "a",
         vec![call("Expr.abs", json!({}))],
@@ -99,7 +99,7 @@ fn the_first_call_of_an_expression_is_changed_and_its_methods_stay() {
 }
 
 #[test]
-fn starting_from_when_makes_the_condition_with_a_test_and_a_then_and_an_otherwise_to_pick() {
+fn a_when_root_makes_the_condition_with_a_test_and_a_then_and_an_otherwise_to_pick() {
     let document = read(vec![select(hole())]);
     let edited = document
         .set_root_function(&item(), "polars.when")
@@ -109,7 +109,7 @@ fn starting_from_when_makes_the_condition_with_a_test_and_a_then_and_an_otherwis
 }
 
 #[test]
-fn beginning_with_element_makes_a_first_call_with_no_arguments() {
+fn an_element_root_is_a_call_with_no_arguments() {
     let document = read(vec![select(column_argument("a"))]);
     let edited = document
         .set_root_function(&item(), "polars.element")
@@ -124,7 +124,7 @@ fn beginning_with_element_makes_a_first_call_with_no_arguments() {
 }
 
 #[test]
-fn beginning_with_another_function_keeps_its_methods_and_drops_those_of_a_condition() {
+fn another_function_as_the_root_keeps_its_methods_and_drops_those_of_a_condition() {
     let (root, mut methods) = started_condition();
     methods.push(call("Expr.abs", json!({})));
     let document = read(vec![select(expression_from(root, methods))]);
@@ -141,7 +141,7 @@ fn beginning_with_another_function_keeps_its_methods_and_drops_those_of_a_condit
 }
 
 #[test]
-fn a_method_is_no_first_call_of_an_expression() {
+fn a_method_is_no_root_of_an_expression() {
     let error = refused(read(vec![select(hole())]).set_root_function(&item(), "Expr.abs"));
     assert!(matches!(
         error.problem(),
@@ -384,7 +384,7 @@ fn a_method_cannot_come_before_the_then_of_a_condition_it_follows() {
 }
 
 #[test]
-fn a_hole_that_is_set_to_a_function_call_that_cannot_begin_an_expression_is_refused() {
+fn a_hole_that_is_set_to_a_function_call_that_cannot_be_a_root_is_refused() {
     let document = read(vec![select(hole())]);
     let call_of_abs =
         checked_call(dageist_catalog::entry("Expr.abs").expect("abs"), []).expect("a call");
@@ -400,7 +400,7 @@ fn a_hole_that_is_set_to_a_function_call_that_cannot_begin_an_expression_is_refu
 }
 
 #[test]
-fn the_column_a_test_reads_is_the_first_call_of_its_expression() {
+fn the_column_a_test_reads_is_the_root_of_its_expression() {
     let document = read(vec![step(
         "calc",
         "LazyFrame.filter",
@@ -461,7 +461,7 @@ fn swapping_a_method_carries_the_argument_into_the_shape_the_new_method_holds() 
 }
 
 #[test]
-fn the_first_call_that_reads_a_column_is_the_first_call_of_the_expression_that_reads_it() {
+fn the_root_that_reads_a_column_is_that_of_the_expression_that_reads_it() {
     let root = column_root("a").expect("a");
     assert_eq!(column_expression("a").expect("a").root(), &root);
     // Both take the name as a string, owned or borrowed, as `Expression::input` does.
@@ -505,7 +505,7 @@ fn swapping_a_method_in_the_context_the_tables_say_gives_the_new_method_polars_d
     );
 }
 
-/// The `Location` of the first call of the one expression of `calc`.
+/// The `Location` of the root of the one expression of `calc`.
 fn root() -> dageist_engine_contract::Location {
     item().then(Segment::Root)
 }
@@ -541,7 +541,7 @@ fn wrapping_an_expression_makes_it_the_first_value_and_the_methods_after_it_foll
 }
 
 #[test]
-fn wrapping_the_first_call_makes_the_first_call_alone_the_first_value() {
+fn wrapping_the_root_makes_it_alone_the_first_value() {
     let document = read(vec![select(col_then(
         "a",
         vec![call("Expr.abs", json!({}))],
@@ -731,7 +731,7 @@ fn a_method_is_no_function_to_wrap_an_expression_in() {
 }
 
 #[test]
-fn only_a_method_or_a_first_call_is_wrapped_and_a_method_that_is_not_there_is_no_part() {
+fn only_a_method_or_a_root_is_wrapped_and_a_method_that_is_not_there_is_no_part() {
     let document = read(vec![select(col_then(
         "a",
         vec![call("Expr.abs", json!({}))],

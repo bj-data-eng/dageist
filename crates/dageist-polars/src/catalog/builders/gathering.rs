@@ -16,7 +16,7 @@ fn first_and_more(arguments: &Arguments) -> Result<Vec<Expr>, BuildError> {
     Ok(exprs)
 }
 
-/// The number of rows of the context, as one value of the index dtype.
+/// The number of rows of the context, as a scalar of the index dtype.
 pub(super) fn polars_len(_arguments: &Arguments) -> Result<Expr, BuildError> {
     Ok(len())
 }

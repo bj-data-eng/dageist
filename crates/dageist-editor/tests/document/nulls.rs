@@ -102,8 +102,9 @@ fn a_method_that_follows_a_condition_of_identical_values_beside_many_predicates_
     // `when(f).then(1).otherwise(1).mod(1)`: the values are one expression, so Polars may drop
     // the predicate and the condition is one value or three, and a method that gives a value for
     // each of what it follows, as the remainder does, gives the same number. It is no aggregate
-    // that gives one value of any, so what is not counted is still not counted after it: Polars
-    // allows the strict replacement with a default of three that it would refuse beside one value.
+    // that gives a scalar of any number of values, so what is not counted is still not counted
+    // after it: Polars allows the strict replacement with a default of three that it would refuse
+    // beside one value.
     let one = || {
         json!({ "expression": { "root": call("polars.lit", json!({
             "value": { "integer": 1 }, "dtype": dtype("Int32") })), "methods": [] } })
@@ -167,8 +168,8 @@ fn the_bounds_of_an_interval_of_other_dtypes_are_not_known_to_have_a_supertype()
 #[test]
 fn is_close_of_a_date_and_a_numeric_literal_without_an_explicit_dtype_gives_an_unsaid_dtype() {
     // Polars refuses a date and a numeric literal without an explicit dtype as ambiguous for this
-    // test, where it takes a typed number, so what the test gives of them is not said, as it is
-    // beside a number, which the number adapts to.
+    // test, where it takes a numeric value with a dtype, so what the test gives of them is not
+    // said, as it is beside a numeric column, whose dtype the literal adapts to.
     let close = call("Expr.is_close", json!({ "other": integer_literal(1) }));
     let as_a_date = call("Expr.cast", json!({ "dtype": dtype("Date") }));
     let after_a_date = walk_of(
@@ -180,7 +181,7 @@ fn is_close_of_a_date_and_a_numeric_literal_without_an_explicit_dtype_gives_an_u
     );
     let outer = after_a_date.expressions().last().expect("the expression");
     assert_eq!(outer.insertion_points()[2], None);
-    let after_a_number = walk_of(
+    let after_an_integer = walk_of(
         "LazyFrame.select",
         select(vec![col_then(
             "a",
@@ -188,7 +189,7 @@ fn is_close_of_a_date_and_a_numeric_literal_without_an_explicit_dtype_gives_an_u
         )]),
     );
     assert_eq!(
-        after_a_number
+        after_an_integer
             .expressions()
             .last()
             .expect("the expression")
@@ -251,13 +252,13 @@ fn a_cast_to_a_dtype_the_tables_do_not_cover_leaves_what_follows_not_known() {
 
 /// A column of arrays of three given `call` with an argument that is a numeric literal without a
 /// dtype and cast to `target`.
-fn arrays_given_a_cast_number(entry: &str, name: &str, target: &str, options: Value) -> Walk {
-    let number = expression_from(
+fn arrays_given_a_cast_integer(entry: &str, name: &str, target: &str, options: Value) -> Walk {
+    let integer = expression_from(
         call("polars.lit", json!({ "value": { "integer": 2 } })),
         vec![call("Expr.cast", json!({ "dtype": dtype(target) }))],
     );
     let mut arguments = options;
-    arguments[name] = number;
+    arguments[name] = integer;
     walk_on(
         "LazyFrame.select",
         select(vec![col_then("x", vec![call(entry, arguments)])]),
@@ -268,8 +269,8 @@ fn arrays_given_a_cast_number(entry: &str, name: &str, target: &str, options: Va
 #[test]
 fn a_numeric_literal_without_an_explicit_dtype_that_is_cast_has_the_dtype_it_is_cast_to() {
     // Python Polars 2.2.0: `pl.lit(2).cast(pl.Int8)` is an Int8, so the slice it gives is judged
-    // where the number alone has no dtype the walk tells.
-    let walked = arrays_given_a_cast_number(
+    // where the numeric literal alone has no dtype the walk tells.
+    let walked = arrays_given_a_cast_integer(
         "Expr.arr.head",
         "n",
         "Int8",
@@ -281,9 +282,9 @@ fn a_numeric_literal_without_an_explicit_dtype_that_is_cast_has_the_dtype_it_is_
 
 #[test]
 fn a_numeric_literal_without_an_explicit_dtype_cast_to_a_dtype_the_tables_lack_is_not_known() {
-    // A list of lists is no representative dtype, so the dtype of the cast number is not told, and
-    // the walk does not say what an array holding it gives.
-    let walked = arrays_given_a_cast_number(
+    // A list of lists is no representative dtype, so the dtype of the literal that is cast is not
+    // told, and the walk does not say what an array holding it gives.
+    let walked = arrays_given_a_cast_integer(
         "Expr.arr.contains",
         "item",
         "List(List(Float64))",
@@ -296,8 +297,8 @@ fn a_numeric_literal_without_an_explicit_dtype_cast_to_a_dtype_the_tables_lack_i
 #[test]
 fn a_missing_comparison_of_a_column_whose_dtype_is_not_known_is_not_judged_in_a_joins_key() {
     // A list of lists is no representative dtype, so the dtype of what a cast to it gives is not
-    // known and whether it holds the number cannot be said: the walk neither refuses the key nor
-    // takes it, but says that it cannot tell.
+    // known and whether it holds the numeric literal cannot be said: the walk neither refuses the
+    // key nor takes it, but says that it cannot tell.
     let cast = || {
         call(
             "Expr.cast",

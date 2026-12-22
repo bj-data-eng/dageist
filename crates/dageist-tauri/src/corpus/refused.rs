@@ -13,7 +13,7 @@ use dageist_engine_contract::{
 
 use super::Case;
 use super::documents::{
-    Beginning, call, column, filled, hole, host_in, one_step, with_method, with_root,
+    CorpusRoot, call, column, filled, hole, host_in, one_step, with_method, with_root,
 };
 use super::expressions::Planner;
 use super::grid::Cell;
@@ -33,7 +33,7 @@ pub(super) fn cause_cases() -> Vec<Case> {
             ("right_on", Value::List(vec![column(&integer)])),
         ],
     );
-    // The connected table is no value or list, so an expression cannot begin with it.
+    // The connected table is no value or list, so it cannot be the root of an expression.
     let unknown_input = one_step(
         "LazyFrame.select",
         vec![(
@@ -123,9 +123,9 @@ fn selected(root: Call, methods: Vec<Call>) -> Document {
 }
 
 /// The documents of a list literal, one that Python's `Series` constructor accepts and those it
-/// refuses whatever the values: elements with no supertype, the dtype of one value given to the
-/// list, and elements the dtype given does not hold. The engine's own tables say none of them: no
-/// call is refused at its insertion point for the list, so the refusal is made by hand.
+/// refuses whatever the values: elements with no supertype, an inner dtype given as the dtype of
+/// the list, and elements the dtype given does not hold. The engine's own tables say none of them:
+/// no call is refused at its insertion point for the list, so the refusal is made by hand.
 fn list_literal_cases() -> Vec<Case> {
     let lit = |items: Vec<Value>, dtype: Option<&str>| {
         let mut given = vec![NamedArgument::new("value", Value::List(items))];
@@ -148,7 +148,7 @@ fn list_literal_cases() -> Vec<Case> {
             document: lit(vec![Value::Integer(1), Value::String("a".to_owned())], None),
         },
         Case {
-            name: "a list literal given the dtype of one value".to_owned(),
+            name: "a list literal given an inner dtype as its dtype".to_owned(),
             document: lit(vec![Value::Integer(1)], Some("Int64")),
         },
         Case {
@@ -241,7 +241,7 @@ fn key_cases() -> Vec<Case> {
 /// them where it stands: the tables measure a step by its options and not by the keys, the value or
 /// the fill it is given.
 fn unique_cases() -> Vec<Case> {
-    let number = || {
+    let integer_literal = || {
         Value::Expression(
             checked_expression(
                 Root::Call(call("polars.lit", vec![("value", Value::Integer(1))])),
@@ -253,7 +253,7 @@ fn unique_cases() -> Vec<Case> {
     let struct_column = column_of(Representative::Struct);
     let shifted = Call::from_parts(
         "Expr.shift",
-        vec![NamedArgument::new("fill_value", number())],
+        vec![NamedArgument::new("fill_value", integer_literal())],
     );
     vec![
         Case {
@@ -265,7 +265,7 @@ fn unique_cases() -> Vec<Case> {
                 .to_owned(),
             document: one_step(
                 "LazyFrame.unique",
-                vec![("subset", Value::List(vec![number()]))],
+                vec![("subset", Value::List(vec![integer_literal()]))],
             ),
         },
         Case {
@@ -273,7 +273,7 @@ fn unique_cases() -> Vec<Case> {
             document: one_step(
                 "LazyFrame.fill_null",
                 vec![
-                    ("value", number()),
+                    ("value", integer_literal()),
                     ("strategy", Value::Choice("forward".to_owned())),
                 ],
             ),
@@ -289,7 +289,7 @@ fn unique_cases() -> Vec<Case> {
             name: "a step that fills the nulls given a limit beside a value".to_owned(),
             document: one_step(
                 "LazyFrame.fill_null",
-                vec![("value", number()), ("limit", Value::Integer(1))],
+                vec![("value", integer_literal()), ("limit", Value::Integer(1))],
             ),
         },
         Case {
@@ -305,7 +305,7 @@ fn unique_cases() -> Vec<Case> {
                 vec![Call::from_parts(
                     "Expr.sample",
                     vec![
-                        NamedArgument::new("n", number()),
+                        NamedArgument::new("n", integer_literal()),
                         NamedArgument::new(
                             "fraction",
                             Value::Expression(
@@ -537,7 +537,7 @@ pub(super) fn call_cases(planner: &mut Planner<'_>) -> Vec<Case> {
     cases
 }
 
-/// The documents of the refusals the tables give a function that begins an expression: the first
+/// The documents of the refusals the tables give a root function: the first
 /// context, in the order of the grid, where the walk gives the function the same refusal, for each
 /// source not held yet.
 fn root_cases(planner: &Planner<'_>, done: &mut Vec<RefusalSource>) -> Vec<Case> {
@@ -561,7 +561,7 @@ fn root_cases(planner: &Planner<'_>, done: &mut Vec<RefusalSource>) -> Vec<Case>
             let document = filled(&with_root(
                 &hosted.document,
                 &hosted.at,
-                &Beginning::Function(id),
+                &CorpusRoot::Function(id),
             ));
             if !refused_the_same(&document, 0, source) {
                 continue;
@@ -789,7 +789,7 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
     let range = with_root(
         &hosted.document,
         &hosted.at,
-        &Beginning::Function("polars.int_range"),
+        &CorpusRoot::Function("polars.int_range"),
     );
     let range = range
         .set_argument(
@@ -869,7 +869,7 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
         name: "a group by that gives two columns of one name".to_owned(),
         document: named(&step(&key(&integer), &len)),
     });
-    // The values of a group are no one value to keep the group by.
+    // The values of a group are not a scalar to keep the group by.
     let boolean = column_of(Representative::Boolean);
     let finishing = r#"{"entry":"LazyGroupBy.len","arguments":{}}"#;
     cases.push(Case {

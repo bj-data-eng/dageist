@@ -174,7 +174,7 @@ fn the_count_of_the_rows_is_a_scalar_of_the_index_dtype() {
 fn the_indices_where_a_condition_holds_are_a_count_of_the_index_dtype() {
     // Python Polars 2.2.0: `pl.arg_where(f)` is the indices of the true rows, `UInt32`, and as few
     // as the rows the condition is; the condition `f.head(2)` is two values, so they are two at
-    // most, and a condition of one value (here `a.sum() > 1`) at most one.
+    // most, and a scalar condition (here `a.sum() > 1`) at most one.
     let walk = selecting(
         "polars.arg_where",
         json!({ "condition": column_argument("f") }),
@@ -248,7 +248,7 @@ fn an_array_gathered_is_as_wide_as_all_that_is_gathered_into_it() {
 }
 
 #[test]
-fn an_array_is_gathered_of_one_dtype_to_the_unit_and_a_number_beside_a_float_is_refused() {
+fn an_array_is_gathered_of_one_dtype_to_the_unit_and_an_integer_beside_a_float_is_refused() {
     // Python Polars 2.2.0: `pl.concat_arr("a", "x")` is refused for dtypes with no supertype,
     // and so are `Datetime` values of two units, which the classes of the tables do not tell apart.
     // Of two classes the tables measured the refusal, which Polars gives; of one class of two
@@ -440,7 +440,7 @@ fn a_template_is_read_where_the_call_is_built() {
     }
     let braces = format("{{}}={}", &["b"]);
     assert_eq!(braces.refusal(), None);
-    // A template with no placeholder and no expression is a string of one value.
+    // A template with no placeholder and no expression is a scalar string.
     let alone = format("{{}}", &[]);
     assert_eq!(alone.refusal(), None);
     assert_eq!(
@@ -482,7 +482,7 @@ fn the_functions_name_their_column_as_python_does() {
     };
     let root =
         |function: &str, arguments: Value| expression_from(call(function, arguments), vec![]);
-    // The indices of a condition are a count, which stands beside one value and not beside the
+    // The indices of a condition are a count, which stands beside a scalar and not beside the
     // rows.
     let sum = || vec![call("Expr.sum", json!({}))];
     let cases: Vec<(&str, Value, &str, Vec<Value>)> = vec![
@@ -554,7 +554,7 @@ fn the_functions_name_their_column_as_python_does() {
 fn a_window_refuses_the_ranking_of_its_rows_by_a_scalar_a_method_took_of_a_scalar() {
     // Python Polars 2.2.0: `pl.arg_sort_by(a.sum().head(1)).over(b)` is refused with "expressions
     // in 'sort_by' must have matching group lengths", whatever the window joins, whatever
-    // follows the call and wherever it is the key; the key `a.sum()` is one value of each
+    // follows the call and wherever it is the key; the key `a.sum()` is one value per
     // group, which it takes.
     let sum = || call("Expr.sum", json!({}));
     let taken = || {
@@ -604,7 +604,7 @@ fn a_window_refuses_the_sort_of_its_rows_by_a_scalar_a_method_took_of_a_scalar()
     // Python Polars 2.2.0, the in-memory and the streaming engine:
     // `b.sort_by(a.first().head(1)).over(k)` is refused with "expressions in 'sort_by' must have
     // matching group lengths" under every mapping strategy, as is a taken key beside another or
-    // among the keys that follow; the key `a.first()` is one value and `a.sum()` one value of each
+    // among the keys that follow; the key `a.first()` is a scalar and `a.sum()` one value per
     // group, which the window takes.
     let taken = || {
         col_then(

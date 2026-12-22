@@ -36,7 +36,7 @@ fn list_of(values: &[i64]) -> Series {
 }
 
 fn lists() -> LazyFrame {
-    let numbers = ListChunked::from_iter([
+    let integers = ListChunked::from_iter([
         Some(list_of(&[1, 2])),
         None,
         Some(list_of(&[])),
@@ -56,7 +56,7 @@ fn lists() -> LazyFrame {
         4,
         vec![
             Series::new("k".into(), [1_i64, 2, 3, 4]).into(),
-            numbers.into(),
+            integers.into(),
             words.into(),
         ],
     )
@@ -273,7 +273,7 @@ fn cast_of_one_dtype_is_strict_unless_told_otherwise() {
 /// Python's `cast({"f": pl.Int8})` of 300.5: a float past the edges of the dtype is refused
 /// where the cast is strict and is a null where it is not.
 #[test]
-fn cast_of_a_number_past_the_edges_of_the_dtype_is_refused_where_strict_and_null_where_not() {
+fn cast_of_a_float_past_the_edges_of_the_dtype_is_refused_where_strict_and_null_where_not() {
     let table = || {
         df!("f" => [Some(0.5_f64), Some(300.5), None])
             .unwrap()
@@ -370,7 +370,7 @@ fn cast_gives_a_datetime_and_a_duration_the_unit_and_the_zone_it_is_given() {
 /// pl.List(pl.Int64)})` of the lists of strings `["a", "b"]`, none, `[]` and `["c"]` is refused
 /// where it is strict and gives lists of as many nulls where it is not.
 #[test]
-fn cast_gives_a_list_the_inner_dtype_it_is_given_and_refuses_the_string_that_is_no_number() {
+fn cast_gives_a_list_the_inner_dtype_it_is_given_and_refuses_the_string_that_is_no_integer() {
     let list_of = |element: DataType| DataType::List(Box::new(element));
     let string_series = |values: &[&str]| Series::new("".into(), values.to_vec());
     let frame = run(cast(
@@ -725,8 +725,8 @@ fn unpivoted(frame: LazyFrame, arguments: &Arguments) -> DataFrame {
 /// the values in `value` of the dtype Polars gives the two together.
 #[test]
 fn unpivot_gives_a_row_for_each_column_and_row_with_the_dtype_of_the_columns_together() {
-    let numbers = wide().select([polars::prelude::col("a"), polars::prelude::col("b")]);
-    let frame = unpivoted(numbers, &no_arguments());
+    let numeric = wide().select([polars::prelude::col("a"), polars::prelude::col("b")]);
+    let frame = unpivoted(numeric, &no_arguments());
     assert_eq!(
         dtypes(&frame),
         named(

@@ -31,11 +31,11 @@
 //!
 //! # How it is made
 //!
-//! A step is added with `add_step`. An expression begins with `set_root_function` or `set_root`. A
-//! method is added with `insert_method` at the location that the engine reports. Each argument that
-//! is still to be picked gets a column or a numeric value that the walk allows the call with. A
-//! condition is built from the engine's constructors, because its parts come in orders that no
-//! single edit makes. The module [`refused`] makes the documents that the engine refuses.
+//! A step is added with `add_step`. An expression's root is set with `set_root_function` or
+//! `set_root`. A method is added with `insert_method` at the location that the engine reports. Each
+//! argument that is still to be picked gets a column or a numeric value that the walk allows the
+//! call with. A condition is built from the engine's constructors, because its parts come in orders
+//! that no single edit makes. The module [`refused`] makes the documents that the engine refuses.
 //!
 //! The planner reads the offers of the engine at every location from [`grid`], and [`reach`] treats
 //! them as a graph in each context. The module comments of the two say how. The documents run on
@@ -67,8 +67,8 @@
 //! - What the walk says of each call is what the tables say at the location that it reports.
 //! - Each document written as text reads back as the same document.
 //! - Each sample has a seed.
-//! - Each sample gives `n` and `fraction` a number of at most 3, because the tables have three
-//!   rows.
+//! - Each sample gives `n` and `fraction` a numeric value of at most 3, because the tables have
+//!   three rows.
 //!
 //! The view's test reads the committed files and repeats the check of what they hold. A file that
 //! has lost a document will then fail and name the missing entry, step, parameter, context or root.

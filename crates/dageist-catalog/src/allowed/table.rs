@@ -38,8 +38,8 @@ pub enum ResultLength {
     /// A value for every row: as many values as the table, or the group, has rows.
     FrameLength,
     /// Another number of values, which the data or the arguments decide: the rows that pass a
-    /// filter, the first `n` of them, the values of a range. It is neither one value nor the
-    /// table's rows, so a context that takes only those refuses it. [`Count`](super::Count) says
+    /// filter, the first `n` of them, the values of a range. It is neither a scalar nor one
+    /// value per row, so a context that takes only those refuses it. [`Count`](super::Count) says
     /// what is known of the number.
     Counted,
 }
@@ -133,9 +133,9 @@ impl Outcome {
             }
             let (result, result_length) = rest
                 .rsplit_once(' ')
-                .ok_or_else(|| format!("{text:?} gives no shape"))?;
+                .ok_or_else(|| format!("{text:?} gives no result length"))?;
             let result_length = ResultLength::from_name(result_length)
-                .ok_or_else(|| format!("{result_length:?} is not a shape"))?;
+                .ok_or_else(|| format!("{result_length:?} is not a result length"))?;
             let result = if result == STRUCT_OF_UNKNOWN_FIELDS {
                 Some(ResultDtype::struct_of_unknown_fields())
             } else {
@@ -463,8 +463,8 @@ impl OptionLine {
 ///
 /// The context table measures each entry as the entry gives it. How many values an expression
 /// gives is not the entry's alone, since a method that follows a count keeps it, so this table
-/// measures the counts themselves: an expression of one value, of as many as the table has rows
-/// and of another number of them, in each context, where Polars takes one value or the rows and
+/// measures the counts themselves: a scalar expression, one of one value per row and one of
+/// another number of values, in each context, where Polars takes a scalar or one value per row and
 /// refuses the rest.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CountLine {
@@ -489,7 +489,7 @@ impl CountLine {
             context: Context::from_name(fields[0])
                 .ok_or_else(|| format!("{:?} is not a context", fields[0]))?,
             result_length: ResultLength::from_name(fields[1])
-                .ok_or_else(|| format!("{:?} is not a shape", fields[1]))?,
+                .ok_or_else(|| format!("{:?} is not a result length", fields[1]))?,
             outcome: Outcome::parse(fields[2])?,
         })
     }
@@ -1468,7 +1468,7 @@ impl<'a> Reader<'a> {
         word
     }
 
-    fn number(&mut self) -> Option<usize> {
+    fn integer(&mut self) -> Option<usize> {
         let digits = self.word();
         // An integer is written as it is counted, with no sign and no leading zero.
         digits
@@ -1532,15 +1532,15 @@ impl<'a> Reader<'a> {
             }
             "Duration" => Dtype::Duration(self.unit()?),
             "Decimal" => {
-                let precision = self.number()?;
+                let precision = self.integer()?;
                 self.eat(", ")?;
-                Dtype::Decimal(precision, self.number()?)
+                Dtype::Decimal(precision, self.integer()?)
             }
             "List" => Dtype::List(Box::new(self.dtype()?)),
             "Array" => {
                 let inner = self.dtype()?;
                 self.eat(", ")?;
-                Dtype::Array(Box::new(inner), self.number()?)
+                Dtype::Array(Box::new(inner), self.integer()?)
             }
             "Struct" => {
                 let mut fields = Vec::new();

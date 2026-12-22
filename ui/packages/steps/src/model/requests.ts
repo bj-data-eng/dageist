@@ -59,8 +59,8 @@ export function literalExpression(literal: LiteralView): ValueRequest {
 }
 
 /**
- * Returns the request that makes an expression begin with `literal`, which an edit puts in place of
- * what the expression began with.
+ * Returns the request for `literal` as the root of an expression, which an edit puts in place of
+ * the old root.
  */
 export function literalRoot(literal: LiteralView): RootRequest {
   return { kind: 'literal', literal: literalOf(literal) };
@@ -101,8 +101,8 @@ function itemArgument(literal: LiteralView): ValueRequest | null {
 }
 
 /**
- * Returns a finite number as the argument of a value of any type: an integer stays an integer, a
- * float stays a float.
+ * Returns a finite numeric value as the argument of a value of any type: an integer stays an
+ * integer, a float stays a float.
  */
 function numericArgument(kind: 'integer' | 'float', value: number): ValueRequest {
   return kind === 'float' || !Number.isSafeInteger(value)

@@ -70,8 +70,8 @@ fn times(
     negative: fn(i64) -> RangeError,
 ) -> Result<RangeCount, RangeError> {
     match count {
-        RangeBound::Constant(number) if *number < 0 => Err(negative(*number)),
-        RangeBound::Constant(number) => held(number.unsigned_abs()),
+        RangeBound::Constant(integer) if *integer < 0 => Err(negative(*integer)),
+        RangeBound::Constant(integer) => held(integer.unsigned_abs()),
         RangeBound::Omitted | RangeBound::Dynamic => Ok(RangeCount::Unknown),
     }
 }
@@ -426,15 +426,15 @@ fn datetime_beyond_nanoseconds(constant: &TemporalConstant) -> Option<String> {
     };
     let part = |part: &TemporalConstant| match part {
         TemporalConstant::Literal {
-            value: LiteralValue::Integer(number),
+            value: LiteralValue::Integer(integer),
             dtype: None,
             ..
-        } => DatetimePart::Integer(*number),
+        } => DatetimePart::Integer(*integer),
         TemporalConstant::Literal {
-            value: LiteralValue::Float(number),
+            value: LiteralValue::Float(float),
             dtype: None,
             ..
-        } => DatetimePart::Float(number.get()),
+        } => DatetimePart::Float(float.get()),
         _ => DatetimePart::Rows,
     };
     let clock = |held: &Option<Box<TemporalConstant>>| {
@@ -652,9 +652,9 @@ fn bound_of(value: &AnyValue<'_>) -> Bound {
         AnyValue::UInt128(count) => i128::try_from(*count).map_or(Bound::Unread, integer),
         // A finite float is truncated to the nanoseconds it counts, as far as an `i128` holds.
         #[allow(clippy::cast_possible_truncation)]
-        AnyValue::Float64(number) if number.is_finite() => integer(*number as i128),
+        AnyValue::Float64(float) if float.is_finite() => integer(*float as i128),
         #[allow(clippy::cast_possible_truncation)]
-        AnyValue::Float32(number) if number.is_finite() => integer(*number as i128),
+        AnyValue::Float32(float) if float.is_finite() => integer(*float as i128),
         _ => Bound::Unread,
     }
 }

@@ -3,10 +3,10 @@
 //! whether each call may stand there and whether the expression may end.
 //!
 //! The walk follows the document as execution does: the arguments of a call first, each expression
-//! from its first call method by method, the way it is placed in the named positions that hold it.
+//! from its root method by method, the way it is placed in the named positions that hold it.
 //! Every call of an expression is asked of [`allowed::offer`](crate::allowed::offer), at the
 //! `InsertionPoint` the expression has come to, with the dtypes of the arguments chosen for its
-//! expression parameters, the options it is given, and, for the first call, the dtype of the column
+//! expression parameters, the options it is given, and, for the root, the dtype of the column
 //! or literal it reads. Every expression that a position holds is asked whether it may end there,
 //! and a join's key whether it holds an aggregate beside a column, or a column compared with a
 //! null. A join's keys are also asked whether they pair the same two output names twice, which
@@ -71,7 +71,7 @@ impl WalkedCall {
         }
     }
 
-    /// What the call follows: no value for the first call, otherwise the value or the
+    /// What the call follows: no value for the root, otherwise the value or the
     /// condition before it. `None` where that is not known, because the dtype
     /// of what comes before it is not.
     #[must_use]
@@ -160,7 +160,7 @@ impl WalkedExpression {
         &self.fields
     }
 
-    /// The names of the columns the expression gives at its first call and after each of its
+    /// The names of the columns the expression gives at its root and after each of its
     /// methods, in the order of [`calls`](Self::calls), each as the walk found them, one for each
     /// column the expression gives, and none where it does not know them: a pattern, which picks
     /// columns the walk does not read, or a name that no call before decided.
@@ -338,7 +338,7 @@ impl Step {
         walker.run_over_columns()?;
         walker.reshape_columns()?;
         walker.gather_indices();
-        walker.sliced_by_a_number();
+        walker.sliced_by_an_integer();
         walker.key_names();
         questions.request.check()?;
         Ok(Walk {
@@ -498,8 +498,8 @@ struct Around<'a> {
     /// and the method follows it.
     receiver_literal_without_dtype: Option<LiteralWithoutDtype>,
     /// Whether the value the method follows is a dynamic literal, as the numeric
-    /// literal without an explicit dtype that begins the expression, or what the calls before the
-    /// method keep of it.
+    /// literal without an explicit dtype at the root of the expression is, or what the calls
+    /// before the method keep of it.
     follows_dynamic: bool,
     /// Whether the value the method follows is a dynamic literal as a function that
     /// finds the supertype of it does, which a cumulative sum settles and a function that finds
@@ -507,9 +507,9 @@ struct Around<'a> {
     /// [`ForLookup::Dynamic`](literals::ForLookup::Dynamic) says.
     follows_dynamic_in_supertype: bool,
     /// Whether the value the method follows is a numeric literal that Polars keeps without an
-    /// explicit dtype at the schema resolution of the call: the literal that begins the expression
-    /// or the values of a condition that are such literals, through the calls that keep it open,
-    /// until a cumulative sum or a call that settles it.
+    /// explicit dtype at the schema resolution of the call: the literal at the root of the
+    /// expression or the values of a condition that are such literals, through the calls that
+    /// keep it open, until a cumulative sum or a call that settles it.
     follows_a_dynamic_value: bool,
     /// The unit the `Datetime` or the `Duration` the method follows is counted in, where it is
     /// known.
@@ -517,7 +517,7 @@ struct Around<'a> {
     /// The width of the array the method follows, where it is known.
     width: Option<usize>,
     /// The precision and the scale of the decimal the method follows, where it is known: the dtype
-    /// of the column or the call that begins the expression, for the method that follows it
+    /// of the column or the call at the root of the expression, for the method that follows it
     /// directly, and none after a call, which no call that follows keeps.
     decimal: Option<(usize, usize)>,
     /// Whether the value the method follows is one that a part widened: a value of one row that a
@@ -579,10 +579,10 @@ enum Cur {
         structs: Vec<Option<Fields>>,
         /// Whether every predicate and value so far gives a scalar, which a condition of them
         /// gives too.
-        single: bool,
+        scalar: bool,
         /// Whether every value so far gives a scalar: what the condition is where its values are
         /// one expression, and the predicates are dropped.
-        values_single: bool,
+        values_scalar: bool,
         /// Whether every predicate and value so far was walked to its end: a refused one has no
         /// result length, so the condition has none.
         known: bool,

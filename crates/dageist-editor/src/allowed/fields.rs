@@ -845,7 +845,7 @@ pub(super) fn arithmetic_refused(
     }
     // Polars refuses one case every time: a numeric or Boolean value combined with it. It combines
     // a string, a null and the rest field by field, which it does irregularly.
-    let is_a_number = |class: &Representative| {
+    let is_numeric_or_boolean = |class: &Representative| {
         matches!(
             class,
             Representative::Int8
@@ -865,9 +865,14 @@ pub(super) fn arithmetic_refused(
                 | Representative::Boolean
         )
     };
-    let has_a_numeric_argument = chosen.arguments.iter().any(|(_, class)| is_a_number(class))
+    let has_a_numeric_argument = chosen
+        .arguments
+        .iter()
+        .any(|(_, class)| is_numeric_or_boolean(class))
         || !chosen.literals_without_dtype.is_empty()
-        || (!struct_receiver && struct_argument && receiver.as_ref().is_some_and(is_a_number));
+        || (!struct_receiver
+            && struct_argument
+            && receiver.as_ref().is_some_and(is_numeric_or_boolean));
     if !has_a_numeric_argument {
         return None;
     }

@@ -71,13 +71,13 @@ pub(crate) fn refused_for_every_literal_without_dtype(
     insertion_point: &InsertionPoint,
     chosen: &Chosen<'_>,
     parameter: &str,
-    number: LiteralWithoutDtype,
+    literal: LiteralWithoutDtype,
     questions: QuestionContext<'_>,
 ) -> Result<Option<Refusal>, EngineError> {
     if !follows_a_temporal_dtype(insertion_point) {
         return Ok(None);
     }
-    refused_for_every_dtype(number, |class| {
+    refused_for_every_dtype(literal, |class| {
         let mut arguments = chosen.arguments.to_vec();
         arguments.push((parameter, class));
         offer(
@@ -101,13 +101,13 @@ pub(crate) fn refused_for_every_receiver_without_dtype(
     context: Context,
     result_length: ResultLength,
     argument: (&str, Representative),
-    number: LiteralWithoutDtype,
+    literal: LiteralWithoutDtype,
     questions: QuestionContext<'_>,
 ) -> Result<Option<Refusal>, EngineError> {
     if !is_temporal(argument.1) {
         return Ok(None);
     }
-    refused_for_every_dtype(number, |class| {
+    refused_for_every_dtype(literal, |class| {
         let insertion_point = InsertionPoint::new(
             context,
             After::Value {
@@ -129,10 +129,10 @@ pub(crate) fn refused_for_every_receiver_without_dtype(
 /// Polars refuses at schema resolution. The table of rows says what Polars refuses at execution, as
 /// it does for a numeric value with a dtype. `None` where some dtype lets the call stand.
 fn refused_for_every_dtype(
-    number: LiteralWithoutDtype,
+    literal: LiteralWithoutDtype,
     mut offered: impl FnMut(Representative) -> Result<Verdict, EngineError>,
 ) -> Result<Option<Refusal>, EngineError> {
-    let alone = if number.is_integer() {
+    let alone = if literal.is_integer() {
         Representative::Int64
     } else {
         Representative::Float64
@@ -140,7 +140,7 @@ fn refused_for_every_dtype(
     let mut refusals: Vec<(Representative, Refusal)> = Vec::new();
     for class in Representative::ALL
         .into_iter()
-        .filter(|class| is_numeric(*class) && number.fits(*class))
+        .filter(|class| is_numeric(*class) && literal.fits(*class))
     {
         match offered(class)? {
             Verdict::Allowed(_) => return Ok(None),
@@ -197,7 +197,7 @@ pub(crate) fn refused_as_ambiguous(
             Refusal::backend(
                 Stage::SchemaResolution,
                 format!(
-                    "`{parameter}` of `{}`{AMBIGUOUS_NUMBER}`{}`{AMBIGUOUS_DTYPES}",
+                    "`{parameter}` of `{}`{AMBIGUOUS_LITERAL}`{}`{AMBIGUOUS_DTYPES}",
                     entry.id().as_str(),
                     dtype.name()
                 ),
@@ -208,7 +208,7 @@ pub(crate) fn refused_as_ambiguous(
 
 /// What [`refused_as_ambiguous`] says of the literal, between the method it is given to and the
 /// dtype it follows.
-const AMBIGUOUS_NUMBER: &str = " is an integer or float literal without an explicit dtype, \
+const AMBIGUOUS_LITERAL: &str = " is an integer or float literal without an explicit dtype, \
                                 which has no supertype with ";
 
 /// How the words of [`refused_as_ambiguous`] end.
@@ -223,7 +223,7 @@ pub fn refusal_parts(refusal: &Refusal) -> ReasonParts {
     let ambiguous = matches!(refusal.source(), RefusalSource::Polars(_))
         && reason
             .strip_suffix(AMBIGUOUS_DTYPES)
-            .is_some_and(|before| before.contains(AMBIGUOUS_NUMBER));
+            .is_some_and(|before| before.contains(AMBIGUOUS_LITERAL));
     if ambiguous {
         ReasonParts::own_words(reason)
     } else {

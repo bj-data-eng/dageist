@@ -4,7 +4,7 @@
 //! list of conditions of its own: any one of them is enough, or all of them are needed. It
 //! stands as an item of a list of conditions, as a filter's `predicates` or a `when`'s, and
 //! its own list is its `exprs`. A case of a condition is a `when` and a `then` after the
-//! first; the first case is the `when` that begins the expression.
+//! first; the first case is the `when` at the root of the expression.
 //!
 //! The `Location` of a list is the way to the argument of its parameter, and the `Location` of an
 //! item that of the list and one more segment. The `Location` of a group, or of a condition, is
@@ -30,7 +30,7 @@ const GROUPS: [&str; 2] = ["polars.any_horizontal", "polars.all_horizontal"];
 /// The parameter of a group that holds its conditions.
 const CONDITIONS: &str = "exprs";
 
-/// The call that begins a condition.
+/// The root of a condition.
 const WHEN: &str = "polars.when";
 
 /// The methods that give the value of a case.
@@ -50,8 +50,8 @@ impl Document {
     /// # Errors
     ///
     /// When `entry` is not in the catalogue ([`EditProblem::UnknownEntry`]), makes no group
-    /// ([`EditProblem::NotAGroup`]) or cannot begin an expression, or the group cannot be made
-    /// ([`EditProblem::Refused`]), or as [`insert_item`](Self::insert_item).
+    /// ([`EditProblem::NotAGroup`]) or cannot be the root of an expression, or the group cannot be
+    /// made ([`EditProblem::Refused`]), or as [`insert_item`](Self::insert_item).
     pub fn insert_group(&self, list: &Location, at: usize, entry: &str) -> Result<Self, EditError> {
         let entry = group_entry(entry, list)?;
         let test = started_predicate().map_err(|fault| fault.at(list))?;
@@ -65,11 +65,11 @@ impl Document {
     /// # Errors
     ///
     /// When `entry` is not in the catalogue ([`EditProblem::UnknownEntry`]), makes no group
-    /// ([`EditProblem::NotAGroup`]) or cannot begin an expression, or the group cannot be made
-    /// ([`EditProblem::Refused`]); when the `Location` names no argument ([`EditProblem::Absent`])
-    /// or no list ([`EditProblem::WrongLocation`]), or the list holds no item to group
-    /// ([`EditProblem::Absent`]). Whether the items are conditions is the walk's to judge, as for
-    /// any other edit.
+    /// ([`EditProblem::NotAGroup`]) or cannot be the root of an expression, or the group cannot be
+    /// made ([`EditProblem::Refused`]); when the `Location` names no argument
+    /// ([`EditProblem::Absent`]) or no list ([`EditProblem::WrongLocation`]), or the list holds
+    /// no item to group ([`EditProblem::Absent`]). Whether the items are conditions is the
+    /// walk's to judge, as for any other edit.
     pub fn group_items(&self, list: &Location, entry: &str) -> Result<Self, EditError> {
         let entry = group_entry(entry, list)?;
         self.changing_list(list, list, &|held| {
@@ -129,8 +129,9 @@ impl Document {
     /// # Errors
     ///
     /// When `entry` is not in the catalogue ([`EditProblem::UnknownEntry`]), makes no group or
-    /// cannot begin an expression ([`EditProblem::NotAGroup`], [`EditProblem::Refused`]), or the
-    /// expression is no group or one that has methods after it ([`EditProblem::NotAGroup`]).
+    /// cannot be the root of an expression ([`EditProblem::NotAGroup`], [`EditProblem::Refused`]),
+    /// or the expression is no group or one that has methods after it
+    /// ([`EditProblem::NotAGroup`]).
     pub fn swap_group(&self, group: &Location, entry: &str) -> Result<Self, EditError> {
         let entry = group_entry(entry, group)?;
         self.with_expression(group, group.path().len(), &|held| {
@@ -140,7 +141,7 @@ impl Document {
     }
 
     /// The document with a further case put into the condition at `condition`, an expression
-    /// that begins with `polars.when`, as the `at`th of its further cases, counted from the case
+    /// whose root is `polars.when`, as the `at`th of its further cases, counted from the case
     /// after the first. `at` is the number of further cases to add it at the end, before the
     /// `otherwise`. The case is a test, as [`insert_predicate`](Self::insert_predicate) makes one,
     /// and a value still to be given. The methods of the condition are named again for where

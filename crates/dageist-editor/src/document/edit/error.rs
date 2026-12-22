@@ -125,13 +125,13 @@ pub enum EditProblem {
     /// `polars.any_horizontal` or `polars.all_horizontal` and no method after it, or an entry that
     /// cannot make one.
     NotAGroup {
-        /// The entry's identifier, or `None` for an expression that begins with no call.
+        /// The entry's identifier, or `None` for an expression whose root is no call.
         entry: Option<&'static str>,
     },
-    /// An expression that is no condition where an edit needs one: a condition begins with
+    /// An expression that is no condition where an edit needs one: the root of a condition is
     /// `polars.when`.
     NotACondition {
-        /// The entry's identifier of the call it begins with, or `None` where it begins with no
+        /// The entry's identifier of its root call, or `None` where its root is no
         /// call.
         entry: Option<&'static str>,
     },
@@ -335,7 +335,7 @@ impl ValueKind {
 pub enum Thing {
     /// A step: the `Location` has no way into it.
     Step,
-    /// A call: the step's own, or the first call or a method of an expression.
+    /// A call: the step's own, or the root or a method of an expression.
     Call,
     /// The argument of a parameter.
     Parameter,
@@ -349,7 +349,7 @@ pub enum Thing {
     Root,
     /// A method of an expression, or a call after `group_by` in a step that groups.
     Method,
-    /// An expression that begins with no call: a hole, or a connected input.
+    /// An expression whose root is no call: a hole, or a connected input.
     ExpressionWithoutCall,
     /// An argument, or a part of one, of this type.
     Value(ValueKind),
@@ -395,7 +395,7 @@ impl fmt::Display for Thing {
 /// What an edit needs the `Location` it is made at to name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Wanted {
-    /// A call: the step's own, or the first call or a method of an expression.
+    /// A call: the step's own, or the root or a method of an expression.
     Call,
     /// The argument of a parameter, or a part of one: an item, or the key or
     /// value of an entry.

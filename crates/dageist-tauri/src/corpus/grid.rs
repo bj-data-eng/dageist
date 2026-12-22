@@ -1,5 +1,5 @@
 //! What the engine says of every entry in every context after everything it can follow: the
-//! offers of all 45 contexts, each at the beginning of an expression, after every class of dtype
+//! offers of all 45 contexts, each at the root of an expression, after every class of dtype
 //! in each shape, and after each state of a condition.
 //!
 //! The corpus plans from it, which is the engine's own answer, and its tests hold the corpus

@@ -144,7 +144,7 @@ fn a_name_repeated_on_one_side_only_is_not_refused() {
 }
 
 #[test]
-fn a_key_is_named_by_the_column_its_expression_begins_with_whatever_follows_it() {
+fn a_key_is_named_by_the_column_at_the_root_of_its_expression_whatever_follows_it() {
     // Each expression below is named `k` on the left and `rk` on the right, as Polars
     // names it, so pairing it with the plain column makes the same pair twice.
     let expressions = [
@@ -359,7 +359,7 @@ fn columns(names: &[&str]) -> Value {
     )
 }
 
-/// An expression that begins with what the editor has not picked yet.
+/// An expression whose root the editor has not picked yet.
 fn hole() -> Value {
     expression_from(json!({ "hole": null }), vec![])
 }
@@ -502,7 +502,7 @@ fn is_in(receiver: &str, other: Value) -> Value {
 
 #[test]
 fn a_key_that_tests_membership_in_a_list_is_elementwise_as_polars_takes_it() {
-    // Python Polars 2.2.0: `a.is_in(l)` of a column of lists or of arrays is met row by row, so
+    // Python Polars 2.2.0: `a.is_in(l)` of a column of lists or of arrays broadcasts row by row, so
     // a join may key on it and on what follows it, where a plain column, which is a set, and one
     // list that an aggregate gives, are no key.
     let keyed = |left_on: Value| keys(vec![left_on], vec![column_argument("rf")]);
@@ -685,7 +685,7 @@ fn the_bound_of_a_dtype_beside_a_column_is_no_aggregate_of_a_key_at_schema_resol
 
 #[test]
 fn min_by_of_a_column_beside_a_column_is_an_aggregate_of_a_key_as_polars_takes_it() {
-    // The control of the bound: what gives one value of another column is evaluated, and Polars
+    // The control of the bound: what gives a scalar of another column is evaluated, and Polars
     // 2.2.0 refuses an aggregate beside a column in a join's key.
     let by = column_argument("k");
     let walked = join_of(

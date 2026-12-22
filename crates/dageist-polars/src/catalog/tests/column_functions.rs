@@ -134,10 +134,10 @@ fn ones_and_zeros_are_floats_named_for_what_they_are_where_no_dtype_is_given() {
     }
 }
 
-/// Python's integers, floats and decimals are the number, a `Boolean` is whether it is not
+/// Python's integers, floats and decimals are the numeric value, a `Boolean` is whether it is not
 /// zero, and a `String` is its digit.
 #[test]
-fn the_one_and_the_zero_of_a_dtype_are_the_number_the_boolean_and_the_digit() {
+fn the_one_and_the_zero_of_a_dtype_are_the_numeric_value_the_boolean_and_the_digit() {
     for (dtype, expected) in [
         (DataType::Int8, 1.0),
         (DataType::UInt64, 1.0),
@@ -257,10 +257,10 @@ fn leaves(series: &Series, row: usize) -> Vec<String> {
 }
 
 /// Python Polars 2.2.0, for `ones(2, dtype)` and `zeros(2, dtype)`:
-/// `Array(Date, 2)` is `[[None, None], [None, None]]`; `Array(Array(Int64, 2), 3)` is six values of
-/// the number in each row; `Array(String, 2)` is `['1', '1']` and `['0', '0']`; `Array(Int64, 1)`
-/// is `[1]` and `[0]`; `Array(Boolean, 3)` is three of `True` and of `False`. The dtype is the one
-/// given.
+/// `Array(Date, 2)` is `[[None, None], [None, None]]`; `Array(Array(Int64, 2), 3)` is the numeric
+/// value six times in each row; `Array(String, 2)` is `['1', '1']` and `['0', '0']`; `Array(Int64,
+/// 1)` is `[1]` and `[0]`; `Array(Boolean, 3)` is three of `True` and of `False`. The dtype is the
+/// one given.
 #[test]
 fn an_array_holds_the_value_of_its_elements_as_many_times_as_it_is_wide_and_nulls_where_they_have_none()
  {
@@ -335,8 +335,9 @@ fn eager_is_refused() {
     }
 }
 
-/// A count of one value from the table is the rows, the first of a column, as for `repeat`: the
-/// count reads a value of the table's own, `len()`, and a negative count is refused at execution.
+/// A scalar from the table can be the count: the number of rows or the first value of a column, as
+/// for `repeat`. The count reads a value of the table's own, `len()`, and a negative count is
+/// refused at execution.
 #[test]
 fn the_count_is_the_expression_it_is_given() {
     let rows = given("n", expression_arg(polars::prelude::len()));

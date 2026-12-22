@@ -1,6 +1,6 @@
 //! What the walk says of the methods that take some of the values they follow, and of the others
 //! whose count of values the data or the arguments decide: how many values an expression gives,
-//! where each context takes such a count, and what it is met with.
+//! where each context takes such a count, and what it broadcasts with.
 //!
 //! The table is the walk tests' own, whose columns are `a` (`Int64`), `b` (`String`), `f`
 //! (`Boolean`) and `k` (`Int64`). Every expected value is worked out by hand from what Python
@@ -320,11 +320,11 @@ fn an_expression_that_goes_on_to_an_aggregate_is_a_scalar_whatever_count_its_fir
 
 #[test]
 fn what_a_method_takes_of_a_scalar_is_a_scalar_only_where_it_keeps_the_value() {
-    // Python Polars 2.2.0, of the sum of `a`, one value: the first `n` of it, or from an offset, or
+    // Python Polars 2.2.0, of the sum of `a`, a scalar: the first `n` of it, or from an offset, or
     // every nth from an offset, or the top `k`, leave the value where the count and the offset
     // leave one, and none where they leave none, which a select refuses beside a column. What is
-    // different or most common in one value is that value, and a difference that drops the first
-    // value of one value drops it.
+    // different or most common in a scalar is that value. If a difference drops the first value of
+    // a scalar, no value stays.
     let sum = || call("Expr.sum", json!({}));
     let literal = || call("polars.lit", json!({ "value": { "integer": 1 } }));
     let gather_every = |n: i64, offset: i64| {
@@ -495,10 +495,10 @@ fn what_a_method_takes_of_a_scalar_is_a_scalar_only_where_it_keeps_the_value() {
             ResultLength::Scalar,
             None,
         ),
-        // The runs of one value are one run, a count of exactly one and not one value, as Polars
+        // The runs of a scalar are one run, a count of exactly one and not a scalar, as Polars
         // takes the run for a column of one row.
         (
-            "the runs of one value",
+            "the runs of a scalar",
             on("a", vec![sum(), call("Expr.rle", json!({}))]),
             Representative::Struct,
             ResultLength::Counted,
@@ -526,7 +526,7 @@ fn what_a_method_takes_of_a_scalar_is_a_scalar_only_where_it_keeps_the_value() {
 #[test]
 fn a_select_is_refused_a_scalar_that_is_none_beside_the_rows() {
     // The sum of `a`, the first none of it, beside a column: Polars refuses the lengths, and takes
-    // the first one of it, which is one value.
+    // the first one of it, which is a scalar.
     for (name, taken, refused) in [("head(0)", head(0), true), ("head(2)", head(2), false)] {
         let walk = select_of(vec![
             on("a", vec![call("Expr.sum", json!({})), taken]),
@@ -540,8 +540,8 @@ fn a_select_is_refused_a_scalar_that_is_none_beside_the_rows() {
 fn a_window_takes_no_scalar_that_a_method_took_of_a_scalar_but_the_aggregate_of_it() {
     // Polars 2.2.0 refuses these windows with "expressions must have matching group lengths": the
     // value is one of each group, and no value is given to the rows, where `sum().over` and
-    // `sum().first().over` are accepted, for an aggregate is one value that every row of its group
-    // takes.
+    // `sum().first().over` are accepted, for an aggregate is a scalar that Polars broadcasts to
+    // every row of its group.
     let window = |calls: Vec<Value>| {
         let mut all = vec![call("Expr.sum", json!({}))];
         all.extend(calls);
@@ -590,7 +590,7 @@ fn a_window_takes_no_scalar_that_a_method_took_of_a_scalar_but_the_aggregate_of_
     assert_eq!(
         window(vec![head(2), call("Expr.sum", json!({}))]).refusal(),
         None,
-        "an aggregate of what it took is one value of each group"
+        "an aggregate of what it took is one value per group"
     );
     // A window that joins the values of a group takes it.
     let joined = select_of(vec![on(
@@ -613,7 +613,7 @@ fn a_window_takes_no_scalar_that_a_method_took_of_a_scalar_but_the_aggregate_of_
 #[test]
 fn the_values_where_a_condition_holds_are_a_count_even_of_a_scalar() {
     // `a.sum().filter(f)` is the sum, once for each row where `f` is true, and `lit(1).filter(f)`
-    // too: the condition is met by one value, so its count is the condition's.
+    // too: Polars broadcasts the scalar to the condition, so its count is the condition's.
     let walk = select_of(vec![on(
         "a",
         vec![
@@ -642,7 +642,7 @@ fn a_count_may_be_in_a_select_beside_no_expression_that_is_the_rows() {
     assert_eq!(
         with_one.refusal(),
         None,
-        "one value is broadcast to each of them"
+        "a scalar is broadcast to each of them"
     );
     let as_many = select_of(vec![on("a", vec![head(2)]), on("k", vec![head(3)])]);
     assert_eq!(
@@ -762,7 +762,7 @@ fn a_join_key_that_takes_some_of_the_values_is_not_elementwise() {
         refusal_source(&literal),
         RefusalSource::Rule(Rule::KeyIsElementwise)
     );
-    // The key that is wholly an aggregate is one value, whatever it takes the aggregate of.
+    // The key that is wholly an aggregate is a scalar, whatever it takes the aggregate of.
     assert_eq!(
         join(on("a", vec![head(2), call("Expr.sum", json!({}))])).refusal(),
         None
@@ -822,9 +822,9 @@ fn a_method_broadcasts_values_as_many_as_one_another_or_one() {
         refusal_source(&counted_with_the_rows),
         RefusalSource::Rule(Rule::ValuesMeetInCount)
     );
-    // One value meets the count, and so is the count.
-    let one_value = sum_with(on("a", vec![call("Expr.sum", json!({}))]));
-    assert_eq!(one_value.refusal(), None);
+    // A scalar broadcasts to the other operand, and the result has the count of that operand.
+    let scalar = sum_with(on("a", vec![call("Expr.sum", json!({}))]));
+    assert_eq!(scalar.refusal(), None);
     let one_by_counted = select_of(vec![on(
         "a",
         vec![
@@ -871,7 +871,7 @@ fn the_values_of_a_condition_are_as_many_as_one_another() {
             Vec::new(),
         )
     };
-    // The values are one value each, of a dtype, so the condition gives as many values as the
+    // Each of the values is a scalar of a dtype, so the condition gives as many values as the
     // predicate.
     let walk = select_of(vec![condition(
         counted_predicate.clone(),
@@ -890,7 +890,7 @@ fn the_values_of_a_condition_are_as_many_as_one_another() {
         refusal_source(&walk),
         RefusalSource::Rule(Rule::ValuesMeetInCount)
     );
-    // The case is the condition, so the refusal names the parameter whose values do not meet.
+    // The case is the condition, so the refusal names the parameter whose values do not broadcast.
     let refusal = walk.refusal().expect("refused").refusal();
     assert_eq!(
         dageist_catalog::allowed::reason_parts(refusal).detail(),
@@ -900,8 +900,8 @@ fn the_values_of_a_condition_are_as_many_as_one_another() {
 
 #[test]
 fn what_a_method_takes_of_a_scalar_ends_where_a_scalar_does() {
-    // The first of one value is that value, and the indices of the values that differ in one value
-    // are the index of that one: a sort key takes one value, which a count it is not.
+    // The first of a scalar is that value, and the indices of the values that differ in a scalar
+    // are the index of that one: a sort key takes a scalar, which a count it is not.
     let literal = || call("polars.lit", json!({ "value": { "integer": 1 } }));
     for method in [call("Expr.arg_unique", json!({})), head(2)] {
         let walk = walk_of(
@@ -932,12 +932,12 @@ fn a_replacement_is_given_what_it_replaces_by_as_many_as_it_replaces_or_one() {
 
 #[test]
 fn a_replacement_of_a_scalar_is_not_given_a_count_of_more_than_one_to_broadcast_with_it() {
-    // Polars broadcasts the one value of `old`, and of what a strict replacement follows, to the
-    // values of `new` and of `default`, and does not broadcast the values to the one: a count of
-    // two values beside one is refused, a count of at most one is not known to be.
-    let literal = |number: i64| {
+    // Polars broadcasts a scalar `old`, and a scalar that a strict replacement follows, to the
+    // values of `new` and of `default`, and does not broadcast those values to the scalar: a count
+    // of two values beside one is refused, a count of at most one is not known to be.
+    let literal = |value: i64| {
         expression_from(
-            call("polars.lit", json!({ "value": { "integer": number } })),
+            call("polars.lit", json!({ "value": { "integer": value } })),
             Vec::new(),
         )
     };
@@ -985,7 +985,7 @@ fn a_replacement_of_a_scalar_is_not_given_a_count_of_more_than_one_to_broadcast_
 
 #[test]
 fn a_search_gives_an_index_for_each_value_it_looks_for() {
-    // The sorted values of `a` are searched for one value, for the rows, and for a count.
+    // The sorted values of `a` are searched for a scalar, for the rows, and for a count.
     let literal_with_dtype = expression_from(
         call(
             "polars.lit",
@@ -1003,7 +1003,7 @@ fn a_search_gives_an_index_for_each_value_it_looks_for() {
         )])
     };
     for (name, element, result_length, count) in [
-        ("one value", literal_with_dtype, ResultLength::Scalar, None),
+        ("a scalar", literal_with_dtype, ResultLength::Scalar, None),
         (
             "the rows",
             column_argument("k"),
@@ -1042,10 +1042,10 @@ fn is_in_gives_a_value_for_each_value_it_follows_given_a_list_of_each_or_one_imp
     };
     let sum = || vec![call("Expr.sum", json!({}))];
     // A collection imploded is one list that holds every value to look in, which each value is
-    // broadcast to: one value is asked of it, and each of the rows is.
+    // broadcast to: a scalar is asked of it, and each of the rows is.
     let imploded = on("k", vec![call("Expr.implode", json!({}))]);
     for (name, receiver, result_length) in [
-        ("one value", sum(), ResultLength::Scalar),
+        ("a scalar", sum(), ResultLength::Scalar),
         ("the rows", Vec::new(), ResultLength::FrameLength),
     ] {
         assert_eq!(
@@ -1054,7 +1054,7 @@ fn is_in_gives_a_value_for_each_value_it_follows_given_a_list_of_each_or_one_imp
             "{name} given a collection imploded"
         );
     }
-    // A list of each group's values is met row by row, so one value is asked of each.
+    // A list of each group's values is broadcast row by row, so one value is asked of each.
     let lists = on(
         "a",
         vec![call(
@@ -1108,8 +1108,9 @@ fn is_in_broadcasts_an_array_column_row_by_row_as_it_does_a_list() {
 #[test]
 fn a_window_takes_no_value_that_a_method_took_of_a_scalar_by_whatever_broadcasts_it_in() {
     // Python Polars 2.2.0 refuses each of these windows with "expressions must have matching group
-    // lengths": the one value that `head(1)` took of the sum of `k` is met by a method, a condition
-    // or a fill, and what they give is no more the value of each row of its group than it was.
+    // lengths": the scalar that `head(1)` took of the sum of `k` is an operand of a method, a
+    // condition or a fill, and what they give is no more the value of each row of its group than it
+    // was.
     let taken = || on("k", vec![call("Expr.sum", json!({})), head(1)]);
     let over = call(
         "Expr.over",
@@ -1207,7 +1208,7 @@ fn a_window_takes_no_value_that_a_method_took_of_a_scalar_by_whatever_broadcasts
             refusal.refusal().reason()
         );
     }
-    // What meets only aggregates is the value of each row of its group.
+    // What has only aggregates as operands is the value of each row of its group.
     for (name, other) in [
         ("sum + sum", a_sum()),
         (
@@ -1246,7 +1247,7 @@ fn a_method_that_is_not_told_how_many_takes_what_python_takes_of_the_rows() {
 #[test]
 fn the_least_and_the_greatest_value_a_dtype_holds_are_a_scalar_of_the_dtype() {
     // Python Polars 2.2.0 resolves `lower_bound` and `upper_bound` to a literal of the dtype at
-    // schema resolution, which is one value whatever the rows are:
+    // schema resolution, which is a scalar whatever the rows are:
     // `pl.select(pl.col("a").upper_bound())` of three rows gives one row.
     for bound in ["lower_bound", "upper_bound"] {
         let walk = select_of(vec![on(
@@ -1262,17 +1263,17 @@ fn the_least_and_the_greatest_value_a_dtype_holds_are_a_scalar_of_the_dtype() {
     }
 }
 
-/// A numeric literal without an explicit dtype, as the call that begins an expression.
-fn literal_without_dtype(number: Value) -> Value {
-    call("polars.lit", json!({ "value": number }))
+/// A numeric literal without an explicit dtype, as the root of an expression.
+fn literal_without_dtype(value: Value) -> Value {
+    call("polars.lit", json!({ "value": value }))
 }
 
 /// A numeric literal without an explicit dtype, as an expression that is an argument.
-fn literal_without_dtype_argument(number: Value) -> Value {
-    expression_from(literal_without_dtype(number), Vec::new())
+fn literal_without_dtype_argument(value: Value) -> Value {
+    expression_from(literal_without_dtype(value), Vec::new())
 }
 
-/// The walk of a select of one expression, which begins with `root` and goes on with `methods`.
+/// The walk of a select of one expression, whose root is `root` and whose methods are `methods`.
 fn walk_of_expression(root: Value, methods: Vec<Value>) -> Walk {
     select_of(vec![expression_from(root, methods)])
 }
@@ -1309,67 +1310,68 @@ fn refused_by_the_bound_rule(walk: &Walk) -> bool {
 /// tracker of a literal without an explicit dtype follows: `abs` keeps it open.
 #[test]
 fn the_bound_of_a_numeric_literal_without_an_explicit_dtype_is_refused_by_its_own_rule() {
-    let numbers = [json!({ "integer": 1 }), json!({ "float": 1.5 })];
+    let values = [json!({ "integer": 1 }), json!({ "float": 1.5 })];
     for bound_id in ["lower_bound", "upper_bound"] {
-        for number in &numbers {
+        for value in &values {
             let alone =
-                walk_of_expression(literal_without_dtype(number.clone()), vec![bound(bound_id)]);
-            assert!(refused_by_the_bound_rule(&alone), "{bound_id} of {number}");
+                walk_of_expression(literal_without_dtype(value.clone()), vec![bound(bound_id)]);
+            assert!(refused_by_the_bound_rule(&alone), "{bound_id} of {value}");
             let kept_dynamic = walk_of_expression(
-                literal_without_dtype(number.clone()),
+                literal_without_dtype(value.clone()),
                 vec![call("Expr.abs", json!({})), bound(bound_id)],
             );
             assert!(
                 refused_by_the_bound_rule(&kept_dynamic),
-                "{bound_id} of {number} through abs"
+                "{bound_id} of {value} through abs"
             );
-            // A sum of two such numbers is open too, which the walk does not follow: it says it
+            // A sum of two such literals is open too, which the walk does not follow: it says it
             // cannot tell the dtype before the bound, and does not offer it, where
             // Polars refuses it.
             let summed = walk_of_expression(
-                literal_without_dtype(number.clone()),
+                literal_without_dtype(value.clone()),
                 vec![
                     call(
                         "Expr.add",
-                        json!({ "other": literal_without_dtype_argument(number.clone()) }),
+                        json!({ "other": literal_without_dtype_argument(value.clone()) }),
                     ),
                     bound(bound_id),
                 ],
             );
             assert!(
                 summed.refusal().is_none(),
-                "{bound_id} of {number} through a sum"
+                "{bound_id} of {value} through a sum"
             );
             assert!(
                 summed
                     .not_known()
                     .is_some_and(|reason| reason.contains("is not known")),
-                "{bound_id} of {number} through a sum"
+                "{bound_id} of {value} through a sum"
             );
             let (root, mut methods) = condition(
-                literal_without_dtype_argument(number.clone()),
-                literal_without_dtype_argument(number.clone()),
+                literal_without_dtype_argument(value.clone()),
+                literal_without_dtype_argument(value.clone()),
             );
             methods.push(bound(bound_id));
             let of_a_condition = walk_of_expression(root, methods);
             assert!(
                 refused_by_the_bound_rule(&of_a_condition),
-                "{bound_id} of a condition of {number}"
+                "{bound_id} of a condition of {value}"
             );
         }
     }
 }
 
-/// What gives the number a dtype settles it, so that the bound has one to say: a cumulative sum,
-/// which Polars makes on the dtype the number falls back to, a cast, a literal with an explicit
-/// dtype, a fill with a value, which is the supertype of the two, and a condition that has a column
-/// among its values, which Polars gives the dtype of the column. Python Polars 2.2.0 gives
-/// `pl.lit(1).cum_sum().lower_bound()` the dtype `Int32`, `pl.lit(1).cast(pl.Int64).lower_bound()`
-/// `Int64`, `pl.lit(1).cum_sum().abs().lower_bound()` `Int32`,
-/// `pl.lit(1).fill_null(0).lower_bound()` `Int32` and `pl.lit(1, dtype=pl.Int64).lower_bound()`
-/// `Int64`; and a condition of `1` and a column of `Int64` gives `Int64`.
+/// What gives the numeric literal a dtype settles it, so that the bound has one to say: a
+/// cumulative sum, which Polars makes on the dtype the literal falls back to, a cast, a literal
+/// with an explicit dtype, a fill with a value, which is the supertype of the two, and a condition
+/// that has a column among its values, which Polars gives the dtype of the column. Python Polars
+/// 2.2.0 gives `pl.lit(1).cum_sum().lower_bound()` the dtype `Int32`,
+/// `pl.lit(1).cast(pl.Int64).lower_bound()` `Int64`, `pl.lit(1).cum_sum().abs().lower_bound()`
+/// `Int32`, `pl.lit(1).fill_null(0).lower_bound()` `Int32` and `pl.lit(1,
+/// dtype=pl.Int64).lower_bound()` `Int64`; and a condition of `1` and a column of `Int64` gives
+/// `Int64`.
 #[test]
-fn the_bound_of_a_number_that_has_a_dtype_is_no_refusal_of_the_rule() {
+fn the_bound_of_a_numeric_literal_that_has_a_dtype_is_no_refusal_of_the_rule() {
     let literal_with_dtype = call(
         "polars.lit",
         json!({ "value": { "integer": 1 }, "dtype": { "dtype": "Int64" } }),
@@ -1426,7 +1428,7 @@ fn the_bound_of_a_number_that_has_a_dtype_is_no_refusal_of_the_rule() {
 }
 
 /// A condition that has not come to its `otherwise` is no value to ask the bound of, whatever its
-/// values are: the document is refused for its structure, and not for the number it holds.
+/// values are: the document is refused for its structure, and not for the numeric value it holds.
 #[test]
 fn a_bound_asked_of_a_condition_that_is_not_ended_is_refused_for_its_structure() {
     for bound_id in ["lower_bound", "upper_bound"] {
@@ -1455,7 +1457,7 @@ fn a_bound_asked_of_a_condition_that_is_not_ended_is_refused_for_its_structure()
 const COLUMN_EXPLODES: [&str; 2] = ["Expr.explode", "Expr.list.explode"];
 
 /// `explode`, `list.explode` and `arr.explode` give a value for each element of what they follow,
-/// which is a count the data decide whether the receiver is the column, one value of it or the
+/// which is a count the data decide whether the receiver is the column, a scalar of it or the
 /// first rows of it, and whatever Boolean options they are given: a list of two and an empty list
 /// give two values and none or, with `empty_as_null`, one null, and a null list gives one null or,
 /// without `keep_nulls`, none, so no count the walk could say is more than a count not known.
@@ -1475,7 +1477,7 @@ fn the_elements_of_lists_and_arrays_are_a_count_not_known_whatever_they_follow_a
         for (what, methods) in [
             ("the column", vec![explode(id, json!({}))]),
             ("with the Booleans", vec![explode(id, booleans.clone())]),
-            ("one value of it", vec![first(), explode(id, json!({}))]),
+            ("a scalar of it", vec![first(), explode(id, json!({}))]),
             ("its first rows", vec![head(2), explode(id, json!({}))]),
             (
                 "its first row, with the Booleans",
@@ -1498,8 +1500,8 @@ fn the_elements_of_lists_and_arrays_are_a_count_not_known_whatever_they_follow_a
     }
 }
 
-/// What an explode gives is a count, so it is refused where one value or the table's rows are
-/// needed, as the values the first rows give are, and taken where an aggregate of it is one value.
+/// What an explode gives is a count, so it is refused where a scalar or the table's rows are
+/// needed, as the values the first rows give are, and taken where an aggregate is made of it.
 fn the_elements_of_lists_are_refused_where_the_rows_are_needed_and_taken_as_a_scalar_summed(
     id: &str,
 ) {
@@ -1515,7 +1517,7 @@ fn the_elements_of_lists_are_refused_where_the_rows_are_needed_and_taken_as_a_sc
             RefusalSource::Rule(Rule::ValuesMeetInCount)
         );
     }
-    // Beside one value, which each of its values meets.
+    // Beside a scalar, which broadcasts to each of its values.
     let with_one = select_of(vec![exploded(), on("a", vec![call("Expr.sum", json!({}))])]);
     assert_eq!(with_one.refusal(), None);
     // A window takes it only where it joins the values of a group or explodes them.
@@ -1543,7 +1545,7 @@ fn the_elements_of_lists_are_refused_where_the_rows_are_needed_and_taken_as_a_sc
             ResultLength::FrameLength
         )
     );
-    // An aggregate of the elements is one value, which the rows meet and a key may hold.
+    // An aggregate of the elements is a scalar: it broadcasts to the rows, and a key may hold it.
     let summed = select_of(vec![
         on("l", vec![call(id, json!({})), call("Expr.sum", json!({}))]),
         column_argument("k"),
@@ -1557,9 +1559,9 @@ fn the_elements_of_lists_are_refused_where_the_rows_are_needed_and_taken_as_a_sc
 
 /// A join's key that gives the elements of what it follows is not elementwise, as Polars refuses
 /// with "all join key expressions must be elementwise", whatever the rows: by the tables where
-/// they have a line for what the key begins with, and by the rule `key-is-elementwise` where they
+/// they have a line for the root of the key, and by the rule `key-is-elementwise` where they
 /// have none, a list of lists; an aggregate of the elements of a list or an array of an element
-/// dtype the tables have is one value and is taken.
+/// dtype the tables have is a scalar and is taken.
 #[test]
 fn a_join_key_that_gives_the_elements_of_what_it_follows_is_not_elementwise() {
     let join = |key: Value| {
@@ -1628,7 +1630,7 @@ fn a_join_key_that_gives_the_elements_of_what_it_follows_is_not_elementwise() {
 /// function of the arrays, which Polars refuses of every other dtype at schema resolution. After a
 /// list or an array `list.explode` gives the elements, a count not known; after a column that is no
 /// list or array Polars gives the column as it is, whatever the Boolean options, so the walk gives
-/// what it follows: as many values, or one value, in the shape it has.
+/// what it follows: as many values, or a scalar, in the shape it has.
 fn list_explode_is_taken_after_what_polars_takes_it_after_and_arr_explode_after_arrays_only(
     id: &str,
 ) {
@@ -1672,7 +1674,7 @@ fn list_explode_is_taken_after_what_polars_takes_it_after_and_arr_explode_after_
                 ResultLength::FrameLength,
                 "the offer of {id} of {column}"
             );
-            // As many values as the table has rows, which the rows beside it meet.
+            // As many values as the table has rows, so a column is allowed beside it.
             for walk in [
                 select_of(vec![
                     on(column, vec![explode(&arguments)]),
@@ -1684,12 +1686,12 @@ fn list_explode_is_taken_after_what_polars_takes_it_after_and_arr_explode_after_
             }
         }
     }
-    // One value of such a column, and a numeric literal, stay one value, of the dtype they have: an
+    // A scalar of such a column, and a numeric literal, stay scalars, of the dtype they have: an
     // integer literal without an explicit dtype is a 32-bit one.
     let literal = call("polars.lit", json!({ "value": { "integer": 1 } }));
     for (what, dtype, walk) in [
         (
-            "one value of a column",
+            "a scalar of a column",
             Representative::Int64,
             select_of(vec![on(
                 "a",
@@ -1710,7 +1712,7 @@ fn list_explode_is_taken_after_what_polars_takes_it_after_and_arr_explode_after_
         );
     }
     // The list a column is gathered into by `implode` is a list: its elements are a count the data
-    // decide, which a column beside it does not meet.
+    // decide, so a column beside them is refused.
     let walk = select_of(vec![
         on(
             "a",
@@ -1741,7 +1743,7 @@ fn list_explode_is_taken_after_what_polars_takes_it_after_and_arr_explode_after_
 
 /// `list.explode` of a column that is no list or array is the column as it is, so what the column
 /// has in the walk stays: a count that is a few of the rows, such as `head(2)`, keeps its count and
-/// is met with the values beside it as it is without the explode (Polars 2.2.0 takes the pair
+/// broadcasts with the values beside it as it does without the explode (Polars 2.2.0 takes the pair
 /// `k.head(2).list.explode()` and `a.head(2)` in each engine, refuses `a.head(2)` beside `k` and
 /// the explode of it beside `a` as it does without the explode, and takes a count beside one
 /// value). No two items of a select write one name, which Polars refuses.
@@ -1749,9 +1751,9 @@ fn list_explode_of_a_count_that_is_no_list_is_that_count_beside_the_values_it_is
     id: &str,
 ) {
     let explode = || call(id, json!({}));
-    let one_value = |name: &str| on(name, vec![call("Expr.first", json!({}))]);
+    let scalar = |name: &str| on(name, vec![call("Expr.first", json!({}))]);
     // The columns `a` and `k` of the table the file's tests use, and the pairs of `Null` and of
-    // `Struct` columns of a table of their own, where `first` stands for one value.
+    // `Struct` columns of a table of their own, where `first` stands for a scalar.
     let tables: [(&str, Schema, Representative, [&str; 2]); 3] = [
         ("integers", source(), Representative::Int64, ["k", "a"]),
         ("nulls", pairs(), Representative::Null, ["n1", "n2"]),
@@ -1800,15 +1802,15 @@ fn list_explode_of_a_count_that_is_no_list_is_that_count_beside_the_values_it_is
             RefusalSource::Rule(Rule::ValuesMeetInCount),
             "{what}: a column beside the head of two, exploded"
         );
-        // One value is met by every count.
-        let walk = select(vec![two(followed, true), one_value(beside)]);
+        // A scalar broadcasts to every count.
+        let walk = select(vec![two(followed, true), scalar(beside)]);
         assert_eq!(
             walk.refusal(),
             None,
-            "{what}: the head of two beside one value"
+            "{what}: the head of two beside a scalar"
         );
     }
-    // An aggregate of the other column is one value too.
+    // An aggregate of the other column is a scalar too.
     let walk = select_of(vec![
         on("k", vec![head(2), explode()]),
         on("a", vec![call("Expr.sum", json!({}))]),

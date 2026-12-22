@@ -19,7 +19,7 @@ pub enum Count {
 }
 
 impl Count {
-    /// What two counts that an operation meets give, where they are the same number: the one
+    /// What the counts of two operands give, where they are the same number: the one
     /// both fix, and what is known of either where the other is not. `None` where they cannot be
     /// the same, which two counts that are fixed and differ are not, nor a count and a bound that
     /// it exceeds.

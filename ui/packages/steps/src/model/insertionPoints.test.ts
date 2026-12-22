@@ -29,7 +29,7 @@ function entryOf(id: string): EntryView {
 }
 
 /**
- * The position in a context at the beginning of an expression, after a value, or inside a
+ * The position in a context at the root of an expression, after a value, or inside a
  * condition.
  */
 const SELECT: ContextView = { outer: 'select', nested: null };
@@ -40,13 +40,13 @@ const VALUE = {
 } as const;
 const CONDITION = { context: SELECT, after: { kind: 'condition', state: 'then' } } as const;
 
-/** Whether an argument stands where an expression begins at the context `outer` and `nested`. */
+/** Whether an argument stands at the root of an expression in the context `outer` and `nested`. */
 function holds(outer: ContextView['outer'], nested: ContextView['nested']): boolean {
   return wordsAt(catalogue, { outer, nested }, 'root').some((word) => word.word === 'argument');
 }
 
 describe('the words that stand at a context position', () => {
-  it('are a value slot, the word an expression begins with and an argument where an expression begins', () => {
+  it('are a value slot, the root word of an expression and an argument at its root', () => {
     expect(wordsAt(catalogue, SELECT, 'root')).toEqual([
       { word: 'value', fromPath: true },
       { word: 'root' },
@@ -189,12 +189,12 @@ describe('how an entry is picked', () => {
 });
 
 describe('whether an entry can be picked at a context position', () => {
-  it('is so for a method after a value, and not at the beginning of an expression', () => {
+  it('is so for a method after a value, and not at the root of an expression', () => {
     expect(canPick(catalogue, entryOf('Expr.abs'), VALUE)).toBe(true);
     expect(canPick(catalogue, entryOf('Expr.abs'), AT_ROOT)).toBe(false);
   });
 
-  it('is so for a column, a literal and `when` at the beginning of an expression', () => {
+  it('is so for a column, a literal and `when` at the root of an expression', () => {
     for (const id of ['polars.col', 'polars.lit', 'polars.when']) {
       expect(canPick(catalogue, entryOf(id), AT_ROOT), id).toBe(true);
     }
@@ -206,7 +206,7 @@ describe('whether an entry can be picked at a context position', () => {
     expect(canPick(catalogue, entryOf('When.then'), AT_ROOT)).toBe(false);
     expect(canPick(catalogue, entryOf('Then.when'), CONDITION)).toBe(true);
     expect(canPick(catalogue, entryOf('Then.when'), AT_ROOT)).toBe(false);
-    // A root function of an expression is picked where an expression begins, and nowhere after
+    // A root function of an expression is picked at the root of an expression, and nowhere after
     // a value.
     expect(canPick(catalogue, entryOf('polars.int_range'), AT_ROOT)).toBe(true);
     expect(canPick(catalogue, entryOf('polars.int_range'), VALUE)).toBe(false);
@@ -223,8 +223,8 @@ describe('whether an entry can be picked at a context position', () => {
   });
 
   it('is not so for a method made with `when` where `when` cannot be picked in the same context', () => {
-    // Without the steps that draw the filter position there is no word, so no expression can begin
-    // with `when` there.
+    // Without the steps that draw the filter position there is no word, so `when` can be the root
+    // of no expression there.
     const without = {
       ...catalogue,
       entries: new Map([...catalogue.entries].filter(([id]) => id !== 'LazyFrame.filter')),

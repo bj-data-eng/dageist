@@ -1,4 +1,4 @@
-//! The dtype of a list literal, as Python makes it: `polars.lit` of a list is one value of the
+//! The dtype of a list literal, as Python makes it: `polars.lit` of a list is a scalar of the
 //! dtype `List(T)`, which Python's `Series` constructor infers from the elements, or takes as the
 //! dtype given, and refuses what it cannot take as one.
 
@@ -82,7 +82,7 @@ impl NonNullElement {
     /// family the dtype accepts, such as an integer too wide for it or a string that is no date, is
     /// for the value to say.
     fn fits(self, dtype: &Dtype) -> bool {
-        let is_number = |dtype: &Dtype| {
+        let is_integer_or_float = |dtype: &Dtype| {
             matches!(
                 dtype,
                 Dtype::Int8
@@ -117,7 +117,7 @@ impl NonNullElement {
             return false;
         }
         match self {
-            Self::Integer => is_number(dtype) || is_temporal(dtype),
+            Self::Integer => is_integer_or_float(dtype) || is_temporal(dtype),
             Self::Float => is_float(dtype),
             // A string given for a `Duration` is a null to Python, which the engine refuses.
             Self::String => {
@@ -127,7 +127,7 @@ impl NonNullElement {
                 )
             }
             Self::Boolean => {
-                is_number(dtype) || is_temporal(dtype) || matches!(dtype, Dtype::Boolean)
+                is_integer_or_float(dtype) || is_temporal(dtype) || matches!(dtype, Dtype::Boolean)
             }
         }
     }

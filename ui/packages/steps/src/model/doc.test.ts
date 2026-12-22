@@ -40,7 +40,7 @@ function columnOf(id: string): ExpressionView {
   return expression;
 }
 
-/** An expression that begins with `root`, followed by the methods `methods`. */
+/** An expression with the root `root`, followed by the methods `methods`. */
 function expressionFrom(root: RootView, methods: CallView[] = []): ExpressionView {
   return { kind: 'expression', root, methods };
 }
@@ -193,7 +193,7 @@ describe('a condition drawn as when, then and otherwise', () => {
     expect(layout?.predicates?.kind).toBe('list');
   });
 
-  it('is `null` for an expression that does not begin with when, or lacks the otherwise', () => {
+  it('is `null` for an expression whose root is not when, or lacks the otherwise', () => {
     expect(whenOf(columnOf('step_index'))).toBeNull();
     const when = columnOf('a_days');
     expect(whenOf({ ...when, methods: when.methods.slice(0, 1) })).toBeNull();
@@ -267,7 +267,7 @@ describe('a test of a condition', () => {
     });
   });
 
-  it('is not a test when more than one method follows what the expression begins with or the method is not a comparison', () => {
+  it('is not a test when more than one method follows the root or the method is not a comparison', () => {
     const eq: CallView = { entry: 'Expr.eq', arguments: [] };
     const root: RootView = { kind: 'call', call: col('owner') };
 
@@ -281,7 +281,7 @@ describe('a test of a condition', () => {
     ).toBeNull();
   });
 
-  it('is not a test when the comparison holds an argument other than `other`, or the expression does not begin with a column', () => {
+  it('is not a test when the comparison holds an argument other than `other`, or the root is not a column', () => {
     const odd: CallView = {
       entry: 'Expr.eq',
       arguments: [{ parameter: 'mystery', value: { kind: 'integer', shown: '1' } }],
@@ -338,7 +338,7 @@ describe('the call a way reaches in a step', () => {
     expect(callAt(stepIndex, [])).toBe(stepIndex);
   });
 
-  it('is a method of an expression, or the call an expression begins with', () => {
+  it('is a method of an expression, or the root call of an expression', () => {
     if (stepIndex === undefined) throw new Error('no step');
 
     expect(callAt(stepIndex, [...column, methodSegment(0)])?.entry).toBe('Expr.cum_count');

@@ -75,7 +75,7 @@
 //!
 //! # Expressions
 //!
-//! An expression begins with `pl.<function>(…)`, with a connected input by its bare name, or with
+//! The root of an expression is `pl.<function>(…)`, a connected input by its bare name or
 //! `...`. The `...` is a hole that is still to be filled in the editor, so an incomplete document
 //! has a text. A numeric literal, `True` or `False` is `pl.lit` of it where it stands alone.
 //!

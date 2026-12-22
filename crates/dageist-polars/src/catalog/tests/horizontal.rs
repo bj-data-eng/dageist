@@ -288,7 +288,7 @@ fn concat_str_can_leave_a_null_out() {
 
 /// An integer is cast to the string it writes, as Python's `concat_str("a", "s")` does: "1x".
 #[test]
-fn concat_str_casts_a_number_to_a_string() {
+fn concat_str_casts_an_integer_to_a_string() {
     let arguments = first_and_more(col("a"), vec![col("s")]);
     assert_eq!(
         strings(&arguments, "polars.concat_str"),

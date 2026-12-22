@@ -21,8 +21,8 @@ use super::table::{
 const COUNT_WORDS: &str = "An expression whose length the data or the arguments decide, neither 1 \
      nor the height of the table, cannot end in";
 
-/// The statement of the refusal of a count of values where `context` takes only one value or the
-/// table's rows: [`COUNT_WORDS`] and the context, in code font.
+/// The statement of the refusal of a count of values where `context` takes only a scalar or one
+/// value per row: [`COUNT_WORDS`] and the context, in code font.
 fn count_statement(context: impl fmt::Display) -> String {
     format!("{COUNT_WORDS} `{context}`")
 }
@@ -228,9 +228,9 @@ fn polars_reason_parts(listed: Option<&str>, rest: &str) -> ReasonParts {
     }
 }
 
-/// The refusal of an expression that gives a count of values other than one or the table's rows
-/// where `context` takes only those, in the words of the table of counts: what Polars says of
-/// such an expression there, after the count it is.
+/// The refusal of an expression that gives a counted number of values where `context` takes only a
+/// scalar or one value per row, in the words of the table of counts: what Polars says of such an
+/// expression there, after the count it is.
 pub fn count_refusal(context: Context, result_length: ResultLength) -> Option<Refusal> {
     if result_length != ResultLength::Counted {
         return None;
@@ -347,9 +347,9 @@ pub fn refuse_an_argument_not_judged(
     }
 }
 
-/// The refusal of a rule that forbids `entry` to begin or continue an expression in
-/// `context`, if one does, without the tables: the rules alone. Polars is left
-/// to decide the rest, as it builds.
+/// The refusal of a rule that forbids `entry` as the root of an expression in `context`, or as a
+/// method that follows it, if one does, without the tables: the rules alone. Polars is left to
+/// decide the rest, as it builds.
 ///
 /// # Errors
 ///
@@ -402,8 +402,8 @@ pub fn rule_forbids_a_folded_function_in_a_join_key(context: Context) -> Result<
         .map_or(Ok(()), |rule| Err(rule_refusal(rule)))
 }
 
-/// The refusal of a parameter that Polars takes as one value and is given another, which the caller
-/// has found: `given` says what it was given, as "an expression as long as the table", "an
+/// The refusal of a parameter that Polars takes as a scalar and is given anything else, which the
+/// caller has found: `given` says what it was given, as "an expression as long as the table", "an
 /// expression whose length depends on the data" or "a value selected by a method such as `head`
 /// or `filter`".
 ///
@@ -435,8 +435,8 @@ pub fn rule_forbids_a_range_that_cannot_be_made(said: &str) -> Result<(), Refusa
 /// the dtype given.
 ///
 /// Python makes the value of an integer, a float, `Boolean`, `String` or `Decimal` dtype as that
-/// number, and of a `List` or an `Array` as a list of the value of its inner dtype, which is a null
-/// where the inner dtype has none, so a list of `Date` is the list of a null. It refuses every
+/// one or zero, and of a `List` or an `Array` as a list of the value of its inner dtype, which is a
+/// null where the inner dtype has none, so a list of `Date` is the list of a null. It refuses every
 /// other dtype, at the top level, with a `TypeError` before it asks Polars: `Date`, `Time`,
 /// `Datetime`, `Duration`, `Null`, `Struct`, and the dtypes the tables have no class of.
 ///
@@ -544,7 +544,7 @@ pub fn refusal_of_a_connected_list(refusal: &Refusal) -> Refusal {
 }
 
 /// The refusal of an expression that gives a count of values that the data or the arguments decide,
-/// which the caller has found, where `context` takes only one value or the table's rows: a method
+/// which the caller has found, where `context` takes only a scalar or one value per row: a method
 /// of another count may not end an expression there. Polars' own words follow the count's.
 ///
 /// # Errors
@@ -686,8 +686,8 @@ pub fn check_casts(
         else {
             continue;
         };
-        // Values of two dtypes meet in a supertype before they are cast, which the tables
-        // do not give, so what is cast is judged only where they have one dtype.
+        // Values of two dtypes are first cast to their supertype, which the tables do not
+        // give, so what is cast is judged only where they have one dtype.
         let classes: Vec<Representative> = parameter
             .casts()
             .iter()
@@ -1139,9 +1139,9 @@ fn coerce_pairs(
     let tables = Tables::committed();
     let id = entry.id().as_str();
     let alike = arguments.iter().all(|(_, class)| *class == arguments[0].1);
-    // Three expressions or more are met by the supertype of one after another, to which each is
-    // cast, which is not the pairs folded: of one class they are what a pair of it is, of more
-    // they are not said.
+    // For three expressions or more, Polars finds the supertype one expression after another and
+    // casts each to it, which is not the pairs folded: of one class they are what a pair of it is,
+    // of more they are not said.
     if !unclassed.is_empty() || (arguments.len() > 2 && !alike) {
         return Ok(ReceiverFit::of(None));
     }
@@ -1732,7 +1732,7 @@ mod tests {
                 ]))),
             )],
         )
-        .expect_err("a number beside a struct of one field panics");
+        .expect_err("an integer beside a struct of one field panics");
         assert_eq!(
             refusal.source(),
             RefusalSource::Rule(Rule::ElementDtypeIsImplemented)

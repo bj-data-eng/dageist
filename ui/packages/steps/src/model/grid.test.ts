@@ -28,8 +28,8 @@ import { settingOf } from './controls';
 import type { Gap } from './limits';
 import { GAPS } from './limits';
 
-// For every position the engine was asked about, everything an expression begins with that leads to
-// it and every entry the engine allows there, this runs the model's functions, which the components
+// For every position the engine was asked about, each root of an expression that leads to it and
+// every entry the engine allows there, this runs the model's functions, which the components
 // call, and asks two things: whether the entry can be picked or added at that position, and whether
 // each of its parameters gets a control. What it finds is compared with the declared gaps. The
 // expectations are written from what the editor draws and what the grid means, not from what it
@@ -38,11 +38,11 @@ import { GAPS } from './limits';
 const found = findGaps(grid, catalogue, ROOTS, grid.contexts);
 
 describe('the context positions the engine was asked about', () => {
-  it('are every context, and for each of them the beginning of an expression, each dtype in three result lengths, and each state of a condition', () => {
+  it('are every context, and for each of them the root of an expression, each dtype in three result lengths, and each state of a condition', () => {
     // Nine positions of a step, alone and with each of four positions inside an expression.
     expect(grid.contexts).toHaveLength(45);
-    // The beginning of an expression; sixty-seven classes of dtypes, each of one value, of many and
-    // of a count; four states of a condition.
+    // The root of an expression; sixty-seven classes of dtypes, each as a scalar, as one value per
+    // row and as a count; four states of a condition.
     expect(grid.afters).toHaveLength(1 + 67 * 3 + 4);
     expect(found.cells).toBe(45 * 206);
     // The classes are the 26 the tables hold lines for, and the lists and arrays of each of 22 scalar
@@ -92,7 +92,7 @@ describe('the context positions the engine was asked about', () => {
 });
 
 /**
- * Whether an expression that begins with `kind` leads to a position of a value of the class `dtype`
+ * Whether an expression with a root of `kind` leads to a position of a value of the class `dtype`
  * and result length `resultLength`.
  */
 function leadsTo(
@@ -105,7 +105,7 @@ function leadsTo(
   );
 }
 
-describe('what the expressions that are run begin with', () => {
+describe('the roots of the expressions that are run', () => {
   it('are a column, a connected value, a connected list, a literal of each kind a document holds, and each root function of an expression', () => {
     expect(ROOTS.map((root) => root.kind)).toEqual([
       'column',
@@ -119,9 +119,8 @@ describe('what the expressions that are run begin with', () => {
       ...FUNCTIONS.map(() => 'function'),
       'function',
     ]);
-    // The functions an expression begins with besides `col` and `lit`, which are the column and the
-    // literal; `when` leads into a condition. A function added to the catalogue that an expression
-    // begins with changes this number.
+    // The root functions besides `col` and `lit`, which are the column and the literal; `when`
+    // leads into a condition. A root function added to the catalogue changes this number.
     expect(FUNCTIONS).toHaveLength(40);
   });
 
@@ -144,19 +143,19 @@ describe('what the expressions that are run begin with', () => {
     expect(leadsTo('literalString', 'Int32', 'scalar')).toBe(false);
   });
 
-  it('lead to the Boolean context positions of one value for a Boolean literal, as the host parses it', () => {
+  it('lead to the Boolean context positions of a scalar for a Boolean literal, as the host parses it', () => {
     expect(leadsTo('literalBoolean', 'Boolean', 'scalar')).toBe(true);
     expect(leadsTo('literalBoolean', 'String', 'scalar')).toBe(false);
     expect(leadsTo('literalBoolean', 'Boolean', 'frameLength')).toBe(false);
   });
 
-  it('lead to the context positions of one list of the dtype the host gives a list literal of integers', () => {
+  it('lead to the context positions of a scalar of the dtype the host gives a list literal of integers', () => {
     expect(leadsTo('literalList', 'List(Int64)', 'scalar')).toBe(true);
     expect(leadsTo('literalList', 'Int64', 'scalar')).toBe(false);
     expect(leadsTo('literalList', 'List(Int64)', 'frameLength')).toBe(false);
   });
 
-  it('lead to the context positions of one value for a connected value and a literal, of many for a column, and of a count for a list', () => {
+  it('lead to the context positions of a scalar for a connected value and a literal, of one value per row for a column, and of a count for a list', () => {
     expect(leadsTo('connectedValue', 'Int32', 'scalar')).toBe(true);
     expect(leadsTo('connectedValue', 'Int32', 'frameLength')).toBe(false);
     expect(leadsTo('column', 'Int32', 'frameLength')).toBe(true);
@@ -168,16 +167,16 @@ describe('what the expressions that are run begin with', () => {
   });
 });
 
-describe('the literals an expression begins with', () => {
+describe('the root literals of an expression', () => {
   it('are drawn by a word that lists the literals, so that a value can be retyped where it stands', () => {
-    // A literal with methods after it has no other word to be retyped by: what an expression
-    // begins with is changed by the word it is drawn with.
+    // A literal with methods after it has no other word to be retyped by: the root of an
+    // expression is changed by the word it is drawn with.
     const literalRoots = ROOTS.filter((root) => root.kind.startsWith('literal'));
     expect(literalRoots).toHaveLength(5);
-    for (const start of literalRoots) {
-      const body = expressionBodyOf(start.expression);
-      expect(body.body, start.kind).toBe('literal');
-      expect(listsOf(rootWordOf(body)), start.kind).toContain('values');
+    for (const root of literalRoots) {
+      const body = expressionBodyOf(root.expression);
+      expect(body.body, root.kind).toBe('literal');
+      expect(listsOf(rootWordOf(body)), root.kind).toContain('values');
     }
   });
 });
@@ -195,14 +194,14 @@ describe('the grid, run through the functions the components call', () => {
     expect(compare(found, GAPS).stale).toEqual([]);
   });
 
-  it('finds that a method can be added after whatever an expression begins with, for a connected input and a literal are drawn so that one can', () => {
+  it('finds that a method can be added after each root of an expression, for a connected input and a literal are drawn so that one can', () => {
     expect(
       [...found.gaps.values()].filter((gap) => gap.cover.kind === 'root').map((gap) => gap.cover),
     ).toEqual([]);
   });
 
   it('finds no entry the engine allows that no list offers', () => {
-    // Every root function of an expression is offered where an expression begins, and every
+    // Every root function of an expression is offered at the root of an expression, and every
     // method of a condition, the further cases' included, is made with `when` and its words.
     expect(
       sorted(
@@ -246,9 +245,9 @@ describe('the grid, run through the functions the components call', () => {
 });
 
 describe('a gap that is found and not declared, or declared and not found', () => {
-  it('fails the check where the editor has no way to add after what an expression begins with and the gap is not declared', () => {
-    // An expression that begins with a hole, no value picked, is drawn as a word that no method
-    // can follow.
+  it('fails the check where the editor has no way to add after a root and the gap is not declared', () => {
+    // An expression whose root is a hole, no value picked, is drawn as a word that no method can
+    // follow.
     const unpicked: Root = {
       kind: 'connectedValue',
       name: 'nothing',
@@ -272,7 +271,7 @@ describe('a gap that is found and not declared, or declared and not found', () =
     expect(compare(found, [...GAPS, extra])).toEqual({ undeclared: [], stale: ['entry Expr.abs'] });
   });
 
-  it('fails the check where a gap is declared for a function the editor begins an expression with, such as `polars.date`', () => {
+  it('fails the check where a gap is declared for a root function of the editor, such as `polars.date`', () => {
     const extra: Gap = {
       cover: { kind: 'entry', entry: 'polars.date' },
       reason: 'wrongly declared as a function no list offers',

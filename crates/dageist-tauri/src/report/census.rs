@@ -419,10 +419,10 @@ fn literal_class(
 ) -> Result<Option<Representative>, EngineError> {
     match value {
         Held::Integer(integer) => Literal::Integer(*integer).class(questions),
-        Held::Float(number) => Literal::Float(*number).class(questions),
+        Held::Float(float) => Literal::Float(*float).class(questions),
         Held::String(string) => Literal::String(string.clone()).class(questions),
         Held::Boolean(_) => Ok(Some(Representative::Boolean)),
-        // A list literal is one value of the dtype of a list that Python's constructor of a
+        // A list literal is a scalar of the list dtype that Python's constructor of a
         // series gives its elements, which the walk reads as they are typed: an integer in a
         // list is of 64 bits, where one typed alone is settled by Polars as one of 32.
         Held::List(items) => {

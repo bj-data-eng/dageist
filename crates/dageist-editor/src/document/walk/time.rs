@@ -1,7 +1,7 @@
 //! The zones and units of `Datetime` values and `Duration` values that an expression holds, and
 //! what the functions that make them give.
 
-use super::literals::{is_a_number_of_a_dtype, is_a_numeric_string};
+use super::literals::{is_a_numeric_string, is_an_integer_or_float_cast_literal};
 use super::{Cur, Operand, WalkedCall, Walker, Zone};
 use dageist_catalog::allowed::{Representative, ResultDtype, dtype_name};
 use dageist_catalog::{Entry, Kind, Role, parses_strings_to_temporal};
@@ -404,7 +404,7 @@ pub(super) fn all_parts_fold(
 }
 
 /// Whether Polars folds the call into a literal, which it names by an alias: a `Datetime`, with no
-/// zone, or a `Duration` whose every part is a numeric literal, given or left to the number 0.
+/// zone, or a `Duration` whose every part is a numeric literal, given or left to `0`.
 /// The values may stop it, which the document does not decide: a month of 13 is no `Datetime`, and
 /// Polars then keeps the call and refuses it at execution.
 pub(super) fn is_folded_into_a_literal(
@@ -427,15 +427,15 @@ pub(super) fn is_folded_into_a_literal(
             call.argument("value"),
             Some(Value::Integer(_) | Value::Float(_))
         ) || is_a_numeric_string(call)
-            || is_a_number_of_a_dtype(call, questions)?)
+            || is_an_integer_or_float_cast_literal(call, questions)?)
     })
 }
 
 /// Why the two bounds of a linear space are of dtypes that have none in common, where both are
-/// known: the supertype of two numbers is a float, and a `Datetime`, a `Time` or a `Duration` has
-/// one only with its own dtype. Each bound is named as the dtype `given` of it, where the walk
-/// holds it, and as its class where it does not; a literal without an explicit dtype is named so,
-/// which is no dtype.
+/// known: two integer or float bounds make floats, and a `Datetime`, a `Time` or a `Duration` has a
+/// supertype only with its own dtype. Each bound is named as the dtype `given` of it,
+/// where the walk holds it, and as its class where it does not; a literal without an explicit dtype
+/// is named so, which is no dtype.
 pub(super) fn incompatible_bounds(
     root: &Call,
     arguments: &[(String, Operand)],
@@ -452,8 +452,8 @@ pub(super) fn incompatible_bounds(
             .map(|(_, operand)| operand)
     };
     let class_of = |name: &str| operand(name).and_then(|operand| operand.dtype);
-    // A numeric literal without an explicit dtype takes the dtype of the number beside it, and is
-    // no other.
+    // A numeric literal without an explicit dtype takes the dtype of the numeric value beside it,
+    // and is no other.
     let is_literal_without_dtype =
         |name: &str| operand(name).is_some_and(|operand| operand.literal_without_dtype.is_some());
     let (first, last) = match (class_of("start"), class_of("end")) {
@@ -462,7 +462,7 @@ pub(super) fn incompatible_bounds(
         (None, Some(known)) if is_literal_without_dtype("start") => (R::Int64, known),
         _ => return None,
     };
-    let number = |class: R| {
+    let integer_or_float = |class: R| {
         matches!(
             class,
             R::Int8
@@ -480,7 +480,7 @@ pub(super) fn incompatible_bounds(
                 | R::Float64
         )
     };
-    let compatible = (number(first) && number(last))
+    let compatible = (integer_or_float(first) && integer_or_float(last))
         || (first == last
             && matches!(
                 first,
@@ -505,9 +505,9 @@ pub(super) fn incompatible_bounds(
 }
 
 /// The class of what a range or a repeat gives where it is the arguments that decide it: the dtype
-/// a repeat is given or the dtype of its value, the number or the `Datetime` a linear space is made
-/// of, and the `Datetime` values of a range of `Datetime` values, in the zone they are given, read
-/// under `policy`, or that their bounds have.
+/// a repeat is given or the dtype of its value, the integer, float or `Datetime` values a linear
+/// space is made of, and the `Datetime` values of a range of `Datetime` values, in the zone they
+/// are given, read under `policy`, or that their bounds have.
 pub(super) fn range_class(
     root: &Call,
     arguments: &[(String, Operand)],
@@ -521,7 +521,7 @@ pub(super) fn range_class(
             .and_then(|(_, operand)| operand.dtype)
     };
     // A numeric literal without an explicit dtype takes the dtype of the expression beside it.
-    let is_a_number = |name: &str| {
+    let is_integer_or_float_argument = |name: &str| {
         arguments.iter().any(|(given, operand)| {
             given == name
                 && (operand.literal_without_dtype.is_some()
@@ -563,7 +563,9 @@ pub(super) fn range_class(
             {
                 Some(first)
             }
-            _ if is_a_number("start") && is_a_number("end") => Some(R::Float64),
+            _ if is_integer_or_float_argument("start") && is_integer_or_float_argument("end") => {
+                Some(R::Float64)
+            }
             _ => None,
         },
         "polars.datetime_range" => {
@@ -660,7 +662,7 @@ impl Walker<'_> {
         }
     }
 
-    /// The zone of the `Datetime` a first call gives, where its arguments decide it.
+    /// The zone of the `Datetime` a root gives, where its arguments decide it.
     pub(super) fn root_time_zone(&mut self, root: &Call) -> Option<Zone> {
         let zone = match self.root_dtype(root)? {
             Cow::Owned(Dtype::Datetime(_, zone)) => zone,
@@ -791,7 +793,7 @@ impl Walker<'_> {
         }
     }
 
-    /// The unit the `Datetime` or the `Duration` a first call gives is counted in, where its
+    /// The unit the `Datetime` or the `Duration` a root gives is counted in, where its
     /// arguments decide it.
     pub(super) fn root_time_unit(&self, root: &Call) -> Option<TimeUnit> {
         unit_of(self.root_dtype(root)?.as_ref())

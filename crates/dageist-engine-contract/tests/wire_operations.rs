@@ -275,9 +275,9 @@ fn a_question_accepts_only_an_answer_of_its_own_type() {
     }
 }
 
-fn constant(number: i64) -> Box<TemporalConstant> {
+fn constant(integer: i64) -> Box<TemporalConstant> {
     Box::new(TemporalConstant::Literal {
-        value: LiteralValue::Integer(number),
+        value: LiteralValue::Integer(integer),
         dtype: None,
         allow_object: false,
     })

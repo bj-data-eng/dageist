@@ -60,15 +60,15 @@ pub fn offer(
 }
 
 /// Whether a connected value, or a connected list of values, of the dtype
-/// class `dtype` may begin an expression at `insertion_point`.
+/// class `dtype` may be the root of an expression at `insertion_point`.
 ///
 /// Execution makes a connected input a literal of its dtype, so the tables' lines of `polars.lit`
 /// judge it, as they judge a literal given a dtype: where a literal may stand and may end, so may
 /// the input. A value gives a scalar, and a list gives a count of values of its own,
 /// [`ResultLength::Counted`]. These are the values of another table, as many as it has, which are
 /// not the rows of the table the expression is read against. `result_length` says which;
-/// [`ResultLength::FrameLength`] makes it one value per row. An `insertion_point` that is not the
-/// beginning of an expression refuses it.
+/// [`ResultLength::FrameLength`] makes it one value per row. An `insertion_point` other than the
+/// root of an expression refuses it.
 ///
 /// # Errors
 ///
@@ -133,10 +133,10 @@ pub fn wrapped_parameter(entry: &'static Entry) -> Option<&'static Parameter> {
         .find(|parameter| parameter.offered() && matches!(parameter.kind(), Kind::Expression(_)))
 }
 
-/// Whether the function `entry` may begin an expression that holds, as its first argument, the
-/// expression so far, `expression`: the function stands where that expression begins and is given a
-/// value of what the expression gives so far, for the parameter [`wrapped_parameter`] names. Where
-/// the function holds that parameter in a position of its own, as `polars.when` holds its
+/// Whether the function `entry` may be the root of an expression that holds, as its first argument,
+/// the expression so far, `expression`: the function stands in the place of `expression` and is
+/// given a value of what `expression` gives so far, for the parameter [`wrapped_parameter`] names.
+/// Where the function holds that parameter in a position of its own, as `polars.when` holds its
 /// predicate, the expression is also judged as an expression that ends there.
 ///
 /// # Errors

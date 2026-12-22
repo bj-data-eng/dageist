@@ -626,7 +626,7 @@ fn a_column_and_an_input_are_the_root_of_a_predicate_by_their_dtype() {
         answer["fits"][1]["verdict"]["ending"]["refusal"]["source"],
         json!({ "by": "rule", "rule": "filter-predicate-is-boolean" })
     );
-    // A connected value is one value, a list a count of values of its own.
+    // A connected value is a scalar, and a list is a count of values of its own.
     assert_eq!(answer["fits"][2]["verdict"]["resultLength"], "scalar");
     assert_eq!(answer["fits"][3]["verdict"]["resultLength"], "counted");
 }
@@ -870,12 +870,12 @@ fn an_entered_string_is_judged_by_what_the_method_takes_where_a_slot_is_given() 
     // `offset_by` takes a duration string: Polars refuses the numeric literal at execution, and the
     // string is allowed.
     assert_eq!(reading_kinds(&answer), ["read", "read"]);
-    let number = &answer["readings"][0]["fit"];
-    assert_eq!(number["kind"], "judged");
-    assert_eq!(number["dtype"], "Float64");
-    assert_eq!(number["verdict"]["kind"], "refused");
+    let numeric_fit = &answer["readings"][0]["fit"];
+    assert_eq!(numeric_fit["kind"], "judged");
+    assert_eq!(numeric_fit["dtype"], "Float64");
+    assert_eq!(numeric_fit["verdict"]["kind"], "refused");
     assert_eq!(
-        number["verdict"]["refusal"]["source"],
+        numeric_fit["verdict"]["refusal"]["source"],
         json!({ "by": "polars", "stage": "execution" })
     );
     let string_fit = &answer["readings"][1]["fit"];

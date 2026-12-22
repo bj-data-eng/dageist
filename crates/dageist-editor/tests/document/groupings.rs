@@ -177,19 +177,21 @@ fn walk_of(then: Vec<Value>) -> dageist_editor::document::Walk {
 
 #[test]
 fn a_numeric_literal_stands_alone_in_a_having_and_must_be_a_boolean_beside_another() {
-    let number = || crate::support::integer_literal(1);
+    let literal = || crate::support::integer_literal(1);
     let having = |predicates: Vec<Value>| {
         finish(
             "LazyGroupBy.having",
             json!({ "predicates": many(predicates) }),
         )
     };
-    // Alone, Polars casts a number to a Boolean to keep the group or not.
-    let walk = walk_of(vec![having(vec![number()]), len()]);
+    // Alone, Polars casts a numeric literal to a Boolean to keep the group or not.
+    let walk = walk_of(vec![having(vec![literal()]), len()]);
     assert!(walk.refusal().is_none(), "{:?}", walk.refusal());
     // Beside another predicate, which Polars combines it with, it must be a Boolean.
-    let walk = walk_of(vec![having(vec![number(), number()]), len()]);
-    let refusal = walk.refusal().expect("a number beside another predicate");
+    let walk = walk_of(vec![having(vec![literal(), literal()]), len()]);
+    let refusal = walk
+        .refusal()
+        .expect("a numeric literal beside another predicate");
     assert_eq!(
         refusal.location(),
         &location_of(

@@ -132,7 +132,7 @@ export interface ValueSlotProps {
   readonly label: string;
   /**
    * The positions that hold an expression picked here, which is where the engine's tables are
-   * asked what it may begin with; `null` where no named position does.
+   * asked what may be its root; `null` where no named position does.
    */
   readonly contextPositions: readonly ContextPositionView[] | null;
   /** The argument of a method that is picked here, which the engine says what fits; `null` where it is not one. */
@@ -185,8 +185,8 @@ export function ValueSlot({
       : valueDrawing(expression, path !== null);
   // The word a method is being added after, while the list of methods is open.
   const [inserting, setInserting] = useState<HTMLElement | null>(null);
-  // What may stand here, as the engine says of the position: the functions an expression may begin
-  // with, and which of the columns, inputs and literals fit.
+  // What may stand here, as the engine says of the position: the root functions of an expression,
+  // and which of the columns, inputs and literals fit.
   const rootKnown = contextPositions !== null && contextPositions.length > 0;
   const rootOffers = useOffers(list.open && rootKnown ? rootRequest(contextPositions) : null);
   const slot: FitSlot | null =
@@ -215,7 +215,8 @@ export function ValueSlot({
         onSet(columnArgument(name));
       },
     };
-    // An expression of its own begins with a column, which the engine says may stand here or not.
+    // An expression of its own has a column as its root, which the engine says may stand here or
+    // not.
     const expressionRefusal = refusalOf(rootOffers, 'polars.col');
     const expressionOffer = offer(
       '…',
@@ -235,8 +236,8 @@ export function ValueSlot({
         values: () => [valueGroup({ ...rows, readings })],
         inputs: () => [inputGroup(rows)],
         columns: () => [columnGroup(rows)],
-        // A function begins the expression that is in the document, so it has a location to begin
-        // at.
+        // A function becomes the root of the expression that is in the document, so it needs the
+        // location of that expression.
         functions: () =>
           path === null
             ? []
@@ -249,8 +250,7 @@ export function ValueSlot({
   };
 
   if (drawing.drawn === 'expression' && expression !== null && path !== null) {
-    // An expression is written where it stands. What it begins with takes the whole expression
-    // away.
+    // An expression is written where it stands. Its root takes the whole expression away.
     return (
       <ContextPositionsContext.Provider value={contextPositions ?? NO_CONTEXT_POSITIONS}>
         <ExpressionBlocks
@@ -721,7 +721,7 @@ function LineItems({
           : null;
         switch (drawing.drawn) {
           case 'expression':
-            // An expression is a line of its own, and what it begins with takes the line away.
+            // An expression is a line of its own, and its root takes the line away.
             return (
               <Line key={at}>
                 <ExpressionBlocks

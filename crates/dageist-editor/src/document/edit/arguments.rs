@@ -2,9 +2,9 @@
 //! option, and the items, entries and tests of the lists and pairs they hold.
 //!
 //! The `Location` of an argument is the way from its step: the parameter, then an
-//! item of a list, or the key or value of an entry of pairs, then the first
-//! call or a method of an expression, and the parameter of that call, as far as
-//! it goes.
+//! item of a list, or the key or value of an entry of pairs, then the root or
+//! a method of an expression, and the parameter of that call, as far as it
+//! goes.
 
 use dageist_catalog::Shape;
 use dageist_engine_contract::BuildError;
@@ -47,7 +47,7 @@ impl Document {
     ///
     /// When the `Location` names no step or no part of it, or the model refuses the
     /// call made with `value`: it has the wrong type for the parameter, the
-    /// parameter is not one of the call's entry, a number is not finite.
+    /// parameter is not one of the call's entry, a float is not finite.
     pub fn set_argument(&self, location: &Location, value: Value) -> Result<Self, EditError> {
         let (parent, last) = split(location)?;
         let walk = parent.path().len();
@@ -131,8 +131,8 @@ impl Document {
     /// for a Boolean or a choice is the word that differs from its default and
     /// that Polars allows beside the options already set, and for a list a
     /// list of one that is still to be given. An option that is already given
-    /// stays as it is. The call is the step itself, or the first call or a
-    /// method of an expression.
+    /// stays as it is. The call is the step itself, or the root or a method
+    /// of an expression.
     ///
     /// # Errors
     ///
@@ -164,7 +164,7 @@ impl Document {
     /// The document with the value of `parameter` for the `item`th item of
     /// the parameter it follows set to `value`, for a parameter that holds one
     /// value for each item of another, as a sort's `descending` does for each
-    /// key. The call is the step itself, or the first call or a method of an
+    /// key. The call is the step itself, or the root or a method of an
     /// expression.
     ///
     /// The values of the other items stay as they were: those the parameter

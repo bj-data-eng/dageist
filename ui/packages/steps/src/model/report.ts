@@ -1,7 +1,7 @@
 /**
  * @file Prepares what the engine reports of a run for display, and nothing else: for each step of
  * the document the columns it is given and the columns it gives, which of them it added, the dtype
- * after what each expression begins with and after each method, whether the step stays lazy, and
+ * after the root of each expression and after each method, whether the step stays lazy, and
  * what is the matter with it, and where. The report and the document come from the host together,
  * so the locations in the report are locations in the document the editor draws. Everything here
  * is read off the report; no rule about a dtype, a column or a value is worked out in the view.
@@ -34,11 +34,11 @@ import type { Outcome } from './latest';
 import { valuesLine } from './values';
 
 /**
- * The dtype after what an expression begins with and after each of its methods, and where each
- * method stands; `null` where the engine gives none.
+ * The dtype after the root of an expression and after each of its methods, and where each method
+ * stands; `null` where the engine gives none.
  */
 export interface ExpressionDtypes {
-  /** The dtype after what the expression begins with. */
+  /** The dtype after the root of the expression. */
   readonly root: string | null;
   /** The dtype after each method, in order. */
   readonly methods: ReadonlyArray<string | null>;

@@ -513,7 +513,7 @@ fn a_parameter_that_must_be_given_or_has_a_value_by_default_is_not_left_out_when
         ("Expr.shift", "n", "a default of 1"),
         // It is a Boolean, a choice or a numeric value, not an expression.
         ("Expr.is_between", "closed", "a choice"),
-        ("Expr.round", "decimals", "a number"),
+        ("Expr.round", "decimals", "an integer"),
         // It is a list that Python leaves empty, which is not `None`.
         ("Expr.and_", "others", "an empty list"),
         // A pattern is entered as a string literal, and a method that searches for one has no

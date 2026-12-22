@@ -90,11 +90,11 @@ describe('the groups each kind of word may list', () => {
 });
 
 describe('the groups a word lists', () => {
-  it('are the functions, inputs and columns for the word an expression begins with', () => {
+  it('are the functions, inputs and columns for the root word of an expression', () => {
     expect(listsOf({ word: 'root' })).toEqual(['functions', 'inputs', 'columns']);
   });
 
-  it('are the options, where the function has some, then the functions, inputs and columns, for the word a function call begins with', () => {
+  it('are the options, where the function has some, then the functions, inputs and columns, for the root word of a function call', () => {
     expect(listsOf({ word: 'rootFunction', options: true })).toEqual([
       'options',
       'functions',
@@ -108,7 +108,7 @@ describe('the groups a word lists', () => {
     ]);
   });
 
-  it('are the literals first, then the functions, inputs and columns, for the word a literal begins with', () => {
+  it('are the literals first, then the functions, inputs and columns, for the root word of a literal', () => {
     // The literal is retyped where it stands, so its list offers what a literal is parsed as.
     expect(listsOf({ word: 'literalRoot' })).toEqual(['values', 'functions', 'inputs', 'columns']);
   });
@@ -149,7 +149,7 @@ describe('the groups a word lists', () => {
     expect(listsOf({ word: 'newStep' })).toEqual(['steps']);
   });
 
-  it('hold the row that begins an expression only while nothing is typed', () => {
+  it('hold the row that makes an expression only while nothing is typed', () => {
     expect(listsExpressionRow('')).toBe(true);
     expect(listsExpressionRow('a')).toBe(false);
   });
@@ -295,13 +295,13 @@ describe('how an expression is laid out', () => {
     });
   });
 
-  it('is as the word it begins with for a column, an input and no value yet', () => {
+  it('is as its root word for a column, an input and no value yet', () => {
     expect(expressionBodyOf(expressionFrom(calls(col('document_id'))))).toEqual({ body: 'root' });
     expect(expressionBodyOf(expressionFrom(input('as_of')))).toEqual({ body: 'root' });
     expect(expressionBodyOf(expressionFrom(HOLE_ROOT))).toEqual({ body: 'root' });
   });
 
-  it('is as the numeric or string literal it begins with, not as the function that holds it', () => {
+  it('is as its numeric or string root literal, not as the function that holds it', () => {
     expect(expressionBodyOf(expressionFrom(calls(lit({ kind: 'integer', shown: '5' }))))).toEqual({
       body: 'literal',
       shown: '5',
@@ -315,8 +315,8 @@ describe('how an expression is laid out', () => {
   });
 });
 
-describe('the word an expression begins with', () => {
-  it('lists the literals where the expression begins with a numeric or string literal, so it can be retyped', () => {
+describe('the root word of an expression', () => {
+  it('lists the literals where the root is a numeric or string literal, so it can be retyped', () => {
     const literalBody = expressionBodyOf(
       expressionFrom(calls(lit({ kind: 'integer', shown: '5' })), [bare('Expr.abs')]),
     );
@@ -325,7 +325,7 @@ describe('the word an expression begins with', () => {
     expect(listsOf(rootWordOf(literalBody))).toContain('values');
   });
 
-  it('is the word that lists the options of a function for an expression that begins with one, where it has some', () => {
+  it('is the word that lists the options of a function for an expression with a root function, where it has some', () => {
     const body = expressionBodyOf(expressionFrom(calls(bare('polars.datetime'))));
 
     expect(rootWordOf(body, true)).toEqual({ word: 'rootFunction', options: true });
@@ -444,7 +444,7 @@ describe('adding a method after the column of a comparison line', () => {
 });
 
 describe('what can be done to a part', () => {
-  it('is adding after it and taking it away for what an expression begins with, a method, a step and a line', () => {
+  it('is adding after it and taking it away for a root, a method, a step and a line', () => {
     for (const kind of ['root', 'method', 'step', 'conditionHead', 'conditionLine'] as const) {
       expect(actionsOf(kind), kind).toEqual({ add: true, remove: true });
     }

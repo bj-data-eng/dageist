@@ -1,6 +1,6 @@
 /**
  * @file The one list of what the step editor does not yet express of what the engine allows. Each
- * declared gap names what it covers, an entry, a position, what an expression begins with, a
+ * declared gap names what it covers, an entry, a position, the root of an expression, a
  * parameter, a step, a parameter of a step, an expression the walk gives no context, a kind of
  * literal, or something a document or a report holds that the editor does not show, and says why.
  * Three tests find the gaps, each of the kinds that `FOUND_BY` names for it, and fail on a gap that
@@ -19,11 +19,11 @@
 
 import type { EntryView } from '@dageist/host';
 
-/** The kinds of what an expression begins with, for a gap in what can follow it. */
+/** The kinds of the root of an expression, for a gap in what can follow it. */
 export type RootKind =
   /** A column of the rows. */
   | 'column'
-  /** A connected single value. */
+  /** A connected value. */
   | 'connectedValue'
   /** A connected list. */
   | 'connectedList'
@@ -49,10 +49,7 @@ export type Cover =
    * not drawn.
    */
   | { readonly kind: 'context'; readonly outer: string; readonly nested: string | null }
-  /**
-   * What an expression begins with, after which the editor cannot add a method that the engine
-   * allows.
-   */
+  /** A root of an expression after which the editor cannot add a method that the engine allows. */
   | { readonly kind: 'root'; readonly root: RootKind }
   /** A parameter of an entry that its drawing does not set. */
   | { readonly kind: 'parameter'; readonly entry: string; readonly parameter: string }

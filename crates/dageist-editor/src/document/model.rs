@@ -25,7 +25,7 @@ use dageist_engine_contract::{Call, Expression, NamedArgument, Root, StepId, Val
 /// # Errors
 ///
 /// When an argument is unknown, repeated or does not fit its parameter,
-/// a number is not finite, or a nested expression is refused. The `Location`
+/// a float is not finite, or a nested expression is refused. The `Location`
 /// can include an item or a pair entry.
 pub fn checked_call<'a>(
     entry: &'static Entry,
@@ -113,8 +113,8 @@ pub(super) fn admitted_entry(call: &Call) -> &'static Entry {
 
 impl Step {
     /// The way to the first hole in the step, in the order the walk follows,
-    /// from the step to the beginning of the expression that is one: `None` when
-    /// the step holds no hole.
+    /// from the step to the root that is that hole: `None` when the step holds
+    /// no hole.
     #[must_use]
     pub fn first_hole(&self) -> Option<Vec<Segment>> {
         let mut path = Vec::new();
@@ -187,7 +187,7 @@ fn hole_in_expression(expression: &Expression, path: &mut Vec<Segment>) -> bool 
     false
 }
 
-/// The expression that begins with `root` and continues with the methods in `methods`.
+/// The expression whose root is `root`, with the methods in `methods`.
 ///
 /// # Errors
 ///
@@ -391,7 +391,7 @@ pub fn column_expression(name: impl Into<String>) -> Result<Expression, Document
 ///
 /// # Errors
 ///
-/// When the catalogue has no `polars.lit`, or the literal is a number that
+/// When the catalogue has no `polars.lit`, or the literal is a float that
 /// is not finite.
 pub fn literal_expression(literal: &Literal) -> Result<Expression, DocumentRefusal> {
     let call = checked_call(
@@ -405,7 +405,7 @@ pub fn literal_expression(literal: &Literal) -> Result<Expression, DocumentRefus
 }
 
 /// The argument for a parameter of `kind` that holds `literal`, as that
-/// `Kind` holds it: a number for a parameter that takes a number, and a string
+/// `Kind` holds it: an integer or a float for a parameter that takes one, and a string
 /// as a duration, a pattern, a time zone, a path or a plain string, as the
 /// parameter's `Kind` says. A Boolean is a Boolean and a list is the list of its items. An
 /// integer that no `f64` holds exactly is not rounded: it stays an integer, which
@@ -417,9 +417,9 @@ pub fn value_from_literal(literal: &Literal, kind: Kind) -> Value {
         // An integer given to a float parameter is the float it names, unless no `f64` is
         // it: it is left an integer, which the parameter refuses, and not rounded.
         (Literal::Integer(value), Kind::Value(ValueType::Float)) => {
-            let number = *value as f64;
-            if number as i128 == i128::from(*value) {
-                Value::Float(number)
+            let float = *value as f64;
+            if float as i128 == i128::from(*value) {
+                Value::Float(float)
             } else {
                 Value::Integer(*value)
             }
@@ -433,7 +433,8 @@ pub fn value_from_literal(literal: &Literal, kind: Kind) -> Value {
         (Literal::String(string), Kind::Field) => Value::Field(string.clone()),
         (Literal::String(string), _) => Value::String(string.clone()),
         (Literal::Boolean(boolean), _) => Value::Boolean(Some(*boolean)),
-        // A list holds numbers, strings and Booleans, each as a value of any type holds it.
+        // A list holds integers, floats, strings and Booleans, each as a value of any type holds
+        // it.
         (Literal::List(items), _) => Value::List(
             items
                 .iter()
@@ -487,7 +488,7 @@ mod tests {
     }
 
     #[test]
-    fn checked_calls_refuse_argument_shapes_before_nonfinite_numbers() {
+    fn checked_calls_refuse_argument_shapes_before_nonfinite_floats() {
         let lit = function("polars.lit").expect("literal catalogue entry");
         let refused = checked_call(
             lit,
@@ -504,7 +505,7 @@ mod tests {
         );
 
         let refused = checked_call(lit, [("value", Value::Float(f64::INFINITY))])
-            .expect_err("nonfinite number is refused after its shape is accepted");
+            .expect_err("nonfinite float is refused after its shape is accepted");
         assert!(matches!(refused.cause(), Cause::NotFinite));
         assert_eq!(
             refused.location().path(),

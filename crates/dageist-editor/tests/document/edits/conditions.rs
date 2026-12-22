@@ -37,11 +37,11 @@ fn conditions_at(at: usize) -> dageist_engine_contract::Location {
         .then(parameter("exprs"))
 }
 
-/// A test of the field `name` that compares it with `number`.
-fn greater(name: &str, number: i64) -> Json {
+/// A test of the field `name` that compares it with `value`.
+fn greater(name: &str, value: i64) -> Json {
     expression_from(
         col_call(name),
-        vec![call("Expr.gt", json!({ "other": integer_literal(number) }))],
+        vec![call("Expr.gt", json!({ "other": integer_literal(value) }))],
     )
 }
 
@@ -281,10 +281,10 @@ fn then(entry: &str, value: i64) -> Json {
     call(entry, json!({ "statement": integer_literal(value) }))
 }
 
-fn when(entry: &str, name: &str, number: i64) -> Json {
+fn when(entry: &str, name: &str, value: i64) -> Json {
     call(
         entry,
-        json!({ "predicates": many(vec![greater(name, number)]) }),
+        json!({ "predicates": many(vec![greater(name, value)]) }),
     )
 }
 

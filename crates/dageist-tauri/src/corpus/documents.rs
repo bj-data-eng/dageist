@@ -1,6 +1,6 @@
 //! Making documents by the engine's own edits, as the editor makes them: a step with a position
-//! that holds an expression, the first call of an expression and its methods, and what the
-//! arguments of a method begin with.
+//! that holds an expression, the root of an expression and its methods, and the roots of the
+//! arguments of a method.
 
 use dageist_catalog::Shape as ParameterShape;
 use dageist_catalog::allowed::{Context, ContextPosition, Nested, Outer, Representative};
@@ -171,7 +171,7 @@ pub(super) fn host_in(context: Context, values: Representative) -> Hosted {
     let Some(nested) = context.nested() else {
         return outer;
     };
-    // The expression that holds the nested one begins with what the outer position begins with.
+    // The root of the expression that holds the nested one is that of the outer position.
     let base = root_for(context.outer(), values);
     let Hosted { document, at } = outer;
     match nested {
@@ -243,49 +243,49 @@ pub(super) fn host_in(context: Context, values: Representative) -> Hosted {
     }
 }
 
-/// What an expression begins with.
+/// The root of an expression.
 #[derive(Debug, Clone, PartialEq)]
-pub(super) enum Beginning {
+pub(super) enum CorpusRoot {
     /// A column of the table in `outer`.
     Column(Outer, Representative),
-    /// A function that begins an expression, by its entry.
+    /// A root function, by its entry.
     Function(&'static str),
 }
 
-/// What an expression that holds another in `outer` begins with: a pivot's aggregate begins with
-/// `element`, and anything else with the column of `class`.
-fn root_for(outer: Outer, class: Representative) -> Beginning {
+/// The root of an expression that holds another in `outer`: `element` in a pivot's aggregate, and
+/// the column of `class` elsewhere.
+fn root_for(outer: Outer, class: Representative) -> CorpusRoot {
     if outer == Outer::PivotAggregate {
-        Beginning::Function("polars.element")
+        CorpusRoot::Function("polars.element")
     } else {
-        Beginning::Column(outer, class)
+        CorpusRoot::Column(outer, class)
     }
 }
 
-/// What an expression of the class `class` in `outer` begins with.
-pub(super) fn root_of(outer: Outer, class: Representative) -> Beginning {
+/// The root of an expression of the class `class` in `outer`.
+pub(super) fn root_of(outer: Outer, class: Representative) -> CorpusRoot {
     root_for(outer, class)
 }
 
-/// The document with the expression at `at` made to begin with `root`, a function given what it
+/// The document with `root` as the root of the expression at `at`. A root function is given what it
 /// must be given.
-pub(super) fn with_root(document: &Document, at: &Location, root: &Beginning) -> Document {
+pub(super) fn with_root(document: &Document, at: &Location, root: &CorpusRoot) -> Document {
     match root {
-        Beginning::Column(outer, class) => document
+        CorpusRoot::Column(outer, class) => document
             .set_root(
                 at,
                 column_root(column_name(*outer, *class)).expect("a column"),
             )
-            .unwrap_or_else(|error| panic!("a column does not begin the expression: {error}")),
-        Beginning::Function(id) => {
-            let started = document
+            .unwrap_or_else(|error| panic!("a column is not the root of the expression: {error}")),
+        CorpusRoot::Function(id) => {
+            let rooted = document
                 .set_root_function(at, id)
-                .unwrap_or_else(|error| panic!("{id} does not begin the expression: {error}"));
+                .unwrap_or_else(|error| panic!("{id} is not the root of the expression: {error}"));
             let call = at.clone().then(Segment::Root);
-            // The outer position of the expression is where the arguments of its first call stand.
-            let outer = context_of(&started, at.step_index().unwrap_or_default(), at.path())
+            // The outer position of the expression is where the arguments of its root call stand.
+            let outer = context_of(&rooted, at.step_index().unwrap_or_default(), at.path())
                 .map_or(Outer::Select, |context| context.outer());
-            let given = with_required(&started, &call, outer);
+            let given = with_required(&rooted, &call, outer);
             settle(&given, at, 0, &call, None, outer)
         }
     }
@@ -385,7 +385,7 @@ pub(super) fn context_of(document: &Document, step: usize, way: &[Segment]) -> O
 
 /// The document with every hole left in it filled, so that the report is of a step with no
 /// argument still to be picked: a column of the class the position of the hole takes. A position
-/// that needs a `Boolean` is given one, a pivot's aggregate begins with `element`.
+/// that needs a `Boolean` is given one, the root of a pivot's aggregate is `element`.
 pub(super) fn filled(document: &Document) -> Document {
     let mut document = document.clone();
     loop {
@@ -407,7 +407,7 @@ pub(super) fn filled(document: &Document) -> Document {
         let context = context_of(&document, index, way);
         let root = match context {
             Some(context) if context.outer() == Outer::PivotAggregate => {
-                Beginning::Function("polars.element")
+                CorpusRoot::Function("polars.element")
             }
             Some(context) => {
                 let wants_boolean = context.nested() == Some(Nested::ConditionPredicate)
@@ -417,9 +417,9 @@ pub(super) fn filled(document: &Document) -> Document {
                 } else {
                     Representative::Int64
                 };
-                Beginning::Column(context.outer(), class)
+                CorpusRoot::Column(context.outer(), class)
             }
-            None => Beginning::Column(Outer::Select, Representative::Int64),
+            None => CorpusRoot::Column(Outer::Select, Representative::Int64),
         };
         document = with_root(&document, &expression, &root);
     }

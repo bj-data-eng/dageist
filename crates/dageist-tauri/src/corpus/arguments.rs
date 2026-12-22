@@ -157,7 +157,7 @@ enum Fill {
     Literal(&'static Literal),
     /// A column of a class.
     Column(Representative),
-    /// The first value of a column of a class, which is one value.
+    /// The first value of a column of a class, which is a scalar.
     First(Representative),
 }
 
@@ -266,7 +266,7 @@ fn unpicked(document: &Document, location: &Location) -> Vec<&'static Parameter>
 }
 
 /// Whether the engine's walk says the call numbered `index` of the expression at `expression`
-/// may stand where it does, counting the expression's first call as the first.
+/// may stand where it does, counting the expression's root call as the first.
 fn is_allowed(document: &Document, expression: &Location, index: usize) -> bool {
     let reported = report(document);
     reported
@@ -290,7 +290,7 @@ fn is_allowed(document: &Document, expression: &Location, index: usize) -> bool 
 
 /// The document with the arguments of the call at `location` that are still to be picked given
 /// expressions that the walk allows the call with, where some are. The call is the `index`th of
-/// the expression at `expression`, counting its first call as the first. `receiver` is the class of
+/// the expression at `expression`, counting its root call as the first. `receiver` is the class of
 /// the value it follows.
 pub(super) fn settle(
     document: &Document,

@@ -176,9 +176,9 @@ fn value(value: &Value) -> Json {
         Value::Expression(inner) => ("expression", expression(inner)),
         Value::Columns(names) => ("columns", strings(names)),
         Value::Field(name) => ("field", Json::String(name.clone())),
-        Value::Integer(number) => ("integer", Json::integer(*number)),
+        Value::Integer(integer) => ("integer", Json::integer(*integer)),
         // A float is finite wherever a `Call` holds it; `null` is not reachable.
-        Value::Float(number) => ("float", Json::float(*number).unwrap_or(Json::Null)),
+        Value::Float(float) => ("float", Json::float(*float).unwrap_or(Json::Null)),
         Value::String(string) => ("string", Json::String(string.clone())),
         Value::Boolean(boolean) => ("boolean", boolean.map_or(Json::Null, Json::Bool)),
         Value::Choice(word) => ("choice", Json::String(word.clone())),

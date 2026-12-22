@@ -195,7 +195,7 @@ describe('a step the engine could not run on the rows', () => {
 });
 
 describe('the dtype the editor shows after each method of an expression', () => {
-  it('is the engine’s dtype after what the expression begins with and after each method, with where each stands', () => {
+  it('is the engine’s dtype after the root of the expression and after each method, with where each stands', () => {
     expect(stepOf(prepared, 'step_index').expressionDtypes.get(pathKey(COLUMN))).toEqual({
       root: 'String',
       methods: ['UInt32', 'UInt32'],
@@ -214,7 +214,7 @@ describe('the dtype the editor shows after each method of an expression', () => 
     });
   });
 
-  it('is the dtype of the condition, for an expression that begins with a when', () => {
+  it('is the dtype of the condition, for an expression whose root is a when', () => {
     const test: Path = [
       ...COLUMN,
       { kind: 'root' },
@@ -228,11 +228,11 @@ describe('the dtype the editor shows after each method of an expression', () => 
     });
   });
 
-  it('is the dtype of the input an expression begins with, with the methods that follow it', () => {
+  it('is the dtype of the root input of an expression, with the methods that follow it', () => {
     expect(stepOf(prepared, 'holiday_count').expressionDtypes.get(pathKey(COLUMN))).toEqual({
       root: 'Date',
       methods: ['UInt32'],
-      // A list of dates is a count of values of its own; its length is one value.
+      // A list of dates is a count of values of its own. Its length is a scalar.
       insertionPoints: [selectAfter('Date', 'counted'), selectAfter('UInt32', 'scalar')],
       fields: [null, null],
     });

@@ -144,7 +144,8 @@ impl fmt::Display for Problem {
                  leave it out, or write `pl.lit(None)`",
             ),
             Self::MethodOfALiteral => formatter.write_str(
-                "a literal has no methods here; start the expression from `pl.lit(...)`",
+                "a literal has no methods here; write `pl.lit(...)` as the root of the \
+                 expression",
             ),
             Self::IntegerOutOfRange(written) => {
                 write!(formatter, "{written} is beyond what an `Int64` holds")

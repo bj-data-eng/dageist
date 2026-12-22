@@ -98,8 +98,8 @@ fn quantile(share: Value) -> String {
 /// none where every column is a Boolean, a string, a null or nested.
 #[test]
 fn the_walk_reads_the_share_of_a_frames_quantile_for_the_columns_polars_computes() {
-    let number = share(json!({ "float": 0.5 }));
-    assert!(walked(&quantile(number.clone())).refusal().is_none());
+    let half = share(json!({ "float": 0.5 }));
+    assert!(walked(&quantile(half.clone())).refusal().is_none());
     // A string is no share, for the integer and the float that Polars computes a quantile of.
     let walk = walked(&quantile(share(json!({ "string": "x" }))));
     let refusal = walk.refusal().expect("a string share is refused");
@@ -118,7 +118,7 @@ fn the_walk_reads_the_share_of_a_frames_quantile_for_the_columns_polars_computes
             .refusal()
             .is_some()
     );
-    // The column itself is the rows, where one value is wanted.
+    // The column itself is the rows, where a scalar is wanted.
     assert!(walked(&quantile(column_argument("a"))).refusal().is_some());
     // Where no column is one Polars computes a quantile of, the share is read for none.
     let strings = schema([("s", Dtype::String), ("b", Dtype::Boolean)]);
@@ -132,7 +132,7 @@ fn the_walk_reads_the_share_of_a_frames_quantile_for_the_columns_polars_computes
     // The interpolation is one of the six words, and the step takes no other option.
     let linear = one(
         "LazyFrame.quantile",
-        json!({ "quantile": number, "interpolation": { "choice": "linear" } }),
+        json!({ "quantile": half, "interpolation": { "choice": "linear" } }),
     );
     assert!(walked(&linear).refusal().is_none());
 }
@@ -153,12 +153,12 @@ fn the_walk_judges_the_count_and_the_fill_of_a_shift_for_each_column() {
             .refusal()
             .is_none()
     );
-    // The fill is one value, which a column is not.
+    // The fill is a scalar, which a column is not.
     let walk = shifted(json!({ "fill_value": column_argument("a") }));
     let refusal = walk.refusal().expect("a column fill is refused");
     assert_eq!(refusal.location().to_string(), "step \"s\"");
     assert!(matches!(refusal.refusal().source(), RefusalSource::Rule(_)));
-    // The count is one value too.
+    // The count is a scalar too.
     assert!(
         shifted(json!({ "n": column_argument("a") }))
             .refusal()
@@ -177,8 +177,8 @@ fn literal(value: Value, word: Option<&str>) -> Value {
 
 /// Whether the walk of `LazyFrame.fill_null` of `value`, with `matches_supertype` as given, asks
 /// the tables of `Expr.fill_null` of the column of `dtype`, which a refusal at the step shows where
-/// the tables refuse the value beside the dtype: a date has no supertype with a Boolean, and a list
-/// is filled with no number.
+/// the tables refuse the value beside the dtype. For example, a date has no supertype with a
+/// Boolean. A list also takes no numeric fill.
 fn fills(value: Value, supertype: Option<bool>, dtype: Dtype) -> bool {
     let mut given = json!({ "value": value });
     if let Some(supertype) = supertype {
@@ -194,10 +194,11 @@ fn fills(value: Value, supertype: Option<bool>, dtype: Dtype) -> bool {
     }
 }
 
-/// Python fills the columns of the dtypes that the Python type of a number or a Boolean written
-/// alone lists, and every column where the value is an expression or a strategy is given: so a
-/// number written alone is asked of no list and a Boolean of no date, and the same value given a
-/// dtype, which Python reads as an expression, is asked of the column and refused beside it.
+/// Python fills the columns of the dtypes that the Python type of a numeric or Boolean literal
+/// written alone lists, and every column where the value is an expression or a strategy is given:
+/// so a numeric literal written alone is asked of no list and a Boolean of no date, and the same
+/// value given a dtype, which Python reads as an expression, is asked of the column and refused
+/// beside it.
 #[test]
 fn the_walk_asks_a_fill_of_the_columns_python_fills() {
     let list = || Dtype::List(Box::new(Dtype::Int64));
@@ -221,9 +222,10 @@ fn the_walk_asks_a_fill_of_the_columns_python_fills() {
             );
         }
     }
-    // Which numbers' columns a bare number fills is the pick the catalogue tests, and the grids of
-    // the dtypes hold to Polars; a table of numbers takes the number written or given a dtype.
-    let numbers = schema([
+    // Which numeric columns a bare numeric literal fills is the pick the catalogue tests, and the
+    // grids of the dtypes hold to Polars; a table of numeric columns and a `Null` column takes the
+    // literal written alone or given a dtype.
+    let filled = schema([
         ("a", Dtype::Int64),
         ("f", Dtype::Float64),
         ("n", Dtype::Null),
@@ -235,7 +237,7 @@ fn the_walk_asks_a_fill_of_the_columns_python_fills() {
     ] {
         let walk = walked_over(
             &one("LazyFrame.fill_null", json!({ "value": value })),
-            &numbers,
+            &filled,
         );
         assert!(walk.refusal().is_none());
     }
@@ -250,7 +252,7 @@ fn the_walk_asks_a_fill_of_the_columns_python_fills() {
             source,
         )
     };
-    assert!(by("forward", &numbers).refusal().is_none());
+    assert!(by("forward", &filled).refusal().is_none());
     let refusal = by("mean", &schema([("s", Dtype::String)]))
         .refusal()
         .map(|found| found.location().to_string());
@@ -414,8 +416,8 @@ fn a_shift_of_a_nested_or_unclassified_column_refuses_a_numeric_fill() {
         );
         assert!(walk.refusal().is_some(), "{label} filled with an Int64");
     }
-    // A string is a fill a binary, a categorical and an enum take, and a number is one a number
-    // takes.
+    // A string is a fill a binary, a categorical and an enum take, and a numeric literal is one a
+    // numeric column takes.
     assert_eq!(
         rule(opaque[0].1.clone(), literal(json!({ "string": "x" }), None)),
         None
@@ -458,7 +460,7 @@ fn a_unique_is_refused_a_list_of_no_key_and_nothing_else() {
 }
 
 #[test]
-fn a_unique_is_refused_a_key_that_is_a_number_or_a_boolean_written_alone() {
+fn a_unique_is_refused_a_key_that_is_a_numeric_or_boolean_literal_written_alone() {
     let keyed = |key: Value| {
         walked(&one(
             "LazyFrame.unique",
@@ -565,7 +567,7 @@ fn a_cast_is_judged_for_each_pair_by_the_cast_of_its_column() {
         refusal.refusal().reason()
     );
     // A list is a target a document writes: a list is cast to a list of another element, and a
-    // whole number is refused one, as Python Polars 2.2.0 does (`casting from Int64 to list
+    // integer is refused one, as Python Polars 2.2.0 does (`casting from Int64 to list
     // type is not supported`).
     let lists = schema([
         ("a", Dtype::Int64),
@@ -583,7 +585,7 @@ fn a_cast_is_judged_for_each_pair_by_the_cast_of_its_column() {
     for word in ["List(Int64)", "List(String)"] {
         assert!(cast_lists(word, "l").refusal().is_none(), "{word}");
         let walk = cast_lists(word, "a");
-        let refusal = walk.refusal().expect("a number is not cast to a list");
+        let refusal = walk.refusal().expect("an integer is not cast to a list");
         assert!(
             refusal.refusal().reason().contains("to list type"),
             "{}",
@@ -1034,7 +1036,8 @@ fn an_unpivot_of_a_binary_a_categorical_or_an_enum_is_refused_where_polars_finds
     }
     assert_eq!(rule(&["b"]), None);
     // The supertype of a string and a categorical or an enum is a string, and of a string and a
-    // binary a binary, which has none with a number after them, whichever of the two comes first.
+    // binary a binary, which has none with a numeric dtype after them, whichever of the two comes
+    // first.
     assert_eq!(rule(&["c", "s"]), None);
     assert_eq!(rule(&["e", "s"]), None);
     assert_eq!(rule(&["b", "s"]), None);
@@ -1219,9 +1222,9 @@ fn an_unpivot_of_arrays_of_other_widths_or_structs_of_other_fields_is_not_known(
         assert_eq!(walk.refusal(), None, "{on:?}");
         assert_eq!(walk.not_known(), None, "{on:?}");
     }
-    // A struct beside a number is refused whatever its fields: in Polars 2.2.0 the supertype of a
-    // number and a struct of one field is the struct, which the tables, measured on a struct of
-    // two, do not say, so the walk is stricter there by design.
+    // A struct beside a numeric column is refused whatever its fields: in Polars 2.2.0 the
+    // supertype of a numeric dtype and a struct of one field is the struct, which the tables,
+    // measured on a struct of two, do not say, so the walk is stricter there by design.
     for on in [vec!["i", "s1"], vec!["s1", "i"]] {
         assert!(unpivoted(&on).refusal().is_some(), "{on:?}");
     }

@@ -324,7 +324,7 @@ fn a_step_nested_deeper_than_a_document_may_be_written_is_refused_at_the_step() 
 }
 
 #[test]
-fn a_number_that_is_not_finite_cannot_make_a_literal() {
+fn a_float_that_is_not_finite_cannot_make_a_literal() {
     let refusal = literal_expression(&Literal::Float(f64::INFINITY)).expect_err("refused");
     assert!(matches!(refusal.cause(), Cause::NotFinite));
 }
@@ -483,7 +483,7 @@ fn a_method_is_not_moved_beyond_the_last_and_an_entry_is_not_put_out_of_bounds()
 #[test]
 fn a_refusal_of_a_location_with_the_largest_index_can_be_shown() {
     let document = document();
-    // Each segment that counts from one when it is shown, at the largest number there is.
+    // Each segment that counts from one when it is shown, at the largest index there is.
     let list = Thing::Value(ValueKind::List);
     let ways = [
         (Segment::Item(usize::MAX), EditProblem::Absent),

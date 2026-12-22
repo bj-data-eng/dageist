@@ -262,7 +262,7 @@ fn std_and_var_divide_by_the_count_less_ddof_and_leave_a_date_and_a_string_null(
     );
 }
 
-/// Python hands `ddof` to Polars as an unsigned byte and refuses a number it cannot hold; 255 is
+/// Python hands `ddof` to Polars as an unsigned byte and refuses an integer it cannot hold; 255 is
 /// held.
 #[test]
 fn std_and_var_refuse_the_degrees_of_freedom_a_byte_does_not_hold() {
@@ -355,9 +355,9 @@ fn quantile_finds_the_share_between_two_values_as_the_interpolation_says() {
 }
 
 /// The ends of the share, 0 and 1, are the smallest and the largest value, and an expression that
-/// gives one value, as a literal or a column's largest value over 8, is the share it is.
+/// is a scalar, as a literal or a column's largest value over 8, is the share it is.
 #[test]
-fn quantile_takes_its_share_as_a_number_or_an_expression_of_a_scalar() {
+fn quantile_takes_its_share_as_a_numeric_literal_or_an_expression_of_a_scalar() {
     let answers = |i: f64, f: f64, d: f64, dur: f64| {
         [
             (DataType::Float64, Some(i)),

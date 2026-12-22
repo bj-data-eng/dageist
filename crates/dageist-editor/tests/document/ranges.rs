@@ -45,14 +45,14 @@ fn expression_of(entry: &str, arguments: Value) -> Value {
 }
 
 /// An integer literal, as the engine is asked of it.
-const fn constant(number: i64) -> RangeBound<i64> {
-    RangeBound::Constant(number)
+const fn constant(value: i64) -> RangeBound<i64> {
+    RangeBound::Constant(value)
 }
 
-/// The literal `number` that a date, a datetime or a time is made of.
-fn part(number: i64) -> Box<TemporalConstant> {
+/// The literal `value` that a date, a datetime or a time is made of.
+fn part(value: i64) -> Box<TemporalConstant> {
     Box::new(TemporalConstant::Literal {
-        value: LiteralValue::Integer(number),
+        value: LiteralValue::Integer(value),
         dtype: None,
         allow_object: false,
     })

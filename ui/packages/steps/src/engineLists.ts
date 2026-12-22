@@ -175,7 +175,7 @@ export function readingRows(
             onPick(reading.literal);
           },
           {
-            id: kind === 'integer' || kind === 'float' ? 'number' : kind,
+            id: kind === 'integer' || kind === 'float' ? 'numeric' : kind,
             look: kind === 'string' ? 'quoted' : 'plain',
             reason: reading.reason,
           },
@@ -258,8 +258,8 @@ export function methodGroups(
 }
 
 /**
- * Returns the group of functions the engine offers to begin an expression at
- * the position it was asked about, or the one row that says why there are none
+ * Returns the group of root functions the engine offers at the position it was
+ * asked about, or the one row that says why there are none
  * yet. `onPick` is given the identifier of the function that was picked.
  */
 export function rootFunctions(

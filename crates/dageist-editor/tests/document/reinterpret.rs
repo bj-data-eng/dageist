@@ -47,7 +47,7 @@ fn column(name: &str) -> Value {
     call("polars.col", json!({ "name": { "columns": [name] } }))
 }
 
-fn number(value: Value, dtype: Option<&str>) -> Value {
+fn numeric_literal(value: Value, dtype: Option<&str>) -> Value {
     let mut arguments = json!({ "value": value });
     if let Some(dtype) = dtype {
         arguments["dtype"] = json!({ "dtype": dtype });
@@ -126,7 +126,7 @@ fn a_call_given_both_is_refused_by_the_rule_at_the_dtype() {
 }
 
 #[test]
-fn a_call_given_signed_or_a_dtype_alone_is_taken_of_a_number() {
+fn a_call_given_signed_or_a_dtype_alone_is_taken_of_a_numeric_column() {
     for arguments in [
         signed(true),
         signed(false),
@@ -142,8 +142,8 @@ fn a_call_given_signed_or_a_dtype_alone_is_taken_of_a_number() {
 fn a_numeric_literal_without_an_explicit_dtype_is_refused_by_the_rule_of_the_open_numbers() {
     for arguments in [signed(true), signed(false), dtype("Int32"), dtype("UInt64")] {
         for root in [
-            number(json!({ "integer": 1 }), None),
-            number(json!({ "float": 1.5 }), None),
+            numeric_literal(json!({ "integer": 1 }), None),
+            numeric_literal(json!({ "float": 1.5 }), None),
         ] {
             let walk = reinterpreted(root, Vec::new(), arguments.clone());
             assert_eq!(the_rule_of(&walk).0, OPEN_NUMBER, "{arguments}");
@@ -151,14 +151,14 @@ fn a_numeric_literal_without_an_explicit_dtype_is_refused_by_the_rule_of_the_ope
     }
     // What keeps the literal dynamic keeps it so.
     let walk = reinterpreted(
-        number(json!({ "integer": 1 }), None),
+        numeric_literal(json!({ "integer": 1 }), None),
         vec![call("Expr.abs", json!({}))],
         signed(true),
     );
     assert_eq!(the_rule_of(&walk).0, OPEN_NUMBER);
-    // An aggregate settles only the number it follows directly.
+    // An aggregate settles only the numeric literal it follows directly.
     let walk = reinterpreted(
-        number(json!({ "integer": 1 }), None),
+        numeric_literal(json!({ "integer": 1 }), None),
         vec![call("Expr.abs", json!({})), call("Expr.sum", json!({}))],
         signed(true),
     );
@@ -166,26 +166,26 @@ fn a_numeric_literal_without_an_explicit_dtype_is_refused_by_the_rule_of_the_ope
 }
 
 #[test]
-fn a_number_given_a_dtype_or_settled_is_taken() {
-    let literal_with_dtype = number(json!({ "integer": 1 }), Some("Int64"));
+fn a_numeric_literal_given_a_dtype_or_settled_is_taken() {
+    let literal_with_dtype = numeric_literal(json!({ "integer": 1 }), Some("Int64"));
     assert_eq!(
         reinterpreted(literal_with_dtype, Vec::new(), signed(false)).refusal(),
         None
     );
     let cast = reinterpreted(
-        number(json!({ "integer": 1 }), None),
+        numeric_literal(json!({ "integer": 1 }), None),
         vec![call("Expr.cast", json!({ "dtype": { "dtype": "Int64" } }))],
         dtype("Float64"),
     );
     assert_eq!(cast.refusal(), None);
     let summed = reinterpreted(
-        number(json!({ "integer": 1 }), None),
+        numeric_literal(json!({ "integer": 1 }), None),
         vec![call("Expr.sum", json!({}))],
         signed(false),
     );
     assert_eq!(summed.refusal(), None);
     let running = reinterpreted(
-        number(json!({ "integer": 1 }), None),
+        numeric_literal(json!({ "integer": 1 }), None),
         vec![call("Expr.cum_sum", json!({}))],
         signed(false),
     );
@@ -194,10 +194,14 @@ fn a_number_given_a_dtype_or_settled_is_taken() {
 
 #[test]
 fn the_rule_of_neither_and_both_wins_over_the_rule_of_the_open_numbers() {
-    let neither = reinterpreted(number(json!({ "integer": 1 }), None), Vec::new(), json!({}));
+    let neither = reinterpreted(
+        numeric_literal(json!({ "integer": 1 }), None),
+        Vec::new(),
+        json!({}),
+    );
     assert_eq!(the_rule_of(&neither).0, EXACTLY_ONE);
     let both = reinterpreted(
-        number(json!({ "integer": 1 }), None),
+        numeric_literal(json!({ "integer": 1 }), None),
         Vec::new(),
         merged(signed(true), dtype("Int32")),
     );
@@ -205,7 +209,7 @@ fn the_rule_of_neither_and_both_wins_over_the_rule_of_the_open_numbers() {
 }
 
 #[test]
-fn a_column_that_is_no_number_is_refused_by_the_tables_and_no_rule() {
+fn a_column_that_is_not_numeric_is_refused_by_the_tables_and_no_rule() {
     // A call that gives one of the two is Polars' to answer of a dtype it does not take.
     let walk = walked(
         &document(vec![step(
@@ -218,7 +222,7 @@ fn a_column_that_is_no_number_is_refused_by_the_tables_and_no_rule() {
         )]),
         schema([("s", Dtype::String)]),
     );
-    let refusal = walk.refusal().expect("a string is no number");
+    let refusal = walk.refusal().expect("a string is not numeric");
     assert!(!matches!(
         refusal.refusal().source(),
         RefusalSource::Rule(_)

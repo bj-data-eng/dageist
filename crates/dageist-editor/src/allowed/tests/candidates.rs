@@ -43,15 +43,15 @@ fn a_literal_fits_where_the_dtype_polars_gives_it_does() {
     let string = fit(&Candidate::Literal(Literal::String("1d".to_owned())), &by).expect("a class");
     assert_eq!(string.dtype(), Representative::String);
     assert!(string.verdict().is_allowed(), "{string:?}");
-    for number in [Literal::Integer(1), Literal::Float(1.5)] {
-        let found = fit(&Candidate::Literal(number.clone()), &by).expect("a class");
+    for literal in [Literal::Integer(1), Literal::Float(1.5)] {
+        let found = fit(&Candidate::Literal(literal.clone()), &by).expect("a class");
         let refusal = found
             .verdict()
             .refusal()
             .expect("a numeric literal is no duration");
         assert!(
             matches!(refusal.source(), RefusalSource::Polars(_)),
-            "{number:?}: {refusal:?}"
+            "{literal:?}: {refusal:?}"
         );
     }
     // `sub` takes a numeric literal after a float: 1.5 is a Float64, and a string is not numeric.
@@ -86,11 +86,11 @@ fn a_column_and_an_input_fit_by_the_class_of_their_dtype() {
 }
 
 #[test]
-fn a_candidate_that_begins_an_expression_is_judged_by_the_context_it_is_in() {
+fn a_candidate_at_the_root_is_judged_by_the_context_it_is_in() {
     let filter = Slot::new(Some(Context::step(Outer::Filter)), None).expect("a slot");
     // A column is offered as the root of a predicate, and may end it only if it is a Boolean.
-    let number = fit(&Candidate::Column(Representative::Int64), &filter).expect("a class");
-    let allowance = number.verdict().allowance().expect("it may stand");
+    let integer = fit(&Candidate::Column(Representative::Int64), &filter).expect("a class");
+    let allowance = integer.verdict().allowance().expect("it may stand");
     let refusal = allowance
         .can_end()
         .refusal()
@@ -441,7 +441,7 @@ fn a_candidate_that_stands_and_is_an_argument_is_refused_where_either_refuses() 
 }
 
 #[test]
-fn a_candidate_that_stands_and_is_an_argument_may_end_as_the_expression_it_begins_may() {
+fn a_candidate_that_is_a_root_and_an_argument_may_end_as_its_own_expression_may() {
     // `shift`'s `n` stands in a select, where the call it is given to may end an expression. The
     // `1.0` given to it is also the root of the expression in a filter's predicate. That expression
     // may not end with a numeric value. Whether the candidate's own expression may end is that

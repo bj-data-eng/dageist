@@ -63,11 +63,11 @@ fn launch_worker(spill: &SpillRoot, compatibility: CompatibilityDigest) -> Engin
     .expect("a client for the native worker")
 }
 
-fn integer_literal(number: i64) -> Value {
+fn integer_literal(integer: i64) -> Value {
     Value::Expression(Expression::from_parts(
         Root::Call(Call::from_parts(
             "polars.lit",
-            vec![NamedArgument::new("value", Value::Integer(number))],
+            vec![NamedArgument::new("value", Value::Integer(integer))],
         )),
         vec![],
     ))
@@ -461,10 +461,10 @@ fn native_worker_refuses_a_group_by_of_keys_that_are_not_a_scalar_where_it_count
         "group-keys-engine",
         df!("s" => ["a", "bb", "ccc"], "n" => [1_i64, 2, 3]).unwrap(),
     );
-    let literal = |number: i64| {
+    let literal = |integer: i64| {
         Call::from_parts(
             "polars.lit",
-            vec![NamedArgument::new("value", Value::Integer(number))],
+            vec![NamedArgument::new("value", Value::Integer(integer))],
         )
     };
     let expression = |root: Call, methods: Vec<Call>| {
@@ -497,7 +497,7 @@ fn native_worker_refuses_a_group_by_of_keys_that_are_not_a_scalar_where_it_count
     let count = [Call::from_parts("LazyGroupBy.len", vec![])];
 
     // The engine asks Polars' own analysis of the keys where it builds a group by that counts its
-    // groups, and refuses one whose keys read no column and are not one value, by its rule, where
+    // groups, and refuses one whose keys read no column and are not scalars, by its rule, where
     // Polars' streaming engine would panic on the plan of the groups.
     for (name, key) in [
         ("a range", expression(range(), vec![])),
@@ -521,7 +521,7 @@ fn native_worker_refuses_a_group_by_of_keys_that_are_not_a_scalar_where_it_count
                 vec![method("Expr.head", vec![("n", integer_literal(1))])],
             ),
         ),
-        // Polars cannot say whether the value counts of a literal are one value without the table
+        // Polars cannot say whether the value counts of a literal are a scalar without the table
         // they unnest into, so the engine resolves each key against the table the step reads.
         (
             "the unnested value counts of a literal",
@@ -546,7 +546,7 @@ fn native_worker_refuses_a_group_by_of_keys_that_are_not_a_scalar_where_it_count
         running.still_runs(name);
     }
 
-    // Keys that are one value, and a group by that reads a column, are made.
+    // Keys that are scalars, and a group by that reads a column, are made.
     for (name, key, methods) in [
         (
             "a sum of literals",
@@ -845,7 +845,7 @@ fn native_worker_refuses_a_window_in_a_group_by_that_reads_no_column_and_keeps_a
     );
     running.still_runs(name);
 
-    // The same window of keys that are one value is made.
+    // The same window of keys that are scalars is made.
     let name = "a window in an aggregate of a literal key";
     let source = document(vec![grouping(
         "g",
@@ -1325,7 +1325,7 @@ fn native_worker_refuses_a_literal_clipped_by_a_struct_and_keeps_answering() {
     use polars::prelude::{IntoSeries, NamedFrom, Series, StructChunked};
     use serde_json::json;
 
-    let numbers = StructChunked::from_series(
+    let structs = StructChunked::from_series(
         "st".into(),
         3,
         [Series::new("x".into(), [Some(1_i64), None, Some(3)])].iter(),
@@ -1335,7 +1335,7 @@ fn native_worker_refuses_a_literal_clipped_by_a_struct_and_keeps_answering() {
     let table = polars::prelude::DataFrame::new(
         3,
         vec![
-            numbers.into(),
+            structs.into(),
             Series::new("n".into(), [1_i64, 2, 3]).into(),
         ],
     )
@@ -1402,7 +1402,7 @@ fn native_worker_refuses_a_struct_key_filled_with_an_integer_and_keeps_answering
     use polars::prelude::{IntoSeries, NamedFrom, Series, StructChunked};
     use serde_json::json;
 
-    let numbers = StructChunked::from_series(
+    let structs = StructChunked::from_series(
         "st".into(),
         3,
         [Series::new("x".into(), [Some(1_i64), None, Some(3)])].iter(),
@@ -1412,7 +1412,7 @@ fn native_worker_refuses_a_struct_key_filled_with_an_integer_and_keeps_answering
     let table = polars::prelude::DataFrame::new(
         3,
         vec![
-            numbers.into(),
+            structs.into(),
             Series::new("n".into(), [1_i64, 2, 3]).into(),
         ],
     )

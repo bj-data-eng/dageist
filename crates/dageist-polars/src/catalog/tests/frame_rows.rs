@@ -206,7 +206,7 @@ fn a_remove_of_predicates_no_row_is_true_of_together_removes_none() {
 /// Polars' `remove` is the filter turned over, so it takes a predicate that is no Boolean: the rows
 /// `u` is above two of go.
 #[test]
-fn a_remove_takes_a_comparison_of_a_number_as_a_predicate() {
+fn a_remove_takes_a_comparison_of_a_numeric_column_as_a_predicate() {
     let given = predicates(vec![expression_arg(col("u").gt(lit(2)))]);
     let frame = stepped("LazyFrame.remove", &given);
     kept_the_table(&frame);
@@ -317,8 +317,8 @@ fn gather_takes_the_indices_an_expression_gives_of_any_integer_dtype() {
     assert_eq!(dtypes(&frame), own_dtypes());
     assert_eq!(integers(&frame, "i"), [Some(1), None, Some(3), Some(4)]);
 
-    let by_number = Arguments::new().with("indices", integer_expression(2));
-    let frame = stepped("LazyFrame.gather", &by_number);
+    let by_integer = Arguments::new().with("indices", integer_expression(2));
+    let frame = stepped("LazyFrame.gather", &by_integer);
     assert_eq!(integers(&frame, "i"), [Some(3)]);
     assert_eq!(booleans(&frame, "b"), [None]);
 
@@ -432,7 +432,7 @@ fn with_columns_seq_replaces_a_column_of_the_same_name_and_adds_the_others_after
     );
 }
 
-/// Python's `with_columns_seq(t=pl.col("i").sum())`: the one value fills the rows of the new
+/// Python's `with_columns_seq(t=pl.col("i").sum())`: the scalar fills the rows of the new
 /// column; and `with_columns_seq()` keeps the table as it is.
 #[test]
 fn with_columns_seq_repeats_the_scalar_and_of_no_expressions_keeps_the_table() {

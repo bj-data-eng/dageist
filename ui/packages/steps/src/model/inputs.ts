@@ -1,8 +1,8 @@
 /**
  * @file What the step editor's node is connected to, as the host reports it:
  * the table the steps begin from, and every other input by the name a step
- * uses for it. An input is a table, a single value or a list, each with its
- * dtypes. The view keeps none of it; it asks the host.
+ * uses for it. An input is a table, a value or a list, each with its dtypes.
+ * The view keeps none of it; it asks the host.
  */
 
 import type { InputView, NodeView, OriginView } from '@dageist/host';

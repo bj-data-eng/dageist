@@ -183,8 +183,8 @@ fn a_ranking_given_no_key_is_taken_as_a_step_given_none_is() {
     }
 }
 
-/// The dtype in full that the walk claims for the call that follows `before` others after the first
-/// call of the expression of the select, and the class of what it gives.
+/// The dtype in full that the walk claims for the call that follows `before` others after the root
+/// of the expression of the select, and the class of what it gives.
 fn claimed_after(walk: &Walk, before: usize) -> (Option<Dtype>, Option<Representative>) {
     let expression = walk
         .expressions()

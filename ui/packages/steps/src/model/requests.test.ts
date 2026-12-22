@@ -41,8 +41,8 @@ const valueOf = (
   type,
 });
 
-describe('a literal as what an expression begins with', () => {
-  it('is one word of the numeric or string literal, which an edit puts in place of what the expression began with', () => {
+describe('a literal as the root of an expression', () => {
+  it('is one word of the numeric or string literal, which an edit puts in place of the old root', () => {
     expect(literalRoot(integer(3))).toEqual({
       kind: 'literal',
       literal: { kind: 'integer', value: 3 },

@@ -231,7 +231,7 @@ pub fn validate_named_arguments(
     )
 }
 
-/// Returns the path to the first nonfinite number in the arguments of this
+/// Returns the path to the first non-finite float in the arguments of this
 /// call. Nested expressions are checked as calls in their own turn.
 #[must_use]
 pub fn first_non_finite(named_arguments: &[NamedArgument]) -> Option<Vec<Segment>> {
@@ -245,10 +245,10 @@ pub fn first_non_finite(named_arguments: &[NamedArgument]) -> Option<Vec<Segment
     })
 }
 
-/// The way to the first number in `value` that is not finite.
+/// The way to the first float in `value` that is not finite.
 fn non_finite(value: &Value) -> Option<Vec<Segment>> {
     match value {
-        Value::Float(number) if !number.is_finite() => Some(Vec::new()),
+        Value::Float(float) if !float.is_finite() => Some(Vec::new()),
         Value::List(items) => items.iter().enumerate().find_map(|(at, item)| {
             non_finite(item).map(|inside| prefixed(Segment::Item(at), inside))
         }),
@@ -391,7 +391,7 @@ pub fn zfill_too_wide(call: &Call, entry: &Entry) -> Option<LimitExceeded> {
         return None;
     }
     let width = match call.argument("length")? {
-        Value::Integer(number) => *number,
+        Value::Integer(integer) => *integer,
         Value::Expression(expression) => integer_literal(expression)?,
         _ => return None,
     };
@@ -657,7 +657,7 @@ impl Constant {
     #[must_use]
     pub const fn integer(self) -> Option<i64> {
         match self {
-            Self::LiteralWithoutDtype(number) | Self::Integer(number) => Some(number),
+            Self::LiteralWithoutDtype(integer) | Self::Integer(integer) => Some(integer),
             Self::NotConstant | Self::Calculation => None,
         }
     }
@@ -666,7 +666,7 @@ impl Constant {
     /// longer a bare literal.
     const fn cast(self) -> Self {
         match self {
-            Self::LiteralWithoutDtype(number) => Self::Integer(number),
+            Self::LiteralWithoutDtype(integer) => Self::Integer(integer),
             other => other,
         }
     }
@@ -746,10 +746,10 @@ fn read_constant(root: &Root, methods: &[Call]) -> Constant {
             Some(_) => return Constant::NotConstant,
         };
         return match (call.argument("value"), integer) {
-            (Some(Value::Integer(number)), None) => Constant::LiteralWithoutDtype(*number),
-            (Some(Value::Integer(number)), Some(())) => Constant::Integer(*number),
-            (Some(Value::Float(number)), Some(())) if I64_RANGE.contains(number) => {
-                Constant::Integer(number.trunc() as i64)
+            (Some(Value::Integer(value)), None) => Constant::LiteralWithoutDtype(*value),
+            (Some(Value::Integer(value)), Some(())) => Constant::Integer(*value),
+            (Some(Value::Float(float)), Some(())) if I64_RANGE.contains(float) => {
+                Constant::Integer(float.trunc() as i64)
             }
             (Some(Value::String(string)), Some(())) => string
                 .parse::<i64>()
@@ -798,8 +798,8 @@ pub fn constants(call: &Call, entry: &Entry) -> Vec<(&'static str, Constant)> {
         .filter(|parameter| matches!(parameter.kind(), Kind::Expression(_)))
         .filter_map(|parameter| match call.argument(parameter.name())? {
             Value::Expression(expression) => Some((parameter.name(), constant_of(expression))),
-            Value::Integer(number) => {
-                Some((parameter.name(), Constant::LiteralWithoutDtype(*number)))
+            Value::Integer(integer) => {
+                Some((parameter.name(), Constant::LiteralWithoutDtype(*integer)))
             }
             _ => Some((parameter.name(), Constant::NotConstant)),
         })
@@ -819,13 +819,13 @@ fn integer_literal(expression: &Expression) -> Option<i64> {
         return None;
     }
     match (call.entry_id(), call.argument("value")?) {
-        ("polars.lit", Value::Integer(number)) => Some(*number),
+        ("polars.lit", Value::Integer(integer)) => Some(*integer),
         _ => None,
     }
 }
 
-/// The number `expression` is when it is a numeric literal and nothing more: a literal without an
-/// explicit dtype and no methods after it.
+/// The integer or float `expression` is when it is a numeric literal and nothing more: a literal
+/// without an explicit dtype and no methods after it.
 fn numeric_literal(expression: &Expression) -> Option<Part> {
     if !expression.methods().is_empty() {
         return None;
@@ -837,8 +837,8 @@ fn numeric_literal(expression: &Expression) -> Option<Part> {
         return None;
     }
     match call.argument("value")? {
-        Value::Integer(number) => Some(Part::Integer(*number)),
-        Value::Float(number) => Some(Part::Float(*number)),
+        Value::Integer(integer) => Some(Part::Integer(*integer)),
+        Value::Float(float) => Some(Part::Float(*float)),
         _ => None,
     }
 }
@@ -947,7 +947,7 @@ pub fn integers(call: &Call, entry: &Entry) -> Vec<(&'static str, i64)> {
         .iter()
         .filter(|parameter| parameter.kind() == Kind::Value(ValueType::Integer))
         .filter_map(|parameter| match call.argument(parameter.name())? {
-            Value::Integer(number) => Some((parameter.name(), *number)),
+            Value::Integer(integer) => Some((parameter.name(), *integer)),
             _ => None,
         })
         .collect()
@@ -960,7 +960,7 @@ pub fn floats(call: &Call, entry: &Entry) -> Vec<(&'static str, f64)> {
         .iter()
         .filter(|parameter| parameter.kind() == Kind::Value(ValueType::Float))
         .filter_map(|parameter| match call.argument(parameter.name())? {
-            Value::Float(number) => Some((parameter.name(), *number)),
+            Value::Float(float) => Some((parameter.name(), *float)),
             _ => None,
         })
         .collect()

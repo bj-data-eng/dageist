@@ -176,7 +176,7 @@ fn an_unknown_field_is_refused_where_it_is() {
 }
 
 #[test]
-fn an_unknown_field_of_a_call_an_expression_or_a_first_call_is_refused() {
+fn an_unknown_field_of_a_call_an_expression_or_a_root_is_refused() {
     let in_call =
         json!({ "id": "s", "call": { "entry": "LazyFrame.select", "arguments": {}, "x": 1 } });
     let refusal = refused_steps(vec![in_call]);
@@ -294,8 +294,8 @@ fn a_step_must_call_a_method_of_a_lazy_frame() {
 }
 
 #[test]
-fn an_expression_must_begin_with_a_function_or_a_when() {
-    // A frame step and an expression method cannot begin an expression.
+fn the_root_call_of_an_expression_must_be_a_function_or_a_when() {
+    // A frame step and an expression method cannot be the root of an expression.
     for name in ["LazyFrame.sort", "Expr.shift", "Then.otherwise"] {
         let root = call(name, json!({}));
         let refusal = refused_steps(vec![sort_by(many(vec![expression_from(root, vec![])]))]);
@@ -313,7 +313,7 @@ fn an_expression_must_begin_with_a_function_or_a_when() {
 }
 
 #[test]
-fn a_function_or_a_step_cannot_follow_the_first_call_of_an_expression() {
+fn a_function_or_a_step_cannot_follow_the_root_of_an_expression() {
     for name in ["polars.col", "polars.when", "LazyFrame.filter"] {
         let refusal = refused_steps(vec![sort_by(many(vec![col_then(
             "a",
@@ -636,7 +636,7 @@ fn a_wrong_key_or_value_of_pairs_is_found_by_its_entry() {
 
 #[test]
 fn an_argument_wrong_inside_an_expression_is_found_through_the_methods() {
-    // shift's `n` is an expression, not a bare number: the second method of the
+    // shift's `n` is an expression, not a bare integer: the second method of the
     // third item's expression.
     let wrong = col_then(
         "a",
@@ -829,7 +829,7 @@ fn a_dtype_is_read_as_python_polars_spells_it() {
 }
 
 #[test]
-fn a_number_that_is_not_finite_is_refused_where_it_is() {
+fn a_float_that_is_not_finite_is_refused_where_it_is() {
     let lit = entry("polars.lit").expect("an entry");
     let refusal = checked_call(lit, [("value", Value::Float(f64::NAN))]).expect_err("not finite");
     assert!(matches!(refusal.cause(), Cause::NotFinite));

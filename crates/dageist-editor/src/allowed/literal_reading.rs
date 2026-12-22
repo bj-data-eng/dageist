@@ -192,8 +192,8 @@ pub fn read_literal(
     Ok(match target {
         LiteralTarget::Expression | LiteralTarget::Value(ValueType::Any | ValueType::AnyOrList) => {
             let mut readings = Vec::new();
-            if let Ok(number) = number(text) {
-                readings.push(Ok(Read::of_literal(number, questions)?));
+            if let Ok(literal) = numeric_literal(text) {
+                readings.push(Ok(Read::of_literal(literal, questions)?));
             }
             if let Some(boolean) = boolean(text) {
                 readings.push(Ok(Read::of_literal(boolean, questions)?));
@@ -210,10 +210,10 @@ pub fn read_literal(
             readings
         }
         LiteralTarget::Value(ValueType::Integer) => {
-            vec![read_number_as_literal(integer_literal(text), questions)?]
+            vec![read_parsed_literal(integer_literal(text), questions)?]
         }
         LiteralTarget::Value(ValueType::Float) => {
-            vec![read_number_as_literal(float_number(text), questions)?]
+            vec![read_parsed_literal(float_literal(text), questions)?]
         }
         LiteralTarget::Value(ValueType::String) => {
             vec![Ok(Read::of_literal(
@@ -229,7 +229,7 @@ pub fn read_literal(
     })
 }
 
-fn read_number_as_literal(
+fn read_parsed_literal(
     parsed: Result<Literal, Unread>,
     questions: QuestionContext<'_>,
 ) -> Result<Result<Read, Unread>, EngineError> {
@@ -256,7 +256,7 @@ fn written(text: &str) -> Result<WrittenNumber, Unread> {
 
 /// The numeric literal that `text` is: an integer where it is written as one that can be written
 /// exactly, and otherwise a float.
-fn number(text: &str) -> Result<Literal, Unread> {
+fn numeric_literal(text: &str) -> Result<Literal, Unread> {
     Ok(match written(text)? {
         WrittenNumber::Integer(value) if is_exact(value) => Literal::Integer(value),
         WrittenNumber::Integer(value) => Literal::Float(value as f64),
@@ -274,7 +274,7 @@ fn integer_literal(text: &str) -> Result<Literal, Unread> {
 }
 
 /// The float `text` is, which an integer is as well.
-fn float_number(text: &str) -> Result<Literal, Unread> {
+fn float_literal(text: &str) -> Result<Literal, Unread> {
     let value = match written(text)? {
         WrittenNumber::Integer(value) => value as f64,
         WrittenNumber::Float(value) | WrittenNumber::Large(value) => value,
@@ -335,7 +335,7 @@ fn list_item(text: &str) -> Option<(Literal, &str)> {
     }
     let end = text.find(',').unwrap_or(text.len());
     let (word, after) = text.split_at(end);
-    let item = boolean(word).or_else(|| number(word.trim()).ok())?;
+    let item = boolean(word).or_else(|| numeric_literal(word.trim()).ok())?;
     Some((item, after))
 }
 

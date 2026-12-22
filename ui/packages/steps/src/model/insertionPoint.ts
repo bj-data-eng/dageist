@@ -15,7 +15,7 @@ import type {
   ContextPositionView,
 } from '@dageist/host';
 
-/** What an expression that has no value yet has: a call would begin it. */
+/** What an expression that has no value yet has: a call would be its root. */
 export const AT_ROOT: AfterView = { kind: 'root' };
 
 /** No position: where nothing is known of the way down from a step. */
@@ -40,7 +40,7 @@ export function insertionPointRequest(insertionPoint: InsertionPointView): Inser
   return { contextPositions: positionsOf(insertionPoint.context), after: insertionPoint.after };
 }
 
-/** Returns the request for where a call would begin an expression held at `contextPositions`. */
+/** Returns the request for where a call would be a root at `contextPositions`. */
 export function rootRequest(
   contextPositions: readonly ContextPositionView[],
 ): InsertionPointRequest {

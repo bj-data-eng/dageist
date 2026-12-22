@@ -115,15 +115,15 @@ fn shift_by_a_negative_count_moves_up_and_by_more_than_the_rows_leaves_only_null
     assert_eq!(strings(&past, "s"), [None, None, None, None]);
 }
 
-/// Python's `shift(2, fill_value=0)` of the numbers: the vacated rows are filled with a zero
-/// of the column's own dtype.
+/// Python's `shift(2, fill_value=0)` of the numeric columns: the vacated rows are filled with a
+/// zero of the column's own dtype.
 #[test]
 fn shift_fills_the_vacated_rows_with_the_value_in_the_dtype_of_each_column() {
-    let numbers = table().select([col("i"), col("f"), col("u")]);
+    let numeric = table().select([col("i"), col("f"), col("u")]);
     let given = Arguments::new()
         .with("n", integer_expression(2))
         .with("fill_value", integer_expression(0));
-    let frame = run(step("LazyFrame.shift", numbers, &given).unwrap());
+    let frame = run(step("LazyFrame.shift", numeric, &given).unwrap());
     assert_eq!(
         dtypes(&frame),
         [DataType::Int64, DataType::Float64, DataType::UInt8]
@@ -144,7 +144,7 @@ fn a_shift_of_a_table_of_no_columns_keeps_its_rows() {
 /// Python's `fill_null(0)`: an integer fills the columns of every numeric dtype and keeps each
 /// column's own dtype, and leaves the strings and the Booleans as they are.
 #[test]
-fn a_number_fills_the_columns_of_numbers_and_leaves_the_others() {
+fn an_integer_fills_the_numeric_columns_and_leaves_the_others() {
     let frame = stepped(
         "LazyFrame.fill_null",
         &Arguments::new()
@@ -171,7 +171,7 @@ fn a_number_fills_the_columns_of_numbers_and_leaves_the_others() {
 /// With `matches_supertype` unset Python fills only the columns of the dtype of the value it was
 /// given, an integer the `Int64` ones.
 #[test]
-fn a_number_fills_only_the_columns_of_its_own_dtype_where_the_supertype_is_unset() {
+fn a_numeric_literal_fills_only_the_columns_of_its_own_dtype_where_the_supertype_is_unset() {
     let given = Arguments::new()
         .with("value", integer_expression(0))
         .with_scalars_without_dtype("value", [Some(Scalar::Integer)])
@@ -428,7 +428,7 @@ fn a_boolean_given_a_dtype_fills_every_column_as_an_expression_does() {
 /// those of numeric dtypes: Python's `pl.lit(0.5, dtype=pl.Float64)` makes the numeric columns
 /// floats and the string column a string.
 #[test]
-fn a_number_given_a_dtype_fills_every_column_as_an_expression_does() {
+fn a_numeric_literal_given_a_dtype_fills_every_column_as_an_expression_does() {
     let literal_with_dtype = function(
         "polars.lit",
         &Arguments::new()
@@ -436,10 +436,10 @@ fn a_number_given_a_dtype_fills_every_column_as_an_expression_does() {
             .with("dtype", Argument::Dtype(DataType::Float64)),
     )
     .unwrap();
-    let numbers = table().select([col("i"), col("f"), col("u")]);
+    let numeric = table().select([col("i"), col("f"), col("u")]);
     let frame = run(step(
         "LazyFrame.fill_null",
-        numbers,
+        numeric,
         &Arguments::new().with("value", expression_arg(literal_with_dtype)),
     )
     .unwrap());
@@ -453,16 +453,16 @@ fn a_number_given_a_dtype_fills_every_column_as_an_expression_does() {
     );
 }
 
-/// Python's `fill_null(strategy=...)` of the numbers of the table, each strategy at the rows it
+/// Python's `fill_null(strategy=...)` of the numeric columns, each strategy at the rows it
 /// fills: the least, the greatest and the mean of the column, a zero, a one, and the value before
 /// or after.
 #[test]
 fn every_strategy_fills_the_nulls_with_what_its_word_says() {
-    let numbers = || table().select([col("i"), col("f"), col("u")]);
+    let numeric = || table().select([col("i"), col("f"), col("u")]);
     let by = |word: &str| {
         run(step(
             "LazyFrame.fill_null",
-            numbers(),
+            numeric(),
             &Arguments::new().with("strategy", choice(word)),
         )
         .unwrap())
@@ -632,10 +632,10 @@ fn unique_gives_its_table_the_schema_it_was_given() {
 }
 
 /// Python reads each key of `unique` as a column name, a selector or an expression, and refuses a
-/// number or a Boolean written bare with `cannot turn 'int' into selector`, where a literal given a
-/// dtype is an expression it takes.
+/// numeric or Boolean literal written bare with `cannot turn 'int' into selector`, where a literal
+/// given a dtype is an expression it takes.
 #[test]
-fn unique_refuses_a_key_that_is_a_number_or_a_boolean_written_without_dtype() {
+fn unique_refuses_a_key_that_is_a_numeric_or_boolean_literal_written_without_dtype() {
     for (key, scalar, python) in [
         (lit(1), Scalar::Integer, "int"),
         (lit(1.5_f64), Scalar::Float, "float"),

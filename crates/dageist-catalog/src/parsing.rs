@@ -212,7 +212,7 @@ pub(crate) fn forbids_scale(scale: i64) -> Option<String> {
 
 /// The words of why a literal base is refused whatever the string is: Polars casts it to `UInt32`,
 /// and no negative value or one above its range is one. A base of 0, of 1 or above 36 is not a base
-/// of a number, which Polars refuses at execution where it parses a string and not before.
+/// of an integer, which Polars refuses at execution where it parses a string and not before.
 #[must_use]
 pub(crate) fn forbids_base(base: i64) -> Option<String> {
     (!(0..=i64::from(u32::MAX)).contains(&base)).then(|| {

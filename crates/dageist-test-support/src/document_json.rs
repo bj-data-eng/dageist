@@ -7,7 +7,7 @@ pub fn call(entry: &str, arguments: Value) -> Value {
     json!({ "entry": entry, "arguments": arguments })
 }
 
-/// An expression argument whose first call is `root` and whose methods are `methods`.
+/// An expression argument whose root is `root` and whose methods are `methods`.
 pub fn expression_from(root: Value, then: Vec<Value>) -> Value {
     json!({ "expression": { "root": root, "methods": then } })
 }
@@ -37,7 +37,7 @@ pub fn string_literal(string: &str) -> Value {
     expression_from(string_lit_call(string), vec![])
 }
 
-/// The expression argument `polars.lit(number)`.
+/// The expression argument `polars.lit` of an integer literal.
 pub fn integer_literal(number: i64) -> Value {
     expression_from(
         call("polars.lit", json!({ "value": { "integer": number } })),

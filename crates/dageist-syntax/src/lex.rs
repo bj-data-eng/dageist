@@ -396,30 +396,30 @@ impl Lexer<'_> {
             lexer.error(start, SyntaxProblem::BadEscape(written))
         };
         let digits = |lexer: &mut Self, count: usize, radix: u32| -> Option<u32> {
-            let mut number = 0_u32;
+            let mut value = 0_u32;
             for _ in 0..count {
                 let digit = lexer.peek()?.to_digit(radix)?;
                 lexer.bump();
-                number = number * radix + digit;
+                value = value * radix + digit;
             }
-            Some(number)
+            Some(value)
         };
         let code = match next {
             'x' => digits(self, 2, 16),
             'u' => digits(self, 4, 16),
             'U' => digits(self, 8, 16),
             '0'..='7' => {
-                let mut number = next.to_digit(8).unwrap_or(0);
+                let mut value = next.to_digit(8).unwrap_or(0);
                 for _ in 0..2 {
                     match self.peek().and_then(|digit| digit.to_digit(8)) {
                         Some(digit) => {
                             self.bump();
-                            number = number * 8 + digit;
+                            value = value * 8 + digit;
                         }
                         None => break,
                     }
                 }
-                Some(number)
+                Some(value)
             }
             _ => None,
         };

@@ -191,12 +191,12 @@ fn arguments_for(entry: &Entry, column: &str, operand: &str) -> Arguments {
                 {
                     expression_arg(col("ts"))
                 }
-                // What `index_of` looks for is one value of the column it follows, which is a dtype
+                // What `index_of` looks for is a scalar of the column it follows, which is a dtype
                 // the column holds whatever it is.
                 Kind::Expression(_) if entry.id().as_str() == "Expr.index_of" => {
                     expression_arg(col(column).first())
                 }
-                // What `extend_constant` repeats is one value cast to the dtype of what it follows,
+                // What `extend_constant` repeats is a scalar cast to the dtype of what it follows,
                 // which Polars casts a value of that dtype to whatever the dtype is.
                 Kind::Expression(_)
                     if entry.id().as_str() == "Expr.extend_constant"
@@ -222,9 +222,9 @@ fn arguments_for(entry: &Entry, column: &str, operand: &str) -> Arguments {
                 Kind::Expression(_) if matches!(parameter.role(), Role::Element | Role::Member) => {
                     expression_arg(lit(1))
                 }
-                // What Polars reads as one value, as the count of `top_k` and `bottom_k` and the
-                // offset and the length of `slice`, is one number, and Polars
-                // refuses a column. A quantile is a single share from 0 to 1.
+                // What Polars reads as a scalar, as the count of `top_k` and `bottom_k` and the
+                // offset and the length of `slice`, is a numeric literal here, and Polars refuses a
+                // column. A quantile is a single share from 0 to 1.
                 Kind::Expression(_)
                     if parameter.scalar_form().is_some() && parameter.name() == "quantile" =>
                 {
@@ -291,7 +291,7 @@ fn arguments_for(entry: &Entry, column: &str, operand: &str) -> Arguments {
         .collect();
     // A replacement is refused where what it replaces holds a value twice, as the sample's
     // strings and Booleans do, and where it replaces too few values and gives no default, so
-    // each is a single value, one of the column and the one it is replaced by.
+    // each is a scalar, one of the column and the one it is replaced by.
     if matches!(entry.id().as_str(), "Expr.replace" | "Expr.replace_strict") {
         given.retain(|(name, _)| !matches!(*name, "old" | "new"));
         given.push(("old", expression_arg(col(column).first())));

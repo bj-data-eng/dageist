@@ -6,11 +6,11 @@ use dageist_engine_contract::{
 use crate::call::zfill_too_wide;
 use crate::entry;
 
-fn integer_literal(number: i64) -> Value {
+fn integer_literal(integer: i64) -> Value {
     Value::Expression(Expression::from_parts(
         Root::Call(Call::from_parts(
             "polars.lit",
-            vec![NamedArgument::new("value", Value::Integer(number))],
+            vec![NamedArgument::new("value", Value::Integer(integer))],
         )),
         vec![],
     ))
@@ -38,7 +38,7 @@ fn a_literal_width_above_what_polars_writes_is_held_and_the_edge_and_below_it_ar
 }
 
 #[test]
-fn a_literal_width_with_an_explicit_dtype_is_not_taken_as_the_number_it_was_written_as() {
+fn a_literal_width_with_an_explicit_dtype_is_not_taken_as_the_integer_it_was_written_as() {
     // Given `Boolean`, a literal of 70000 is `true`, and given `Int8` it is refused when it is
     // built.
     let given = |dtype: Dtype| {

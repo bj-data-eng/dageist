@@ -479,8 +479,8 @@ struct Builder<'a> {
     /// Whether the tables could not follow the dtype of the step's expressions to their ends, so
     /// that what the dtypes Polars gives say of a call that Polars panics on, the tables did not.
     blind: bool,
-    /// The dtypes of the values a pivot aggregates, which an expression that begins with `element`
-    /// is evaluated against.
+    /// The dtypes of the values a pivot aggregates, which an expression whose root is `element` is
+    /// evaluated against.
     elements: Vec<DataType>,
     /// The dtypes of the expressions the call built last was given, by the names of its
     /// parameters.
@@ -510,7 +510,7 @@ const GROUPED_METHOD: &str = "a `LazyGroupBy` method, such as `having` or `agg`"
 const GROUPED_END: &str = "a `LazyGroupBy` method such as `agg` to end the step";
 /// What a step is, where another call is given.
 const FRAME_METHOD: &str = "a `LazyFrame` method";
-/// What an expression begins with, where another call is given.
+/// The root of an expression, where another call is given.
 const EXPRESSION_ROOT: &str =
     "a function call that is the root of an expression, such as `polars.col` or `polars.when`";
 /// What follows the root function of an expression, where another call is given.
@@ -575,13 +575,13 @@ impl Builder<'_> {
         }
     }
 
-    /// Whether the function that begins an expression may stand in the named
+    /// Whether the root function of an expression may stand in the named
     /// positions that hold the expression, as the named rules beside the
     /// tables of allowed combinations say: `element` is given only in a pivot's
     /// aggregate. Nothing else is asked of the tables here. A row of the
     /// context table was measured with the expression ending at one entry,
     /// with one argument, such as a bare `element()` or a `lit(1)` without an
-    /// explicit dtype, so it cannot judge a first call that other arguments or
+    /// explicit dtype, so it cannot judge a root call that other arguments or
     /// more methods follow. Where no named position holds the expression,
     /// there is nothing to ask. Polars decides the rest when the step is
     /// built.
@@ -685,7 +685,7 @@ impl Builder<'_> {
     }
 
     /// Refuses a group by where Polars' own analysis of its keys, conditions and aggregates says
-    /// that none reads a column of the table, one key is not one value and a window is in one of
+    /// that none reads a column of the table, one key is not a scalar and a window is in one of
     /// them: the engine plans the window without a column of the table to size it by. `positional`
     /// is how many keys are given by position, and `aggregates` are those of the call that finishes
     /// the group by, those given by position first, as `by` and `aggs` place them.
@@ -754,7 +754,7 @@ impl Builder<'_> {
 
     /// Refuses a group by that counts its groups where Polars' own analysis of its keys says its
     /// streaming engine panics on the plan of the groups, at the key that makes it: no key
-    /// depends on the table and one is not one value, as Polars resolves it against the schema
+    /// depends on the table and one is not a scalar, as Polars resolves it against the schema
     /// the step reads. `positional` is how many keys are given by position, which are placed
     /// under `by`, and the rest under `named_by`.
     fn keys_make_values(&self, positional: usize) -> Result<(), Stop> {
@@ -905,8 +905,8 @@ impl Builder<'_> {
             Value::Expression(expression) => Argument::Expression(self.expression(expression)?),
             Value::Columns(names) => Argument::Columns(names.clone()),
             Value::Field(name) => Argument::Field(name.clone()),
-            Value::Integer(number) => Argument::Integer(*number),
-            Value::Float(number) => Argument::Float(*number),
+            Value::Integer(integer) => Argument::Integer(*integer),
+            Value::Float(float) => Argument::Float(*float),
             Value::String(string) => Argument::String(string.clone()),
             Value::Boolean(boolean) => Argument::Boolean(*boolean),
             Value::Choice(word) => Argument::Choice(word.clone()),
@@ -1143,7 +1143,7 @@ impl Builder<'_> {
     }
 
     /// The dtypes of the value `state` is, which a call that follows it is given: the one dtype it
-    /// has, or one for each of the values a pivot aggregates where it begins with `element`.
+    /// has, or one for each of the values a pivot aggregates where its root is `element`.
     fn receivers(&self, state: &Built, from_element: bool) -> Vec<DataType> {
         if !from_element {
             return match self.resolve(state, false) {

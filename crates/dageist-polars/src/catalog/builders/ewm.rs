@@ -13,11 +13,11 @@ use polars::prelude::{Duration, EWMOptions, Expr, PolarsError};
 fn alpha(arguments: &Arguments) -> Result<f64, BuildError> {
     let mut given = Vec::new();
     for way in Decay::ALL {
-        let number = match arguments.get(way.parameter()) {
+        let value = match arguments.get(way.parameter()) {
             None | Some(Argument::Boolean(None)) => continue,
-            Some(Argument::Float(number)) => *number,
+            Some(Argument::Float(float)) => *float,
             #[allow(clippy::cast_precision_loss)]
-            Some(Argument::Integer(number)) => *number as f64,
+            Some(Argument::Integer(integer)) => *integer as f64,
             Some(other) => {
                 return Err(Arguments::wrong(
                     way.parameter(),
@@ -26,7 +26,7 @@ fn alpha(arguments: &Arguments) -> Result<f64, BuildError> {
                 ));
             }
         };
-        given.push((way, number));
+        given.push((way, value));
     }
     alpha_of(&given).map_err(|said| backend_error(PolarsError::InvalidOperation(said.into())))
 }

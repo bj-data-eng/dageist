@@ -24,7 +24,7 @@ import {
 
 /** A group of offers, as a list holds it. */
 export type Group =
-  /** The row that begins an expression of its own where a value is picked. */
+  /** The row that makes an expression of its own where a value is picked. */
   | 'expression'
   /** A numeric or string literal, as the engine parses it. */
   | 'values'
@@ -32,7 +32,7 @@ export type Group =
   | 'inputs'
   /** The columns of the rows. */
   | 'columns'
-  /** The functions an expression may begin with. */
+  /** The root functions of an expression. */
   | 'functions'
   /** The parameters a method or a step can be given. */
   | 'options'
@@ -43,21 +43,18 @@ export type Group =
   /** The steps that can be added or changed to. */
   | 'steps';
 
-/** The connected inputs a list of values offers: the single values and the lists, never a table. */
+/** The connected inputs a list of values offers: the values and the lists, never a table. */
 export const OFFERED_INPUTS = ['value', 'list'] as const;
 
 /** A word of the editor that opens a list. */
 export type ListedWord =
-  /** The word an expression begins with, which swaps what it begins with. */
+  /** The root word of an expression, which swaps the root. */
   | { readonly word: 'root' }
-  /**
-   * The word an expression begins with where it begins with a function, which also sets the
-   * function's options.
-   */
+  /** The root word of an expression whose root is a function, which also sets its options. */
   | { readonly word: 'rootFunction'; readonly options: boolean }
   /**
-   * The word an expression begins with where it begins with a numeric or string literal, which also
-   * retypes it.
+   * The root word of an expression whose root is a numeric or string literal, which also retypes
+   * it.
    */
   | { readonly word: 'literalRoot' }
   /** The name of a method, which swaps the method and sets its options. */
@@ -69,7 +66,7 @@ export type ListedWord =
   | { readonly word: 'insertion'; readonly wraps: boolean }
   /**
    * The slot of a value: `fromPath` says whether the value is in the document, so that a function
-   * can begin with it.
+   * can be its root.
    */
   | { readonly word: 'value'; readonly fromPath: boolean }
   /** The slot of a method's argument. */
@@ -122,7 +119,7 @@ export function listsOf(word: ListedWord): readonly Group[] {
 }
 
 /**
- * Whether the row that begins an expression of its own is shown, which it is while nothing is
+ * Whether the row that makes an expression of its own is shown, which it is while nothing is
  * typed.
  */
 export function listsExpressionRow(typed: string): boolean {
@@ -140,7 +137,7 @@ export type RootShape = Extract<Shape, { readonly kind: 'input' | 'literal' }>;
 
 /** How a slot draws the value it holds. */
 export type ValueDrawing =
-  /** As the expression it is, which begins with a column or a function and has methods. */
+  /** As the expression it is, whose root is a column or a function, with methods. */
   | { readonly drawn: 'expression' }
   /**
    * As one word that a method can be added after: a connected input or a numeric or string literal,
@@ -175,7 +172,7 @@ export function valueDrawing(expression: ExpressionView | null, inDocument: bool
   return { drawn: 'word', shape };
 }
 
-/** How an expression is laid out, by what it begins with. */
+/** How an expression is laid out, by its root. */
 export type ExpressionBody =
   /** A `when`, with its condition, its `then` and its `otherwise` on lines of their own. */
   | { readonly body: 'when'; readonly layout: WhenLayout }
@@ -203,10 +200,10 @@ export function expressionBodyOf(expression: ExpressionView): ExpressionBody {
 }
 
 /**
- * Returns the word the expression laid out as `body` begins with: one that begins with a numeric
- * or string literal lists the literals too, since its value is retyped where it stands and a
- * method that follows it stays; one that begins with a function lists the function's options
- * where it has `options` to set.
+ * Returns the root word of the expression laid out as `body`. The word of a numeric or string
+ * literal lists the literals too, since its value is retyped where it stands and a method that
+ * follows it stays. The word of a function lists the function's options where it has `options` to
+ * set.
  */
 export function rootWordOf(
   body: ExpressionBody,
@@ -246,7 +243,7 @@ export interface ColumnInsertion {
 
 /**
  * Returns what the column word of a comparison line offers for adding a method after it, which the
- * word an expression begins with offers too, worded as its own is, or `null` where a method cannot
+ * root word of an expression offers too, worded as its own is, or `null` where a method cannot
  * follow it. The method is added at index 0 among the methods, so that the comparison stays last,
  * and the line is then drawn as the expression it is.
  */
@@ -263,7 +260,7 @@ export function columnInsertion(comparisonLine: ComparisonLine): ColumnInsertion
 
 /** A part the editor draws with actions of its own. */
 export type ActionTarget =
-  /** The word an expression begins with, which takes the whole expression away. */
+  /** The root word of an expression, which takes the whole expression away. */
   | 'root'
   /** The name of a method of an expression. */
   | 'method'

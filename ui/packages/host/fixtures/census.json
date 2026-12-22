@@ -741,7 +741,7 @@
     },
     {
       "name": "array-cut-is-of-a-constant",
-      "statement": "`n`, `offset` and `length` of `arr.head`, `arr.tail` and `arr.slice` with `as_array=True` must be integer constants: an integer literal, a literal with an integer dtype, a cast of one to an integer dtype, or a difference of them. Write the number, or set `as_array=False`."
+      "statement": "`n`, `offset` and `length` of `arr.head`, `arr.tail` and `arr.slice` with `as_array=True` must be integer constants: an integer literal, a literal with an integer dtype, a cast of one to an integer dtype, or a difference of them. Write an integer literal, or set `as_array=False`."
     },
     {
       "name": "array-place-is-in-the-width",
@@ -773,7 +773,7 @@
     },
     {
       "name": "decimal-scale-is-in-range",
-      "statement": "`scale` of `str.to_decimal` must be `0 <= scale <= 38`."
+      "statement": "`scale` of `str.to_decimal` must be `0 <= scale <= 38`. Set `scale` to an integer in that range."
     },
     {
       "name": "duration-is-valid",
@@ -845,11 +845,11 @@
     },
     {
       "name": "group-keys-depend-on-the-table",
-      "statement": "A `group_by` finished by `len` needs a key that reads the table, or keys of one value each. Use a key that reads a column, or add the values in a step before the `group_by`."
+      "statement": "A `group_by` finished by `len` needs a key that reads the table, or keys that are all scalars. Use a key that reads a column, or add the values in a step before the `group_by`."
     },
     {
       "name": "group-window-reads-the-table",
-      "statement": "A `group_by` whose keys, `having` predicates and aggregations read no column takes a window function (`over`) only where every key is one value. Use a key or an aggregation that reads a column."
+      "statement": "A `group_by` whose keys, `having` predicates and aggregations read no column takes a window function (`over`) only where every key is a scalar. Use a key or an aggregation that reads a column."
     },
     {
       "name": "grouped-names-are-distinct",
@@ -869,7 +869,7 @@
     },
     {
       "name": "integer-base-fits-thirty-two-bits",
-      "statement": "`base` of `str.to_integer`, given as a literal, must be `0 <= base <= 2^32 - 1`."
+      "statement": "`base` of `str.to_integer`, given as a literal, must be `0 <= base <= 2^32 - 1`. Set `base` to an integer in that range."
     },
     {
       "name": "is-in-takes-a-list",
@@ -885,7 +885,7 @@
     },
     {
       "name": "kept-order-needs-keys-of-the-rows",
-      "statement": "With `maintain_order=True`, a `group_by` key must be one value or as long as the table. Use a column, or set `maintain_order=False`."
+      "statement": "With `maintain_order=True`, a `group_by` key must be a scalar or as long as the table. Use a column, or set `maintain_order=False`."
     },
     {
       "name": "key-flags-are-one-for-each-key",
@@ -945,7 +945,7 @@
     },
     {
       "name": "parameter-takes-one-value",
-      "statement": "The parameter must be one value, and not one selected by a method such as `head`, `filter` or `unique`. Write a literal, or an aggregation such as `sum` or `first`."
+      "statement": "The parameter must be a scalar, and the result of a method such as `head`, `filter` or `unique` is not a scalar. Write a literal, or an aggregation such as `sum` or `first`."
     },
     {
       "name": "pattern-is-valid",
@@ -981,7 +981,7 @@
     },
     {
       "name": "replacement-values-match-in-number",
-      "statement": "`new` of `replace` and `replace_strict` must be one value or as long as `old`, and `default` one value or as long as the expression. Give one value, or as many as `old` for `new` and as the expression for `default`."
+      "statement": "`new` of `replace` and `replace_strict` must be a scalar or as long as `old`, and `default` a scalar or as long as the expression. Give a scalar, or as many values as `old` for `new` and as the expression for `default`."
     },
     {
       "name": "rolling-key-matches-the-values",
@@ -989,7 +989,7 @@
     },
     {
       "name": "rolling-min-samples-fits-the-window",
-      "statement": "`min_samples` of `rolling_sum`, `rolling_min`, `rolling_max`, `rolling_mean`, `rolling_median`, `rolling_std`, `rolling_var`, `rolling_quantile`, `rolling_rank`, `rolling_corr` and `rolling_cov` must be `<= window_size`."
+      "statement": "`min_samples` of `rolling_sum`, `rolling_min`, `rolling_max`, `rolling_mean`, `rolling_median`, `rolling_std`, `rolling_var`, `rolling_quantile`, `rolling_rank`, `rolling_corr` and `rolling_cov` must be `<= window_size`. Decrease `min_samples`, or increase `window_size`."
     },
     {
       "name": "rolling-values-are-not-a-struct",
@@ -1001,7 +1001,7 @@
     },
     {
       "name": "seed-is-unsigned",
-      "statement": "`seed` must be an integer `>= 0`."
+      "statement": "`seed` must be an integer `>= 0`. Set `seed` to such an integer, or remove it."
     },
     {
       "name": "shift-fill-meets-the-shifted-dtype",
@@ -1077,7 +1077,7 @@
     },
     {
       "name": "values-meet-in-count",
-      "statement": "Operands must be one value or as long as one another, and `new` and `default` of `replace` and `replace_strict` one value where the expression is one. Use an aggregation such as `first`."
+      "statement": "Operands must be scalars or as long as one another, and `new` and `default` of `replace` and `replace_strict` a scalar where the expression is one. Use an aggregation such as `first`."
     },
     {
       "name": "week-mask-has-a-business-day",
@@ -1093,7 +1093,7 @@
     },
     {
       "name": "window-input-is-not-widened",
-      "statement": "The expression before `over` must not apply `dt.replace` to one value with any of `year` to `microsecond` as long as the table. Give each of these parameters one value, or apply `dt.replace` to a column."
+      "statement": "The expression before `over` must not apply `dt.replace` to a scalar with any of `year` to `microsecond` as long as the table. Give each of these parameters a scalar, or apply `dt.replace` to a column."
     },
     {
       "name": "written-names-are-distinct",
@@ -1101,7 +1101,7 @@
     },
     {
       "name": "zfill-width-fits",
-      "statement": "`length` of `str.zfill` must be `<= 65535`."
+      "statement": "`length` of `str.zfill` must be `<= 65535`. Decrease `length`."
     }
   ],
   "notKnown": [

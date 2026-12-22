@@ -173,7 +173,7 @@ export function useStepEntries(
 
 /** What the fits of candidates are asked about. */
 export interface FitSlot {
-  /** The positions that hold the expression a candidate would begin, or `null`. */
+  /** The positions of the expression where a candidate would be the root, or `null`. */
   readonly rootContextPositions: FitsRequest['rootContextPositions'];
   /** The argument a candidate would be given, or `null`. */
   readonly argument: FitsRequest['argument'];

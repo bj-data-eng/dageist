@@ -167,11 +167,11 @@ fn argument_view(value: &Value) -> ArgumentView {
             names: names.clone(),
         },
         Value::Field(name) => ArgumentView::Field { name: name.clone() },
-        Value::Integer(number) => ArgumentView::Integer {
-            shown: Literal::Integer(*number).shown(),
+        Value::Integer(integer) => ArgumentView::Integer {
+            shown: Literal::Integer(*integer).shown(),
         },
-        Value::Float(number) => ArgumentView::Float {
-            shown: Literal::Float(*number).shown(),
+        Value::Float(float) => ArgumentView::Float {
+            shown: Literal::Float(*float).shown(),
         },
         Value::String(value) => ArgumentView::String {
             value: value.clone(),

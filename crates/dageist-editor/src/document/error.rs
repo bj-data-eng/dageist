@@ -51,7 +51,7 @@ pub enum Cause {
     Dtype(DtypeError),
     /// The catalogue refuses the arguments of the call.
     Arguments(BuildError),
-    /// A number that is not finite.
+    /// A float that is not finite.
     NotFinite,
     /// A method of a `pl.when` expression that cannot follow what comes before it.
     OutOfOrder {

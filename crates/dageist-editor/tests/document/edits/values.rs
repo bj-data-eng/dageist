@@ -39,12 +39,12 @@ fn a_string_is_the_type_of_argument_its_parameter_takes() {
 }
 
 #[test]
-fn a_number_is_the_type_of_number_its_parameter_takes() {
+fn a_numeric_literal_is_the_numeric_type_its_parameter_takes() {
     assert_eq!(
         value_from_literal(&Literal::Integer(3), Kind::Value(ValueType::Integer)),
         Value::Integer(3)
     );
-    // An integer given to a parameter of numbers is the number it names.
+    // An integer given to a float parameter is the float it names.
     assert_eq!(
         value_from_literal(&Literal::Integer(3), Kind::Value(ValueType::Float)),
         Value::Float(3.0)
@@ -60,7 +60,7 @@ fn a_number_is_the_type_of_number_its_parameter_takes() {
 }
 
 #[test]
-fn the_largest_integer_a_float_holds_exactly_is_still_a_number() {
+fn the_largest_integer_a_float_holds_exactly_is_still_a_float() {
     // 2^53 is the last integer below which every integer is exact.
     let exact = 1_i64 << 53;
     assert_eq!(
@@ -81,7 +81,7 @@ fn an_integer_a_float_cannot_hold_exactly_stays_an_integer_for_the_model_to_refu
         value_from_literal(&Literal::Integer(i64::MAX), Kind::Value(ValueType::Float)),
         Value::Integer(i64::MAX)
     );
-    // Put into a parameter of numbers, it is refused where it was put and no value is rounded.
+    // Put into a float parameter, it is refused where it was put and no value is rounded.
     let document = read(vec![step(
         "close",
         "LazyFrame.select",

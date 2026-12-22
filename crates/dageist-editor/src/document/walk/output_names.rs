@@ -92,7 +92,7 @@
 //! Polars does, and a list of structs as well.
 
 use super::by_index::{Picked, is_by_index, picked};
-use super::literals::is_a_number_of_a_dtype;
+use super::literals::is_an_integer_or_float_cast_literal;
 use super::structs::struct_inputs;
 use super::time::{DATETIME_PARTS, DURATION_PARTS, all_parts_fold};
 use super::{WalkRefusal, WalkedCall, Walker};
@@ -129,7 +129,7 @@ pub(super) struct Reading<'a> {
 /// The output name Polars gives a join's key: the column the expression reads
 /// first, whatever methods follow it, `literal` for a literal, and for a
 /// condition the name of the first value it gives, then what the name methods
-/// do to it. `None` where it is not known: a first call that expands to several
+/// do to it. `None` where it is not known: a root that expands to several
 /// columns or names them by a pattern, an input, a hole. A key is never given
 /// a name by an alias, which Polars refuses in a join's key.
 fn key_name(key: &Expression, reading: Reading<'_>) -> Result<Option<String>, EngineError> {
@@ -155,7 +155,7 @@ pub(super) enum RootName {
     /// own.
     Several(Vec<String>),
     /// The expression reads columns the walk cannot name the first of: a pattern, a connected list
-    /// or a first call not chosen yet.
+    /// or a root not chosen yet.
     Unknown,
     /// The expression reads no column at all, so that `name.keep` has no name to keep.
     Absent,
@@ -184,7 +184,7 @@ impl RootName {
 /// (`polars.list`, which is not `concat_list`: `as_list` in
 /// `polars-plan/src/dsl/functions/concat.rs` makes it), `ConcatExpr` (`concat` of expressions),
 /// `RowEncode`, `fold`, `reduce` and their cumulative forms, which the catalogue leaves out; a
-/// batch that catalogues one adds it here, with a first call in the grid of the names that holds
+/// batch that catalogues one adds it here, with a root in the grid of the names that holds
 /// it.
 pub(super) fn flattens_its_inputs(entry: &str) -> bool {
     matches!(
@@ -570,7 +570,7 @@ fn first_expression<'a>(root: &'a Call, reading: Reading<'_>) -> Option<&'a Expr
 }
 
 /// Whether the expression gives no expression: the walk found that it does, as the arguments it
-/// leaves out are found, or it begins with a call that picks no column of the table.
+/// leaves out are found, or its root is a call that picks no column of the table.
 fn gives_no_expression(expression: &Expression, reading: Reading<'_>) -> bool {
     reading
         .gave_none
@@ -669,7 +669,7 @@ pub(super) fn root_output_name(
         },
         // The running sums are one struct of the values, named so by Python.
         "polars.cum_sum_horizontal" => Some("cum_sum".to_owned()),
-        // What meets several expressions is named as the first of them.
+        // What combines several expressions is named as the first of them.
         "polars.all_horizontal"
         | "polars.any_horizontal"
         | "polars.min_horizontal"
@@ -751,7 +751,7 @@ fn first_part_name(
             Ok(matches!(
                 call.argument("value"),
                 Some(Value::Integer(_) | Value::Float(_) | Value::Boolean(Some(_)))
-            ) || is_a_number_of_a_dtype(call, reading.questions)?)
+            ) || is_an_integer_or_float_cast_literal(call, reading.questions)?)
         })?
     {
         return Ok(None);
@@ -935,7 +935,7 @@ impl Walker<'_> {
     }
 
     /// The names the item `expression` of a select writes, where they are known: the name it is
-    /// given by a pair, or the one its first call and the fields it reads give it, or the names of
+    /// given by a pair, or the one its root and the fields it reads give it, or the names of
     /// the fields an unnest ends it with.
     pub(super) fn names_written(
         &self,

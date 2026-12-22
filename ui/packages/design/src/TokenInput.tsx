@@ -10,7 +10,7 @@ import { useEffect, useRef } from 'react';
 import { cx } from './cx';
 
 /** What is typed into a block: a name, a string shown between quotation marks, or a numeric literal. */
-export type TokenInputKind = 'name' | 'string' | 'number';
+export type TokenInputKind = 'name' | 'string' | 'numeric';
 
 /** What a token input shows and reports. */
 export interface TokenInputProps {
@@ -55,7 +55,7 @@ export function TokenInput({
         key={value}
         ref={inputRef}
         type="text"
-        inputMode={kind === 'number' ? 'numeric' : 'text'}
+        inputMode={kind === 'numeric' ? 'numeric' : 'text'}
         aria-label={label}
         defaultValue={value}
         spellCheck={false}

@@ -79,7 +79,7 @@ describe('the groups of a condition', () => {
     expect(groupOf(expressionFrom({ kind: 'hole' }))).toBeNull();
   });
 
-  it('keep their lines at the parameter exprs of their call, under the first call', () => {
+  it('keep their lines at the parameter exprs of their call, under the root', () => {
     expect(linesPath([itemSegment(2)])).toEqual([
       itemSegment(2),
       ROOT_SEGMENT,

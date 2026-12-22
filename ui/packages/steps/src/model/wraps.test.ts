@@ -24,7 +24,7 @@ const IN_CONDITION: InsertionPointView = {
 describe('where an expression is wrapped', () => {
   const expression = [parameterSegment('exprs'), { kind: 'item', index: 0 } as const];
 
-  it('is what the expression begins with where the list of methods was opened before the first method', () => {
+  it('is the root where the list of methods was opened before the first method', () => {
     expect(wrapPathOf(expression, 0)).toEqual([...expression, ROOT_SEGMENT]);
   });
 

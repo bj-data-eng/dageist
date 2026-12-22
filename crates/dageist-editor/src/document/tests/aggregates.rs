@@ -1,6 +1,6 @@
-//! The walk counts a method as one value by a table of identifiers, for a join's key may hold an
-//! aggregation and not beside a column. The tables are the authority on whether a method gives one
-//! value: this holds the table of identifiers to them.
+//! The walk counts a method as giving a scalar by a table of identifiers, for a join's key may hold
+//! an aggregation and not beside a column. The tables are the authority on whether a method gives a
+//! scalar: this holds the table of identifiers to them.
 
 use crate::allowed::{After, Chosen, InsertionPoint, offer};
 use crate::document::walk::counts::AGGREGATIONS;
@@ -14,7 +14,7 @@ fn every_method_the_walk_counts_as_a_scalar_gives_a_scalar_in_the_tables() {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let engine = FixtureQuestions::default();
     let questions = QuestionContext::new(&engine, &request);
-    // The functions stand at the beginning of an expression, not after a value; the tests of
+    // The functions stand at the root of an expression, not after a value; the tests of
     // lengths hold what they give.
     for id in AGGREGATIONS.iter().filter(|id| !id.starts_with("polars.")) {
         let id = *id;
@@ -44,7 +44,7 @@ fn a_method_that_gives_a_scalar_in_the_tables_is_one_the_walk_counts_so() {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let engine = FixtureQuestions::default();
     let questions = QuestionContext::new(&engine, &request);
-    // The reverse: every aggregation of the catalogue that gives one value for any receiver is in
+    // The reverse: every aggregation of the catalogue that gives a scalar for any receiver is in
     // the walk's table, or a join's key would hold it beside a column. `first`, `last` and the
     // others that the catalogue has are the walk's; a method added without being counted is found
     // here.
@@ -80,7 +80,7 @@ fn a_method_that_gives_a_scalar_in_the_tables_is_one_the_walk_counts_so() {
         if one_for_every_receiver {
             assert!(
                 AGGREGATIONS.contains(&id),
-                "{id} gives one value, and the walk does not count it so"
+                "{id} gives a scalar, and the walk does not count it so"
             );
         }
     }

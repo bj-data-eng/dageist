@@ -375,8 +375,11 @@ fn an_expression_of_any_length_prints_on_one_line_where_a_line_is_asked_for() {
     let text = "pl.col(\"ordered_at_with_a_long_name\").shift(1).over(pl.col(\"customer_id_with_a_long_name\")).alias(\"previous_order\")";
     let source = parse(text).expect("reads");
     assert_eq!(print_line(&source.expression).as_deref(), Some(text));
-    let number = parse("(1).abs( )").expect("reads");
-    assert_eq!(print_line(&number.expression).as_deref(), Some("(1).abs()"));
+    let integer = parse("(1).abs( )").expect("reads");
+    assert_eq!(
+        print_line(&integer.expression).as_deref(),
+        Some("(1).abs()")
+    );
 }
 
 #[test]

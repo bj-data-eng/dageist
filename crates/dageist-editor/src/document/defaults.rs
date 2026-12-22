@@ -14,9 +14,9 @@ use super::model::{Step, admitted_entry};
 /// Whether the argument given for `parameter` is what the parameter holds
 /// when it is not given. A parameter that was not given is not one.
 ///
-/// A Boolean, a number, a string, a choice's word, a duration and a path are
+/// A Boolean, a numeric value, a string, a choice's word, a duration and a path are
 /// when they equal the default, and a Boolean that leaves the choice to Polars
-/// is when the default is `None`; a number is one whether it was written with
+/// is when the default is `None`; a numeric value is one whether it was written with
 /// a decimal point or without. An expression is when the parameter counts
 /// rows, as `shift`'s `n` does, its default is an integer and the expression
 /// is that integer alone, as `polars.lit` makes it. A list or pairs are
@@ -99,7 +99,7 @@ fn equals(value: &Value, default: &DefaultValue, role: Role) -> bool {
     }
 }
 
-/// The number or string an expression is made of when it is only a literal: a
+/// The numeric or string value an expression is made of when it is only a literal: a
 /// `polars.lit` with no methods and no other argument.
 fn alone_in(expression: &Expression) -> Option<&Value> {
     if !expression.methods().is_empty() {

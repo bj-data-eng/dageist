@@ -40,24 +40,24 @@ fn columns() -> Schema {
     ])
 }
 
-/// What the engine says of a numeric literal as a dtype of integers or of floats: the number
+/// What the engine says of a numeric literal as a dtype of integers or of floats: the value
 /// as the dtype holds it, or a null.
 fn cast_literal(value: &LiteralValue, dtype: &DocumentDtype) -> Result<Scalar, LiteralError> {
     let held = match (value, dtype.as_dtype()) {
         (LiteralValue::Null, _) => ScalarValue::Null,
-        (LiteralValue::Integer(number), Dtype::Int8 | Dtype::Int64) => {
-            ScalarValue::Integer(i128::from(*number))
+        (LiteralValue::Integer(integer), Dtype::Int8 | Dtype::Int64) => {
+            ScalarValue::Integer(i128::from(*integer))
         }
-        (LiteralValue::Integer(number), Dtype::UInt8) => ScalarValue::Unsigned(
-            u128::try_from(*number).expect("a count of values that no unsigned number refuses"),
+        (LiteralValue::Integer(integer), Dtype::UInt8) => ScalarValue::Unsigned(
+            u128::try_from(*integer).expect("a count of values that no unsigned integer refuses"),
         ),
         // The bits of the half-precision floats 3.0 and -128.0.
         (LiteralValue::Integer(3), Dtype::Float16) => ScalarValue::Float16(0x4200),
         (LiteralValue::Integer(-128), Dtype::Float16) => ScalarValue::Float16(0xd800),
-        (LiteralValue::Float(number), Dtype::Float32) => {
-            ScalarValue::Float32((number.get() as f32).to_bits())
+        (LiteralValue::Float(float), Dtype::Float32) => {
+            ScalarValue::Float32((float.get() as f32).to_bits())
         }
-        (LiteralValue::Float(number), Dtype::Float64) => ScalarValue::Float64(number.to_bits()),
+        (LiteralValue::Float(float), Dtype::Float64) => ScalarValue::Float64(float.to_bits()),
         other => panic!("unexpected cast literal: {other:?}"),
     };
     Ok(Scalar::new(dtype.as_dtype().clone(), held).expect("a checked value"))
@@ -132,7 +132,7 @@ fn method(name: &str, entry: &str, arguments: Value) -> Value {
     crate::support::col_then(name, vec![call(entry, arguments)])
 }
 
-fn number(value: f64) -> Value {
+fn float_literal(value: f64) -> Value {
     expression_from(
         call("polars.lit", json!({ "value": { "float": value } })),
         vec![],
@@ -163,9 +163,9 @@ fn a_correlation_and_a_covariance_of_two_columns_are_one_float() {
 }
 
 #[test]
-fn a_correlation_refuses_a_string_and_two_booleans_but_takes_a_boolean_beside_a_number() {
+fn a_correlation_refuses_a_string_and_two_booleans_but_takes_a_boolean_beside_a_numeric_column() {
     // Polars' streaming engine does not take a Boolean or a string of the pair, where a Boolean
-    // beside a number is cast to one, as the tables measure.
+    // beside a numeric value is cast to its dtype, as the tables measure.
     for entry in ["polars.corr", "polars.cov"] {
         for (first, second, taken) in [
             ("a", "f", true),
@@ -202,7 +202,7 @@ fn a_rolling_statistic_of_two_columns_is_a_float_for_each_row() {
 }
 
 #[test]
-fn the_angle_of_two_numbers_is_a_float_for_each_row() {
+fn the_angle_of_two_numeric_columns_is_a_float_for_each_row() {
     for (y, x) in [("a", "k"), ("g", "a"), ("a", "g")] {
         let (gave, refused) = walked(function_root(
             "polars.arctan2",
@@ -345,7 +345,7 @@ fn append_without_an_upcast_refuses_a_part_of_the_dtype_that_differs() {
 
 #[test]
 fn append_without_an_upcast_refuses_a_numeric_literal_without_an_explicit_dtype() {
-    // Such a number is no dtype, and Polars refuses it beside a column of integers.
+    // Such a literal has no explicit dtype, and Polars refuses it beside a column of integers.
     let (_, refused) = walked(method(
         "a",
         "Expr.append",
@@ -385,16 +385,16 @@ fn extend_constant_reads_its_count_as_an_unsigned_integer() {
     // A non-negative integer, and a float above -1, truncated toward zero.
     assert_eq!(counted(integer_literal(0)), None);
     assert_eq!(counted(integer_literal(2)), None);
-    assert_eq!(counted(number(1.5)), None);
-    assert_eq!(counted(number(-0.5)), None);
+    assert_eq!(counted(float_literal(1.5)), None);
+    assert_eq!(counted(float_literal(-0.5)), None);
     assert_eq!(counted(string_literal("2")), None);
     // A negative integer, and a float of -1 or below.
     assert_eq!(counted(integer_literal(-1)), rule);
-    assert_eq!(counted(number(-1.0)), rule);
+    assert_eq!(counted(float_literal(-1.0)), rule);
     // A float from 2^64 up, which Polars casts to null: Python reads 2^64 as the float
     // 1.8446744073709552e19.
-    assert_eq!(counted(number(18_446_744_073_709_551_616.0)), rule);
-    assert_eq!(counted(number(3.402_823_466_385_288_6e38)), rule);
+    assert_eq!(counted(float_literal(18_446_744_073_709_551_616.0)), rule);
+    assert_eq!(counted(float_literal(3.402_823_466_385_288_6e38)), rule);
     // A string that is no integer, and a null.
     assert_eq!(counted(string_literal("")), rule);
     assert_eq!(counted(string_literal("-1")), rule);
@@ -461,8 +461,8 @@ fn the_indices_of_the_true_values_of_a_boolean_are_a_count_the_data_decide() {
 
 #[test]
 fn two_counted_expressions_that_are_not_as_many_are_refused_where_one_is_a_scalar() {
-    // The rows of `a` beside the rows of `k` are as many; one value beside a column is met by each
-    // row.
+    // The rows of `a` beside the rows of `k` are as many; a scalar beside a column broadcasts to
+    // each row.
     let beside = |first: Value, second: Value| {
         walked(expression_from(
             call("polars.arctan2", json!({ "y": first, "x": second })),
@@ -475,7 +475,7 @@ fn two_counted_expressions_that_are_not_as_many_are_refused_where_one_is_a_scala
     assert_eq!(beside(column_argument("a"), sum()), None);
     assert_eq!(beside(sum(), column_argument("a")), None);
     assert_eq!(beside(sum(), sum()), None);
-    // A count the data decide beside the rows of a column is neither one value nor as many.
+    // A count the data decide beside the rows of a column is neither a scalar nor as many.
     let head = method("k", "Expr.head", json!({ "n": integer_literal(2) }));
     assert_eq!(
         beside(column_argument("a"), head.clone()),

@@ -1,9 +1,9 @@
 /**
  * @file Test support: rebuilds every document of the corpus the host wrote from what the model
  * offers, and returns the parts it cannot build, which a test compares with the declared gaps. A
- * document is made of parts: what each expression begins with, each method after it, each
- * argument and option, and each step. For each part this asks the functions the components call
- * whether the editor has an action that makes it: what an expression begins with from the list at
+ * document is made of parts: the root of each expression, each method after it, each argument and
+ * option, and each step. For each part this asks the functions the components call
+ * whether the editor has an action that makes it: the root of an expression from the list at
  * its position, a method by adding after the part before it, an argument or an option from the
  * control its parameter gets, a step from the list of steps; and whether the step says something.
  * It is not part of the package's front door.
@@ -168,8 +168,8 @@ export function argumentFits(control: ParameterControl, value: ArgumentView): st
 }
 
 /**
- * Returns the kind of what an expression begins with that `start` is, which says whether the
- * editor can add a method after it.
+ * Returns the kind of the root `root` of an expression, which says whether the editor can add a
+ * method after it.
  */
 function rootKindOf(root: RootView, inputs: readonly InputView[]): RootKind | null {
   switch (root.kind) {
@@ -387,8 +387,8 @@ class Rebuild {
   }
 
   /**
-   * Rebuilds an expression: what it begins with, each method after the part before it, and what
-   * each is given.
+   * Rebuilds an expression: its root, each method after the part before it, and what each is
+   * given.
    */
   private expression(
     piece: string,
@@ -423,7 +423,7 @@ class Rebuild {
       return;
     }
 
-    // What the expression begins with, from the list at the position where it begins.
+    // The root of the expression, from the list at the position of the root.
     const rootInsertionPoint: InsertionPointView | null =
       context === null ? null : { context, after: AT_ROOT };
     const { root } = expression;
@@ -438,26 +438,21 @@ class Rebuild {
           wordsAt(this.using, rootInsertionPoint.context, 'root').some((word) =>
             listsOf(word).includes('inputs'),
           );
-        // An input that no list offers, a table, is one the engine refuses to begin an expression
-        // with.
+        // An input that no list offers, a table, is one the engine refuses as the root of an
+        // expression.
         const refused = report.outcome.status === 'refused' ? report.outcome.cause : null;
         const saidSo = refused?.kind === 'unknownInput' && refused.name === root.name;
         if ((!offered && !saidSo) || !listed) {
-          this.fail(`${piece} › start`, `no list offers the input ${root.name}`);
+          this.fail(`${piece} › root`, `no list offers the input ${root.name}`);
         }
         break;
       }
       case 'call':
-        // What a function that no list begins an expression with is given cannot be set either.
+        // What a function that no list offers as a root is given cannot be set either.
         if (
-          this.rootCall(
-            `${piece} › start`,
-            root.call,
-            rootInsertionPoint,
-            calls[0]?.verdict ?? null,
-          )
+          this.rootCall(`${piece} › root`, root.call, rootInsertionPoint, calls[0]?.verdict ?? null)
         ) {
-          this.callArguments(`${piece} › start`, root.call, under(path, ROOT_SEGMENT), report);
+          this.callArguments(`${piece} › root`, root.call, under(path, ROOT_SEGMENT), report);
         }
         break;
       default:
@@ -507,18 +502,17 @@ class Rebuild {
       if (!actionsOf('method').add) this.fail(piece, 'no method can be added after a method');
       return;
     }
-    // What an expression begins with, with no method after it, is drawn as the slot of a value
-    // draws it.
+    // The root of an expression, with no method after it, is drawn as the slot of a value draws it.
     const alone: ExpressionView = { ...expression, methods: [] };
     if (!actionsOfSlot(valueDrawing(alone, true), false).add) {
       const kind = rootKindOf(expression.root, this.inputs);
-      if (kind === null) this.fail(piece, 'a method follows a start of no kind');
+      if (kind === null) this.fail(piece, 'a method follows a root of no kind');
       else this.gap({ kind: 'root', root: kind }, piece);
     }
   }
 
   /**
-   * The first call: its entry is picked from the list at the position where the expression begins.
+   * The root call: its entry is picked from the list at the position of the root.
    */
   private rootCall(
     piece: string,
@@ -665,7 +659,7 @@ export function compareCorpus(
   };
 }
 
-/** The word the census uses for what an expression begins with. */
+/** The word the census uses for the root of an expression. */
 function rootWord(root: RootView, inputs: readonly InputView[]): string {
   switch (root.kind) {
     case 'hole':
@@ -694,17 +688,17 @@ function rootWord(root: RootView, inputs: readonly InputView[]): string {
 
 /** What a corpus holds, in the words the checks of it use. */
 export interface Held {
-  /** Every entry any call of any document is of, a step, a first call or a method. */
+  /** Every entry any call of any document is of, a step, a root call or a method. */
   readonly entries: ReadonlySet<string>;
   /** Every step, by its entry. */
   readonly steps: ReadonlySet<string>;
   /** Every parameter given to a call, as the entry and the parameter. */
   readonly parameters: ReadonlySet<string>;
-  /** What each expression begins with, in the words of the census. */
+  /** The root of each expression, in the words of the census. */
   readonly roots: ReadonlySet<string>;
   /** The contexts the walk places an expression in, as `outer nested` or `outer alone`. */
   readonly contexts: ReadonlySet<string>;
-  /** How many calls the documents hold, counting each step, first call and method. */
+  /** How many calls the documents hold, counting each step, root call and method. */
   readonly calls: number;
   /** The outcomes of a step the reports give. */
   readonly outcomes: ReadonlySet<string>;
@@ -779,7 +773,7 @@ export interface Wanted {
   readonly catalogue: Catalogue;
   /** The contexts of the grid. */
   readonly contexts: ReadonlyArray<{ readonly outer: string; readonly nested: string | null }>;
-  /** What an expression begins with, in the census's words. */
+  /** The roots of an expression, in the census's words. */
   readonly roots: readonly string[];
   readonly outcomes: readonly string[];
   readonly causes: readonly string[];
@@ -804,8 +798,8 @@ export function missingFrom(held: Held, wanted: Wanted): string[] {
       missing.push(`context ${context.outer} ${context.nested ?? 'alone'}`);
     }
   }
-  for (const start of wanted.roots) {
-    if (!held.roots.has(start)) missing.push(`root ${start}`);
+  for (const root of wanted.roots) {
+    if (!held.roots.has(root)) missing.push(`root ${root}`);
   }
   for (const outcome of wanted.outcomes) {
     if (!held.outcomes.has(outcome)) missing.push(`outcome ${outcome}`);

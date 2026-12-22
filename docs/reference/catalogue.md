@@ -309,7 +309,7 @@ The step editor shows this family as "Rounding · round, truncate, ceil, floor".
 
 ### Aggregate
 
-Aggregations, which give one value for a whole group, such as `sum`, `min`, `max`, `len`, `mean`, `median`, `std`, `quantile`, `arg_max`, `any` and `bitwise_and`.
+Aggregations, which give one value per group, such as `sum`, `min`, `max`, `len`, `mean`, `median`, `std`, `quantile`, `arg_max`, `any` and `bitwise_and`.
 
 The step editor shows this family as "Aggregation · sum, mean, min, max, count".
 
@@ -792,7 +792,7 @@ What a parameter holds. The set of kinds is closed. Each kind has one drawing an
 | [`ColumnDtypes`](../../crates/dageist-catalog/src/lib.rs) | `column_dtypes` | The dtypes of columns: pairs of a column and a dtype, or one dtype for every column, as Python's `cast` takes its one parameter. Both forms belong to the one parameter. A `Pairs` kind does not hold the second form. A Boolean does not select between the forms. The argument is a dtype or pairs, and nothing else. |
 | [`Dtype`](../../crates/dageist-catalog/src/lib.rs) | `dtype` | A Polars dtype. |
 | [`Duration`](../../crates/dageist-catalog/src/lib.rs) | `duration` | A Polars duration string, such as `1mo` or `-2d`. |
-| [`Expression`](../../crates/dageist-catalog/src/lib.rs) | `expr`, `expr[group, …]` | An expression: a column, a value or a connected input, and then methods. A numeric or string literal is an expression of one value. The dtype of the expression is in one of the listed dtype groups. |
+| [`Expression`](../../crates/dageist-catalog/src/lib.rs) | `expr`, `expr[group, …]` | An expression: a column, a value or a connected input, and then methods. A numeric or string literal is a scalar expression. The dtype of the expression is in one of the listed dtype groups. |
 | [`Field`](../../crates/dageist-catalog/src/lib.rs) | `field` | The name of a field of the `Struct` that the method follows. The engine knows the fields where the walk knows them. It refuses a name that is not a field of the `Struct` before it asks Polars. |
 | [`Pairs`](../../crates/dageist-catalog/src/lib.rs) | `dict[key, value]` | Pairs of a key and a value. Each side has its own kind. |
 | [`Path`](../../crates/dageist-catalog/src/lib.rs) | `path` | A file, folder or cloud location. |

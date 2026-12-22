@@ -39,7 +39,8 @@ pub(super) fn polars_row_index(arguments: &Arguments) -> Result<Expr, BuildError
 /// What Python's `_one_or_zero_by_dtype` makes of `value` for `dtype`, as the one row that
 /// `Series("literal", [value], dtype)` holds, or `None` where it has no value for the dtype.
 ///
-/// An integer, a `Decimal` or a float is the number, `Boolean` is whether it is not zero, `String`
+/// An integer, a `Decimal` or a float is the numeric value, `Boolean` is whether it is not zero,
+/// `String`
 /// is its digit, and a `List` or an `Array` holds the value of its inner dtype, once or as many
 /// times as the array is wide, which is a null where the inner dtype has no value of its own.
 fn one_or_zero(value: i64, dtype: &DataType) -> PolarsResult<Option<Series>> {

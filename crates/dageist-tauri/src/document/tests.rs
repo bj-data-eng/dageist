@@ -455,13 +455,13 @@ fn an_expression_wrapped_in_a_function_is_its_first_argument_and_the_methods_aft
 
 /// A filter `kept` of two tests, the second a group of two.
 fn filtered_text() -> String {
-    let test = |name: &str, number: i64| {
+    let test = |name: &str, integer: i64| {
         json!({ "expression": { "root": {
             "entry": "polars.col",
             "arguments": { "name": { "columns": [name] } }
         }, "methods": [{ "entry": "Expr.gt", "arguments": { "other": { "expression": { "root": {
             "entry": "polars.lit",
-            "arguments": { "value": { "integer": number } }
+            "arguments": { "value": { "integer": integer } }
         }, "methods": [] } } } }] } })
     };
     json!({ "version": 1, "steps": [

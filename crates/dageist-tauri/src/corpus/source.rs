@@ -84,7 +84,7 @@ const BY_INDEX: [Representative; 4] = [
 /// table, which it names by the words of [`column_of`] and [`right_column_of`].
 fn classes_named(document: &Document) -> (BTreeSet<Representative>, BTreeSet<Representative>) {
     fn in_call(call: &Call, names: &mut BTreeSet<String>) {
-        // A first call that selects columns by index names no column, and needs some to read.
+        // A root call that selects columns by index names no column, and needs some to read.
         if matches!(
             call.entry_id(),
             "polars.first" | "polars.last" | "polars.nth"

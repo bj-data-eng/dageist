@@ -43,7 +43,7 @@ export function valueSegment(index: number): SegmentView {
   return { kind: 'value', index };
 }
 
-/** The segment that is what an expression begins with. */
+/** The segment that is the root of an expression. */
 export const ROOT_SEGMENT: SegmentView = { kind: 'root' };
 
 /** The segment that is the method at `index` of an expression. */
@@ -192,7 +192,7 @@ export function expressionOf(argument: ArgumentView | undefined): ExpressionView
  * out.
  */
 export type Shape =
-  /** No value is picked: the expression begins with a hole and no method follows. */
+  /** No value is picked: the root is a hole and no method follows. */
   | { readonly kind: 'unset' }
   /** A column alone. */
   | { readonly kind: 'column'; readonly name: string }
@@ -273,7 +273,7 @@ export function shapeOf(expression: ExpressionView): Shape {
   }
 }
 
-/** The calls that stand where an expression begins. */
+/** Returns the call that is the root of an expression, or `null` for a root that is no call. */
 export function rootCall(root: RootView): CallView | null {
   return root.kind === 'call' ? root.call : null;
 }
@@ -301,7 +301,7 @@ export interface WhenCase {
   readonly value: number;
 }
 
-/** An expression that begins with `when`, drawn as its cases and its `otherwise`. */
+/** An expression whose root is `when`, drawn as its cases and its `otherwise`. */
 export interface WhenLayout {
   /** The `when` call. */
   readonly call: CallView;
@@ -316,7 +316,7 @@ export interface WhenLayout {
 }
 
 /**
- * Returns the layout of an expression that begins with `when`, with its `then`, any further
+ * Returns the layout of an expression whose root is `when`, with its `then`, any further
  * cases, an `otherwise`, and perhaps methods; `null` for any other expression, or one that lacks
  * its `otherwise`, which is drawn as the methods it is made of.
  */
@@ -342,7 +342,7 @@ export function whenOf(expression: ExpressionView): WhenLayout | null {
   };
 }
 
-/** Returns whether `call` is the first call `polars.element`. */
+/** Returns whether `call` is the root call `polars.element`. */
 export function isElement(call: CallView): boolean {
   return call.entry === 'polars.element';
 }

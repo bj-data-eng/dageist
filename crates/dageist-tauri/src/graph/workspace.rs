@@ -518,9 +518,7 @@ impl Workspace {
         self.session.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// A copy of the session as it is now, to work out or read without holding the lock. Every
-    /// view of it carries the revisions it was taken at, so a later edit made on it is checked
-    /// against the session as it is then.
+    /// The working inputs of the workspace and the worker that prepares them.
     pub(crate) fn preparations(&self) -> &Arc<Preparations> {
         &self.preparations
     }
@@ -536,6 +534,9 @@ impl Workspace {
         (session.clone(), generation)
     }
 
+    /// A copy of the session as it is now, to work out or read without holding the lock, with the
+    /// worked-result cache and its generation. Every view of the copy carries the revisions it was
+    /// taken at, so a later edit made on it is checked against the session as it is then.
     pub(crate) fn worked_snapshot(&self) -> WorkedSnapshot {
         let live = self.lock();
         let (generation, cache) = self.preparations.worked_snapshot();

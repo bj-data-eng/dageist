@@ -261,9 +261,9 @@ export interface StepRequests {
   readonly setRoot: (path: Path, root: RootRequest) => EditRequest;
   readonly setRootFunction: (path: Path, entry: string) => EditRequest;
   /**
-   * Makes the function `entry` what the expression begins with, with the expression up to the
-   * method at `path`, or what it begins with where `path` is that, as its first value, and the
-   * methods after `path` carrying on after it.
+   * Makes the function `entry` the root of the expression. Its first value is the expression up to
+   * the method at `path`, or the old root alone where `path` is the root. The methods after `path`
+   * carry on after it.
    */
   readonly wrapExpression: (path: Path, entry: string) => EditRequest;
   readonly insertMethod: (

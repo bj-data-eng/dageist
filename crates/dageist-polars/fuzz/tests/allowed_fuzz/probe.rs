@@ -261,7 +261,7 @@ fn literal(integer: i64) -> Option<Expression> {
     checked_expression(Root::Call(lit), Vec::new()).ok()
 }
 
-/// The expression through the call that `at` names: the first call, or the methods up to the one;
+/// The expression through the call that `at` names: the root, or the methods up to the one;
 /// the whole expression for `None`.
 fn expression_up_to(expression: &Expression, at: Option<&Segment>) -> Option<Expression> {
     match at {
@@ -570,7 +570,7 @@ pub fn same_reason(source: &Source, tables: &str, probe: &str) -> bool {
         }
         // A count that is an operand beside other values, or that a window is given, is refused as
         // lengths that do not match.
-        Source::Rule(rule) if COUNT_MEETING_RULES.contains(rule) => is_a_refusal_of_lengths(probe),
+        Source::Rule(rule) if COUNT_MATCHING_RULES.contains(rule) => is_a_refusal_of_lengths(probe),
         // Polars finds no dtype that two zones have in common, and says it of a comparison as it
         // does of a difference or a fill.
         Source::Rule(rule) if *rule == ZONE_RULE => {
@@ -582,7 +582,7 @@ pub fn same_reason(source: &Source, tables: &str, probe: &str) -> bool {
 
 /// The rules about a count of values that the data or the arguments decide, which Polars meets
 /// where a call is given values of other lengths than it takes.
-const COUNT_MEETING_RULES: [&str; 2] = ["values-meet-in-count", "window-input-is-not-counted"];
+const COUNT_MATCHING_RULES: [&str; 2] = ["values-meet-in-count", "window-input-is-not-counted"];
 
 /// How the tables word the reason of an expression whose count of values may not end an expression
 /// where the context takes only a scalar or one value per row.
@@ -679,16 +679,16 @@ fn enclosing_probe(found: &Found) -> Option<Probe> {
     let at = found.path.get(consumed)?;
     let held = location_of_the_subexpression(found, false);
     // A predicate of a condition is an operand of the condition, which its values complete: a
-    // condition of literal values with the predicate stands where the expression beginning with the
-    // condition's first call would.
+    // condition of literal values with the predicate stands where the expression with the
+    // condition's root would.
     if matches!(at, Segment::Root)
         && matches!(
             found.path.get(consumed + 1),
             Some(Segment::Parameter(name)) if name == "predicates"
         )
     {
-        let started = held.then(Segment::Root);
-        let inside = started
+        let root_at = held.then(Segment::Root);
+        let inside = root_at
             .clone()
             .then(Segment::Parameter("predicates".to_owned()))
             .then(Segment::Item(0));
@@ -696,7 +696,7 @@ fn enclosing_probe(found: &Found) -> Option<Probe> {
             subexpression: condition_of(found.expression.clone())?,
             filter: false,
             before: None,
-            at: vec![started, inside],
+            at: vec![root_at, inside],
         });
     }
     Some(Probe {
@@ -710,7 +710,7 @@ fn enclosing_probe(found: &Found) -> Option<Probe> {
 /// The name an expression is written under where no call of it renames it: a literal is `literal`,
 /// a column is its own name, and a struct is named as its first input is.
 fn name_written(expression: &Expression) -> Option<String> {
-    // An expression keeps the name its first call gives it unless a call renames it or reads a
+    // An expression keeps the name its root gives it unless a call renames it or reads a
     // field.
     let keeps_its_name = expression.methods().iter().all(|method| {
         let id = method.entry_id();
@@ -753,7 +753,7 @@ fn writers_of_a_name_probe(found: &Found, refused: &Refused) -> Option<Probe> {
     let Root::Call(root) = found.expression.root() else {
         return None;
     };
-    // Each writer stands as its first call, which gives the name it writes, without the calls that
+    // Each writer stands as its root, which gives the name it writes, without the calls that
     // go on from it and that Polars may refuse before it meets the names.
     let kept: Vec<Value> = match root.argument("exprs")? {
         Value::List(items) => items
@@ -809,7 +809,7 @@ fn probe_of_the_subexpression(found: &Found, source: &Source) -> Option<Probe> {
                 || *rule == ROLLING_SAMPLES_RULE
                 || *rule == ROLLING_KEY_RULE
                 || *rule == ROLLING_STRUCT_RULE
-                || COUNT_MEETING_RULES.contains(rule) =>
+                || COUNT_MATCHING_RULES.contains(rule) =>
         {
             expression_probe(found)
         }
@@ -1106,7 +1106,7 @@ pub fn expression_through_the_refused_call(
 
 /// The cases that ask Polars about the subexpression the tables refused, alone, as [`settle`] does,
 /// without asking: the case of the subexpression, and the case of what stands before the refused
-/// call in it, which is `None` where the call is the first call of the expression. `None` where the
+/// call in it, which is `None` where that call is the root of the expression. `None` where the
 /// subexpression has no probe.
 pub fn cases_of_the_subexpression(case: &Case, refused: &Refused) -> Option<Subexpression> {
     let found = find(case, &refused.location)?;
@@ -1369,7 +1369,7 @@ pub fn settle_on_a_value(
     })
 }
 
-/// Asks Polars about a function that begins an expression, which the tables refused for what it is
+/// Asks Polars about a root function, which the tables refused for what it is
 /// given, with a column of the dtype of each argument that Polars cannot fold, skip or leave null
 /// as it can the argument: first with each literal it is given a column of its dtype, which Polars
 /// folds when the call is asked alone, and then with every argument a column of the dtype that
@@ -2034,7 +2034,7 @@ pub fn settle_by_values_that_differ(case: &Case, refused: &Refused) -> Option<Se
 fn is_refused_for_its_predicate(case: &Case, location: &Location) -> bool {
     let path = location.path();
     // The predicate is the item after the last `predicates` the location goes through, and that is
-    // a condition's where a call of an expression holds it, the first call or a method, and not the
+    // a condition's where a call of an expression holds it, the root or a method, and not the
     // step's own, which a filter holds.
     let Some(at) = path
         .iter()
@@ -2107,7 +2107,7 @@ fn replaced_deep_in_value(value: &Value, path: &[Segment], with: &Expression) ->
     }
 }
 
-/// `expression` with the expression that `path` leads to, from its first call or one of its methods
+/// `expression` with the expression that `path` leads to, from its root or one of its methods
 /// and through the arguments of that call, however deep, replaced by `with`.
 fn replaced_deep(
     expression: &Expression,
@@ -2193,7 +2193,7 @@ fn condition_alone(expression: &Expression) -> Option<Expression> {
     checked_expression(expression.root().clone(), methods).ok()
 }
 
-/// `expression` with the expression that `path` leads to, from its first call or one of its methods
+/// `expression` with the expression that `path` leads to, from its root or one of its methods
 /// and through the arguments of that call, replaced by `with`.
 fn replaced_through(
     expression: &Expression,
@@ -3374,7 +3374,7 @@ mod tests {
     }
 
     #[test]
-    fn a_first_call_given_a_literal_is_settled_by_polars_refusing_it_given_a_column() {
+    fn a_root_given_a_literal_is_settled_by_polars_refusing_it_given_a_column() {
         // `join(right_on=[datetime(1, from_epoch(lit(null, List(Int64))), rk).len()])`: the tables
         // refuse the count of a null list for the dtype of the list, Polars never evaluates what
         // the length of a call is the length of, and allows the literal where the call is asked
@@ -3395,7 +3395,7 @@ mod tests {
     }
 
     #[test]
-    fn a_first_call_given_a_condition_that_no_row_takes_is_settled_by_polars_refusing_a_column() {
+    fn a_root_given_a_condition_that_no_row_takes_is_settled_by_polars_refusing_a_column() {
         // `with_columns(from_epoch(when(h <= a).then(time()), "ns"))` of a column `a` that is all
         // null: no row takes the condition, which has no `otherwise`, so the count meets only nulls
         // and Polars allows what the tables refuse for the dtype `Time`. Given a column of that
@@ -3415,7 +3415,7 @@ mod tests {
     }
 
     #[test]
-    fn a_first_call_is_not_settled_where_polars_allows_it_given_a_column_too() {
+    fn a_root_is_not_settled_where_polars_allows_it_given_a_column_too() {
         // The tables refused a count of an integer that Polars allows for an integer column as
         // well, so the literal is no reason, and the subexpression is evaluated and accepted.
         let case = Case::decode(
@@ -3571,8 +3571,8 @@ mod tests {
 
     #[test]
     fn a_call_given_no_known_dtype_after_a_call_polars_refuses_settles_nothing() {
-        // The sum of strings is refused by Polars at the first call, so its refusal is not the
-        // second call's.
+        // The sum of strings is refused by Polars at the first method, so its refusal is not the
+        // second one's.
         let case = in_a_position(
             "LazyFrame.select",
             "exprs",
@@ -3996,8 +3996,8 @@ mod tests {
     }
 
     /// `sort(by=[when(predicate).then(value) methods])` on a `String` and a `List(Int64)`, the
-    /// condition being the first call of the key. `methods` follow it, each written as a call
-    /// without arguments, and `otherwise` ends the condition when there is one.
+    /// condition's `when` being the root of the key. `methods` follow the condition, each written
+    /// as a call without arguments, and `otherwise` ends the condition when there is one.
     fn sorted_by_a_condition(
         predicate: &str,
         value: &str,
@@ -4348,7 +4348,7 @@ mod tests {
         for (source, tables) in [
             (
                 &rule,
-                "Operands must be one value or as long as one another, and `new` and `default` of `replace` and `replace_strict` one value where the expression is one. Use an aggregation such as `first`.",
+                "Operands must be scalars or as long as one another, and `new` and `default` of `replace` and `replace_strict` a scalar where the expression is one. Use an aggregation such as `first`.",
             ),
             (
                 &window,

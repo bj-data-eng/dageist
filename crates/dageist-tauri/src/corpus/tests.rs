@@ -33,12 +33,11 @@ fn documents() -> Vec<&'static Reported> {
     parts().iter().flat_map(|part| &part.documents).collect()
 }
 
-/// Every call of every expression in the corpus.
 /// The integers and floats an argument writes, one written as a string included.
-fn numbers_written(value: &Value) -> Vec<f64> {
+fn numeric_values_written(value: &Value) -> Vec<f64> {
     match value {
-        Value::Integer(number) => vec![*number as f64],
-        Value::Float(number) => vec![*number],
+        Value::Integer(integer) => vec![*integer as f64],
+        Value::Float(float) => vec![*float],
         Value::String(string) => string.trim().parse::<f64>().into_iter().collect(),
         Value::Expression(expression) => {
             let root = match expression.root() {
@@ -48,16 +47,16 @@ fn numbers_written(value: &Value) -> Vec<f64> {
             root.into_iter()
                 .chain(expression.methods())
                 .flat_map(|call| call.arguments())
-                .flat_map(|given| numbers_written(given.value()))
+                .flat_map(|given| numeric_values_written(given.value()))
                 .collect()
         }
-        Value::List(items) => items.iter().flat_map(numbers_written).collect(),
+        Value::List(items) => items.iter().flat_map(numeric_values_written).collect(),
         Value::Pairs(pairs) => pairs
             .iter()
             .flat_map(|(key, entry)| {
-                numbers_written(key)
+                numeric_values_written(key)
                     .into_iter()
-                    .chain(numbers_written(entry))
+                    .chain(numeric_values_written(entry))
             })
             .collect(),
         _ => Vec::new(),
@@ -81,10 +80,10 @@ fn no_sample_of_the_corpus_holds_a_numeric_argument_past_3() {
                 samples += 1;
                 for name in ["n", "fraction"] {
                     if let Some(given) = call.argument(name) {
-                        for number in numbers_written(given) {
+                        for value in numeric_values_written(given) {
                             assert!(
-                                number <= 3.0,
-                                "{file}: {} gives {name} the numeric value {number}",
+                                value <= 3.0,
+                                "{file}: {} gives {name} the numeric value {value}",
                                 case.name
                             );
                         }
@@ -250,10 +249,10 @@ fn every_root_function_and_every_call_of_a_condition_is_held_where_the_engine_al
     let root = grid.after_at(After::Root);
     for (number, entry) in grid.entries.iter().enumerate() {
         let id = entry.id().as_str();
-        let at_start = (0..grid.contexts.len())
+        let at_root = (0..grid.contexts.len())
             .any(|context| matches!(grid.cell(context, root, number), Cell::Allowed { .. }));
         match entry.applies() {
-            Applies::Function | Applies::Condition if at_start => {
+            Applies::Function | Applies::Condition if at_root => {
                 assert!(
                     held().iter().any(|fact| fact.entry == id
                         && fact.follows == Follows::Root
@@ -544,7 +543,7 @@ const NOT_HELD: &[(&str, &str)] = &[
     ),
     (
         "ewm-key-matches-the-values",
-        "no document the corpus plans gives the key of an exponentially weighted method of a `Duration` as one value beside many values or many beside one; the grid of the keys holds each cell of it to Polars",
+        "no document the corpus plans gives the key of an exponentially weighted method of a `Duration` as a scalar beside many values or many beside a scalar; the grid of the keys holds each cell of it to Polars",
     ),
     (
         "decimal-scale-is-in-range",
@@ -572,7 +571,7 @@ const NOT_HELD: &[(&str, &str)] = &[
     ),
     (
         "rolling-key-matches-the-values",
-        "no document the corpus plans gives the key of a rolling window of a `Duration` as one value beside many values or many beside one; the grid of the keys holds each cell of it to Polars",
+        "no document the corpus plans gives the key of a rolling window of a `Duration` as a scalar beside many values or many beside a scalar; the grid of the keys holds each cell of it to Polars",
     ),
     (
         "rolling-min-samples-fits-the-window",
@@ -580,7 +579,7 @@ const NOT_HELD: &[(&str, &str)] = &[
     ),
     (
         "literal-beside-values-in-a-group",
-        "no document the corpus plans gives a method that maps a literal, or replaces the values of one, the values of a group or one value of an aggregate beside it; the grid of the kernels of a group holds each cell of it to Polars",
+        "no document the corpus plans gives a method that maps a literal, or replaces the values of one, the values of a group or an aggregation beside it; the grid of the kernels of a group holds each cell of it to Polars",
     ),
     (
         "lookup-list-is-typed",
@@ -628,7 +627,7 @@ const NOT_HELD: &[(&str, &str)] = &[
     ),
     (
         "folded-function-is-no-join-key",
-        "the one document tried, a `Date` made of integer literals as a join's key, is refused by Polars as the tables record it before the rule is asked; another may hold it",
+        "no document the corpus plans joins on a `Datetime` or a `Duration` made of numeric literals; the editor's tests assert the refusal of each",
     ),
     (
         "group-window-reads-the-table",

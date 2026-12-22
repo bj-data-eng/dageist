@@ -1,5 +1,5 @@
-//! How a method of an expression decides how many values it gives, where that is neither one
-//! value nor as many as the table has rows.
+//! How a method of an expression decides how many values it gives, where the result is neither a
+//! scalar nor one value per row.
 //!
 //! The tables of allowed combinations measure a call on three rows and cannot say a count such as
 //! the first two values, or the values of a column that differ, or the values of a range, for the
@@ -25,12 +25,12 @@ pub enum Counting {
     /// indices or their counts. At most as many as the value it follows has.
     TheData,
     /// The runs of equal values the data decide: at most as many as the value it follows has.
-    /// The runs of one value are one run, which is a count of exactly one and not one value: Polars
+    /// The runs of one value are one run, which is a count of exactly one and not a scalar: Polars
     /// takes that run for a column of one row, which it refuses beside a column and as the input
     /// of a window. `rle` is counted so.
     TheRuns,
     /// The values where a condition holds, as many as the condition's values that are true: the
-    /// predicate broadcasts even one value to each of its own. `arg_where` gives the indices of
+    /// predicate broadcasts even a scalar to each of its own. `arg_where` gives the indices of
     /// them, as `arg_true` does.
     TheCondition,
     /// As many as the values of an argument: the indices `gather` takes, the elements that
@@ -58,16 +58,16 @@ pub enum Counting {
     /// value): `sample`. A fraction, and an `n` that is not an integer literal without an explicit
     /// dtype or with an integer dtype, give a count that the walk does not say.
     Sampled,
-    /// As many values as the arguments fix, where a function begins an expression: the bounds and
-    /// the step or interval of a range, the number of samples of a linear space, the times a value
-    /// is repeated, and the ones or the zeros made. The walk works the count out of the literal
-    /// arguments.
+    /// As many values as the arguments fix, where a function is the root of an expression: the
+    /// bounds and the step or interval of a range, the number of samples of a linear space, the
+    /// times a value is repeated, and the ones or the zeros made. The walk works the count out
+    /// of the literal arguments.
     TheArguments,
 }
 
 impl Counting {
     /// What decides how many values the call of `entry` gives, with the options it is given set
-    /// as `(parameter, word)` pairs, if the count is not one value or the table's rows.
+    /// as `(parameter, word)` pairs, if the result is not a scalar or one value per row.
     #[must_use]
     pub fn of(entry: &Entry, options: &[(&str, &str)]) -> Option<Self> {
         Some(match entry.id().as_str() {

@@ -23,7 +23,7 @@ const REWRITES: [Rewrite; 9] = [
     the_name_of_a_series_at_the_end,
     the_names_of_two_series_compared,
     the_column_and_values_of_a_failed_conversion,
-    the_column_of_a_function_that_expects_numbers,
+    the_column_of_a_function_that_expects_numeric_expressions,
     the_names_of_the_columns_concat_arr_joins,
     the_operands_of_an_arithmetic_refused,
     the_name_of_a_duplicate,
@@ -89,7 +89,7 @@ fn the_column_and_values_of_a_failed_conversion(error: &str) -> Option<String> {
 
 /// `'horizontal_mean' expects numeric expressions, found "a" (dtype=X)`: the name goes, and the
 /// dtype after it stays.
-fn the_column_of_a_function_that_expects_numbers(error: &str) -> Option<String> {
+fn the_column_of_a_function_that_expects_numeric_expressions(error: &str) -> Option<String> {
     let (said, rest) = error.split_once(" expects numeric expressions, found \"")?;
     said.starts_with('\'').then_some(())?;
     let (name, dtype) = rest.split_once("\" (dtype=")?;

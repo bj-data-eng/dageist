@@ -155,9 +155,9 @@ mod tests {
         assert!(date == key(string).unwrap());
         assert!(date != pattern);
 
-        let literal = |number| {
-            let number = FiniteFloat::new(number).unwrap();
-            let value = WireLiteralValue::from_model(&LiteralValue::Float(number));
+        let literal = |float| {
+            let float = FiniteFloat::new(float).unwrap();
+            let value = WireLiteralValue::from_model(&LiteralValue::Float(float));
             QuestionKey::of(&WireOperation::Ask(WireQuery::LiteralDtype { value })).unwrap()
         };
         assert!(literal(0.0) != literal(-0.0));

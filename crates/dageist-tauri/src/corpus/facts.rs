@@ -11,7 +11,7 @@ use super::documents::{Held, held_at};
 /// What a call of an expression follows, as the walk reports it.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub(super) enum Follows {
-    /// No value: the call begins the expression.
+    /// No value: the call is the root of the expression.
     Root,
     /// A value of this class of dtype, with this result length, in the word the tables use.
     Value {
@@ -136,8 +136,8 @@ pub(super) fn facts(documents: &[&Reported]) -> Vec<Fact> {
                     }
                 });
                 let calls = walked["calls"].as_array().expect("calls");
-                // The walk has a call for what the expression begins with, though one that is no
-                // call has no entry.
+                // The walk has a call for the root of the expression, though a root that is no call
+                // has no entry.
                 let root = match expression.root() {
                     Root::Call(call) => Some(call),
                     Root::Input(_) | Root::Hole => None,

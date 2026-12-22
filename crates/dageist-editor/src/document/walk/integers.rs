@@ -12,7 +12,7 @@ use dageist_catalog::allowed::{Representative, ResultLength};
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{Call, Dtype, EngineError, Expression, Root, ScalarValue, Value};
 
-/// The whole-number dtypes a column may have, which a comparison of missing values with a literal
+/// The integer dtypes a column may have, which a comparison of missing values with a literal
 /// is decided for or kept by their own bounds.
 const INTEGERS: [Representative; 10] = [
     Representative::Int8,
@@ -27,21 +27,21 @@ const INTEGERS: [Representative; 10] = [
     Representative::UInt128,
 ];
 
-/// Whether a dtype of integers holds `number`: it casts to the dtype and keeps its value.
+/// Whether a dtype of integers holds `integer`: it casts to the dtype and keeps its value.
 /// `Int128` holds every integer that fits 128 signed bits, and `UInt128` every one from zero
 /// up to that, the ones above it being [`ComparedLiteral::AboveSigned`], which a string or a float
 /// given the dtype of `UInt128` can be.
-const fn holds_strictly(dtype: Representative, number: i128) -> bool {
+const fn holds_strictly(dtype: Representative, integer: i128) -> bool {
     match dtype {
-        Representative::Int8 => number >= i8::MIN as i128 && number <= i8::MAX as i128,
-        Representative::Int16 => number >= i16::MIN as i128 && number <= i16::MAX as i128,
-        Representative::Int32 => number >= i32::MIN as i128 && number <= i32::MAX as i128,
-        Representative::Int64 => number >= i64::MIN as i128 && number <= i64::MAX as i128,
-        Representative::UInt8 => number >= 0 && number <= u8::MAX as i128,
-        Representative::UInt16 => number >= 0 && number <= u16::MAX as i128,
-        Representative::UInt32 => number >= 0 && number <= u32::MAX as i128,
-        Representative::UInt64 => number >= 0 && number <= u64::MAX as i128,
-        Representative::UInt128 => number >= 0,
+        Representative::Int8 => integer >= i8::MIN as i128 && integer <= i8::MAX as i128,
+        Representative::Int16 => integer >= i16::MIN as i128 && integer <= i16::MAX as i128,
+        Representative::Int32 => integer >= i32::MIN as i128 && integer <= i32::MAX as i128,
+        Representative::Int64 => integer >= i64::MIN as i128 && integer <= i64::MAX as i128,
+        Representative::UInt8 => integer >= 0 && integer <= u8::MAX as i128,
+        Representative::UInt16 => integer >= 0 && integer <= u16::MAX as i128,
+        Representative::UInt32 => integer >= 0 && integer <= u32::MAX as i128,
+        Representative::UInt64 => integer >= 0 && integer <= u64::MAX as i128,
+        Representative::UInt128 => integer >= 0,
         _ => true,
     }
 }
@@ -66,7 +66,7 @@ pub(super) enum ComparedLiteral {
 
 /// The literal that `call` makes, if it is `lit`. Given a dtype it is what the step engine makes,
 /// which is `cast_literal`: the value cast strictly to the dtype, so a float given a dtype of
-/// integers is an integer, and a string given a number's dtype is that number.
+/// integers is an integer, and a string given a numeric dtype is the numeric value it casts to.
 fn literal_of(
     call: &Call,
     questions: QuestionContext<'_>,
@@ -79,8 +79,8 @@ fn literal_of(
     };
     Ok(match call.argument("dtype") {
         None => Some(match value {
-            Value::Integer(number) => ComparedLiteral::IntegerWithoutDtype(*number),
-            Value::Float(number) => ComparedLiteral::FloatWithoutDtype(*number),
+            Value::Integer(integer) => ComparedLiteral::IntegerWithoutDtype(*integer),
+            Value::Float(float) => ComparedLiteral::FloatWithoutDtype(*float),
             _ => ComparedLiteral::Other,
         }),
         Some(Value::Dtype(dtype)) => {
@@ -122,21 +122,21 @@ pub(super) fn integer_value(value: &ScalarValue) -> Option<i128> {
     }
 }
 
-/// Whether Polars decides a comparison of missing values of a column of `column`, a dtype of whole
-/// numbers, with `literal`, while it coerces the types, for no value of the column is the
-/// literal. It follows `coerce_comparison_literal` of Polars 2.2.0:
+/// Whether Polars decides a comparison of missing values of a column of `column`, an integer dtype,
+/// with `literal`, while it coerces the types, for no value of the column is the literal. It
+/// follows `coerce_comparison_literal` of Polars 2.2.0:
 ///
-/// - A literal of 32 or 64 bit floats is read as the number it is, where that number casts to the
+/// - A literal of 32 or 64 bit floats is read as the value it is, where that value casts to the
 ///   float exactly: below 2^24 for 32 bit floats where the supertype of the column and the literal
 ///   is a 32 bit float, as it is for the 8 and 16 bit integers, and below 2^53 otherwise. A float
-///   with a non-zero fractional part, or an integer the column cannot hold, is decided. A number
+///   with a non-zero fractional part, or an integer the column cannot hold, is decided. A value
 ///   that casts inexactly is kept.
 /// - A literal of 16 bit floats or of `Boolean`, or of any non-numeric dtype, is kept.
 /// - A literal of integers is decided where the column cannot hold it. It is never for a column of
 ///   `UInt128`, which has no supertype with a signed literal, and not where it has the dtype of the
 ///   column.
-/// - A literal that is no dtype of its own is the number it is: an integer of a dtype that adapts
-///   to the column, or a float that is a 64 bit float.
+/// - A literal without an explicit dtype is the numeric value it is: an integer of a dtype that
+///   adapts to the column, or a float that is a 64 bit float.
 ///
 /// A comparison with `UInt128` of an integer given as a float literal is decided where it is
 /// negative, as it is not where it is given as an integer literal.
@@ -145,7 +145,7 @@ pub(super) fn decides(column: Representative, literal: ComparedLiteral) -> bool 
         return false;
     }
     // The floats that Polars rounds to integers: the value as the float holds it, and the
-    // number below which an integer casts to the float exactly.
+    // bound below which an integer casts to the float exactly.
     let rounded = |value: f64, exact_below: f64| {
         if value.is_nan() || value.abs() >= exact_below {
             return false;
@@ -154,9 +154,9 @@ pub(super) fn decides(column: Representative, literal: ComparedLiteral) -> bool 
         floor != value || !holds_strictly(column, floor as i128)
     };
     match literal {
-        // `UInt128` holds every number a document can write, even a negative one.
-        ComparedLiteral::IntegerWithoutDtype(number) => {
-            column != Representative::UInt128 && !holds_strictly(column, i128::from(number))
+        // `UInt128` holds every integer a document can write, even a negative one.
+        ComparedLiteral::IntegerWithoutDtype(integer) => {
+            column != Representative::UInt128 && !holds_strictly(column, i128::from(integer))
         }
         ComparedLiteral::FloatWithoutDtype(value) => rounded(value, 2f64.powi(53)),
         ComparedLiteral::Float { value, narrow } => {
@@ -192,17 +192,17 @@ pub(super) fn decides(column: Representative, literal: ComparedLiteral) -> bool 
     }
 }
 
-/// What the walk makes of a comparison of missing values with a number.
+/// What the walk makes of a comparison of missing values with a numeric literal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Fold {
-    /// Polars keeps the comparison, or it holds no number that Polars decides it for.
+    /// Polars keeps the comparison, or it holds no numeric literal that Polars decides it for.
     Kept,
     /// Polars decides the comparison for a value in each row of a column of integers, none of which
-    /// is the number: the number has a non-zero fractional part, or the dtype of the column cannot
-    /// hold it.
+    /// is the literal: the literal has a non-zero fractional part, or the dtype of the column
+    /// cannot hold it.
     Repeats,
     /// An integer that some dtype cannot hold, or a float with a non-zero fractional part, where
-    /// what is compared is not a value for each row of a dtype that is known: if it is one value,
+    /// what is compared is not a value for each row of a dtype that is known: if it is a scalar,
     /// the dtype of the value decides whether Polars keeps the comparison or leaves a plain
     /// constant, which the walk does not follow, and a limit of the fuzz tests covers it.
     Undecided,
@@ -210,8 +210,8 @@ pub(super) enum Fold {
 
 /// What Polars makes of the comparison of missing values that is the method `at` of `expression`,
 /// where `receiver` is what the expression gives before it and `arguments` are what the method is
-/// given. The number is the operand of the method or, where the expression begins with the number,
-/// the first call, and what is compared with it is the other of the two.
+/// given. The numeric literal is the operand of the method or the root of the expression, and what
+/// is compared with it is the other of the two.
 pub(super) fn fold_of_a_missing_comparison(
     expression: &Expression,
     at: usize,
@@ -224,8 +224,8 @@ pub(super) fn fold_of_a_missing_comparison(
         return Ok(Fold::Kept);
     }
     // What is compared, and the literals it is compared with: the value the expression has come to
-    // with the operands of the method, and, where the expression begins with a literal, the operand
-    // it is given with the first call.
+    // with the operands of the method, and, where the root of the expression is a literal, the
+    // operand that literal is compared with.
     let mut compared: Vec<(Option<Representative>, ResultLength, Vec<ComparedLiteral>)> =
         Vec::new();
     if let Cur::Value {
@@ -316,7 +316,7 @@ pub(super) fn is_a_negative_integer(expression: &Expression) -> bool {
     expression.methods().is_empty()
         && matches!(expression.root(), Root::Call(root)
             if root.entry_id() == "polars.lit"
-                && matches!(root.argument("value"), Some(Value::Integer(number)) if *number < 0))
+                && matches!(root.argument("value"), Some(Value::Integer(integer)) if *integer < 0))
 }
 
 /// Whether `call` is a replacement of values.
@@ -329,7 +329,7 @@ pub(super) fn is_a_replacement(call: &Call) -> bool {
 /// elementwise only where they are literals, which is how one is written, and refuses a join's
 /// key that is given a column. Its default may be a column, which it takes a value of for each
 /// row. A comparison with a null that Polars folds drops what it follows and is given where
-/// that is one value, as it does an aggregate, so a replacement there is never met.
+/// that is a scalar, as it does an aggregate, so a replacement there is never met.
 pub(super) fn holds_a_replacement_of_columns(expression: &Expression) -> bool {
     holds_what_polars_evaluates(expression, &|call| {
         is_a_replacement(call)

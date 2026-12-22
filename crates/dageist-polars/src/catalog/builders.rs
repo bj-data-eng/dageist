@@ -45,7 +45,7 @@ pub enum Build {
     GroupedEnd(fn(LazyGroupBy, &Arguments) -> Result<LazyFrame, BuildError>),
     /// Makes an expression from its arguments alone.
     Function(fn(&Arguments) -> Result<Expr, BuildError>),
-    /// Starts a condition from its arguments alone: `when`.
+    /// Makes the root of a condition from its arguments alone: `when`.
     Condition(fn(&Arguments) -> Result<Conditional, BuildError>),
     /// Continues the condition it follows: `then`, or a further `when`. The
     /// method that cannot follow the condition's state is refused.

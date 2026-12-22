@@ -240,9 +240,9 @@ fn a_list_for_each_item_is_at_the_default_only_when_it_has_a_scalar_for_each_ite
 }
 
 #[test]
-fn a_number_is_the_default_of_an_expression_only_as_the_count_it_is_the_default_of() {
-    // `shift(n=1)` counts rows: an integer is that count. A float, a string and a number given to
-    // any other parameter are not what it holds by default.
+fn a_numeric_literal_is_the_default_of_an_expression_only_as_the_count_it_is_the_default_of() {
+    // `shift(n=1)` counts rows: an integer is that count. A float, a string and a numeric literal
+    // given to any other parameter are not what it holds by default.
     let shifted = |n: Json| {
         defaulted(vec![step(
             "s",

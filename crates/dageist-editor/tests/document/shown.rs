@@ -5,10 +5,10 @@
 use dageist_editor::allowed::Literal;
 
 #[test]
-fn a_number_is_shown_as_python_writes_it() {
+fn a_numeric_literal_is_shown_as_python_writes_it() {
     // Python's `repr`: a whole float keeps its `.0`, the shortest digits that read back are
     // used, and an exponent only appears below 1e-4 and from 1e16, with a sign and two digits.
-    for (number, words) in [
+    for (float, words) in [
         (1.0, "1.0"),
         (0.1, "0.1"),
         (1e16, "1e+16"),
@@ -21,11 +21,11 @@ fn a_number_is_shown_as_python_writes_it() {
         (-0.0, "-0.0"),
         (100.0, "100.0"),
     ] {
-        assert_eq!(Literal::Float(number).shown(), words, "{number:e}");
+        assert_eq!(Literal::Float(float).shown(), words, "{float:e}");
     }
     // An integer is its digits.
-    for number in [0, 7, -3, i64::MAX, i64::MIN] {
-        assert_eq!(Literal::Integer(number).shown(), number.to_string());
+    for integer in [0, 7, -3, i64::MAX, i64::MIN] {
+        assert_eq!(Literal::Integer(integer).shown(), integer.to_string());
     }
 }
 

@@ -185,8 +185,8 @@ fn refused_by(walk: &Walk) -> Option<&'static str> {
 #[test]
 fn a_function_gives_its_dtype_from_the_supertype_of_its_expressions() {
     // Python Polars 2.2.0: an integer with a float is a float for the sum, the least, the mean
-    // and the first that is not null, a string beside a number is a string, and the others are
-    // Booleans.
+    // and the first that is not null, a string beside a numeric value is a string, and the others
+    // are Booleans.
     for (function, expressions, dtype) in [
         (
             "polars.sum_horizontal",
@@ -319,7 +319,7 @@ fn datetimes_in_two_zones_are_refused_where_the_call_needs_a_supertype_not_where
         vec![datetime_in("UTC"), datetime_in("Europe/Berlin")],
     );
     assert_eq!(text.refusal(), None);
-    // `Datetime` literals are one value, and so is the string they are made into.
+    // `Datetime` literals are scalars, and so is the string they are made into.
     assert_eq!(
         gives(&text),
         select_after(Representative::String, ResultLength::Scalar)
@@ -338,12 +338,12 @@ fn a_predicate_that_is_the_call_is_a_boolean_where_the_call_gives_one() {
         Some(&Ending::Allowed)
     );
     // The sum of integers is no predicate.
-    let number = filtering(
+    let integers = filtering(
         "polars.sum_horizontal",
         vec![column_argument("a"), column_argument("a")],
     );
     assert_eq!(
-        number.refusal().map(|walked| walked.refusal().source()),
+        integers.refusal().map(|walked| walked.refusal().source()),
         Some(RefusalSource::Rule(Rule::FilterPredicateIsBoolean))
     );
 }
@@ -737,21 +737,21 @@ fn a_call_gives_no_dtype_in_full_where_the_supertype_is_not_known() {
         truncating(),
     );
     assert_eq!(followed.refusal(), None);
-    for (column, number) in [
+    for (column, literal) in [
         ("t_us", integer_literal(1)),
         ("m1", integer_literal(1)),
         ("u_us", integer_literal(1)),
     ] {
         let open = selecting(
             "polars.min_horizontal",
-            vec![column_argument(column), number.clone()],
+            vec![column_argument(column), literal.clone()],
         );
         assert!(open.not_known().is_some(), "{column}");
         assert_eq!(dtype_given(&open), None, "{column}");
         let followed = selecting_then(
             &engine,
             "polars.min_horizontal",
-            vec![column_argument(column), number],
+            vec![column_argument(column), literal],
             truncating(),
         );
         assert_eq!(followed.refusal(), None, "{column}");
@@ -945,9 +945,9 @@ fn a_sum_that_does_not_ignore_nulls_adds_lists_as_they_are_whatever_they_are_bes
             )]) }),
         ))
     };
-    // Python Polars 2.2.0 takes a list, an array or a null beside one another of numbers, and gives
-    // a dtype the walk does not say; it refuses a list of strings or of dates whatever the Boolean
-    // is.
+    // Python Polars 2.2.0 takes a list, an array or a null beside one another of numeric values,
+    // and gives a dtype the walk does not say; it refuses a list of strings or of dates
+    // whatever the Boolean is.
     for (first, second) in [("n", "l"), ("l", "r3"), ("r3", "l"), ("l", "l")] {
         let walk = summing(first, second, false);
         assert_eq!(walk.refusal(), None, "{first} beside {second}");

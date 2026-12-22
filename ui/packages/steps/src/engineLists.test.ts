@@ -151,10 +151,10 @@ describe('the group of functions that may hold the expression so far', () => {
 });
 
 /** The rows that offer what was typed as the engine parsed it, in the fixture the host wrote. */
-function rowsOf(typed: string, fixture: unknown, starts = false) {
+function rowsOf(typed: string, fixture: unknown, asRoot = false) {
   return readingRows(
     typed,
-    { state: 'ready', answer: prepareReadings(decodeReadings(fixture), starts) },
+    { state: 'ready', answer: prepareReadings(decodeReadings(fixture), asRoot) },
     () => undefined,
   );
 }

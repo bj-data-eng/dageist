@@ -231,7 +231,7 @@ describe('the methods the engine offers after a timestamp', () => {
   });
 });
 
-describe('the calls the engine offers at the beginning of an expression', () => {
+describe('the calls the engine offers at the root of an expression', () => {
   it('are the functions and the methods of a condition, each with who refused it', () => {
     const families = prepareOffers(catalogue, atRoot, ['function', 'condition']);
     expect(families.map((family) => [family.key, family.offers.length])).toEqual([
@@ -251,14 +251,14 @@ describe('the calls the engine offers at the beginning of an expression', () => 
   it('are every root function of an expression, `when` first and the others by the words the catalogue gives them', () => {
     const rows = rootOffers(catalogue, atRoot);
     const names = rows.map((row) => row.name);
-    // `when` begins most expressions that are more than a value, and the rest follow in the
+    // `when` is the root of most expressions that are more than a value, and the rest follow in the
     // catalogue's words.
     expect(names[0]).toBe('when');
     const others = names.slice(1);
     const ordered = others.slice();
     ordered.sort();
     expect(others).toEqual(ordered);
-    // The 40 functions an expression begins with besides a column and a literal, and `when`.
+    // The 40 root functions besides a column and a literal, and `when`.
     expect(rows).toHaveLength(41);
     for (const name of [
       'all_horizontal',
@@ -312,7 +312,7 @@ describe('the functions the engine says may hold an expression of integers', () 
   const rows = wrapOffers(catalogue, wrapsAfterIntegers);
   const named = (name: string) => rows.find((row) => row.name === name);
 
-  it('are the functions an expression begins with, ordered as the list where an expression begins orders them', () => {
+  it('are the root functions of an expression, ordered as the list of root functions orders them', () => {
     const names = rows.map((row) => row.name);
     // A column and a literal are picked by name or by typing, never given an expression, and have
     // lists of their own.
@@ -324,8 +324,8 @@ describe('the functions the engine says may hold an expression of integers', () 
     const ordered = others.slice();
     ordered.sort();
     expect(others).toEqual(ordered);
-    // The same functions the list where an expression begins offers, so that every one the engine
-    // may refuse stays listed.
+    // The same functions the list of root functions offers, so that every one the engine may refuse
+    // stays listed.
     expect(names).toEqual(rootOffers(catalogue, atRoot).map((row) => row.name));
   });
 
@@ -373,10 +373,10 @@ describe('the candidates that fit a slot', () => {
   it('are each given the dtype the engine gave them, and whether an expression may end at them', () => {
     // The candidates are the ones the host's snapshot of the fits of a predicate was asked about.
     const boolean = columnCandidate('Boolean');
-    const number = columnCandidate('Int64');
+    const integer = columnCandidate('Int64');
     const candidates: CandidateRequest[] = [
       boolean,
-      number,
+      integer,
       input('Boolean'),
       input('Date', true),
       columnCandidate('Categorical'),
@@ -387,7 +387,7 @@ describe('the candidates that fit a slot', () => {
     // A predicate is a Boolean: every candidate may stand to be continued, and an integer may not
     // end it.
     expect(fit(boolean)).toEqual({ dtype: 'Boolean', reason: null, ends: { kind: 'allowed' } });
-    expect(fit(number)).toMatchObject({ dtype: 'Int64', reason: null, ends: { kind: 'refused' } });
+    expect(fit(integer)).toMatchObject({ dtype: 'Int64', reason: null, ends: { kind: 'refused' } });
     // What the tables cover no class of is not refused: it is left to the run.
     expect(fit(columnCandidate('Categorical'))).toEqual({ dtype: null, reason: null, ends: null });
   });
@@ -521,7 +521,7 @@ describe('where a slot stands', () => {
     expect(within(NO_CONTEXT_POSITIONS, null)).toEqual([]);
   });
 
-  it('begins an expression with a call that follows no value', () => {
+  it('asks for the root of an expression as a call that follows no value', () => {
     expect(rootRequest([{ kind: 'outer', name: 'sort' }])).toEqual({
       contextPositions: [{ kind: 'outer', name: 'sort' }],
       after: { kind: 'root' },
@@ -535,12 +535,12 @@ describe('how the engine parsed entered input', () => {
   const asArgument = decodeReadings(literalExpressionFixture);
 
   it('gives each reading the literal and the dtype the engine gave it', () => {
-    const [number, stringReading] = prepareReadings(asArgument, false);
-    expect(number).toMatchObject({
+    const [numeric, stringReading] = prepareReadings(asArgument, false);
+    expect(numeric).toMatchObject({
       kind: 'read',
       literal: { kind: 'float', value: 1.5, shown: '1.5' },
     });
-    expect(number).toMatchObject({ dtype: 'Float64' });
+    expect(numeric).toMatchObject({ dtype: 'Float64' });
     expect(stringReading).toEqual({
       kind: 'read',
       literal: { kind: 'string', value: '1.5', shown: '1.5' },
@@ -551,19 +551,19 @@ describe('how the engine parsed entered input', () => {
   });
 
   it('refuses a reading the tables refuse, with the engine’s reason', () => {
-    const [number] = prepareReadings(asArgument, false);
-    expect(number?.kind === 'read' ? number.reason : null).toContain('expected `String`');
+    const [numeric] = prepareReadings(asArgument, false);
+    expect(numeric?.kind === 'read' ? numeric.reason : null).toContain('expected `String`');
   });
 
-  it('says whether an expression may end at a reading only where the reading begins one', () => {
+  it('says whether an expression may end at a reading only where the reading is its root', () => {
     const [, stringReading] = prepareReadings(asArgument, true);
     expect(stringReading).toMatchObject({ kind: 'read', ends: { kind: 'allowed' } });
   });
 
-  it('says whether the expression a reading begins may end, not whether the call it is given to may', () => {
-    // `1.5` typed where it begins a filter's predicate and where it is the argument of `shift`: the
-    // call may end an expression and gives a value for each row, and the float and the string may
-    // not end a predicate.
+  it('says whether the expression with a reading as its root may end, not whether the call that takes it may', () => {
+    // `1.5` typed as the root of a filter's predicate and as the argument of `shift`: the call may
+    // end an expression and gives one value per row, and the float and the string may not end a
+    // predicate.
     const readings = prepareReadings(decodeReadings(literalRootAndArgumentFixture), true);
     expect(readings).toHaveLength(2);
     for (const reading of readings) {

@@ -6,7 +6,7 @@ use dageist_catalog::allowed::{Context, Representative};
 /// What an expression has so far, where an entry would follow it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum After {
-    /// No call yet: the entry would begin an expression.
+    /// No call yet: the entry would be the root of an expression.
     Root,
     /// A value of a dtype and of a result length: an expression method follows it.
     Value {

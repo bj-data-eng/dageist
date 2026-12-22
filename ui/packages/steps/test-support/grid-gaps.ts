@@ -46,13 +46,13 @@ export const census = decodeCensus(censusFixture);
 export const grid = decodeGrid(gridFixture);
 const node = decodeNode(nodeInputsFixture);
 
-/** What an expression begins with, and which positions of the grid it leads to. */
+/** The root of an expression, and which positions of the grid it leads to. */
 export interface Root {
   readonly kind: RootKind;
   readonly name: string;
   readonly expression: ExpressionView;
   /**
-   * Whether the position right after what the expression begins with is `after`: a value of this
+   * Whether the position right after the root of the expression is `after`: a value of this
    * class and shape, or a condition.
    */
   readonly leads: (after: AfterView) => boolean;
@@ -73,7 +73,7 @@ function valueAfter(
 }
 
 /**
- * What the engine parses typed input as, by the kind it makes an expression begin with: the
+ * What the engine parses typed input as, by the kind of root it makes: the
  * parsings the host wrote for an integer, for a float, for a string, a date, a Boolean and a list,
  * each with the class of dtype the engine gave it and the string typed to make it.
  */
@@ -83,8 +83,7 @@ const LITERALS: ReadonlyMap<
 > = literalReadings();
 
 /**
- * Reads the parsings of every `literal-*.json` the host wrote, by the kind each makes an expression
- * begin with.
+ * Reads the parsings of every `literal-*.json` the host wrote, by the kind of root each makes.
  */
 function literalReadings(): ReadonlyMap<
   RootKind,
@@ -111,7 +110,7 @@ function literalReadings(): ReadonlyMap<
   return made;
 }
 
-/** Returns the kind a numeric, string, Boolean or list literal makes an expression begin with. */
+/** Returns the kind of root a numeric, string, Boolean or list literal makes. */
 function literalRootKindOf(literal: LiteralView): RootKind {
   switch (literal.kind) {
     case 'integer':
@@ -147,8 +146,8 @@ function argumentOf(literal: LiteralView): ArgumentView {
 }
 
 /**
- * Returns what an expression begins with that holds what was typed as `kind` parses, which the
- * host's parsings say.
+ * Returns the root of an expression that holds what was typed as `kind` parses, which the host's
+ * parsings say.
  */
 function literalRoot(kind: RootKind): Root {
   const found = LITERALS.get(kind);
@@ -164,8 +163,7 @@ function literalRoot(kind: RootKind): Root {
 }
 
 /**
- * The first column of the table the steps begin from, the connected single value and the connected
- * list.
+ * The first column of the table the steps begin from, the connected value and the connected list.
  */
 const COLUMN = node.source.columns[0];
 const VALUE = node.inputs.find((connected) => connected.kind === 'value');
@@ -183,8 +181,7 @@ export const FUNCTIONS = [...catalogue.entries.values()].filter(
 );
 
 /**
- * Every kind of what an expression begins with that the editor has, as an expression with no
- * method after it.
+ * Every kind of root that the editor has, as an expression with no method after it.
  */
 export const ROOTS: readonly Root[] = [
   {
@@ -266,8 +263,8 @@ export function undrawnKind(parameter: ParameterView): string {
 }
 
 /**
- * Runs the model's functions for every cell of `grid`, everything an expression begins with that
- * leads to it and every entry allowed there, and returns the gaps it found.
+ * Runs the model's functions for every cell of `grid`, each root of an expression that leads to
+ * it and every entry allowed there, and returns the gaps it found.
  */
 export function findGaps(
   over: Grid,
@@ -310,14 +307,13 @@ export function findGaps(
           .flatMap((family) => family.offers)
           .flatMap((row) => (row.stoppedBy !== 'engine' ? [row.id] : [])),
       );
-      // A function the editor declares no expression can begin with has a row that is disabled
+      // A function the editor declares as the root of no expression has a row that is disabled
       // with the editor's reason, which is no way to pick it.
       const functions = new Set(
         rootOffers(using, view).flatMap((row) => (row.stoppedBy === null ? [row.id] : [])),
       );
 
-      // Whatever an expression begins with that leads here must have a way to add what the engine
-      // allows after it.
+      // Each root that leads here must have a way to add what the engine allows after it.
       const leading = after.kind === 'root' ? [] : roots.filter((root) => root.leads(after));
       for (const root of leading) {
         if (!actionsOfSlot(valueDrawing(root.expression, true), false).add) {
@@ -340,7 +336,7 @@ export function findGaps(
         if (reached && route.route === 'group' && route.group === 'functions') {
           reached = functions.has(id);
         }
-        // A method made with `when` is there only where the expression can begin with `when`.
+        // A method made with `when` is there only where `when` can be the root of the expression.
         if (reached && route.route === 'with') reached = rootsHere.includes('polars.when');
         if (!reached) note({ kind: 'entry', entry: id });
       }
@@ -375,7 +371,7 @@ export function findGaps(
 
 /**
  * Returns the gaps found that `declared` lacks, and the gaps declared that were not found, by cover
- * key. The grid finds the gaps of an entry, a position, what an expression begins with, a
+ * key. The grid finds the gaps of an entry, a position, the root of an expression, a
  * parameter and a kind of parameter; the other kinds are found by the tests that name them in
  * `FOUND_BY`.
  */

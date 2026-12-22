@@ -674,11 +674,11 @@ body {
 }
 
 /*
- * The block that is typed in: a name, a text value or a number. It holds a
- * real field, kept as wide as what is in it. Text is shown between quotation
- * marks that are drawn, not typed. What cannot be taken turns the block red.
- * At rest it is a block like any other. Typing empties its fill and rings it
- * in its own colour.
+ * The block that is typed in: a name, a string or a numeric literal. It holds a
+ * real field, kept as wide as what is in it. A string is shown between
+ * quotation marks that are drawn, not typed. What cannot be taken turns the
+ * block red. At rest it is a block like any other. Typing empties its fill and
+ * rings it in its own colour.
  */
 .type {
   --tone: var(--value);
@@ -761,8 +761,8 @@ body {
 
 /*
  * The slot that takes a value. At rest it shows its value as a block in the
- * colour of its kind: text between drawn quotation marks, a number or
- * nothing as a plain value, a column, a connected input, or a chain of its
+ * colour of its kind: a string between drawn quotation marks, a numeric literal or
+ * `None` as a plain value, a column, a connected input, or a chain of its
  * own. Several fields are several blocks a hair apart.
  */
 .slot {
@@ -790,7 +790,7 @@ body {
   border-radius: 0 var(--radius) var(--radius) 0;
 }
 
-.shown:is(.is-text, .is-number, .is-none) {
+.shown:is(.is-text, .is-numeric, .is-none) {
   --tone: var(--value);
 }
 

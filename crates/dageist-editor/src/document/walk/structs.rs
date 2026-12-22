@@ -215,7 +215,7 @@ impl Walker<'_> {
         None
     }
 
-    /// The precision and the scale of the decimal a first call gives, where its arguments decide
+    /// The precision and the scale of the decimal a root gives, where its arguments decide
     /// them.
     pub(super) fn root_decimal(&self, root: &Call) -> Option<(usize, usize)> {
         match self.root_dtype(root)?.as_ref() {
@@ -224,7 +224,7 @@ impl Walker<'_> {
         }
     }
 
-    /// The dtype of no class of the tables a first call gives, where its arguments decide it: the
+    /// The dtype of no class of the tables a root gives, where its arguments decide it: the
     /// column of a binary, a categorical or an enum.
     pub(super) fn root_opaque(&self, root: &Call) -> Option<Opaque> {
         Opaque::of(self.root_dtype(root)?.as_ref())
@@ -250,7 +250,7 @@ impl Walker<'_> {
             .flatten()
     }
 
-    /// The width of the array a first call gives, where its arguments decide it.
+    /// The width of the array a root gives, where its arguments decide it.
     pub(super) fn root_width(&self, root: &Call) -> Option<usize> {
         match self.root_dtype(root)?.as_ref() {
             Dtype::Array(_, width) => Some(*width),

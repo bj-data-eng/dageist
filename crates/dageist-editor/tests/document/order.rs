@@ -234,7 +234,7 @@ fn a_method_that_is_not_elementwise_is_refused_by_polars_as_a_join_key() {
 
 #[test]
 fn a_count_beside_a_column_is_refused_in_a_join_key_as_any_aggregate_is() {
-    // The count of the distinct values of `a` is one value, which a join's key may not hold beside
+    // The count of the distinct values of `a` is a scalar, which a join's key may not hold beside
     // the column `k`.
     for entry in ["Expr.n_unique", "Expr.count"] {
         let key = col_then(
