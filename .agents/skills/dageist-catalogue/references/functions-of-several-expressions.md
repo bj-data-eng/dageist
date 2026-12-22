@@ -50,10 +50,11 @@ says so.
   literal there as those values. It does not take it as a column of lists. The tables measure a
   list there. The walk refuses a list literal where the tables refuse a list, and the grid names
   each cell.
-- Polars disagrees with itself in two cases. The in-memory engine ignores a `shift` that is
-  filled with a list literal, and the streaming engine panics on it. The resolved schema of the
-  quotient of a Boolean or a null by a list of Booleans differs from its rows. The walk refuses
-  both.
+- Polars disagrees with itself in two cases, and the walk refuses both. The first is a `shift` of
+  a column that is a scalar in a row, filled with a list literal. In memory, Polars drops the
+  fill. The streaming engine drops the fill in `over` and `agg`, and panics in `select` and
+  `with_columns`. The second is the quotient of a Boolean or a null by a list of Booleans. Its
+  resolved schema differs from its rows.
 
 ## Business-day calls
 

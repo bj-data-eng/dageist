@@ -467,6 +467,14 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         // execution where Polars infers it, except where strict=False gives only nulls or the table
         // has no rows, which the rule refuses as well, since a naive result gives a later step
         // nothing to read.
+        //
+        // Polars resolves `*` as the time zone of a `Datetime` in every call that takes a time
+        // zone. At execution it refuses `*` in `dt.replace_time_zone`, `polars.datetime` and
+        // `polars.datetime_range`, in the in-memory and the streaming engine. An empty table is
+        // refused too, except where `polars.datetime` reads columns. It takes `*` in
+        // `dt.convert_time_zone`, in a cast to a `Datetime` with the time zone `*` and in
+        // `str.to_datetime` with an offset directive in `format`. For `*`, this rule reads
+        // `str.to_datetime` only.
         Rule::TimeZoneIsValid => {
             "`time_zone` must be an IANA time zone such as `Europe/London` or a whole-hour offset such as `+01:00`; `*` in `str.to_datetime` needs an offset directive such as `%z` in `format`. Correct it, or add `%z`."
         }
